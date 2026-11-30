@@ -97,3 +97,33 @@ body {
     color: #fff;
     background: var(--oyiso-color-primary);
 }
+
+.oyiso-rest-api-docs {
+    max-width: 76ch;
+    overflow-wrap: anywhere;
+}
+
+.oyiso-rest-api-docs ul {
+    list-style: disc;
+    padding-inline-start: 1.5em;
+}
+
+.oyiso-rest-api-docs pre {
+    padding: 12px 16px;
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    white-space: pre-wrap;
+}
+
+.oyiso-rest-api-docs pre code {
+    padding: 0;
+    background: transparent;
+}
+
+.oyiso-rest-api-docs > :first-child {
+    margin-top: 0;
+}
+
+.oyiso-rest-api-docs > :last-child {
+    margin-bottom: 0;
+}

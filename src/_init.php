@@ -802,6 +802,7 @@ if (class_exists('CSF')) {
             </script>',
     ]);
 
+    require_once __DIR__ . '/admin/rest-api-docs.php';
 } // end CSF UI block
 
 // 加载模块（功能钩子在前后端均需注册，CSF 调用由模块内部自行 guard）
