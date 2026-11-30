@@ -18,3 +18,21 @@
 
 ## 后台框架
 *   本插件后台设置面板基于强大的 [Codestar Framework](https://github.com/Codestar/codestar-framework) 构建，提供现代化且直观的交互体验。
+
+## 设置 REST API
+
+`GET /wp-json/oyiso/v1/settings` 查询设置。`PATCH` 同一路径仅更新 JSON 中传入的字段，返回保存后的设置。两种方法都需要 WordPress 认证和 `manage_options` 权限。外部脚本可通过 HTTPS 使用 WordPress 应用程序密码。
+
+```json
+{
+  "oyiso_wc_product_table_enabled": true,
+  "oyiso_wc_checkout_maintenance_options": {"message": "Checkout will reopen shortly."}
+}
+```
+
+- `opt-elementor-widgets` 是布尔值。
+- `oyiso_wc_product_table_enabled`、`oyiso_wc_variation_split_enabled`、`oyiso_wc_shipping_maintenance_enabled`、`oyiso_wc_checkout_maintenance_enabled` 均为布尔值。
+- `oyiso_wc_variation_quick_ops` 包含 `oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_sku_batch_enabled`、`oyiso_wc_variation_inline_unlimited_pagination`，均为布尔值。
+- `oyiso_wc_checkout_maintenance_options` 支持字符串 `title`、`message`、`button`。`message` 使用后台同样的 HTML 清洗规则，留空使用默认提示。
+
+`oyiso_wc_` 字段在 WooCommerce 启用时可用。`PATCH` 请使用 `Content-Type: application/json`。未知字段或类型错误返回 `400`，整次更新不会保存。并行保存冲突返回 `409`，可以重试。
