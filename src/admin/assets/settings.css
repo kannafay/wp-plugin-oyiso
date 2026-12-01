@@ -45,9 +45,6 @@
     background: var(--oyiso-settings-rail);
 }
 #oyiso-settings-app {
-    position: sticky;
-    inset-block-start: var(--wp-admin--admin-bar--height, 32px);
-    z-index: 20;
     border-block-end: 1px solid var(--oyiso-settings-line);
     border-start-end-radius: 7px;
     background: #fff;
@@ -823,10 +820,6 @@
 @media (max-width: 782px) {
     .oyiso-settings { --oyiso-settings-margin: 12px; }
     #oyiso-settings-form { min-block-size: 0; }
-}
-
-@media (max-height: 510px), (max-width: 600px) {
-    #oyiso-settings-app { position: static; }
 }
 
 @keyframes oyiso-settings-spin { to { transform: rotate(360deg); } }
