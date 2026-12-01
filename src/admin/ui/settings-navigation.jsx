@@ -1,8 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
+
+const SUB_ITEM_STRIDE = 35; // 33px item + 2px gap
 
 export const categoryIcons = {
     shop: Store,
@@ -12,7 +14,7 @@ export const categoryIcons = {
     plugin: Package,
 };
 
-function SettingsSearch({ items, select, container }) {
+function SettingsSearch({ items, select, container, inputRef }) {
     const [query, setQuery] = useState('');
     const term = query.trim().toLowerCase();
     const filteredItems = useMemo(() => {
@@ -25,24 +27,46 @@ function SettingsSearch({ items, select, container }) {
     }, [items, term]);
 
     return (
-        <Autocomplete.Root items={items} filteredItems={filteredItems} itemToStringValue={page => page.title}
-            value={query} onValueChange={(value, details) => setQuery(details.reason === 'item-press' ? '' : value)}
-            autoHighlight openOnInputClick={false}>
+        <Autocomplete.Root
+            items={items}
+            filteredItems={filteredItems}
+            itemToStringValue={page => page.title}
+            value={query}
+            onValueChange={(value, details) => setQuery(details.reason === 'item-press' ? '' : value)}
+            autoHighlight
+            openOnInputClick={false}
+        >
             <Autocomplete.InputGroup className="oyiso-settings-search">
-                <Search aria-hidden="true" />
-                <Autocomplete.Input aria-label="搜索设置" placeholder="搜索设置" autoComplete="off" />
-                <Autocomplete.Clear aria-label="清除搜索"><X aria-hidden="true" /></Autocomplete.Clear>
+                <Search size={14} strokeWidth={2} aria-hidden="true" />
+                <Autocomplete.Input
+                    ref={inputRef}
+                    aria-label="搜索设置项"
+                    placeholder="搜索设置项"
+                    autoComplete="off"
+                />
+                {query ? (
+                    <Autocomplete.Clear className="oyiso-settings-search-clear" aria-label="清除搜索">
+                        <X size={13} strokeWidth={2} aria-hidden="true" />
+                    </Autocomplete.Clear>
+                ) : (
+                    <span className="oyiso-settings-search-kbd" aria-hidden="true">⌘K</span>
+                )}
             </Autocomplete.InputGroup>
             <Autocomplete.Portal container={container}>
                 <Autocomplete.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={10}>
                     <Autocomplete.Popup className="oyiso-settings-popup oyiso-settings-search-results">
-                        {term ? <Autocomplete.Empty className="oyiso-settings-empty">没有匹配的设置</Autocomplete.Empty> : null}
+                        {term ? <Autocomplete.Empty className="oyiso-settings-empty">未找到匹配的设置项</Autocomplete.Empty> : null}
                         <Autocomplete.List>
                             {page => (
-                                <Autocomplete.Item key={page.id} value={page} className="oyiso-settings-popup-item" onClick={() => {
-                                    select(page.id);
-                                    setQuery('');
-                                }}>
+                                <Autocomplete.Item
+                                    key={page.id}
+                                    value={page}
+                                    className="oyiso-settings-popup-item"
+                                    onClick={() => {
+                                        select(page.id);
+                                        setQuery('');
+                                    }}
+                                >
                                     <span>{page.title}</span>
                                     {page.category ? <small>{page.category}</small> : null}
                                 </Autocomplete.Item>
@@ -57,24 +81,52 @@ function SettingsSearch({ items, select, container }) {
 
 function SubMenu({ pages, active, follow }) {
     const activeIndex = pages.findIndex(page => page.id === active);
+    const prevIndexRef = useRef(activeIndex);
+    const shouldAnimate = prevIndexRef.current >= 0 && activeIndex >= 0 && prevIndexRef.current !== activeIndex;
+
+    useEffect(() => {
+        prevIndexRef.current = activeIndex;
+    }, [activeIndex]);
+
     return (
-        <ul className="oyiso-settings-sidebar-pages">
-            {activeIndex >= 0 ? <li className="oyiso-settings-slider" aria-hidden="true" style={{ '--oyiso-active-index': activeIndex }} /> : null}
-            {pages.map(page => (
-                <li key={page.id}>
-                    <a href={'#tab=' + page.id} data-tab-id={page.id} aria-current={page.id === active ? 'page' : undefined}
-                        onClick={event => follow(event, page.id)}>{page.title}</a>
-                </li>
-            ))}
-        </ul>
+        <div className="oyiso-settings-submenu-wrap">
+            <ul className="oyiso-settings-sidebar-pages">
+                {activeIndex >= 0 ? (
+                    <li
+                        className="oyiso-settings-slider"
+                        aria-hidden="true"
+                        style={{
+                            transform: `translate3d(0, ${activeIndex * SUB_ITEM_STRIDE}px, 0)`,
+                            transition: shouldAnimate
+                                ? 'transform 280ms cubic-bezier(0.32, 0.72, 0, 1)'
+                                : 'none',
+                        }}
+                    />
+                ) : null}
+                {pages.map(page => (
+                    <li key={page.id}>
+                        <a
+                            href={'#tab=' + page.id}
+                            data-tab-id={page.id}
+                            aria-current={page.id === active ? 'page' : undefined}
+                            onClick={event => follow(event, page.id)}
+                        >
+                            {page.title}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 
-export function SidebarMenu({ menu, active, items, select, version, overview, container }) {
+export function SidebarMenu({ menu, active, items, select, version, overview, container, searchInputRef }) {
     const groupId = menu.find(group => group.pages.some(page => page.id === active))?.id;
-    const [expanded, setExpanded] = useState(() => groupId ? [groupId] : []);
+    const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
 
-    useLayoutEffect(() => setExpanded(groupId ? [groupId] : []), [active, groupId]);
+    useLayoutEffect(() => {
+        setExpanded(groupId ? [groupId] : []);
+    }, [active, groupId]);
 
     function follow(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -82,39 +134,75 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
         select(id);
     }
 
-    const brand = (
+    const brandContent = (
         <>
-            <span className="oyiso-settings-brand-icon"><Cat aria-hidden="true" /></span>
-            <span>橘子猫头{version ? <small>v{version}</small> : null}</span>
+            <span className="oyiso-settings-brand-icon" aria-hidden="true">
+                <Cat size={20} strokeWidth={2} />
+            </span>
+            <span className="oyiso-settings-brand-meta">
+                <span className="oyiso-settings-brand-name">橘子猫头</span>
+                {version ? <small className="oyiso-settings-brand-version">v{version}</small> : null}
+            </span>
         </>
     );
 
     return (
         <div className="oyiso-settings-sidebar">
-            {overview ? <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>{brand}</a>
-                : <div className="oyiso-settings-brand">{brand}</div>}
-            <SettingsSearch items={items} select={select} container={container} />
             {overview ? (
-                <a className="oyiso-settings-overview-link" href="#tab=overview" data-tab-id="overview"
-                    aria-current={active === 'overview' ? 'page' : undefined} onClick={event => follow(event, 'overview')}>
-                    <LayoutGrid aria-hidden="true" />概览
+                <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
+                    {brandContent}
+                </a>
+            ) : (
+                <div className="oyiso-settings-brand">{brandContent}</div>
+            )}
+
+            <SettingsSearch items={items} select={select} container={container} inputRef={searchInputRef} />
+
+            {overview ? (
+                <a
+                    className="oyiso-settings-overview-link"
+                    href="#tab=overview"
+                    data-tab-id="overview"
+                    aria-current={active === 'overview' ? 'page' : undefined}
+                    onClick={event => follow(event, 'overview')}
+                >
+                    <LayoutGrid size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <span>概览</span>
                 </a>
             ) : null}
-            <Accordion.Root className="oyiso-settings-accordion" value={expanded} onValueChange={setExpanded}>
+
+            <Accordion.Root
+                className="oyiso-settings-accordion"
+                multiple={false}
+                value={expanded}
+                onValueChange={setExpanded}
+            >
                 {menu.map(group => {
                     const Icon = categoryIcons[group.id] || Package;
                     const pages = group.pages.length ? group.pages : [{ id: group.id, title: group.title }];
+                    const pinnedBottom = group.id === 'plugin';
                     return (
-                        <Accordion.Item key={group.id} value={group.id} className="oyiso-settings-nav-group"
-                            data-settings-category={group.id} data-current={group.id === groupId || undefined}>
+                        <Accordion.Item
+                            key={group.id}
+                            value={group.id}
+                            className="oyiso-settings-nav-group"
+                            data-settings-category={group.id}
+                            data-pinned-bottom={pinnedBottom ? 'true' : undefined}
+                            data-current={group.id === groupId || undefined}
+                        >
                             <Accordion.Header className="oyiso-settings-category-heading">
                                 <Accordion.Trigger className="oyiso-settings-category">
-                                    <Icon aria-hidden="true" /><span>{group.title}</span>
-                                    <ChevronDown className="oyiso-settings-category-chevron" aria-hidden="true" />
+                                    <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                                    <span className="oyiso-settings-category-label">{group.title}</span>
+                                    <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-category-chevron" aria-hidden="true" />
                                 </Accordion.Trigger>
                             </Accordion.Header>
                             <Accordion.Panel className="oyiso-settings-accordion-panel" keepMounted>
-                                <div><SubMenu pages={pages} active={active} follow={follow} /></div>
+                                <div className="oyiso-settings-accordion-clip">
+                                    <div className="oyiso-settings-accordion-inner">
+                                        <SubMenu pages={pages} active={active} follow={follow} />
+                                    </div>
+                                </div>
                             </Accordion.Panel>
                         </Accordion.Item>
                     );
@@ -130,15 +218,24 @@ export function MobileSettingsMenu(props) {
 
     return (
         <Dialog.Root open={open} onOpenChange={setOpen}>
-            <Dialog.Trigger className="oyiso-settings-mobile-trigger" aria-label="打开菜单"><Menu aria-hidden="true" /></Dialog.Trigger>
+            <Dialog.Trigger className="oyiso-settings-mobile-trigger" aria-label="打开菜单">
+                <Menu size={18} strokeWidth={1.8} aria-hidden="true" />
+            </Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="oyiso-settings-drawer-backdrop" />
                 <Dialog.Popup ref={drawer} className="oyiso-settings-drawer">
                     <Dialog.Title className="screen-reader-text">插件设置导航</Dialog.Title>
-                    <Dialog.Close className="oyiso-settings-drawer-close" aria-label="关闭菜单"><X aria-hidden="true" /></Dialog.Close>
-                    <SidebarMenu {...props} container={drawer} select={id => {
-                        if (props.select(id)) setOpen(false);
-                    }} />
+                    <Dialog.Close className="oyiso-settings-drawer-close" aria-label="关闭菜单">
+                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                    </Dialog.Close>
+                    <SidebarMenu
+                        {...props}
+                        searchInputRef={undefined}
+                        container={drawer}
+                        select={id => {
+                            if (props.select(id)) setOpen(false);
+                        }}
+                    />
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>

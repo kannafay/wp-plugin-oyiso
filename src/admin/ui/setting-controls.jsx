@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Combobox } from '@base-ui/react/combobox';
 import { Input } from '@base-ui/react/input';
@@ -6,12 +6,59 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
+import { Toggle as BaseToggle } from '@base-ui/react/toggle';
+import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Minus, Plus, Trash2, X } from 'lucide-react';
 import { SettingsCheckbox, SettingsSelect } from './form-controls';
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const checked = value => value === true || value === 'true' || value === '1' || value === 1;
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
+
+const WARNING_SWITCH_IDS = new Set([
+    'oyiso_wc_checkout_maintenance_enabled',
+    'oyiso_wc_shipping_maintenance_enabled',
+    'agent_write_tools',
+]);
+
+export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
+    const mountedRef = useRef(false);
+    const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false, animate: false });
+
+    const syncThumb = useCallback(allowAnimate => {
+        const root = rootRef.current;
+        if (!root) return;
+        const active = root.querySelector(activeSelector);
+        if (!active) {
+            setThumb(prev => (prev.ready ? { ...prev, ready: false } : prev));
+            return;
+        }
+        const left = active.offsetLeft;
+        const width = active.offsetWidth;
+        if (width <= 0) return;
+        setThumb(prev => {
+            if (prev.ready && prev.left === left && prev.width === width && prev.animate === allowAnimate) {
+                return prev;
+            }
+            return { left, width, ready: true, animate: allowAnimate };
+        });
+    }, [rootRef, activeSelector]);
+
+    useLayoutEffect(() => {
+        syncThumb(mountedRef.current);
+        mountedRef.current = true;
+    }, [dependencyKey, syncThumb]);
+
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(() => syncThumb(false));
+        observer.observe(root);
+        return () => observer.disconnect();
+    }, [rootRef, syncThumb]);
+
+    return thumb;
+}
 
 function propsFor(field) {
     const attrs = field.attributes || {};
@@ -37,6 +84,7 @@ function Toggle({ field }) {
     const [on, setOn] = useState(() => checked(field.value));
     const [available, setAvailable] = useState(!preference);
     const input = useRef(null);
+    const tone = WARNING_SWITCH_IDS.has(field.id) ? 'warning' : 'default';
 
     useEffect(() => {
         if (!preference) return;
@@ -63,9 +111,17 @@ function Toggle({ field }) {
 
     return (
         <div className="oyiso-setting-toggle">
-            <Switch.Root id={field.key} className="oyiso-switch" checked={on} disabled={!available}
-                aria-labelledby={field.key + '-label'} aria-describedby={[field.label && field.key + '-note', field.desc && field.key + '-desc'].filter(Boolean).join(' ') || undefined}
-                data-agent-launcher-preference={preference ? '' : undefined} onCheckedChange={toggle}>
+            <Switch.Root
+                id={field.key}
+                className="oyiso-switch"
+                data-tone={tone}
+                checked={on}
+                disabled={!available}
+                aria-labelledby={field.key + '-label'}
+                aria-describedby={[field.label && field.key + '-note', field.desc && field.key + '-desc'].filter(Boolean).join(' ') || undefined}
+                data-agent-launcher-preference={preference ? '' : undefined}
+                onCheckedChange={toggle}
+            >
                 <Switch.Thumb className="oyiso-switch-thumb" />
             </Switch.Root>
             {!preference ? <input ref={input} type="hidden" name={field.name} value={on ? '1' : '0'} readOnly /> : null}
@@ -93,38 +149,104 @@ function SingleSelect({ field }) {
     }
 
     const props = propsFor(field);
-    const [value, setValue] = useState(() => items.some(item => item.value === initial) ? initial : items[0]?.value);
+    const [value, setValue] = useState(() => (items.some(item => item.value === initial) ? initial : items[0]?.value));
     const input = useRef(null);
     const disabled = props.disabled || !items.length;
 
     return (
         <>
-            <SettingsSelect id={props.id} items={items} value={value ?? null} disabled={disabled}
-                aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']}
+            <SettingsSelect
+                id={props.id}
+                items={items}
+                value={value ?? null}
+                disabled={disabled}
+                aria-labelledby={props['aria-labelledby']}
+                aria-describedby={props['aria-describedby']}
                 onValueChange={next => {
                     setValue(next);
                     input.current.value = next ?? '';
                     notifyChange(input.current);
-                }} />
+                }}
+            />
             <input ref={input} type="hidden" name={field.name} value={value ?? ''} disabled={disabled} readOnly />
         </>
     );
 }
 
+function SegmentedField({ field }) {
+    const options = choicesFor(field);
+    const disabled = propsFor(field).disabled;
+    const initial = Array.isArray(field.value) ? text(field.value[0]) : text(field.value);
+    const [value, setValue] = useState(() => (options.some(option => option.value === initial) ? initial : options[0]?.value ?? ''));
+    const input = useRef(null);
+    const groupRef = useRef(null);
+    const thumb = useSlidingThumb(groupRef, '[data-pressed]', value);
+
+    return (
+        <>
+            <BaseToggleGroup
+                ref={groupRef}
+                className="oyiso-segmented"
+                value={value ? [value] : []}
+                disabled={disabled}
+                aria-labelledby={field.key + '-label'}
+                onValueChange={next => {
+                    if (!next.length) return;
+                    const chosen = next[0];
+                    setValue(chosen);
+                    input.current.value = chosen;
+                    notifyChange(input.current);
+                }}
+            >
+                {thumb.ready ? (
+                    <span
+                        aria-hidden="true"
+                        className="oyiso-segmented-slider"
+                        style={{
+                            width: `${thumb.width}px`,
+                            transform: `translate3d(${thumb.left}px, 0, 0)`,
+                            transition: thumb.animate
+                                ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), width 260ms cubic-bezier(0.32, 0.72, 0, 1)'
+                                : 'none',
+                        }}
+                    />
+                ) : null}
+                {options.map(({ value: optionValue, label }, index) => (
+                    <BaseToggle
+                        key={optionValue}
+                        id={index === 0 ? field.key : field.key + '-option-' + index}
+                        value={optionValue}
+                        className="oyiso-segmented-item"
+                    >
+                        {label}
+                    </BaseToggle>
+                ))}
+            </BaseToggleGroup>
+            <input ref={input} type="hidden" name={field.name} value={value} disabled={disabled} readOnly />
+        </>
+    );
+}
+
 function ChoiceField({ field }) {
+    if (field.type === 'button_set') return <SegmentedField field={field} />;
     const multiple = field.type === 'checkbox';
-    const segmented = field.type === 'button_set';
     const disabled = propsFor(field).disabled;
     const selected = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
-    const className = 'oyiso-choice-list' + (field.inline || segmented ? ' is-inline' : '') + (segmented ? ' is-segmented' : '');
+    const className = 'oyiso-choice-list' + (field.inline ? ' is-inline' : '');
     const groupLabel = field.key + '-label';
     const choices = choicesFor(field).map(({ value, label }, index) => {
         const id = index === 0 ? field.key : field.key + '-option-' + index;
         return (
             <label className="oyiso-setting-choice" key={value} htmlFor={id}>
                 {multiple ? (
-                    <SettingsCheckbox id={id} name={field.name + '[]'} value={value}
-                        defaultChecked={selected.includes(value)} disabled={disabled} aria-label={label} />
+                    <SettingsCheckbox
+                        id={id}
+                        name={field.name + '[]'}
+                        value={value}
+                        defaultChecked={selected.includes(value)}
+                        disabled={disabled}
+                        aria-label={label}
+                    />
                 ) : (
                     <Radio.Root id={id} className="oyiso-choice-radio" value={value} aria-label={label}>
                         <Radio.Indicator className="oyiso-choice-radio-indicator" />
@@ -134,16 +256,15 @@ function ChoiceField({ field }) {
             </label>
         );
     });
-    return (
-        multiple ? (
-            <div className={className} role="group" aria-labelledby={groupLabel}>
-                <input type="hidden" name={field.name} value="" disabled={disabled} />
-                {choices}
-            </div>
-        ) : (
-            <RadioGroup className={className} name={field.name} aria-labelledby={groupLabel}
-                defaultValue={selected[0]} disabled={disabled}>{choices}</RadioGroup>
-        )
+    return multiple ? (
+        <div className={className} role="group" aria-labelledby={groupLabel}>
+            <input type="hidden" name={field.name} value="" disabled={disabled} />
+            {choices}
+        </div>
+    ) : (
+        <RadioGroup className={className} name={field.name} aria-labelledby={groupLabel} defaultValue={selected[0]} disabled={disabled}>
+            {choices}
+        </RadioGroup>
     );
 }
 
@@ -153,16 +274,22 @@ function NumericField({ field, props }) {
     const number = stored === '' ? undefined : Number(stored);
     return (
         <div className="oyiso-setting-input">
-            <NumberField.Root id={props.id} name={props.name} defaultValue={Number.isFinite(number) ? number : undefined}
+            <NumberField.Root
+                id={props.id}
+                name={props.name}
+                defaultValue={Number.isFinite(number) ? number : undefined}
                 min={props.min === undefined ? undefined : Number(props.min)}
                 max={props.max === undefined ? undefined : Number(props.max)}
                 step={props.step === 'any' ? 'any' : Number(props.step) || 1}
-                disabled={props.disabled} inputRef={input} allowOutOfRange
-                onValueChange={() => queueMicrotask(() => notifyChange(input.current))}>
+                disabled={props.disabled}
+                inputRef={input}
+                allowOutOfRange
+                onValueChange={() => queueMicrotask(() => notifyChange(input.current))}
+            >
                 <NumberField.Group className="oyiso-settings-number">
-                    <NumberField.Decrement aria-label="减小数值"><Minus aria-hidden="true" /></NumberField.Decrement>
+                    <NumberField.Decrement aria-label="减小数值"><Minus size={14} strokeWidth={2} aria-hidden="true" /></NumberField.Decrement>
                     <NumberField.Input aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']} />
-                    <NumberField.Increment aria-label="增大数值"><Plus aria-hidden="true" /></NumberField.Increment>
+                    <NumberField.Increment aria-label="增大数值"><Plus size={14} strokeWidth={2} aria-hidden="true" /></NumberField.Increment>
                 </NumberField.Group>
             </NumberField.Root>
             {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
@@ -177,22 +304,35 @@ function MultiSelect({ field }) {
     const [selected, setSelected] = useState(() => [...values].map(value => items.find(item => item.value === value) || { value, label: value }));
     const hidden = useRef(null);
     return (
-        <Combobox.Root items={items} value={selected} multiple itemToStringLabel={item => item.label}
-            isItemEqualToValue={(a, b) => a.value === b.value} onValueChange={next => {
+        <Combobox.Root
+            items={items}
+            value={selected}
+            multiple
+            itemToStringLabel={item => item.label}
+            isItemEqualToValue={(a, b) => a.value === b.value}
+            onValueChange={next => {
                 setSelected(next);
                 notifyChange(hidden.current);
-            }}>
+            }}
+        >
             <input ref={hidden} type="hidden" name={field.name} value="" />
             {selected.map(item => <input key={item.value} type="hidden" name={field.name + '[]'} value={item.value} />)}
             <Combobox.Chips className="oyiso-combobox">
                 {selected.map(item => (
                     <Combobox.Chip key={item.value} className="oyiso-combobox-chip" aria-label={item.label}>
-                        <span>{item.label}</span><Combobox.ChipRemove aria-label={'移除' + item.label}><X aria-hidden="true" /></Combobox.ChipRemove>
+                        <span>{item.label}</span>
+                        <Combobox.ChipRemove aria-label={'移除' + item.label}><X size={13} strokeWidth={2} aria-hidden="true" /></Combobox.ChipRemove>
                     </Combobox.Chip>
                 ))}
-                <Combobox.Input id={field.key} className="oyiso-combobox-input" aria-labelledby={field.key + '-label'}
-                    placeholder={selected.length ? undefined : field.placeholder || '搜索并选择'} />
-                <Combobox.Trigger className="oyiso-combobox-trigger" aria-label="显示选项"><ChevronDown aria-hidden="true" /></Combobox.Trigger>
+                <Combobox.Input
+                    id={field.key}
+                    className="oyiso-combobox-input"
+                    aria-labelledby={field.key + '-label'}
+                    placeholder={selected.length ? undefined : field.placeholder || '搜索并选择'}
+                />
+                <Combobox.Trigger className="oyiso-combobox-trigger" aria-label="显示选项">
+                    <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+                </Combobox.Trigger>
             </Combobox.Chips>
             <Combobox.Portal>
                 <Combobox.Positioner className="oyiso-settings-popup-positioner" sideOffset={5} collisionPadding={8}>
@@ -202,7 +342,7 @@ function MultiSelect({ field }) {
                             {item => (
                                 <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
                                     <span>{item.label}</span>
-                                    <Combobox.ItemIndicator><Check aria-hidden="true" /></Combobox.ItemIndicator>
+                                    <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
                                 </Combobox.Item>
                             )}
                         </Combobox.List>
@@ -266,7 +406,7 @@ function GroupField({ field, config }) {
         notifyChange(marker.current);
     }
     function remove(key) {
-        setItems(previous => previous.length > minimum ? previous.filter(item => item.key !== key) : previous);
+        setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
         notifyChange(marker.current);
     }
     function move(index, offset) {
@@ -290,25 +430,34 @@ function GroupField({ field, config }) {
                     <div className="oyiso-setting-group-item" key={item.key}>
                         <Collapsible.Root defaultOpen={!!item.added}>
                             <Collapsible.Trigger className="oyiso-setting-group-trigger">
-                                <ChevronDown className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                                <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
                                 <span data-oyiso-channel-status />
                                 <span>{title || sectionTitle + ' ' + (index + 1)}</span>
                             </Collapsible.Trigger>
                             <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
-                                <div className="oyiso-setting-group-body" onInput={event => {
-                                    if (titleField && event.target.name === scope + '[' + titleField + ']') {
-                                        const value = event.target.value;
-                                        setTitles(previous => ({ ...previous, [item.key]: value }));
-                                    }
-                                }}>
+                                <div
+                                    className="oyiso-setting-group-body"
+                                    onInput={event => {
+                                        if (titleField && event.target.name === scope + '[' + titleField + ']') {
+                                            const value = event.target.value;
+                                            setTitles(previous => ({ ...previous, [item.key]: value }));
+                                        }
+                                    }}
+                                >
                                     {field.fields.map(source => {
                                         const key = field.key + '-' + item.key + '-' + source.id;
                                         const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
                                         const when = conditions(source.dependency, scope);
                                         return (
-                                            <div key={key} className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
-                                                data-setting-id={child.id} data-setting-when={when.length ? JSON.stringify(when) : undefined}>
-                                                <div className="oyiso-setting-title"><label id={key + '-label'} htmlFor={key}>{child.title}</label></div>
+                                            <div
+                                                key={key}
+                                                className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
+                                                data-setting-id={child.id}
+                                                data-setting-when={when.length ? JSON.stringify(when) : undefined}
+                                            >
+                                                <div className="oyiso-setting-title">
+                                                    <label id={key + '-label'} htmlFor={key}>{child.title}</label>
+                                                </div>
                                                 <div className="oyiso-setting-body">
                                                     <SettingControl field={child} config={config} />
                                                     {child.after ? <div dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
@@ -321,15 +470,21 @@ function GroupField({ field, config }) {
                             </Collapsible.Panel>
                         </Collapsible.Root>
                         <div className="oyiso-setting-group-actions">
-                            <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></button>
-                            <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></button>
-                            <button className="oyiso-settings-icon" type="button" aria-label="删除规则" title="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}><Trash2 aria-hidden="true" /></button>
+                            <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}>
+                                <ArrowUp size={15} strokeWidth={1.8} aria-hidden="true" />
+                            </button>
+                            <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
+                                <ArrowDown size={15} strokeWidth={1.8} aria-hidden="true" />
+                            </button>
+                            <button className="oyiso-settings-icon" type="button" aria-label="删除规则" title="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}>
+                                <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
+                            </button>
                         </div>
                     </div>
                 );
             })}
             <button className="button oyiso-setting-add" type="button" disabled={items.length >= maximum} onClick={add}>
-                <Plus aria-hidden="true" />{field.button_title || '新增规则'}
+                <Plus size={14} strokeWidth={2} aria-hidden="true" />{field.button_title || '新增规则'}
             </button>
         </div>
     );

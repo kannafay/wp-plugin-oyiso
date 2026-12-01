@@ -101,8 +101,12 @@ final class Oyiso_Admin_Settings
     private static function overview(array $values): array
     {
         $on = static fn(string $id): bool => !empty($values[$id]);
-        $labels = [];
+        $badges = [];
         $alerts = [];
+        $setBadge = static function (string $page, string $label, string $tone = 'neutral') use (&$badges): void {
+            $badges[$page] = ['label' => $label, 'tone' => $tone];
+        };
+
         foreach ([
             'notifications/telegram-bot' => 'woo_notify',
             'notifications/order-email-html' => 'woo_new_order_email_html_archive',
@@ -110,30 +114,61 @@ final class Oyiso_Admin_Settings
             'plugin-extensions/seopress' => 'oyiso_seopress_remove_archive_links',
             'ai-agent/agent-model' => 'agent_enabled',
         ] as $page => $field) {
-            $labels[$page] = $on($field) ? '已启用' : '未启用';
+            $enabled = $on($field);
+            $setBadge($page, $enabled ? '已启用' : '未启用', $enabled ? 'success' : 'neutral');
         }
+
         $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
             'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
             'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination',
         ]));
         $product_count = count(array_filter($variant_options)) + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
-        $labels['plugin-extensions/woocommerce-product-table'] = $product_count . '/7 项启用';
-        $labels['wp-optimize/gutenberg-editor'] = $on('opt-gutenberg-post') || $on('opt-gutenberg-page') ? '经典编辑器' : '区块编辑器';
-        $labels['code-analytics/custom-code'] = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer') ? '已配置' : '未配置';
+        $setBadge('plugin-extensions/woocommerce-product-table', $product_count . '/7 已启用', $product_count > 0 ? 'success' : 'neutral');
+
+        $setBadge(
+            'wp-optimize/gutenberg-editor',
+            $on('opt-gutenberg-post') || $on('opt-gutenberg-page') ? '经典编辑器' : '区块编辑器',
+            'neutral'
+        );
+
+        $view_options = (array) ($values['oyiso_content_view_metrics_options'] ?? []);
+        $views_count = 0;
+        foreach (['oyiso_content_view_metrics_post_enabled', 'oyiso_content_view_metrics_product_enabled', 'oyiso_content_view_metrics_page_enabled'] as $key) {
+            if (!array_key_exists($key, $view_options) ? true : !empty($view_options[$key])) {
+                $views_count++;
+            }
+        }
+        $setBadge('code-analytics/content-view-metrics', $views_count . '/3 类型', $views_count > 0 ? 'success' : 'neutral');
+
+        $update_blocked = (int) $on('opt-ban-wp-core-auto-update') + (int) $on('opt-ban-wp-plugin-auto-update') + (int) $on('opt-ban-wp-theme-auto-update');
+        $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', 'neutral');
+
+        $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login');
+        $setBadge('wp-optimize/security', $security_on . '/4 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
+
+        $has_custom_code = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer');
+        $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');
+
+        $maint_alerts = [];
         foreach ([
             '下单维护已开启' => 'oyiso_wc_checkout_maintenance_enabled',
             '运输方式维护已开启' => 'oyiso_wc_shipping_maintenance_enabled',
         ] as $message => $field) {
-            if ($on($field)) $alerts[] = ['page' => 'shop/checkout-shipping', 'message' => $message];
+            if ($on($field)) {
+                $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => $message];
+            }
         }
-        $labels['shop/checkout-shipping'] = $alerts ? '维护已启用' : '维护未启用';
-        $write = $on('agent_enabled') && $on('agent_write_tools');
-        $labels['ai-agent/agent-tools'] = $write ? '已配置写入授权' : '默认只读';
-        if ($write) $alerts[] = ['page' => 'ai-agent/agent-tools', 'message' => 'AI 助手已配置写入授权'];
+        $alerts = array_merge($alerts, $maint_alerts);
+        $setBadge('shop/checkout-shipping', $maint_alerts ? '维护中' : '正常', $maint_alerts ? 'warning' : 'neutral');
 
+        $write = $on('agent_enabled') && $on('agent_write_tools');
+        $setBadge('ai-agent/agent-tools', $write ? '读写授权' : ($on('agent_enabled') ? '仅查询' : '未启用'), $write ? 'warning' : ($on('agent_enabled') ? 'default' : 'neutral'));
+        if ($write) $alerts[] = ['page' => 'ai-agent/agent-tools', 'message' => 'AI 助手写入授权已开放'];
+
+        $labels = array_map(static fn(array $item): string => $item['label'], $badges);
         $product_url = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class)
             ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
-        return ['labels' => $labels, 'alerts' => $alerts, 'productUrl' => $product_url];
+        return ['labels' => $labels, 'badges' => $badges, 'alerts' => $alerts, 'productUrl' => $product_url];
     }
 
     private static function fields(): array

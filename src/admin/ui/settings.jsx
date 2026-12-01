@@ -5,31 +5,43 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
-import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Save, X } from 'lucide-react';
-import { SettingControl } from './setting-controls';
+import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, X } from 'lucide-react';
+import { SettingControl, useSlidingThumb } from './setting-controls';
 import { LinkedSettingsControls } from './form-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 
-function HeaderActions({ saving, reset, menuTrigger, showSave, pageEditable }) {
-    const SaveIcon = saving ? LoaderCircle : Save;
+function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
         <div className="oyiso-settings-actions">
-            {showSave ? <Button type="submit" className="oyiso-settings-save" disabled={saving}>
-                <SaveIcon className={saving ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />{saving ? '保存中…' : '保存配置'}
-            </Button> : null}
+            {unsaved ? (
+                <Button type="button" className="oyiso-settings-revert" disabled={saving} onClick={onRevert}>
+                    撤回
+                </Button>
+            ) : null}
+            <Button type="submit" className="oyiso-settings-save" disabled={!unsaved || saving}>
+                {saving ? (
+                    <>
+                        <LoaderCircle className="oyiso-settings-spinner" size={14} aria-hidden="true" />
+                        保存中…
+                    </>
+                ) : '保存更改'}
+            </Button>
             <Menu.Root modal={false}>
-                <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="更多操作" title="更多操作" disabled={saving}>
-                    <Ellipsis aria-hidden="true" />
+                <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="恢复选项" title="恢复选项" disabled={saving}>
+                    <Ellipsis size={16} strokeWidth={1.8} aria-hidden="true" />
                 </Menu.Trigger>
                 <Menu.Portal>
-                    <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={8} collisionPadding={12}>
+                    <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={12}>
                         <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu">
                             <Menu.Item className="oyiso-settings-popup-item" disabled={!pageEditable} onClick={() => reset('reset_page')}>
-                                <RotateCcw aria-hidden="true" />恢复此页
+                                <RotateCcw size={14} strokeWidth={1.8} className="oyiso-settings-menu-icon" aria-hidden="true" />
+                                恢复此页
                             </Menu.Item>
+                            <Menu.Separator className="oyiso-settings-menu-separator" />
                             <Menu.Item className="oyiso-settings-popup-item oyiso-settings-menu-danger" onClick={() => reset('reset_all')}>
-                                <RotateCcw aria-hidden="true" />恢复全部
+                                <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                                恢复全部
                             </Menu.Item>
                         </Menu.Popup>
                     </Menu.Positioner>
@@ -44,12 +56,15 @@ function revealSetting(element) {
     return element?.animate?.([
         { opacity: 0.48, transform: 'translateY(5px)' },
         { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: 190, easing: 'cubic-bezier(.2,.72,.25,1)' });
+    ], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
 
 function SettingTabs({ keyId, titles }) {
     const [active, setActive] = useState(0);
     const previous = useRef(active);
+    const listRef = useRef(null);
+    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
+
     useLayoutEffect(() => {
         let nextPanel;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
@@ -60,12 +75,33 @@ function SettingTabs({ keyId, titles }) {
         previous.current = active;
         return () => animation?.cancel();
     }, [active, keyId]);
+
     return (
         <Tabs.Root value={active} onValueChange={setActive}>
-            <Tabs.List aria-label="设置分组" activateOnFocus loopFocus>
+            <Tabs.List ref={listRef} className="oyiso-segmented" aria-label="设置分组" activateOnFocus loopFocus>
+                {thumb.ready ? (
+                    <span
+                        aria-hidden="true"
+                        className="oyiso-segmented-slider"
+                        style={{
+                            width: `${thumb.width}px`,
+                            transform: `translate3d(${thumb.left}px, 0, 0)`,
+                            transition: thumb.animate
+                                ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), width 260ms cubic-bezier(0.32, 0.72, 0, 1)'
+                                : 'none',
+                        }}
+                    />
+                ) : null}
                 {titles.map((title, index) => (
-                    <Tabs.Tab key={title} id={keyId + '-tab-' + index} value={index}
-                        aria-controls={keyId + '-panel-' + index}>{title}</Tabs.Tab>
+                    <Tabs.Tab
+                        key={title}
+                        id={keyId + '-tab-' + index}
+                        value={index}
+                        className="oyiso-segmented-item"
+                        aria-controls={keyId + '-panel-' + index}
+                    >
+                        {title}
+                    </Tabs.Tab>
                 ))}
             </Tabs.List>
         </Tabs.Root>
@@ -79,27 +115,39 @@ function AdvancedSettings({ fields }) {
     }, [fields]);
 
     return (
-        <Collapsible.Root className="oyiso-agent-advanced-options"
-            defaultOpen={location.hash === '#tab=ai-agent/agent-advanced'}>
+        <Collapsible.Root
+            className="oyiso-agent-advanced-options"
+            defaultOpen={location.hash === '#tab=ai-agent/agent-advanced'}
+        >
             <Collapsible.Trigger className="oyiso-agent-advanced-trigger">
-                <ChevronDown className="oyiso-settings-disclosure-chevron" aria-hidden="true" />高级选项
+                <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                高级选项
             </Collapsible.Trigger>
             <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible" keepMounted />
         </Collapsible.Root>
     );
 }
 
-function ResetDialog({ mode, close, apply, menuTrigger }) {
+function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
+    const isAll = mode === 'reset_all';
     return (
         <AlertDialog.Root open={!!mode} onOpenChange={open => { if (!open) close(); }}>
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={menuTrigger}>
-                    <AlertDialog.Title>{mode === 'reset_all' ? '恢复全部设置' : '恢复此页设置'}</AlertDialog.Title>
-                    <AlertDialog.Description>确认将{mode === 'reset_all' ? '所有插件设置' : '当前页面的设置'}恢复为默认值。</AlertDialog.Description>
-                    <div className="oyiso-settings-actions">
-                        <AlertDialog.Close className="button">取消</AlertDialog.Close>
-                        <button type="button" className="button oyiso-settings-danger" onClick={apply}>恢复默认</button>
+                    <AlertDialog.Title>
+                        {isAll ? '恢复全部默认设置？' : `恢复「${pageTitle}」默认设置？`}
+                    </AlertDialog.Title>
+                    <AlertDialog.Description>
+                        {isAll
+                            ? '橘子猫头的全部设置项将重置为初始值，此操作不可撤销。'
+                            : `仅将「${pageTitle}」中的配置项重置为初始值，不影响其他页面。`}
+                    </AlertDialog.Description>
+                    <div className="oyiso-settings-dialog-footer">
+                        <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
+                        <button type="button" className="oyiso-settings-dialog-confirm" onClick={apply}>
+                            {isAll ? '确认恢复全部' : '确认恢复此页'}
+                        </button>
                     </div>
                 </AlertDialog.Popup>
             </AlertDialog.Portal>
@@ -142,6 +190,17 @@ function submittedSettings(form) {
     return settings;
 }
 
+function readByName(settings, name) {
+    if (!name || !name.startsWith('oyiso[')) return undefined;
+    const path = [...name.matchAll(/\[([^\]]*)\]/g)].map(match => match[1]).filter(Boolean);
+    let cursor = settings;
+    for (const key of path) {
+        if (cursor === null || typeof cursor !== 'object' || !(key in cursor)) return undefined;
+        cursor = cursor[key];
+    }
+    return cursor;
+}
+
 const resetToastKey = 'oyiso-settings:reset-notice';
 
 function SettingsToasts() {
@@ -154,10 +213,10 @@ function SettingsToasts() {
                     return (
                         <Toast.Root key={toast.id} toast={toast} className="oyiso-settings-toast">
                             <Toast.Content className="oyiso-settings-toast-content">
-                                <Icon className="oyiso-settings-toast-icon" aria-hidden="true" />
+                                <Icon size={15} strokeWidth={2.3} className="oyiso-settings-toast-icon" aria-hidden="true" />
                                 <Toast.Title className="oyiso-settings-toast-title" />
                                 <Toast.Close className="oyiso-settings-toast-close" aria-label="关闭提示">
-                                    <X aria-hidden="true" />
+                                    <X size={14} strokeWidth={2} aria-hidden="true" />
                                 </Toast.Close>
                             </Toast.Content>
                         </Toast.Root>
@@ -172,8 +231,8 @@ function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
     const advancedHost = form.querySelector('#oyiso-agent-advanced');
     const advancedFields = form.querySelector('#oyiso-agent-advanced-fields');
-    const allLinks = useMemo(() => schema.menu.flatMap(group => group.pages.length
-        ? group.pages.map(page => ({ ...page, category: group.title })) : [group]), [schema]);
+    const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
+        ? group.pages.map(page => ({ ...page, category: group.title })) : [group])), [schema]);
     const sectionFromUrl = () => {
         const target = new URLSearchParams(location.hash.slice(1)).get('tab');
         if (target === 'ai-agent/agent-advanced') return 'ai-agent/agent-model';
@@ -182,6 +241,8 @@ function Settings({ schema, config, form }) {
     const [active, setActive] = useState(sectionFromUrl);
     const overviewHost = pages.get('overview');
     const [overview, setOverview] = useState(schema.overview || {});
+    const [baselineFields, setBaselineFields] = useState(schema.fields);
+    const [revertEpoch, setRevertEpoch] = useState(0);
     const previousPage = useRef(active);
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
@@ -189,17 +250,29 @@ function Settings({ schema, config, form }) {
     const { add: addToast } = Toast.useToastManager();
     const [errors, setErrors] = useState({});
     const menuTrigger = useRef(null);
+    const searchInputRef = useRef(null);
     const pending = useRef(false);
     const dirty = useRef(false);
     const revision = useRef(0);
+
     const searchIndex = useMemo(() => allLinks.map(page => ({
         ...page,
         search: ([page.title, page.category].join(' ') + ' ' + [...(pages.get(page.id)?.querySelectorAll('.oyiso-setting-title, .oyiso-setting-description, .oyiso-settings-heading') || [])]
             .map(element => element.textContent).join(' ')).toLowerCase(),
     })), [allLinks, pages]);
+
     const current = allLinks.find(page => page.id === active);
     const pageEditable = active !== 'overview' && current?.editable !== false;
-    const navigation = { menu: schema.menu, active, items: searchIndex, select, version: schema.version, overview: !!overviewHost };
+    const pageTitle = current?.title || (active === 'overview' ? '概览' : '橘子猫头');
+    const navigation = {
+        menu: schema.menu,
+        active,
+        items: searchIndex,
+        select,
+        version: schema.version,
+        overview: !!overviewHost,
+        searchInputRef,
+    };
 
     function select(id) {
         if (!pages.has(id)) return false;
@@ -226,41 +299,6 @@ function Settings({ schema, config, form }) {
     }, [active, pages]);
 
     useLayoutEffect(() => {
-        const nav = form.querySelector('#oyiso-settings-nav');
-        const header = form.querySelector('#oyiso-settings-app');
-        if (!nav || !header) return;
-
-        const property = '--oyiso-settings-sidebar-space';
-        let frameId = 0;
-        function fitSidebar() {
-            frameId = 0;
-            if (!nav.getClientRects().length || getComputedStyle(header).position !== 'sticky') return;
-            const { top, height } = header.getBoundingClientRect();
-            const bottom = Math.min(nav.getBoundingClientRect().bottom, document.documentElement.clientHeight);
-            // Keep the sidebar within the frame as its bottom approaches the toolbar.
-            const space = `${Math.max(height, bottom - top)}px`;
-            if (nav.style.getPropertyValue(property) !== space) nav.style.setProperty(property, space);
-        }
-        function scheduleFit() {
-            if (!frameId) frameId = requestAnimationFrame(fitSidebar);
-        }
-
-        const observer = new ResizeObserver(scheduleFit);
-        observer.observe(nav);
-        observer.observe(header);
-        window.addEventListener('scroll', scheduleFit, { passive: true });
-        window.addEventListener('resize', scheduleFit);
-        fitSidebar();
-        return () => {
-            observer.disconnect();
-            cancelAnimationFrame(frameId);
-            window.removeEventListener('scroll', scheduleFit);
-            window.removeEventListener('resize', scheduleFit);
-            nav.style.removeProperty(property);
-        };
-    }, [form]);
-
-    useLayoutEffect(() => {
         refreshDependencies(form);
         const change = event => {
             if (!event.target.name?.startsWith('oyiso[') &&
@@ -278,7 +316,9 @@ function Settings({ schema, config, form }) {
         };
         const restored = () => markUnsaved(false);
         const observer = new MutationObserver(mutations => {
-            if (mutations.some(mutation => mutation.type === 'attributes' || mutation.addedNodes.length || mutation.removedNodes.length)) refreshDependencies(form);
+            if (mutations.some(mutation => mutation.type === 'attributes' || mutation.addedNodes.length || mutation.removedNodes.length)) {
+                refreshDependencies(form);
+            }
         });
         observer.observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-setting-when'] });
         form.addEventListener('change', change);
@@ -299,11 +339,17 @@ function Settings({ schema, config, form }) {
     }, [form, pages, schema]);
 
     function showSaveResult(title, error = false) {
-        addToast({ id: 'settings-save', title, type: error ? 'error' : 'success', priority: error ? 'high' : 'low', timeout: error ? 6500 : 3200 });
+        addToast({
+            id: 'settings-save',
+            title,
+            type: error ? 'error' : 'success',
+            priority: error ? 'high' : 'low',
+            timeout: error ? 6500 : 2800,
+        });
     }
 
     useEffect(() => {
-        const notice = event => addToast({ id: 'settings-action', title: event.detail, type: 'success', timeout: 3200 });
+        const notice = event => addToast({ id: 'settings-action', title: event.detail, type: 'success', timeout: 2800 });
         document.addEventListener('oyiso-settings-notice', notice);
         return () => document.removeEventListener('oyiso-settings-notice', notice);
     }, [addToast]);
@@ -313,7 +359,7 @@ function Settings({ schema, config, form }) {
             const restored = sessionStorage.getItem(resetToastKey);
             if (!restored) return;
             sessionStorage.removeItem(resetToastKey);
-            addToast({ id: 'settings-save', title: restored, type: 'success', timeout: 3200 });
+            addToast({ id: 'settings-save', title: restored, type: 'success', timeout: 2800 });
         } catch { /* Storage is optional. */ }
     }, [addToast]);
 
@@ -324,8 +370,9 @@ function Settings({ schema, config, form }) {
         setErrors({});
         window.tinymce?.triggerSave?.();
         const submittedRevision = revision.current;
+        const snapshot = operation === 'save' ? submittedSettings(form) : null;
         const values = new URLSearchParams();
-        if (operation === 'save') values.set('settings', JSON.stringify(submittedSettings(form)));
+        if (operation === 'save') values.set('settings', JSON.stringify(snapshot));
         values.set('action', config.action);
         values.set('nonce', config.nonce);
         values.set('operation', operation);
@@ -337,6 +384,12 @@ function Settings({ schema, config, form }) {
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
             markUnsaved(operation === 'save' && (rejected.length > 0 || submittedRevision !== revision.current));
+            if (operation === 'save' && rejected.length === 0 && snapshot) {
+                setBaselineFields(previous => previous.map(field => {
+                    const nextValue = readByName(snapshot, field.name);
+                    return nextValue === undefined ? field : { ...field, value: nextValue };
+                }));
+            }
             if (result.data.overview) setOverview(result.data.overview);
             setErrors(invalid);
             if (rejected.length) {
@@ -358,13 +411,48 @@ function Settings({ schema, config, form }) {
         }
     }
 
+    function handleRevert() {
+        form.reset();
+        setRevertEpoch(epoch => epoch + 1);
+        setErrors({});
+        markUnsaved(false);
+        queueMicrotask(() => {
+            refreshDependencies(form);
+            for (const element of form.querySelectorAll('select[data-oyiso-select]')) {
+                element.dispatchEvent(new Event('oyiso-select-sync'));
+            }
+            for (const element of form.querySelectorAll('input[type="checkbox"][data-oyiso-checkbox]')) {
+                element.dispatchEvent(new Event('oyiso-checkbox-sync'));
+            }
+        });
+        document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
+        showSaveResult('已撤回更改');
+    }
+
     useEffect(() => {
         const submit = event => {
             event.preventDefault();
             save('save');
         };
+        const onKeyDown = event => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+                if (searchInputRef.current) {
+                    event.preventDefault();
+                    searchInputRef.current.focus();
+                    searchInputRef.current.select();
+                }
+            }
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                if (dirty.current && !pending.current) save('save');
+            }
+        };
         form.addEventListener('submit', submit);
-        return () => form.removeEventListener('submit', submit);
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+            form.removeEventListener('submit', submit);
+            window.removeEventListener('keydown', onKeyDown);
+        };
     }, [form, active]);
 
     return (
@@ -373,24 +461,47 @@ function Settings({ schema, config, form }) {
                 <div className="oyiso-settings-header-inner">
                     <div className="oyiso-settings-breadcrumb">
                         <MobileSettingsMenu {...navigation} />
-                        {current?.category ? <span className="oyiso-settings-breadcrumb-group">{current.category}<ChevronRight aria-hidden="true" /></span> : null}
-                        <h1 className="oyiso-settings-title">{current?.title || (active === 'overview' ? '概览' : '橘子猫头')}</h1>
-                        {unsaved ? <span className="oyiso-settings-unsaved">未保存</span> : null}
+                        {current?.category ? (
+                            <span className="oyiso-settings-breadcrumb-group">
+                                <span>{current.category}</span>
+                                <ChevronRight size={14} strokeWidth={1.8} aria-hidden="true" />
+                            </span>
+                        ) : null}
+                        <h1 className="oyiso-settings-title">{pageTitle}</h1>
+                        {unsaved ? (
+                            <span className="oyiso-badge oyiso-settings-unsaved" data-tone="warning">
+                                <span className="oyiso-badge-dot" aria-hidden="true" />
+                                未保存
+                            </span>
+                        ) : null}
                     </div>
-                    {active !== 'overview' || unsaved ? (
-                        <HeaderActions saving={saving} reset={setReset} menuTrigger={menuTrigger}
-                            showSave={pageEditable || unsaved} pageEditable={pageEditable} />
-                    ) : null}
+                    <HeaderActions
+                        saving={saving}
+                        unsaved={unsaved}
+                        onRevert={handleRevert}
+                        reset={setReset}
+                        menuTrigger={menuTrigger}
+                        pageEditable={pageEditable}
+                    />
                 </div>
             </header>
             <SettingsToasts />
             {createPortal(<SidebarMenu {...navigation} />, document.getElementById('oyiso-settings-nav'))}
             {overviewHost ? createPortal(
-                <SettingsOverview menu={schema.menu} data={overview} select={select}
-                    backupUrl={form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')} />, overviewHost
+                <SettingsOverview
+                    menu={schema.menu}
+                    data={overview}
+                    version={schema.version}
+                    select={select}
+                    backupUrl={form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')}
+                />,
+                overviewHost
             ) : null}
-            {schema.fields.map(field => createPortal(<SettingControl field={field} config={config} />,
-                form.querySelector('[data-setting-control="' + field.key + '"]'), field.key))}
+            {baselineFields.map(field => createPortal(
+                <SettingControl key={field.key + '-' + revertEpoch} field={field} config={config} />,
+                form.querySelector('[data-setting-control="' + field.key + '"]'),
+                field.key
+            ))}
             <LinkedSettingsControls form={form} />
             {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
@@ -398,11 +509,17 @@ function Settings({ schema, config, form }) {
                 const body = form.querySelector('[data-setting-id="' + CSS.escape(id) + '"] > .oyiso-setting-body');
                 return body ? createPortal(<p className="oyiso-setting-error" role="alert">{message}</p>, body, id) : null;
             })}
-            <ResetDialog mode={reset} menuTrigger={menuTrigger} close={() => setReset('')} apply={() => {
-                const operation = reset;
-                setReset('');
-                save(operation);
-            }} />
+            <ResetDialog
+                mode={reset}
+                pageTitle={pageTitle}
+                menuTrigger={menuTrigger}
+                close={() => setReset('')}
+                apply={() => {
+                    const operation = reset;
+                    setReset('');
+                    save(operation);
+                }}
+            />
         </>
     );
 }
@@ -410,7 +527,6 @@ function Settings({ schema, config, form }) {
 const element = document.getElementById('oyiso-settings-app');
 const schema = document.getElementById('oyiso-settings-schema');
 if (element && schema && window.oyisoSettings) {
-    element.closest('.oyiso-settings')?.style.setProperty('--oyiso-settings-admin-background', getComputedStyle(document.body).backgroundColor);
     const root = createRoot(element);
     flushSync(() => root.render(
         <Toast.Provider limit={1}>
