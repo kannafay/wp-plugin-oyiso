@@ -130,7 +130,7 @@
     max-block-size: min(var(--oyiso-settings-frame-height), var(--oyiso-settings-sidebar-space, 100dvh));
 }
 
-.oyiso-settings-brand {
+.oyiso-settings-sidebar .oyiso-settings-brand {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -226,7 +226,7 @@
 :is(.oyiso-settings-save, .oyiso-settings-more, .oyiso-settings-mobile-trigger, .oyiso-settings-drawer-close, .oyiso-settings-search button) svg,
 .oyiso-settings-popup-item svg { inline-size: 15px; block-size: 15px; flex: none; }
 
-.oyiso-settings-overview-link, .oyiso-settings-category, .oyiso-settings-sidebar-pages a {
+.oyiso-settings-sidebar .oyiso-settings-overview-link, .oyiso-settings-category, .oyiso-settings-sidebar-pages a {
     position: relative;
     display: flex;
     align-items: center;
