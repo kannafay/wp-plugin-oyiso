@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
@@ -81,12 +81,6 @@ function SettingsSearch({ items, select, container, inputRef }) {
 
 function SubMenu({ pages, active, follow }) {
     const activeIndex = pages.findIndex(page => page.id === active);
-    const prevIndexRef = useRef(activeIndex);
-    const shouldAnimate = prevIndexRef.current >= 0 && activeIndex >= 0 && prevIndexRef.current !== activeIndex;
-
-    useEffect(() => {
-        prevIndexRef.current = activeIndex;
-    }, [activeIndex]);
 
     return (
         <div className="oyiso-settings-submenu-wrap">
@@ -95,12 +89,7 @@ function SubMenu({ pages, active, follow }) {
                     <li
                         className="oyiso-settings-slider"
                         aria-hidden="true"
-                        style={{
-                            transform: `translate3d(0, ${activeIndex * SUB_ITEM_STRIDE}px, 0)`,
-                            transition: shouldAnimate
-                                ? 'transform 280ms cubic-bezier(0.32, 0.72, 0, 1)'
-                                : 'none',
-                        }}
+                        style={{ transform: `translate3d(0, ${activeIndex * SUB_ITEM_STRIDE}px, 0)` }}
                     />
                 ) : null}
                 {pages.map(page => (
@@ -125,8 +114,11 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
     const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
 
     useLayoutEffect(() => {
-        setExpanded(groupId ? [groupId] : []);
-    }, [active, groupId]);
+        setExpanded(prev => {
+            if (!groupId) return prev.length ? [] : prev;
+            return prev.length === 1 && prev[0] === groupId ? prev : [groupId];
+        });
+    }, [groupId]);
 
     function follow(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
