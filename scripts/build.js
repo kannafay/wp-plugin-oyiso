@@ -15,7 +15,7 @@ if (!versionMatch) {
 
 const pluginVersion = versionMatch[1].trim();
 const zipName = `${pluginDir}_v${pluginVersion}.zip`;
-const distDir = path.join(repoRoot, 'dist');
+const distDir = path.resolve(repoRoot, process.env.OYISO_PACKAGE_DIR || 'dist');
 const i18nBuildScript = path.join(__dirname, 'build-i18n.js');
 
 const includes = [
@@ -34,6 +34,7 @@ const includes = [
 ];
 
 const excludes = [
+  'src/ai-agent/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
   'samples/**',
@@ -57,12 +58,16 @@ function runI18nBuild() {
   }
 }
 
+const agentShell = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js')], {
+  cwd: repoRoot,
+  stdio: 'inherit',
+});
+if (agentShell.status !== 0) {
+  throw agentShell.error || new Error('AI 助手界面构建失败，已中止打包');
+}
 runI18nBuild();
 
-if (fs.existsSync(distDir)) {
-  fs.rmSync(distDir, { recursive: true });
-}
-fs.mkdirSync(distDir);
+fs.mkdirSync(distDir, { recursive: true });
 
 console.log(`\n📦 正在打包 ${zipName} ...\n`);
 
@@ -72,7 +77,7 @@ const archive = archiver('zip', { zlib: { level: 9 } });
 
 output.on('close', () => {
   const size = (archive.pointer() / 1024).toFixed(1);
-  console.log(`\n✅ 打包完成: dist/${zipName} (${size} KB)\n`);
+  console.log(`\n✅ 打包完成: ${path.relative(repoRoot, zipPath)} (${size} KB)\n`);
 });
 
 archive.on('error', (err) => {

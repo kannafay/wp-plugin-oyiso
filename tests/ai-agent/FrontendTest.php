@@ -68,8 +68,9 @@ final class FrontendTest extends TestCase
             update_option('oyiso', array_replace(Oyiso_Agent_Config::options(), ['agent_frontend' => $enabled]), false);
             $this->resetAssets(); Oyiso_Agent_Admin::frontendAssets();
             self::assertSame($enabled, wp_script_is('oyiso-agent', 'enqueued'));
+            self::assertSame($enabled, wp_script_is('oyiso-agent-shell', 'enqueued'));
             self::assertSame($enabled, wp_style_is('oyiso-agent-frontend', 'enqueued'));
-            self::assertSame($enabled, str_contains($this->markup(), 'id="oyiso-agent-launcher"'));
+            self::assertSame($enabled, str_contains($this->markup(), 'id="oyiso-agent-launcher-wrap"'));
             self::assertSame($enabled, in_array('oyiso-agent-frontend', Oyiso_Agent_Admin::bodyClasses(['original']), true));
         }
         foreach (['guest', 'subscriber'] as $role) {
@@ -92,7 +93,7 @@ final class FrontendTest extends TestCase
     public function testFrontendLoadsItsOwnDependenciesAndClosingTheSwitchKeepsBackendAccess(): void
     {
         $this->enable(); Oyiso_Agent_Admin::frontendAssets();
-        foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-page', 'oyiso-agent-file-preview', 'oyiso-modal-motion', 'jquery'] as $handle) self::assertTrue(wp_scripts()->query($handle, 'registered') !== false, $handle);
+        foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-shell', 'oyiso-agent-page', 'oyiso-agent-file-preview', 'oyiso-modal-motion', 'jquery'] as $handle) self::assertTrue(wp_scripts()->query($handle, 'registered') !== false, $handle);
         foreach (['oyiso-agent', 'oyiso-agent-frontend', 'oyiso-agent-file-preview', 'oyiso-modals', 'oyiso-admin-theme', 'dashicons'] as $handle) self::assertTrue(wp_style_is($handle, 'enqueued'), $handle);
         self::assertTrue(wp_scripts()->all_deps(['oyiso-agent'])); self::assertTrue(wp_styles()->all_deps(['oyiso-agent-frontend']));
         self::assertFalse(wp_script_is('oyiso-agent-model-settings', 'enqueued')); self::assertFalse(wp_script_is('oyiso-agent-files', 'enqueued'));

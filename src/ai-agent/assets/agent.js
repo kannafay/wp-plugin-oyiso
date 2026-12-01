@@ -2,15 +2,15 @@
     'use strict';
 
     const config = window.oyisoAgent;
+    const shell = window.oyisoAgentShell;
     const panel = document.getElementById('oyiso-agent-panel');
     const launcher = document.getElementById('oyiso-agent-launcher');
     const launcherWrapper = document.getElementById('oyiso-agent-launcher-wrap');
-    const launcherMenu = document.getElementById('oyiso-agent-launcher-menu');
     const toolbarItem = document.getElementById('wp-admin-bar-oyiso-agent');
     const toolbarTrigger = toolbarItem?.querySelector('a');
     const toolbarMenu = document.querySelector('#wp-admin-bar-oyiso > a');
     const chat = document.getElementById('oyiso-agent-chat');
-    if (!config || !panel || !launcher || !launcherWrapper || !chat) return;
+    if (!config || !shell || !panel || !launcher || !launcherWrapper || !chat) return;
 
     const $ = (selector, root = panel) => root?.querySelector(selector);
     const prompt = $('#oyiso-agent-prompt');
@@ -31,15 +31,10 @@
     const progressVersions = new WeakMap();
     progressParking.append(responseStatus);
     const panelHistory = $('#oyiso-agent-panel-history');
-    const historyToggle = $('[data-agent-history-toggle]');
     const historyDismiss = $('[data-agent-history-dismiss]');
-    const layoutMenu = $('[data-agent-layout-menu]');
-    const settingsMenu = $('[data-agent-settings-menu]');
     const settingsToggle = $('[data-agent-settings-toggle]');
-    const launcherToggles = document.querySelectorAll('[data-agent-launcher-toggle]');
     const launcherPreference = document.querySelector('[data-agent-launcher-preference]');
     const launcherSwitcher = launcherPreference?.closest('.csf--switcher');
-    const launcherActions = Array.from(launcherMenu.querySelectorAll('button'));
     const productDialog = document.querySelector('[data-agent-product-dialog]');
     let productConfirmation;
     const refillDialog = document.querySelector('[data-agent-refill-dialog]');
@@ -157,7 +152,7 @@
 
     function setHistory(open, focus = true) {
         panelHistory.hidden = !open;
-        historyToggle.setAttribute('aria-expanded', String(open));
+        shell.update({ historyOpen: open });
         store(':history-open', open ? '1' : '0');
         syncHistory();
         if (open) history?.reloadPanel();
@@ -182,7 +177,6 @@
 
     function setPanel(open, focus = true, animate = true) {
         if (open && !config.enabled) return;
-        closeLauncherMenu();
         const wasOpen = panelOpen;
         const moving = animate && open !== panelOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         cancelPanelMotion?.();
@@ -198,7 +192,7 @@
         panelOpen = open;
         panel.toggleAttribute('inert', !open);
         panel.setAttribute('aria-hidden', String(!open));
-        launcher.setAttribute('aria-expanded', String(open));
+        shell.update({ panelOpen: open, launcherMenuOpen: false, settingsOpen: false });
         toolbarTrigger?.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('oyiso-agent-open', open);
         store(':open', open ? '1' : '0');
@@ -218,7 +212,6 @@
             poll();
             if (!wasOpen && !panelHistory.hidden) history?.reloadPanel();
         } else {
-            setSettingsMenu(false, false);
             clearTimeout(timer);
             pollRevision++;
             loading = false;
@@ -234,10 +227,7 @@
     }
 
     function syncLauncherToggles() {
-        for (const toggle of launcherToggles) {
-            toggle.setAttribute('aria-checked', String(config.showLauncher));
-            toggle.disabled = !config.enabled;
-        }
+        shell.update({ showLauncher: config.showLauncher, enabled: config.enabled });
         if (launcherSwitcher) {
             launcherPreference.value = config.showLauncher ? '1' : '0';
             launcherSwitcher.classList.toggle('csf--active', config.showLauncher);
@@ -248,27 +238,11 @@
     }
 
     function setLauncherVisible(visible, persist = true) {
-        closeLauncherMenu();
+        shell.update({ launcherMenuOpen: false });
         config.showLauncher = visible;
         syncLauncherToggles();
         if (persist) store(':launcher', visible ? '1' : '0');
         panel.dispatchEvent(new Event('oyiso-agent-launcher-visibility'));
-    }
-
-    function openLauncherMenu(x, y) {
-        launcherMenu.hidden = false;
-        launcherMenu.removeAttribute('inert');
-        const width = document.documentElement.clientWidth || window.innerWidth;
-        launcherMenu.style.left = `${Math.max(8, Math.min(x, width - launcherMenu.offsetWidth - 8))}px`;
-        launcherMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - launcherMenu.offsetHeight - 8))}px`;
-        launcherActions[0]?.focus({ preventScroll: true });
-    }
-
-    function closeLauncherMenu(focus = false) {
-        if (launcherMenu.hidden) return;
-        launcherMenu.hidden = true;
-        launcherMenu.setAttribute('inert', '');
-        if (focus) launcher.focus({ preventScroll: true });
     }
 
     function setLayout(floating) {
@@ -296,12 +270,7 @@
         fullscreen = open;
         document.body.classList.toggle('oyiso-agent-floating', open || fullscreenPreviousFloating);
         panel.toggleAttribute('data-agent-fullscreen', open);
-        const button = $('[data-agent-fullscreen-toggle]');
-        button.setAttribute('aria-pressed', String(open));
-        button.title = open ? '退出全屏' : '全屏';
-        button.setAttribute('aria-label', button.title);
-        $('[data-agent-fullscreen-icon="enter"]').hidden = open;
-        $('[data-agent-fullscreen-icon="exit"]').hidden = !open;
+        shell.update({ fullscreen: open });
         store(':fullscreen', open ? '1' : '0');
         updateLayoutControls();
         window.dispatchEvent(new Event('resize'));
@@ -309,52 +278,12 @@
 
     function updateLayoutControls() {
         const floating = panel.hasAttribute('data-agent-window');
-        const available = panel.hasAttribute('data-agent-split-available');
         const left = document.body.classList.contains('oyiso-agent-dock-left');
-        layoutMenu.querySelectorAll('[data-agent-layout-choice]').forEach(button => {
-            const choice = button.dataset.agentLayoutChoice;
-            button.disabled = choice !== 'floating' && !available;
-            if (choice !== 'floating') button.title = available ? choice === 'left' ? '左侧分屏' : '右侧分屏' : '窗口较窄，请放大浏览器窗口后使用分屏';
-            button.setAttribute('aria-checked', String(choice === (floating ? 'floating' : left ? 'left' : 'right')));
+        shell.update({
+            canSplit: panel.hasAttribute('data-agent-split-available'),
+            layout: floating ? 'floating' : left ? 'left' : 'right',
         });
     }
-
-    function setSettingsMenu(open, focus = true) {
-        settingsMenu.hidden = !open;
-        settingsMenu.toggleAttribute('inert', !open);
-        settingsToggle.setAttribute('aria-expanded', String(open));
-        if (open) {
-            panel.setAttribute('data-agent-menu-open', '');
-            placeSettingsMenu();
-        } else {
-            // Keep the closing menu visible beyond the panel edge until its fade finishes.
-            const displayTransition = () => settingsMenu.getAnimations?.().find(animation => animation.transitionProperty === 'display' && animation.playState !== 'finished');
-            const finish = () => {
-                if (settingsMenu.hidden && !displayTransition()) panel.removeAttribute('data-agent-menu-open');
-            };
-            const animation = displayTransition();
-            if (animation) animation.finished.then(finish, finish);
-            else finish();
-        }
-        if (focus) (open ? menuItems()[0] : settingsToggle)?.focus({ preventScroll: true });
-    }
-
-    function placeSettingsMenu() {
-        const trigger = settingsToggle.getBoundingClientRect();
-        const below = window.innerHeight - trigger.bottom - 12;
-        const above = trigger.top - 12;
-        // The header can sit at the bottom while the body is outside the viewport.
-        const up = below < Math.min(settingsMenu.scrollHeight, 240) && above > below;
-        settingsMenu.toggleAttribute('data-agent-menu-up', up);
-        settingsMenu.style.top = up ? 'auto' : 'calc(100% + 8px)';
-        settingsMenu.style.bottom = up ? 'calc(100% + 8px)' : 'auto';
-        settingsMenu.style.maxHeight = `${Math.max(32, up ? above : below)}px`;
-        const left = trigger.right - settingsMenu.offsetWidth;
-        const desired = Math.max(5, Math.min(left, (document.documentElement.clientWidth || window.innerWidth) - settingsMenu.offsetWidth - 5));
-        settingsMenu.style.transform = `translateX(${desired - left}px)`;
-    }
-
-    const menuItems = () => Array.from(settingsMenu.querySelectorAll('button, a')).filter(button => !button.disabled && !button.closest('[hidden]') && getComputedStyle(button).display !== 'none');
 
     const node = (tag, className, text) => {
         const element = document.createElement(tag);
@@ -640,9 +569,11 @@
         $('[data-agent-attach]').disabled = prompt.disabled;
         $('[data-agent-file]').disabled = prompt.disabled;
         document.querySelectorAll('[data-agent-attachments] button').forEach(button => { button.disabled = prompt.disabled; });
-        $('[data-agent-new]').disabled = sending || deleting || changing.size > 0;
-        $('[data-agent-refresh]').disabled = !runId || loading || sending || changing.size > 0;
-        $('[data-agent-refresh]').setAttribute('aria-busy', String(refreshing));
+        shell.update({
+            newDisabled: sending || deleting || changing.size > 0,
+            refreshDisabled: !runId || loading || sending || changing.size > 0,
+            refreshing,
+        });
         const pending = progress.dataset.executionIndex === 'pending';
         progressState.textContent = sending ? '发送中' : loading ? '读取中' : pending ? '未发送' : run?.status === 'running' ? (run.partial?.text ? '回复中' : '思考中') : run ? statuses[run.status] || run.status : '尚未开始';
         if (pending || !run) progressUsage.textContent = '';
@@ -1462,23 +1393,22 @@
 
     function loadLists() { history?.reload(); }
 
-    panel.querySelectorAll('a[data-agent-tab]').forEach(link => {
-        link.addEventListener('click', event => {
-            if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (link.target && link.target !== '_self')) return;
-            const target = new URL(link.href);
-            const current = new URL(window.location.href);
-            const settings = document.querySelector('.csf-options[data-unique="oyiso"]');
-            const tab = settings?.querySelector(`.csf-nav a[data-tab-id="${link.dataset.agentTab}"]`);
-            const samePage = target.origin === current.origin && target.pathname === current.pathname && target.searchParams.get('page') === current.searchParams.get('page');
-            setPanel(false, false, false);
-            if (!samePage || !tab) return;
-            event.preventDefault();
-            // Use Oyiso's menu handler: changing only the hash leaves the previous section visible.
-            tab.click();
-            tab.focus({ preventScroll: true });
-            window.scrollTo({ top: 0, behavior: 'instant' });
-        });
-    });
+    function openModelSettings(event) {
+        const link = event.currentTarget;
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (link.target && link.target !== '_self')) return;
+        const target = new URL(link.href);
+        const current = new URL(window.location.href);
+        const settings = document.querySelector('.csf-options[data-unique="oyiso"]');
+        const tab = settings?.querySelector(`.csf-nav a[data-tab-id="${link.dataset.agentTab}"]`);
+        const samePage = target.origin === current.origin && target.pathname === current.pathname && target.searchParams.get('page') === current.searchParams.get('page');
+        setPanel(false, false, false);
+        if (!samePage || !tab) return;
+        event.preventDefault();
+        // Use Oyiso's menu handler: changing only the hash leaves the previous section visible.
+        tab.click();
+        tab.focus({ preventScroll: true });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }
     toolbarTrigger?.setAttribute('aria-controls', panel.id);
     toolbarTrigger?.setAttribute('aria-expanded', 'false');
     toolbarTrigger?.addEventListener('click', event => {
@@ -1508,76 +1438,57 @@
         });
     }
     syncLauncherToggles();
-    launcherToggles.forEach(toggle => toggle.addEventListener('click', () => setLauncherVisible(!config.showLauncher)));
     window.addEventListener('storage', event => {
         if (event.storageArea === localStorage && (event.key === storageKey + ':launcher' || event.key === null)) {
             setLauncherVisible(event.newValue !== '0', false);
         }
     });
-    launcher.addEventListener('click', () => { if (!panelOpen && !launcherWrapper.hidden) setPanel(true); });
-    launcher.addEventListener('contextmenu', event => {
-        if (panelOpen || launcherWrapper.hidden) return;
-        event.preventDefault();
-        openLauncherMenu(event.clientX, event.clientY);
+    shell.connect({
+        history() {
+            shell.update({ settingsOpen: false });
+            setHistory(panelHistory.hidden);
+        },
+        newConversation() {
+            if (!shell.getSnapshot().newDisabled) newConversation();
+        },
+        refresh() {
+            if (shell.getSnapshot().refreshDisabled) return;
+            shell.update({ settingsOpen: false });
+            rememberDraft();
+            poll(true);
+        },
+        fullscreen() {
+            shell.update({ settingsOpen: false });
+            setFullscreen(!fullscreen);
+        },
+        close: () => setPanel(false),
+        layout(choice) {
+            if (choice !== 'floating' && !shell.getSnapshot().canSplit) return;
+            if (choice !== 'floating') setSide(choice === 'left');
+            setLayout(choice === 'floating');
+        },
+        reset() {
+            setSide(false);
+            panel.dispatchEvent(new Event('oyiso-agent-reset-geometry'));
+        },
+        modelSettings: openModelSettings,
+        setLauncherVisible,
+        openLauncher() {
+            if (!panelOpen && !launcherWrapper.hidden) setPanel(true);
+        },
+        hideLauncher: () => setLauncherVisible(false),
     });
-    launcher.addEventListener('keydown', event => {
-        if (panelOpen || launcherWrapper.hidden || !(event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) return;
-        event.preventDefault();
-        const { left, bottom } = launcher.getBoundingClientRect();
-        openLauncherMenu(left, bottom);
-    });
-    $('[data-agent-launcher-open]', launcherMenu).addEventListener('click', () => setPanel(true));
-    $('[data-agent-launcher-hide]', launcherMenu).addEventListener('click', () => {
-        setLauncherVisible(false);
-        (toolbarMenu || toolbarTrigger)?.focus({ preventScroll: true });
-    });
-    launcherMenu.addEventListener('keydown', event => {
-        if (event.key === 'Escape' || event.key === 'Tab') {
-            if (event.key === 'Escape') event.preventDefault();
-            closeLauncherMenu(true);
-            return;
-        }
-        const index = launcherActions.indexOf(document.activeElement);
-        const last = launcherActions.length - 1;
-        const next = { Home: 0, End: last, ArrowDown: index === last ? 0 : index + 1, ArrowUp: index <= 0 ? last : index - 1 }[event.key];
-        if (next !== undefined) { event.preventDefault(); launcherActions[next]?.focus({ preventScroll: true }); }
-    });
-    document.addEventListener('pointerdown', event => { if (!launcherMenu.contains(event.target)) closeLauncherMenu(); });
-    historyToggle.addEventListener('click', () => { setSettingsMenu(false, false); setHistory(panelHistory.hidden); });
     $('[data-agent-history-back]').addEventListener('click', () => setHistory(false));
     historyDismiss.addEventListener('click', () => setHistory(false));
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
-    panel.addEventListener('oyiso-agent-geometry-start', () => { if (cancelPanelMotion) finishPanelMotion(); setSettingsMenu(false, false); });
-    $('[data-agent-close]').addEventListener('click', () => setPanel(false));
-    $('[data-agent-fullscreen-toggle]').addEventListener('click', () => { setSettingsMenu(false, false); setFullscreen(!fullscreen); });
-    settingsToggle.addEventListener('click', () => setSettingsMenu(settingsMenu.hidden));
-    $('[data-agent-refresh]').addEventListener('click', () => { setSettingsMenu(false, false); rememberDraft(); poll(true); });
-    layoutMenu.querySelectorAll('[data-agent-layout-choice]').forEach(button => button.addEventListener('click', () => {
-        if (button.disabled) return;
-        const choice = button.dataset.agentLayoutChoice;
-        if (choice !== 'floating') setSide(choice === 'left');
-        setLayout(choice === 'floating');
-        setSettingsMenu(false);
-    }));
-    $('[data-agent-reset]').addEventListener('click', () => {
-        setSettingsMenu(false);
-        setSide(false);
-        panel.dispatchEvent(new Event('oyiso-agent-reset-geometry'));
+    panel.addEventListener('oyiso-agent-geometry-start', () => {
+        if (cancelPanelMotion) finishPanelMotion();
+        shell.update({ settingsOpen: false, launcherMenuOpen: false });
     });
-    document.addEventListener('click', event => { if (!settingsMenu.hidden && !event.target.closest('[data-agent-settings-toggle], [data-agent-settings-menu]')) setSettingsMenu(false, false); });
-    window.addEventListener('resize', () => { closeLauncherMenu(); if (!settingsMenu.hidden) setSettingsMenu(false, false); });
-    settingsMenu.addEventListener('keydown', event => {
-        const buttons = menuItems();
-        const index = buttons.indexOf(document.activeElement);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : ['ArrowDown', 'ArrowRight'].includes(event.key) ? (index + 1) % buttons.length : ['ArrowUp', 'ArrowLeft'].includes(event.key) ? (index + buttons.length - 1) % buttons.length : -1;
-        if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
-    });
+    window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false }));
     document.addEventListener('keydown', event => {
-        if (!settingsMenu.hidden && (event.key === 'Escape' || event.key === 'Tab')) {
-            if (event.key === 'Escape') event.preventDefault();
-            setSettingsMenu(false, event.key === 'Escape');
-            return;
-        }
+        const { settingsOpen, launcherMenuOpen } = shell.getSnapshot();
+        if (event.defaultPrevented || settingsOpen || launcherMenuOpen) return;
         if (event.key === 'Escape' && panelOpen && (fullscreen || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
             event.preventDefault();
             if (!panelHistory.hidden && (!fullscreen || panel.dataset.historyLayout !== 'sidebar')) setHistory(false);
@@ -1652,7 +1563,6 @@
         rememberDraft();
         controls(); initialNotice(); prompt.focus();
     }
-    $('[data-agent-new]').addEventListener('click', newConversation);
 
     $('[data-agent-cancel]').addEventListener('click', async () => {
         if (cancelling.has(runId) || !run || !['queued', 'running'].includes(run.status)) return;

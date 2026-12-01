@@ -1244,11 +1244,11 @@ final class AgentTest extends TestCase
         self::assertTrue(wp_script_is('oyiso-agent', 'enqueued'));
         self::assertTrue(wp_script_is('oyiso-agent-panel', 'enqueued'));
         self::assertContains('oyiso-agent-panel', wp_scripts()->registered['oyiso-agent']->deps);
+        self::assertContains('oyiso-agent-shell', wp_scripts()->registered['oyiso-agent-panel']->deps);
+        self::assertContains('wp-element', wp_scripts()->registered['oyiso-agent-shell']->deps);
         self::assertStringContainsString('var oyisoAgent', wp_scripts()->get_data('oyiso-agent-panel', 'data'));
         self::assertTrue(wp_style_is('oyiso-agent', 'enqueued'));
         ob_start(); Oyiso_Agent_Admin::panel(); $html = ob_get_clean();
-        self::assertStringContainsString('id="oyiso-agent-launcher"', $html);
-        self::assertStringContainsString('aria-expanded="false"', $html);
         self::assertStringContainsString('aria-labelledby="oyiso-agent-title" hidden', $html);
         self::assertStringContainsString('id="oyiso-agent-chat"', $html);
         self::assertStringContainsString('id="oyiso-agent-launcher-wrap"', $html);
@@ -1256,21 +1256,19 @@ final class AgentTest extends TestCase
         self::assertStringContainsString('aria-label="调整助手宽度"', $html);
         self::assertSame(8, substr_count($html, 'data-agent-resize="'));
         self::assertStringContainsString('data-agent-drag tabindex="-1"', $html);
-        self::assertStringContainsString('data-agent-history-toggle aria-controls="oyiso-agent-panel-history"', $html);
+        self::assertStringContainsString('data-agent-toolbar-mount', $html);
+        self::assertStringContainsString('data-agent-model-settings-url=', $html);
         self::assertStringContainsString('data-agent-runs="panel"', $html);
-        self::assertStringContainsString('data-agent-layout-menu role="group"', $html);
-        self::assertStringContainsString('data-agent-layout-choice="left"', $html);
-        self::assertStringContainsString('data-agent-layout-choice="right"', $html);
-        self::assertStringContainsString('data-agent-reset', $html);
         self::assertStringContainsString('data-agent-history-dismiss', $html);
         self::assertStringNotContainsString('data-agent-tab="ai-agent/agent-records"', $html);
         self::assertStringNotContainsString('title="拖动调整宽度', $html);
         self::assertStringNotContainsString('<form', $html);
-        wp_dequeue_script('oyiso-agent'); wp_dequeue_script('oyiso-agent-page'); wp_dequeue_script('oyiso-agent-panel'); wp_dequeue_style('oyiso-agent');
+        wp_dequeue_script('oyiso-agent'); wp_dequeue_script('oyiso-agent-page'); wp_dequeue_script('oyiso-agent-panel'); wp_dequeue_script('oyiso-agent-shell'); wp_dequeue_style('oyiso-agent');
         wp_set_current_user(0);
         Oyiso_Agent_Admin::assets('index.php');
         self::assertFalse(wp_script_is('oyiso-agent', 'enqueued'));
         self::assertFalse(wp_script_is('oyiso-agent-panel', 'enqueued'));
+        self::assertFalse(wp_script_is('oyiso-agent-shell', 'enqueued'));
         ob_start(); Oyiso_Agent_Admin::panel(); $html = ob_get_clean();
         self::assertSame('', $html);
     }
@@ -1278,7 +1276,7 @@ final class AgentTest extends TestCase
     public function testDisabledAgentEmitsNoGlobalMarkupOrAssetsEvenOnItsSettingsPage(): void
     {
         update_option('oyiso', array_merge(Oyiso_Agent_Config::options(), ['agent_enabled' => false]), false);
-        foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-page'] as $handle) {
+        foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-shell', 'oyiso-agent-page'] as $handle) {
             wp_dequeue_script($handle);
             wp_deregister_script($handle);
         }
@@ -1286,7 +1284,7 @@ final class AgentTest extends TestCase
         wp_deregister_style('oyiso-agent');
         foreach (['index.php', 'plugins_page_oyiso'] as $hook) {
             Oyiso_Agent_Admin::assets($hook);
-            foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-page'] as $handle) {
+            foreach (['oyiso-agent', 'oyiso-agent-panel', 'oyiso-agent-shell', 'oyiso-agent-page'] as $handle) {
                 self::assertFalse(wp_script_is($handle, 'enqueued'));
                 self::assertFalse(wp_script_is($handle, 'registered'));
             }

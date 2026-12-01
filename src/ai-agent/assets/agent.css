@@ -4,7 +4,7 @@ body.admin-bar { --oyiso-agent-bar-height: 32px; }
 body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-menu-width: 0px; }
 .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-panel { padding: 24px; }
 .oyiso-agent { color: #1d2327; min-width: 0; }
-.oyiso-agent [hidden], #oyiso-agent-panel[hidden], #oyiso-agent-launcher-wrap[hidden], #oyiso-agent-launcher-menu[hidden], #wpadminbar #wp-admin-bar-oyiso-agent[hidden] { display: none !important; }
+.oyiso-agent [hidden], #oyiso-agent-panel[hidden], #oyiso-agent-launcher-wrap[hidden], #wpadminbar #wp-admin-bar-oyiso-agent[hidden] { display: none !important; }
 .oyiso-agent h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.5; }
 .oyiso-agent h3 { margin: 0 0 12px; font-size: 14px; }
 .oyiso-agent h4 { margin: 0; font-size: 13px; }
@@ -46,7 +46,6 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap { transition: transfor
 #oyiso-agent-panel { --oyiso-agent-gutter: 24px; --oyiso-agent-line: #e7e9ec; --oyiso-agent-subtle: #f6f7f8; position: fixed; z-index: 9990; right: 24px; bottom: 24px; display: flex; flex-direction: column; width: var(--oyiso-agent-panel-width, 480px); max-width: calc(100vw - 48px); height: min(720px, calc(100dvh - var(--oyiso-agent-bar-height) - 48px)); box-sizing: border-box; overflow: hidden; border: 1px solid var(--oyiso-agent-line); border-radius: 6px; background: #fff; color: #1d2327; font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; box-shadow: 0 12px 48px #00000014, 0 2px 8px #00000008; text-align: left; opacity: 0; transform: translateY(24px); pointer-events: none; }
 #oyiso-agent-panel[data-agent-window] { z-index: 100000; max-width: 100vw; border: 1px solid var(--oyiso-agent-line); transform: scale(.9); }
 #oyiso-agent-panel[data-agent-window]:not([data-agent-fullscreen]) { border-color: #d5d9df; border-radius: 10px; box-shadow: 0 20px 64px #0000002e, 0 4px 16px #0000001f; }
-#oyiso-agent-panel[data-agent-menu-open] { overflow: visible; }
 .oyiso-agent-page-context { flex-shrink: 0; margin: 0; padding: 8px var(--oyiso-agent-gutter, 20px); background: var(--oyiso-agent-subtle, #f6f7f8); color: #646970; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .oyiso-agent-content-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #oyiso-agent-panel[data-agent-fullscreen] { border-radius: 0; box-shadow: none; }
@@ -94,16 +93,13 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 #oyiso-agent-panel .oyiso-agent-new { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0 8px; border-color: transparent; background: transparent; color: #50575e; box-shadow: none; }
 #oyiso-agent-panel .oyiso-agent-new:hover:not(:disabled) { background: var(--oyiso-agent-subtle); color: #1d2327; }
 .oyiso-agent-new svg { width: 15px; height: 15px; }
-.oyiso-agent-settings-wrap { position: relative; display: flex; }
-.oyiso-agent-settings-menu { position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; width: 200px; padding: 6px; box-sizing: border-box; overflow-y: auto; border: 1px solid var(--oyiso-agent-line, #e7e9ec); border-radius: 4px; background: #fff; box-shadow: 0 8px 28px #00000014; }
-.oyiso-agent-settings-menu, .oyiso-agent-context-detail { transition: opacity var(--oyiso-agent-control-duration) ease, translate var(--oyiso-agent-control-duration) ease, display var(--oyiso-agent-control-duration) allow-discrete; }
-.oyiso-agent-settings-menu { --oyiso-agent-menu-offset: -4px; }
-.oyiso-agent-settings-menu[data-agent-menu-up] { --oyiso-agent-menu-offset: 4px; }
-.oyiso-agent-settings-menu[hidden] { opacity: 0; translate: 0 var(--oyiso-agent-menu-offset); pointer-events: none; }
-@starting-style {
-    .oyiso-agent-settings-menu:not([hidden]) { opacity: 0; translate: 0 var(--oyiso-agent-menu-offset); }
-}
-#oyiso-agent-launcher-menu { position: fixed; z-index: 9992; top: 0; right: auto; width: 164px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+.oyiso-agent-launcher-trigger { display: flex; }
+.oyiso-agent-menu-positioner { z-index: 100002; }
+.oyiso-agent-settings-menu { --oyiso-agent-menu-offset: -4px; width: min(212px, var(--available-width, calc(100vw - 16px))); max-height: var(--available-height, calc(100dvh - 16px)); padding: 6px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid #e7e9ec; border-radius: 8px; background: #fff; color: #1d2327; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; box-shadow: 0 8px 28px #00000024; outline: none; transition: opacity var(--oyiso-agent-control-duration) ease, translate var(--oyiso-agent-control-duration) ease; }
+.oyiso-agent-settings-menu[data-side="top"] { --oyiso-agent-menu-offset: 4px; }
+.oyiso-agent-settings-menu:is([data-starting-style], [data-ending-style]) { opacity: 0; translate: 0 var(--oyiso-agent-menu-offset); pointer-events: none; }
+.oyiso-agent-context-detail { transition: opacity var(--oyiso-agent-control-duration) ease, translate var(--oyiso-agent-control-duration) ease, display var(--oyiso-agent-control-duration) allow-discrete; }
+#oyiso-agent-launcher-menu { width: min(164px, var(--available-width, calc(100vw - 16px))); }
 @media screen and (max-width: 782px) {
     #wpadminbar #wp-admin-bar-oyiso:has(#wp-admin-bar-oyiso-agent:not([hidden])) { display: block; }
     #wpadminbar #wp-admin-bar-oyiso:has(#wp-admin-bar-oyiso-agent:not([hidden])) > .ab-item { padding-inline: 8px; }
@@ -116,25 +112,22 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 [data-agent-launcher-toggle][aria-checked="true"] .oyiso-agent-launcher-switch { background: var(--oyiso-color-primary, #3858e9); }
 [data-agent-launcher-toggle][aria-checked="true"] .oyiso-agent-launcher-switch::after { inset-inline-start: 12px; }
 .oyiso-agent-icon-button, .oyiso-agent-context-button, .oyiso-agent-settings-menu :is(button, a) { transition: background-color var(--oyiso-agent-control-duration) ease, color var(--oyiso-agent-control-duration) ease; }
-#oyiso-agent-panel .oyiso-agent-settings-menu :is(button, a),
-.oyiso-agent-settings-menu :is(button, a) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 0; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 2px; background: transparent; color: #1d2327; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; text-decoration: none; cursor: pointer; }
+.oyiso-agent-settings-menu [role^="menuitem"] { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 0; box-sizing: border-box; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: #1d2327; font: inherit; text-align: left; text-decoration: none; cursor: pointer; outline-offset: -2px; }
 .oyiso-agent-settings-menu svg { width: 16px; height: 16px; }
-#oyiso-agent-panel .oyiso-agent-settings-menu :is(button, a):hover:not(:disabled), #oyiso-agent-panel [data-agent-settings-toggle][aria-expanded="true"],
-.oyiso-agent-settings-menu :is(button, a):hover:not(:disabled), [data-agent-settings-toggle][aria-expanded="true"] { background: #f0f0f1; }
-#oyiso-agent-panel .oyiso-agent-settings-menu button:disabled,
-.oyiso-agent-settings-menu button:disabled { color: #a7aaad; cursor: default; }
+.oyiso-agent-settings-menu [data-highlighted], #oyiso-agent-panel [data-agent-settings-toggle][aria-expanded="true"] { background: #f0f0f1; }
+.oyiso-agent-settings-menu [data-disabled] { color: #a7aaad; cursor: default; }
 .oyiso-agent-layout-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #e5e5e5; }
-#oyiso-agent-panel .oyiso-agent-settings-menu .oyiso-agent-layout-grid button,
-.oyiso-agent-settings-menu .oyiso-agent-layout-grid button { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 2px; font-size: 11px; text-align: center; }
-#oyiso-agent-panel .oyiso-agent-layout-grid button[aria-checked="true"],
-.oyiso-agent-layout-grid button[aria-checked="true"] { background: #f0f0f1; color: var(--oyiso-color-primary, #3858e9); }
+.oyiso-agent-layout-grid > [role="group"] { display: contents; }
+.oyiso-agent-settings-menu .oyiso-agent-layout-grid [role^="menuitem"] { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 2px; font-size: 11px; text-align: center; }
+.oyiso-agent-settings-menu .oyiso-agent-layout-grid [aria-checked="true"]:not([data-disabled]) { background: #f0f0f1; color: var(--oyiso-color-primary, #3858e9); }
 #oyiso-agent-panel [data-agent-history-toggle][aria-expanded="true"],
 [data-agent-history-toggle][aria-expanded="true"] { background: #f0f0f1; }
 #oyiso-agent-panel [data-agent-fullscreen-toggle][aria-pressed="true"],
 [data-agent-fullscreen-toggle][aria-pressed="true"] { background: #f0f0f1; }
 [data-agent-refresh][aria-busy="true"] svg { animation: oyiso-agent-refresh 1s linear infinite; }
 @keyframes oyiso-agent-refresh { to { transform: rotate(360deg); } }
-#oyiso-agent-launcher:focus-visible, #oyiso-agent-launcher-menu button:focus-visible, .oyiso-agent-panel :is(button, a, textarea, summary):focus-visible { outline: 2px solid var(--wp-admin-theme-color, #3858e9); outline-offset: 2px; }
+#oyiso-agent-launcher:focus-visible, .oyiso-agent-settings-menu [role^="menuitem"]:focus-visible, .oyiso-agent-panel :is(button, a, textarea, summary):focus-visible { outline: 2px solid var(--wp-admin-theme-color, #3858e9); }
+.oyiso-agent-panel :is(button, a, textarea, summary):focus-visible { outline-offset: 2px; }
 #oyiso-agent-launcher:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .oyiso-agent-panel .button { border-radius: 4px; }
 .oyiso-agent-panel .button-primary { background: var(--oyiso-color-primary, #3858e9); border-color: var(--oyiso-color-primary, #3858e9); color: #fff; }

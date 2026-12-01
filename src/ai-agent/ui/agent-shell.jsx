@@ -1,0 +1,139 @@
+import { createPortal, createRoot, flushSync, useSyncExternalStore } from '@wordpress/element';
+import { ContextMenu } from '@base-ui/react/context-menu';
+import { Menu } from '@base-ui/react/menu';
+import { Clock, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
+import { ContextMenuContent, DropdownMenuContent } from './menus';
+
+const layouts = [
+    { value: 'left', label: '左侧', name: '左侧分屏', Icon: PanelLeft },
+    { value: 'right', label: '右侧', name: '右侧分屏', Icon: PanelRight },
+    { value: 'floating', label: '悬浮', name: '悬浮窗', Icon: PanelsTopLeft },
+];
+const menuButton = <button type="button" />;
+const emptyActions = {};
+
+function IconButton({ icon: Icon, label, ...props }) {
+    return <button type="button" className="oyiso-agent-icon-button" aria-label={label} title={label} {...props}><Icon aria-hidden="true" /></button>;
+}
+
+function moveMenuFocus(event) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const items = [...event.currentTarget.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])')];
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    items[(index + items.length + (event.key === 'ArrowRight' ? 1 : -1)) % items.length].focus();
+}
+
+function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
+    return (
+        <Menu.Root modal={false} open={view.settingsOpen} onOpenChange={open => update({ settingsOpen: open && getSnapshot().panelOpen })}>
+            <Menu.Trigger type="button" className="oyiso-agent-icon-button" data-agent-settings-toggle aria-label="设置" title="设置">
+                <Settings aria-hidden="true" />
+            </Menu.Trigger>
+            <DropdownMenuContent id="oyiso-agent-settings-menu" data-agent-settings-menu aria-label="助手设置" onKeyDown={moveMenuFocus}>
+                <Menu.Group className="oyiso-agent-layout-grid" data-agent-layout-menu aria-label="窗口布局">
+                    <Menu.RadioGroup value={view.layout}>
+                        {layouts.map(({ value, label, name, Icon }) => (
+                            <Menu.RadioItem key={value} value={value} data-agent-layout-choice={value}
+                                disabled={value !== 'floating' && !view.canSplit} aria-label={name}
+                                title={value === 'floating' || view.canSplit ? name : '窗口较窄，请放大浏览器窗口后使用分屏'}
+                                render={menuButton} nativeButton onClick={() => actions.layout(value)}>
+                                <Icon aria-hidden="true" /><span>{label}</span>
+                            </Menu.RadioItem>
+                        ))}
+                    </Menu.RadioGroup>
+                    <Menu.Item render={menuButton} nativeButton data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口" onClick={actions.reset}>
+                        <RotateCcw aria-hidden="true" /><span>重置</span>
+                    </Menu.Item>
+                </Menu.Group>
+                <Menu.CheckboxItem render={menuButton} nativeButton checked={view.showLauncher} closeOnClick={false}
+                    disabled={!view.enabled} onCheckedChange={visible => actions.setLauncherVisible(visible)} data-agent-launcher-toggle>
+                    <span>显示悬浮球</span><span className="oyiso-agent-launcher-switch" aria-hidden="true" />
+                </Menu.CheckboxItem>
+                <Menu.LinkItem href={modelUrl} className="oyiso-agent-settings-link" aria-label="模型配置" data-agent-tab="ai-agent/agent-model" onClick={actions.modelSettings}>
+                    <SlidersHorizontal aria-hidden="true" /><span>模型配置</span>
+                </Menu.LinkItem>
+            </DropdownMenuContent>
+        </Menu.Root>
+    );
+}
+
+function Launcher({ view, getSnapshot, update, actions }) {
+    function handleMenuKey(event) {
+        if (event.defaultPrevented || !(event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) return;
+        event.preventDefault();
+        const button = event.currentTarget;
+        const { left, bottom } = button.getBoundingClientRect();
+        button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: left, clientY: bottom }));
+    }
+
+    function focusAfterMenu() {
+        const current = getSnapshot();
+        if (current.panelOpen) return document.querySelector('[data-agent-close]');
+        if (!current.enabled) return false;
+        if (current.showLauncher) return document.getElementById('oyiso-agent-launcher');
+        return document.querySelector('#wp-admin-bar-oyiso > a, #wp-admin-bar-oyiso-agent > a');
+    }
+
+    return (
+        <ContextMenu.Root modal={false} open={view.launcherMenuOpen}
+            onOpenChange={open => update({ launcherMenuOpen: open && view.enabled && view.showLauncher && !view.panelOpen })}>
+            <ContextMenu.Trigger className="oyiso-agent-launcher-trigger">
+                <button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help"
+                    aria-controls="oyiso-agent-panel" aria-expanded={view.panelOpen} title="AI 助手（右键打开菜单）"
+                    onClick={actions.openLauncher} onKeyDown={handleMenuKey}>
+                    <span><MessageCircle aria-hidden="true" /></span><span>AI 助手</span>
+                    <MessageCircle className="oyiso-agent-launcher-edge-icon" aria-hidden="true" />
+                </button>
+            </ContextMenu.Trigger>
+            <ContextMenuContent id="oyiso-agent-launcher-menu" aria-label="悬浮球设置" finalFocus={focusAfterMenu}>
+                <ContextMenu.Item render={menuButton} nativeButton data-agent-launcher-open onClick={actions.openLauncher}>打开 AI 助手</ContextMenu.Item>
+                <ContextMenu.Item render={menuButton} nativeButton data-agent-launcher-hide onClick={actions.hideLauncher}>隐藏悬浮球</ContextMenu.Item>
+            </ContextMenuContent>
+        </ContextMenu.Root>
+    );
+}
+
+const toolbar = document.querySelector('[data-agent-toolbar-mount]');
+const launcher = document.getElementById('oyiso-agent-launcher-wrap');
+
+if (toolbar && launcher) {
+    let snapshot = { enabled: false, showLauncher: true, panelOpen: false, historyOpen: false,
+        fullscreen: false, refreshing: false, newDisabled: true, refreshDisabled: true,
+        settingsOpen: false, launcherMenuOpen: false, canSplit: false, layout: 'right',
+    };
+    const listeners = new Set();
+    const getSnapshot = () => snapshot;
+    function subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    }
+    function update(patch) {
+        if (!Object.keys(patch).some(key => snapshot[key] !== patch[key])) return;
+        snapshot = { ...snapshot, ...patch };
+        listeners.forEach(listener => listener());
+    }
+    function AssistantShell() {
+        const view = useSyncExternalStore(subscribe, getSnapshot);
+        const actions = view.actions ?? emptyActions;
+        return (
+            <>
+                <IconButton icon={Clock} label="对话记录" data-agent-history-toggle aria-controls="oyiso-agent-panel-history" aria-expanded={view.historyOpen} onClick={actions.history} />
+                <button type="button" className="button oyiso-agent-new" data-agent-new onClick={actions.newConversation} disabled={view.newDisabled}>
+                    <Plus aria-hidden="true" /><span>新建对话</span>
+                </button>
+                <IconButton icon={RefreshCw} label="刷新当前对话" data-agent-refresh aria-busy={view.refreshing} onClick={actions.refresh} disabled={view.refreshDisabled} />
+                <AssistantSettings view={view} modelUrl={toolbar.dataset.agentModelSettingsUrl} getSnapshot={getSnapshot} update={update} actions={actions} />
+                <IconButton icon={view.fullscreen ? Minimize : Maximize} label={view.fullscreen ? '退出全屏' : '全屏'} data-agent-fullscreen-toggle aria-pressed={view.fullscreen} onClick={actions.fullscreen} />
+                <IconButton icon={X} label="关闭助手" data-agent-close onClick={actions.close} />
+                {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
+            </>
+        );
+    }
+
+    window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
+    const root = createRoot(toolbar);
+    // Geometry initialization immediately measures the launcher element.
+    flushSync(() => root.render(<AssistantShell />));
+}

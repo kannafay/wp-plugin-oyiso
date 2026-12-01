@@ -223,7 +223,9 @@ final class Oyiso_Agent_Admin
         }
         Oyiso_Agent_File_Manager::previewAssets();
         wp_enqueue_style('oyiso-agent', plugins_url('assets/agent.css', __FILE__), ['oyiso-modals'], (string) filemtime(__DIR__ . '/assets/agent.css'));
-        wp_enqueue_script('oyiso-agent-panel', plugins_url('assets/panel.js', __FILE__), [], (string) filemtime(__DIR__ . '/assets/panel.js'), true);
+        $shell = require __DIR__ . '/assets/agent-shell.asset.php';
+        wp_enqueue_script('oyiso-agent-shell', plugins_url('assets/agent-shell.js', __FILE__), $shell['dependencies'], $shell['version'], true);
+        wp_enqueue_script('oyiso-agent-panel', plugins_url('assets/panel.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/panel.js'), true);
         wp_enqueue_script('oyiso-agent-page', plugins_url('assets/page-context.js', __FILE__), ['oyiso-agent-panel'], (string) filemtime(__DIR__ . '/assets/page-context.js'), true);
         wp_add_inline_script('oyiso-agent-page', 'window.oyisoAgent.pageContext = ' . wp_json_encode(Oyiso_Agent_Page_Context::current()) . ';', 'before');
         wp_enqueue_script('oyiso-agent-markdown-it', plugins_url('assets/lib/markdown-it.min.js', __FILE__), [], '15.0.3', true);
@@ -274,39 +276,14 @@ final class Oyiso_Agent_Admin
         readfile(__DIR__ . '/assets/lucide.svg');
         ?>
         <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
-        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing><button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help" aria-controls="oyiso-agent-panel" aria-expanded="false" title="AI 助手（右键打开菜单）"><span><?php self::icon('message-circle'); ?></span><span>AI 助手</span><?php self::icon('message-circle', 'oyiso-agent-launcher-edge-icon'); ?></button></div>
-        <div id="oyiso-agent-launcher-menu" class="oyiso-agent-settings-menu" role="menu" aria-label="悬浮球设置" hidden inert>
-            <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-open>打开 AI 助手</button>
-            <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-hide>隐藏悬浮球</button>
-        </div>
+        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing></div>
         <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" aria-labelledby="oyiso-agent-title" hidden>
             <?php foreach (['w', 'e', 'n', 's', 'nw', 'ne', 'sw', 'se'] as $edge): ?>
                 <div class="oyiso-agent-resize" data-agent-resize="<?php echo esc_attr($edge); ?>" <?php if (strlen($edge) === 1): ?>role="separator" tabindex="0" aria-label="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? '调整助手宽度' : '调整助手高度'); ?>" aria-controls="oyiso-agent-panel" aria-orientation="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? 'vertical' : 'horizontal'); ?>"<?php else: ?>aria-hidden="true"<?php endif; ?>></div>
             <?php endforeach; ?>
             <header class="oyiso-agent-panel-heading" data-agent-drag tabindex="-1">
                 <h2 id="oyiso-agent-title">AI 助手</h2>
-                <div class="oyiso-agent-panel-actions">
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-history-toggle aria-controls="oyiso-agent-panel-history" aria-expanded="false" aria-label="对话记录" title="对话记录"><?php self::icon('clock'); ?></button>
-                    <button type="button" class="button oyiso-agent-new" data-agent-new><?php self::icon('plus'); ?><span>新建对话</span></button>
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-refresh title="刷新当前对话" aria-label="刷新当前对话" aria-busy="false"><?php self::icon('refresh-cw'); ?></button>
-                    <div class="oyiso-agent-settings-wrap">
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-settings-toggle title="设置" aria-label="设置" aria-haspopup="menu" aria-controls="oyiso-agent-settings-menu" aria-expanded="false"><?php self::icon('settings'); ?></button>
-                    <div id="oyiso-agent-settings-menu" class="oyiso-agent-settings-menu" data-agent-settings-menu role="menu" aria-label="助手设置" hidden inert>
-                    <div class="oyiso-agent-layout-grid" data-agent-layout-menu role="group" aria-label="窗口布局">
-                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="左侧分屏" title="左侧分屏" data-agent-layout-choice="left"><?php self::icon('panel-left'); ?><span>左侧</span></button>
-                        <button type="button" role="menuitemradio" aria-checked="true" aria-label="右侧分屏" title="右侧分屏" data-agent-layout-choice="right"><?php self::icon('panel-right'); ?><span>右侧</span></button>
-                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="悬浮窗" title="悬浮窗" data-agent-layout-choice="floating"><?php self::icon('panels-top-left'); ?><span>悬浮</span></button>
-                        <button type="button" role="menuitem" data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口"><?php self::icon('rotate-ccw'); ?><span>重置</span></button>
-                    </div>
-                    <button type="button" role="menuitemcheckbox" aria-checked="true" data-agent-launcher-toggle><span>显示悬浮球</span><span class="oyiso-agent-launcher-switch" aria-hidden="true"></span></button>
-                    <a role="menuitem" class="oyiso-agent-settings-link" data-agent-tab="ai-agent/agent-model" href="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-label="模型配置"><?php self::icon('sliders-horizontal'); ?><span>模型配置</span></a>
-                    </div></div>
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-fullscreen-toggle title="全屏" aria-label="全屏" aria-pressed="false">
-                        <span data-agent-fullscreen-icon="enter" aria-hidden="true"><?php self::icon('maximize'); ?></span>
-                        <span data-agent-fullscreen-icon="exit" aria-hidden="true" hidden><?php self::icon('minimize'); ?></span>
-                    </button>
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-close title="关闭助手" aria-label="关闭助手"><?php self::icon('x'); ?></button>
-                </div>
+                <div class="oyiso-agent-panel-actions" data-agent-toolbar-mount data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>"></div>
             </header>
             <div class="oyiso-agent-panel-body">
                 <section id="oyiso-agent-panel-history" class="oyiso-agent-panel-history" data-agent-runs="panel" aria-labelledby="oyiso-agent-history-title" hidden>

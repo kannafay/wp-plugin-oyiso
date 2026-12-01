@@ -192,7 +192,7 @@
     function start(event, type, edge = '') {
         if (!config.enabled || gesture || event.button !== 0 || event.isPrimary === false || (type === 'window' && docked()) || (type === 'resize' && docked() && edge !== dockEdge())) return;
         if (type !== 'launcher' && panel.hasAttribute('data-agent-fullscreen')) return;
-        if (type === 'launcher' && launcher.getAttribute('aria-expanded') === 'true') return;
+        if (type === 'launcher' && panel.getAttribute('aria-hidden') === 'false') return;
         panel.dispatchEvent(new Event('oyiso-agent-geometry-start'));
         clearTimeout(clickTimer);
         suppressClick = false;
@@ -331,7 +331,7 @@
     window.addEventListener('blur', () => finish(null, true));
     function sync() {
         if (gesture) finish(null, true);
-        const expanded = launcher.getAttribute('aria-expanded') === 'true';
+        const expanded = panel.getAttribute('aria-hidden') === 'false';
         const enabled = config.enabled && config.showLauncher;
         wrapper.hidden = !enabled || (expanded && !document.body.classList.contains('oyiso-agent-transitioning'));
         wrapper.toggleAttribute('inert', !enabled || expanded);

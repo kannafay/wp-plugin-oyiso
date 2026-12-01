@@ -25,6 +25,7 @@ ob_start();
 $parts['launcher'] = ob_get_clean();
 echo json_encode($parts);`], { encoding: 'utf8' }));
 const script = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.js'), 'utf8');
+const shellScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent-shell.js'), 'utf8');
 const panelScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/panel.js'), 'utf8');
 const markdownVendor = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/lib/markdown-it.min.js'), 'utf8');
 const markdownScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/markdown.js'), 'utf8');
@@ -38,6 +39,11 @@ const csfScript = fs.readFileSync(path.join(repo, 'assets/js/main.min.js'), 'utf
 const nativeNavigation = Array.from(fs.readFileSync(path.join(repo, 'src/_init.php'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g), match => match[1]).find(source => source.includes('function switchToSection(tabId)'));
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const jquery = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/jquery/jquery.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
 function frameClock(window) {
     let time = 0, sequence = 0;
@@ -49,7 +55,41 @@ function frameClock(window) {
         finish() { for (let i = 0; i < 80 && frames.size; i++) this.tick(); assert.equal(frames.size, 0); },
     };
 }
-const chooseLayout = (f, mode) => { if (f.$('[data-agent-settings-menu]').hidden) f.$('[data-agent-settings-toggle]').click(); f.$(`[data-agent-layout-choice="${mode}"]`).click(); };
+const settingsOpen = f => f.$('[data-agent-settings-toggle]').getAttribute('aria-expanded') === 'true';
+function openSettings(f) {
+    if (!settingsOpen(f)) f.click('[data-agent-settings-toggle]');
+    return f.$('[data-agent-settings-menu]');
+}
+async function chooseLayout(f, mode) {
+    await settle();
+    openSettings(f);
+    f.click(`[data-agent-layout-choice="${mode}"]`);
+    await settle();
+}
+async function resetLayout(f) {
+    await settle();
+    openSettings(f);
+    f.click('[data-agent-reset]');
+    await settle();
+}
+function menuKey(f, key, options = {}) {
+    f.flush(() => f.window.document.activeElement.dispatchEvent(new f.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options })));
+}
+function assertFocused(f, selector) {
+    const active = f.window.document.activeElement;
+    assert.ok(active.matches(selector), `Expected focus on ${selector}, got ${active.tagName} ${active.getAttribute('role') || ''} ${active.textContent.trim().slice(0, 28)}`);
+}
+function rightClick(f) {
+    const event = new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 });
+    f.flush(() => f.$('#oyiso-agent-launcher').dispatchEvent(event));
+    return event;
+}
+function outsidePress(f) {
+    f.flush(() => {
+        const body = f.window.document.body;
+        for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click']) body.dispatchEvent(new f.window.MouseEvent(type, { bubbles: true, cancelable: true }));
+    });
+}
 
 const task = (extra = {}) => ({ id: 12, revision: 'a'.repeat(64), status: 'completed', step: 1, tokens: 42, conversation: [], events: [], changes: [], error: '', recoverable: false, ...extra });
 const proposal = () => ({ id: '12345678-1234-1234-1234-123456789abc', product_id: 99, name: '商品示例', before: { description: '<p>Original</p>' }, after: { description: '<p>Proposed</p>' }, status: 'pending' });
@@ -76,6 +116,9 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
         return { ok: response.ok !== false, status: response.status || 200, json: async () => response.body || response };
     };
     window.eval(jquery);
+    for (const source of reactScripts) window.eval(source);
+    window.eval(shellScript);
+    const flush = window.wp.element.flushSync;
     if (view.nativeNavigation) { window.eval(csfScript); window.eval(nativeNavigation); }
     before(window);
     if (!view.closed && window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open') === null) window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open', '1');
@@ -87,10 +130,10 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     window.eval(liveScript);
     window.eval(pageScript);
     view.afterGeometry?.(window);
-    window.eval(script);
+    flush(() => window.eval(script));
     t.after(() => { window.close(); assert.deepEqual(errors, []); });
     const $ = selector => window.document.querySelector(selector);
-    return { window, calls, $ };
+    return { window, calls, $, flush, click: selector => flush(() => $(selector).click()) };
 }
 
 function geometry(window, width = 1600, height = 1000) {
@@ -618,44 +661,41 @@ test('Enter used to confirm IME composition never submits until composition has 
 
 test('history is directly accessible in the toolbar and settings retain keyboard navigation', async t => {
     const f = fixture(t);
-    const settings = f.$('[data-agent-settings-menu]'); const toggle = f.$('[data-agent-settings-toggle]');
+    const settings = openSettings(f);
+    const toggle = f.$('[data-agent-settings-toggle]');
+    await settle();
     for (const selector of ['[data-agent-layout-choice="left"]', '[data-agent-reset]']) {
         assert.equal(settings.contains(f.$(selector)), true);
-        const reference = f.$(selector).querySelector('svg use').getAttribute('href');
-        assert.match(reference, /^#oyiso-agent-lucide-/);
-        assert.equal(f.$(reference).localName, 'symbol');
+        assert.ok(f.$(selector).querySelector('svg.lucide'));
         assert.ok(f.$(selector).textContent.trim());
     }
-    assert.equal(f.$('[data-agent-history-toggle]').parentElement, f.$('.oyiso-agent-panel-actions'));
+    assert.ok(f.$('[data-agent-history-toggle]').parentElement.matches('.oyiso-agent-panel-actions'));
     assert.equal(settings.contains(f.$('[data-agent-history-toggle]')), false);
-    assert.equal(toggle.parentElement.previousElementSibling, f.$('[data-agent-refresh]'));
-    assert.equal(f.$('[data-agent-fullscreen-toggle]').nextElementSibling, f.$('[data-agent-close]'));
-    toggle.click(); assert.equal(settings.hidden, false); assert.equal(settings.hasAttribute('inert'), false); assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-    settings.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    assert.equal(f.window.document.activeElement, f.$('[data-agent-layout-choice="right"]'));
-    settings.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.equal(settings.hidden, true); assert.equal(settings.hasAttribute('inert'), true); assert.equal(f.window.document.activeElement, toggle);
-    toggle.click(); f.window.document.body.click(); assert.equal(settings.hidden, true);
-    assert.equal(f.$('[data-agent-refresh]').disabled, true);
+    const toolbarButtons = [...f.$('.oyiso-agent-panel-actions').querySelectorAll('button')];
+    assert.ok(toolbarButtons[toolbarButtons.indexOf(toggle) - 1].matches('[data-agent-refresh]'));
+    assert.ok(toolbarButtons[toolbarButtons.indexOf(toggle) + 1].matches('[data-agent-fullscreen-toggle]'));
+    assert.ok(toolbarButtons.at(-1).matches('[data-agent-close]'));
+    assert.equal(settingsOpen(f), true);
+    menuKey(f, 'ArrowDown');
     await settle();
+    assertFocused(f, '[data-agent-layout-choice="right"]');
+    menuKey(f, 'Escape');
+    await settle();
+    assert.equal(settingsOpen(f), false);
+    assertFocused(f, '[data-agent-settings-toggle]');
+    openSettings(f);
+    outsidePress(f);
+    assert.equal(settingsOpen(f), false);
+    assert.equal(f.$('[data-agent-refresh]').disabled, true);
 });
 
-test('settings menu opens upwards within the viewport when the header is at the bottom', t => {
-    const f = fixture(t, undefined, {}, window => {
-        geometry(window);
-        const toggle = window.document.querySelector('[data-agent-settings-toggle]');
-        toggle.getBoundingClientRect = () => ({ top: 940, bottom: 972, left: 8, right: 40, width: 32, height: 32 });
-        Object.defineProperties(window.document.querySelector('[data-agent-settings-menu]'), { scrollHeight: { get: () => 190 }, offsetWidth: { get: () => 196 } });
-    });
-    f.$('[data-agent-settings-toggle]').click();
-    const menu = f.$('[data-agent-settings-menu]');
-    assert.equal(menu.style.top, 'auto');
-    assert.equal(menu.style.bottom, 'calc(100% + 8px)');
-    assert.equal(menu.style.maxHeight, '928px');
-    assert.equal(menu.style.transform, 'translateX(161px)');
-    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-menu-open'), true);
-    f.$('[data-agent-settings-toggle]').click();
-    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-menu-open'), false);
+test('settings menu positions outside the clipping panel and closes on viewport resize', t => {
+    const f = fixture(t, undefined, {}, geometry);
+    const menu = openSettings(f);
+    assert.equal(f.$('#oyiso-agent-panel').contains(menu), false);
+    assert.equal(menu.parentElement.style.position, 'fixed');
+    f.flush(() => f.window.dispatchEvent(new f.window.Event('resize')));
+    assert.equal(settingsOpen(f), false);
 });
 
 test('refresh reloads only the current conversation and preserves draft model choice and geometry', async t => {
@@ -2377,44 +2417,41 @@ test('toolbar wakes the existing panel with the launcher hidden and the settings
     assert.equal(f.window.document.activeElement, f.$('#wp-admin-bar-oyiso > a'));
 
     toolbar.click();
-    f.$('[data-agent-settings-toggle]').click();
+    openSettings(f);
     const toggle = f.$('[data-agent-launcher-toggle]');
     assert.equal(toggle.getAttribute('aria-checked'), 'false');
-    toggle.click();
+    f.click('[data-agent-launcher-toggle]');
     assert.equal(toggle.getAttribute('aria-checked'), 'true');
-    assert.equal(f.$('[data-agent-settings-menu]').hidden, false);
+    assert.equal(settingsOpen(f), true);
     assert.equal(f.window.localStorage.getItem(key), '1');
     f.$('[data-agent-close]').click();
     assert.equal(launcher.hidden, false);
 });
 
-test('the launcher is visible by default and its last context action persists hiding it', t => {
+test('the launcher is visible by default and its last context action persists hiding it', async t => {
     const f = fixture(t, undefined, {}, addToolbar, { closed: true });
     const launcher = f.$('#oyiso-agent-launcher');
     const wrapper = f.$('#oyiso-agent-launcher-wrap');
-    const menu = f.$('#oyiso-agent-launcher-menu');
-    const hide = f.$('[data-agent-launcher-hide]');
     assert.equal(wrapper.hidden, false);
-    assert.equal(menu.hidden, true);
-    assert.equal(menu.lastElementChild, hide);
-    const rightClick = new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 });
-    launcher.dispatchEvent(rightClick);
-    assert.equal(rightClick.defaultPrevented, true);
-    assert.equal(menu.hidden, false);
-    assert.equal(menu.hasAttribute('inert'), false);
-    assert.equal(f.window.document.activeElement, f.$('[data-agent-launcher-open]'));
-    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.equal(menu.hidden, true);
-    assert.equal(menu.hasAttribute('inert'), true);
-    assert.equal(f.window.document.activeElement, launcher);
+    assert.equal(f.$('#oyiso-agent-launcher-menu'), null);
+    assert.equal(rightClick(f).defaultPrevented, true);
+    await settle();
+    const menu = f.$('#oyiso-agent-launcher-menu');
+    assert.ok([...menu.querySelectorAll('button')].at(-1).matches('[data-agent-launcher-hide]'));
+    assertFocused(f, '[data-agent-launcher-open]');
+    menuKey(f, 'Escape');
+    await settle();
+    assert.equal(f.$('#oyiso-agent-launcher-menu'), null);
+    assertFocused(f, '#oyiso-agent-launcher');
 
-    launcher.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, cancelable: true }));
-    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    assert.equal(f.window.document.activeElement, hide);
-    hide.click();
-    assert.equal(menu.hidden, true);
+    menuKey(f, 'F10', { shiftKey: true });
+    await settle();
+    menuKey(f, 'End');
+    await settle();
+    assertFocused(f, '[data-agent-launcher-hide]');
+    f.click('[data-agent-launcher-hide]');
+    assert.equal(f.$('#oyiso-agent-launcher-menu'), null);
     assert.equal(wrapper.hidden, true);
-    assert.equal(f.$('[data-agent-launcher-toggle]').getAttribute('aria-checked'), 'false');
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher'), '0');
     f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(wrapper.hidden, true);
@@ -2432,7 +2469,6 @@ test('the native CSF switch restores a hidden launcher without changing the sett
     const form = f.$('#csf-form');
     const preference = f.$('[data-agent-launcher-preference]');
     const modelToggle = preference.closest('.csf--switcher');
-    const panelToggle = f.$('#oyiso-agent-panel [data-agent-launcher-toggle]');
     let dirty = false;
     let submitted = false;
     f.window.jQuery(form).on('change', ':input', () => { dirty = true; });
@@ -2443,10 +2479,9 @@ test('the native CSF switch restores a hidden launcher without changing the sett
     assert.equal(modelToggle.classList.contains('csf--active'), false);
     assert.equal(modelToggle.getAttribute('aria-disabled'), 'false');
 
-    modelToggle.click();
+    f.flush(() => modelToggle.click());
     assert.equal(wrapper.hidden, false);
     assert.equal(modelToggle.classList.contains('csf--active'), true);
-    assert.equal(panelToggle.getAttribute('aria-checked'), 'true');
     assert.equal(f.window.localStorage.getItem(key), '1');
     assert.equal(new f.window.FormData(form).has(preference.name), false);
     assert.equal(f.window.jQuery(form).serializeArray().some(input => input.name === preference.name), false);
@@ -2454,8 +2489,8 @@ test('the native CSF switch restores a hidden launcher without changing the sett
     assert.equal(submitted, false);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
 
-    f.$('#oyiso-agent-launcher').dispatchEvent(new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    f.$('[data-agent-launcher-hide]').click();
+    rightClick(f);
+    f.click('[data-agent-launcher-hide]');
     assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
     assert.equal(modelToggle.classList.contains('csf--active'), false);
     assert.equal(wrapper.hidden, true);
@@ -2623,7 +2658,7 @@ test('reduced motion uses immediate toggles and page restoration skips the entra
     assert.equal(restored.$('#oyiso-agent-launcher-wrap').hidden, true);
     assert.equal(restored.window.document.body.classList.contains('oyiso-agent-transitioning'), false);
     restored.$('[data-agent-close]').click();
-    chooseLayout(restored, 'floating');
+    transitionEnd(restored);
     assert.equal(restored.$('#oyiso-agent-panel').hidden, true);
     assert.equal(restored.window.document.body.classList.contains('oyiso-agent-transitioning'), false);
 });
@@ -2640,8 +2675,9 @@ test('open panel, floating layout, conversation and unsent draft restore across 
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.equal(f.window.document.body.classList.contains('oyiso-agent-floating'), true);
     assert.equal(f.$('#oyiso-agent-prompt').value, '待发送的商品问题');
-    chooseLayout(f, 'right');
+    await chooseLayout(f, 'right');
     assert.equal(f.window.document.body.classList.contains('oyiso-agent-floating'), false);
+    openSettings(f);
     assert.equal(f.$('[data-agent-layout-choice="right"]').getAttribute('aria-checked'), 'true');
     assert.equal(f.window.localStorage.getItem(key + ':layout'), 'docked');
     f.$('#oyiso-agent-prompt').value = '下一页继续';
@@ -2830,7 +2866,7 @@ test('panel resize changes split width, persists it and supports keyboard limits
     assert.equal(handle.getAttribute('aria-valuenow'), '960');
     handle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     assert.equal(handle.getAttribute('aria-valuenow'), '360');
-    chooseLayout(f, 'floating');
+    await chooseLayout(f, 'floating');
     pointer(f, handle, 'pointerdown', 800, 400);
     pointer(f, f.window.document, 'pointermove', 560, 400);
     pointer(f, f.window.document, 'pointerup', 560, 400);
@@ -2873,13 +2909,12 @@ test('fullscreen fills the viewport and restores floating geometry, draft and ac
         assert.ok(control.getAttribute('aria-label'));
         assert.equal(control.querySelector('.dashicons'), null);
     }
-    toggle.click();
+    f.click('[data-agent-fullscreen-toggle]');
     assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 1600, height: 1000 });
     assert.equal(panel.hasAttribute('data-agent-fullscreen'), true);
     assert.equal(toggle.getAttribute('aria-pressed'), 'true');
     assert.equal(toggle.getAttribute('aria-label'), '退出全屏');
-    assert.equal(f.$('[data-agent-fullscreen-icon="enter"]').hidden, true);
-    assert.equal(f.$('[data-agent-fullscreen-icon="exit"]').hidden, false);
+    assert.ok(toggle.querySelector('.lucide-minimize'));
     assert.equal(f.$('[data-agent-drag]').tabIndex, -1);
     assert.equal(panel.dataset.historyLayout, 'sidebar');
     assert.equal(f.$('#oyiso-agent-chat').hasAttribute('inert'), false);
@@ -2893,13 +2928,12 @@ test('fullscreen fills the viewport and restores floating geometry, draft and ac
     heading.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     f.$('[data-agent-resize="n"]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 1600, height: 1000 });
-    toggle.click();
+    f.click('[data-agent-fullscreen-toggle]');
     assert.deepEqual(windowRect(f), original);
     assert.equal(panel.hasAttribute('data-agent-fullscreen'), false);
     assert.equal(toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(toggle.getAttribute('aria-label'), '全屏');
-    assert.equal(f.$('[data-agent-fullscreen-icon="enter"]').hidden, false);
-    assert.equal(f.$('[data-agent-fullscreen-icon="exit"]').hidden, true);
+    assert.ok(toggle.querySelector('.lucide-maximize'));
     assert.equal(f.$('[data-agent-drag]').tabIndex, 0);
     assert.equal(f.$('[data-agent-resize="n"]').tabIndex, 0);
     assert.equal(f.$('#oyiso-agent-prompt').value, '全屏时保留草稿');
@@ -2922,23 +2956,23 @@ test('fullscreen tracks viewport changes and restores saved geometry after tempo
     assert.deepEqual(windowRect(f), original);
 });
 
-test('fullscreen from a split panel restores its side and width on Escape and yields to layout changes', t => {
+test('fullscreen from a split panel restores its side and width on Escape and yields to layout changes', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
         window.localStorage.setItem(windowKey + ':side', 'left');
         window.localStorage.setItem(windowKey + ':width', '700');
     }, { globalOnly: true });
     const toggle = f.$('[data-agent-fullscreen-toggle]');
-    toggle.click();
+    f.click('[data-agent-fullscreen-toggle]');
     assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 1600, height: 1000 });
     assert.equal(f.window.localStorage.getItem(windowKey + ':layout'), 'docked');
-    f.window.document.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    f.flush(() => f.window.document.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), false);
     assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, 'left');
     assert.equal(f.$('[data-agent-resize="e"]').getAttribute('aria-valuenow'), '700');
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.equal(toggle.getAttribute('aria-pressed'), 'false');
-    toggle.click(); chooseLayout(f, 'right');
+    f.click('[data-agent-fullscreen-toggle]'); await chooseLayout(f, 'right');
     assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-fullscreen'), false);
     assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, 'right');
     assert.equal(f.window.localStorage.getItem(windowKey + ':fullscreen'), '0');
@@ -2962,10 +2996,11 @@ test('fullscreen restores across navigation without entrance flashing and Escape
     assert.equal(f.window.localStorage.getItem(windowKey + ':fullscreen'), '0');
 });
 
-test('resetting a fullscreen panel restores default geometry and preserves the floating layout and draft', t => {
+test('resetting a fullscreen panel restores default geometry and preserves the floating layout and draft', async t => {
     const f = floatingWindow(t);
     inputDraft(f, '恢复全屏布局时保留');
-    f.$('[data-agent-fullscreen-toggle]').click(); f.$('[data-agent-reset]').click();
+    f.click('[data-agent-fullscreen-toggle]');
+    await resetLayout(f);
     assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-fullscreen'), false);
     assert.equal(f.$('[data-agent-fullscreen-toggle]').getAttribute('aria-pressed'), 'false');
     assert.equal(f.window.localStorage.getItem(windowKey + ':fullscreen'), '0');
@@ -2977,71 +3012,90 @@ test('resetting a fullscreen panel restores default geometry and preserves the f
 
 test('layout menu supports both split sides, keyboard navigation, dismissal and saved side restoration', async t => {
     const f = fixture(t, undefined, {}, geometry, { globalOnly: true });
+    openSettings(f);
+    await settle();
     const menu = f.$('[data-agent-layout-menu]');
-    const toggle = f.$('[data-agent-settings-toggle]');
-    toggle.click();
-    assert.equal(f.$('[data-agent-settings-menu]').hidden, false);
-    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(settingsOpen(f), true);
+    assert.equal(menu.querySelectorAll('button').length, 4);
+    assert.equal(menu.querySelector('[aria-haspopup]'), null);
     assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'left');
-    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    menuKey(f, 'ArrowRight');
     assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'right');
-    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    menuKey(f, 'ArrowLeft');
     assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'left');
-    f.window.document.activeElement.click();
-    assert.equal(f.$('[data-agent-settings-menu]').hidden, true);
+    f.flush(() => f.window.document.activeElement.click());
+    assert.equal(settingsOpen(f), false);
     assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, 'left');
-    assert.equal(f.$('[data-agent-layout-choice="left"]').getAttribute('aria-checked'), 'true');
     assert.equal(f.window.localStorage.getItem(windowKey + ':side'), 'left');
-    toggle.click();
-    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.equal(f.$('[data-agent-settings-menu]').hidden, true);
+    await settle();
+    openSettings(f);
+    assert.equal(f.$('[data-agent-layout-choice="left"]').getAttribute('aria-checked'), 'true');
+    await settle();
+    menuKey(f, 'Escape');
+    await settle();
+    assert.equal(settingsOpen(f), false);
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
-    assert.equal(f.window.document.activeElement, toggle);
-    toggle.click();
-    f.window.document.body.click();
-    assert.equal(f.$('[data-agent-settings-menu]').hidden, true);
+    assertFocused(f, '[data-agent-settings-toggle]');
+    openSettings(f);
+    outsidePress(f);
+    assert.equal(settingsOpen(f), false);
     const restored = fixture(t, undefined, {}, window => {
         geometry(window);
         window.localStorage.setItem(windowKey + ':side', 'left');
     }, { globalOnly: true });
     assert.equal(restored.$('#oyiso-agent-panel').dataset.agentDock, 'left');
-    chooseLayout(restored, 'right');
+    await chooseLayout(restored, 'right');
     assert.equal(restored.$('#oyiso-agent-panel').dataset.agentDock, 'right');
-    chooseLayout(restored, 'floating');
-    assert.equal(restored.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), true);
-    assert.equal(restored.$('[data-agent-layout-choice="floating"]').getAttribute('aria-checked'), 'true');
-    assert.equal(menu.querySelectorAll('button').length, 4);
-    assert.equal(menu.querySelector('[aria-haspopup]'), null);
     await settle();
+    await chooseLayout(restored, 'floating');
+    assert.equal(restored.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), true);
+    await settle();
+    openSettings(restored);
+    assert.equal(restored.$('[data-agent-layout-choice="floating"]').getAttribute('aria-checked'), 'true');
 });
 
-test('narrow windows report the floating fallback and disable split choices until there is enough room', t => {
+test('narrow windows report the floating fallback and disable split choices until there is enough room', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window, 1023, 900); window.document.body.classList.add('block-editor-page');
         window.localStorage.setItem(windowKey + ':side', 'left');
     }, { globalOnly: true });
-    const panel = f.$('#oyiso-agent-panel'), left = f.$('[data-agent-layout-choice="left"]'), right = f.$('[data-agent-layout-choice="right"]'), floating = f.$('[data-agent-layout-choice="floating"]');
-    assert.equal(panel.hasAttribute('data-agent-window'), true); assert.equal(left.disabled, true); assert.equal(right.disabled, true);
+    const panel = f.$('#oyiso-agent-panel');
+    const choice = side => f.$(`[data-agent-layout-choice="${side}"]`);
+    const resize = async width => {
+        f.window.innerWidth = width;
+        f.flush(() => f.window.dispatchEvent(new f.window.Event('resize')));
+        await settle();
+        openSettings(f);
+    };
+    openSettings(f);
+    await settle();
+    const left = choice('left'), right = choice('right'), floating = choice('floating');
+    assert.equal(panel.hasAttribute('data-agent-window'), true);
+    assert.equal(left.getAttribute('aria-disabled'), 'true');
+    assert.equal(right.getAttribute('aria-disabled'), 'true');
     assert.equal(floating.getAttribute('aria-checked'), 'true'); assert.match(left.title, /窗口较窄/);
-    f.$('[data-agent-settings-toggle]').click(); assert.equal(f.window.document.activeElement, floating);
-    f.$('[data-agent-settings-menu]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    assert.equal(f.window.document.activeElement, f.$('[data-agent-reset]'));
+    assertFocused(f, '[data-agent-layout-choice="floating"]');
+    menuKey(f, 'ArrowRight');
+    assertFocused(f, '[data-agent-reset]');
     right.click(); assert.equal(f.window.localStorage.getItem(windowKey + ':side'), 'left');
     f.$('#oyiso-agent-prompt').value = 'Keep this draft';
-    f.window.innerWidth = 1024; f.window.dispatchEvent(new f.window.Event('resize'));
+    await resize(1024);
     assert.equal(panel.dataset.agentDock, 'left'); assert.equal(panel.hasAttribute('data-agent-window'), false);
-    assert.equal(left.disabled, false); assert.equal(right.disabled, false); assert.equal(left.getAttribute('aria-checked'), 'true');
-    chooseLayout(f, 'right'); assert.equal(panel.dataset.agentDock, 'right');
-    f.window.innerWidth = 900; f.window.dispatchEvent(new f.window.Event('resize'));
-    assert.equal(floating.getAttribute('aria-checked'), 'true'); assert.equal(right.disabled, true);
-    f.window.innerWidth = 1440; f.window.dispatchEvent(new f.window.Event('resize'));
-    assert.equal(panel.dataset.agentDock, 'right'); assert.equal(right.getAttribute('aria-checked'), 'true');
+    assert.notEqual(choice('left').getAttribute('aria-disabled'), 'true');
+    assert.notEqual(choice('right').getAttribute('aria-disabled'), 'true');
+    assert.equal(choice('left').getAttribute('aria-checked'), 'true');
+    await chooseLayout(f, 'right'); assert.equal(panel.dataset.agentDock, 'right');
+    await resize(900);
+    assert.equal(choice('floating').getAttribute('aria-checked'), 'true');
+    assert.equal(choice('right').getAttribute('aria-disabled'), 'true');
+    await resize(1440);
+    assert.equal(panel.dataset.agentDock, 'right'); assert.equal(choice('right').getAttribute('aria-checked'), 'true');
     assert.equal(f.$('#oyiso-agent-prompt').value, 'Keep this draft');
 });
 
-test('left split resizes from its right edge with matching keyboard direction and ignores its outer edge', t => {
+test('left split resizes from its right edge with matching keyboard direction and ignores its outer edge', async t => {
     const f = fixture(t, undefined, {}, geometry, { globalOnly: true });
-    chooseLayout(f, 'left');
+    await chooseLayout(f, 'left');
     const inner = f.$('[data-agent-resize="e"]');
     const outer = f.$('[data-agent-resize="w"]');
     pointer(f, inner, 'pointerdown', 544, 400);
@@ -3060,11 +3114,11 @@ test('left split resizes from its right edge with matching keyboard direction an
     assert.equal(inner.getAttribute('aria-valuenow'), '360');
     inner.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     assert.equal(inner.getAttribute('aria-valuenow'), '960');
-    chooseLayout(f, 'right');
+    await chooseLayout(f, 'right');
     assert.equal(outer.getAttribute('aria-valuenow'), '960');
 });
 
-test('frontend docking reserves page space and restores it for floating, closed and narrow layouts', t => {
+test('frontend docking reserves page space and restores it for floating, closed and narrow layouts', async t => {
     const themeRoot = path.join(wpRoot, 'wp-content/themes/woodmart/css/parts');
     if (!fs.existsSync(path.join(themeRoot, 'base.css'))) { t.skip('requires the installed storefront theme'); return; }
     let original; let content;
@@ -3104,18 +3158,18 @@ test('frontend docking reserves page space and restores it for floating, closed 
     reserved('right', '1056px');
     f.$('[data-agent-resize="w"]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     reserved('right', '640px');
-    chooseLayout(f, 'left'); reserved('left', '640px');
+    await chooseLayout(f, 'left'); reserved('left', '640px');
     f.$('[data-agent-fullscreen-toggle]').click(); restored();
     f.$('[data-agent-fullscreen-toggle]').click(); reserved('left', '640px');
-    chooseLayout(f, 'floating'); restored();
-    chooseLayout(f, 'right'); reserved('right', '640px');
+    await chooseLayout(f, 'floating'); restored();
+    await chooseLayout(f, 'right'); reserved('right', '640px');
     f.$('[data-agent-close]').click(); restored();
     f.$('#oyiso-agent-launcher').click(); reserved('right', '640px');
     f.window.innerWidth = 800; f.window.dispatchEvent(new f.window.Event('resize')); restored();
     f.window.innerWidth = 1600; f.window.dispatchEvent(new f.window.Event('resize')); reserved('right', '640px');
 });
 
-test('block editor split modes leave room for the native editor in normal and fullscreen editing', t => {
+test('block editor split modes leave room for the native editor in normal and fullscreen editing', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
         const document = window.document;
@@ -3147,7 +3201,7 @@ test('block editor split modes leave room for the native editor in normal and fu
     assert.equal(panel.dataset.agentDock, 'right'); assert.equal(panel.hasAttribute('data-agent-window'), false);
     assert.equal(css(skeleton, 'left'), '160px'); assert.equal(css(skeleton, 'margin-right'), offset); noMargin('margin-left');
     assert.equal(css(panel, 'top'), '0px'); assert.equal(css(panel, 'bottom'), '0px');
-    chooseLayout(f, 'left');
+    await chooseLayout(f, 'left');
     assert.equal(panel.dataset.agentDock, 'left'); assert.equal(css(skeleton, 'margin-left'), offset); noMargin('margin-right');
     f.window.document.body.classList.add('folded'); assert.equal(css(skeleton, 'left'), '36px');
     f.window.document.body.classList.add('is-fullscreen-mode');
@@ -3156,16 +3210,16 @@ test('block editor split modes leave room for the native editor in normal and fu
     f.$('#oyiso-agent-prompt').value = 'Keep the assistant draft';
     f.$('[data-agent-fullscreen-toggle]').click(); noMargin('margin-left'); noMargin('margin-right');
     f.$('[data-agent-fullscreen-toggle]').click(); assert.equal(panel.dataset.agentDock, 'left'); assert.equal(css(skeleton, 'margin-left'), offset);
-    chooseLayout(f, 'floating'); const rectangle = windowRect(f); noMargin('margin-left'); noMargin('margin-right');
-    chooseLayout(f, 'right'); assert.equal(css(skeleton, 'margin-right'), offset);
-    chooseLayout(f, 'floating'); assert.deepEqual(windowRect(f), rectangle);
-    chooseLayout(f, 'left'); f.$('[data-agent-close]').click(); noMargin('margin-left'); noMargin('margin-right');
+    await chooseLayout(f, 'floating'); const rectangle = windowRect(f); noMargin('margin-left'); noMargin('margin-right');
+    await chooseLayout(f, 'right'); assert.equal(css(skeleton, 'margin-right'), offset);
+    await chooseLayout(f, 'floating'); assert.deepEqual(windowRect(f), rectangle);
+    await chooseLayout(f, 'left'); f.$('[data-agent-close]').click(); noMargin('margin-left'); noMargin('margin-right');
     f.$('#oyiso-agent-launcher').click(); assert.equal(css(skeleton, 'margin-left'), offset);
     assert.equal(skeleton.querySelector('main').textContent, 'Unsaved article content');
     assert.equal(f.$('#oyiso-agent-prompt').value, 'Keep the assistant draft');
 });
 
-test('split layout separates the full-height assistant from the native WordPress toolbar, menu and content', t => {
+test('split layout separates the full-height assistant from the native WordPress toolbar, menu and content', async t => {
     let desktopStyle;
     let desktopCss;
     const f = fixture(t, undefined, {}, window => {
@@ -3200,7 +3254,7 @@ test('split layout separates the full-height assistant from the native WordPress
     assert.equal(css(bar, 'width'), 'auto');
     assert.equal(parseFloat(css(bar, 'min-width')), 0);
     normalMenu();
-    chooseLayout(f, 'left');
+    await chooseLayout(f, 'left');
     assert.equal(css(panel, 'left'), '0px');
     assert.equal(css(panel, 'top'), '0px');
     assert.equal(css(bar, 'left'), offset);
@@ -3215,11 +3269,11 @@ test('split layout separates the full-height assistant from the native WordPress
     fullToolbar(); normalMenu();
     f.$('#oyiso-agent-launcher').click();
     assert.equal(css(bar, 'left'), offset);
-    chooseLayout(f, 'floating');
+    await chooseLayout(f, 'floating');
     assert.equal(css(bar, 'left'), '0px');
     assert.equal(css(bar, 'width'), '100%');
     normalMenu();
-    chooseLayout(f, 'right');
+    await chooseLayout(f, 'right');
     assert.equal(css(bar, 'right'), offset);
     f.window.document.body.classList.add('block-editor-page');
     assert.equal(css(bar, 'width'), 'auto');
@@ -3238,7 +3292,7 @@ test('split layout separates the full-height assistant from the native WordPress
     assert.equal(css(panel, 'top'), '0px');
 });
 
-test('reset restores default panel geometry and right split while preserving mode, launcher position and draft', t => {
+test('reset restores default panel geometry and right split while preserving mode, launcher position and draft', async t => {
     const launcherPosition = JSON.stringify({ x: 0, y: 0.5, edge: 'left' });
     const f = floatingWindow(t, window => {
         window.localStorage.setItem(windowKey + ':width', '700');
@@ -3246,17 +3300,17 @@ test('reset restores default panel geometry and right split while preserving mod
     });
     inputDraft(f, '恢复布局时保留这段草稿');
     resizeFloating(f, 'se', 80, 40);
-    f.$('[data-agent-reset]').click();
+    await resetLayout(f);
     assert.deepEqual(windowRect(f), { x: 1115, y: 275, width: 480, height: 720 });
     assert.equal(f.window.localStorage.getItem(windowKey + ':layout'), 'floating');
     assert.equal(f.window.localStorage.getItem(windowKey + ':width'), null);
     assert.equal(f.window.localStorage.getItem(windowKey + ':window'), null);
     assert.equal(f.window.localStorage.getItem(windowKey + ':position'), launcherPosition);
     assert.equal(f.$('#oyiso-agent-prompt').value, '恢复布局时保留这段草稿');
-    chooseLayout(f, 'left');
+    await chooseLayout(f, 'left');
     f.$('[data-agent-resize="e"]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     assert.equal(f.$('[data-agent-resize="e"]').getAttribute('aria-valuenow'), '960');
-    f.$('[data-agent-reset]').click();
+    await resetLayout(f);
     assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, 'right');
     assert.equal(f.$('[data-agent-resize="w"]').getAttribute('aria-valuenow'), '544');
     assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), false);
@@ -3335,7 +3389,7 @@ test('title-bar dragging is bounded and ignores action buttons and links', t => 
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
 });
 
-test('horizontal overflow survives reload and viewport changes while keeping the title bar recoverable', t => {
+test('horizontal overflow survives reload and viewport changes while keeping the title bar recoverable', async t => {
     for (const direction of [-1, 1]) {
         const f = floatingWindow(t);
         const heading = f.$('[data-agent-drag]');
@@ -3359,7 +3413,7 @@ test('horizontal overflow survives reload and viewport changes while keeping the
         restored.window.dispatchEvent(new restored.window.Event('resize'));
         assert.deepEqual(windowRect(restored), moved);
         restored.$('[data-agent-fullscreen-toggle]').click(); restored.$('[data-agent-fullscreen-toggle]').click();
-        chooseLayout(restored, 'left'); chooseLayout(restored, 'floating');
+        await chooseLayout(restored, 'left'); await chooseLayout(restored, 'floating');
         assert.deepEqual(windowRect(restored), moved);
         for (let i = 0; i < 20; i++) restored.$('[data-agent-drag]').dispatchEvent(new restored.window.KeyboardEvent('keydown', { key: direction < 0 ? 'ArrowRight' : 'ArrowLeft', shiftKey: true, bubbles: true }));
         const recovered = windowRect(restored);
@@ -3427,7 +3481,7 @@ test('window minimum size and available viewport constrain all resize directions
     assert.deepEqual(windowRect(f), { x: 5, y: 5, width: 360, height: 360 });
 });
 
-test('overflow geometry restores and adapts to a taller wrapped header without trapping the drag handle', t => {
+test('overflow geometry restores and adapts to a taller wrapped header without trapping the drag handle', async t => {
     let headerHeight = 96;
     const before = window => Object.defineProperty(window.document.querySelector('[data-agent-drag]'), 'offsetHeight', { get: () => headerHeight });
     const f = floatingWindow(t, before);
@@ -3451,11 +3505,11 @@ test('overflow geometry restores and adapts to a taller wrapped header without t
     assert.equal(windowRect(restored).y + headerHeight, 595);
     for (let i = 0; i < 20; i++) restored.$('[data-agent-drag]').dispatchEvent(new restored.window.KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
     assert.equal(windowRect(restored).y, 5);
-    restored.$('[data-agent-reset]').click();
+    await resetLayout(restored);
     assert.ok(windowRect(restored).y + windowRect(restored).height <= 595);
 });
 
-test('floating geometry survives layout switches, reload and temporary viewport shrink independently of split width', t => {
+test('floating geometry survives layout switches, reload and temporary viewport shrink independently of split width', async t => {
     const f = floatingWindow(t, window => window.localStorage.setItem(windowKey + ':width', '700'));
     resizeFloating(f, 'se', 80, 40);
     const heading = f.$('[data-agent-drag]');
@@ -3465,7 +3519,7 @@ test('floating geometry survives layout switches, reload and temporary viewport 
     const moved = windowRect(f);
     const saved = f.window.localStorage.getItem(windowKey + ':window');
     assert.equal(f.window.localStorage.getItem(windowKey + ':width'), '700');
-    chooseLayout(f, 'right');
+    await chooseLayout(f, 'right');
     assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), false);
     assert.equal(f.$('#oyiso-agent-panel').style.left, '');
     assert.equal(f.$('[data-agent-drag]').tabIndex, -1);
@@ -3473,7 +3527,7 @@ test('floating geometry survives layout switches, reload and temporary viewport 
     assert.equal(dockedWidth.getAttribute('aria-valuenow'), '700');
     dockedWidth.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     assert.equal(f.window.localStorage.getItem(windowKey + ':width'), '720');
-    chooseLayout(f, 'floating');
+    await chooseLayout(f, 'floating');
     assert.deepEqual(windowRect(f), moved);
     const restored = floatingWindow(t, window => {
         window.localStorage.setItem(windowKey + ':window', saved);
@@ -3682,7 +3736,8 @@ test('settings shortcut uses native tab navigation and resets page scroll', asyn
     await settle();
     f.$('.csf-nav [data-tab-id="ai-agent/agent-records"]').click(); await settle();
     assert.equal(f.window.location.hash, '#tab=ai-agent/agent-records');
-    f.$('#oyiso-agent-panel a[aria-label="模型配置"]').click(); await settle();
+    openSettings(f);
+    f.click('a[aria-label="模型配置"]'); await settle();
     assert.equal(f.window.document.querySelectorAll('.csf-section:not(.hidden)').length, 1);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open'), '0');
@@ -3711,16 +3766,18 @@ test('conversation shortcut opens panel history without switching native tabs or
 
 test('settings shortcut closes the panel before normal navigation from another admin page', async t => {
     const f = fixture(t, undefined, {}, window => window.history.replaceState(null, '', '/wp-admin/edit.php?post_type=product'), { globalOnly: true });
+    openSettings(f);
+    const link = f.$('a[aria-label="模型配置"]');
     let prevented;
     f.window.document.addEventListener('click', event => {
         prevented = event.defaultPrevented;
         event.preventDefault(); // Observe default navigation without leaving the test document.
     }, { once: true });
-    f.$('#oyiso-agent-panel a[aria-label="模型配置"]').click();
+    f.click('a[aria-label="模型配置"]');
     assert.equal(prevented, false);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open'), '0');
-    assert.equal(new URL(f.$('a[aria-label="模型配置"]').href).hash, '#tab=ai-agent/agent-model');
+    assert.equal(new URL(link.href).hash, '#tab=ai-agent/agent-model');
     assert.equal(f.calls.some(call => call.route.endsWith('/cancel')), false);
 });
 
@@ -3949,6 +4006,7 @@ test('active replies disable editing and regeneration but still allow copying', 
 test('opening a settings shortcut in a new tab preserves the current assistant', async t => {
     const f = fixture(t, undefined, {}, undefined, { globalOnly: true });
     for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey']) {
+        openSettings(f);
         let prevented;
         f.window.document.addEventListener('click', event => { prevented = event.defaultPrevented; event.preventDefault(); }, { once: true });
         f.$('a[aria-label="模型配置"]').dispatchEvent(new f.window.MouseEvent('click', { button: 0, [modifier]: true, bubbles: true, cancelable: true }));
