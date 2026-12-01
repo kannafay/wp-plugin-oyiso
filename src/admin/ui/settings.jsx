@@ -226,6 +226,41 @@ function Settings({ schema, config, form }) {
     }, [active, pages]);
 
     useLayoutEffect(() => {
+        const nav = form.querySelector('#oyiso-settings-nav');
+        const header = form.querySelector('#oyiso-settings-app');
+        if (!nav || !header) return;
+
+        const property = '--oyiso-settings-sidebar-space';
+        let frameId = 0;
+        function fitSidebar() {
+            frameId = 0;
+            if (!nav.getClientRects().length || getComputedStyle(header).position !== 'sticky') return;
+            const { top, height } = header.getBoundingClientRect();
+            const bottom = Math.min(nav.getBoundingClientRect().bottom, document.documentElement.clientHeight);
+            // Keep the sidebar within the frame as its bottom approaches the toolbar.
+            const space = `${Math.max(height, bottom - top)}px`;
+            if (nav.style.getPropertyValue(property) !== space) nav.style.setProperty(property, space);
+        }
+        function scheduleFit() {
+            if (!frameId) frameId = requestAnimationFrame(fitSidebar);
+        }
+
+        const observer = new ResizeObserver(scheduleFit);
+        observer.observe(nav);
+        observer.observe(header);
+        window.addEventListener('scroll', scheduleFit, { passive: true });
+        window.addEventListener('resize', scheduleFit);
+        fitSidebar();
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frameId);
+            window.removeEventListener('scroll', scheduleFit);
+            window.removeEventListener('resize', scheduleFit);
+            nav.style.removeProperty(property);
+        };
+    }, [form]);
+
+    useLayoutEffect(() => {
         refreshDependencies(form);
         const change = event => {
             if (!event.target.name?.startsWith('oyiso[') &&

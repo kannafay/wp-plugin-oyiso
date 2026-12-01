@@ -20,8 +20,8 @@
 
 .oyiso-settings {
     --oyiso-settings-margin: 20px;
-    --oyiso-settings-sticky-top: calc(var(--wp-admin--admin-bar--height, 32px) + var(--oyiso-settings-margin));
-    --oyiso-settings-sticky-gap: 0 calc(-1 * var(--oyiso-settings-margin)) var(--oyiso-settings-admin-background, #f0f0f1);
+    --oyiso-settings-sticky-top: calc(var(--wp-admin--admin-bar--height, 32px) + var(--oyiso-settings-margin) + 1px);
+    --oyiso-settings-frame-radius: 8px;
     --oyiso-settings-page-padding: clamp(20px, 3cqi, 40px);
     --oyiso-settings-frame-height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px) - 2 * var(--oyiso-settings-margin) - 67px);
 
@@ -30,7 +30,7 @@
     margin-block: var(--oyiso-settings-margin);
     margin-inline: 0 var(--oyiso-settings-margin);
     border: 1px solid var(--oyiso-settings-line);
-    border-radius: 8px;
+    border-radius: var(--oyiso-settings-frame-radius);
     background: #fff;
 }
 
@@ -53,7 +53,24 @@
     border-block-end: 1px solid var(--oyiso-settings-line);
     border-start-end-radius: 7px;
     background: #fff;
-    box-shadow: var(--oyiso-settings-sticky-gap);
+    box-shadow: 0 -2px #fff;
+}
+/* Paint the frame's top edge and the gap together across both columns. */
+#oyiso-settings-app::before {
+    content: "";
+    position: absolute;
+    inset-block-start: -1px;
+    inset-inline-end: -1px;
+    box-sizing: border-box;
+    inline-size: calc(100cqi + 2px);
+    block-size: var(--oyiso-settings-frame-radius);
+    border: 1px solid var(--oyiso-settings-line);
+    border-block-end: 0;
+    border-start-start-radius: var(--oyiso-settings-frame-radius);
+    border-start-end-radius: var(--oyiso-settings-frame-radius);
+    box-shadow: 0 0 0 calc(var(--oyiso-settings-margin) + 2 * var(--oyiso-settings-frame-radius)) var(--oyiso-settings-admin-background, #f0f0f1);
+    clip-path: inset(calc(-1 * var(--oyiso-settings-margin)) -1px 0);
+    pointer-events: none;
 }
 
 .oyiso-settings-header-inner, .oyiso-settings-content {
@@ -105,13 +122,13 @@
     inset-block-start: var(--oyiso-settings-sticky-top);
     display: flex;
     flex-direction: column;
-    block-size: var(--oyiso-settings-frame-height);
-    min-block-size: 240px;
     overflow-y: auto;
     padding: 18px 14px 14px;
     scrollbar-width: thin;
 }
-.oyiso-settings-nav > .oyiso-settings-sidebar { box-shadow: var(--oyiso-settings-sticky-gap); }
+.oyiso-settings-nav > .oyiso-settings-sidebar {
+    max-block-size: min(var(--oyiso-settings-frame-height), var(--oyiso-settings-sidebar-space, 100dvh));
+}
 
 .oyiso-settings-brand {
     display: flex;
@@ -294,6 +311,10 @@
     inline-size: 2px;
     border-radius: 2px;
     background: var(--oyiso-color-primary);
+}
+.oyiso-settings-sidebar a:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
 }
 .oyiso-settings :is(a, button, [role="switch"]):focus-visible,
 .oyiso-settings-drawer :is(a, button):focus-visible {
@@ -831,6 +852,8 @@
 
 @media (max-height: 510px), (max-width: 600px) {
     #oyiso-settings-app { position: static; box-shadow: none; }
+    #oyiso-settings-app::before { content: none; }
+    .oyiso-settings-nav > .oyiso-settings-sidebar { position: static; max-block-size: none; }
 }
 
 @keyframes oyiso-settings-spin { to { transform: rotate(360deg); } }
