@@ -21,18 +21,64 @@
 
 ## 设置 REST API
 
-`GET /wp-json/oyiso/v1/settings` 查询设置。`PATCH` 同一路径仅更新 JSON 中传入的字段，返回保存后的设置。两种方法都需要 WordPress 认证和 `manage_options` 权限。外部脚本可通过 HTTPS 使用 WordPress 应用程序密码。
+`/wp-json/oyiso/v1/settings`
+
+- `GET` 查询当前设置
+- `PATCH` 更新指定字段并返回保存结果
+
+### 可用字段
+
+`oyiso_wc_` 字段在 WooCommerce 启用时可用。
+
+#### 功能开关
+
+值为 JSON 布尔值 `true` 或 `false`。
+
+| 功能 | 字段 |
+| --- | --- |
+| Elementor 小部件 | `opt-elementor-widgets` |
+| 产品信息表 | `oyiso_wc_product_table_enabled` |
+| 变体拆分 | `oyiso_wc_variation_split_enabled` |
+| 运输维护 | `oyiso_wc_shipping_maintenance_enabled` |
+| 下单维护 | `oyiso_wc_checkout_maintenance_enabled` |
+
+#### 变体工具
+
+在 `oyiso_wc_variation_quick_ops` 对象内提交布尔值。
+
+| 功能 | 字段 |
+| --- | --- |
+| 快速属性 | `oyiso_wc_quick_attributes_enabled` |
+| 变体快编 | `oyiso_wc_variation_inline_enabled` |
+| 封面匹配 | `oyiso_wc_variation_image_match_enabled` |
+| 批量操作 | `oyiso_wc_variation_sku_batch_enabled` |
+| 解除分页 | `oyiso_wc_variation_inline_unlimited_pagination` |
+
+#### 结账维护文案
+
+在 `oyiso_wc_checkout_maintenance_options` 对象内提交字符串。
+
+| 内容 | 字段 |
+| --- | --- |
+| 弹窗标题 | `title` |
+| 客户提示 | `message` |
+| 按钮文字 | `button` |
+
+`message` 支持后台允许的 HTML。文案留空时使用默认值。
+
+### PATCH 示例
 
 ```json
 {
   "oyiso_wc_product_table_enabled": true,
-  "oyiso_wc_checkout_maintenance_options": {"message": "Checkout will reopen shortly."}
+  "oyiso_wc_checkout_maintenance_options": {
+    "message": "Checkout will reopen shortly."
+  }
 }
 ```
 
-- `opt-elementor-widgets` 是布尔值。
-- `oyiso_wc_product_table_enabled`、`oyiso_wc_variation_split_enabled`、`oyiso_wc_shipping_maintenance_enabled`、`oyiso_wc_checkout_maintenance_enabled` 均为布尔值。
-- `oyiso_wc_variation_quick_ops` 包含 `oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_sku_batch_enabled`、`oyiso_wc_variation_inline_unlimited_pagination`，均为布尔值。
-- `oyiso_wc_checkout_maintenance_options` 支持字符串 `title`、`message`、`button`。`message` 使用后台同样的 HTML 清洗规则，留空使用默认提示。
+### 调用要求
 
-`oyiso_wc_` 字段在 WooCommerce 启用时可用。`PATCH` 请使用 `Content-Type: application/json`。未知字段或类型错误返回 `400`，整次更新不会保存。并行保存冲突返回 `409`，可以重试。
+- 两种方法都需要 WordPress 认证和 `manage_options` 权限。外部脚本可通过 HTTPS 使用 WordPress 应用程序密码。
+- `PATCH` 使用 `Content-Type: application/json`，仅提交需要修改的字段。
+- `400` 表示请求字段或类型无效，整次更新不会保存。`409` 表示保存冲突，可以重试。
