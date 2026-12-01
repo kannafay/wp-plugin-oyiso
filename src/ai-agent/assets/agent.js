@@ -37,6 +37,8 @@
     const settingsMenu = $('[data-agent-settings-menu]');
     const settingsToggle = $('[data-agent-settings-toggle]');
     const launcherToggles = document.querySelectorAll('[data-agent-launcher-toggle]');
+    const launcherPreference = document.querySelector('[data-agent-launcher-preference]');
+    const launcherSwitcher = launcherPreference?.closest('.csf--switcher');
     const launcherActions = Array.from(launcherMenu.querySelectorAll('button'));
     const productDialog = document.querySelector('[data-agent-product-dialog]');
     let productConfirmation;
@@ -235,6 +237,13 @@
         for (const toggle of launcherToggles) {
             toggle.setAttribute('aria-checked', String(config.showLauncher));
             toggle.disabled = !config.enabled;
+        }
+        if (launcherSwitcher) {
+            launcherPreference.value = config.showLauncher ? '1' : '0';
+            launcherSwitcher.classList.toggle('csf--active', config.showLauncher);
+            launcherSwitcher.setAttribute('aria-checked', String(config.showLauncher));
+            launcherSwitcher.setAttribute('aria-disabled', String(!config.enabled));
+            launcherSwitcher.tabIndex = config.enabled ? 0 : -1;
         }
     }
 
@@ -1479,6 +1488,25 @@
         if (panelOpen) $('[data-agent-close]').focus({ preventScroll: true });
         else setPanel(true);
     });
+    if (launcherSwitcher) {
+        launcherSwitcher.setAttribute('role', 'switch');
+        launcherSwitcher.setAttribute('aria-label', '显示悬浮球');
+        const note = launcherSwitcher.nextElementSibling;
+        if (note?.classList.contains('csf--label')) {
+            note.id = 'oyiso-agent-launcher-preference-note';
+            launcherSwitcher.setAttribute('aria-describedby', note.id);
+        }
+        window.jQuery(launcherPreference).on('change.oyisoAgent', event => {
+            event.stopPropagation();
+            if (config.enabled) setLauncherVisible(launcherPreference.value === '1');
+            else syncLauncherToggles();
+        });
+        launcherSwitcher.addEventListener('keydown', event => {
+            if (!config.enabled || (event.key !== ' ' && event.key !== 'Enter')) return;
+            event.preventDefault();
+            launcherSwitcher.click();
+        });
+    }
     syncLauncherToggles();
     launcherToggles.forEach(toggle => toggle.addEventListener('click', () => setLauncherVisible(!config.showLauncher)));
     window.addEventListener('storage', event => {

@@ -8,10 +8,21 @@ const { ReadableStream } = require('node:stream/web');
 
 const repo = path.resolve(__dirname, '../..');
 const phpQuote = value => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
-const markup = JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', `define('ABSPATH', '/'); function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); } function esc_html($value) { return esc_attr($value); } function esc_url($value) { return esc_attr($value); } function admin_url($value) { return 'https://vape.local/wp-admin/' . $value; } function current_user_can($value) { return true; } function is_admin() { return true; } function is_network_admin() { return false; } function is_user_admin() { return false; } function get_option($name, $default = []) { return $name === 'oyiso' ? ['agent_enabled' => true] : $default; } require ${phpQuote(path.join(repo, 'src/ai-agent/config.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/admin.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/model-settings.php'))};
+const markup = JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', `define('ABSPATH', '/'); function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); } function esc_html($value) { return esc_attr($value); } function esc_url($value) { return esc_attr($value); } function admin_url($value) { return 'https://vape.local/wp-admin/' . $value; } function current_user_can($value) { return true; } function is_admin() { return true; } function is_network_admin() { return false; } function is_user_admin() { return false; } function get_option($name, $default = []) { return $name === 'oyiso' ? ['agent_enabled' => true] : $default; } require ${phpQuote(path.join(repo, 'src/ai-agent/config.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/admin.php'))};
+function wp_parse_args($args, $defaults) { return array_merge($defaults, $args); }
+function esc_html__($value, $domain) { return esc_html($value); }
+require ${phpQuote(path.join(repo, 'classes/abstract.class.php'))};
+require ${phpQuote(path.join(repo, 'classes/fields.class.php'))};
+require ${phpQuote(path.join(repo, 'fields/switcher/switcher.php'))};
 $parts = []; foreach (['panel', 'history'] as $method) { ob_start(); Oyiso_Agent_Admin::$method(); $parts[$method] = ob_get_clean(); }
 ob_start(); Oyiso_Agent_Admin::connectionTest('deepseek'); $parts['connection'] = ob_get_clean();
-ob_start(); Oyiso_Agent_Model_Settings::renderLauncherPreference(); $parts['launcher'] = ob_get_clean();
+ob_start();
+(new CSF_Field_switcher([
+    'name' => 'oyiso_launcher_preference',
+    'label' => '仅在当前账号和浏览器生效。',
+    'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
+], '1'))->render();
+$parts['launcher'] = ob_get_clean();
 echo json_encode($parts);`], { encoding: 'utf8' }));
 const script = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.js'), 'utf8');
 const panelScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/panel.js'), 'utf8');
@@ -2409,36 +2420,53 @@ test('the launcher is visible by default and its last context action persists hi
     assert.equal(wrapper.hidden, true);
 });
 
-test('the model configuration switch restores a hidden launcher without saving the form', t => {
+test('the native CSF switch restores a hidden launcher without changing the settings form', t => {
     const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher';
     const f = fixture(t, undefined, {}, window => {
         window.document.getElementById('csf-form').insertAdjacentHTML('beforeend', markup.launcher);
+        window.eval(csfScript);
+        window.jQuery('#csf-form').csf_field_switcher();
         window.localStorage.setItem(key, '0');
     }, { closed: true });
     const wrapper = f.$('#oyiso-agent-launcher-wrap');
-    const modelToggle = f.$('#csf-form [data-agent-launcher-toggle]');
+    const form = f.$('#csf-form');
+    const preference = f.$('[data-agent-launcher-preference]');
+    const modelToggle = preference.closest('.csf--switcher');
     const panelToggle = f.$('#oyiso-agent-panel [data-agent-launcher-toggle]');
+    let dirty = false;
     let submitted = false;
-    f.$('#csf-form').addEventListener('submit', event => { event.preventDefault(); submitted = true; });
+    f.window.jQuery(form).on('change', ':input', () => { dirty = true; });
+    form.addEventListener('submit', event => { event.preventDefault(); submitted = true; });
     assert.equal(wrapper.hidden, true);
+    assert.equal(modelToggle.getAttribute('role'), 'switch');
     assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
-    assert.equal(modelToggle.disabled, false);
+    assert.equal(modelToggle.classList.contains('csf--active'), false);
+    assert.equal(modelToggle.getAttribute('aria-disabled'), 'false');
 
     modelToggle.click();
     assert.equal(wrapper.hidden, false);
+    assert.equal(modelToggle.classList.contains('csf--active'), true);
     assert.equal(panelToggle.getAttribute('aria-checked'), 'true');
     assert.equal(f.window.localStorage.getItem(key), '1');
+    assert.equal(new f.window.FormData(form).has(preference.name), false);
+    assert.equal(f.window.jQuery(form).serializeArray().some(input => input.name === preference.name), false);
+    assert.equal(dirty, false);
     assert.equal(submitted, false);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
 
     f.$('#oyiso-agent-launcher').dispatchEvent(new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     f.$('[data-agent-launcher-hide]').click();
     assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
+    assert.equal(modelToggle.classList.contains('csf--active'), false);
     assert.equal(wrapper.hidden, true);
 
     f.window.dispatchEvent(new f.window.StorageEvent('storage', { key, newValue: '1', storageArea: f.window.localStorage }));
     assert.equal(modelToggle.getAttribute('aria-checked'), 'true');
     assert.equal(wrapper.hidden, false);
+
+    modelToggle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
+    assert.equal(wrapper.hidden, true);
 });
 
 test('saving disabled state hides launcher and panel immediately and resize cannot bring them back', async t => {

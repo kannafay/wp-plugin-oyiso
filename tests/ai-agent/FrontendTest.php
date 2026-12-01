@@ -206,10 +206,12 @@ final class FrontendTest extends TestCase
         self::assertIsInt($frontend);
         $launcher = $fields[$frontend + 1];
         self::assertSame('显示悬浮球', $launcher['title']);
+        self::assertSame('switcher', $launcher['type']);
+        self::assertArrayNotHasKey('id', $launcher);
         self::assertSame(['agent_enabled', '==', 'true'], $launcher['dependency']);
         ob_start(); CSF::field($launcher, '', 'oyiso'); $html = ob_get_clean();
-        self::assertStringContainsString('role="switch"', $html);
-        self::assertStringContainsString('data-agent-launcher-toggle', $html);
-        self::assertStringNotContainsString(' name=', $html);
+        self::assertStringContainsString('class="csf--switcher csf--active"', $html);
+        self::assertStringContainsString('value="1" data-agent-launcher-preference disabled', $html);
+        self::assertStringContainsString('class="csf--label"', $html);
     }
 }
