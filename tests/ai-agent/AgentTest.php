@@ -554,6 +554,242 @@ final class AgentTest extends TestCase
         self::assertSame($original, wc_get_product($product->get_id())->get_description());
     }
 
+    public function testProductConfirmationSurvivesReconnectAndWritesOnlyOnce(): void
+    {
+        $product = $this->product();
+        $id = $product->get_id();
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '更新商品描述并核对结果');
+        $model = new OyisoAgentScriptedModel([
+            $this->turn('', [['get-product', ['product_id' => $id]], ['prepare-product-update', ['product_id' => $id, 'fields' => ['description' => '<p>Confirmed description</p>']]]]),
+            $this->turn('', [['get-product', ['product_id' => $id]], ['prepare-product-update', ['product_id' => $id, 'fields' => ['description' => 'Unconfirmed write']]]]),
+            $this->turn('商品描述已保存并核对。'),
+        ]);
+        $runner = new Oyiso_Agent_Runner($model);
+        $runner->step($run['id']);
+        $path = 'runs/' . $run['id'];
+        $card = $this->request('GET', $path)->get_data()['changes'][0];
+        self::assertSame('pending', $card['workflow']['phase']);
+        $route = $path . '/changes/' . $card['id'];
+        self::assertSame(200, $this->request('POST', $route, ['action' => 'apply'])->get_status());
+        $duplicate = $this->request('POST', $route, ['action' => 'apply']);
+        self::assertSame('confirmed', $duplicate->get_data()['changes'][0]['workflow']['phase']);
+        self::assertSame($product->get_description(), wc_get_product($id)->get_description());
+        wp_cache_flush();
+        self::assertSame('queued', $this->request('GET', $path)->get_data()['status']);
+
+        $writes = 0;
+        $inFlight = null;
+        $write = function (int $saved) use (&$writes, &$inFlight, $id, $route): void {
+            if ($saved !== $id) return;
+            $writes++;
+            $inFlight = $this->request('POST', $route, ['action' => 'apply'])->get_status();
+        };
+        add_action('woocommerce_update_product', $write);
+        try {
+            $runner->step($run['id']);
+            $runner->step($run['id']);
+            $runner->step($run['id']);
+        } finally { remove_action('woocommerce_update_product', $write); }
+        $next = $this->request('GET', $path)->get_data();
+        self::assertSame(1, $writes);
+        self::assertSame(409, $inFlight);
+        self::assertSame('<p>Confirmed description</p>', wc_get_product($id)->get_description());
+        self::assertSame('verified', $next['changes'][0]['workflow']['phase']);
+        self::assertSame(['description'], $next['changes'][0]['workflow']['fields']);
+        self::assertCount(1, $next['changes']);
+        self::assertCount(1, $next['executions']);
+        self::assertSame(3, $model->calls);
+        self::assertNotContains('oyiso/prepare-product-update', $model->allowed);
+        self::assertStringContainsString($card['id'], wp_json_encode($model->histories[1]));
+        self::assertSame('verified', $this->request('POST', $route, ['action' => 'apply'])->get_data()['changes'][0]['workflow']['phase']);
+    }
+
+    public function testCommittedDraftRecoversByReadingWhenItsReceiptCouldNotBeSaved(): void
+    {
+        $this->enableArticleWorkflow();
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '创建文章草稿并核对');
+        $model = new OyisoAgentScriptedModel([
+            $this->turn('', [['prepare-post-draft', ['fields' => ['title' => 'Workflow draft', 'content' => '<p>Draft to verify.</p>']]]]),
+            $this->turn('草稿已保存并核对。'),
+        ]);
+        $runner = new Oyiso_Agent_Runner($model);
+        $runner->step($run['id']);
+        $path = 'runs/' . $run['id'];
+        $card = $this->request('GET', $path)->get_data()['content_changes'][0];
+        $route = $path . '/content/' . $card['id'];
+        self::assertSame(200, $this->request('POST', $route, ['action' => 'apply'])->get_status());
+        $failReceipt = static fn(mixed $check, int $id, string $key, mixed $value): mixed => $key === '_oyiso_agent_run' && ($value['content_changes'][0]['workflow']['phase'] ?? '') === 'verified' ? false : $check;
+        add_filter('update_post_metadata', $failReceipt, 10, 4);
+        try { $runner->step($run['id']); }
+        finally { remove_filter('update_post_metadata', $failReceipt, 10); }
+
+        $interrupted = Oyiso_Agent_Store::get($run['id']);
+        self::assertSame('executing', $interrupted['content_changes'][0]['workflow']['phase']);
+        $drafts = static fn(): array => get_posts(['post_status' => 'draft', 'meta_key' => '_oyiso_agent_draft', 'meta_value' => $card['id'], 'fields' => 'ids']);
+        $created = $drafts();
+        try {
+            self::assertCount(1, $created);
+            $runner->step($run['id']);
+            self::assertSame(1, $model->calls);
+            $interrupted['content_changes'][0]['workflow']['started'] = time() - 181;
+            Oyiso_Agent_Store::save($interrupted);
+            $transactions = 0;
+            $countWrites = static function (string $query) use (&$transactions): string {
+                if ($query === 'START TRANSACTION') $transactions++;
+                return $query;
+            };
+            add_filter('query', $countWrites);
+            try { $runner->step($run['id']); }
+            finally { remove_filter('query', $countWrites); }
+            self::assertSame(0, $transactions);
+            $next = $this->request('GET', $path)->get_data();
+            self::assertSame($created[0], $next['content_changes'][0]['post_id']);
+            self::assertSame('verified', $next['content_changes'][0]['workflow']['phase']);
+            self::assertSame($created, $drafts());
+            self::assertSame(2, $model->calls);
+        } finally { foreach ($drafts() as $id) wp_delete_post($id, true); }
+    }
+
+    public function testConfirmedWriteRechecksTheGrantBeforeTheWorkerSaves(): void
+    {
+        $product = $this->product();
+        $id = $product->get_id();
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '修改商品描述');
+        $model = new OyisoAgentScriptedModel([
+            $this->turn('', [['get-product', ['product_id' => $id]], ['prepare-product-update', ['product_id' => $id, 'fields' => ['description' => 'Revoked proposal']]]]),
+        ]);
+        $runner = new Oyiso_Agent_Runner($model);
+        $runner->step($run['id']);
+        $path = 'runs/' . $run['id'];
+        $card = $this->request('GET', $path)->get_data()['changes'][0];
+        self::assertSame(200, $this->request('POST', $path . '/changes/' . $card['id'], ['action' => 'apply'])->get_status());
+        update_option('oyiso', array_replace(Oyiso_Agent_Config::options(), ['agent_write_tools' => []]), false);
+
+        $runner->step($run['id']);
+        self::assertSame($product->get_description(), wc_get_product($id)->get_description());
+        self::assertSame('blocked', $this->request('GET', $path)->get_data()['changes'][0]['workflow']['phase']);
+        self::assertSame(1, $model->calls);
+    }
+
+    public function testNativeEditorSaveStartsArticleVerificationEvenIfBrowserDisappearsAfterFilling(): void
+    {
+        $this->enableArticleWorkflow();
+        $post = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_title' => 'Workflow editor fixture', 'post_content' => '<p>Before editing</p>'], true);
+        self::assertIsInt($post);
+        $content = "<!-- wp:paragraph -->\n<p>Verified block</p>\n<!-- /wp:paragraph -->";
+        try {
+            $run = $this->task();
+            Oyiso_Agent_Runner::message($run, '修改文章并在我保存后核对');
+            $model = new OyisoAgentScriptedModel([
+                $this->turn('', [['get-post', ['post_id' => $post]], ['prepare-post-update', ['post_id' => $post, 'fields' => ['content' => $content]]]]),
+                $this->turn('文章已保存并核对。'),
+            ]);
+            $runner = new Oyiso_Agent_Runner($model);
+            $runner->step($run['id']);
+            $path = 'runs/' . $run['id'];
+            $card = $this->request('GET', $path)->get_data()['content_changes'][0];
+            $editor = $this->request('POST', $path . '/content/' . $card['id'], ['action' => 'editor']);
+            self::assertSame($content, $editor->get_data()['fields']['content']);
+            self::assertSame('<p>Before editing</p>', get_post($post)->post_content);
+            self::assertSame('awaiting_save', $this->request('GET', $path)->get_data()['content_changes'][0]['workflow']['phase']);
+            _wp_put_post_revision(get_post($post), true);
+            $runner->step($run['id']);
+            self::assertSame(1, $model->calls);
+            self::assertArrayNotHasKey('proposal_ready', $this->request('GET', $path)->get_data());
+
+            // Use the same native save route as the block editor. Omit the Agent's fill acknowledgement.
+            $save = new WP_REST_Request('POST', '/wp/v2/posts/' . $post);
+            $save->set_param('content', $content);
+            $save->set_param('excerpt', 'Unrelated manual edit');
+            self::assertSame(200, rest_get_server()->dispatch($save)->get_status());
+            self::assertTrue($this->request('GET', $path)->get_data()['proposal_ready']);
+            $runner->step($run['id']);
+            $next = $this->request('GET', $path)->get_data();
+            self::assertSame('verified', $next['content_changes'][0]['workflow']['phase']);
+            self::assertSame(['content'], $next['content_changes'][0]['workflow']['fields']);
+            self::assertSame($content, get_post($post)->post_content);
+            self::assertSame('Unrelated manual edit', get_post($post)->post_excerpt);
+            self::assertSame(2, $model->calls);
+            self::assertCount(1, $next['executions']);
+        } finally { wp_delete_post($post, true); }
+    }
+
+    public function testStreamingStepChecksARealEditorSaveAndReportsMismatchedFields(): void
+    {
+        $this->enableArticleWorkflow();
+        $post = wp_insert_post(['post_type' => 'post', 'post_status' => 'draft', 'post_title' => 'Workflow mismatch fixture', 'post_content' => 'Original'], true);
+        self::assertIsInt($post);
+        try {
+            $run = $this->task();
+            Oyiso_Agent_Runner::message($run, '修改文章正文');
+            $runner = new Oyiso_Agent_Runner(new OyisoAgentScriptedModel([
+                $this->turn('', [['get-post', ['post_id' => $post]], ['prepare-post-update', ['post_id' => $post, 'fields' => ['content' => 'Proposed']]]]),
+            ]));
+            $runner->step($run['id']);
+            $path = 'runs/' . $run['id'];
+            $card = $this->request('GET', $path)->get_data()['content_changes'][0];
+            $route = $path . '/content/' . $card['id'];
+            $editor = $this->request('POST', $route, ['action' => 'editor']);
+            $filled = $this->request('POST', $route, ['action' => 'filled', 'signature' => $editor->get_data()['signature']]);
+            self::assertSame('awaiting_save', $filled->get_data()['content_changes'][0]['workflow']['phase']);
+            self::assertSame('Original', get_post($post)->post_content);
+            wp_update_post(['ID' => $post, 'post_content' => 'Different text saved by the editor']);
+
+            $request = new WP_REST_Request('POST', '/oyiso-agent/v1/' . $path . '/step');
+            $request->set_header('Accept', 'text/event-stream');
+            $server = new class extends WP_REST_Server { public function send_header($key, $value) {} };
+            $response = rest_get_server()->dispatch($request);
+            ob_start();
+            try { self::assertTrue(Oyiso_Agent_Live::serve(false, $response, $request, $server)); }
+            finally { $responseBody = ob_get_clean(); }
+            self::assertStringContainsString('"phase":"needs_review"', $responseBody);
+            self::assertSame('Different text saved by the editor', get_post($post)->post_content);
+        } finally { wp_delete_post($post, true); }
+    }
+
+    public function testProductEditorSaveUsesWooCommerceReadBack(): void
+    {
+        $product = $this->product();
+        $id = $product->get_id();
+        $content = '<p>Saved through WooCommerce</p>';
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '修改当前商品并在保存后核对');
+        $model = new OyisoAgentScriptedModel([
+            $this->turn('', [['get-product', ['product_id' => $id]], ['prepare-product-update', ['product_id' => $id, 'fields' => ['description' => $content]]]]),
+            $this->turn('商品保存结果已经核对。'),
+        ]);
+        $runner = new Oyiso_Agent_Runner($model);
+        $runner->step($run['id']);
+        $path = 'runs/' . $run['id'];
+        $card = $this->request('GET', $path)->get_data()['changes'][0];
+        $route = $path . '/content/' . $card['id'];
+        $editor = $this->request('POST', $route, ['kind' => 'product', 'action' => 'editor']);
+        self::assertSame($content, $editor->get_data()['fields']['description']);
+        $filled = $this->request('POST', $route, ['kind' => 'product', 'action' => 'filled', 'signature' => $editor->get_data()['signature']]);
+        self::assertSame('awaiting_save', $filled->get_data()['changes'][0]['workflow']['phase']);
+        self::assertNotSame($content, wc_get_product($id)->get_description());
+
+        $product->set_description($content);
+        $product->save();
+        self::assertTrue($this->request('GET', $path)->get_data()['proposal_ready']);
+        $runner->step($run['id']);
+        $next = $this->request('GET', $path)->get_data()['changes'][0];
+        self::assertSame('verified', $next['workflow']['phase']);
+        self::assertSame(['description'], $next['workflow']['fields']);
+        self::assertSame(2, $model->calls);
+    }
+
+    private function enableArticleWorkflow(): void
+    {
+        $options = Oyiso_Agent_Config::options();
+        $options['agent_mcp_namespaces'] = ['oyiso-wordpress', 'oyiso-woocommerce'];
+        $options['agent_write_tools'] = array_merge($options['agent_write_tools'], ['oyiso/apply-post-update', 'oyiso/create-post-draft']);
+        update_option('oyiso', $options, false);
+    }
+
     public function testRunnerRejectsUnlistedAndDirectWriteCalls(): void
     {
         $run = $this->task(); Oyiso_Agent_Runner::message($run, 'Try direct write');

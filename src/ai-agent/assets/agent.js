@@ -773,6 +773,11 @@
         return { inEditor, changed: inEditor && !baselines.some(snapshot => Object.entries(snapshot).every(([key, value]) => page.fields[key] === value)) };
     }
 
+    const proposalStates = { confirmed: '已确认，等待执行', executing: '正在保存并核对', awaiting_save: '等待编辑器保存', verified: '已核对保存内容', needs_review: '待人工核对', blocked: '权限变更，未执行' };
+    const proposalLabel = change => change.status !== 'reverted' && proposalStates[change.workflow?.phase];
+    const canFillProposal = change => !change.workflow || ['pending', 'awaiting_save'].includes(change.workflow.phase);
+    const awaitingEditorSave = data => data?.status !== 'cancelled' && [...(data?.changes || []), ...(data?.content_changes || [])].some(change => change.workflow?.phase === 'awaiting_save' && ['pending', 'filled'].includes(change.status));
+
     function renderChanges(changes) {
         const container = $('[data-agent-changes]');
         const disclosures = new Map();
@@ -797,8 +802,9 @@
             const heading = node('div', 'oyiso-agent-change-heading');
             heading.append(node('h4', '', `${change.name}（#${change.product_id}）`));
             const state = change.type === 'trash' ? { pending: '等待确认', applied: '已移入回收站', reverted: '已恢复', dismissed: '已取消' } : { pending: '尚未保存', applied: '已保存', reverted: '已撤回', filled: '已填入编辑器，尚未保存' };
-            heading.append(node('span', 'description', state[change.status] || change.status));
+            heading.append(node('span', 'description', proposalLabel(change) || state[change.status] || change.status));
             section.append(heading);
+            if (['blocked', 'needs_review'].includes(change.workflow?.phase)) section.append(node('p', 'description', change.workflow.notice));
             if (change.type === 'trash') {
                 const states = { publish: '已发布', private: '私密', draft: '草稿', pending: '待审核', future: '定时发布' };
                 section.append(node('p', 'description', 'SKU：' + (change.sku || '未设置') + ' · 原状态：' + (states[change.previous_status] || change.previous_status || '未知') + ' · 关联变体：' + (change.variation_count || 0)));
@@ -850,15 +856,17 @@
                 detail.append(columns);
                 section.append(detail);
             }
-            if (change.status === 'pending' || change.status === 'applied' || change.status === 'filled' && currentEditor(change.product_id)) {
+            const canFill = canFillProposal(change) && currentEditor(change.product_id) && ['pending', 'filled'].includes(change.status);
+            const canApply = change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending') && !canFill;
+            if (canApply || canFill || change.status === 'applied') {
                 const action = change.status === 'applied' ? 'revert' : 'apply';
                 const button = node('button', `button ${action === 'apply' ? 'button-primary' : ''}`, action === 'apply' ? '应用修改' : '撤回修改');
                 button.type = 'button';
                 if (!mayWrite(`oyiso/${action}-product-update`)) section.append(node('p', 'description', writePermissionNotice));
                 button.disabled = !config.enabled || !mayWrite(`oyiso/${action}-product-update`) || ['queued', 'running'].includes(run.status) || (action === 'apply' && run.status === 'cancelled') || changing.has(change.id) || sending;
                 button.addEventListener('click', () => applyChange(change.id, action));
-                if (change.status !== 'filled' && !(change.status === 'pending' && currentEditor(change.product_id))) section.append(button);
-                if (['pending', 'filled'].includes(change.status) && currentEditor(change.product_id)) {
+                if (canApply || change.status === 'applied') section.append(button);
+                if (canFill) {
                     const review = editorReview(change.product_id, change);
                     if (review.changed) section.append(node('p', 'description', '当前内容已更新，可以按原要求重新生成预览。'));
                     const fill = node('button', 'button button-primary', review.changed ? '按当前内容重新生成' : change.status === 'filled' ? '重新填入当前编辑器' : '填入当前编辑器'); fill.type = 'button'; fill.disabled = button.disabled;
@@ -889,8 +897,9 @@
             const states = { pending: '尚未保存', applied: change.kind === 'draft' ? '草稿已创建' : '已保存', filled: '已填入编辑器，尚未保存', reverted: '已撤回' };
             const title = node('h4', '', change.title || '未命名');
             title.append(node('span', 'oyiso-agent-change-id', change.post_id ? `（#${change.post_id}）` : '（新草稿）'));
-            heading.append(title, node('span', 'oyiso-agent-change-status', states[change.status] || change.status));
+            heading.append(title, node('span', 'oyiso-agent-change-status', proposalLabel(change) || states[change.status] || change.status));
             section.append(heading);
+            if (['blocked', 'needs_review'].includes(change.workflow?.phase)) section.append(node('p', 'description', change.workflow.notice));
             for (const [field, after] of Object.entries(change.after)) {
                 const before = change.before[field] || '';
                 if (before === after) continue;
@@ -904,7 +913,9 @@
             }
             const footer = node('div', 'oyiso-agent-change-footer');
             const { inEditor, changed } = editorReview(change.post_id, change);
-            if (change.status === 'pending' || change.status === 'applied' && change.kind !== 'draft' || change.status === 'filled' && inEditor && change.kind !== 'draft') {
+            const canFill = inEditor && canFillProposal(change) && change.kind !== 'draft';
+            const canApply = change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending');
+            if (canApply || canFill && ['pending', 'filled'].includes(change.status) || change.status === 'applied' && change.kind !== 'draft') {
                 const actions = node('div', 'oyiso-agent-content-actions');
                 const permission = change.kind === 'draft' ? 'oyiso/create-post-draft' : change.status === 'applied' ? 'oyiso/revert-post-update' : 'oyiso/apply-post-update';
                 if (!mayWrite(permission)) footer.append(node('p', 'description', writePermissionNotice));
@@ -1042,7 +1053,7 @@
         const pending = refillConfirmation;
         if (!pending || pending.runId !== runId || !panelOpen || loading || sending || deleting || changing.size || !config.enabled || !config.supported || ['queued', 'running', 'cancelled'].includes(run?.status)) return;
         if (!mayWrite(`oyiso/apply-${pending.kind === 'product' ? 'product' : 'post'}-update`)) return;
-        const change = (pending.kind === 'product' ? run?.changes : run?.content_changes)?.find(change => change.id === pending.proposal && change.status === 'filled');
+        const change = (pending.kind === 'product' ? run?.changes : run?.content_changes)?.find(change => change.id === pending.proposal && change.status === 'filled' && canFillProposal(change));
         const postId = pending.kind === 'product' ? change?.product_id : change?.post_id;
         if (postId === pending.postId && currentEditor(postId)) return change;
     }
@@ -1060,7 +1071,7 @@
     function requestEditorFill(change, kind, trigger) {
         const current = (kind === 'product' ? run?.changes : run?.content_changes)?.find(item => item.id === change.id);
         if (current?.status === 'pending') { fillEditor(current, kind); return; }
-        if (current?.status !== 'filled' || !refillDialog) return;
+        if (current?.status !== 'filled' || !canFillProposal(current) || !refillDialog) return;
         refillConfirmation = { runId, proposal: current.id, kind, postId: kind === 'product' ? current.product_id : current.post_id, trigger };
         if (!currentRefill()) { refillConfirmation = null; return; }
         $('[data-agent-refill-description]', refillDialog).textContent = `确认将“${current.title || current.name || '未命名'}”（#${refillConfirmation.postId}）的方案内容重新填入当前编辑器？`;
@@ -1172,7 +1183,7 @@
             })
             .finally(() => {
                 clearTimeout(timeout); receiver.close(); stepping.delete(id);
-                if (id === runId && panelOpen && ['queued', 'running'].includes(run?.status)) { clearTimeout(timer); timer = setTimeout(poll, 700); }
+                if (id === runId && panelOpen && (['queued', 'running'].includes(run?.status) || awaitingEditorSave(run))) { clearTimeout(timer); timer = setTimeout(poll, 700); }
             });
     }
 
@@ -1203,8 +1214,9 @@
             loading = false;
             refreshing = false;
             render(liveRuns.get(id) || data);
-            if (data.status === 'queued' || data.recoverable) drive(id);
+            if (data.status === 'queued' || data.recoverable || data.proposal_ready) drive(id);
             if (['queued', 'running'].includes(data.status)) timer = setTimeout(poll, 700);
+            else if (awaitingEditorSave(data)) timer = setTimeout(poll, 2500);
         } catch (error) {
             if (id === runId && revision === pollRevision && panelOpen) {
                 if (error.status === 404 && error.code === 'agent_task_missing') { unavailableRun(id); return; }
@@ -1311,9 +1323,9 @@
         renderChanges(run.changes);
         try {
             const next = await api(`runs/${id}/${kind}/${proposal}`, { method: 'POST', body: JSON.stringify({ action }) });
-            if (id === runId) { version = ''; render(next); if (kind === 'mcp' && next.status === 'queued') poll(); }
+            if (id === runId) { version = ''; render(next); if (next.status === 'queued') poll(); }
             loadLists();
-        } catch (error) { if (id === runId) showNotice(error.message, true); }
+        } catch (error) { if (id === runId) { showNotice(error.message, true); if (change?.workflow && (!error.status || error.status === 409)) poll(); } }
         finally { changing.delete(proposal); controls(); if (runId === id && run) renderChanges(run.changes); }
     }
 
@@ -1327,9 +1339,12 @@
             if (!window.oyisoAgentPage) throw new Error('请在对应的内容编辑页使用此操作。');
             window.oyisoAgentPage.apply(payload);
             const next = await api(`runs/${id}/content/${change.id}`, { method: 'POST', body: JSON.stringify({ action: 'filled', kind, signature: payload.signature }) });
-            if (id === runId) { version = ''; render(next); showNotice('内容已填入当前编辑器，尚未保存。请检查后使用 WordPress 的保存按钮。'); }
+            if (id === runId) {
+                version = ''; render(next); showNotice('内容已填入当前编辑器，尚未保存。请检查后使用 WordPress 的保存按钮。');
+                if (change.workflow) { clearTimeout(timer); timer = setTimeout(poll, 2500); }
+            }
             loadLists();
-        } catch (error) { if (id === runId) showNotice(error.message, true); }
+        } catch (error) { if (id === runId) { showNotice(error.message, true); if (change.workflow && (!error.status || error.status === 409)) poll(); } }
         finally { changing.delete(change.id); controls(); if (runId === id && run) renderChanges(run.changes); }
     }
 
@@ -1340,9 +1355,9 @@
             if (action === 'apply' && change.kind !== 'draft' && currentEditor(change.post_id)) window.oyisoAgentPage.check({ post_id: change.post_id, expected: change.before });
             changing.add(change.id); controls(); renderChanges(run.changes);
             const next = await api(`runs/${id}/content/${change.id}`, { method: 'POST', body: JSON.stringify({ action }) });
-            if (id === runId) { version = ''; render(next); }
+            if (id === runId) { version = ''; render(next); if (next.status === 'queued') poll(); }
             loadLists();
-        } catch (error) { if (id === runId) showNotice(error.message, true); }
+        } catch (error) { if (id === runId) { showNotice(error.message, true); if (change.workflow && (!error.status || error.status === 409)) poll(); } }
         finally { changing.delete(change.id); controls(); if (runId === id && run) renderChanges(run.changes); }
     }
 

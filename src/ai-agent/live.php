@@ -44,7 +44,7 @@ final class Oyiso_Agent_Live
             $deadline = microtime(true) + 80;
             $runner = new Oyiso_Agent_Runner(new Oyiso_Agent_Model());
             do {
-                if (!in_array($run['status'], ['queued', 'running'], true)) break;
+                if (!in_array($run['status'], ['queued', 'running'], true) && !Oyiso_Agent_Proposal_Workflow::editorSaveReady($run)) break;
                 $step = $run['step'];
                 $runner->step($id, static function (string $delta, int $step, string $model) use ($emit, $id): void { $emit('text', ['id' => $id, 'step' => $step, 'model' => $model, 'delta' => $delta]); }, static function (array $state) use ($emit): void { $emit('state', $state); });
                 $run = Oyiso_Agent_Store::get($id);

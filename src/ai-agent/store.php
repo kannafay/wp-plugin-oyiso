@@ -6,7 +6,8 @@ defined('ABSPATH') || exit;
 
 /**
  * @phpstan-type Fields array<string, string>
- * @phpstan-type Change array{id:string, product_id:int, name:string, before:Fields, after:Fields, status:string, type?:string, sku?:string, product_type?:string, reason?:string, previous_status?:string, variation_count?:int, variation_statuses?:array<int,string>, fingerprint?:string,editor_before?:Fields,message_index?:int}
+ * @phpstan-import-type ProposalState from Oyiso_Agent_Proposal_Workflow
+ * @phpstan-type Change array{id:string, product_id:int, name:string, before:Fields, after:Fields, status:string, type?:string, sku?:string, product_type?:string, reason?:string, previous_status?:string, variation_count?:int, variation_statuses?:array<int,string>, fingerprint?:string,editor_before?:Fields,message_index?:int,workflow?:ProposalState}
  * @phpstan-import-type PageContext from Oyiso_Agent_Page_Context
  * @phpstan-import-type ContentChange from Oyiso_Agent_Content
  * @phpstan-type RunEvent array{time:string, type:string, label:string, detail:string}
@@ -14,7 +15,7 @@ defined('ABSPATH') || exit;
  * @phpstan-import-type OrderPreview from Oyiso_Agent_Order_Update
  * @phpstan-type MCPAction array{id:string,name:string,label:string,input_json:string,status:string,result:string,message_index?:int,plugin?:array{file:string,name:string,version:string,before:string,after:string},plugin_fingerprint?:string,orders?:OrderPreview,order_fingerprints?:array<int,string>}
  * @phpstan-import-type Attachment from Oyiso_Agent_Attachments
- * @phpstan-type Run array{id:int, selection?:string,context_usage?:array{selection:string,input:int,output:int,cursor?:int},context_memory?:array{cursor:int,summary:string,count:int},context_state?:array{phase:string,count:int},context_retry?:string,completion_state?:string,completion_retries?:int,tool_recovery?:string,order_snapshots?:array<int,string>, page_context?:PageContext,content_changes?:list<ContentChange>,post_snapshots?:array<int,array{fields:Fields,saved:Fields}>,partial?:array{text:string,model:string,model_label?:string,provisional?:bool}, mcp_actions?:list<MCPAction>, plugin_snapshots?:array<string,string>,plugin_retry?:bool,product_snapshots?:array<int,string>,executions?:list<Execution>, status:string, step:int, tokens:int, messages:list<array<string, mixed>>, conversation:list<array{role:string, text:string, model?:string,model_label?:string, attachments?:list<Attachment>}>, events:list<RunEvent>, changes:list<Change>, snapshots:array<int, Fields>, error:string}
+ * @phpstan-type Run array{id:int, selection?:string,context_usage?:array{selection:string,input:int,output:int,cursor?:int},context_memory?:array{cursor:int,summary:string,count:int},context_state?:array{phase:string,count:int},context_retry?:string,completion_state?:string,completion_retries?:int,tool_recovery?:string,proposal_resume?:true,order_snapshots?:array<int,string>, page_context?:PageContext,content_changes?:list<ContentChange>,post_snapshots?:array<int,array{fields:Fields,saved:Fields}>,partial?:array{text:string,model:string,model_label?:string,provisional?:bool}, mcp_actions?:list<MCPAction>, plugin_snapshots?:array<string,string>,plugin_retry?:bool,product_snapshots?:array<int,string>,executions?:list<Execution>, status:string, step:int, tokens:int, messages:list<array<string, mixed>>, conversation:list<array{role:string, text:string, model?:string,model_label?:string, attachments?:list<Attachment>}>, events:list<RunEvent>, changes:list<Change>, snapshots:array<int, Fields>, error:string}
  */
 final class Oyiso_Agent_Store
 {
@@ -84,8 +85,10 @@ final class Oyiso_Agent_Store
         return $valid;
     }
 
-    /** @param Run $run */
-    public static function save(array $run, bool $verify = false): bool
+    /** @param Run $run
+     * @param Run|null $previous Require the persisted checkpoint to still match before replacing it.
+     */
+    public static function save(array $run, bool $verify = false, ?array $previous = null): bool
     {
         if (self::cancelled($run['id'])) {
             $run['status'] = 'cancelled';
@@ -101,12 +104,25 @@ final class Oyiso_Agent_Store
             }
         }
         if (isset($run['executions'])) $run['executions'] = self::updateExecutions($run['executions'], $run['status'], $run['step'], $run['tokens']);
-        $updated = update_post_meta($run['id'], self::META, wp_slash($run));
+        $updated = update_post_meta($run['id'], self::META, wp_slash($run), $previous ?? '');
+        if ($previous !== null && $updated === false) return false;
         if (!$verify) return $updated !== false;
         // A confirmation checkpoint must exist in the database, not just an object cache or metadata filter.
         global $wpdb;
         $stored = $wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1", $run['id'], self::META));
         return is_string($stored) && $stored === maybe_serialize($run);
+    }
+
+    /** @param Run $run
+     * @param Run $previous
+     */
+    public static function checkpoint(array &$run, array $previous): bool
+    {
+        if (!self::save($run, true, $previous)) return false;
+        $stored = self::get($run['id']);
+        if (is_wp_error($stored)) return false;
+        $run = $stored;
+        return true;
     }
 
     /** Called before appending a new user message, so the previous turn keeps its final values.
@@ -266,6 +282,7 @@ final class Oyiso_Agent_Store
         $view['executions'] = array_map(static function (array $execution): array { unset($execution['token_start']); return $execution; }, $executions);
         $lock = get_option('oyiso_agent_lock_run_' . $run['id'], '');
         $view['recoverable'] = $view['status'] === 'running' && (!is_string($lock) || (int) $lock <= time() - 180);
+        if ($view['status'] !== 'cancelled' && Oyiso_Agent_Proposal_Workflow::editorSaveReady($run)) $view['proposal_ready'] = true;
         return $view;
     }
 

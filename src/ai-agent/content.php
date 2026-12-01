@@ -6,7 +6,8 @@ defined('ABSPATH') || exit;
 
 /** @phpstan-import-type Run from Oyiso_Agent_Store
  * @phpstan-import-type Fields from Oyiso_Agent_Store
- * @phpstan-type ContentChange array{id:string,post_id:int,post_type:string,title:string,before:Fields,after:Fields,saved:Fields,status:string,kind:string,url?:string,editor_before?:Fields,message_index?:int}
+ * @phpstan-import-type ProposalState from Oyiso_Agent_Proposal_Workflow
+ * @phpstan-type ContentChange array{id:string,post_id:int,post_type:string,title:string,before:Fields,after:Fields,saved:Fields,status:string,kind:string,url?:string,editor_before?:Fields,message_index?:int,workflow?:ProposalState}
  */
 final class Oyiso_Agent_Content
 {
@@ -140,11 +141,12 @@ final class Oyiso_Agent_Content
         try {
             $run = Oyiso_Agent_Store::get($id);
             if (is_wp_error($run)) return $run;
-            if (in_array($run['status'], ['queued', 'running', 'cancelled'], true) || Oyiso_Agent_Store::cancelled($id)) return new WP_Error('agent_content_state', '请等待任务停止，或新建对话后再操作。', ['status' => 409]);
+            if ($run['status'] === 'cancelled' || Oyiso_Agent_Store::cancelled($id)) return new WP_Error('agent_content_state', '请新建对话后再操作。', ['status' => 409]);
             $proposal = (string) $request->get_param('proposal');
             $action = (string) $request->get_param('action');
             if (!in_array($action, ['apply', 'revert', 'editor', 'filled', 'dismiss'], true)) return new WP_Error('agent_action_invalid', '操作无效。', ['status' => 400]);
             $product = $request->get_param('kind') === 'product';
+            $group = $product ? 'changes' : 'content_changes';
             $items = $run['content_changes'] ?? [];
             if ($product) {
                 $items = [];
@@ -153,6 +155,9 @@ final class Oyiso_Agent_Content
             foreach ($items as $index => $change) {
                 if ($change['id'] !== $proposal) continue;
                 if ($product && ($change['kind'] !== 'product' || !in_array($action, ['editor', 'filled'], true))) return new WP_Error('agent_action_invalid', '此商品方案不支持该操作。', ['status' => 400]);
+                $workflow = $run[$group][$index]['workflow'] ?? null;
+                if ($workflow !== null && $action === 'apply') return Oyiso_Agent_Proposal_Workflow::approve($run, $group, $index);
+                if (in_array($run['status'], ['queued', 'running'], true)) return new WP_Error('agent_content_state', '请等待任务停止后再操作。', ['status' => 409]);
                 if ($change['post_id'] > 0) {
                     $post = get_post($change['post_id']);
                     if (!$post instanceof WP_Post || $post->post_type !== $change['post_type'] || !current_user_can('edit_post', $post->ID) || $post->post_status === 'trash') return new WP_Error('agent_content_forbidden', '内容不存在或没有编辑权限。', ['status' => 403]);
@@ -161,6 +166,10 @@ final class Oyiso_Agent_Content
                 if ($action !== 'dismiss') { $grant = Oyiso_Agent_Permissions::check($permission); if (is_wp_error($grant)) return $grant; }
                 if ($action === 'editor') {
                     if (!in_array($change['status'], ['pending', 'filled'], true) || $change['kind'] === 'draft') return new WP_Error('agent_content_state', '此方案当前不能填入编辑器。', ['status' => 409]);
+                    if ($workflow !== null) {
+                        $watch = Oyiso_Agent_Proposal_Workflow::expectSave($run, $group, $index, $change['post_id']);
+                        if (is_wp_error($watch)) return $watch;
+                    }
                     $expected = $change['editor_before'] ?? $change['before'];
                     $fields = array_diff_assoc($change['after'], $change['before']);
                     $payload = ['post_id' => $change['post_id'], 'expected' => $expected, 'fields' => $fields, 'signature' => wp_create_nonce('oyiso-agent-fill:' . $id . ':' . $proposal)];
@@ -173,9 +182,14 @@ final class Oyiso_Agent_Content
                     }
                     return new WP_REST_Response($payload);
                 }
+                $before = $run;
                 if ($action === 'filled') {
                     $signature = $request->get_param('signature');
                     if (!in_array($change['status'], ['pending', 'filled'], true) || $change['kind'] === 'draft' || !is_string($signature) || !wp_verify_nonce($signature, 'oyiso-agent-fill:' . $id . ':' . $proposal)) return new WP_Error('agent_content_state', '填入确认已失效。', ['status' => 409]);
+                    if ($workflow !== null) {
+                        if ($change['status'] === 'filled') return new WP_REST_Response(Oyiso_Agent_Store::view($run));
+                        if ($workflow['phase'] !== 'awaiting_save') return new WP_Error('agent_content_state', '填入确认已失效。', ['status' => 409]);
+                    }
                     $items[$index]['status'] = 'filled';
                 } elseif ($action === 'dismiss') {
                     if ($change['status'] !== 'pending') return new WP_Error('agent_content_state', '此方案已经处理，不能再取消。', ['status' => 409]);
@@ -188,19 +202,31 @@ final class Oyiso_Agent_Content
                 }
                 if ($product) { $original = $run['changes']; if (isset($original[$index])) $original[$index]['status'] = $items[$index]['status']; $run['changes'] = $original; }
                 else $run['content_changes'] = $items;
-                $run['status'] = self::pending($run) || Oyiso_Agent_MCP::pending($run) || count(array_filter($run['changes'], static fn(array $item): bool => $item['status'] === 'pending')) > 0 ? 'waiting' : 'completed';
+                if ($workflow === null || $action !== 'filled') {
+                    $run['status'] = self::pending($run) || Oyiso_Agent_MCP::pending($run) || count(array_filter($run['changes'], static fn(array $item): bool => $item['status'] === 'pending')) > 0 ? 'waiting' : 'completed';
+                }
                 Oyiso_Agent_Store::event($run, 'success', $action === 'filled' ? '已填入编辑器，尚未保存' : ($action === 'dismiss' ? '已取消内容方案' : '内容操作已完成'));
-                Oyiso_Agent_Store::save($run);
+                if ($workflow !== null && $action === 'filled') {
+                    if (!Oyiso_Agent_Store::checkpoint($run, $before)) return new WP_Error('agent_content_state', '无法记录填入结果，请刷新后核对。', ['status' => 409]);
+                } else Oyiso_Agent_Store::save($run);
                 return new WP_REST_Response(Oyiso_Agent_Store::view($run));
             }
             return new WP_Error('agent_proposal_missing', '内容方案不存在。', ['status' => 404]);
         } finally { Oyiso_Agent_Store::unlock('run_' . $id); }
     }
 
+    /** @param ContentChange $change */
+    public static function savedDraft(array $change): int
+    {
+        $existing = get_posts(['post_type' => $change['post_type'], 'post_status' => ['draft', 'pending', 'publish', 'private', 'future', 'trash'], 'author' => get_current_user_id(), 'meta_key' => '_oyiso_agent_draft', 'meta_value' => $change['id'], 'numberposts' => 1, 'fields' => 'ids']);
+        return (int) ($existing[0] ?? 0);
+    }
+
     /** @param ContentChange $change
+     * @param (Closure():(true|WP_Error))|null $beforeWrite
      * @return ContentChange|WP_Error
      */
-    private static function write(array $change, string $action): array|WP_Error
+    public static function write(array $change, string $action, ?Closure $beforeWrite = null): array|WP_Error
     {
         $done = $action === 'revert' ? 'reverted' : 'applied';
         if ($change['status'] === $done) return $change;
@@ -213,10 +239,12 @@ final class Oyiso_Agent_Content
             if ($wpdb->query('START TRANSACTION') === false) return new WP_Error('agent_content_write', '无法开始草稿保存事务，此次未创建草稿。', ['status' => 500]);
             $id = 0;
             try {
-                $existing = get_posts(['post_type' => $change['post_type'], 'post_status' => ['draft', 'pending', 'publish', 'private', 'future', 'trash'], 'author' => get_current_user_id(), 'meta_key' => '_oyiso_agent_draft', 'meta_value' => $change['id'], 'numberposts' => 1, 'fields' => 'ids']);
-                $id = $existing[0] ?? wp_insert_post(wp_slash(['post_type' => $change['post_type'], 'post_status' => 'draft', 'post_author' => get_current_user_id(), 'post_title' => $change['after']['title'], 'post_content' => $change['after']['content'], 'post_excerpt' => $change['after']['excerpt'], 'meta_input' => ['_oyiso_agent_draft' => $change['id']]]), true);
+                $existing = self::savedDraft($change);
+                $grant = $beforeWrite?->__invoke();
+                if (is_wp_error($grant)) { $wpdb->query('ROLLBACK'); return $grant; }
+                $id = $existing ?: wp_insert_post(wp_slash(['post_type' => $change['post_type'], 'post_status' => 'draft', 'post_author' => get_current_user_id(), 'post_title' => $change['after']['title'], 'post_content' => $change['after']['content'], 'post_excerpt' => $change['after']['excerpt'], 'meta_input' => ['_oyiso_agent_draft' => $change['id']]]), true);
                 if (is_wp_error($id)) { $wpdb->query('ROLLBACK'); return $id; }
-                if ($existing === []) {
+                if ($existing === 0) {
                     clean_post_cache($id);
                     $draft = get_post($id);
                     if (!$draft instanceof WP_Post || $draft->post_status !== 'draft' || get_post_meta($id, '_oyiso_agent_draft', true) !== $change['id'] || array_intersect_key(Oyiso_Agent_Page_Context::fields($draft), $change['after']) !== $change['after']) throw new RuntimeException('草稿保存后的内容或防重复标记校验失败。');
@@ -242,6 +270,8 @@ final class Oyiso_Agent_Content
             $current = Oyiso_Agent_Page_Context::fields($post);
             $expected = $action === 'revert' ? $change['after'] : $change['saved'];
             if ($current !== $expected) { $wpdb->query('ROLLBACK'); return new WP_Error('agent_content_conflict', '内容已被其他操作修改，请重新读取并生成方案；此次未覆盖。', ['status' => 409]); }
+            $grant = $beforeWrite?->__invoke();
+            if (is_wp_error($grant)) { $wpdb->query('ROLLBACK'); return $grant; }
             $target = $action === 'revert' ? $change['saved'] : $change['after'];
             $status = $post->post_status === 'auto-draft' ? 'draft' : $post->post_status;
             $result = wp_update_post(wp_slash(['ID' => $post->ID, 'post_status' => $status, 'post_title' => $target['title'], 'post_content' => $target['content'], 'post_excerpt' => $target['excerpt']]), true);

@@ -41,7 +41,7 @@ final class Oyiso_Agent_Runner
     {
         Oyiso_Agent_Store::beginExecution($run, $replaceFrom);
         // Read-before-write snapshots belong to one user turn, not the whole conversation.
-        unset($run['partial'], $run['post_snapshots'], $run['product_snapshots'], $run['plugin_snapshots'], $run['order_snapshots'], $run['plugin_retry'], $run['context_retry'], $run['completion_state'], $run['completion_retries'], $run['tool_recovery']);
+        unset($run['partial'], $run['post_snapshots'], $run['product_snapshots'], $run['plugin_snapshots'], $run['order_snapshots'], $run['plugin_retry'], $run['context_retry'], $run['completion_state'], $run['completion_retries'], $run['tool_recovery'], $run['proposal_resume']);
         $run['snapshots'] = [];
         foreach ($run['messages'] as &$previous) unset($previous['oyiso_page_context']);
         unset($previous, $run['page_context']);
@@ -80,7 +80,7 @@ final class Oyiso_Agent_Runner
             }
             wp_set_current_user((int) $post->post_author);
             $run = Oyiso_Agent_Store::get($id);
-            if (is_wp_error($run) || !in_array($run['status'], ['queued', 'running'], true) || Oyiso_Agent_Store::cancelled($id)) {
+            if (is_wp_error($run) || Oyiso_Agent_Store::cancelled($id) || !Oyiso_Agent_Proposal_Workflow::advance($run) || !in_array($run['status'], ['queued', 'running'], true)) {
                 return;
             }
             if (!Oyiso_Agent_Config::enabled() || !current_user_can('manage_options') || !Oyiso_Agent_Config::supported()) {
@@ -92,6 +92,7 @@ final class Oyiso_Agent_Runner
                 return;
             }
             $allowed = Oyiso_Agent_Abilities::allowed();
+            if (isset($run['proposal_resume'])) $allowed = array_values(array_intersect($allowed, ['oyiso/get-product', 'oyiso/search-products', 'oyiso/get-post', 'oyiso/search-posts']));
             $plan = Oyiso_Agent_Compaction::plan($run, $allowed, ($run['context_retry'] ?? '') === 'pending');
             if (is_wp_error($plan)) { $this->fail($run, $plan->get_error_message()); return; }
             if ($plan !== null) {
@@ -163,7 +164,7 @@ final class Oyiso_Agent_Runner
             }
             unset($run['partial']);
             $run['messages'][] = $turn->message->toArray();
-            if ($calls === [] && Oyiso_Agent_Plugins::missingConfirmation($run, $text)) {
+            if ($calls === [] && !isset($run['proposal_resume']) && Oyiso_Agent_Plugins::missingConfirmation($run, $text)) {
                 if (array_intersect($allowed, Oyiso_Agent_Plugins::ACTIONS) === []) {
                     $this->fail($run, '未生成插件确认卡片。请先在工具权限中允许 WordPress 写入并保存，再重试此消息。');
                     return;
@@ -250,8 +251,19 @@ final class Oyiso_Agent_Runner
                 $trash = count(array_filter($run['changes'], static fn(array $change): bool => ($change['type'] ?? '') === 'trash' && $change['status'] === 'pending')) > 0;
                 $review = $trash ? '商品操作方案已生成，尚未执行。请核对卡片中的商品，再确认是否移入回收站。' : '修改方案已生成。请查看前后对照，再选择是否应用。';
                 $owner = count($run['conversation']);
-                foreach ($run['changes'] as $index => $proposal) if ($index >= $proposalStarts['changes']) { $proposal['message_index'] = $owner; $run['changes'][$index] = $proposal; }
-                foreach ($run['content_changes'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['content_changes']) { $proposal['message_index'] = $owner; $run['content_changes'][$index] = $proposal; }
+                $workflow = Oyiso_Agent_Proposal_Workflow::pending($run);
+                foreach ($run['changes'] as $index => $proposal) {
+                    if ($index < $proposalStarts['changes']) continue;
+                    $proposal['message_index'] = $owner;
+                    if (($proposal['type'] ?? 'update') === 'update') $proposal['workflow'] = $workflow;
+                    $run['changes'][$index] = $proposal;
+                }
+                foreach ($run['content_changes'] ?? [] as $index => $proposal) {
+                    if ($index < $proposalStarts['content_changes']) continue;
+                    $proposal['message_index'] = $owner;
+                    $proposal['workflow'] = $workflow;
+                    $run['content_changes'][$index] = $proposal;
+                }
                 foreach ($run['mcp_actions'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['mcp_actions']) { $proposal['message_index'] = $owner; $run['mcp_actions'][$index] = $proposal; }
                 $pluginActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true));
                 $orderActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => $action['name'] === Oyiso_Agent_Order_Update::TOOL);
@@ -265,6 +277,7 @@ final class Oyiso_Agent_Runner
             } else {
                 $run['status'] = 'queued';
             }
+            if ($run['status'] !== 'queued') unset($run['proposal_resume']);
             Oyiso_Agent_Store::save($run);
             if ($onText === null && $run['status'] === 'queued' && !Oyiso_Agent_Store::cancelled($id)) {
                 self::enqueue($id);
@@ -368,7 +381,7 @@ final class Oyiso_Agent_Runner
     /** @param Run $run */
     private function fail(array $run, string $message): void
     {
-        unset($run['completion_state']);
+        unset($run['completion_state'], $run['proposal_resume']);
         if (($run['context_state']['phase'] ?? '') === 'compacting') $run['context_state'] = ['phase' => 'failed', 'count' => $run['context_state']['count']];
         $run['status'] = 'failed';
         $run['error'] = Oyiso_Agent_Config::error($message);

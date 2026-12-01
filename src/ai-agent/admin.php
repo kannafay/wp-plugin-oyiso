@@ -144,9 +144,6 @@ final class Oyiso_Agent_Admin
             if (is_wp_error($run)) {
                 return $run;
             }
-            if (in_array($run['status'], ['queued', 'running'], true)) {
-                return new WP_Error('agent_change_state', '请等待任务停止后再操作修改方案。', ['status' => 409]);
-            }
             $action = (string) $request->get_param('action');
             if (!in_array($action, ['apply', 'trash', 'restore', 'revert', 'dismiss'], true)) {
                 return new WP_Error('agent_action_invalid', '操作无效。', ['status' => 400]);
@@ -155,9 +152,15 @@ final class Oyiso_Agent_Admin
                 return new WP_Error('agent_change_cancelled', '任务已取消，待审核的修改已停止。', ['status' => 409]);
             }
             $proposal = (string) $request->get_param('proposal');
-            $matches = array_values(array_filter($run['changes'], static fn(array $change): bool => $change['id'] === $proposal));
-            if ($matches === []) return new WP_Error('agent_proposal_missing', '商品操作方案不存在。', ['status' => 404]);
-            $kind = ($matches[0]['type'] ?? 'update') === 'trash' ? 'trash' : 'update';
+            $index = array_search($proposal, array_column($run['changes'], 'id'), true);
+            if ($index === false) return new WP_Error('agent_proposal_missing', '商品操作方案不存在。', ['status' => 404]);
+            $kind = ($run['changes'][$index]['type'] ?? 'update') === 'trash' ? 'trash' : 'update';
+            if ($action === 'apply' && $kind === 'update' && isset($run['changes'][$index]['workflow'])) {
+                return Oyiso_Agent_Proposal_Workflow::approve($run, 'changes', $index);
+            }
+            if (in_array($run['status'], ['queued', 'running'], true)) {
+                return new WP_Error('agent_change_state', '请等待任务停止后再操作修改方案。', ['status' => 409]);
+            }
             if ($kind === 'trash' && in_array($action, ['apply', 'revert'], true)) return new WP_Error('agent_trash_confirmation', '请刷新页面，通过新的“移入回收站”或“恢复商品”按钮确认。', ['status' => 400]);
             if ($kind !== 'trash' && in_array($action, ['trash', 'restore', 'dismiss'], true)) return new WP_Error('agent_action_invalid', '此修改方案不支持该操作。', ['status' => 400]);
             if ($action === 'trash') $action = 'apply';

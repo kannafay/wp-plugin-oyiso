@@ -242,6 +242,29 @@ test('new article drafts are previewed and created only after clicking the confi
     assert.equal(f.$('[data-agent-changes] a').textContent, '打开草稿');
 });
 
+test('confirmation reconnects to the saved card after a lost response without submitting again', async t => {
+    const change = { ...proposal(), workflow: { phase: 'pending' } };
+    let state = task({ status: 'waiting', changes: [change] });
+    const f = fixture(t, route => {
+        if (route === 'runs/12') return state;
+        if (route === `runs/12/changes/${change.id}`) {
+            state = task({ status: 'queued', changes: [{ ...change, workflow: { phase: 'confirmed' } }] });
+            throw new Error('Network response lost');
+        }
+        if (route === 'runs/12/step') {
+            state = task({ changes: [{ ...change, status: 'applied', workflow: { phase: 'verified' } }] });
+            return state;
+        }
+    }, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
+    await settle();
+    const confirm = f.$(`[data-agent-proposal-id="${change.id}"] button`);
+    confirm.click(); confirm.click();
+    await settle();
+    assert.equal(f.calls.filter(call => call.route.includes('/changes/')).length, 1);
+    assert.equal(f.calls.filter(call => call.route === 'runs/12/step').length, 1);
+    assert.match(f.$(`[data-agent-proposal-id="${change.id}"]`).textContent, /已核对保存内容/);
+});
+
 test('a separate draft requested from an editor is clearly labeled and leaves the current editor untouched', async t => {
     const change = { id: proposal().id, post_id: 0, post_type: 'post', kind: 'draft', title: 'Another article', before: {}, after: { title: 'Another article', content: '<p>New article</p>', excerpt: '' }, saved: {}, status: 'pending' };
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', content_changes: [change] }) : route.includes('/content/') ? task({ content_changes: [{ ...change, post_id: 91, status: 'applied' }] }) : undefined,

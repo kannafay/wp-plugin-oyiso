@@ -14,8 +14,10 @@ final class Oyiso_Agent_Tools
     /** @var Run */
     private array $run;
 
-    /** @param Run $run */
-    public function __construct(array &$run, private readonly string $approval = '')
+    /** @param Run $run
+     * @param (Closure():(true|WP_Error))|null $beforeWrite
+     */
+    public function __construct(array &$run, private readonly string $approval = '', private readonly ?Closure $beforeWrite = null)
     {
         $this->run =& $run;
     }
@@ -278,6 +280,8 @@ final class Oyiso_Agent_Tools
                 $wpdb->query('ROLLBACK');
                 return new WP_Error('agent_update_conflict', '商品已被其他操作修改，请重新读取并生成方案；此次未覆盖。', ['status' => 409]);
             }
+            $grant = $this->beforeWrite?->__invoke();
+            if (is_wp_error($grant)) { $wpdb->query('ROLLBACK'); return $grant; }
             if ($current === $fields) {
                 if ($wpdb->query('COMMIT') === false) throw new RuntimeException('无法提交商品保存事务。');
                 return true;
