@@ -156,6 +156,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-message { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 28px; }
 .oyiso-agent-message:last-child { margin-bottom: 0; }
 .oyiso-agent-message.is-user { align-items: flex-end; }
+.oyiso-agent-message :is([data-agent-execution-mount], [data-agent-message-files], [data-agent-message-editor-mount], [data-agent-proposal-mount]) { display: contents; }
+.oyiso-agent-change-footer:empty { display: none; }
 .oyiso-agent-message-actions { display: flex; align-items: center; gap: 2px; }
 #oyiso-agent-panel .oyiso-agent-message-actions .oyiso-agent-icon-button { width: 28px; height: 28px; min-height: 28px; }
 .oyiso-agent-message-actions .oyiso-agent-icon-button svg { width: 16px; height: 16px; }

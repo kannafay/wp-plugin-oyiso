@@ -764,8 +764,9 @@ test('sending gives immediate feedback and generation replaces send with stop wh
     assert.equal(input.value, '', 'the submitted text leaves the composer before the server responds');
     assert.equal(f.window.sessionStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:draft:0'), 'Rewrite this article');
     assert.match(f.$('[data-agent-messages]').textContent, /Rewrite this article/);
-    assert.equal(f.$('[data-agent-pending]').nextElementSibling, f.$('.oyiso-agent-progress').parentElement);
-    assert.equal(f.$('.oyiso-agent-progress').previousElementSibling.textContent, '测试连接 / model-a');
+    const response = f.$('.oyiso-agent-progress').closest('.oyiso-agent-message');
+    assert.ok(f.$('[data-agent-pending]').nextElementSibling === response);
+    assert.equal(response.querySelector('.oyiso-agent-message-role').textContent, '测试连接 / model-a');
     assert.equal(f.$('.oyiso-agent-empty'), null);
     assert.equal(f.$('[data-agent-response-status]').hidden, false);
     assert.match(f.$('[data-agent-response-label]').textContent, /正在发送/);
@@ -809,10 +810,10 @@ test('live status has its own row below the execution disclosure and stays with 
     assert.equal(progress.querySelector('.oyiso-agent-progress-state').hidden, true);
     const status = f.$('[data-agent-response-status]');
     assert.equal(progress.querySelector('[data-agent-response-status]'), null);
-    assert.equal(progress.nextElementSibling, status);
+    assert.ok(progress.nextElementSibling === status);
     assert.equal(status.hidden, false);
     assert.equal(status.querySelector('[data-agent-response-label]').textContent, '正在继续处理…');
-    assert.equal(progress.parentElement.classList.contains('oyiso-agent-message'), true);
+    assert.ok(progress.closest('.oyiso-agent-message'));
     current = task({ conversation: [...current.conversation, { role: 'assistant', text: '第一轮完成' }, { role: 'user', text: '下一轮' }, { role: 'assistant', text: '第二轮完成' }], executions: [{ index: 0, status: 'completed', step: 2, tokens: 42, events: [] }, { index: 2, status: 'completed', step: 1, tokens: 10, events: [] }] });
     f.$('[data-agent-refresh]').click(); await settle();
     const rows = [...f.window.document.querySelectorAll('.oyiso-agent-scroll .oyiso-agent-progress')];
@@ -1089,12 +1090,13 @@ test('execution records stay before their own replies, survive refresh and retai
     const f = fixture(t, route => route === 'runs/12' ? state : undefined, {}, restore);
     await settle();
     const first = f.$('[data-execution-index="0"]'), current = f.$('[data-execution-index="2"]');
-    assert.equal(first.parentElement, f.$('[data-agent-message-index="1"]')); assert.equal(current.parentElement, f.$('[data-agent-partial]'));
-    assert.equal(f.$('[data-agent-message-index="0"]').nextElementSibling, first.parentElement);
-    assert.equal(first.previousElementSibling.className, 'oyiso-agent-message-role');
-    assert.equal(f.$('[data-agent-message-index="2"]').nextElementSibling, current.parentElement);
-    assert.equal(current.nextElementSibling, f.$('[data-agent-response-status]'));
-    assert.equal(current.nextElementSibling.nextElementSibling.className, 'oyiso-agent-message-content');
+    assert.ok(first.closest('.oyiso-agent-message') === f.$('[data-agent-message-index="1"]'));
+    assert.ok(current.closest('.oyiso-agent-message') === f.$('[data-agent-partial]'));
+    assert.ok(f.$('[data-agent-message-index="0"]').nextElementSibling === first.closest('.oyiso-agent-message'));
+    assert.equal(first.parentElement.previousElementSibling.className, 'oyiso-agent-message-role');
+    assert.ok(f.$('[data-agent-message-index="2"]').nextElementSibling === current.closest('.oyiso-agent-message'));
+    assert.ok(current.nextElementSibling === f.$('[data-agent-response-status]'));
+    assert.equal(current.parentElement.nextElementSibling.className, 'oyiso-agent-message-content');
     assert.match(first.textContent, /First turn tool/); assert.doesNotMatch(first.textContent, /Second turn tool/);
     assert.match(current.textContent, /Second turn tool/); assert.doesNotMatch(current.textContent, /First turn tool/);
     assert.match(first.textContent, /80 Token/); assert.equal(f.window.document.querySelectorAll('[data-agent-status]').length, 1);
@@ -1111,7 +1113,7 @@ test('execution records stay before their own replies, survive refresh and retai
     scroll.scrollTop = 17;
     state = { ...state, status: 'completed', tokens: 120, partial: undefined, conversation: [...conversation, { role: 'assistant', text: 'Second reply', model: 'model-a' }], executions: [executions[0], { ...state.executions[1], status: 'completed', tokens: 40 }] };
     f.$('[data-agent-refresh]').click(); await settle();
-    assert.equal(current.parentElement, f.$('[data-agent-message-index="3"]'));
+    assert.ok(current.closest('.oyiso-agent-message') === f.$('[data-agent-message-index="3"]'));
     assert.match(current.textContent, /40 Token/); assert.doesNotMatch(current.textContent, /120 Token/);
     assert.match(first.textContent, /80 Token/); assert.equal(first.open, true);
     assert.equal(scroll.scrollTop, 17, 'manual scrollback is not moved when execution records or the final reply update');
@@ -1149,7 +1151,7 @@ test('legacy combined execution history is labeled and its content remains safe 
     assert.match(record.textContent, /历史合并记录/); assert.match(record.textContent, /<img src=x/);
     assert.equal(record.querySelector('img, script'), null); assert.equal(record.querySelector('a').rel, 'noopener noreferrer');
     assert.equal(f.window.document.querySelectorAll('.oyiso-agent-scroll .oyiso-agent-progress').length, 1);
-    assert.equal(f.$('[data-agent-message-index="2"]').nextElementSibling, record.parentElement);
+    assert.ok(f.$('[data-agent-message-index="2"]').nextElementSibling === record.closest('.oyiso-agent-message'));
 });
 
 test('live bursts and the final chunk reveal smoothly without delaying completed controls or replacing the reply', async t => {
@@ -2063,7 +2065,7 @@ test('recorded provider names stay above each execution when connections disappe
     for (const [index, label] of [[1, 'DeepSeek / shared-model'], [3, 'Other provider / shared-model']]) {
         const reply = f.$(`[data-agent-message-index="${index}"]`);
         assert.equal(reply.firstElementChild.textContent, label);
-        assert.equal(reply.children[1].className, 'oyiso-agent-progress');
+        assert.ok(reply.children[1].querySelector('.oyiso-agent-progress'));
         assert.equal(reply.querySelector('.oyiso-agent-message-content').textContent, index === 1 ? 'First answer' : 'Second answer');
     }
     f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|shared-model': 'Renamed group / shared-model' } }));
@@ -2078,18 +2080,20 @@ test('the full model header remains first from waiting through streaming and fin
     const f = fixture(t, route => route === 'runs/12' ? current : undefined, { models: {} }, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle();
     const progress = f.$('[data-execution-index="0"]');
-    assert.equal(progress.previousElementSibling.textContent, 'DeepSeek / deepseek-flash');
+    assert.equal(progress.closest('.oyiso-agent-message').querySelector('.oyiso-agent-message-role').textContent, 'DeepSeek / deepseek-flash');
     current = { ...current, partial: { model: 'deepseek-flash', text: 'Hello back' } };
     f.$('[data-agent-refresh]').click(); await settle();
     const partial = f.$('[data-agent-partial]');
     assert.equal(partial.firstElementChild.textContent, 'DeepSeek / deepseek-flash');
-    assert.equal(partial.children[1], progress); assert.equal(partial.querySelector('.oyiso-agent-message-content').textContent, 'Hello back');
+    assert.ok(partial.querySelector('.oyiso-agent-progress') === progress);
+    assert.equal(partial.querySelector('.oyiso-agent-message-content').textContent, 'Hello back');
     assert.equal(f.$('[data-agent-execution-view]'), null);
     current = { ...current, status: 'completed', partial: undefined, conversation: [...current.conversation, { role: 'assistant', text: 'Hello back', model: 'deepseek-flash', model_label: 'DeepSeek / deepseek-flash' }] };
     f.$('[data-agent-refresh]').click(); await settle();
     const reply = f.$('[data-agent-message-index="1"]');
     assert.equal(reply, partial); assert.equal(reply.firstElementChild.textContent, 'DeepSeek / deepseek-flash');
-    assert.equal(reply.children[1], progress); assert.equal(f.$('[data-agent-partial]'), null);
+    assert.ok(reply.querySelector('.oyiso-agent-progress') === progress);
+    assert.equal(f.$('[data-agent-partial]'), null);
 });
 
 test('old model errors explain how to retry and known legacy replies keep their recorded model name', async t => {
@@ -3901,9 +3905,7 @@ test('message actions copy the original user and assistant text without UI label
     assert.deepEqual(Array.from(f.window.document.querySelectorAll('[data-agent-message-index="1"] [data-agent-message-action]'), button => button.getAttribute('aria-label')), ['复制消息', '重新回答']);
     for (const button of f.window.document.querySelectorAll('[data-agent-message-action="copy"]')) button.click();
     await settle(); assert.deepEqual(copied, entries.map(entry => entry.text));
-    const copyIcon = f.$('[data-agent-message-action="copy"] svg use').getAttribute('href');
-    assert.equal(copyIcon, '#oyiso-agent-lucide-copy');
-    assert.equal(f.$(copyIcon).localName, 'symbol');
+    assert.ok(f.$('[data-agent-message-action="copy"] svg.lucide-copy'));
     assert.equal(f.$('[data-agent-message-action="copy"]').getAttribute('aria-label'), '已复制');
 });
 

@@ -1,19 +1,47 @@
 (() => {
     'use strict';
-    window.oyisoAgentHistory = ({ api, createIcon, openRun, current, updated, removed, unavailable, canDelete, deleting }) => {
+    window.oyisoAgentHistory = ({ api, openRun, current, updated, removed, unavailable, canDelete, deleting }) => {
         const panel = document.getElementById('oyiso-agent-panel');
         const dialog = document.querySelector('[data-agent-delete-dialog]');
         const find = (root, selector) => root.querySelector(selector);
-        const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
         const statuses = { queued: '等待执行', running: '执行中', waiting: '等待确认', awaiting_input: '等待补充', blocked: '无法继续', completed: '已完成', failed: '执行失败', cancelled: '已取消' };
         const lists = [...document.querySelectorAll('[data-agent-runs]')].map(root => ({ root, inline: root.dataset.agentRuns === 'panel', page: 1, pages: 1, items: [], selected: new Set(), selecting: false, loading: false, loaded: false }));
         let pending = [], returnFocus, busy = false;
         const unavailableIds = new Set();
 
-        function iconButton(label, name) {
-            const button = node('button', 'oyiso-agent-icon-button'); button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
-            button.append(createIcon(name));
-            return button;
+        const cancelling = new Set();
+        function renderRows(list) {
+            list.render({
+                items: list.items,
+                inline: list.inline,
+                selecting: list.selecting,
+                selected: list.selected,
+                loaded: list.loaded,
+                loading: list.loading,
+                current: current(),
+                busy,
+                cancelling,
+                statuses,
+            });
+        }
+
+        async function cancelTask(list, id) {
+            if (cancelling.has(id)) return;
+            cancelling.add(id);
+            lists.forEach(renderRows);
+            try {
+                updated(await api('runs/' + id + '/cancel', { method: 'POST', body: '{}' }));
+                reload(true);
+            } catch (error) {
+                if (error.status === 404 && error.code === 'agent_task_missing') unavailable(id);
+                else {
+                    find(list.root, '[data-agent-history-notice]').textContent = error.message;
+                    if (error.status === 409) reload(true);
+                }
+            } finally {
+                cancelling.delete(id);
+                lists.forEach(renderRows);
+            }
         }
         function syncSelection(list) {
             list.root.toggleAttribute('data-agent-selecting', list.selecting);
@@ -28,54 +56,12 @@
             all.checked = !!list.items.length && count === list.items.length;
             all.indeterminate = count > 0 && count < list.items.length;
             all.disabled = !list.items.length || busy;
-            list.root.querySelectorAll('[data-agent-history-select-column]').forEach(cell => { cell.hidden = !list.selecting; });
-            list.root.querySelectorAll('[data-agent-history-pick]').forEach(input => { input.hidden = !list.selecting; input.checked = list.selected.has(Number(input.dataset.agentHistoryPick)); input.disabled = busy; });
+            list.root.querySelectorAll('th[data-agent-history-select-column]').forEach(cell => { cell.hidden = !list.selecting; });
+            renderRows(list);
         }
         function renderList(list) {
-            const body = find(list.root, '[data-agent-history-body]'); body.replaceChildren();
-            body.setAttribute('aria-busy', String(list.loading));
-            for (const item of list.items) {
-                const row = node(list.inline ? 'li' : 'tr', list.inline ? 'oyiso-agent-history-item' : '');
-                const pick = node('input'); pick.type = 'checkbox'; pick.dataset.agentHistoryPick = item.id; pick.setAttribute('aria-label', `选择对话：${item.title}`);
-                pick.addEventListener('change', () => { if (pick.checked) list.selected.add(item.id); else list.selected.delete(item.id); syncSelection(list); });
-                if (list.inline) row.append(pick);
-                else { const cell = node('td'); cell.dataset.agentHistorySelectColumn = ''; cell.append(pick); row.append(cell); }
-                const button = node('button', list.inline ? 'oyiso-agent-history-open' : 'button button-small', list.inline ? undefined : '查看对话'); button.type = 'button'; button.dataset.agentRun = item.id;
-                if (list.inline) {
-                    button.append(node('span', 'oyiso-agent-history-title', item.title), node('span', 'oyiso-agent-history-meta', `${statuses[item.status] || item.status} · ${item.updated.slice(5, 16)}`));
-                    button.title = `${item.title}\n${item.updated}`;
-                } else row.append(node('td', '', item.title), node('td', '', statuses[item.status] || item.status), node('td', '', item.updated));
-                if (item.id === current()) button.setAttribute('aria-current', 'true');
-                button.addEventListener('click', () => openRun(item.id));
-                const actions = list.inline ? row : node('td'); actions.append(button);
-                const tools = node('div', 'oyiso-agent-history-row-actions');
-                if (['queued', 'running', 'waiting'].includes(item.status)) {
-                    const cancel = iconButton('取消任务', 'square');
-                    cancel.addEventListener('click', async () => {
-                        cancel.disabled = true;
-                        try { updated(await api(`runs/${item.id}/cancel`, { method: 'POST', body: '{}' })); reload(true); }
-                        catch (error) {
-                            if (error.status === 404 && error.code === 'agent_task_missing') unavailable(item.id);
-                            else {
-                                find(list.root, '[data-agent-history-notice]').textContent = error.message; cancel.disabled = false;
-                                if (error.status === 409) reload(true);
-                            }
-                        }
-                    });
-                    tools.append(cancel);
-                }
-                const remove = iconButton(`删除对话：${item.title}`, 'trash'); remove.dataset.agentHistoryRemove = item.id;
-                remove.addEventListener('click', () => confirmDelete([item.id], remove)); tools.append(remove);
-                actions.append(tools);
-                if (!list.inline) row.append(actions);
-                body.append(row);
-            }
-            if (!list.items.length && list.loaded && !list.loading) {
-                const cell = node(list.inline ? 'li' : 'td', 'oyiso-agent-history-empty', '暂无对话记录');
-                if (list.inline) body.append(cell);
-                else { cell.colSpan = 5; const row = node('tr'); row.append(cell); body.append(row); }
-            }
-            find(list.root, '[data-agent-history-page]').textContent = `${list.page} / ${list.pages}`;
+            find(list.root, '[data-agent-history-body]').setAttribute('aria-busy', String(list.loading));
+            find(list.root, '[data-agent-history-page]').textContent = list.page + ' / ' + list.pages;
             find(list.root, '[data-agent-history-prev]').disabled = list.page <= 1;
             find(list.root, '[data-agent-history-next]').disabled = list.page >= list.pages;
             syncSelection(list);
@@ -86,7 +72,7 @@
             const note = find(list.root, '[data-agent-history-notice]');
             const body = find(list.root, '[data-agent-history-body]'); body.setAttribute('aria-busy', 'true');
             const refresh = find(list.root, '[data-agent-history-refresh]'); refresh.setAttribute('aria-busy', 'true');
-            if (!list.items.length) { body.replaceChildren(); note.textContent = '正在读取记录…'; }
+            if (!list.items.length) { renderRows(list); note.textContent = '正在读取记录…'; }
             else note.textContent = '';
             try {
                 let data;
@@ -136,6 +122,16 @@
             finally { busy = false; submit.disabled = cancel.disabled = dismiss.disabled = false; deleting(false); lists.forEach(syncSelection); }
         });
         for (const list of lists) {
+            list.render = window.oyisoAgentViews.mountHistoryList(find(list.root, '[data-agent-history-body]'), {
+                open: openRun,
+                cancel: id => cancelTask(list, id),
+                remove: (id, trigger) => confirmDelete([id], trigger),
+                pick(id, checked) {
+                    if (checked) list.selected.add(id);
+                    else list.selected.delete(id);
+                    syncSelection(list);
+                },
+            });
             for (const event of ['change', 'keypress']) list.root.addEventListener(event, event => event.stopPropagation());
             find(list.root, '[data-agent-history-refresh]').addEventListener('click', () => load(list));
             find(list.root, '[data-agent-history-prev]').addEventListener('click', () => { if (!list.loading && list.page > 1) { list.page--; load(list); } });
@@ -153,6 +149,6 @@
             }
             reload(true);
         }
-        return { reload, forget, reloadPanel: () => { const list = lists.find(item => item.inline); if (list) load(list); }, setCurrent: id => lists.forEach(list => list.root.querySelectorAll('[data-agent-run]').forEach(button => { if (Number(button.dataset.agentRun) === id) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); })) };
+        return { reload, forget, reloadPanel: () => { const list = lists.find(item => item.inline); if (list) load(list); }, setCurrent: () => lists.forEach(renderRows) };
     };
 })();

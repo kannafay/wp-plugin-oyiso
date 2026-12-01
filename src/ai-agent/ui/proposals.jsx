@@ -1,0 +1,311 @@
+import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
+
+export const proposalFieldLabels = {
+    description: '长描述', short_description: '短描述', seo_title: 'SEO 标题',
+    seo_description: 'SEO 描述', seo_keywords: '目标关键词', title: '标题', content: '正文', excerpt: '摘要',
+};
+const permissionNotice = '此工具未获写入授权，请在 AI Agent 的工具权限中授权并保存。';
+const savedStates = { pending: '尚未保存', applied: '已保存', reverted: '已撤回', filled: '已填入编辑器，尚未保存' };
+const trashStates = { pending: '等待确认', applied: '已移入回收站', reverted: '已恢复', dismissed: '已取消' };
+const mcpStates = { pending: '等待确认', executing: '已提交执行，请核对实际结果', completed: '已执行', dismissed: '已取消', failed: '执行失败，请先核对实际结果' };
+
+function Proposal({ item, kind, index, title, status, children }) {
+    return (
+        <section className="oyiso-agent-change" data-agent-proposal-id={item.id} data-agent-proposal-kind={kind}
+            data-agent-proposal-message={index} data-agent-content-change={kind === 'content' ? item.id : undefined} data-status={item.status}>
+            <div className="oyiso-agent-change-heading">
+                <h4>{title}</h4>
+                <span className={kind === 'content' ? 'oyiso-agent-change-status' : 'description'}>{status}</span>
+            </div>
+            {['blocked', 'needs_review'].includes(item.workflow?.phase) ? <p className="description">{item.workflow.notice}</p> : null}
+            {children}
+        </section>
+    );
+}
+
+function ProposalButton({ primary, danger, children, ...props }) {
+    const style = primary ? ' button-primary' : danger ? ' oyiso-button-danger' : '';
+    return <button type="button" className={'button' + style} {...props}>{children}</button>;
+}
+
+function busy(view, id, blockCancelled = true) {
+    return !view.enabled || view.sending || view.changing.has(id)
+        || ['queued', 'running'].includes(view.run?.status) || (blockCancelled && view.run?.status === 'cancelled');
+}
+
+function FieldDiff({ field, before, after, pending, html, sourceAllowed, contentText }) {
+    const [source, setSource] = useState(false);
+    return (
+        <details className="oyiso-agent-field-diff" open={pending}>
+            <summary>{proposalFieldLabels[field] || field}</summary>
+            {sourceAllowed && html ? (
+                <label className="oyiso-agent-source-toggle">
+                    <input type="checkbox" checked={source} onChange={event => {
+                        event.stopPropagation();
+                        setSource(event.currentTarget.checked);
+                    }} onKeyPress={event => event.stopPropagation()} />查看 HTML
+                </label>
+            ) : null}
+            <div className="oyiso-agent-diff-columns">
+                {[['原内容', before], ['拟修改', after]].map(([label, value]) => (
+                    <div key={label}><p className="description">{label}</p><pre>{(html && !source ? contentText(value) : value) || '（空）'}</pre></div>
+                ))}
+            </div>
+        </details>
+    );
+}
+
+function Differences({ change, htmlFields, sourceAllowed = false, contentText }) {
+    return Object.entries(change.after || {}).map(([field, after]) => {
+        const before = change.before?.[field] || '';
+        if (before === after) return null;
+        return <FieldDiff key={field} field={field} before={before} after={after} pending={change.status === 'pending'}
+            html={htmlFields.includes(field)} sourceAllowed={sourceAllowed} contentText={contentText} />;
+    });
+}
+
+function TrashDetails({ change, view, commands }) {
+    const states = { publish: '已发布', private: '私密', draft: '草稿', pending: '待审核', future: '定时发布' };
+    const pending = change.status === 'pending';
+    const permitted = view.mayWrite(pending ? 'oyiso/apply-product-trash' : 'oyiso/revert-product-trash');
+    return (
+        <>
+            <p className="description">SKU：{change.sku || '未设置'} · 原状态：{states[change.previous_status] || change.previous_status || '未知'} · 关联变体：{change.variation_count || 0}</p>
+            <p>{change.reason || ''}</p>
+            {pending ? <p className="description">{permitted ? '确认后移入回收站，商品及关联变体从前台下架，图片和历史订单保留。' : permissionNotice}</p> : null}
+            {change.status === 'applied' && !permitted ? <p className="description">{permissionNotice}</p> : null}
+            {pending ? (
+                <div className="oyiso-agent-product-actions">
+                    <ProposalButton disabled={busy(view, change.id)} onClick={() => commands.applyChange(change.id, 'dismiss')}>不删除</ProposalButton>
+                    <ProposalButton danger disabled={!permitted || busy(view, change.id)} onClick={event => commands.confirmProductTrash(change, event.currentTarget)}>移入回收站</ProposalButton>
+                </div>
+            ) : null}
+            {change.status === 'applied' ? (
+                <div className="oyiso-agent-product-actions">
+                    <ProposalButton disabled={!permitted || busy(view, change.id, false)} onClick={() => commands.applyChange(change.id, 'restore')}>恢复商品</ProposalButton>
+                </div>
+            ) : null}
+        </>
+    );
+}
+
+function ProductCard({ change, index, view, commands }) {
+    const trash = change.type === 'trash';
+    const status = view.proposalLabel(change) || (trash ? trashStates : savedStates)[change.status] || change.status;
+    const review = trash ? null : view.editorReview(change.product_id, change);
+    const canFill = !trash && view.canFillProposal(change) && review.inEditor && ['pending', 'filled'].includes(change.status);
+    const canApply = !trash && change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending') && !canFill;
+    const action = change.status === 'applied' ? 'revert' : 'apply';
+    const permitted = view.mayWrite(`oyiso/${action}-product-update`);
+    const disabled = !permitted || busy(view, change.id, action === 'apply');
+    return (
+        <Proposal item={change} kind="product" index={index} title={`${change.name}（#${change.product_id}）`} status={status}>
+            {trash ? <TrashDetails change={change} view={view} commands={commands} /> : (
+                <>
+                    <Differences change={change} htmlFields={['description', 'short_description']} sourceAllowed contentText={view.contentText} />
+                    {canApply || canFill || change.status === 'applied' ? (
+                        <>
+                            {!permitted ? <p className="description">{permissionNotice}</p> : null}
+                            {canApply || change.status === 'applied' ? (
+                                <ProposalButton primary={action === 'apply'} disabled={disabled} onClick={() => commands.applyChange(change.id, action)}>
+                                    {action === 'apply' ? '应用修改' : '撤回修改'}
+                                </ProposalButton>
+                            ) : null}
+                            {canFill ? (
+                                <>
+                                    {review.changed ? <p className="description">当前内容已更新，可以按原要求重新生成预览。</p> : null}
+                                    <ProposalButton primary disabled={disabled} data-agent-regenerate={review.changed ? change.id : undefined}
+                                        onClick={event => review.changed ? commands.regenerate(change, 'product') : commands.requestEditorFill(change, 'product', event.currentTarget)}>
+                                        {review.changed ? '按当前内容重新生成' : change.status === 'filled' ? '重新填入当前编辑器' : '填入当前编辑器'}
+                                    </ProposalButton>
+                                </>
+                            ) : null}
+                        </>
+                    ) : null}
+                </>
+            )}
+        </Proposal>
+    );
+}
+
+function ContentActions({ change, view, commands }) {
+    const { inEditor, changed } = view.editorReview(change.post_id, change);
+    const draft = change.kind === 'draft';
+    const applied = change.status === 'applied';
+    const fillable = ['pending', 'filled'].includes(change.status);
+    const canFill = inEditor && view.canFillProposal(change) && !draft && fillable;
+    const canApply = change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending');
+    if (!canApply && !canFill && !(applied && !draft)) return null;
+    const permission = draft ? 'oyiso/create-post-draft' : applied ? 'oyiso/revert-post-update' : 'oyiso/apply-post-update';
+    const permitted = view.mayWrite(permission);
+    const separate = draft && view.currentPostId > 0;
+    const editorAction = changed ? ['regenerate', '按当前内容重新生成'] : ['editor', change.status === 'filled' ? '重新填入当前编辑器' : '填入当前编辑器'];
+    let options;
+    if (change.status === 'filled') options = [editorAction];
+    else if (applied) options = [['revert', '撤回修改']];
+    else if (draft) options = [['apply', separate ? '另外创建草稿' : '创建草稿'], ['dismiss', '取消']];
+    else options = [inEditor ? editorAction : ['apply', '保存到站点'], ['dismiss', '取消']];
+
+    function act(action, trigger) {
+        if (action === 'regenerate') commands.regenerate(change);
+        else if (action === 'editor') commands.requestEditorFill(change, 'post', trigger);
+        else commands.applyContent(change, action);
+    }
+    return (
+        <>
+            {!permitted ? <p className="description">{permissionNotice}</p> : null}
+            {separate ? <p className="description">此方案将另外创建一份独立草稿。</p> : null}
+            {inEditor && fillable && !draft ? <p className="description">{changed ? '当前内容已更新，可以按原要求重新生成预览。' : '填入后请检查内容，再使用 WordPress 的保存按钮。'}</p> : null}
+            <div className="oyiso-agent-content-actions">
+                {options.map(([action, label]) => (
+                    <ProposalButton key={action} primary={action === 'apply'} disabled={busy(view, change.id) || (action !== 'dismiss' && !permitted)}
+                        data-agent-regenerate={action === 'regenerate' ? change.id : undefined} onClick={event => act(action, event.currentTarget)}>
+                        {label}
+                    </ProposalButton>
+                ))}
+            </div>
+        </>
+    );
+}
+
+function ContentCard({ change, index, view, commands }) {
+    const title = <>{change.title || '未命名'}<span className="oyiso-agent-change-id">{change.post_id ? `（#${change.post_id}）` : '（新草稿）'}</span></>;
+    const status = view.proposalLabel(change) || (change.kind === 'draft' && change.status === 'applied' ? '草稿已创建' : savedStates[change.status]) || change.status;
+    const url = /^(https?:\/\/|\/(?!\/))/i.test(change.url || '') ? change.url : '';
+    return (
+        <Proposal item={change} kind="content" index={index} title={title} status={status}>
+            <Differences change={change} htmlFields={['content', 'excerpt']} contentText={view.contentText} />
+            <div className="oyiso-agent-change-footer">
+                <ContentActions change={change} view={view} commands={commands} />
+                {url ? <a className="button" href={url} target="_blank" rel="noopener noreferrer">打开草稿</a> : null}
+            </div>
+        </Proposal>
+    );
+}
+
+function OrderPreview({ action }) {
+    const results = { applied: '已修改', unchanged: '无需修改', executing: '核对中', needs_review: '请核对' };
+    return (
+        <div className="oyiso-agent-order-preview">
+            <table>
+                <thead><tr>{['订单', '修改前', '修改为', '结果'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                <tbody>
+                    {action.orders.items.map(item => {
+                        const actual = item.actual_status === item.before ? item.before_label : item.actual_status === item.after ? item.after_label : item.actual_status;
+                        const outcome = item.result === 'needs_review' && actual ? `请核对：${actual}` : results[item.result] || (action.status === 'pending' ? '待确认' : '未执行');
+                        return <tr key={item.id || item.number}><td>#{item.number || item.id}</td><td>{item.before_label || item.before}</td><td>{item.after_label || item.after}</td><td title={item.actual_status ? `实际状态：${item.actual_status}` : undefined}>{outcome}</td></tr>;
+                    })}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function ToolPreview({ action }) {
+    if (action.orders) return <OrderPreview action={action} />;
+    if (action.plugin) {
+        const state = value => ({ active: '已启用', inactive: '已停用', network_active: '网络启用' })[value] || value;
+        return (
+            <dl className="oyiso-agent-plugin-preview">
+                <dt>插件标识</dt><dd>{action.plugin.file}</dd><dt>版本</dt><dd>{action.plugin.version || '未标注'}</dd>
+                <dt>状态变化</dt><dd>{state(action.plugin.before)} → {state(action.plugin.after)}</dd>
+            </dl>
+        );
+    }
+    let parameters = action.input_json;
+    try { parameters = JSON.stringify(JSON.parse(parameters), null, 2); } catch { /* Older records can hold plain text. */ }
+    return <><p className="description">{action.name}</p><details className="oyiso-agent-field-diff" open={action.status === 'pending'}><summary>操作参数</summary><pre className="oyiso-agent-mcp-result">{parameters}</pre></details></>;
+}
+
+function ToolCard({ change: action, index, view, commands }) {
+    const kind = action.orders ? 'orders' : 'mcp';
+    const operation = action.plugin?.after === 'active' ? '启用' : '停用';
+    const permitted = view.mayWrite(action.name);
+    const label = action.orders ? `确认修改 ${action.orders.items.length} 个订单` : action.plugin ? `确认${operation}` : '确认执行';
+    let notice = '确认后将调用此工具修改站点。';
+    if (action.orders) notice = '仅修改以上订单的状态，不执行收款或退款。确认后会触发 WooCommerce 状态变更流程，可能发送订单通知。';
+    else if (action.plugin) notice = `确认后将${operation}此插件，可能影响站点相关功能。`;
+    return (
+        <Proposal item={action} kind={kind} index={index} title={action.label} status={mcpStates[action.status] || action.status}>
+            <ToolPreview action={action} />
+            {action.result ? <details className="oyiso-agent-field-diff"><summary>执行结果</summary><pre className="oyiso-agent-mcp-result">{action.result}</pre></details> : null}
+            {action.status === 'pending' ? (
+                <>
+                    <p className="description">{permitted ? notice : permissionNotice}</p>
+                    <div className="oyiso-agent-mcp-actions">
+                        {[[false, 'dismiss', '取消'], [true, 'execute', label]].map(([primary, decision, text]) => (
+                            <ProposalButton key={decision} primary={primary} disabled={busy(view, action.id) || (primary && !permitted)}
+                                onClick={() => commands.applyChange(action.id, decision, 'mcp')}>
+                                {view.changing.has(action.id) ? '处理中…' : text}
+                            </ProposalButton>
+                        ))}
+                    </div>
+                </>
+            ) : null}
+        </Proposal>
+    );
+}
+
+function groupCards(view, commands, messages) {
+    const groups = new Map();
+    const legacy = [];
+    const product = view.changes.filter(change => !['superseded', 'cancelled'].includes(change.status));
+    const contents = (view.run?.content_changes || []).filter(change => !['superseded', 'cancelled', 'dismissed'].includes(change.status));
+    const latest = new Map();
+    const historicalCandidate = change => !Number.isInteger(change.message_index) && change.post_id > 0 && change.kind !== 'draft';
+    for (const change of contents) if (historicalCandidate(change)) latest.set(change.post_id, change);
+    const history = [];
+    const labels = { product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
+    const slots = new Map([...messages.querySelectorAll('[data-agent-message-index]')].map(row => [Number(row.dataset.agentMessageIndex), row.querySelector('[data-agent-proposal-mount]')]));
+    function add(kind, item, Component) {
+        const index = Number.isInteger(item.message_index) && view.run?.conversation[item.message_index]?.role === 'assistant' ? item.message_index : undefined;
+        const element = <Component key={`${kind}:${item.id}`} change={item} index={index} view={view} commands={commands} />;
+        const slot = slots.get(index);
+        if (!slot && kind === 'content' && historicalCandidate(item) && latest.get(item.post_id) !== item && ['filled', 'applied', 'reverted'].includes(item.status)) {
+            history.push(element);
+            return;
+        }
+        let cards = legacy;
+        if (slot) {
+            if (!groups.has(slot)) groups.set(slot, { index, cards: [] });
+            cards = groups.get(slot).cards;
+        }
+        cards.push({ kind, element });
+    }
+    for (const change of product) add('product', change, ProductCard);
+    for (const change of contents) add('content', change, ContentCard);
+    for (const action of view.run?.mcp_actions || []) {
+        if (action.status !== 'cancelled') add(action.orders ? 'orders' : 'mcp', action, ToolCard);
+    }
+    function cardGroup(cards, historical = []) {
+        return Object.entries(labels).map(([kind, label]) => {
+            const matches = cards.filter(card => card.kind === kind);
+            if (!matches.length && (kind !== 'content' || !historical.length)) return null;
+            return (
+                <Fragment key={kind}>
+                    <h3 data-agent-change-heading={kind}>{label}</h3>
+                    {matches.map(card => card.element)}
+                    {kind === 'content' && historical.length ? (
+                        <details key={view.run?.id} className="oyiso-agent-change-history" data-agent-content-history={view.run?.id}>
+                            <summary>历史方案（{historical.length}）</summary>{historical}
+                        </details>
+                    ) : null}
+                </Fragment>
+            );
+        });
+    }
+    return (
+        <>
+            {cardGroup(legacy, history)}
+            {[...groups].map(([slot, group]) => createPortal(<div className="oyiso-agent-message-changes" data-agent-message-changes>{cardGroup(group.cards)}</div>, slot, group.index))}
+        </>
+    );
+}
+
+export function mountProposals(container, messages, commands) {
+    const root = createRoot(container);
+    return view => {
+        const cards = groupCards(view, commands, messages);
+        flushSync(() => root.render(cards));
+    };
+}

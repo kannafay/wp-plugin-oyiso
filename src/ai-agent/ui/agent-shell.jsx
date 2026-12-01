@@ -3,6 +3,9 @@ import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Clock, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
+import { mountMessages } from './messages';
+import { mountHistoryList } from './history-list';
+import { mountProposals, proposalFieldLabels } from './proposals';
 
 const layouts = [
     { value: 'left', label: '左侧', name: '左侧分屏', Icon: PanelLeft },
@@ -133,6 +136,7 @@ if (toolbar && launcher) {
     }
 
     window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
+    window.oyisoAgentViews = { mountMessages, mountHistoryList, mountProposals, proposalFieldLabels };
     const root = createRoot(toolbar);
     // Geometry initialization immediately measures the launcher element.
     flushSync(() => root.render(<AssistantShell />));
