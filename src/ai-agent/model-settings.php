@@ -67,10 +67,12 @@ final class Oyiso_Agent_Model_Settings
     public static function renderLauncherPreference(): void
     {
         ?>
-        <button type="button" class="oyiso-agent-launcher-preference" role="switch" aria-label="显示悬浮球" aria-checked="true" data-agent-launcher-toggle disabled>
-            <span aria-hidden="true">启用</span><span aria-hidden="true">禁用</span>
-        </button>
-        <span class="csf--label">仅在当前账号和浏览器生效。</span>
+        <div class="oyiso-agent-launcher-preference-row">
+            <button type="button" class="oyiso-agent-launcher-preference" role="switch" aria-label="显示悬浮球" aria-describedby="oyiso-agent-launcher-preference-note" aria-checked="true" data-agent-launcher-toggle disabled>
+                <span aria-hidden="true">开启</span><span aria-hidden="true">关闭</span>
+            </button>
+            <span id="oyiso-agent-launcher-preference-note" class="csf--label">仅在当前账号和浏览器生效。</span>
+        </div>
         <?php
     }
 

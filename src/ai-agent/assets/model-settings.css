@@ -1,6 +1,7 @@
 .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-model-field { padding: 20px 28px; }
 .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-model-providers { padding: 24px 28px; }
-.oyiso-agent-launcher-preference { position: relative; float: left; display: inline-flex; align-items: center; justify-content: flex-end; width: 60px; height: 26px; margin: 0; padding: 4px; border: 0; border-radius: 4px; background: #b34444; color: #fff; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
+.oyiso-agent-launcher-preference-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.oyiso-agent-launcher-preference { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: flex-end; width: 60px; height: 26px; margin: 0; padding: 4px; border: 0; border-radius: 4px; background: #646970; color: #fff; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
 .oyiso-agent-launcher-preference::after { content: ''; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 18px; border-radius: 4px; background: #fff; box-shadow: 1px 1px 1px #0002; transition: inset-inline-start var(--oyiso-agent-control-duration, 150ms) ease; }
 .oyiso-agent-launcher-preference, .oyiso-agent-model-field .csf--switcher { transition: background-color var(--oyiso-agent-control-duration, 150ms) ease; }
 .oyiso-agent-launcher-preference[aria-checked="true"] { justify-content: flex-start; background: #268020; }
