@@ -103,6 +103,39 @@ final class FrontendTest extends TestCase
         self::assertFalse(wp_style_is('oyiso-agent-frontend', 'enqueued'));
     }
 
+    public function testToolbarEntryFollowsAssistantAvailabilityAndUsesTheExistingMenu(): void
+    {
+        require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+        self::assertSame(91, has_action('admin_bar_menu', [Oyiso_Agent_Admin::class, 'toolbar']));
+        $bar = new WP_Admin_Bar();
+        $bar->add_node(['id' => 'oyiso', 'title' => '橘子猫头']);
+        Oyiso_Agent_Admin::toolbar($bar);
+        self::assertNull($bar->get_node('oyiso-agent'));
+        $this->enable();
+        Oyiso_Agent_Admin::toolbar($bar);
+        $entry = $bar->get_node('oyiso-agent');
+        self::assertSame('oyiso', $entry->parent);
+        self::assertSame('AI 助手', $entry->title);
+        self::assertSame('#oyiso-agent-panel', $entry->href);
+        $bar->remove_node('oyiso-agent');
+
+        wp_set_current_user(0);
+        Oyiso_Agent_Admin::toolbar($bar);
+        self::assertNull($bar->get_node('oyiso-agent'));
+        wp_set_current_user(OYISO_AGENT_TEST_ADMIN);
+        set_current_screen('dashboard');
+        $bar->remove_node('oyiso');
+        Oyiso_Agent_Admin::toolbar($bar);
+        self::assertNull($bar->get_node('oyiso-agent'));
+        $bar->add_node(['id' => 'oyiso', 'title' => '橘子猫头']);
+        Oyiso_Agent_Admin::toolbar($bar);
+        self::assertNotNull($bar->get_node('oyiso-agent'));
+        $bar->remove_node('oyiso-agent');
+        update_option('oyiso', array_replace(Oyiso_Agent_Config::options(), ['agent_enabled' => false]), false);
+        Oyiso_Agent_Admin::toolbar($bar);
+        self::assertNull($bar->get_node('oyiso-agent'));
+    }
+
     public function testRealFrontendBootstrapWorksWithoutLoadingTheSettingsFramework(): void
     {
         $this->enable();

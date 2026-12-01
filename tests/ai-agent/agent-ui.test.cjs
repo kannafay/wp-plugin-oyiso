@@ -2336,14 +2336,80 @@ test('launcher stays unpainted until saved position, edge and open state have al
     }
 });
 
+function addToolbar(window) {
+    window.document.body.insertAdjacentHTML('afterbegin', '<div id="wpadminbar"><ul><li id="wp-admin-bar-oyiso"><a href="plugins.php?page=oyiso">橘子猫头</a><ul><li id="wp-admin-bar-oyiso-agent"><a href="#oyiso-agent-panel">AI 助手</a></li></ul></li></ul></div>');
+}
+
+test('toolbar wakes the existing panel with the launcher hidden and the settings switch brings it back', t => {
+    const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher';
+    const f = fixture(t, undefined, {}, window => {
+        addToolbar(window);
+        window.localStorage.setItem(key, '0');
+    }, { closed: true });
+    const toolbar = f.$('#wp-admin-bar-oyiso-agent a');
+    const launcher = f.$('#oyiso-agent-launcher-wrap');
+    assert.equal(launcher.hidden, true);
+    assert.equal(toolbar.getAttribute('aria-controls'), 'oyiso-agent-panel');
+    toolbar.click();
+    assert.equal(toolbar.getAttribute('aria-expanded'), 'true');
+    assert.equal(f.$('#oyiso-agent-panel').hidden, false);
+    assert.equal(f.window.location.hash, '');
+    f.$('[data-agent-close]').click();
+    assert.equal(launcher.hidden, true);
+    assert.equal(toolbar.getAttribute('aria-expanded'), 'false');
+    assert.equal(f.window.document.activeElement, f.$('#wp-admin-bar-oyiso > a'));
+
+    toolbar.click();
+    f.$('[data-agent-settings-toggle]').click();
+    const toggle = f.$('[data-agent-launcher-toggle]');
+    assert.equal(toggle.getAttribute('aria-checked'), 'false');
+    toggle.click();
+    assert.equal(toggle.getAttribute('aria-checked'), 'true');
+    assert.equal(f.$('[data-agent-settings-menu]').hidden, false);
+    assert.equal(f.window.localStorage.getItem(key), '1');
+    f.$('[data-agent-close]').click();
+    assert.equal(launcher.hidden, false);
+});
+
+test('the launcher is visible by default and its last context action persists hiding it', t => {
+    const f = fixture(t, undefined, {}, addToolbar, { closed: true });
+    const launcher = f.$('#oyiso-agent-launcher');
+    const wrapper = f.$('#oyiso-agent-launcher-wrap');
+    const menu = f.$('#oyiso-agent-launcher-menu');
+    const hide = f.$('[data-agent-launcher-hide]');
+    assert.equal(wrapper.hidden, false);
+    assert.equal(menu.hidden, true);
+    assert.equal(menu.lastElementChild, hide);
+    const rightClick = new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 100 });
+    launcher.dispatchEvent(rightClick);
+    assert.equal(rightClick.defaultPrevented, true);
+    assert.equal(menu.hidden, false);
+    assert.equal(f.window.document.activeElement, f.$('[data-agent-launcher-open]'));
+    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(menu.hidden, true);
+    assert.equal(f.window.document.activeElement, launcher);
+
+    launcher.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, cancelable: true }));
+    menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    assert.equal(f.window.document.activeElement, hide);
+    hide.click();
+    assert.equal(menu.hidden, true);
+    assert.equal(wrapper.hidden, true);
+    assert.equal(f.$('[data-agent-launcher-toggle]').getAttribute('aria-checked'), 'false');
+    assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher'), '0');
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(wrapper.hidden, true);
+});
+
 test('saving disabled state hides launcher and panel immediately and resize cannot bring them back', async t => {
-    const f = fixture(t, route => route === 'status' ? { enabled: false, supported: true, secrets: {} } : undefined);
+    const f = fixture(t, route => route === 'status' ? { enabled: false, supported: true, secrets: {} } : undefined, {}, addToolbar);
     f.$('#oyiso-agent-prompt').value = '保留未发送内容';
     f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true, data: { errors: {} } } }, { data: 'action=csf_oyiso_ajax_save' }]);
     await settle();
     f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
     assert.equal(f.$('#oyiso-agent-launcher-wrap').hidden, true);
+    assert.equal(f.$('#wp-admin-bar-oyiso-agent').hidden, true);
     assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), false);
     assert.equal(f.$('[data-agent-send]').disabled, true);
     assert.equal(f.$('#oyiso-agent-prompt').value, '保留未发送内容');

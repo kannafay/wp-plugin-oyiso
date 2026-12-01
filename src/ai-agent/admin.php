@@ -260,14 +260,24 @@ final class Oyiso_Agent_Admin
         return Oyiso_Agent_Config::enabled() && current_user_can('manage_options') && !is_network_admin() && !is_user_admin() && (is_admin() || Oyiso_Agent_Config::frontendEnabled());
     }
 
+    public static function toolbar(WP_Admin_Bar $bar): void
+    {
+        if (!self::available() || !$bar->get_node('oyiso')) return;
+        $bar->add_node(['id' => 'oyiso-agent', 'parent' => 'oyiso', 'title' => 'AI 助手', 'href' => '#oyiso-agent-panel']);
+    }
+
     public static function panel(): void
     {
         if (!self::available()) {
             return;
         }
         ?>
-        <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动可移动，靠边自动收起；也可使用方向键移动，按住 Shift 加快。</span>
-        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing><button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help" aria-controls="oyiso-agent-panel" aria-expanded="false" title="AI 助手（可拖动，靠边自动收起）"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span><span>AI 助手</span></button></div>
+        <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
+        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing><button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help" aria-controls="oyiso-agent-panel" aria-expanded="false" title="AI 助手（右键打开菜单）"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span><span>AI 助手</span></button></div>
+        <div id="oyiso-agent-launcher-menu" class="oyiso-agent-settings-menu" role="menu" aria-label="悬浮球设置" hidden>
+            <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-open>打开 AI 助手</button>
+            <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-hide>隐藏悬浮球</button>
+        </div>
         <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" aria-labelledby="oyiso-agent-title" hidden>
             <?php foreach (['w', 'e', 'n', 's', 'nw', 'ne', 'sw', 'se'] as $edge): ?>
                 <div class="oyiso-agent-resize" data-agent-resize="<?php echo esc_attr($edge); ?>" <?php if (strlen($edge) === 1): ?>role="separator" tabindex="0" aria-label="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? '调整助手宽度' : '调整助手高度'); ?>" aria-controls="oyiso-agent-panel" aria-orientation="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? 'vertical' : 'horizontal'); ?>"<?php else: ?>aria-hidden="true"<?php endif; ?>></div>
@@ -287,6 +297,7 @@ final class Oyiso_Agent_Admin
                         <button type="button" role="menuitemradio" aria-checked="false" aria-label="悬浮窗" title="悬浮窗" data-agent-layout-choice="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="12" rx="2"/><path d="M16 8V3H3v13h5"/></svg><span>悬浮</span></button>
                         <button type="button" role="menuitem" data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span>重置</span></button>
                     </div>
+                    <button type="button" role="menuitemcheckbox" aria-checked="true" data-agent-launcher-toggle><span>显示悬浮球</span><span class="oyiso-agent-launcher-switch" aria-hidden="true"></span></button>
                     <a role="menuitem" class="oyiso-agent-settings-link" data-agent-tab="ai-agent/agent-model" href="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-label="模型配置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>模型配置</span></a>
                     </div></div>
                     <button type="button" class="oyiso-agent-icon-button" data-agent-fullscreen-toggle title="全屏" aria-label="全屏" aria-pressed="false">

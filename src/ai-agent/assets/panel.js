@@ -14,6 +14,7 @@
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     const read = suffix => { try { return localStorage.getItem(key + suffix); } catch { return null; } };
     const save = (suffix, value) => { try { localStorage.setItem(key + suffix, value); } catch { /* Storage is optional. */ } };
+    config.showLauncher = read(':launcher') !== '0';
     let width = Number(read(':width')) || null;
     if (!Number.isFinite(width) || width < 1) width = null;
     let position = null;
@@ -330,12 +331,17 @@
     window.addEventListener('blur', () => finish(null, true));
     function sync() {
         if (gesture) finish(null, true);
-        wrapper.hidden = !config.enabled || (launcher.getAttribute('aria-expanded') === 'true' && !document.body.classList.contains('oyiso-agent-transitioning'));
+        const expanded = launcher.getAttribute('aria-expanded') === 'true';
+        const enabled = config.enabled && config.showLauncher;
+        wrapper.hidden = !enabled || (expanded && !document.body.classList.contains('oyiso-agent-transitioning'));
+        wrapper.toggleAttribute('inert', !enabled || expanded);
+        wrapper.setAttribute('aria-hidden', String(!enabled || expanded));
         if (wrapper.hidden) wrapper.classList.remove('is-hovered');
         applyGeometry();
         placeLauncher();
     }
     window.addEventListener('resize', sync);
+    panel.addEventListener('oyiso-agent-launcher-visibility', sync);
     if (window.ResizeObserver) new ResizeObserver(() => { if (!gesture && !panel.hidden) applyGeometry(); }).observe(heading);
     panel.addEventListener('oyiso-agent-reset-geometry', () => {
         if (gesture) finish(null, true);
