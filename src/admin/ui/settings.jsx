@@ -375,6 +375,7 @@ function Settings({ schema, config, form }) {
 const element = document.getElementById('oyiso-settings-app');
 const schema = document.getElementById('oyiso-settings-schema');
 if (element && schema && window.oyisoSettings) {
+    element.closest('.oyiso-settings')?.style.setProperty('--oyiso-settings-admin-background', getComputedStyle(document.body).backgroundColor);
     const root = createRoot(element);
     flushSync(() => root.render(
         <Toast.Provider limit={1}>

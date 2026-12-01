@@ -20,6 +20,8 @@
 
 .oyiso-settings {
     --oyiso-settings-margin: 20px;
+    --oyiso-settings-sticky-top: calc(var(--wp-admin--admin-bar--height, 32px) + var(--oyiso-settings-margin));
+    --oyiso-settings-sticky-gap: 0 calc(-1 * var(--oyiso-settings-margin)) var(--oyiso-settings-admin-background, #f0f0f1);
     --oyiso-settings-page-padding: clamp(20px, 3cqi, 40px);
     --oyiso-settings-frame-height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px) - 2 * var(--oyiso-settings-margin) - 67px);
 
@@ -45,9 +47,13 @@
     background: var(--oyiso-settings-rail);
 }
 #oyiso-settings-app {
+    position: sticky;
+    inset-block-start: var(--oyiso-settings-sticky-top);
+    z-index: 20;
     border-block-end: 1px solid var(--oyiso-settings-line);
     border-start-end-radius: 7px;
     background: #fff;
+    box-shadow: var(--oyiso-settings-sticky-gap);
 }
 
 .oyiso-settings-header-inner, .oyiso-settings-content {
@@ -96,7 +102,7 @@
 
 .oyiso-settings-sidebar {
     position: sticky;
-    inset-block-start: var(--wp-admin--admin-bar--height, 32px);
+    inset-block-start: var(--oyiso-settings-sticky-top);
     display: flex;
     flex-direction: column;
     block-size: var(--oyiso-settings-frame-height);
@@ -105,6 +111,7 @@
     padding: 18px 14px 14px;
     scrollbar-width: thin;
 }
+.oyiso-settings-nav > .oyiso-settings-sidebar { box-shadow: var(--oyiso-settings-sticky-gap); }
 
 .oyiso-settings-brand {
     display: flex;
@@ -820,6 +827,10 @@
 @media (max-width: 782px) {
     .oyiso-settings { --oyiso-settings-margin: 12px; }
     #oyiso-settings-form { min-block-size: 0; }
+}
+
+@media (max-height: 510px), (max-width: 600px) {
+    #oyiso-settings-app { position: static; box-shadow: none; }
 }
 
 @keyframes oyiso-settings-spin { to { transform: rotate(360deg); } }
