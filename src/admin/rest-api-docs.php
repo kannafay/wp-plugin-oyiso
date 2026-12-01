@@ -34,7 +34,7 @@ function oyiso_render_rest_api_docs(): void
     <?php
 }
 
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'id' => 'rest-api',
     'title' => 'REST API',
     'icon' => 'fas fa-book',

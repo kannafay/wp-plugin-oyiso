@@ -4,7 +4,10 @@ const path = require('node:path');
 const { build } = require('esbuild');
 
 const repo = path.resolve(__dirname, '..');
-const output = 'src/ai-agent/assets/agent-shell.js';
+const settings = process.argv[2] === 'settings';
+const entry = settings ? 'src/admin/ui/settings.jsx' : 'src/ai-agent/ui/agent-shell.jsx';
+const bundle = settings ? 'src/admin/assets/settings-view' : 'src/ai-agent/assets/agent-shell';
+const output = bundle + '.js';
 const runtime = {
   '@wordpress/element': ['wp-element', 'wp.element'],
   react: ['react', 'React'],
@@ -16,7 +19,7 @@ async function buildAgentShell() {
   const dependencies = new Set();
   const result = await build({
     absWorkingDir: repo,
-    entryPoints: ['src/ai-agent/ui/agent-shell.jsx'],
+    entryPoints: [entry],
     outfile: output,
     bundle: true,
     minify: true,
@@ -59,8 +62,8 @@ async function buildAgentShell() {
 
   await Promise.all([
     fs.writeFile(path.join(repo, output), script),
-    fs.writeFile(path.join(repo, 'src/ai-agent/assets/agent-shell.asset.php'), manifest),
-    fs.writeFile(path.join(repo, 'src/ai-agent/assets/agent-shell.LICENSE.txt'), licenses.join('\n\n') + '\n'),
+    fs.writeFile(path.join(repo, bundle + '.asset.php'), manifest),
+    fs.writeFile(path.join(repo, bundle + '.LICENSE.txt'), licenses.join('\n\n') + '\n'),
   ]);
 }
 

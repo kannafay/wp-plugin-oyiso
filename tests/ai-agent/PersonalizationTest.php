@@ -79,19 +79,19 @@ final class PersonalizationTest extends TestCase
 
     public function testLanguageFieldOffersAutomaticAndRecommendedOptionsBeforeAllLanguages(): void
     {
-        $section = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['id'] ?? '') === 'agent-personalization'))[0];
+        $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-personalization'];
         $field = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['id'] ?? '') === 'agent_language'))[0];
-        ob_start(); CSF::field($field, 'cs_CZ', 'oyiso'); $html = ob_get_clean();
-        $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new DOMXPath($dom);
-        self::assertSame('select', $field['type']);
-        self::assertSame('自动判断（不指定语言）', $xpath->evaluate('string(//select/option[1])'));
-        self::assertSame('', $xpath->evaluate('string(//select/option[1]/@value)'));
-        self::assertSame('跟随站点：Polski（pl_PL）', $xpath->evaluate('string(//select/option[2])'));
-        self::assertSame('site-default', $xpath->evaluate('string(//select/option[2]/@value)'));
-        self::assertSame('oyiso[agent_language]', $xpath->evaluate('string(//select/@name)'));
-        self::assertSame('cs_CZ', $xpath->evaluate('string(//option[@selected]/@value)'));
-        self::assertSame(1, $xpath->query('//optgroup[@label="全部语言"]/option[@value="cs_CZ"]')->length);
+        $renderer = new Oyiso_Admin_Settings_Fields();
+        ob_start(); $renderer->renderList([$field], ['agent_language' => 'cs_CZ'], 'oyiso'); ob_end_clean();
+        $control = $renderer->controls()[0];
+        self::assertSame('select', $control['type']);
+        $choices = (array) $control['options'];
+        self::assertSame(['', 'site-default'], array_slice(array_keys($choices), 0, 2));
+        self::assertSame('自动判断（不指定语言）', $choices['']);
+        self::assertSame('跟随站点：Polski（pl_PL）', $choices['site-default']);
+        self::assertSame('oyiso[agent_language]', $control['name']);
+        self::assertSame('cs_CZ', $control['value']);
+        self::assertArrayHasKey('cs_CZ', $choices['全部语言']);
         self::assertNull(Oyiso_Agent_Personalization::validateLanguage(''));
         self::assertNull(Oyiso_Agent_Personalization::validateLanguage('site-default'));
         self::assertNull(Oyiso_Agent_Personalization::validateLanguage('cs_CZ'));
@@ -121,38 +121,28 @@ final class PersonalizationTest extends TestCase
     {
         $merged = "保留商品参数和链接。\n\n先给结论，使用简短列表。";
         update_option('oyiso', ['agent_instructions' => '保留商品参数和链接。', 'agent_custom_instructions' => '先给结论，使用简短列表。'], false);
-        $sections = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['parent'] ?? '') === 'ai-agent'));
-        $section = array_values(array_filter($sections, static fn(array $section): bool => $section['id'] === 'agent-personalization'))[0];
+        $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-personalization'];
         $options = get_option('oyiso');
         self::assertSame($merged, $options['agent_instructions']);
         self::assertArrayNotHasKey('agent_custom_instructions', $options);
-        ob_start();
-        foreach ($section['fields'] as $field) CSF::field($field, $options[$field['id'] ?? ''] ?? ($field['default'] ?? ''), 'oyiso');
-        $html = ob_get_clean();
-        $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
-        $xpath = new DOMXPath($dom);
-        self::assertSame(1, $xpath->query('//textarea')->length);
-        self::assertSame($merged, $xpath->evaluate('string(//textarea[@name="oyiso[agent_instructions]"])'));
-        self::assertSame(0, $xpath->query('//textarea[@name="oyiso[agent_custom_instructions]"]')->length);
-        $form = (new ReflectionClass(CSF_Options::class))->newInstanceWithoutConstructor();
-        $form->unique = 'oyiso'; $form->options = $options; $form->pre_fields = array_merge(...array_column($sections, 'fields'));
-        $previousPost = $_POST;
-        try {
-            $payload = ['csf_options_nonceoyiso' => wp_create_nonce('csf_options_nonce'), 'oyiso' => ['agent_enabled' => '1', 'agent_instructions' => $merged, 'agent_custom_instructions' => '', 'agent_reply_language' => '', 'agent_reply_detail' => 'brief']];
-            for ($save = 0; $save < 2; $save++) {
-                $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-                self::assertTrue($form->set_options(true));
-                self::assertSame([], $form->errors);
-                self::assertSame($merged, Oyiso_Agent_Config::text('instructions'));
-                self::assertArrayNotHasKey('agent_custom_instructions', Oyiso_Agent_Config::options());
-                self::assertSame(1, substr_count(Oyiso_Agent_Model::instructions(), '先给结论，使用简短列表。'));
-            }
-            $payload['oyiso']['agent_instructions'] = '';
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertSame('', Oyiso_Agent_Config::text('instructions'));
-            self::assertStringNotContainsString('管理员助手偏好：', Oyiso_Agent_Model::instructions());
-        } finally { $_POST = $previousPost; }
+        $renderer = new Oyiso_Admin_Settings_Fields();
+        ob_start(); $renderer->renderList($section['fields'], $options, 'oyiso'); ob_end_clean();
+        $textareas = array_values(array_filter($renderer->controls(), static fn(array $control): bool => $control['type'] === 'textarea'));
+        self::assertCount(1, $textareas);
+        self::assertSame('oyiso[agent_instructions]', $textareas[0]['name']);
+        self::assertSame($merged, $textareas[0]['value']);
+        $fields = ['agent_enabled' => '1', 'agent_instructions' => $merged, 'agent_custom_instructions' => '', 'agent_reply_language' => '', 'agent_reply_detail' => 'brief'];
+        for ($save = 0; $save < 2; $save++) {
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertSame([], $result['errors']);
+            self::assertSame($merged, Oyiso_Agent_Config::text('instructions'));
+            self::assertArrayNotHasKey('agent_custom_instructions', Oyiso_Agent_Config::options());
+            self::assertSame(1, substr_count(Oyiso_Agent_Model::instructions(), '先给结论，使用简短列表。'));
+        }
+        $fields['agent_instructions'] = '';
+        self::assertSame([], Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields)['errors']);
+        self::assertSame('', Oyiso_Agent_Config::text('instructions'));
+        self::assertStringNotContainsString('管理员助手偏好：', Oyiso_Agent_Model::instructions());
     }
 
     public function testReplySettingsValidateChoicesAndDefaultToAutomaticLanguageAndBriefReplies(): void

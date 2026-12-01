@@ -11,8 +11,8 @@ require_once __DIR__ . '/comments-protection.php';
 /**
  * 安全防护
  */
-if (class_exists('CSF')) {
-CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+Oyiso_Admin_Settings::register([
     'parent'   => 'wp-optimize',
     'id'       => 'security',
     'title'    => '安全防护',

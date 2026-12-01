@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
-CSF::createSection('oyiso', ['id' => 'ai-agent', 'title' => 'AI Agent', 'icon' => 'fas fa-robot', 'priority' => 45]);
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register(['id' => 'ai-agent', 'title' => 'AI Agent', 'icon' => 'fas fa-robot', 'priority' => 45]);
+Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-model', 'title' => '模型配置', 'icon' => 'fas fa-sliders-h', 'priority' => 20,
     'fields' => [
         ['type' => 'heading', 'content' => '模型配置'],
@@ -23,7 +23,7 @@ CSF::createSection('oyiso', [
             'label' => '仅在当前账号和浏览器生效。',
             'value' => '1',
             'dependency' => ['agent_enabled', '==', 'true'],
-            // The browser owns this preference. Keep its input out of the CSF form submission.
+            // The browser owns this preference. Keep its input out of the settings form submission.
             'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
         ],
         ['type' => 'callback', 'class' => 'oyiso-agent-model-providers', 'function' => [Oyiso_Agent_Model_Settings::class, 'render']],
@@ -33,7 +33,7 @@ CSF::createSection('oyiso', [
         ]],
     ],
 ]);
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-personalization', 'title' => '个性化', 'icon' => 'fas fa-user-cog', 'priority' => 21,
     'fields' => [
         ['type' => 'heading', 'content' => '个性化'],
@@ -45,7 +45,7 @@ CSF::createSection('oyiso', [
         ['id' => 'agent_custom_instructions', 'type' => 'callback', 'class' => 'hidden', 'default' => ''],
     ],
 ]);
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-tools', 'title' => '工具权限', 'icon' => 'fas fa-tools', 'priority' => 24,
     'fields' => [
         ['type' => 'heading', 'content' => '工具权限'],
@@ -54,14 +54,14 @@ CSF::createSection('oyiso', [
         ['id' => Oyiso_Agent_MCP::SETTINGS_VERSION, 'type' => 'callback', 'class' => 'hidden', 'default' => '0', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'function' => static function (): void {}],
     ],
 ]);
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-records', 'title' => '对话记录', 'icon' => 'fas fa-history', 'priority' => 40,
     'fields' => [
         ['type' => 'heading', 'content' => '对话记录'],
         ['type' => 'callback', 'class' => 'oyiso-agent-panel', 'function' => [Oyiso_Agent_Admin::class, 'history']],
     ],
 ]);
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-files', 'title' => '文件管理', 'icon' => 'fas fa-folder-open', 'priority' => 41,
     'fields' => [
         ['type' => 'heading', 'content' => '文件管理'],

@@ -10,7 +10,7 @@ const markup = execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_
 const script = fs.readFileSync(path.join(repo, 'src/update-backup/backup/assets/backup.js'), 'utf8');
 const payload = { plugin: 'oyiso', option_name: 'oyiso', blog_id: 1, data: { html: `<p>中文 O'Reilly \\ "quoted"</p>` } };
 function fixture(t, router = () => ({ success: true, data: { message: '恢复成功' } })) {
-    const dom = new JSDOM(`<form class="csf-options">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
+    const dom = new JSDOM(`<form class="oyiso-settings">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
     const { window } = dom;
     const $ = selector => window.document.querySelector(selector);
     const errors = []; const calls = []; const confirmations = []; const reloads = [];

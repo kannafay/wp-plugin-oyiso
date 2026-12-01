@@ -29,7 +29,7 @@
             reader.readAsText(file, 'UTF-8');
         });
     }
-    // Selecting a backup is not a change to the CSF settings form.
+    // Backup controls manage their own changes.
     for (const type of ['change', 'input', 'keypress']) panel.addEventListener(type, event => event.stopPropagation());
     choose.addEventListener('click', () => input.click());
     input.addEventListener('change', () => {
@@ -65,6 +65,7 @@
             const message = typeof result?.data?.message === 'string' ? result.data.message : '';
             if (!response.ok || result?.success !== true) throw new Error(message || '恢复失败，请稍后重试。');
             restored = true;
+            document.dispatchEvent(new Event('oyiso-settings-restored'));
             notify(message || '插件配置已恢复，正在刷新页面。', 'is-success');
             window.setTimeout(() => window.location.reload(), 800);
         } catch (error) {

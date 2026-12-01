@@ -2,7 +2,7 @@
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
@@ -95,7 +95,7 @@ if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
     $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_checkout_maintenance_get_fields());
 }
 
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'woocommerce-product-table',
     'title' => 'WooCommerce',

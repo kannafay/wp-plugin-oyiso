@@ -15,85 +15,62 @@ body {
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) {
     --wp-admin-theme-color: var(--oyiso-color-primary);
     --wp-admin-theme-color--rgb: 56, 88, 233;
     --wp-admin-theme-color-darker-10: var(--oyiso-color-primary-hover);
     --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-active);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: var(--oyiso-color-primary);
     border-color: var(--oyiso-color-primary);
     background: #fff;
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: var(--oyiso-color-primary-hover);
     border-color: var(--oyiso-color-primary-hover);
     background: var(--oyiso-color-primary-soft);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.csf-save, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: #fff;
     border-color: var(--oyiso-color-primary);
     background: var(--oyiso-color-primary);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.csf-save, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: #fff;
     border-color: var(--oyiso-color-primary-hover);
     background: var(--oyiso-color-primary-hover);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.csf-save, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
-    /* CSF suppresses header-button focus outlines with !important. */
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
     outline: 2px solid var(--oyiso-color-primary) !important;
     outline-offset: 2px;
     box-shadow: none;
 }
 
-.csf-options[data-unique="oyiso"] .csf-save {
-    --wp-admin-theme-color: var(--oyiso-admin-theme-color);
-    --wp-admin-theme-color-darker-10: var(--oyiso-admin-theme-color-darker-10);
-    --wp-admin-theme-color-darker-20: var(--oyiso-admin-theme-color-darker-20);
-}
-
-.csf-options[data-unique="oyiso"] .csf-buttons .csf-save:focus {
-    /* Restore the native focus ring suppressed by CSF's header styles. */
-    outline: 1px solid transparent !important;
-    box-shadow: 0 0 0 var(--wp-admin-border-width-focus, 1.5px) var(--wp-admin-theme-color, #3858e9), inset 0 0 0 1px #fff !important;
-}
-
-.csf-options[data-unique="oyiso"] :is(.csf-desc-text, .csf-submessage, .csf-before-text, .csf-after-text, .csf-field-callback) a:not(.button) {
+.oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button) {
     color: var(--oyiso-color-primary);
 }
 
-.csf-options[data-unique="oyiso"] :is(.csf-desc-text, .csf-submessage, .csf-before-text, .csf-after-text, .csf-field-callback) a:not(.button):hover {
+.oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button):hover {
     color: var(--oyiso-color-primary-hover);
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="search"], input[type="email"], textarea, select):focus {
+.oyiso-settings :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="search"], input[type="email"], textarea, select):focus {
     border-color: var(--oyiso-color-primary);
     outline: none;
     box-shadow: 0 0 0 1px var(--oyiso-color-primary);
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="checkbox"], input[type="radio"]) {
+.oyiso-settings :is(input[type="checkbox"], input[type="radio"]) {
     accent-color: var(--oyiso-color-primary);
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="checkbox"], input[type="radio"]):focus {
+.oyiso-settings :is(input[type="checkbox"], input[type="radio"]):focus {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 1px var(--oyiso-color-primary);
-}
-
-.csf-options[data-unique="oyiso"] .chosen-container-active :is(.chosen-single, .chosen-choices) {
-    border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
-}
-
-.csf-options[data-unique="oyiso"] .chosen-container .chosen-results li.highlighted {
-    color: #fff;
-    background: var(--oyiso-color-primary);
 }

@@ -32,7 +32,7 @@ parameters:
         - ../../../../../wp-includes/php-ai-client/src
         - ../../../../../wp-includes/abilities-api
     scanFiles:
-        - ../../src/admin/config-collapse.php
+        - ../../src/admin/admin-theme.php
         - ../../vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
         - ../../../../../wp-includes/ai-client.php
         - ../../../../../wp-includes/abilities.php

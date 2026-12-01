@@ -194,14 +194,14 @@ final class FrontendTest extends TestCase
         self::assertSame('', Oyiso_Agent_Page_Context::url('https://example.invalid/shop/?p=12'));
         self::assertSame('', Oyiso_Agent_Page_Context::url('//example.invalid/shop/'));
         self::assertSame('', Oyiso_Agent_Page_Context::url('javascript:alert(1)'));
-        $section = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['id'] ?? '') === 'agent-model'))[0];
+        $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model'];
         $field = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['id'] ?? '') === 'agent_frontend'))[0];
         self::assertSame('switcher', $field['type']); self::assertFalse($field['default']);
     }
 
     public function testModelConfigurationRendersTheBrowserLauncherPreferenceAfterFrontendAccess(): void
     {
-        $section = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['id'] ?? '') === 'agent-model'))[0];
+        $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model'];
         $fields = $section['fields'];
         $frontend = array_search('agent_frontend', array_map(static fn(array $field): ?string => $field['id'] ?? null, $fields), true);
         self::assertIsInt($frontend);
@@ -210,9 +210,14 @@ final class FrontendTest extends TestCase
         self::assertSame('switcher', $launcher['type']);
         self::assertArrayNotHasKey('id', $launcher);
         self::assertSame(['agent_enabled', '==', 'true'], $launcher['dependency']);
-        ob_start(); CSF::field($launcher, '', 'oyiso'); $html = ob_get_clean();
-        self::assertStringContainsString('class="csf--switcher csf--active"', $html);
-        self::assertStringContainsString('value="1" data-agent-launcher-preference disabled', $html);
-        self::assertStringContainsString('class="csf--label"', $html);
+        $renderer = new Oyiso_Admin_Settings_Fields();
+        ob_start(); $renderer->renderList([$launcher], [], 'oyiso'); $html = ob_get_clean();
+        $control = $renderer->controls()[0];
+        self::assertStringContainsString('data-setting-control="' . $control['key'] . '"', $html);
+        self::assertSame('1', $control['value']);
+        self::assertSame('oyiso_launcher_preference', $control['name']);
+        self::assertArrayHasKey('data-agent-launcher-preference', $control['attributes']);
+        self::assertArrayHasKey('disabled', $control['attributes']);
+        self::assertSame('仅在当前账号和浏览器生效。', $control['label']);
     }
 }

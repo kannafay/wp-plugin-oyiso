@@ -5,8 +5,8 @@ defined('ABSPATH') || exit;
 /**
  * 古腾堡编辑器
  */
-if (class_exists('CSF')) {
-CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+Oyiso_Admin_Settings::register([
     'parent'   => 'wp-optimize',
     'id'       => 'gutenberg-editor',
     'title'    => '古腾堡编辑器',

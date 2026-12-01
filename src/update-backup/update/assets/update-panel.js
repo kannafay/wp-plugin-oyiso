@@ -71,7 +71,7 @@ jQuery(function ($) {
         observer.observe($history[0]);
     } else {
         $(window).on('hashchange', function () { loadHistory(false); });
-        $('.csf-nav').on('click', 'a', function () {
+        document.addEventListener('oyiso-settings-section', function () {
             window.setTimeout(function () { loadHistory(false); }, 0);
         });
         loadHistory(false);

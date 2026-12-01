@@ -1176,7 +1176,7 @@ final class AgentTest extends TestCase
 
     public function testSettingsGroupAdvancedFieldsWithModelsAndHistoryRendersWithoutNestedForms(): void
     {
-        $sections = CSF::$args['sections']['oyiso'];
+        [, $sections] = Oyiso_Admin_Settings::layout();
         $children = array_values(array_filter($sections, static fn(array $section): bool => ($section['parent'] ?? '') === 'ai-agent'));
         self::assertSame(['agent-model', 'agent-personalization', 'agent-tools', 'agent-records', 'agent-files'], array_column($children, 'id'));
         self::assertSame(['模型配置', '个性化', '工具权限', '对话记录', '文件管理'], array_column($children, 'title'));
@@ -1222,19 +1222,14 @@ final class AgentTest extends TestCase
             } finally { $wp_filter[$hook] = $previous; }
         }
         self::assertInstanceOf(WP_Ability::class, wp_get_ability('oyiso/get-product'));
-        $oldSections = CSF::$args['sections']; $oldFields = CSF::$fields;
-        try {
-            CSF::$args['sections']['oyiso'] = [];
-            require dirname(__DIR__, 2) . '/src/ai-agent/settings.php';
-            $sections = CSF::$args['sections']['oyiso'];
-            self::assertCount(6, $sections);
-            self::assertSame('ai-agent', $sections[0]['id']);
-            self::assertNotContains('agent_selection', array_column($sections[1]['fields'], 'id'));
-            $provider = array_values(array_filter($sections[1]['fields'], static fn(array $field): bool => ($field['class'] ?? '') === 'oyiso-agent-model-providers'))[0];
-            ob_start(); CSF::field($provider, '', 'oyiso'); $html = ob_get_clean();
-            self::assertStringContainsString('data-agent-settings', $html);
-            self::assertStringNotContainsString('data-provider-default', $html);
-        } finally { CSF::$args['sections'] = $oldSections; CSF::$fields = $oldFields; }
+        [$menu, $pages] = Oyiso_Admin_Settings::layout();
+        self::assertContains('ai-agent', array_column($menu, 'id'));
+        $model = $pages['ai-agent/agent-model']['fields'];
+        self::assertNotContains('agent_selection', array_column($model, 'id'));
+        $provider = array_values(array_filter($model, static fn(array $field): bool => ($field['class'] ?? '') === 'oyiso-agent-model-providers'))[0];
+        ob_start(); (new Oyiso_Admin_Settings_Fields())->renderList([$provider], [], 'oyiso'); $html = ob_get_clean();
+        self::assertStringContainsString('data-agent-settings', $html);
+        self::assertStringNotContainsString('data-provider-default', $html);
     }
 
     public function testGlobalPanelAndAssetsAreAvailableOnDashboardOnlyToSiteAdministrators(): void

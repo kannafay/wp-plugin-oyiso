@@ -1,4 +1,4 @@
-.oyiso-secret-field .csf-after-text {
+.oyiso-secret-field .oyiso-setting-after {
     display: block;
     margin-top: 10px;
 }
@@ -14,25 +14,7 @@
     margin: 0;
 }
 
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] > .csf-cloneable-item > .csf-cloneable-title {
-    display: flex;
-    align-items: center;
-}
-
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] .csf-cloneable-header-icon {
-    align-self: center;
-    line-height: 1;
-    vertical-align: middle;
-}
-
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] .csf-cloneable-text {
-    display: inline-flex;
-    align-items: center;
-    min-width: 0;
-    line-height: 20px;
-}
-
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] .oyiso-wecom-channel-status {
+[data-setting-group="wecom_webhooks"] .oyiso-wecom-channel-status {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -47,13 +29,13 @@
     vertical-align: middle;
 }
 
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] .oyiso-wecom-channel-status.is-enabled {
+[data-setting-group="wecom_webhooks"] .oyiso-wecom-channel-status.is-enabled {
     border-color: #b7dfbf;
     background: #edf8ef;
     color: #16752b;
 }
 
-.csf-cloneable-wrapper[data-field-id="[wecom_webhooks]"] .oyiso-wecom-channel-status.is-disabled {
+[data-setting-group="wecom_webhooks"] .oyiso-wecom-channel-status.is-disabled {
     border-color: #dcdcde;
     background: #f6f7f7;
     color: #646970;

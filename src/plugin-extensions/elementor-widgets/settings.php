@@ -2,11 +2,11 @@
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
-CSF::createSection($prefix, [
+Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'elementor-widgets',
     'title' => 'Elementor',

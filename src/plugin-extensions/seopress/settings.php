@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'seopress',
     'title' => 'SEOPress',

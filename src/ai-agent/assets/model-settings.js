@@ -1,17 +1,5 @@
 (() => {
     'use strict';
-    const legacyAdvanced = window.location.hash === '#tab=ai-agent/agent-advanced';
-    const advanced = document.querySelector('.oyiso-agent-model-advanced > .csf-fieldset-content');
-    if (advanced) {
-        const details = document.createElement('details');
-        const summary = document.createElement('summary');
-        details.className = 'oyiso-agent-advanced-options';
-        details.open = legacyAdvanced || Boolean(advanced.querySelector('.csf-error-text'));
-        summary.textContent = '高级选项';
-        advanced.before(details);
-        details.append(summary, advanced);
-    }
-    if (legacyAdvanced) window.location.replace('#tab=ai-agent/agent-model');
     const root = document.querySelector('[data-agent-settings]');
     const config = window.oyisoModelSettings;
     if (!root || !config) return;
@@ -306,11 +294,8 @@
         else if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
     });
     dialog.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('input, select')) { event.preventDefault(); save(); } });
-    // Provider edits save independently from the surrounding CSF form.
+    // Provider edits save independently from the surrounding settings form.
     for (const element of [dialog, modelDialog]) for (const type of ['change', 'input', 'keypress']) element.addEventListener(type, event => event.stopPropagation());
-    if (window.jQuery) window.jQuery(document).on('ajaxSuccess.oyisoProviders', (event, xhr, settings) => {
-        const action = typeof settings.data === 'string' ? new URLSearchParams(settings.data).get('action') : settings.data?.action;
-        if (action === 'csf_oyiso_ajax_save' && xhr.responseJSON?.success !== false) render();
-    });
+    document.addEventListener('oyiso-settings-saved', render);
     render();
 })();

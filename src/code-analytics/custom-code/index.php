@@ -35,8 +35,8 @@ add_filter('sanitize_option_oyiso', static function (mixed $value): mixed {
 /**
  * 自定义代码 - 头部与底部
  */
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent'   => 'code-analytics',
         'id'       => 'custom-code',
         'title'    => '自定义代码',

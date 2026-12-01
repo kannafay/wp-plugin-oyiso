@@ -19,14 +19,9 @@ const distDir = path.resolve(repoRoot, process.env.OYISO_PACKAGE_DIR || 'dist');
 const i18nBuildScript = path.join(__dirname, 'build-i18n.js');
 
 const includes = [
-  'assets',
-  'classes',
-  'fields',
-  'functions',
   'languages',
   'src',
   'vendor',
-  'views',
   'index.php',
   'oyiso.php',
   'LICENSE.md',
@@ -35,6 +30,7 @@ const includes = [
 
 const excludes = [
   'src/ai-agent/ui/**',
+  'src/admin/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
   'samples/**',
@@ -58,12 +54,12 @@ function runI18nBuild() {
   }
 }
 
-const agentShell = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js')], {
-  cwd: repoRoot,
-  stdio: 'inherit',
-});
-if (agentShell.status !== 0) {
-  throw agentShell.error || new Error('AI 助手界面构建失败，已中止打包');
+for (const ui of ['agent', 'settings']) {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js'), ui], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  });
+  if (result.status !== 0) throw result.error || new Error(ui + ' 界面构建失败，已中止打包');
 }
 runI18nBuild();
 

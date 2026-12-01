@@ -11,18 +11,23 @@ const phpQuote = value => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\
 const markup = JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', `define('ABSPATH', '/'); function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); } function esc_html($value) { return esc_attr($value); } function esc_url($value) { return esc_attr($value); } function admin_url($value) { return 'https://vape.local/wp-admin/' . $value; } function current_user_can($value) { return true; } function is_admin() { return true; } function is_network_admin() { return false; } function is_user_admin() { return false; } function get_option($name, $default = []) { return $name === 'oyiso' ? ['agent_enabled' => true] : $default; } require ${phpQuote(path.join(repo, 'src/ai-agent/config.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/admin.php'))};
 function wp_parse_args($args, $defaults) { return array_merge($defaults, $args); }
 function esc_html__($value, $domain) { return esc_html($value); }
-require ${phpQuote(path.join(repo, 'classes/abstract.class.php'))};
-require ${phpQuote(path.join(repo, 'classes/fields.class.php'))};
-require ${phpQuote(path.join(repo, 'fields/switcher/switcher.php'))};
+function wp_kses_post($value) { return $value; }
+function wp_json_encode($value) { return json_encode($value); }
+require ${phpQuote(path.join(repo, 'src/admin/settings-fields.php'))};
 $parts = []; foreach (['panel', 'history'] as $method) { ob_start(); Oyiso_Agent_Admin::$method(); $parts[$method] = ob_get_clean(); }
 ob_start(); Oyiso_Agent_Admin::connectionTest('deepseek'); $parts['connection'] = ob_get_clean();
+$renderer = new Oyiso_Admin_Settings_Fields();
 ob_start();
-(new CSF_Field_switcher([
+$renderer->renderList([[
+    'type' => 'switcher',
+    'title' => '显示悬浮球',
     'name' => 'oyiso_launcher_preference',
     'label' => '仅在当前账号和浏览器生效。',
+    'value' => '1',
     'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
-], '1'))->render();
+]], [], 'oyiso');
 $parts['launcher'] = ob_get_clean();
+$parts['controls'] = $renderer->controls();
 echo json_encode($parts);`], { encoding: 'utf8' }));
 const script = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.js'), 'utf8');
 const shellScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent-shell.js'), 'utf8');
@@ -35,8 +40,7 @@ const modalScript = fs.readFileSync(path.join(repo, 'src/admin/assets/modal-moti
 const composerScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/composer.js'), 'utf8');
 const previewScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/file-preview.js'), 'utf8');
 const liveScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/live.js'), 'utf8');
-const csfScript = fs.readFileSync(path.join(repo, 'assets/js/main.min.js'), 'utf8');
-const nativeNavigation = Array.from(fs.readFileSync(path.join(repo, 'src/_init.php'), 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g), match => match[1]).find(source => source.includes('function switchToSection(tabId)'));
+const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const jquery = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/jquery/jquery.js'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
@@ -96,9 +100,11 @@ const proposal = () => ({ id: '12345678-1234-1234-1234-123456789abc', product_id
 const contentProposal = (extra = {}) => ({ id: 'content-latest', post_id: 7, post_type: 'post', kind: 'update', title: 'Article', before: { content: '<p>Original</p>', excerpt: '' }, after: { content: '<p>Latest</p>', excerpt: '' }, status: 'filled', ...extra });
 
 function fixture(t, router = () => undefined, settings = {}, before = () => {}, view = {}) {
-    const navigation = view.nativeNavigation ? '<nav class="csf-nav csf-nav-options"><ul><li class="csf-tab-item"><a data-tab-id="ai-agent" class="csf-arrow" href="#tab=ai-agent">AI Agent</a><ul><li><a data-tab-id="ai-agent/agent-model" href="#tab=ai-agent/agent-model">模型配置</a></li><li><a data-tab-id="ai-agent/agent-records" href="#tab=ai-agent/agent-records">对话记录</a></li></ul></li></ul></nav>' : '';
-    const content = view.nativeNavigation ? `<section class="csf-section hidden" data-section-id="ai-agent/agent-model"><h2>模型配置</h2>${markup.connection}</section><section class="csf-section hidden" data-section-id="ai-agent/agent-records">${markup.history}</section>` : markup.history + markup.connection;
-    const settingsMarkup = `<div class="csf-options" data-unique="oyiso"><form id="csf-form">${navigation}<div class="csf-content">${content}</div><input name="oyiso[agent_deepseek_url]" value="https://api.deepseek.com" data-agent-connection="deepseek"><input name="oyiso[agent_deepseek_model]" value="deepseek-flash" data-agent-connection="deepseek"><input type="password" name="oyiso[agent_deepseek_key]" data-agent-connection="deepseek"><input type="checkbox" name="oyiso[agent_deepseek_key_clear]" data-agent-connection="deepseek"></form></div>`;
+    const navigation = '<div id="oyiso-settings-app"></div><nav id="oyiso-settings-nav" class="oyiso-settings-nav"></nav>';
+    const content = view.nativeNavigation ? `<section class="oyiso-settings-section" data-section-id="ai-agent/agent-model"><h2>模型配置</h2>${markup.connection}${markup.launcher}</section><section class="oyiso-settings-section" data-section-id="ai-agent/agent-records" hidden>${markup.history}</section>` : markup.history + markup.connection;
+    const schema = { menu: [{ id: 'ai-agent', title: 'AI Agent', pages: [{ id: 'ai-agent/agent-model', title: '模型配置' }, { id: 'ai-agent/agent-records', title: '对话记录' }] }], fields: markup.controls, tabs: [] };
+    const schemaMarkup = view.nativeNavigation ? `<script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>` : "";
+    const settingsMarkup = `<div class="oyiso-settings" data-unique="oyiso"><form id="oyiso-settings-form">${navigation}<div class="oyiso-settings-content">${content}</div><input name="oyiso[agent_deepseek_url]" value="https://api.deepseek.com" data-agent-connection="deepseek"><input name="oyiso[agent_deepseek_model]" value="deepseek-flash" data-agent-connection="deepseek"><input type="password" name="oyiso[agent_deepseek_key]" data-agent-connection="deepseek"><input type="checkbox" name="oyiso[agent_deepseek_key_clear]" data-agent-connection="deepseek"><div id="oyiso-settings-footer-actions"></div></form>${schemaMarkup}</div>`;
     const dom = new JSDOM(`${view.globalOnly ? '<div id="wpcontent">仪表盘</div>' : settingsMarkup}${markup.panel}`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only', pretendToBeVisual: true });
     const { window } = dom;
     const calls = [];
@@ -119,8 +125,11 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     for (const source of reactScripts) window.eval(source);
     window.eval(shellScript);
     const flush = window.wp.element.flushSync;
-    if (view.nativeNavigation) { window.eval(csfScript); window.eval(nativeNavigation); }
     before(window);
+    if (view.nativeNavigation) {
+        window.oyisoSettings = { endpoint: 'https://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
+        window.eval(settingsScript);
+    }
     if (!view.closed && window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open') === null) window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open', '1');
     window.eval(panelScript);
     window.eval(markdownVendor);
@@ -1340,7 +1349,7 @@ test('saving permission changes updates pending cards and cancels an open deleti
     let writeTools = [];
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', changes: [trashProposal()] }) : route === 'status' ? { enabled: true, supported: true, writeTools, secrets: {} } : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     const saved = async () => {
-        f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true } }, { data: 'action=csf_oyiso_ajax_save' }]);
+        f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
         await settle();
     };
     await settle(); productButton(f, '移入回收站').click();
@@ -1376,7 +1385,7 @@ test('saving individual write grants immediately updates content and MCP action 
     const action = { id: 'mcp-write', name: 'woodmart/update-theme-setting', label: '修改主题', input_json: '{}', status: 'pending' };
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', changes: [proposal()], mcp_actions: [action] }) : route === 'status' ? { enabled: true, supported: true, writeTools, secrets: {} } : undefined, { writeTools: [] }, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     const saved = async () => {
-        f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true } }, { data: 'action=csf_oyiso_ajax_save' }]);
+        f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
         await settle();
     };
     await settle(); await saved();
@@ -1865,7 +1874,7 @@ test('refresh and page restoration reconnect to running work without duplicate s
 test('prompt changes do not mark plugin settings dirty', async t => {
     const f = fixture(t);
     let changed = 0;
-    f.window.jQuery('.csf-content').on('change keypress', ':input', () => changed++);
+    f.window.jQuery('.oyiso-settings-content').on('change keypress', ':input', () => changed++);
     for (const type of ['change', 'keypress']) f.$('#oyiso-agent-prompt').dispatchEvent(new f.window.Event(type, { bubbles: true }));
     assert.equal(changed, 0);
 });
@@ -2461,57 +2470,43 @@ test('the launcher is visible by default and its last context action persists hi
     assert.equal(wrapper.hidden, true);
 });
 
-test('the native CSF switch restores a hidden launcher without changing the settings form', t => {
+test('the settings switch restores a hidden launcher without changing the settings form', async t => {
     const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher';
-    const f = fixture(t, undefined, {}, window => {
-        window.document.getElementById('csf-form').insertAdjacentHTML('beforeend', markup.launcher);
-        window.eval(csfScript);
-        window.jQuery('#csf-form').csf_field_switcher();
-        window.localStorage.setItem(key, '0');
-    }, { closed: true });
+    const f = fixture(t, undefined, {}, window => window.localStorage.setItem(key, '0'), { closed: true, nativeNavigation: true });
+    await settle();
     const wrapper = f.$('#oyiso-agent-launcher-wrap');
-    const form = f.$('#csf-form');
-    const preference = f.$('[data-agent-launcher-preference]');
-    const modelToggle = preference.closest('.csf--switcher');
-    let dirty = false;
+    const form = f.$('#oyiso-settings-form');
+    const modelToggle = f.$('[data-agent-launcher-preference]');
     let submitted = false;
-    f.window.jQuery(form).on('change', ':input', () => { dirty = true; });
     form.addEventListener('submit', event => { event.preventDefault(); submitted = true; });
     assert.equal(wrapper.hidden, true);
     assert.equal(modelToggle.getAttribute('role'), 'switch');
     assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
-    assert.equal(modelToggle.classList.contains('csf--active'), false);
-    assert.equal(modelToggle.getAttribute('aria-disabled'), 'false');
+    assert.equal(modelToggle.hasAttribute('data-disabled'), false);
 
-    f.flush(() => modelToggle.click());
+    f.click('[data-agent-launcher-preference]');
     assert.equal(wrapper.hidden, false);
-    assert.equal(modelToggle.classList.contains('csf--active'), true);
+    assert.equal(modelToggle.getAttribute('aria-checked'), 'true');
     assert.equal(f.window.localStorage.getItem(key), '1');
-    assert.equal(new f.window.FormData(form).has(preference.name), false);
-    assert.equal(f.window.jQuery(form).serializeArray().some(input => input.name === preference.name), false);
-    assert.equal(dirty, false);
+    assert.equal(new f.window.FormData(form).has('oyiso_launcher_preference'), false);
+    assert.equal(f.window.dispatchEvent(new f.window.Event('beforeunload', { cancelable: true })), true);
     assert.equal(submitted, false);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
 
     rightClick(f);
     f.click('[data-agent-launcher-hide]');
     assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
-    assert.equal(modelToggle.classList.contains('csf--active'), false);
     assert.equal(wrapper.hidden, true);
 
-    f.window.dispatchEvent(new f.window.StorageEvent('storage', { key, newValue: '1', storageArea: f.window.localStorage }));
+    f.flush(() => f.window.dispatchEvent(new f.window.StorageEvent('storage', { key, newValue: '1', storageArea: f.window.localStorage })));
     assert.equal(modelToggle.getAttribute('aria-checked'), 'true');
     assert.equal(wrapper.hidden, false);
-
-    modelToggle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
-    assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
-    assert.equal(wrapper.hidden, true);
 });
 
 test('saving disabled state hides launcher and panel immediately and resize cannot bring them back', async t => {
     const f = fixture(t, route => route === 'status' ? { enabled: false, supported: true, secrets: {} } : undefined, {}, addToolbar);
     f.$('#oyiso-agent-prompt').value = '保留未发送内容';
-    f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true, data: { errors: {} } } }, { data: 'action=csf_oyiso_ajax_save' }]);
+    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
     await settle();
     f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
@@ -2615,7 +2610,7 @@ test('disabling the agent during launcher fade hides both controls immediately a
     const f = fixture(t, route => route === 'status' ? { enabled: false, supported: true, secrets: {} } : undefined, {}, geometry, { closed: true, motion: true });
     f.$('#oyiso-agent-launcher').click();
     assert.equal(f.$('#oyiso-agent-launcher-wrap').hidden, false);
-    f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true, data: { errors: {} } } }, { data: 'action=csf_oyiso_ajax_save' }]);
+    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
     await settle();
     assert.equal(f.$('#oyiso-agent-launcher-wrap').hidden, true);
     assert.equal(f.$('#oyiso-agent-launcher-wrap').hasAttribute('inert'), true);
@@ -2792,7 +2787,7 @@ test('saving native settings updates availability and clears entered credentials
     const f = fixture(t, route => route === 'status' ? { enabled: true, supported: true, secrets: { deepseek_key: true } } : undefined, { enabled: false });
     const input = f.$('input[name="oyiso[agent_deepseek_key]"]'); input.value = 'fixture-key';
     const clear = f.$('input[name="oyiso[agent_deepseek_key_clear]"]'); clear.checked = true;
-    f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{}, { data: 'action=csf_oyiso_ajax_save&data=fixture' }]);
+    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
     await settle();
     assert.equal(f.$('[data-agent-send]').disabled, false);
     assert.equal(input.value, ''); assert.equal(clear.checked, false);
@@ -2835,7 +2830,7 @@ test('saving preset credentials clears inputs and enables testing the saved sett
     const f = fixture(t, route => route === 'status' ? { enabled: false, supported: true, secrets: { deepseek_key: true } } : route.startsWith('connections/') ? { provider: 'DeepSeek', model: 'new-model', message: '通过。' } : undefined);
     const key = f.$('input[name="oyiso[agent_deepseek_key]"]');
     key.value = 'fixture-new-key'; f.$('input[name="oyiso[agent_deepseek_model]"]').value = 'new-model';
-    f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: true, data: { errors: {} } } }, { data: 'action=csf_oyiso_ajax_save' }]);
+    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-settings-saved', { detail: { errors: {} } }));
     await settle();
     assert.equal(key.value, ''); assert.match(key.placeholder, /已配置/);
     f.$('[data-agent-test-connection]').click(); await settle();
@@ -2844,9 +2839,15 @@ test('saving preset credentials clears inputs and enables testing the saved sett
 });
 
 test('failed settings saves preserve unsaved keys and connection tests show errors as text', async t => {
-    const f = fixture(t, route => route.startsWith('connections/') ? { ok: false, body: { message: '<img src=x onerror=alert(1)>服务不可用' } } : undefined);
-    const key = f.$('input[name="oyiso[agent_deepseek_key]"]'); key.value = 'fixture-key';
-    f.window.jQuery(f.window.document).trigger('ajaxSuccess', [{ responseJSON: { success: false } }, { data: 'action=csf_oyiso_ajax_save' }]); await settle();
+    const f = fixture(t, route => {
+        if (route.endsWith('/admin-ajax.php')) return { ok: false, body: { success: false, data: { error: '设置保存失败' } } };
+        if (route.startsWith('connections/')) return { ok: false, body: { message: '<img src=x onerror=alert(1)>服务不可用' } };
+    }, {}, undefined, { nativeNavigation: true });
+    const key = f.$('input[name="oyiso[agent_deepseek_key]"]');
+    key.value = 'fixture-key';
+    f.$('#oyiso-settings-form').requestSubmit();
+    await settle();
+    assert.match(f.$('.oyiso-settings-notice').textContent, /设置保存失败/);
     assert.equal(key.value, 'fixture-key');
     assert.equal(f.calls.some(call => call.route === 'status'), false);
     key.value = ''; f.$('[data-agent-test-connection]').click(); await settle();
@@ -3738,16 +3739,16 @@ test('settings shortcut uses native tab navigation and resets page scroll', asyn
     const scrolls = [];
     const f = fixture(t, undefined, {}, window => { window.scrollTo = options => scrolls.push(options); }, { nativeNavigation: true });
     await settle();
-    f.$('.csf-nav [data-tab-id="ai-agent/agent-records"]').click(); await settle();
+    f.$('.oyiso-settings-nav [data-tab-id="ai-agent/agent-records"]').click(); await settle();
     assert.equal(f.window.location.hash, '#tab=ai-agent/agent-records');
     openSettings(f);
     f.click('a[aria-label="模型配置"]'); await settle();
-    assert.equal(f.window.document.querySelectorAll('.csf-section:not(.hidden)').length, 1);
+    assert.equal(f.window.document.querySelectorAll('.oyiso-settings-section:not([hidden])').length, 1);
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open'), '0');
     assert.equal(f.window.location.hash, '#tab=ai-agent/agent-model');
-    assert.equal(f.$('[data-section-id="ai-agent/agent-model"]').classList.contains('hidden'), false);
-    assert.equal(f.$('.csf-nav [data-tab-id="ai-agent/agent-model"]').classList.contains('csf-active'), true);
+    assert.equal(f.$('[data-section-id="ai-agent/agent-model"]').hidden, false);
+    assert.equal(f.$('.oyiso-settings-nav [data-tab-id="ai-agent/agent-model"]').getAttribute('aria-current'), 'page');
     assert.equal(scrolls.at(-1).top, 0);
     assert.equal(f.calls.some(call => call.route.endsWith('/cancel')), false);
 });
@@ -3755,12 +3756,12 @@ test('settings shortcut uses native tab navigation and resets page scroll', asyn
 test('conversation shortcut opens panel history without switching native tabs or changing the URL', async t => {
     const f = fixture(t, undefined, {}, window => { window.scrollTo = () => {}; }, { nativeNavigation: true });
     await new Promise(resolve => f.window.jQuery(resolve));
-    f.$('.csf-nav [data-tab-id="ai-agent/agent-model"]').click();
+    f.$('.oyiso-settings-nav [data-tab-id="ai-agent/agent-model"]').click();
     await settle();
     f.window.history.replaceState(null, '', '#tab=ai-agent/agent-records');
     f.$('[data-agent-history-toggle]').click(); await settle();
-    assert.equal(f.$('[data-section-id="ai-agent/agent-model"]').classList.contains('hidden'), false);
-    assert.equal(f.window.document.querySelectorAll('.csf-section:not(.hidden)').length, 1);
+    assert.equal(f.$('[data-section-id="ai-agent/agent-model"]').hidden, false);
+    assert.equal(f.window.document.querySelectorAll('.oyiso-settings-section:not([hidden])').length, 1);
     assert.equal(f.window.location.hash, '#tab=ai-agent/agent-records');
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.equal(f.$('#oyiso-agent-panel-history').hidden, false);

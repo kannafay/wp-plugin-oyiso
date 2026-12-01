@@ -15,7 +15,7 @@ const file = (id, name = 'reference.md') => ({ id, name, mime: 'text/plain', siz
 const page = (items = [file(1), file(2, 'source.pdf')], extra = {}) => ({ items, total: items.length, bytes: 2400, pages: 1, directory: 'D:/private/files', migration: { remaining: 0, failed: 0 }, ...extra });
 
 function fixture(t, route = () => page()) {
-    const dom = new JSDOM(`<form id="csf-form">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
+    const dom = new JSDOM(`<form id="oyiso-settings-form">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
     const { window } = dom;
     window.matchMedia = () => ({ matches: true });
     window.oyisoAgentFiles = { url: 'https://vape.local/wp-json/oyiso-agent/v1/', nonce: 'fixture-nonce' };
@@ -46,7 +46,7 @@ test('file manager lists mixed files safely and sends search and type filters wi
     assert.match(f.$('[data-files-body]').textContent, /<img src=x onerror=alert\(1\)>/);
     assert.match(f.$('[data-files-body]').textContent, /图片/);
     assert.equal(f.calls[0].options.headers['X-WP-Nonce'], 'fixture-nonce');
-    let changes = 0; f.$('#csf-form').addEventListener('change', () => changes++);
+    let changes = 0; f.$('#oyiso-settings-form').addEventListener('change', () => changes++);
     f.$('#oyiso-agent-files-search').value = 'price & sku';
     f.$('#oyiso-agent-files-type').value = 'text';
     f.$('#oyiso-agent-files-type').dispatchEvent(new f.window.Event('change', { bubbles: true }));

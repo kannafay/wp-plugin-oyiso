@@ -41,21 +41,6 @@
         var filesBusy = false;
         var retryMessage = '';
 
-        function getAjaxAction(settings) {
-            var data = settings && settings.data ? settings.data : '';
-
-            if (data && typeof data === 'object') {
-                return data.action || '';
-            }
-
-            if (typeof data !== 'string') {
-                return '';
-            }
-
-            var match = data.match(/(?:^|&)action=([^&]*)/);
-            return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
-        }
-
         function getResponseMessage(response, fallback) {
             if (response && response.data && response.data.message) {
                 return response.data.message;
@@ -868,19 +853,7 @@
             });
         });
 
-        $(document).on('ajaxSuccess.oyisoArchive', function (event, xhr, settings, response) {
-            if (getAjaxAction(settings) !== 'csf_oyiso_ajax_save') {
-                return;
-            }
-
-            var payload = response && typeof response === 'object'
-                ? response
-                : (xhr && xhr.responseJSON ? xhr.responseJSON : null);
-
-            if (!payload || payload.success !== true) {
-                return;
-            }
-
+        document.addEventListener('oyiso-settings-saved', function () {
             savedRetention = String($retention.val() || '24');
             setCleanupStatus('');
             refreshCleanupButton();

@@ -2,8 +2,8 @@
 
 defined('ABSPATH') || exit;
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'id'       => 'notifications',
         'title'    => '通知与集成',
         'icon'     => 'fas fa-bell',

@@ -12,7 +12,7 @@ const modalScript = fs.readFileSync(path.join(repo, 'src/admin/assets/modal-moti
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
 const row = (id = 'first', extra = {}) => ({ id, name: 'DeepSeek 主账号', preset: 'deepseek', protocol: 'openai_chat', url: 'https://api.example.com/v1', models: ['model-a', 'model-b'], configured: true, ...extra });
 function fixture(t, rows = [], router = () => ({ connections: rows }), { reducedMotion = true } = {}) {
-    const dom = new JSDOM(`<form class="csf-content">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
+    const dom = new JSDOM(`<form class="oyiso-settings-content">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
     const { window } = dom; const document = window.document; const root = document.querySelector('[data-agent-settings]');
     const state = JSON.parse(root.dataset.state); state.connections = rows; root.dataset.state = JSON.stringify(state);
     const errors = []; const calls = []; const modelUpdates = []; const contextUpdates = [];

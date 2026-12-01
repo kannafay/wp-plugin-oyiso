@@ -2,7 +2,7 @@ body { --oyiso-agent-bar-height: 0px; --oyiso-agent-panel-width: clamp(400px, 34
 body.folded { --oyiso-agent-admin-menu-width: 36px; }
 body.admin-bar { --oyiso-agent-bar-height: 32px; }
 body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-menu-width: 0px; }
-.csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-panel { padding: 24px; }
+.oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 24px; }
 .oyiso-agent { color: #1d2327; min-width: 0; }
 .oyiso-agent [hidden], #oyiso-agent-panel[hidden], #oyiso-agent-launcher-wrap[hidden], #wpadminbar #wp-admin-bar-oyiso-agent[hidden] { display: none !important; }
 .oyiso-agent h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.5; }
@@ -424,7 +424,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 @media (max-width: 600px) {
     #oyiso-agent-panel { --oyiso-agent-gutter: 16px; }
-    .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-panel { padding: 16px; }
+    .oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 16px; }
     .oyiso-agent-heading { flex-wrap: wrap; }
     .oyiso-agent-panel-heading { padding: 8px 8px 8px var(--oyiso-agent-gutter, 16px); gap: 8px; }
     .oyiso-agent-panel-actions, .oyiso-agent-history-heading { gap: 2px; }

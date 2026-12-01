@@ -401,20 +401,15 @@ final class ManagedConnectionsTest extends TestCase
         self::assertSame($first['id'] . '|fixture-model', Oyiso_Agent_Config::text('selection'));
     }
 
-    public function testNativeCsfSavePersistsPersonalizationAndAdvancedFieldsWithoutADefaultModel(): void
+    public function testSettingsSavePersistsPersonalizationAndAdvancedFieldsWithoutADefaultModel(): void
     {
         $row = $this->create();
-        $sections = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['parent'] ?? '') === 'ai-agent'));
-        $form = (new ReflectionClass(CSF_Options::class))->newInstanceWithoutConstructor();
-        $form->unique = 'oyiso'; $form->options = Oyiso_Agent_Config::options(); $form->pre_fields = array_merge(...array_column($sections, 'fields'));
         $languageCatalogue = static fn(): array => ['cs_CZ' => ['native_name' => 'Čeština'], 'zh_CN' => ['native_name' => '简体中文']];
         add_filter('pre_site_transient_available_translations', $languageCatalogue);
-        $previousPost = $_POST;
         try {
-            $payload = ['csf_options_nonceoyiso' => wp_create_nonce('csf_options_nonce'), 'oyiso' => ['agent_enabled' => '1', 'agent_selection' => $row['id'] . '|fixture-model', 'agent_language' => 'cs_CZ', 'agent_reply_language' => 'zh_CN', 'agent_reply_detail' => 'detailed', 'agent_instructions' => '品牌写作要求', 'agent_custom_instructions' => '先说明结论。', 'agent_advanced' => ['max_steps' => '11', 'model' => 'native-preference']]];
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertSame([], $form->errors);
+            $fields = ['agent_enabled' => '1', 'agent_selection' => $row['id'] . '|fixture-model', 'agent_language' => 'cs_CZ', 'agent_reply_language' => 'zh_CN', 'agent_reply_detail' => 'detailed', 'agent_instructions' => '品牌写作要求', 'agent_custom_instructions' => '先说明结论。', 'agent_advanced' => ['max_steps' => '11', 'model' => 'native-preference']];
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertSame([], $result['errors']);
             self::assertSame('', Oyiso_Agent_Config::text('selection'));
             self::assertSame(11, Oyiso_Agent_Config::maxSteps());
             self::assertSame('cs_CZ', Oyiso_Agent_Config::text('language'));
@@ -423,71 +418,57 @@ final class ManagedConnectionsTest extends TestCase
             self::assertSame('zh_CN', Oyiso_Agent_Config::text('reply_language'));
             self::assertSame('detailed', Oyiso_Agent_Personalization::replyDetail());
             self::assertSame('fixture-first-key', Oyiso_Agent_Config::secret(Oyiso_Agent_Connections::secretName($row['id'])));
-            self::assertNotContains('agent_selection', array_column($form->pre_fields, 'id'));
-            $payload['oyiso']['agent_language'] = 'misspelled-language'; $form->errors = [];
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertArrayHasKey('agent_language', $form->errors);
+            self::assertNotContains('agent_selection', array_column(Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model']['fields'], 'id'));
+            $fields['agent_language'] = 'misspelled-language';
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertArrayHasKey('agent_language', $result['errors']);
             self::assertSame('cs_CZ', Oyiso_Agent_Config::text('language'));
-            $payload['oyiso']['agent_language'] = ''; $form->errors = [];
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertSame([], $form->errors);
+            $fields['agent_language'] = '';
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertSame([], $result['errors']);
             self::assertSame('', Oyiso_Agent_Personalization::language());
             self::assertStringNotContainsString('默认内容语言：', Oyiso_Agent_Model::instructions());
-            $payload['oyiso']['agent_language'] = 'site-default';
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
+            $fields['agent_language'] = 'site-default';
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
             self::assertSame('site-default', Oyiso_Agent_Config::text('language'));
             self::assertSame(Oyiso_Agent_Personalization::siteLanguage(), Oyiso_Agent_Personalization::language());
-            $payload['oyiso']['agent_reply_language'] = 'invalid-language';
-            $payload['oyiso']['agent_reply_detail'] = 'unknown'; $form->errors = [];
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertArrayHasKey('agent_reply_language', $form->errors);
-            self::assertArrayHasKey('agent_reply_detail', $form->errors);
+            $fields['agent_reply_language'] = 'invalid-language';
+            $fields['agent_reply_detail'] = 'unknown';
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertArrayHasKey('agent_reply_language', $result['errors']);
+            self::assertArrayHasKey('agent_reply_detail', $result['errors']);
             self::assertSame('zh_CN', Oyiso_Agent_Config::text('reply_language'));
             self::assertSame('detailed', Oyiso_Agent_Personalization::replyDetail());
-            $payload['oyiso']['agent_reply_language'] = '';
-            $payload['oyiso']['agent_reply_detail'] = 'brief'; $form->errors = [];
-            $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-            self::assertTrue($form->set_options(true));
-            self::assertSame([], $form->errors);
+            $fields['agent_reply_language'] = '';
+            $fields['agent_reply_detail'] = 'brief';
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-personalization', $fields);
+            self::assertSame([], $result['errors']);
             self::assertSame('', Oyiso_Agent_Config::text('reply_language'));
             self::assertSame('brief', Oyiso_Agent_Personalization::replyDetail());
         } finally {
-            $_POST = $previousPost;
             remove_filter('pre_site_transient_available_translations', $languageCatalogue);
         }
     }
 
-    public function testNativeCsfSavePersistsOnlyListedWriteGrantsAndRevokesUncheckedTools(): void
+    public function testSettingsSavePersistsOnlyListedWriteGrantsAndRevokesUncheckedTools(): void
     {
-        $sections = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['parent'] ?? '') === 'ai-agent'));
-        $form = (new ReflectionClass(CSF_Options::class))->newInstanceWithoutConstructor();
-        $form->unique = 'oyiso'; $form->options = Oyiso_Agent_Config::options(); $form->pre_fields = array_merge(...array_column($sections, 'fields'));
-        $previousPost = $_POST;
-        try {
-            $cases = [
-                [['agent_write_tools' => ['oyiso/apply-product-update', 'oyiso/apply-product-trash', 'woodmart/create-layout', 'oyiso/apply-product-trash', '*', 'unknown/write', ['nested'], 'oyiso/get-product']], ['oyiso/apply-product-update', 'oyiso/apply-product-trash', 'woodmart/create-layout']],
-                [['agent_write_tools' => ['']], []],
-                [['agent_write_tools' => ['oyiso/revert-product-update']], ['oyiso/revert-product-update']],
-                [[], []],
-                [['agent_write_tools' => 'all', 'agent_allow_product_trash' => '1'], []],
-            ];
-            foreach ($cases as [$fields, $expected]) {
-                $payload = ['csf_options_nonceoyiso' => wp_create_nonce('csf_options_nonce'), 'oyiso' => $fields + ['agent_enabled' => '1']];
-                $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-                self::assertTrue($form->set_options(true));
-                self::assertSame([], $form->errors);
-                self::assertSame($expected, Oyiso_Agent_Permissions::configured());
-                self::assertSame(array_values(array_filter($expected, static fn(string $name): bool => str_starts_with($name, 'oyiso/'))), Oyiso_Agent_Permissions::granted());
-                self::assertSame($expected, Oyiso_Agent_Config::options()['agent_write_tools']);
-                self::assertArrayNotHasKey('agent_allow_product_trash', Oyiso_Agent_Config::options());
-                self::assertSame(in_array('oyiso/apply-product-trash', $expected, true), in_array('oyiso/prepare-product-trash', Oyiso_Agent_Abilities::allowed(), true));
-            }
-            self::assertSame([], Oyiso_Agent_Permissions::granted());
-        } finally { $_POST = $previousPost; }
+        $cases = [
+            [['agent_write_tools' => ['oyiso/apply-product-update', 'oyiso/apply-product-trash', 'woodmart/create-layout', 'oyiso/apply-product-trash', '*', 'unknown/write', ['nested'], 'oyiso/get-product']], ['oyiso/apply-product-update', 'oyiso/apply-product-trash', 'woodmart/create-layout']],
+            [['agent_write_tools' => ['']], []],
+            [['agent_write_tools' => ['oyiso/revert-product-update']], ['oyiso/revert-product-update']],
+            [['agent_write_tools' => [], 'agent_mcp_namespaces' => ['']], []],
+            [['agent_write_tools' => 'all', 'agent_allow_product_trash' => '1'], []],
+        ];
+        foreach ($cases as [$fields, $expected]) {
+            $result = Oyiso_Admin_Settings::save('save', 'ai-agent/agent-tools', $fields + ['agent_enabled' => '1', 'agent_plugin_tools_version' => '2', 'agent_mcp_namespaces' => ['oyiso-woocommerce']]);
+            self::assertSame([], $result['errors']);
+            self::assertSame($expected, Oyiso_Agent_Permissions::configured());
+            self::assertSame(array_values(array_filter($expected, static fn(string $name): bool => str_starts_with($name, 'oyiso/'))), Oyiso_Agent_Permissions::granted());
+            self::assertSame($expected, Oyiso_Agent_Config::options()['agent_write_tools']);
+            self::assertArrayNotHasKey('agent_allow_product_trash', Oyiso_Agent_Config::options());
+            self::assertSame(in_array('oyiso/apply-product-trash', $expected, true), in_array('oyiso/prepare-product-trash', Oyiso_Agent_Abilities::allowed(), true));
+        }
+        self::assertSame([], Oyiso_Agent_Permissions::granted());
     }
 
     private function mockHttp(Closure $callback): void

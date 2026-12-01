@@ -50,8 +50,8 @@ if (!function_exists('oyiso_summarize_tg_test_results')) {
 /**
  * Telegram Bot通知设置
  */
-if (class_exists('CSF')) {
-CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+Oyiso_Admin_Settings::register([
     'parent'   => 'notifications',
     'id'       => 'telegram-bot',
     'title'    => 'Telegram Bot',
@@ -232,21 +232,6 @@ jQuery(function ($) {
     var savedToken = $token.val() || '';
     var savedChatIds = $chatIds.val() || '';
 
-    function getAjaxAction(settings) {
-        var data = settings && settings.data ? settings.data : '';
-
-        if (data && typeof data === 'object') {
-            return data.action || '';
-        }
-
-        if (typeof data !== 'string') {
-            return '';
-        }
-
-        var match = data.match(/(?:^|&)action=([^&]*)/);
-        return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : '';
-    }
-
     function renderTestResults(data) {
         var status = data && data.status ? data.status : 'failed';
         var colors = {
@@ -285,19 +270,7 @@ jQuery(function ($) {
         $list.appendTo($status);
     }
 
-    $(document).on('ajaxSuccess.oyisoTgTest', function (event, xhr, settings, response) {
-        if (getAjaxAction(settings) !== 'csf_oyiso_ajax_save') {
-            return;
-        }
-
-        var payload = response && typeof response === 'object'
-            ? response
-            : (xhr && xhr.responseJSON ? xhr.responseJSON : null);
-
-        if (!payload || payload.success !== true) {
-            return;
-        }
-
+    document.addEventListener('oyiso-settings-saved', function () {
         savedToken = $token.val() || '';
         savedChatIds = $chatIds.val() || '';
 

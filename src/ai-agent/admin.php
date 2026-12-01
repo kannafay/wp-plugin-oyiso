@@ -241,7 +241,7 @@ final class Oyiso_Agent_Admin
     public static function frontendAssets(): void
     {
         if (is_admin() || !self::available()) return;
-        require_once dirname(__DIR__) . '/admin/config-collapse.php';
+        require_once dirname(__DIR__) . '/admin/admin-theme.php';
         oyiso_enqueue_admin_theme_assets();
         wp_enqueue_style('dashicons');
         self::assets('');

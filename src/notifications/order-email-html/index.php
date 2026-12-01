@@ -48,8 +48,8 @@ if (!function_exists('oyiso_render_order_email_history_field')) {
     }
 }
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent'   => 'notifications',
         'id'       => 'order-email-html',
         'title'    => 'WC订单截图转发',

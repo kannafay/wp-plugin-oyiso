@@ -33,8 +33,6 @@
     const panelHistory = $('#oyiso-agent-panel-history');
     const historyDismiss = $('[data-agent-history-dismiss]');
     const settingsToggle = $('[data-agent-settings-toggle]');
-    const launcherPreference = document.querySelector('[data-agent-launcher-preference]');
-    const launcherSwitcher = launcherPreference?.closest('.csf--switcher');
     const productDialog = document.querySelector('[data-agent-product-dialog]');
     let productConfirmation;
     const refillDialog = document.querySelector('[data-agent-refill-dialog]');
@@ -234,14 +232,9 @@
     }
 
     function syncLauncherToggles() {
-        shell.update({ showLauncher: config.showLauncher, enabled: config.enabled });
-        if (launcherSwitcher) {
-            launcherPreference.value = config.showLauncher ? '1' : '0';
-            launcherSwitcher.classList.toggle('csf--active', config.showLauncher);
-            launcherSwitcher.setAttribute('aria-checked', String(config.showLauncher));
-            launcherSwitcher.setAttribute('aria-disabled', String(!config.enabled));
-            launcherSwitcher.tabIndex = config.enabled ? 0 : -1;
-        }
+        const detail = { showLauncher: config.showLauncher, enabled: config.enabled };
+        shell.update(detail);
+        document.dispatchEvent(new CustomEvent('oyiso-launcher-preference', { detail }));
     }
 
     function setLauncherVisible(visible, persist = true) {
@@ -1155,15 +1148,13 @@
         if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (link.target && link.target !== '_self')) return;
         const target = new URL(link.href);
         const current = new URL(window.location.href);
-        const settings = document.querySelector('.csf-options[data-unique="oyiso"]');
-        const tab = settings?.querySelector(`.csf-nav a[data-tab-id="${link.dataset.agentTab}"]`);
         const samePage = target.origin === current.origin && target.pathname === current.pathname && target.searchParams.get('page') === current.searchParams.get('page');
         setPanel(false, false, false);
-        if (!samePage || !tab) return;
+        if (!samePage) return;
+        const handled = !document.dispatchEvent(new CustomEvent('oyiso-settings-navigate', { detail: link.dataset.agentTab, cancelable: true }));
+        if (!handled) return;
         event.preventDefault();
-        // Use Oyiso's menu handler: changing only the hash leaves the previous section visible.
-        tab.click();
-        tab.focus({ preventScroll: true });
+        window.requestAnimationFrame(() => document.querySelector('.oyiso-settings-nav [aria-current="page"]')?.focus({ preventScroll: true }));
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
     toolbarTrigger?.setAttribute('aria-controls', panel.id);
@@ -1175,25 +1166,9 @@
         if (panelOpen) $('[data-agent-close]').focus({ preventScroll: true });
         else setPanel(true);
     });
-    if (launcherSwitcher) {
-        launcherSwitcher.setAttribute('role', 'switch');
-        launcherSwitcher.setAttribute('aria-label', '显示悬浮球');
-        const note = launcherSwitcher.nextElementSibling;
-        if (note?.classList.contains('csf--label')) {
-            note.id = 'oyiso-agent-launcher-preference-note';
-            launcherSwitcher.setAttribute('aria-describedby', note.id);
-        }
-        window.jQuery(launcherPreference).on('change.oyisoAgent', event => {
-            event.stopPropagation();
-            if (config.enabled) setLauncherVisible(launcherPreference.value === '1');
-            else syncLauncherToggles();
-        });
-        launcherSwitcher.addEventListener('keydown', event => {
-            if (!config.enabled || (event.key !== ' ' && event.key !== 'Enter')) return;
-            event.preventDefault();
-            launcherSwitcher.click();
-        });
-    }
+    document.addEventListener('oyiso-launcher-preference-change', event => {
+        if (config.enabled && typeof event.detail === 'boolean') setLauncherVisible(event.detail);
+    });
     syncLauncherToggles();
     window.addEventListener('storage', event => {
         if (event.storageArea === localStorage && (event.key === storageKey + ':launcher' || event.key === null)) {
@@ -1352,38 +1327,33 @@
         else if (!Object.keys(config.models || {}).length) showNotice('暂无可用模型，请先在「模型配置」中保存提供商密钥并添加模型。');
         else showNotice('');
     }
-    if (window.jQuery) {
-        window.jQuery(document).on('ajaxSuccess.oyisoAgent', (event, xhr, settings) => {
-            const action = typeof settings.data === 'string' ? new URLSearchParams(settings.data).get('action') : settings.data?.action;
-            if (action !== 'csf_oyiso_ajax_save') return;
-            if (xhr.responseJSON?.success === false) return;
-            const errors = xhr.responseJSON?.data?.errors || {};
-            api('status').then(state => {
-                config.enabled = state.enabled;
-                config.supported = state.supported;
-                syncLauncherToggles();
-                if (toolbarItem) toolbarItem.hidden = !config.enabled;
-                config.writeTools = Array.isArray(state.writeTools) ? state.writeTools : [];
-                if (!mayWrite('oyiso/apply-product-trash') && productConfirmation) closeProductConfirmation();
-                if (run) renderChanges(run.changes);
-                if (state.models) populateModels(state.models);
-                if (!config.enabled) setPanel(false, false, false);
-                for (const [name, configured] of Object.entries(state.secrets || {})) {
-                    if (errors[`agent_${name}`]) continue;
-                    const input = document.querySelector(`input[name="oyiso[agent_${name}]"]`);
-                    const clear = document.querySelector(`input[type="checkbox"][name="oyiso[agent_${name}_clear]"]`);
-                    if (input) { input.value = ''; input.placeholder = configured ? '已配置，留空保持' : '尚未配置'; }
-                    if (clear) clear.checked = false;
-                }
-                for (const [preset, connection] of connectionStates) {
-                    connection.revision++;
-                    if (!Object.keys(errors).some(name => name.startsWith(`agent_${preset}_`))) connection.saved = connectionSnapshot(preset);
-                    document.querySelector(`[data-agent-connection-notice="${preset}"]`).textContent = '';
-                }
-                controls(); initialNotice();
-            }).catch(error => showNotice(error.message, true));
-        });
-    }
+    document.addEventListener('oyiso-settings-saved', event => {
+        const errors = event.detail?.errors || {};
+        api('status').then(state => {
+            config.enabled = state.enabled;
+            config.supported = state.supported;
+            syncLauncherToggles();
+            if (toolbarItem) toolbarItem.hidden = !config.enabled;
+            config.writeTools = Array.isArray(state.writeTools) ? state.writeTools : [];
+            if (!mayWrite('oyiso/apply-product-trash') && productConfirmation) closeProductConfirmation();
+            if (run) renderChanges(run.changes);
+            if (state.models) populateModels(state.models);
+            if (!config.enabled) setPanel(false, false, false);
+            for (const [name, configured] of Object.entries(state.secrets || {})) {
+                if (errors[`agent_${name}`]) continue;
+                const input = document.querySelector(`input[name="oyiso[agent_${name}]"]`);
+                const clear = document.querySelector(`input[type="checkbox"][name="oyiso[agent_${name}_clear]"]`);
+                if (input) { input.value = ''; input.placeholder = configured ? '已配置，留空保持' : '尚未配置'; }
+                if (clear) clear.checked = false;
+            }
+            for (const [preset, connection] of connectionStates) {
+                connection.revision++;
+                if (!Object.keys(errors).some(name => name.startsWith(`agent_${preset}_`))) connection.saved = connectionSnapshot(preset);
+                document.querySelector(`[data-agent-connection-notice="${preset}"]`).textContent = '';
+            }
+            controls(); initialNotice();
+        }).catch(error => showNotice(error.message, true));
+    });
     let preferredModel;
     try { preferredModel = localStorage.getItem(storageKey + ':model'); } catch { /* Storage is optional. */ }
     messageView.set([], 'empty');

@@ -58,7 +58,7 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
         }
 
         /**
-         * @param array<array-key, mixed>|string|null $value CSF group field value.
+         * @param array<array-key, mixed>|string|null $value settings group field value.
          * @return list<array{method: string, enabled: bool, mode: 'hide'|'disabled', message: string}>
          */
         public static function sanitizeRules(array|string|null $value): array

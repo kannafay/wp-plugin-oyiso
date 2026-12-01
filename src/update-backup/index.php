@@ -2,8 +2,8 @@
 
 defined('ABSPATH') || exit;
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'id'       => 'oyiso-update-backup',
         'title'    => '备份与更新',
         'icon'     => 'fas fa-hdd',

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
+require_once __DIR__ . '/settings-lock.php';
+
 final class Oyiso_Settings_REST
 {
     private const OPTION = 'oyiso';
@@ -120,23 +122,7 @@ final class Oyiso_Settings_REST
 
     private static function save(array $patch): WP_REST_Response|WP_Error
     {
-        global $wpdb;
-
-        // Parallel PATCH requests must merge against the latest option value.
-        $lock = 'oyiso_settings_' . md5(DB_NAME . '/' . $wpdb->options);
-        $acquired = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 1)', $lock));
-        if ((string) $acquired === '0') {
-            return new WP_Error('oyiso_settings_busy', '设置正在保存，请重试。', ['status' => 409]);
-        }
-        if ((string) $acquired !== '1') {
-            return self::saveError();
-        }
-
-        try {
-            return self::savePatch($patch);
-        } finally {
-            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
-        }
+        return oyiso_with_settings_lock(static fn(): WP_REST_Response|WP_Error => self::savePatch($patch));
     }
 
     private static function savePatch(array $patch): WP_REST_Response|WP_Error
@@ -150,11 +136,6 @@ final class Oyiso_Settings_REST
         }
         $stored = maybe_unserialize($raw);
         $stored = is_array($stored) ? $stored : [];
-
-        // Core may have cached the option during bootstrap, before this request got the lock.
-        wp_cache_delete(self::OPTION, 'options');
-        wp_cache_delete('alloptions', 'options');
-        wp_cache_delete('notoptions', 'options');
 
         $next = array_replace_recursive($stored, $patch);
         if ($next === $stored) {

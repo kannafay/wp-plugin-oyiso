@@ -130,7 +130,7 @@ final class Oyiso_Agent_Config
         return is_string($plain) ? $plain : '';
     }
 
-    /** Keep credentials out of the CSF option, HTML and settings exports.
+    /** Keep credentials out of the plugin option, HTML and settings exports.
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */

@@ -2,8 +2,8 @@
 
 defined('ABSPATH') || exit;
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'id'       => 'plugin-extensions',
         'title'    => '插件扩展',
         'icon'     => 'fas fa-puzzle-piece',

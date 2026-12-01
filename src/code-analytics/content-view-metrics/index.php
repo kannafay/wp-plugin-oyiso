@@ -5,8 +5,8 @@ defined('ABSPATH') || exit;
 /**
  * 内容浏览量统计
  */
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent'   => 'code-analytics',
         'id'       => 'content-view-metrics',
         'title'    => '内容浏览量',

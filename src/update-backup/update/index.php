@@ -75,7 +75,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
 
             wp_register_script('oyiso-plugin-update', '', ['jquery'], null, true);
             wp_enqueue_script('oyiso-plugin-update');
-            wp_enqueue_style('oyiso-plugin-update-panel', plugins_url('assets/update-panel.css', __FILE__), ['csf', 'oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/update-panel.css'));
+            wp_enqueue_style('oyiso-plugin-update-panel', plugins_url('assets/update-panel.css', __FILE__), ['oyiso-settings', 'oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/update-panel.css'));
             wp_enqueue_script('oyiso-plugin-update-panel', plugins_url('assets/update-panel.js', __FILE__), ['jquery', 'oyiso-plugin-update'], (string) filemtime(__DIR__ . '/assets/update-panel.js'), true);
             wp_localize_script('oyiso-plugin-update', 'oyisoPluginUpdate', [
                 'ajaxUrl' => admin_url('admin-ajax.php'),
@@ -89,8 +89,8 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 ],
             ]);
 
-            wp_add_inline_style('csf', <<<'CSS'
-.csf-header-left h1 {
+            wp_add_inline_style('oyiso-settings', <<<'CSS'
+.oyiso-settings-title {
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -156,7 +156,7 @@ jQuery(function ($) {
     }
 
     function syncHeaderBadge(payload) {
-        var $title = $('.csf-header-left h1').first();
+        var $title = $('.oyiso-settings-title').first();
         var $adminBarLink = $('#wp-admin-bar-oyiso > a').first();
         var adminBarDot = '<span class="oyiso-admin-bar-update-dot"></span>';
 
@@ -692,8 +692,8 @@ JS);
     }
 }
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent'   => 'oyiso-update-backup',
         'id'       => 'oyiso-update',
         'tab_id'   => 'oyiso-update',

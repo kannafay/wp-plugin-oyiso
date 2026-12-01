@@ -326,9 +326,9 @@ final class MCPTest extends TestCase
         $result = $this->call($run, 'woodmart/list-theme-settings', '{"search":"primary","per_page":1}');
         self::assertIsArray($result);
         self::assertNotEmpty($result['output']);
-        $section = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $item): bool => ($item['id'] ?? '') === 'agent-tools'))[0];
+        $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-tools'];
         $field = array_values(array_filter($section['fields'], static fn(array $item): bool => ($item['id'] ?? '') === 'agent_mcp_namespaces'))[0];
-        ob_start(); CSF::field($field, ['woodmart'], 'oyiso'); $html = ob_get_clean();
+        ob_start(); (new Oyiso_Admin_Settings_Fields())->renderList([$field], ['agent_mcp_namespaces' => ['woodmart']], 'oyiso'); $html = ob_get_clean();
         $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
         self::assertSame(1, (new DOMXPath($dom))->query('//input[@data-agent-plugin-member][@value="woodmart"][not(@disabled)]')->length);
         self::assertStringContainsString('woodmart/update-theme-setting', $html);
@@ -470,38 +470,28 @@ final class MCPTest extends TestCase
 
     public function testPluginTableSelectionsRoundTripThroughNativeSettingsAndCanDisableAllPlugins(): void
     {
-        $sections = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['parent'] ?? '') === 'ai-agent'));
-        $toolSection = array_values(array_filter($sections, static fn(array $section): bool => $section['id'] === 'agent-tools'))[0];
-        $form = (new ReflectionClass(CSF_Options::class))->newInstanceWithoutConstructor();
-        $form->unique = 'oyiso'; $form->pre_fields = array_merge(...array_column($sections, 'fields'));
-        $previousPost = $_POST;
-        try {
-            foreach ([['fixture-mcp'], [], ['woodmart'], ['oyiso-woocommerce', 'woocommerce']] as $namespaces) {
-                update_option('oyiso', ['agent_enabled' => true, 'agent_plugin_tools_version' => '2', 'agent_mcp_namespaces' => $namespaces, 'agent_write_tools' => ['oyiso/apply-product-update', 'fixture-mcp/write']], false);
-                $form->options = Oyiso_Agent_Config::options();
-                ob_start();
-                foreach ($toolSection['fields'] as $field) CSF::field($field, $form->options[$field['id'] ?? ''] ?? '', 'oyiso');
-                $html = ob_get_clean();
-                $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
-                $xpath = new DOMXPath($dom);
-                $fields = ['agent_enabled' => '1', 'agent_plugin_tools_version' => '2'];
-                foreach (['agent_mcp_namespaces', 'agent_write_tools'] as $field) {
-                    $fields[$field] = [];
-                    foreach ($xpath->query('//input[@name="oyiso[' . $field . '][]"][not(@disabled)][@type="hidden" or @checked]') as $input) $fields[$field][] = $input->getAttribute('value');
-                }
-                $payload = ['csf_options_nonceoyiso' => wp_create_nonce('csf_options_nonce'), 'oyiso' => $fields];
-                $_POST = ['data' => wp_slash(wp_json_encode($payload))];
-                self::assertTrue($form->set_options(true));
-                self::assertSame([], $form->errors);
-                self::assertEqualsCanonicalizing($namespaces, Oyiso_Agent_Config::options()['agent_mcp_namespaces']);
-                self::assertEqualsCanonicalizing(['oyiso/apply-product-update', 'fixture-mcp/write'], Oyiso_Agent_Permissions::configured());
-                self::assertSame(in_array('oyiso-woocommerce', $namespaces, true), in_array('oyiso/get-product', Oyiso_Agent_Abilities::allowed(), true));
-                self::assertSame(in_array('fixture-mcp', $namespaces, true), isset(Oyiso_Agent_MCP::selected()['fixture-mcp/read']));
-                self::assertSame(in_array('fixture-mcp', $namespaces, true), in_array('fixture-mcp/write', Oyiso_Agent_Permissions::granted(true), true));
+        $toolSection = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-tools'];
+        foreach ([['fixture-mcp'], [], ['woodmart'], ['oyiso-woocommerce', 'woocommerce']] as $namespaces) {
+            update_option('oyiso', ['agent_enabled' => true, 'agent_plugin_tools_version' => '2', 'agent_mcp_namespaces' => $namespaces, 'agent_write_tools' => ['oyiso/apply-product-update', 'fixture-mcp/write']], false);
+            ob_start();
+            (new Oyiso_Admin_Settings_Fields())->renderList($toolSection['fields'], Oyiso_Agent_Config::options(), 'oyiso');
+            $html = ob_get_clean();
+            $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($dom);
+            $fields = ['agent_enabled' => '1', 'agent_plugin_tools_version' => '2'];
+            foreach (['agent_mcp_namespaces', 'agent_write_tools'] as $field) {
+                $fields[$field] = [];
+                foreach ($xpath->query('//input[@name="oyiso[' . $field . '][]"][not(@disabled)][@type="hidden" or @checked]') as $input) $fields[$field][] = $input->getAttribute('value');
             }
-            self::assertSame(['fixture-mcp'], Oyiso_Agent_MCP::sanitizeNamespaces(['', 'fixture-mcp', 'fixture-mcp', 'unknown', ['fixture-mcp']]));
-            self::assertSame([], Oyiso_Agent_MCP::sanitizeNamespaces('fixture-mcp'));
-        } finally { $_POST = $previousPost; }
+            self::assertSame([], Oyiso_Admin_Settings::save('save', 'ai-agent/agent-tools', $fields)['errors']);
+            self::assertEqualsCanonicalizing($namespaces, Oyiso_Agent_Config::options()['agent_mcp_namespaces']);
+            self::assertEqualsCanonicalizing(['oyiso/apply-product-update', 'fixture-mcp/write'], Oyiso_Agent_Permissions::configured());
+            self::assertSame(in_array('oyiso-woocommerce', $namespaces, true), in_array('oyiso/get-product', Oyiso_Agent_Abilities::allowed(), true));
+            self::assertSame(in_array('fixture-mcp', $namespaces, true), isset(Oyiso_Agent_MCP::selected()['fixture-mcp/read']));
+            self::assertSame(in_array('fixture-mcp', $namespaces, true), in_array('fixture-mcp/write', Oyiso_Agent_Permissions::granted(true), true));
+        }
+        self::assertSame(['fixture-mcp'], Oyiso_Agent_MCP::sanitizeNamespaces(['', 'fixture-mcp', 'fixture-mcp', 'unknown', ['fixture-mcp']]));
+        self::assertSame([], Oyiso_Agent_MCP::sanitizeNamespaces('fixture-mcp'));
     }
 
     public function testPluginPermissionAssetsWorkBeforeTheAgentIsEnabled(): void

@@ -167,8 +167,8 @@ add_action('admin_enqueue_scripts', [Oyiso_Plugin_Backup::class, 'assets']);
 add_action('admin_post_oyiso_plugin_backup_export', [Oyiso_Plugin_Backup::class, 'export']);
 add_action('wp_ajax_oyiso_plugin_backup_import', [Oyiso_Plugin_Backup::class, 'import']);
 
-if (class_exists('CSF')) {
-    CSF::createSection('oyiso', [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent' => 'oyiso-update-backup',
         'id' => 'oyiso-backup',
         'tab_id' => 'oyiso-backup',

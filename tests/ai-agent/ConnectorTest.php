@@ -113,9 +113,9 @@ final class ConnectorTest extends TestCase
         self::assertSame('fixture-gemini-key', Oyiso_Agent_Config::secret('gemini_key'));
         self::assertTrue(Oyiso_Agent_Config::secretStatus()['agnes_key']);
         self::assertFalse(Oyiso_Agent_Config::secretStatus()['deepseek_key']);
-        $modelSection = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $s): bool => ($s['id'] ?? '') === 'agent-model'))[0];
+        $modelSection = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model'];
         ob_start();
-        foreach ($modelSection['fields'] as $field) CSF::field($field, $saved[$field['id'] ?? ''] ?? '', 'oyiso');
+        (new Oyiso_Admin_Settings_Fields())->renderList($modelSection['fields'], $saved, 'oyiso');
         $html = ob_get_clean();
         self::assertStringContainsString('data-agent-settings', $html);
         self::assertStringContainsString('data-provider-field="key"', $html);

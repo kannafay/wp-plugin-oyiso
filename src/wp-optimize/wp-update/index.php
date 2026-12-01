@@ -5,8 +5,8 @@ defined('ABSPATH') || exit;
 /**
  * WordPress设置
  */
-if (class_exists('CSF')) {
-CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+Oyiso_Admin_Settings::register([
     'parent'   => 'wp-optimize',
     'id'       => 'wp-update',
     'title'    => '后台自动更新屏蔽',

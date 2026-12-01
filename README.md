@@ -17,7 +17,7 @@
 *   **通知与备份**：集成网站消息通知（如 Telegram 提醒）与更新备份功能。
 
 ## 后台框架
-*   本插件后台设置面板基于强大的 [Codestar Framework](https://github.com/Codestar/codestar-framework) 构建，提供现代化且直观的交互体验。
+- 插件设置与 AI 助手采用 React 和 Base UI。升级后直接读取原有设置，备份文件可继续导入。
 
 ## 设置 REST API
 
