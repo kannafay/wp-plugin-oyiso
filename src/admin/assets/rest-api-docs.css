@@ -4,7 +4,6 @@
     --rest-api-border: #dce3ef;
     --rest-api-surface: #f4f6fb;
     --rest-api-code: #172338;
-    max-inline-size: 1056px;
     container-type: inline-size;
     color: var(--rest-api-ink);
     overflow-wrap: anywhere;
@@ -227,6 +226,7 @@
 
 .oyiso-rest-api-examples {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 22px;
     min-inline-size: 0;
