@@ -13,6 +13,37 @@ final class Oyiso_Admin_Settings
     public const SAVE_ACTION = 'oyiso_save_settings';
     private static array $sections = [];
     private const FALLBACK_PRIORITY = 100;
+    private const MENU = [
+        'shop' => ['店铺管理', [
+            'plugin-extensions/woocommerce-product-table' => '商品工具',
+            'shop/checkout-shipping' => '结账与配送',
+            'notifications/telegram-bot' => 'Telegram 通知',
+            'notifications/order-email-html' => '订单截图与归档',
+        ]],
+        'content' => ['内容运营', [
+            'wp-optimize/gutenberg-editor' => '编辑器与评论',
+            'plugin-extensions/elementor-widgets' => 'Elementor 小部件',
+            'plugin-extensions/seopress' => 'SEOPress',
+            'code-analytics/content-view-metrics' => '浏览量统计',
+        ]],
+        'ai-agent' => ['AI 助手', [
+            'ai-agent/agent-model' => '模型配置',
+            'ai-agent/agent-personalization' => '个性化',
+            'ai-agent/agent-tools' => '工具权限',
+            'ai-agent/agent-records' => '对话记录',
+            'ai-agent/agent-files' => '附件管理',
+        ]],
+        'site' => ['站点维护', [
+            'wp-optimize/wp-update' => '自动更新控制',
+            'wp-optimize/security' => '安全防护',
+            'code-analytics/custom-code' => '自定义代码',
+        ]],
+        'plugin' => ['插件管理', [
+            'oyiso-backup' => '备份与恢复',
+            'oyiso-update' => '检查更新',
+            'rest-api' => 'REST API 文档',
+        ]],
+    ];
 
     public static function register(array $section): void
     {
@@ -40,7 +71,69 @@ final class Oyiso_Admin_Settings
             }
             if (isset($section['fields'])) $pages[$slug] = $section;
         }
-        return [array_values($menu), $pages];
+        $groups = [];
+        $assigned = [];
+        foreach (self::MENU as $id => [$title, $items]) {
+            $links = [];
+            foreach ($items as $slug => $label) {
+                if (!isset($pages[$slug])) continue;
+                $links[] = ['id' => $slug, 'title' => $label, 'editable' => (bool) array_column($pages[$slug]['fields'], 'id')];
+                $assigned[$slug] = true;
+            }
+            if ($links) $groups[$id] = ['id' => $id, 'title' => $title, 'pages' => $links];
+        }
+        foreach ($menu as $group) {
+            $id = $group['id'];
+            $links = array_values(array_filter($group['pages'], static fn(array $page): bool =>
+                isset($pages[$page['id']]) && !isset($assigned[$page['id']])
+            ));
+            if (!$links && isset($pages[$id]) && !isset($assigned[$id])) {
+                $links[] = ['id' => $id, 'title' => $group['title']];
+            }
+            if (!$links) continue;
+            $groups[$id] ??= ['id' => $id, 'title' => $group['title'], 'pages' => []];
+            $groups[$id]['pages'] = array_merge($groups[$id]['pages'], $links);
+        }
+        return [array_values($groups), $pages];
+    }
+
+    /** Saved settings summarized for the overview. */
+    private static function overview(array $values): array
+    {
+        $on = static fn(string $id): bool => !empty($values[$id]);
+        $labels = [];
+        $alerts = [];
+        foreach ([
+            'notifications/telegram-bot' => 'woo_notify',
+            'notifications/order-email-html' => 'woo_new_order_email_html_archive',
+            'plugin-extensions/elementor-widgets' => 'opt-elementor-widgets',
+            'plugin-extensions/seopress' => 'oyiso_seopress_remove_archive_links',
+            'ai-agent/agent-model' => 'agent_enabled',
+        ] as $page => $field) {
+            $labels[$page] = $on($field) ? '已启用' : '未启用';
+        }
+        $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
+            'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
+            'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination',
+        ]));
+        $product_count = count(array_filter($variant_options)) + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
+        $labels['plugin-extensions/woocommerce-product-table'] = $product_count . '/7 项启用';
+        $labels['wp-optimize/gutenberg-editor'] = $on('opt-gutenberg-post') || $on('opt-gutenberg-page') ? '经典编辑器' : '区块编辑器';
+        $labels['code-analytics/custom-code'] = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer') ? '已配置' : '未配置';
+        foreach ([
+            '下单维护已开启' => 'oyiso_wc_checkout_maintenance_enabled',
+            '运输方式维护已开启' => 'oyiso_wc_shipping_maintenance_enabled',
+        ] as $message => $field) {
+            if ($on($field)) $alerts[] = ['page' => 'shop/checkout-shipping', 'message' => $message];
+        }
+        $labels['shop/checkout-shipping'] = $alerts ? '维护已启用' : '维护未启用';
+        $write = $on('agent_enabled') && $on('agent_write_tools');
+        $labels['ai-agent/agent-tools'] = $write ? '已配置写入授权' : '默认只读';
+        if ($write) $alerts[] = ['page' => 'ai-agent/agent-tools', 'message' => 'AI 助手已配置写入授权'];
+
+        $product_url = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class)
+            ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
+        return ['labels' => $labels, 'alerts' => $alerts, 'productUrl' => $product_url];
     }
 
     private static function fields(): array
@@ -145,7 +238,7 @@ final class Oyiso_Admin_Settings
         if (is_wp_error($result)) {
             wp_send_json_error(['error' => $result->get_error_message()], (int) $result->get_error_data()['status']);
         }
-        wp_send_json_success($result);
+        wp_send_json_success($result + ['overview' => self::overview(self::options())]);
     }
 
     public static function menu(): void
@@ -178,25 +271,32 @@ final class Oyiso_Admin_Settings
         $values = self::options();
         $fields = new Oyiso_Admin_Settings_Fields();
         $version = get_file_data(dirname(__DIR__, 2) . '/oyiso.php', ['version' => 'Version'])['version'];
-        $first = true;
         ?>
         <div class="wrap oyiso-settings" data-unique="oyiso">
             <form id="oyiso-settings-form" autocomplete="off" novalidate>
-                <div id="oyiso-settings-app"></div>
                 <div class="oyiso-settings-layout">
                     <nav id="oyiso-settings-nav" class="oyiso-settings-nav" aria-label="插件设置"></nav>
-                    <main class="oyiso-settings-content">
-                        <?php foreach ($pages as $slug => $page): ?>
-                            <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" <?php echo $first ? '' : 'hidden'; ?>>
-                                <?php $fields->renderPage($page['fields'], $values, self::OPTION); ?>
-                            </section>
-                            <?php $first = false; ?>
-                        <?php endforeach; ?>
-                    </main>
+                    <div class="oyiso-settings-workspace">
+                        <div id="oyiso-settings-app"></div>
+                        <main class="oyiso-settings-content">
+                            <section id="oyiso-settings-overview" class="oyiso-settings-section" data-section-id="overview"></section>
+                            <?php foreach ($pages as $slug => $page): ?>
+                                <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" hidden>
+                                    <?php
+                                    $controls = $page['fields'];
+                                    if (($controls[0]['type'] ?? '') === 'heading') array_shift($controls);
+                                    $fields->renderPage($controls, $values, self::OPTION);
+                                    ?>
+                                </section>
+                            <?php endforeach; ?>
+                        </main>
+                    </div>
                 </div>
-                <footer class="oyiso-settings-footer"><?php echo esc_html('v' . $version); ?></footer>
             </form>
-            <script type="application/json" id="oyiso-settings-schema"><?php echo wp_json_encode(['menu' => $menu, 'fields' => $fields->controls(), 'tabs' => $fields->tabs()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+            <script type="application/json" id="oyiso-settings-schema"><?php echo wp_json_encode([
+                'menu' => $menu, 'fields' => $fields->controls(), 'tabs' => $fields->tabs(),
+                'version' => $version, 'overview' => self::overview($values),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
         </div>
         <?php
     }

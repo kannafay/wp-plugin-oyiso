@@ -9,7 +9,7 @@ if (!class_exists(Oyiso_Admin_Settings::class)) {
 $wc_section_fields = [
     [
         'type' => 'heading',
-        'content' => 'WooCommerce',
+        'content' => '商品工具',
     ],
     [
         'id' => 'oyiso_wc_product_table_enabled',
@@ -83,23 +83,42 @@ if (function_exists('oyiso_wc_variation_inline_get_fields')) {
     $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_inline_get_fields());
 }
 
+Oyiso_Admin_Settings::register([
+    'parent' => 'plugin-extensions',
+    'id' => 'woocommerce-product-table',
+    'title' => '商品工具',
+    'icon' => 'fas fa-table',
+    'priority' => 10,
+    'fields' => $wc_section_fields,
+]);
+
+$checkout_fields = [];
 if (function_exists('oyiso_wc_checkout_form_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_checkout_form_get_fields());
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_form_get_fields());
 }
 
+$checkout_fields[] = [
+    'id' => 'opt-checkout-input-protection',
+    'type' => 'switcher',
+    'title' => '结账恶意输入拦截',
+    'label' => '拦截结账字段中的目录穿越、HTML 与脚本注入、空字符和异常超长输入',
+    'desc' => '适用于 WooCommerce 传统结账及区块结账；姓名、地址和备注仅接受纯文本，不允许 HTML 标签、事件属性或脚本链接。',
+    'default' => false,
+];
+
 if (function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_shipping_maintenance_get_fields());
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_shipping_maintenance_get_fields());
 }
 
 if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_checkout_maintenance_get_fields());
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_maintenance_get_fields());
 }
 
 Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
-    'id' => 'woocommerce-product-table',
-    'title' => 'WooCommerce',
-    'icon' => 'fas fa-table',
-    'priority' => 10,
-    'fields' => $wc_section_fields,
+    'id' => 'wc-checkout-shipping',
+    'tab_id' => 'shop/checkout-shipping',
+    'title' => '结账与配送',
+    'priority' => 11,
+    'fields' => $checkout_fields,
 ]);

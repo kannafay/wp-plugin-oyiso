@@ -107,8 +107,12 @@
     ].join('\n');
     let resetLabel;
 
-    button.addEventListener('click', async () => {
+    async function copyPrompt(fromOverview = false) {
         const copied = await copyText(prompt);
+        if (fromOverview) {
+            if (copied) document.dispatchEvent(new CustomEvent('oyiso-settings-notice', { detail: '已复制接口文档，可以粘贴给 AI。' }));
+            else document.dispatchEvent(new CustomEvent('oyiso-settings-navigate', { detail: 'rest-api', cancelable: true }));
+        }
         window.clearTimeout(resetLabel);
         manualCopy.hidden = copied;
         label.textContent = copied ? '已复制' : originalLabel;
@@ -118,9 +122,13 @@
         } else {
             const field = manualCopy.querySelector('textarea');
             field.value = prompt;
-            field.focus();
-            field.select();
+            requestAnimationFrame(() => {
+                field.focus();
+                field.select();
+            });
         }
-    });
+    }
+    button.addEventListener('click', () => copyPrompt());
+    document.addEventListener('oyiso-rest-api-copy', () => copyPrompt(true));
     button.hidden = false;
 })();
