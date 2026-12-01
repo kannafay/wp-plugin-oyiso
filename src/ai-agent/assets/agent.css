@@ -90,7 +90,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-icon-button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 32px; min-width: 0; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #646970; text-decoration: none; cursor: pointer; }
 #oyiso-agent-panel .oyiso-agent-icon-button:hover,
 .oyiso-agent-icon-button:hover { background: #f0f0f1; color: #1d2327; }
-.oyiso-agent-icon-button svg, .oyiso-agent-settings-menu svg, .oyiso-agent-new svg, .oyiso-agent-empty-mark svg { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.oyiso-agent-icon-button svg, .oyiso-agent-settings-menu svg, .oyiso-agent-new svg, .oyiso-agent-empty-mark svg { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 #oyiso-agent-panel .oyiso-agent-new { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0 8px; border-color: transparent; background: transparent; color: #50575e; box-shadow: none; }
 #oyiso-agent-panel .oyiso-agent-new:hover:not(:disabled) { background: var(--oyiso-agent-subtle); color: #1d2327; }
 .oyiso-agent-new svg { width: 15px; height: 15px; }
@@ -253,7 +253,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-composer-actions .is-sending svg { display: none; }
 .oyiso-agent-composer-actions .is-sending::after { content: ''; flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: oyiso-agent-refresh .8s linear infinite; }
 #oyiso-agent-panel .oyiso-agent-composer-control svg,
-.oyiso-agent-composer-control svg { display: block; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.oyiso-agent-composer-control svg { display: block; flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 #oyiso-agent-panel[data-agent-window] .oyiso-agent-composer { background: #fff; }
 .oyiso-agent-progress { width: 100%; max-width: 76ch; margin: 0 0 12px; box-sizing: border-box; color: #646970; }
 .oyiso-agent-progress > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 0; box-sizing: border-box; list-style: none; cursor: pointer; font-size: 12px; line-height: 1.5; }
