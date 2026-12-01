@@ -31,6 +31,10 @@
     const contextEndpoint = () => `${fields.url.value.trim().replace(/\/+$/, '')}|${fields.protocol.value}`;
     const validContext = value => Number.isSafeInteger(value) && value >= 1024 && value <= 16777216;
     const make = (tag, text, className = '') => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; element.className = className; return element; };
+    const setSelectValue = (select, value) => {
+        select.value = value;
+        select.dispatchEvent(new Event('oyiso-select-sync'));
+    };
     const notify = (text, error = false) => { const notice = $('[data-provider-notice]'); notice.textContent = text; notice.hidden = !text; notice.classList.toggle('is-error', error); };
     function setKeyVisible(visible = false) {
         fields.key.type = visible ? 'text' : 'password';
@@ -91,6 +95,7 @@
             if (query && !`${id} ${name}`.toLocaleLowerCase().includes(query)) continue;
             const label = make('label', undefined, 'oyiso-agent-model-option'); const checkbox = make('input');
             checkbox.type = 'checkbox'; checkbox.value = id; checkbox.checked = modelSelection.has(id);
+            checkbox.dataset.oyisoCheckbox = '';
             const text = make('span'); text.append(make('span', id, 'oyiso-agent-model-id'));
             if (name && name !== id) text.append(make('small', name));
             checkbox.addEventListener('change', () => {
@@ -179,7 +184,11 @@
             const tr = make('tr'); tr.dataset.providerId = row.id;
             const name = make('td'); name.append(make('span', row.name, 'oyiso-agent-provider-name'));
             const url = make('span', row.url, 'oyiso-agent-provider-url'); url.title = row.url; name.append(url);
-            const models = make('td'); const select = make('select'); select.setAttribute('aria-label', `${row.name} 的测试模型`);
+            const models = make('td');
+            const select = make('select');
+            select.id = `oyiso-provider-test-model-${row.id}`;
+            select.dataset.oyisoSelect = '';
+            select.setAttribute('aria-label', `${row.name} 的测试模型`);
             for (const model of row.models) select.add(new Option(model, model));
             if (row.models.length) models.append(select);
             else models.textContent = '未添加模型，暂不可用';
@@ -196,17 +205,18 @@
         abortModelRequest();
         if (modelDialog.open) modelDialog.close();
         opener = target; editing = row?.id || '';
-        fields.preset.value = row?.preset || 'openai';
+        setSelectValue(fields.preset, row?.preset || 'openai');
         const preset = presets[fields.preset.value];
         fields.name.value = row?.name || preset?.name || '';
         fields.url.value = row?.url || preset?.url || '';
-        fields.protocol.value = row?.protocol || preset?.protocol || 'openai_chat';
+        setSelectValue(fields.protocol, row?.protocol || preset?.protocol || 'openai_chat');
         modelContexts = { ...(row?.context_windows || {}) }; modelContextEndpoint = contextEndpoint();
         fields.url.placeholder = protocols[fields.protocol.value].url;
         setModels(row ? row.models : []);
         fields.key.value = ''; fields.key.disabled = false; fields.key.placeholder = row?.configured ? '已配置，留空保持' : '填写 API Key';
         setKeyVisible();
         fields.clear_key.checked = false; fields.clear_key.disabled = !row?.configured;
+        fields.clear_key.dispatchEvent(new Event('oyiso-checkbox-sync'));
         $('#oyiso-provider-dialog-title').textContent = row ? '编辑提供商' : '添加提供商';
         $('[data-provider-dialog-notice]').textContent = '';
         showDialog(dialog); fields.name.focus();
@@ -264,7 +274,7 @@
     fields.preset.addEventListener('change', () => {
         const preset = presets[fields.preset.value];
         fields.name.value = preset?.name || ''; fields.url.value = preset?.url || ''; setModels([]);
-        fields.protocol.value = preset?.protocol || 'openai_chat';
+        setSelectValue(fields.protocol, preset?.protocol || 'openai_chat');
         fields.url.placeholder = protocols[fields.protocol.value].url;
     });
     fields.protocol.addEventListener('change', () => {

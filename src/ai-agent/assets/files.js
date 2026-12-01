@@ -23,7 +23,11 @@
         all.checked = !!items.length && items.every(item => selected.has(item.id));
         all.indeterminate = !all.checked && selected.size > 0;
         all.disabled = !items.length || loading || deleting;
-        root.querySelectorAll('[data-files-pick]').forEach(input => { input.checked = selected.has(Number(input.dataset.filesPick)); input.disabled = loading || deleting; });
+        all.dispatchEvent(new Event('oyiso-checkbox-sync'));
+        root.querySelectorAll('[data-files-pick]').forEach(input => {
+            input.checked = selected.has(Number(input.dataset.filesPick)); input.disabled = loading || deleting;
+            input.dispatchEvent(new Event('oyiso-checkbox-sync'));
+        });
         $('[data-files-prev]').disabled = page <= 1 || loading || deleting;
         $('[data-files-next]').disabled = page >= pages || loading || deleting;
     }
@@ -80,6 +84,7 @@
         for (const file of items) {
             const row = node('tr'); const cell = node('td'); cell.className = 'check-column';
             const pick = node('input'); pick.type = 'checkbox'; pick.dataset.filesPick = file.id; pick.setAttribute('aria-label', `选择附件：${file.name}`);
+            pick.dataset.oyisoCheckbox = '';
             pick.addEventListener('change', () => { if (pick.checked) selected.add(file.id); else selected.delete(file.id); sync(); }); cell.append(pick); row.append(cell);
             const preview = window.oyisoAgentFilePreview?.can(file);
             const name = node('td'); const label = node('div'); label.className = 'oyiso-agent-files-label';

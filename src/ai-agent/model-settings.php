@@ -71,16 +71,16 @@ final class Oyiso_Agent_Model_Settings
         <div class="oyiso-agent-settings" data-agent-settings data-state="<?php echo esc_attr((string) wp_json_encode($data)); ?>">
             <div class="oyiso-agent-settings-heading"><div><h3>模型提供商</h3><p class="description">每个连接独立保存密钥，同一家提供商可以添加多次。</p></div><button type="button" class="button" data-provider-add>添加提供商</button></div>
             <p data-provider-notice role="status" aria-live="polite" hidden></p>
-            <div class="oyiso-agent-provider-table"><table class="widefat"><thead><tr><th>连接名称</th><th>接口协议</th><th>模型</th><th>密钥</th><th>操作</th></tr></thead><tbody data-provider-rows></tbody></table></div>
+            <div class="oyiso-agent-provider-table"><table class="widefat"><thead><tr><th>连接名称</th><th>接口协议</th><th>模型</th><th>密钥</th><th>操作</th></tr></thead><tbody data-provider-rows data-oyiso-control-list></tbody></table></div>
             <p class="description">提供商在弹窗内单独保存。保存后可在 AI 助手对话框中选择模型。<a href="<?php echo esc_url(admin_url('options-connectors.php')); ?>">管理 WordPress 连接器</a></p>
             <dialog class="oyiso-agent-provider-dialog" aria-labelledby="oyiso-provider-dialog-title" data-provider-dialog>
                 <div class="oyiso-agent-provider-dialog-heading"><h2 id="oyiso-provider-dialog-title">添加提供商</h2><button type="button" class="oyiso-agent-provider-close" data-provider-close aria-label="关闭">×</button></div>
                 <div class="oyiso-agent-provider-dialog-body">
                     <div class="oyiso-agent-provider-fields">
-                        <label>提供商预设<select data-provider-field="preset"><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option><option value="agnes">Agnes AI</option><option value="custom">自定义</option></select></label>
+                        <label><span id="oyiso-provider-preset-label">提供商预设</span><select id="oyiso-provider-preset" data-oyiso-select data-provider-field="preset" aria-labelledby="oyiso-provider-preset-label"><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option><option value="agnes">Agnes AI</option><option value="custom">自定义</option></select></label>
                         <label>连接名称<input type="text" maxlength="80" data-provider-field="name" placeholder="例如：DeepSeek 主账号"></label>
                         <label class="oyiso-agent-provider-wide">Base URL<input type="url" maxlength="1000" spellcheck="false" data-provider-field="url" placeholder="https://api.example.com/v1"></label>
-                        <label class="oyiso-agent-provider-wide">接口协议<select data-provider-field="protocol"><?php foreach (Oyiso_Agent_Connectors::protocols() as $id => $protocol): ?><option value="<?php echo esc_attr($id); ?>"><?php echo esc_html($protocol['name']); ?></option><?php endforeach; ?></select><span class="description">按服务商文档选择接口协议。Base URL 保留版本路径，无需填写具体端点。</span></label>
+                        <label class="oyiso-agent-provider-wide"><span id="oyiso-provider-protocol-label">接口协议</span><select id="oyiso-provider-protocol" data-oyiso-select data-provider-field="protocol" aria-labelledby="oyiso-provider-protocol-label" aria-describedby="oyiso-provider-protocol-desc"><?php foreach (Oyiso_Agent_Connectors::protocols() as $id => $protocol): ?><option value="<?php echo esc_attr($id); ?>"><?php echo esc_html($protocol['name']); ?></option><?php endforeach; ?></select><span class="description" id="oyiso-provider-protocol-desc">按服务商文档选择接口协议。Base URL 保留版本路径，无需填写具体端点。</span></label>
                         <div class="oyiso-agent-provider-wide oyiso-agent-provider-key">
                             <label for="oyiso-provider-key">API Key</label>
                             <div class="oyiso-agent-key-control">
@@ -92,7 +92,7 @@ final class Oyiso_Agent_Model_Settings
                             </div>
                             <span class="description">加密保存，已有密钥留空保持。</span>
                         </div>
-                        <label class="oyiso-agent-provider-clear"><input type="checkbox" data-provider-field="clear_key">清除已保存的密钥</label>
+                        <label class="oyiso-agent-provider-clear"><input type="checkbox" data-provider-field="clear_key" data-oyiso-checkbox>清除已保存的密钥</label>
                         <section class="oyiso-agent-provider-wide oyiso-agent-models" aria-labelledby="oyiso-provider-models-title">
                             <div class="oyiso-agent-models-heading"><h3 id="oyiso-provider-models-title">可用模型 <span data-model-count></span></h3><div class="oyiso-agent-models-actions"><button type="button" class="button" data-model-fetch>获取模型列表</button><button type="button" class="button" data-model-add>手动添加</button></div></div>
                             <input type="hidden" hidden data-provider-field="models">
@@ -111,7 +111,7 @@ final class Oyiso_Agent_Model_Settings
                         <p class="description">勾选要使用的模型，确认后加入当前提供商。</p>
                         <label class="screen-reader-text" for="oyiso-model-search">搜索模型</label><input id="oyiso-model-search" type="search" placeholder="搜索模型名称或 ID" data-model-search>
                         <p class="oyiso-agent-model-status" role="status" aria-live="polite" data-model-status></p>
-                        <div class="oyiso-agent-model-catalog" data-model-catalog></div>
+                        <div class="oyiso-agent-model-catalog" data-model-catalog data-oyiso-control-list></div>
                     </div>
                     <div data-model-manual-view hidden>
                         <label class="oyiso-agent-model-manual-label" for="oyiso-model-manual">模型 ID</label>

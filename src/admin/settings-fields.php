@@ -113,9 +113,9 @@ final class Oyiso_Admin_Settings_Fields
                         'editor_height' => (int) ($field['height'] ?? 200),
                     ]);
                 } elseif ($type === 'fieldset') {
-                    if ($adv) echo '<details class="oyiso-agent-advanced-options"><summary>高级选项</summary>';
+                    if ($adv) echo '<div id="oyiso-agent-advanced"></div><div id="oyiso-agent-advanced-fields">';
                     $this->renderList($field['fields'], is_array($value) ? $value : [], $name);
-                    if ($adv) echo '</details>';
+                    if ($adv) echo '</div>';
                 } elseif ($type === 'tabbed') {
                     $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
                     printf('<div id="%s" class="oyiso-settings-tabbar"></div>', esc_attr($key));

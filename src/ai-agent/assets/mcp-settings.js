@@ -5,6 +5,7 @@
         const row = toggle.closest('[data-agent-write-group]');
         if (!row) return;
         toggle.indeterminate = toggle.dataset.partial === 'true';
+        toggle.dispatchEvent(new Event('oyiso-checkbox-sync'));
         toggle.addEventListener('change', () => {
             toggle.indeterminate = false;
             row.querySelectorAll('[data-agent-plugin-member]').forEach(input => { input.disabled = !toggle.checked; });

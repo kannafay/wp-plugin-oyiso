@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Combobox } from '@base-ui/react/combobox';
+import { Input } from '@base-ui/react/input';
+import { NumberField } from '@base-ui/react/number-field';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Minus, Plus, Trash2, X } from 'lucide-react';
+import { SettingsCheckbox, SettingsSelect } from './form-controls';
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const checked = value => value === true || value === 'true' || value === '1' || value === 1;
@@ -76,21 +82,90 @@ function choicesFor(field) {
     );
 }
 
-function ChoiceField({ field }) {
+function SingleSelect({ field }) {
+    const items = choicesFor(field);
+    const initial = text(field.value);
+    if (initial && !items.some(item => item.value === initial)) {
+        items.unshift({ value: initial, label: initial });
+    }
+    if (field.placeholder && !items.some(item => item.value === '')) {
+        items.unshift({ value: '', label: field.placeholder });
+    }
+
     const props = propsFor(field);
-    const multiple = field.type === 'checkbox';
-    const selected = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const [value, setValue] = useState(() => items.some(item => item.value === initial) ? initial : items[0]?.value);
+    const input = useRef(null);
+    const disabled = props.disabled || !items.length;
+
     return (
-        <div className={'oyiso-choice-list' + (field.inline || field.type === 'button_set' ? ' is-inline' : '') + (field.type === 'button_set' ? ' is-segmented' : '')}
-            role="group" aria-labelledby={field.key + '-label'}>
-            {multiple ? <input type="hidden" name={field.name} value="" /> : null}
-            {choicesFor(field).map(({ value, label }, index) => (
-                <label className="oyiso-setting-choice" key={value}>
-                    <input type={multiple ? 'checkbox' : 'radio'} name={field.name + (multiple ? '[]' : '')}
-                        id={index === 0 ? props.id : undefined} value={value} defaultChecked={selected.includes(value)} />
-                    <span>{label}</span>
-                </label>
-            ))}
+        <>
+            <SettingsSelect id={props.id} items={items} value={value ?? null} disabled={disabled}
+                aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']}
+                onValueChange={next => {
+                    setValue(next);
+                    input.current.value = next ?? '';
+                    notifyChange(input.current);
+                }} />
+            <input ref={input} type="hidden" name={field.name} value={value ?? ''} disabled={disabled} readOnly />
+        </>
+    );
+}
+
+function ChoiceField({ field }) {
+    const multiple = field.type === 'checkbox';
+    const segmented = field.type === 'button_set';
+    const disabled = propsFor(field).disabled;
+    const selected = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const className = 'oyiso-choice-list' + (field.inline || segmented ? ' is-inline' : '') + (segmented ? ' is-segmented' : '');
+    const groupLabel = field.key + '-label';
+    const choices = choicesFor(field).map(({ value, label }, index) => {
+        const id = index === 0 ? field.key : field.key + '-option-' + index;
+        return (
+            <label className="oyiso-setting-choice" key={value} htmlFor={id}>
+                {multiple ? (
+                    <SettingsCheckbox id={id} name={field.name + '[]'} value={value}
+                        defaultChecked={selected.includes(value)} disabled={disabled} aria-label={label} />
+                ) : (
+                    <Radio.Root id={id} className="oyiso-choice-radio" value={value} aria-label={label}>
+                        <Radio.Indicator className="oyiso-choice-radio-indicator" />
+                    </Radio.Root>
+                )}
+                <span>{label}</span>
+            </label>
+        );
+    });
+    return (
+        multiple ? (
+            <div className={className} role="group" aria-labelledby={groupLabel}>
+                <input type="hidden" name={field.name} value="" disabled={disabled} />
+                {choices}
+            </div>
+        ) : (
+            <RadioGroup className={className} name={field.name} aria-labelledby={groupLabel}
+                defaultValue={selected[0]} disabled={disabled}>{choices}</RadioGroup>
+        )
+    );
+}
+
+function NumericField({ field, props }) {
+    const input = useRef(null);
+    const stored = text(field.value);
+    const number = stored === '' ? undefined : Number(stored);
+    return (
+        <div className="oyiso-setting-input">
+            <NumberField.Root id={props.id} name={props.name} defaultValue={Number.isFinite(number) ? number : undefined}
+                min={props.min === undefined ? undefined : Number(props.min)}
+                max={props.max === undefined ? undefined : Number(props.max)}
+                step={props.step === 'any' ? 'any' : Number(props.step) || 1}
+                disabled={props.disabled} inputRef={input} allowOutOfRange
+                onValueChange={() => queueMicrotask(() => notifyChange(input.current))}>
+                <NumberField.Group className="oyiso-settings-number">
+                    <NumberField.Decrement aria-label="减小数值"><Minus aria-hidden="true" /></NumberField.Decrement>
+                    <NumberField.Input aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']} />
+                    <NumberField.Increment aria-label="增大数值"><Plus aria-hidden="true" /></NumberField.Increment>
+                </NumberField.Group>
+            </NumberField.Root>
+            {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
         </div>
     );
 }
@@ -213,35 +288,38 @@ function GroupField({ field, config }) {
                 const title = titles[item.key] ?? text(item.value[titleField]);
                 return (
                     <div className="oyiso-setting-group-item" key={item.key}>
-                        <details open={item.added || undefined}>
-                            <summary>
+                        <Collapsible.Root defaultOpen={!!item.added}>
+                            <Collapsible.Trigger className="oyiso-setting-group-trigger">
+                                <ChevronDown className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
                                 <span data-oyiso-channel-status />
                                 <span>{title || sectionTitle + ' ' + (index + 1)}</span>
-                            </summary>
-                            <div className="oyiso-setting-group-body" onInput={event => {
-                                if (titleField && event.target.name === scope + '[' + titleField + ']') {
-                                    const value = event.target.value;
-                                    setTitles(previous => ({ ...previous, [item.key]: value }));
-                                }
-                            }}>
-                                {field.fields.map(source => {
-                                    const key = field.key + '-' + item.key + '-' + source.id;
-                                    const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
-                                    const when = conditions(source.dependency, scope);
-                                    return (
-                                        <div key={key} className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
-                                            data-setting-id={child.id} data-setting-when={when.length ? JSON.stringify(when) : undefined}>
-                                            <div className="oyiso-setting-title"><label id={key + '-label'} htmlFor={key}>{child.title}</label></div>
-                                            <div className="oyiso-setting-body">
-                                                <SettingControl field={child} config={config} />
-                                                {child.after ? <div dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
-                                                {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
+                            </Collapsible.Trigger>
+                            <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                <div className="oyiso-setting-group-body" onInput={event => {
+                                    if (titleField && event.target.name === scope + '[' + titleField + ']') {
+                                        const value = event.target.value;
+                                        setTitles(previous => ({ ...previous, [item.key]: value }));
+                                    }
+                                }}>
+                                    {field.fields.map(source => {
+                                        const key = field.key + '-' + item.key + '-' + source.id;
+                                        const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
+                                        const when = conditions(source.dependency, scope);
+                                        return (
+                                            <div key={key} className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
+                                                data-setting-id={child.id} data-setting-when={when.length ? JSON.stringify(when) : undefined}>
+                                                <div className="oyiso-setting-title"><label id={key + '-label'} htmlFor={key}>{child.title}</label></div>
+                                                <div className="oyiso-setting-body">
+                                                    <SettingControl field={child} config={config} />
+                                                    {child.after ? <div dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
+                                                    {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
+                                                </div>
                                             </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </details>
+                                        );
+                                    })}
+                                </div>
+                            </Collapsible.Panel>
+                        </Collapsible.Root>
                         <div className="oyiso-setting-group-actions">
                             <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></button>
                             <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></button>
@@ -265,21 +343,12 @@ export function SettingControl({ field, config }) {
     if (field.type === 'code_editor') return <CodeEditor field={field} config={config} />;
     if (field.type === 'textarea') return <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     if (field.type === 'select') {
-        if (field.multiple) return <MultiSelect field={field} />;
-        const items = choicesFor(field);
-        const value = text(field.value);
-        return (
-            <select {...props} defaultValue={value}>
-                {field.placeholder && !items.some(item => item.value === '') ? <option value="">{field.placeholder}</option> : null}
-                {value && !items.some(item => item.value === value) ? <option value={value}>{value}</option> : null}
-                {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
-        );
+        return field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} />;
     }
-    const type = field.type === 'number' ? 'number' : field.attributes?.type || 'text';
+    if (field.type === 'number') return <NumericField field={field} props={props} />;
     return (
         <span className="oyiso-setting-input">
-            <input {...props} type={type} defaultValue={text(field.value)} />
+            <Input {...props} type={field.attributes?.type || 'text'} defaultValue={text(field.value)} />
             {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
         </span>
     );

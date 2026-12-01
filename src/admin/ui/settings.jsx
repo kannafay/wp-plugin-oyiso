@@ -2,10 +2,13 @@ import { createPortal, createRoot, flushSync, useEffect, useLayoutEffect, useMem
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Autocomplete } from '@base-ui/react/autocomplete';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
+import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Bell, BookOpen, Bot, ChartNoAxesColumn, Check, ChevronDown, CircleAlert, Ellipsis, HardDrive, LoaderCircle, Package, RotateCcw, Save, Search, ShieldCheck, X } from 'lucide-react';
 import { SettingControl } from './setting-controls';
+import { LinkedSettingsControls } from './form-controls';
 
 const icons = {
     'wp-optimize': ShieldCheck, 'plugin-extensions': Package, notifications: Bell,
@@ -87,7 +90,10 @@ function HeaderActions({ saving, reset, menuTrigger }) {
 
 function Navigation({ menu, active, select }) {
     const selected = menu.find(group => group.id === active || group.pages.some(page => page.id === active));
+    const [expanded, setExpanded] = useState(selected?.id);
     const mobileSections = useRef(null);
+
+    useLayoutEffect(() => setExpanded(selected?.id), [active, selected?.id]);
 
     function follow(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -146,14 +152,17 @@ function Navigation({ menu, active, select }) {
                     }
                     return (
                         <li key={group.id}>
-                            <details className="oyiso-settings-nav-group" name="oyiso-settings-nav-groups" open={current}
+                            <Collapsible.Root className="oyiso-settings-nav-group" open={expanded === group.id}
+                                onOpenChange={open => setExpanded(open ? group.id : null)}
                                 data-settings-category={group.id} data-current={current || undefined}>
-                                <summary className="oyiso-settings-category">
+                                <Collapsible.Trigger className="oyiso-settings-category">
                                     <Icon aria-hidden="true" /><span>{group.title}</span>
                                     <ChevronDown className="oyiso-settings-category-chevron" aria-hidden="true" />
-                                </summary>
-                                {pageLinks(group, 'oyiso-settings-sidebar-pages')}
-                            </details>
+                                </Collapsible.Trigger>
+                                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                    {pageLinks(group, 'oyiso-settings-sidebar-pages')}
+                                </Collapsible.Panel>
+                            </Collapsible.Root>
                         </li>
                     );
                 })}
@@ -201,7 +210,6 @@ function revealSetting(element) {
 function SettingTabs({ keyId, titles }) {
     const [active, setActive] = useState(0);
     const previous = useRef(active);
-    const tablist = useRef(null);
     useLayoutEffect(() => {
         let nextPanel;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
@@ -212,25 +220,32 @@ function SettingTabs({ keyId, titles }) {
         previous.current = active;
         return () => animation?.cancel();
     }, [active, keyId]);
-    function navigate(event) {
-        let next;
-        if (event.key === 'ArrowRight') next = (active + 1) % titles.length;
-        else if (event.key === 'ArrowLeft') next = (active + titles.length - 1) % titles.length;
-        else if (event.key === 'Home') next = 0;
-        else if (event.key === 'End') next = titles.length - 1;
-        else return;
-        event.preventDefault();
-        setActive(next);
-        tablist.current.children[next].focus();
-    }
     return (
-        <div role="tablist" aria-label="设置分组" onKeyDown={navigate} ref={tablist}>
-            {titles.map((title, index) => (
-                <button key={title} type="button" id={keyId + '-tab-' + index} role="tab"
-                    aria-selected={active === index} aria-controls={keyId + '-panel-' + index}
-                    tabIndex={active === index ? 0 : -1} onClick={() => setActive(index)}>{title}</button>
-            ))}
-        </div>
+        <Tabs.Root value={active} onValueChange={setActive}>
+            <Tabs.List aria-label="设置分组" activateOnFocus loopFocus>
+                {titles.map((title, index) => (
+                    <Tabs.Tab key={title} id={keyId + '-tab-' + index} value={index}
+                        aria-controls={keyId + '-panel-' + index}>{title}</Tabs.Tab>
+                ))}
+            </Tabs.List>
+        </Tabs.Root>
+    );
+}
+
+function AdvancedSettings({ fields }) {
+    const panel = useRef(null);
+    useLayoutEffect(() => {
+        panel.current.append(fields);
+    }, [fields]);
+
+    return (
+        <Collapsible.Root className="oyiso-agent-advanced-options"
+            defaultOpen={location.hash === '#tab=ai-agent/agent-advanced'}>
+            <Collapsible.Trigger className="oyiso-agent-advanced-trigger">
+                <ChevronDown className="oyiso-settings-disclosure-chevron" aria-hidden="true" />高级选项
+            </Collapsible.Trigger>
+            <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible" keepMounted />
+        </Collapsible.Root>
     );
 }
 
@@ -315,6 +330,8 @@ function SettingsToasts() {
 
 function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
+    const advancedHost = form.querySelector('#oyiso-agent-advanced');
+    const advancedFields = form.querySelector('#oyiso-agent-advanced-fields');
     const allLinks = useMemo(() => schema.menu.flatMap(group => group.pages.length
         ? group.pages.map(page => ({ ...page, category: group.title })) : [group]), [schema]);
     const sectionFromUrl = () => {
@@ -347,7 +364,6 @@ function Settings({ schema, config, form }) {
 
     useLayoutEffect(() => {
         if (location.hash === '#tab=ai-agent/agent-advanced') {
-            form.querySelector('.oyiso-agent-advanced-options')?.setAttribute('open', '');
             history.replaceState(null, '', '#tab=ai-agent/agent-model');
         }
         for (const [id, page] of pages) page.hidden = id !== active;
@@ -469,6 +485,8 @@ function Settings({ schema, config, form }) {
             {createPortal(<Navigation menu={schema.menu} active={active} select={select} />, document.getElementById('oyiso-settings-nav'))}
             {schema.fields.map(field => createPortal(<SettingControl field={field} config={config} />,
                 form.querySelector('[data-setting-control="' + field.key + '"]'), field.key))}
+            <LinkedSettingsControls form={form} />
+            {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
             {Object.entries(errors).map(([id, message]) => {
                 const body = form.querySelector('[data-setting-id="' + CSS.escape(id) + '"] > .oyiso-setting-body');
