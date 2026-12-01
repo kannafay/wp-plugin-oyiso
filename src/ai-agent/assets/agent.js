@@ -36,7 +36,7 @@
     const layoutMenu = $('[data-agent-layout-menu]');
     const settingsMenu = $('[data-agent-settings-menu]');
     const settingsToggle = $('[data-agent-settings-toggle]');
-    const launcherToggle = $('[data-agent-launcher-toggle]');
+    const launcherToggles = document.querySelectorAll('[data-agent-launcher-toggle]');
     const launcherActions = Array.from(launcherMenu.querySelectorAll('button'));
     const productDialog = document.querySelector('[data-agent-product-dialog]');
     let productConfirmation;
@@ -231,16 +231,24 @@
         }
     }
 
-    function setLauncherVisible(visible) {
+    function syncLauncherToggles() {
+        for (const toggle of launcherToggles) {
+            toggle.setAttribute('aria-checked', String(config.showLauncher));
+            toggle.disabled = !config.enabled;
+        }
+    }
+
+    function setLauncherVisible(visible, persist = true) {
         closeLauncherMenu();
         config.showLauncher = visible;
-        launcherToggle.setAttribute('aria-checked', String(visible));
-        store(':launcher', visible ? '1' : '0');
+        syncLauncherToggles();
+        if (persist) store(':launcher', visible ? '1' : '0');
         panel.dispatchEvent(new Event('oyiso-agent-launcher-visibility'));
     }
 
     function openLauncherMenu(x, y) {
         launcherMenu.hidden = false;
+        launcherMenu.removeAttribute('inert');
         const width = document.documentElement.clientWidth || window.innerWidth;
         launcherMenu.style.left = `${Math.max(8, Math.min(x, width - launcherMenu.offsetWidth - 8))}px`;
         launcherMenu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - launcherMenu.offsetHeight - 8))}px`;
@@ -250,6 +258,7 @@
     function closeLauncherMenu(focus = false) {
         if (launcherMenu.hidden) return;
         launcherMenu.hidden = true;
+        launcherMenu.setAttribute('inert', '');
         if (focus) launcher.focus({ preventScroll: true });
     }
 
@@ -303,9 +312,21 @@
 
     function setSettingsMenu(open, focus = true) {
         settingsMenu.hidden = !open;
-        panel.toggleAttribute('data-agent-menu-open', open);
+        settingsMenu.toggleAttribute('inert', !open);
         settingsToggle.setAttribute('aria-expanded', String(open));
-        if (open) placeSettingsMenu();
+        if (open) {
+            panel.setAttribute('data-agent-menu-open', '');
+            placeSettingsMenu();
+        } else {
+            // Keep the closing menu visible beyond the panel edge until its fade finishes.
+            const displayTransition = () => settingsMenu.getAnimations?.().find(animation => animation.transitionProperty === 'display' && animation.playState !== 'finished');
+            const finish = () => {
+                if (settingsMenu.hidden && !displayTransition()) panel.removeAttribute('data-agent-menu-open');
+            };
+            const animation = displayTransition();
+            if (animation) animation.finished.then(finish, finish);
+            else finish();
+        }
         if (focus) (open ? menuItems()[0] : settingsToggle)?.focus({ preventScroll: true });
     }
 
@@ -315,6 +336,7 @@
         const above = trigger.top - 12;
         // The header can sit at the bottom while the body is outside the viewport.
         const up = below < Math.min(settingsMenu.scrollHeight, 240) && above > below;
+        settingsMenu.toggleAttribute('data-agent-menu-up', up);
         settingsMenu.style.top = up ? 'auto' : 'calc(100% + 8px)';
         settingsMenu.style.bottom = up ? 'calc(100% + 8px)' : 'auto';
         settingsMenu.style.maxHeight = `${Math.max(32, up ? above : below)}px`;
@@ -331,6 +353,20 @@
         if (text !== undefined) element.textContent = text;
         return element;
     };
+
+    function createIcon(name) {
+        const namespace = 'http://www.w3.org/2000/svg';
+        const icon = document.createElementNS(namespace, 'svg');
+        const attributes = {
+            viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false',
+        };
+        for (const [attribute, value] of Object.entries(attributes)) icon.setAttribute(attribute, value);
+        const use = document.createElementNS(namespace, 'use');
+        use.setAttribute('href', `#oyiso-agent-lucide-${name}`);
+        icon.append(use);
+        return icon;
+    }
 
     async function api(path, options = {}) {
         const { live, ...init } = options;
@@ -640,15 +676,11 @@
         if (actions?.dataset.role === role) return;
         actions?.remove();
         actions = node('div', 'oyiso-agent-message-actions'); actions.dataset.role = role;
-        const icons = {
-            copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
-            edit: '<path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14Z"/>',
-            regenerate: '<path d="M20 8a8 8 0 1 0 0 8M20 3v5h-5"/>',
-        };
+        const icons = { copy: 'copy', edit: 'pencil', regenerate: 'rotate-cw' };
         for (const [action, label] of [['copy', '复制消息'], role === 'user' ? ['edit', '编辑消息'] : ['regenerate', '重新回答']]) {
             const button = node('button', 'oyiso-agent-icon-button'); button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
             button.dataset.agentMessageAction = action;
-            button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[action]}</svg>`;
+            button.append(createIcon(icons[action]));
             button.addEventListener('click', () => {
                 const index = Number(item.dataset.agentMessageIndex), entry = run?.conversation[index];
                 if (!entry) return;
@@ -1447,8 +1479,13 @@
         if (panelOpen) $('[data-agent-close]').focus({ preventScroll: true });
         else setPanel(true);
     });
-    launcherToggle.setAttribute('aria-checked', String(config.showLauncher));
-    launcherToggle.addEventListener('click', () => setLauncherVisible(!config.showLauncher));
+    syncLauncherToggles();
+    launcherToggles.forEach(toggle => toggle.addEventListener('click', () => setLauncherVisible(!config.showLauncher)));
+    window.addEventListener('storage', event => {
+        if (event.storageArea === localStorage && (event.key === storageKey + ':launcher' || event.key === null)) {
+            setLauncherVisible(event.newValue !== '0', false);
+        }
+    });
     launcher.addEventListener('click', () => { if (!panelOpen && !launcherWrapper.hidden) setPanel(true); });
     launcher.addEventListener('contextmenu', event => {
         if (panelOpen || launcherWrapper.hidden) return;
@@ -1600,9 +1637,9 @@
         }
         finally { cancelling.delete(id); controls(); }
     });
-    composer = window.oyisoAgentComposer({ panel, prompt, key: storageKey, api, notice: showNotice });
+    composer = window.oyisoAgentComposer({ panel, prompt, key: storageKey, api, notice: showNotice, createIcon });
     history = window.oyisoAgentHistory({
-        api, openRun, current: () => runId, unavailable: unavailableRun,
+        api, createIcon, openRun, current: () => runId, unavailable: unavailableRun,
         updated: data => { if (data.id === runId) render(data); },
         canDelete: () => !sending && !changing.size,
         deleting: value => { deleting = value; controls(); },
@@ -1627,6 +1664,7 @@
             api('status').then(state => {
                 config.enabled = state.enabled;
                 config.supported = state.supported;
+                syncLauncherToggles();
                 if (toolbarItem) toolbarItem.hidden = !config.enabled;
                 config.writeTools = Array.isArray(state.writeTools) ? state.writeTools : [];
                 if (!mayWrite('oyiso/apply-product-trash') && productConfirmation) closeProductConfirmation();

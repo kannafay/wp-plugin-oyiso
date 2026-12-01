@@ -8,7 +8,11 @@ const { ReadableStream } = require('node:stream/web');
 
 const repo = path.resolve(__dirname, '../..');
 const phpQuote = value => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
-const markup = JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', `define('ABSPATH', '/'); function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); } function esc_html($value) { return esc_attr($value); } function esc_url($value) { return esc_attr($value); } function admin_url($value) { return 'https://vape.local/wp-admin/' . $value; } function current_user_can($value) { return true; } function is_admin() { return true; } function is_network_admin() { return false; } function is_user_admin() { return false; } function get_option($name, $default = []) { return $name === 'oyiso' ? ['agent_enabled' => true] : $default; } require ${phpQuote(path.join(repo, 'src/ai-agent/config.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/admin.php'))}; $parts = []; foreach (['panel', 'history'] as $method) { ob_start(); Oyiso_Agent_Admin::$method(); $parts[$method] = ob_get_clean(); } ob_start(); Oyiso_Agent_Admin::connectionTest('deepseek'); $parts['connection'] = ob_get_clean(); echo json_encode($parts);`], { encoding: 'utf8' }));
+const markup = JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', `define('ABSPATH', '/'); function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES); } function esc_html($value) { return esc_attr($value); } function esc_url($value) { return esc_attr($value); } function admin_url($value) { return 'https://vape.local/wp-admin/' . $value; } function current_user_can($value) { return true; } function is_admin() { return true; } function is_network_admin() { return false; } function is_user_admin() { return false; } function get_option($name, $default = []) { return $name === 'oyiso' ? ['agent_enabled' => true] : $default; } require ${phpQuote(path.join(repo, 'src/ai-agent/config.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/admin.php'))}; require ${phpQuote(path.join(repo, 'src/ai-agent/model-settings.php'))};
+$parts = []; foreach (['panel', 'history'] as $method) { ob_start(); Oyiso_Agent_Admin::$method(); $parts[$method] = ob_get_clean(); }
+ob_start(); Oyiso_Agent_Admin::connectionTest('deepseek'); $parts['connection'] = ob_get_clean();
+ob_start(); Oyiso_Agent_Model_Settings::renderLauncherPreference(); $parts['launcher'] = ob_get_clean();
+echo json_encode($parts);`], { encoding: 'utf8' }));
 const script = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.js'), 'utf8');
 const panelScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/panel.js'), 'utf8');
 const markdownVendor = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/lib/markdown-it.min.js'), 'utf8');
@@ -606,18 +610,20 @@ test('history is directly accessible in the toolbar and settings retain keyboard
     const settings = f.$('[data-agent-settings-menu]'); const toggle = f.$('[data-agent-settings-toggle]');
     for (const selector of ['[data-agent-layout-choice="left"]', '[data-agent-reset]']) {
         assert.equal(settings.contains(f.$(selector)), true);
-        assert.ok(f.$(selector).querySelector('svg'));
+        const reference = f.$(selector).querySelector('svg use').getAttribute('href');
+        assert.match(reference, /^#oyiso-agent-lucide-/);
+        assert.equal(f.$(reference).localName, 'symbol');
         assert.ok(f.$(selector).textContent.trim());
     }
     assert.equal(f.$('[data-agent-history-toggle]').parentElement, f.$('.oyiso-agent-panel-actions'));
     assert.equal(settings.contains(f.$('[data-agent-history-toggle]')), false);
     assert.equal(toggle.parentElement.previousElementSibling, f.$('[data-agent-refresh]'));
     assert.equal(f.$('[data-agent-fullscreen-toggle]').nextElementSibling, f.$('[data-agent-close]'));
-    toggle.click(); assert.equal(settings.hidden, false); assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    toggle.click(); assert.equal(settings.hidden, false); assert.equal(settings.hasAttribute('inert'), false); assert.equal(toggle.getAttribute('aria-expanded'), 'true');
     settings.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     assert.equal(f.window.document.activeElement, f.$('[data-agent-layout-choice="right"]'));
     settings.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.equal(settings.hidden, true); assert.equal(f.window.document.activeElement, toggle);
+    assert.equal(settings.hidden, true); assert.equal(settings.hasAttribute('inert'), true); assert.equal(f.window.document.activeElement, toggle);
     toggle.click(); f.window.document.body.click(); assert.equal(settings.hidden, true);
     assert.equal(f.$('[data-agent-refresh]').disabled, true);
     await settle();
@@ -2384,9 +2390,11 @@ test('the launcher is visible by default and its last context action persists hi
     launcher.dispatchEvent(rightClick);
     assert.equal(rightClick.defaultPrevented, true);
     assert.equal(menu.hidden, false);
+    assert.equal(menu.hasAttribute('inert'), false);
     assert.equal(f.window.document.activeElement, f.$('[data-agent-launcher-open]'));
     menu.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal(menu.hidden, true);
+    assert.equal(menu.hasAttribute('inert'), true);
     assert.equal(f.window.document.activeElement, launcher);
 
     launcher.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'F10', shiftKey: true, cancelable: true }));
@@ -2399,6 +2407,38 @@ test('the launcher is visible by default and its last context action persists hi
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher'), '0');
     f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(wrapper.hidden, true);
+});
+
+test('the model configuration switch restores a hidden launcher without saving the form', t => {
+    const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/:launcher';
+    const f = fixture(t, undefined, {}, window => {
+        window.document.getElementById('csf-form').insertAdjacentHTML('beforeend', markup.launcher);
+        window.localStorage.setItem(key, '0');
+    }, { closed: true });
+    const wrapper = f.$('#oyiso-agent-launcher-wrap');
+    const modelToggle = f.$('#csf-form [data-agent-launcher-toggle]');
+    const panelToggle = f.$('#oyiso-agent-panel [data-agent-launcher-toggle]');
+    let submitted = false;
+    f.$('#csf-form').addEventListener('submit', event => { event.preventDefault(); submitted = true; });
+    assert.equal(wrapper.hidden, true);
+    assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
+    assert.equal(modelToggle.disabled, false);
+
+    modelToggle.click();
+    assert.equal(wrapper.hidden, false);
+    assert.equal(panelToggle.getAttribute('aria-checked'), 'true');
+    assert.equal(f.window.localStorage.getItem(key), '1');
+    assert.equal(submitted, false);
+    assert.equal(f.$('#oyiso-agent-panel').hidden, true);
+
+    f.$('#oyiso-agent-launcher').dispatchEvent(new f.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    f.$('[data-agent-launcher-hide]').click();
+    assert.equal(modelToggle.getAttribute('aria-checked'), 'false');
+    assert.equal(wrapper.hidden, true);
+
+    f.window.dispatchEvent(new f.window.StorageEvent('storage', { key, newValue: '1', storageArea: f.window.localStorage }));
+    assert.equal(modelToggle.getAttribute('aria-checked'), 'true');
+    assert.equal(wrapper.hidden, false);
 });
 
 test('saving disabled state hides launcher and panel immediately and resize cannot bring them back', async t => {
@@ -3776,6 +3816,9 @@ test('message actions copy the original user and assistant text without UI label
     assert.deepEqual(Array.from(f.window.document.querySelectorAll('[data-agent-message-index="1"] [data-agent-message-action]'), button => button.getAttribute('aria-label')), ['复制消息', '重新回答']);
     for (const button of f.window.document.querySelectorAll('[data-agent-message-action="copy"]')) button.click();
     await settle(); assert.deepEqual(copied, entries.map(entry => entry.text));
+    const copyIcon = f.$('[data-agent-message-action="copy"] svg use').getAttribute('href');
+    assert.equal(copyIcon, '#oyiso-agent-lucide-copy');
+    assert.equal(f.$(copyIcon).localName, 'symbol');
     assert.equal(f.$('[data-agent-message-action="copy"]').getAttribute('aria-label'), '已复制');
 });
 

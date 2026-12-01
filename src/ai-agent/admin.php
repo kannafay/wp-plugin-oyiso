@@ -271,10 +271,11 @@ final class Oyiso_Agent_Admin
         if (!self::available()) {
             return;
         }
+        readfile(__DIR__ . '/assets/lucide.svg');
         ?>
         <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
-        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing><button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help" aria-controls="oyiso-agent-panel" aria-expanded="false" title="AI 助手（右键打开菜单）"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span><span>AI 助手</span></button></div>
-        <div id="oyiso-agent-launcher-menu" class="oyiso-agent-settings-menu" role="menu" aria-label="悬浮球设置" hidden>
+        <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing><button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help" aria-controls="oyiso-agent-panel" aria-expanded="false" title="AI 助手（右键打开菜单）"><span><?php self::icon('message-circle'); ?></span><span>AI 助手</span><?php self::icon('message-circle', 'oyiso-agent-launcher-edge-icon'); ?></button></div>
+        <div id="oyiso-agent-launcher-menu" class="oyiso-agent-settings-menu" role="menu" aria-label="悬浮球设置" hidden inert>
             <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-open>打开 AI 助手</button>
             <button type="button" role="menuitem" tabindex="-1" data-agent-launcher-hide>隐藏悬浮球</button>
         </div>
@@ -285,61 +286,67 @@ final class Oyiso_Agent_Admin
             <header class="oyiso-agent-panel-heading" data-agent-drag tabindex="-1">
                 <h2 id="oyiso-agent-title">AI 助手</h2>
                 <div class="oyiso-agent-panel-actions">
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-history-toggle aria-controls="oyiso-agent-panel-history" aria-expanded="false" aria-label="对话记录" title="对话记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7M12 7v5l3 2"/></svg></button>
-                    <button type="button" class="button oyiso-agent-new" data-agent-new><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新建对话</span></button>
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-refresh title="刷新当前对话" aria-label="刷新当前对话" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.36-6.36L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.36 6.36L3 16M8 16H3v5"/></svg></button>
+                    <button type="button" class="oyiso-agent-icon-button" data-agent-history-toggle aria-controls="oyiso-agent-panel-history" aria-expanded="false" aria-label="对话记录" title="对话记录"><?php self::icon('clock'); ?></button>
+                    <button type="button" class="button oyiso-agent-new" data-agent-new><?php self::icon('plus'); ?><span>新建对话</span></button>
+                    <button type="button" class="oyiso-agent-icon-button" data-agent-refresh title="刷新当前对话" aria-label="刷新当前对话" aria-busy="false"><?php self::icon('refresh-cw'); ?></button>
                     <div class="oyiso-agent-settings-wrap">
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-settings-toggle title="设置" aria-label="设置" aria-haspopup="menu" aria-controls="oyiso-agent-settings-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.4 2.1-1.8 1-2-.7-2.5 4.3L4.5 11v2l-1.7 1.3 2.5 4.3 2-.7 1.8 1 .4 2.1h5l.4-2.1 1.8-1 2 .7 2.5-4.3-1.7-1.3v-2l1.7-1.3-2.5-4.3-2 .7-1.8-1-.4-2.1z"/><circle cx="12" cy="12" r="3"/></svg></button>
-                    <div id="oyiso-agent-settings-menu" class="oyiso-agent-settings-menu" data-agent-settings-menu role="menu" aria-label="助手设置" hidden>
+                    <button type="button" class="oyiso-agent-icon-button" data-agent-settings-toggle title="设置" aria-label="设置" aria-haspopup="menu" aria-controls="oyiso-agent-settings-menu" aria-expanded="false"><?php self::icon('settings'); ?></button>
+                    <div id="oyiso-agent-settings-menu" class="oyiso-agent-settings-menu" data-agent-settings-menu role="menu" aria-label="助手设置" hidden inert>
                     <div class="oyiso-agent-layout-grid" data-agent-layout-menu role="group" aria-label="窗口布局">
-                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="左侧分屏" title="左侧分屏" data-agent-layout-choice="left"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span>左侧</span></button>
-                        <button type="button" role="menuitemradio" aria-checked="true" aria-label="右侧分屏" title="右侧分屏" data-agent-layout-choice="right"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg><span>右侧</span></button>
-                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="悬浮窗" title="悬浮窗" data-agent-layout-choice="floating"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="12" rx="2"/><path d="M16 8V3H3v13h5"/></svg><span>悬浮</span></button>
-                        <button type="button" role="menuitem" data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span>重置</span></button>
+                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="左侧分屏" title="左侧分屏" data-agent-layout-choice="left"><?php self::icon('panel-left'); ?><span>左侧</span></button>
+                        <button type="button" role="menuitemradio" aria-checked="true" aria-label="右侧分屏" title="右侧分屏" data-agent-layout-choice="right"><?php self::icon('panel-right'); ?><span>右侧</span></button>
+                        <button type="button" role="menuitemradio" aria-checked="false" aria-label="悬浮窗" title="悬浮窗" data-agent-layout-choice="floating"><?php self::icon('panels-top-left'); ?><span>悬浮</span></button>
+                        <button type="button" role="menuitem" data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口"><?php self::icon('rotate-ccw'); ?><span>重置</span></button>
                     </div>
                     <button type="button" role="menuitemcheckbox" aria-checked="true" data-agent-launcher-toggle><span>显示悬浮球</span><span class="oyiso-agent-launcher-switch" aria-hidden="true"></span></button>
-                    <a role="menuitem" class="oyiso-agent-settings-link" data-agent-tab="ai-agent/agent-model" href="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-label="模型配置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span>模型配置</span></a>
+                    <a role="menuitem" class="oyiso-agent-settings-link" data-agent-tab="ai-agent/agent-model" href="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-label="模型配置"><?php self::icon('sliders-horizontal'); ?><span>模型配置</span></a>
                     </div></div>
                     <button type="button" class="oyiso-agent-icon-button" data-agent-fullscreen-toggle title="全屏" aria-label="全屏" aria-pressed="false">
-                        <span data-agent-fullscreen-icon="enter" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg></span>
-                        <span data-agent-fullscreen-icon="exit" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3m8 0v-3a2 2 0 0 1 2-2h3"/></svg></span>
+                        <span data-agent-fullscreen-icon="enter" aria-hidden="true"><?php self::icon('maximize'); ?></span>
+                        <span data-agent-fullscreen-icon="exit" aria-hidden="true" hidden><?php self::icon('minimize'); ?></span>
                     </button>
-                    <button type="button" class="oyiso-agent-icon-button" data-agent-close title="关闭助手" aria-label="关闭助手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+                    <button type="button" class="oyiso-agent-icon-button" data-agent-close title="关闭助手" aria-label="关闭助手"><?php self::icon('x'); ?></button>
                 </div>
             </header>
             <div class="oyiso-agent-panel-body">
                 <section id="oyiso-agent-panel-history" class="oyiso-agent-panel-history" data-agent-runs="panel" aria-labelledby="oyiso-agent-history-title" hidden>
-                    <div class="oyiso-agent-history-heading"><h3 id="oyiso-agent-history-title">对话记录</h3><button type="button" class="oyiso-agent-icon-button" data-agent-history-manage aria-label="选择对话" aria-pressed="false" title="选择对话"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 12 3 3 7-7"/></svg></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-refresh title="刷新记录" aria-label="刷新记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.36-6.36L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.36 6.36L3 16M8 16H3v5"/></svg></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-back title="关闭对话记录" aria-label="关闭对话记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+                    <div class="oyiso-agent-history-heading"><h3 id="oyiso-agent-history-title">对话记录</h3><button type="button" class="oyiso-agent-icon-button" data-agent-history-manage aria-label="选择对话" aria-pressed="false" title="选择对话"><?php self::icon('square-check'); ?></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-refresh title="刷新记录" aria-label="刷新记录"><?php self::icon('refresh-cw'); ?></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-back title="关闭对话记录" aria-label="关闭对话记录"><?php self::icon('x'); ?></button></div>
                     <?php self::historySelection(); ?>
                     <p class="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite"></p>
                     <ul class="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话"></ul>
-                    <div class="oyiso-agent-pagination"><button type="button" class="oyiso-agent-icon-button" data-agent-history-prev aria-label="上一页" title="上一页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><span data-agent-history-page></span><button type="button" class="oyiso-agent-icon-button" data-agent-history-next aria-label="下一页" title="下一页"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>
+                    <div class="oyiso-agent-pagination"><button type="button" class="oyiso-agent-icon-button" data-agent-history-prev aria-label="上一页" title="上一页"><?php self::icon('chevron-left'); ?></button><span data-agent-history-page></span><button type="button" class="oyiso-agent-icon-button" data-agent-history-next aria-label="下一页" title="下一页"><?php self::icon('chevron-right'); ?></button></div>
                 </section>
                 <button type="button" class="oyiso-agent-history-dismiss" data-agent-history-dismiss tabindex="-1" aria-label="关闭对话记录" hidden></button>
                 <?php self::chat(); ?>
             </div>
         </aside>
         <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-delete-dialog aria-labelledby="oyiso-agent-delete-title" aria-describedby="oyiso-agent-delete-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-delete-title">删除对话</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-delete-close aria-label="关闭">×</button></div>
+            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-delete-title">删除对话</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-delete-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
             <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-delete-description" data-agent-delete-description></p><p class="oyiso-confirm-dialog__error" data-agent-delete-error role="alert" hidden></p></div>
             <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-delete-cancel>取消</button><button type="button" class="button oyiso-button-danger" data-agent-delete-confirm>删除</button></div>
         </dialog>
         <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-answer-dialog aria-labelledby="oyiso-agent-answer-title" aria-describedby="oyiso-agent-answer-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-answer-title">重新回答</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-answer-close aria-label="关闭">×</button></div>
+            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-answer-title">重新回答</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-answer-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
             <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-answer-description">将重新生成本轮回答，并移除后续消息。已执行的站点修改会保留。</p></div>
             <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-answer-cancel>取消</button><button type="button" class="button button-primary" data-agent-answer-confirm>重新回答</button></div>
         </dialog>
         <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-product-dialog aria-labelledby="oyiso-agent-product-title" aria-describedby="oyiso-agent-product-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-product-title">商品移入回收站</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-product-close aria-label="关闭">×</button></div>
+            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-product-title">商品移入回收站</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-product-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
             <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-product-description" data-agent-product-description></p><p class="description">商品及其关联变体会从前台下架，图片和历史订单保留。可在回收站保留期间恢复。</p></div>
             <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-product-cancel>取消</button><button type="button" class="button oyiso-button-danger" data-agent-product-confirm>移入回收站</button></div>
         </dialog>
         <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-refill-dialog aria-labelledby="oyiso-agent-refill-title" aria-describedby="oyiso-agent-refill-description oyiso-agent-refill-note">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-refill-title">重新填入编辑器</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-refill-close aria-label="关闭">×</button></div>
+            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-refill-title">重新填入编辑器</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-refill-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
             <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-refill-description" data-agent-refill-description></p><p class="description" id="oyiso-agent-refill-note">将重新载入该方案涉及的内容，填入后仍需使用 WordPress 的保存按钮手动保存。</p></div>
             <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-refill-cancel>取消</button><button type="button" class="button button-primary" data-agent-refill-confirm>确认重新填入</button></div>
         </dialog>
         <?php
+    }
+
+    private static function icon(string $name, string $class = ''): void
+    {
+        $class = $class === '' ? '' : ' class="' . esc_attr($class) . '"';
+        echo '<svg' . $class . ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#oyiso-agent-lucide-' . esc_attr($name) . '"></use></svg>';
     }
 
     private static function chat(): void
@@ -350,7 +357,7 @@ final class Oyiso_Agent_Admin
             <p class="oyiso-agent-notice" data-agent-notice role="status" aria-live="polite"></p>
             <div class="oyiso-agent-scroll">
                 <details class="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden><summary>早期操作方案</summary><div data-agent-changes class="oyiso-agent-changes"></div></details>
-                <div class="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite"><div class="oyiso-agent-empty"><span class="oyiso-agent-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M10 14l1-4 8-8 3 3-8 8-4 1Z"/></svg></span><h3>一起完成当前的工作</h3><p>写文章、完善商品，或查询站内数据。告诉我你想做什么。</p><div class="oyiso-agent-examples"><button type="button" class="button" data-agent-example="查找缺少短描述和 SEO 信息的商品，先列出需要完善的内容。">检查商品内容</button><button type="button" class="button" data-agent-example="我想完善一个商品的长短描述和 SEO 信息。请先询问商品 ID，再读取商品并核对现有信息，生成修改预览。">完善商品文案</button></div><p class="oyiso-agent-empty-note">修改会先生成预览，由你确认后执行。</p></div></div>
+                <div class="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite"><div class="oyiso-agent-empty"><span class="oyiso-agent-empty-mark" aria-hidden="true"><?php self::icon('square-pen'); ?></span><h3>一起完成当前的工作</h3><p>写文章、完善商品，或查询站内数据。告诉我你想做什么。</p><div class="oyiso-agent-examples"><button type="button" class="button" data-agent-example="查找缺少短描述和 SEO 信息的商品，先列出需要完善的内容。">检查商品内容</button><button type="button" class="button" data-agent-example="我想完善一个商品的长短描述和 SEO 信息。请先询问商品 ID，再读取商品并核对现有信息，生成修改预览。">完善商品文案</button></div><p class="oyiso-agent-empty-note">修改会先生成预览，由你确认后执行。</p></div></div>
                 <span class="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden><span class="oyiso-agent-response-dot" aria-hidden="true"></span><span data-agent-response-label>正在准备回复…</span></span>
             </div>
             <div data-agent-progress-parking hidden><details class="oyiso-agent-progress" hidden><summary><span class="oyiso-agent-progress-title">执行过程</span><span class="oyiso-agent-progress-state" data-agent-status>尚未开始</span></summary><div class="oyiso-agent-progress-body"><p class="description oyiso-agent-progress-usage" data-agent-usage></p><ol class="oyiso-agent-progress-events" data-agent-events></ol></div></details></div>
@@ -360,15 +367,15 @@ final class Oyiso_Agent_Admin
                     <div class="oyiso-agent-attachments" data-agent-attachments hidden></div>
                     <textarea id="oyiso-agent-prompt" rows="1" maxlength="4000" placeholder="发送消息，或粘贴图片和文件…"></textarea>
                     <div class="oyiso-agent-composer-actions">
-                        <button type="button" class="oyiso-agent-icon-button" data-agent-attach aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><input type="file" data-agent-file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.mp4,.webm,application/pdf,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.css,.js,.ts,.php,.sql" hidden>
+                        <button type="button" class="oyiso-agent-icon-button" data-agent-attach aria-label="添加附件" title="添加附件"><?php self::icon('paperclip'); ?></button><input type="file" data-agent-file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.mp4,.webm,application/pdf,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.css,.js,.ts,.php,.sql" hidden>
                         <select id="oyiso-agent-model" class="oyiso-agent-model-picker" data-agent-model aria-label="对话模型"><option value="">暂无可用模型</option></select>
                         <div>
                             <span class="oyiso-agent-context" data-agent-context>
                                 <button type="button" class="oyiso-agent-context-button" data-agent-context-button aria-label="上下文用量尚未获取" aria-describedby="oyiso-agent-context-detail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="oyiso-agent-context-track" cx="12" cy="12" r="9"/><circle class="oyiso-agent-context-value" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span data-agent-context-percent>—</span></button>
                                 <span class="oyiso-agent-context-detail" id="oyiso-agent-context-detail" role="tooltip"><strong>上下文用量</strong><span data-agent-context-count>最近输入：—</span><span data-agent-context-limit>模型容量：未知</span></span>
                             </span>
-                            <button type="button" class="button oyiso-agent-composer-control" data-agent-cancel aria-label="停止回复" title="停止回复" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
-                            <button type="button" class="button button-primary oyiso-agent-composer-control" data-agent-send aria-label="发送" title="发送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+                            <button type="button" class="button oyiso-agent-composer-control" data-agent-cancel aria-label="停止回复" title="停止回复" hidden><?php self::icon('square'); ?></button>
+                            <button type="button" class="button button-primary oyiso-agent-composer-control" data-agent-send aria-label="发送" title="发送"><?php self::icon('arrow-up'); ?></button>
                         </div>
                     </div>
                 </div>

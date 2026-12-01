@@ -1,20 +1,18 @@
 (() => {
     'use strict';
-    window.oyisoAgentHistory = ({ api, openRun, current, updated, removed, unavailable, canDelete, deleting }) => {
+    window.oyisoAgentHistory = ({ api, createIcon, openRun, current, updated, removed, unavailable, canDelete, deleting }) => {
         const panel = document.getElementById('oyiso-agent-panel');
         const dialog = document.querySelector('[data-agent-delete-dialog]');
         const find = (root, selector) => root.querySelector(selector);
         const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
         const statuses = { queued: '等待执行', running: '执行中', waiting: '等待确认', awaiting_input: '等待补充', blocked: '无法继续', completed: '已完成', failed: '执行失败', cancelled: '已取消' };
         const lists = [...document.querySelectorAll('[data-agent-runs]')].map(root => ({ root, inline: root.dataset.agentRuns === 'panel', page: 1, pages: 1, items: [], selected: new Set(), selecting: false, loading: false, loaded: false }));
-        const trash = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
-        const stop = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
         let pending = [], returnFocus, busy = false;
         const unavailableIds = new Set();
 
-        function icon(label, svg) {
+        function iconButton(label, name) {
             const button = node('button', 'oyiso-agent-icon-button'); button.type = 'button'; button.title = label; button.setAttribute('aria-label', label);
-            button.innerHTML = svg; // Static icon markup only.
+            button.append(createIcon(name));
             return button;
         }
         function syncSelection(list) {
@@ -52,7 +50,7 @@
                 const actions = list.inline ? row : node('td'); actions.append(button);
                 const tools = node('div', 'oyiso-agent-history-row-actions');
                 if (['queued', 'running', 'waiting'].includes(item.status)) {
-                    const cancel = icon('取消任务', stop);
+                    const cancel = iconButton('取消任务', 'square');
                     cancel.addEventListener('click', async () => {
                         cancel.disabled = true;
                         try { updated(await api(`runs/${item.id}/cancel`, { method: 'POST', body: '{}' })); reload(true); }
@@ -66,7 +64,7 @@
                     });
                     tools.append(cancel);
                 }
-                const remove = icon(`删除对话：${item.title}`, trash); remove.dataset.agentHistoryRemove = item.id;
+                const remove = iconButton(`删除对话：${item.title}`, 'trash'); remove.dataset.agentHistoryRemove = item.id;
                 remove.addEventListener('click', () => confirmDelete([item.id], remove)); tools.append(remove);
                 actions.append(tools);
                 if (!list.inline) row.append(actions);

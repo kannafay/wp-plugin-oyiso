@@ -197,4 +197,19 @@ final class FrontendTest extends TestCase
         $field = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['id'] ?? '') === 'agent_frontend'))[0];
         self::assertSame('switcher', $field['type']); self::assertFalse($field['default']);
     }
+
+    public function testModelConfigurationRendersTheBrowserLauncherPreferenceAfterFrontendAccess(): void
+    {
+        $section = array_values(array_filter(CSF::$args['sections']['oyiso'], static fn(array $section): bool => ($section['id'] ?? '') === 'agent-model'))[0];
+        $fields = $section['fields'];
+        $frontend = array_search('agent_frontend', array_map(static fn(array $field): ?string => $field['id'] ?? null, $fields), true);
+        self::assertIsInt($frontend);
+        $launcher = $fields[$frontend + 1];
+        self::assertSame('显示悬浮球', $launcher['title']);
+        self::assertSame(['agent_enabled', '==', 'true'], $launcher['dependency']);
+        ob_start(); CSF::field($launcher, '', 'oyiso'); $html = ob_get_clean();
+        self::assertStringContainsString('role="switch"', $html);
+        self::assertStringContainsString('data-agent-launcher-toggle', $html);
+        self::assertStringNotContainsString(' name=', $html);
+    }
 }

@@ -1,5 +1,17 @@
 .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-model-field { padding: 20px 28px; }
 .csf-options[data-unique="oyiso"] .csf-field.oyiso-agent-model-providers { padding: 24px 28px; }
+.oyiso-agent-launcher-preference { position: relative; float: left; display: inline-flex; align-items: center; justify-content: flex-end; width: 60px; height: 26px; margin: 0; padding: 4px; border: 0; border-radius: 4px; background: #b34444; color: #fff; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; }
+.oyiso-agent-launcher-preference::after { content: ''; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 18px; border-radius: 4px; background: #fff; box-shadow: 1px 1px 1px #0002; transition: inset-inline-start var(--oyiso-agent-control-duration, 150ms) ease; }
+.oyiso-agent-launcher-preference, .oyiso-agent-model-field .csf--switcher { transition: background-color var(--oyiso-agent-control-duration, 150ms) ease; }
+.oyiso-agent-launcher-preference[aria-checked="true"] { justify-content: flex-start; background: #268020; }
+.oyiso-agent-launcher-preference[aria-checked="true"]::after { inset-inline-start: 32px; }
+.oyiso-agent-launcher-preference[aria-checked="false"] > :first-child, .oyiso-agent-launcher-preference[aria-checked="true"] > :last-child { display: none; }
+.oyiso-agent-launcher-preference:focus-visible { outline: 2px solid var(--wp-admin-theme-color, #3858e9); outline-offset: 2px; }
+.oyiso-agent-launcher-preference:disabled { opacity: .6; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-agent-launcher-preference, .oyiso-agent-launcher-preference::after,
+    .csf-field-switcher.oyiso-agent-model-field :is(.csf--switcher, .csf--ball) { transition: none; }
+}
 .oyiso-agent-advanced-options { border: 1px solid #dcdcde; border-radius: 4px; }
 .oyiso-agent-advanced-options > summary { padding: 12px 16px; background: #f6f7f7; color: #1d2327; font-weight: 600; cursor: pointer; }
 .oyiso-agent-advanced-options[open] > summary { border-bottom: 1px solid #dcdcde; }

@@ -64,6 +64,16 @@ final class Oyiso_Agent_Model_Settings
         return is_wp_error($result) ? $result : new WP_REST_Response(['connections' => Oyiso_Agent_Connections::view()], $id !== '' ? 200 : 201);
     }
 
+    public static function renderLauncherPreference(): void
+    {
+        ?>
+        <button type="button" class="oyiso-agent-launcher-preference" role="switch" aria-label="显示悬浮球" aria-checked="true" data-agent-launcher-toggle disabled>
+            <span aria-hidden="true">启用</span><span aria-hidden="true">禁用</span>
+        </button>
+        <span class="csf--label">仅在当前账号和浏览器生效。</span>
+        <?php
+    }
+
     public static function render(): void
     {
         $data = ['connections' => Oyiso_Agent_Connections::view(), 'presets' => Oyiso_Agent_Connectors::connectionPresets(), 'protocols' => Oyiso_Agent_Connectors::protocols()];
