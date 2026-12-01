@@ -107,7 +107,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
     line-height: 1;
     vertical-align: middle;
     text-decoration: none;
-    transition: all 0.2s ease;
+    transition: color 150ms ease, border-color 150ms ease;
     outline: none !important;
     box-shadow: none !important;
 }

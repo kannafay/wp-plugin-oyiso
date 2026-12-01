@@ -78,6 +78,12 @@ body:has(.oyiso-settings) #wpfooter {
     display: none !important;
 }
 
+/* Override WP common.css global `a { transition-property: border, background, color }` */
+.oyiso-settings a,
+.oyiso-settings-drawer a {
+    transition-property: color, border-color;
+}
+
 /* ==========================================================================
    Root Canvas & Layout
    ========================================================================== */

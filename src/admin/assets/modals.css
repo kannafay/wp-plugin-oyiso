@@ -1,7 +1,7 @@
 .oyiso-modal-motion { opacity: 0; transition: opacity .15s ease-out; }
 .oyiso-modal-motion.is-open { opacity: 1; }
 .oyiso-modal-native, .oyiso-modal-surface { transform: scale(.9); transition: opacity .15s ease-out, transform .2s cubic-bezier(.4, 0, .2, 1); }
-.oyiso-modal-native.is-open, .oyiso-modal-motion.is-open > .oyiso-modal-surface { transform: scale(1); }
+.oyiso-modal-native.is-open, .oyiso-modal-motion.is-open > .oyiso-modal-surface { transform: none; }
 .oyiso-modal-native::backdrop { opacity: 0; transition: opacity .15s ease-out; }
 .oyiso-modal-native.is-open::backdrop { opacity: 1; }
 .oyiso-confirm-dialog { position: fixed; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 8px; background: #fff; color: #1e1e1e; box-sizing: border-box; overflow: hidden; box-shadow: 0 4px 20px #00000026, 0 1px 3px #00000014; }

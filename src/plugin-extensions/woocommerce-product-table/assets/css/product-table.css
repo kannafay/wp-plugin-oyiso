@@ -115,7 +115,7 @@ body.oyiso-wc-product-table-body {
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s;
 }
 
 .opt-header__site-link:hover {
@@ -219,7 +219,7 @@ body.oyiso-wc-product-table-body {
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .opt button.opt-btn:hover:not(:disabled) {
@@ -449,7 +449,7 @@ body.oyiso-wc-product-table-body {
     color: var(--opt-text-secondary);
     cursor: pointer;
     font-size: 12px;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s;
 }
 
 .oyiso-product-table__specs-summary:hover {
@@ -489,7 +489,7 @@ body.oyiso-wc-product-table-body {
     border-radius: 3px;
     color: var(--opt-text-secondary);
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition: color 0.15s;
     opacity: 1 !important;
     visibility: visible !important;
 }
@@ -730,7 +730,6 @@ body.oyiso-wc-product-table-body {
     font-weight: 500;
     text-align: left;
     cursor: pointer;
-    transition: background 0.1s;
 }
 
 .opt button.opt-dropdown__item:hover {
