@@ -1,6 +1,9 @@
 import { createPortal, createRoot, flushSync, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { Bell, BookOpen, Bot, ChartNoAxesColumn, ChevronDown, HardDrive, Package, Search, ShieldCheck } from 'lucide-react';
+import { Button } from '@base-ui/react/button';
+import { Autocomplete } from '@base-ui/react/autocomplete';
+import { Menu } from '@base-ui/react/menu';
+import { Bell, BookOpen, Bot, Cat, ChartNoAxesColumn, Check, Ellipsis, HardDrive, Package, RotateCcw, Save, Search, ShieldCheck, X } from 'lucide-react';
 import { SettingControl } from './setting-controls';
 
 const icons = {
@@ -9,63 +12,136 @@ const icons = {
     'rest-api': BookOpen,
 };
 
-function HeaderActions({ saving, reset }) {
+function SettingsSearch({ items, select }) {
+    const [query, setQuery] = useState('');
+    const term = query.trim().toLowerCase();
+    const filteredItems = useMemo(() => {
+        const rank = page => {
+            const title = page.title.toLowerCase();
+            if (title === term) return 0;
+            return title.includes(term) ? 1 : 2;
+        };
+        return term ? items.filter(page => page.search.includes(term)).sort((a, b) => rank(a) - rank(b)) : [];
+    }, [items, term]);
+
+    return (
+        <Autocomplete.Root items={items} filteredItems={filteredItems} itemToStringValue={page => page.title}
+            value={query} onValueChange={(value, details) => setQuery(details.reason === 'item-press' ? '' : value)}
+            autoHighlight openOnInputClick={false}>
+            <Autocomplete.InputGroup className="oyiso-settings-search">
+                <Search aria-hidden="true" />
+                <Autocomplete.Input aria-label="搜索设置" placeholder="搜索设置" autoComplete="off" />
+                <Autocomplete.Clear aria-label="清除搜索"><X aria-hidden="true" /></Autocomplete.Clear>
+            </Autocomplete.InputGroup>
+            <Autocomplete.Portal>
+                <Autocomplete.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={12}>
+                    <Autocomplete.Popup className="oyiso-settings-popup oyiso-settings-search-results">
+                        {term && <Autocomplete.Empty className="oyiso-settings-empty">没有匹配的设置</Autocomplete.Empty>}
+                        <Autocomplete.List>
+                            {page => (
+                                <Autocomplete.Item key={page.id} value={page} className="oyiso-settings-popup-item" onClick={() => {
+                                    select(page.id);
+                                    setQuery('');
+                                    window.scrollTo({ top: 0, behavior: 'instant' });
+                                }}>
+                                    <span>{page.title}</span>
+                                    {page.category && <small>{page.category}</small>}
+                                </Autocomplete.Item>
+                            )}
+                        </Autocomplete.List>
+                    </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+            </Autocomplete.Portal>
+        </Autocomplete.Root>
+    );
+}
+
+function HeaderActions({ saving, reset, menuTrigger }) {
     return (
         <div className="oyiso-settings-actions">
-            <button type="submit" className="button button-primary" disabled={saving}>{saving ? '保存中…' : '保存配置'}</button>
-            <button type="button" className="button" disabled={saving} onClick={() => reset('reset_page')}>恢复此页</button>
-            <button type="button" className="button oyiso-settings-danger" disabled={saving} onClick={() => reset('reset_all')}>恢复全部</button>
+            <Button type="submit" className="oyiso-settings-save" disabled={saving}>
+                <Save aria-hidden="true" />{saving ? '保存中…' : '保存配置'}
+            </Button>
+            <Menu.Root modal={false}>
+                <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="更多操作" title="更多操作" disabled={saving}>
+                    <Ellipsis aria-hidden="true" />
+                </Menu.Trigger>
+                <Menu.Portal>
+                    <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={8} collisionPadding={12}>
+                        <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu">
+                            <Menu.Item className="oyiso-settings-popup-item" onClick={() => reset('reset_page')}>
+                                <RotateCcw aria-hidden="true" />恢复此页
+                            </Menu.Item>
+                            <Menu.Item className="oyiso-settings-popup-item oyiso-settings-menu-danger" onClick={() => reset('reset_all')}>
+                                <RotateCcw aria-hidden="true" />恢复全部
+                            </Menu.Item>
+                        </Menu.Popup>
+                    </Menu.Positioner>
+                </Menu.Portal>
+            </Menu.Root>
         </div>
     );
 }
 
-function Navigation({ menu, active, expanded, setExpanded, select, query, searchIndex }) {
-    function link(page) {
-        return (
-            <a href={'#tab=' + page.id} data-tab-id={page.id} aria-current={page.id === active ? 'page' : undefined}
-                onClick={event => {
-                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    select(page.id);
-                }}>{page.title}</a>
-        );
+function Navigation({ menu, active, select }) {
+    const selected = menu.find(group => group.id === active || group.pages.some(page => page.id === active));
+    const categories = useRef(null);
+    const sections = useRef(null);
+
+    function follow(event, id) {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        select(id);
     }
-    if (query.trim()) {
-        const matches = searchIndex.filter(page => page.search.includes(query.trim().toLowerCase()));
-        return matches.length
-            ? <ul className="oyiso-settings-search-results">{matches.map(page => <li key={page.id}>{link(page)}</li>)}</ul>
-            : <p className="oyiso-settings-empty" role="status">没有匹配的设置</p>;
-    }
+
+    useLayoutEffect(() => {
+        function showCurrent() {
+            for (const list of [categories.current, sections.current]) {
+                const current = list?.querySelector('[aria-current]');
+                if (!current || list.scrollWidth <= list.clientWidth) continue;
+                const item = current.getBoundingClientRect();
+                const area = list.getBoundingClientRect();
+                if (item.left < area.left) list.scrollLeft += item.left - area.left;
+                else if (item.right > area.right) list.scrollLeft += item.right - area.right;
+            }
+        }
+        showCurrent();
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(showCurrent) : null;
+        if (categories.current) observer?.observe(categories.current);
+        if (sections.current) observer?.observe(sections.current);
+        return () => observer?.disconnect();
+    }, [active]);
+
     return (
-        <ul>
-            {menu.map(group => {
-                const Icon = icons[group.id] || Package;
-                const open = expanded === group.id;
-                const current = group.pages.some(page => page.id === active);
-                return (
-                    <li key={group.id} className={current ? 'has-active-page' : undefined}>
-                        {group.pages.length ? (
-                            <>
-                                <button type="button" className="oyiso-settings-nav-group" aria-expanded={open}
-                                    aria-controls={'oyiso-nav-' + group.id} onClick={() => setExpanded(open ? '' : group.id)}>
-                                    <Icon aria-hidden="true" /><span>{group.title}</span><ChevronDown className="oyiso-settings-nav-arrow" aria-hidden="true" />
-                                </button>
-                                <ul id={'oyiso-nav-' + group.id} hidden={!open}>
-                                    {group.pages.map(page => <li key={page.id}>{link(page)}</li>)}
-                                </ul>
-                            </>
-                        ) : (
-                            <a className="oyiso-settings-nav-group" href={'#tab=' + group.id} data-tab-id={group.id}
-                                aria-current={active === group.id ? 'page' : undefined} onClick={event => {
-                                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                                    event.preventDefault();
-                                    select(group.id);
-                                }}><Icon aria-hidden="true" />{group.title}</a>
-                        )}
-                    </li>
-                );
-            })}
-        </ul>
+        <>
+            <ul className="oyiso-settings-categories" ref={categories} aria-label="设置分类">
+                {menu.map(group => {
+                    const Icon = icons[group.id] || Package;
+                    const current = group === selected;
+                    const destination = current ? active : group.pages[0]?.id ?? group.id;
+                    const hasSections = group.pages.length > 1;
+                    return (
+                        <li key={group.id}>
+                            <a href={'#tab=' + destination} data-tab-id={hasSections ? undefined : destination}
+                                data-settings-category={group.id} aria-current={current ? (hasSections ? 'location' : 'page') : undefined}
+                                onClick={event => follow(event, destination)}>
+                                <Icon aria-hidden="true" /><span>{group.title}</span>
+                            </a>
+                        </li>
+                    );
+                })}
+            </ul>
+            {selected?.pages.length > 1 && (
+                <ul className="oyiso-settings-subnav" ref={sections} aria-label={selected.title}>
+                    {selected.pages.map(page => (
+                        <li key={page.id}>
+                            <a href={'#tab=' + page.id} data-tab-id={page.id} aria-current={page.id === active ? 'page' : undefined}
+                                onClick={event => follow(event, page.id)}>{page.title}</a>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </>
     );
 }
 
@@ -99,12 +175,12 @@ function SettingTabs({ keyId, titles }) {
     );
 }
 
-function ResetDialog({ mode, close, apply }) {
+function ResetDialog({ mode, close, apply, menuTrigger }) {
     return (
         <AlertDialog.Root open={!!mode} onOpenChange={open => { if (!open) close(); }}>
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
-                <AlertDialog.Popup className="oyiso-settings-dialog">
+                <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={menuTrigger}>
                     <AlertDialog.Title>{mode === 'reset_all' ? '恢复全部设置' : '恢复此页设置'}</AlertDialog.Title>
                     <AlertDialog.Description>确认将{mode === 'reset_all' ? '所有插件设置' : '当前页面的设置'}恢复为默认值。</AlertDialog.Description>
                     <div className="oyiso-settings-actions">
@@ -151,34 +227,31 @@ function submittedSettings(form) {
 
 function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
-    const allLinks = useMemo(() => schema.menu.flatMap(group => group.pages.length ? group.pages : [group]), [schema]);
+    const allLinks = useMemo(() => schema.menu.flatMap(group => group.pages.length
+        ? group.pages.map(page => ({ ...page, category: group.title })) : [group]), [schema]);
     const sectionFromUrl = () => {
         const target = new URLSearchParams(location.hash.slice(1)).get('tab');
         if (target === 'ai-agent/agent-advanced') return 'ai-agent/agent-model';
         return pages.has(target) ? target : pages.keys().next().value;
     };
-    const parentFor = id => schema.menu.find(group => group.pages.some(page => page.id === id))?.id ?? '';
     const [active, setActive] = useState(sectionFromUrl);
-    const [expanded, setExpanded] = useState(() => parentFor(active));
-    const [query, setQuery] = useState('');
     const [saving, setSaving] = useState(false);
     const [reset, setReset] = useState('');
     const [notice, setNotice] = useState(null);
     const [errors, setErrors] = useState({});
+    const menuTrigger = useRef(null);
     const pending = useRef(false);
     const dirty = useRef(false);
     const revision = useRef(0);
     const searchIndex = useMemo(() => allLinks.map(page => ({
         ...page,
-        search: (page.title + ' ' + [...(pages.get(page.id)?.querySelectorAll('.oyiso-setting-title, .oyiso-setting-description, .oyiso-settings-heading') || [])]
+        search: ([page.title, page.category].join(' ') + ' ' + [...(pages.get(page.id)?.querySelectorAll('.oyiso-setting-title, .oyiso-setting-description, .oyiso-settings-heading') || [])]
             .map(element => element.textContent).join(' ')).toLowerCase(),
     })), [allLinks, pages]);
 
     function select(id) {
         if (!pages.has(id)) return false;
         setActive(id);
-        setExpanded(parentFor(id));
-        setQuery('');
         history.replaceState(null, '', '#tab=' + id);
         return true;
     }
@@ -202,7 +275,7 @@ function Settings({ schema, config, form }) {
             refreshDependencies(form);
         };
         const navigate = event => { if (select(event.detail)) event.preventDefault(); };
-        const pop = () => { const id = sectionFromUrl(); setActive(id); setExpanded(parentFor(id)); };
+        const pop = () => setActive(sectionFromUrl());
         const leaving = event => {
             if (!dirty.current) return;
             event.preventDefault();
@@ -280,25 +353,21 @@ function Settings({ schema, config, form }) {
     return (
         <>
             <header className="oyiso-settings-header">
-                <h1 className="oyiso-settings-title">橘子猫头</h1>
+                <div className="oyiso-settings-brand">
+                    <span className="oyiso-settings-mark" aria-hidden="true"><Cat /></span>
+                    <h1 className="oyiso-settings-title">橘子猫头</h1>
+                </div>
                 <div className="oyiso-settings-toolbar">
-                    <label className="oyiso-settings-search">
-                        <Search aria-hidden="true" />
-                        <input type="search" aria-label="搜索设置" placeholder="搜索设置" value={query}
-                            onChange={event => setQuery(event.currentTarget.value)}
-                            onKeyDown={event => {
-                                if (event.key !== 'Enter' || !query.trim()) return;
-                                event.preventDefault();
-                                const first = searchIndex.find(page => page.search.includes(query.trim().toLowerCase()));
-                                if (first) select(first.id);
-                            }} />
-                    </label>
-                    <HeaderActions saving={saving} reset={setReset} />
+                    <SettingsSearch items={searchIndex} select={select} />
+                    <HeaderActions saving={saving} reset={setReset} menuTrigger={menuTrigger} />
                 </div>
             </header>
-            {notice ? <div className={'oyiso-settings-notice' + (notice.error ? ' is-error' : '')} role={notice.error ? 'alert' : 'status'}>{notice.text}</div> : null}
-            {createPortal(<Navigation menu={schema.menu} active={active} expanded={expanded} setExpanded={setExpanded} select={select} query={query} searchIndex={searchIndex} />, document.getElementById('oyiso-settings-nav'))}
-            {createPortal(<HeaderActions saving={saving} reset={setReset} />, document.getElementById('oyiso-settings-footer-actions'))}
+            {notice ? (
+                <div className={'oyiso-settings-notice' + (notice.error ? ' is-error' : '')} role={notice.error ? 'alert' : 'status'}>
+                    {!notice.error && <Check aria-hidden="true" />}{notice.text}
+                </div>
+            ) : null}
+            {createPortal(<Navigation menu={schema.menu} active={active} select={select} />, document.getElementById('oyiso-settings-nav'))}
             {schema.fields.map(field => createPortal(<SettingControl field={field} config={config} />,
                 form.querySelector('[data-setting-control="' + field.key + '"]'), field.key))}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
@@ -306,7 +375,7 @@ function Settings({ schema, config, form }) {
                 const body = form.querySelector('[data-setting-id="' + CSS.escape(id) + '"] > .oyiso-setting-body');
                 return body ? createPortal(<p className="oyiso-setting-error" role="alert">{message}</p>, body, id) : null;
             })}
-            <ResetDialog mode={reset} close={() => setReset('')} apply={() => {
+            <ResetDialog mode={reset} menuTrigger={menuTrigger} close={() => setReset('')} apply={() => {
                 const operation = reset;
                 setReset('');
                 save(operation);

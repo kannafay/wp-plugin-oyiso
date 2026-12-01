@@ -1,8 +1,8 @@
 .oyiso-rest-api-docs {
-    --rest-api-ink: #202b40;
-    --rest-api-muted: #526178;
-    --rest-api-border: #dce3ef;
-    --rest-api-surface: #f4f6fb;
+    --rest-api-ink: var(--oyiso-settings-text, #202b40);
+    --rest-api-muted: var(--oyiso-settings-muted, #526178);
+    --rest-api-border: var(--oyiso-settings-line, #dce3ef);
+    --rest-api-surface: var(--oyiso-settings-control, #f4f6fb);
     --rest-api-code: #172338;
     container-type: inline-size;
     color: var(--rest-api-ink);
@@ -24,7 +24,7 @@
 
 .oyiso-rest-api-docs .oyiso-rest-api-header h2 {
     margin: 0;
-    font-size: 25px;
+    font-size: var(--oyiso-settings-page-title, 25px);
     font-weight: 650;
     line-height: 1.2;
     letter-spacing: -.02em;
