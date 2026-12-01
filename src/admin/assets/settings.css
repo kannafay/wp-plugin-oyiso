@@ -20,7 +20,6 @@
 
 .oyiso-settings {
     --oyiso-settings-margin: 20px;
-    --oyiso-settings-page-width: 980px;
     --oyiso-settings-page-padding: clamp(20px, 3cqi, 40px);
     --oyiso-settings-frame-height: calc(100dvh - var(--wp-admin--admin-bar--height, 32px) - 2 * var(--oyiso-settings-margin) - 67px);
 
@@ -56,8 +55,6 @@
 
 .oyiso-settings-header-inner, .oyiso-settings-content {
     inline-size: 100%;
-    max-inline-size: var(--oyiso-settings-page-width);
-    margin-inline: auto;
     padding-inline: var(--oyiso-settings-page-padding);
 }
 
@@ -250,12 +247,7 @@
 .oyiso-settings-category[data-panel-open] .oyiso-settings-category-chevron { transform: rotate(180deg); }
 .oyiso-settings-category-heading { margin: 0; }
 .oyiso-settings-accordion { display: flex; flex: 1; flex-direction: column; gap: 3px; }
-.oyiso-settings-nav-group[data-settings-category="plugin"] {
-    order: 1;
-    margin-block-start: auto;
-    padding-block-start: 9px;
-    border-block-start: 1px solid var(--oyiso-settings-line);
-}
+.oyiso-settings-nav-group[data-settings-category="plugin"] { order: 1; }
 .oyiso-settings-accordion-panel {
     display: grid;
     grid-template-rows: 1fr;
@@ -325,7 +317,7 @@
 
 .oyiso-settings-content { padding-block: 28px 40px; }
 
-.oyiso-settings-overview { display: grid; gap: 22px; }
+.oyiso-settings-overview { container: oyiso-overview / inline-size; display: grid; gap: 22px; }
 .oyiso-overview-status {
     border: 1px solid #cde8db;
     border-radius: 8px;
@@ -348,7 +340,7 @@
 .oyiso-overview-status-row svg, .oyiso-overview-action svg { flex: none; inline-size: 14px; block-size: 14px; }
 .oyiso-overview-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1px;
     border: 1px solid var(--oyiso-settings-line);
     border-radius: 8px;
@@ -822,6 +814,9 @@
     .oyiso-settings-breadcrumb-group { display: none; }
     .oyiso-settings-section { gap: 13px; }
     .oyiso-setting { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+}
+
+@container oyiso-overview (max-width: 640px) {
     .oyiso-overview-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
