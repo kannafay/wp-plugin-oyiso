@@ -356,13 +356,6 @@ body:has(.oyiso-settings) #wpfooter {
     flex-direction: column;
 }
 
-.oyiso-settings-nav-group[data-pinned-bottom="true"] {
-    order: 1;
-    margin-block-start: auto;
-    padding-block-start: 10px;
-    border-block-start: 1px solid var(--oyiso-border);
-}
-
 .oyiso-settings-accordion-panel {
     display: grid;
     grid-template-rows: 1fr;
@@ -578,8 +571,7 @@ body:has(.oyiso-settings) #wpfooter {
     z-index: 20;
     block-size: 60px;
     border-block-end: 1px solid var(--oyiso-border);
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.96);
 }
 
 .oyiso-settings-header {
@@ -660,26 +652,22 @@ body:has(.oyiso-settings) #wpfooter {
     justify-content: center;
     gap: 6px;
     block-size: 34px;
+    border: 1px solid transparent;
     border-radius: 6px;
     font: inherit;
     font-size: 13px;
     font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
     outline: none;
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
-}
-
-.oyiso-settings-revert:active:not(:disabled),
-.oyiso-settings-save:active:not(:disabled),
-.oyiso-settings-more:active:not(:disabled) {
-    transform: scale(0.98);
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .oyiso-settings-revert,
 .oyiso-settings-more {
-    border: 1px solid var(--oyiso-input);
+    border-color: var(--oyiso-input);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
@@ -702,7 +690,7 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-save {
     padding: 0 14px;
-    border: 0;
+    border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
     box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
@@ -1001,20 +989,17 @@ body:has(.oyiso-settings) #wpfooter {
     font: inherit;
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 1;
     text-decoration: none;
     box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .oyiso-overview-action:hover {
     background: var(--oyiso-sidebar);
     border-color: #bdc9de;
     color: var(--oyiso-fg);
-}
-
-.oyiso-overview-action:active {
-    transform: scale(0.98);
 }
 
 .oyiso-overview-action-primary {
@@ -1045,24 +1030,33 @@ body:has(.oyiso-settings) #wpfooter {
     row-gap: 0;
 }
 
-/* Override legacy WP blue-outline buttons inside settings to match prototype outline style */
-.oyiso-settings .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+/* Unify WordPress .button geometry across all states to prevent hover/state height jitter */
+.oyiso-settings :is(.button, .button-primary, .button-secondary) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 32px;
+    min-height: 34px;
+    min-block-size: 34px;
     padding: 0 12px;
-    border: 1px solid var(--oyiso-input);
+    border-width: 1px;
+    border-style: solid;
     border-radius: 6px;
-    background: var(--oyiso-bg);
-    color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
     font-size: 13px;
     font-weight: 500;
     line-height: 1;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    vertical-align: middle;
+    text-decoration: none;
+    transform: none;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-settings .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+    border-color: var(--oyiso-input);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
 .oyiso-settings .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
@@ -1072,12 +1066,16 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
-    min-block-size: 32px;
-    padding: 0 12px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
+    border-color: transparent;
+    background: var(--oyiso-color-primary);
+    color: #fff;
     box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+}
+
+.oyiso-settings .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+    border-color: transparent;
+    background: var(--oyiso-color-primary-hover);
+    color: #fff;
 }
 
 .oyiso-settings-heading {

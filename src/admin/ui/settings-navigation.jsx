@@ -172,14 +172,12 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
                 {menu.map(group => {
                     const Icon = categoryIcons[group.id] || Package;
                     const pages = group.pages.length ? group.pages : [{ id: group.id, title: group.title }];
-                    const pinnedBottom = group.id === 'plugin';
                     return (
                         <Accordion.Item
                             key={group.id}
                             value={group.id}
                             className="oyiso-settings-nav-group"
                             data-settings-category={group.id}
-                            data-pinned-bottom={pinnedBottom ? 'true' : undefined}
                             data-current={group.id === groupId || undefined}
                         >
                             <Accordion.Header className="oyiso-settings-category-heading">
