@@ -585,10 +585,14 @@ body:has(.oyiso-settings) #wpfooter {
     block-size: 100%;
 }
 
-.oyiso-settings-header-inner,
+.oyiso-settings-header-inner {
+    inline-size: 100%;
+    padding-inline: 32px;
+}
+
 .oyiso-settings-content {
     inline-size: 100%;
-    max-inline-size: 960px;
+    max-inline-size: 1160px;
     margin-inline: auto;
     padding-inline: 40px;
 }
@@ -1195,7 +1199,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-input input:not([type="number"]) {
-    inline-size: min(100%, 460px);
+    inline-size: min(100%, 520px);
 }
 
 .oyiso-setting-input input[type="number"] {
@@ -1203,7 +1207,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-body textarea {
-    inline-size: min(100%, 68ch);
+    inline-size: min(100%, 76ch);
     padding: 8px 12px;
     line-height: 1.55;
 }
