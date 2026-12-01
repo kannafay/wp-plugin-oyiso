@@ -188,7 +188,7 @@
             actions.append(test, action('编辑', event => open(row, event.currentTarget)), action('删除', () => remove(row), 'oyiso-agent-provider-delete')); controls.append(actions);
             tr.append(name, make('td', protocols[row.protocol]?.name || row.protocol), models, make('td', row.configured ? '已配置' : '未配置'), controls); body.append(tr);
         }
-        if (!rows.length) { const tr = make('tr'); const td = make('td', '还没有模型连接，点击「添加提供商」开始配置。', 'oyiso-agent-provider-empty'); td.colSpan = 5; tr.append(td); body.append(tr); }
+        if (!rows.length) { const tr = make('tr'); const td = make('td', '还没有模型提供商。', 'oyiso-agent-provider-empty'); td.colSpan = 5; tr.append(td); body.append(tr); }
         $('[data-provider-add]').disabled = busy;
     }
     function open(row, target) {

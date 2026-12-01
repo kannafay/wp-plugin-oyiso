@@ -1245,16 +1245,10 @@ final class AgentTest extends TestCase
         self::assertTrue(wp_style_is('oyiso-agent', 'enqueued'));
         ob_start(); Oyiso_Agent_Admin::panel(); $html = ob_get_clean();
         self::assertStringContainsString('aria-labelledby="oyiso-agent-title" hidden', $html);
-        self::assertStringContainsString('id="oyiso-agent-chat"', $html);
         self::assertStringContainsString('id="oyiso-agent-launcher-wrap"', $html);
         self::assertStringContainsString('style="visibility: hidden" data-agent-initializing', $html);
-        self::assertStringContainsString('aria-label="调整助手宽度"', $html);
-        self::assertSame(8, substr_count($html, 'data-agent-resize="'));
-        self::assertStringContainsString('data-agent-drag tabindex="-1"', $html);
-        self::assertStringContainsString('data-agent-toolbar-mount', $html);
+        self::assertStringContainsString('data-agent-panel-mount', $html);
         self::assertStringContainsString('data-agent-model-settings-url=', $html);
-        self::assertStringContainsString('data-agent-runs="panel"', $html);
-        self::assertStringContainsString('data-agent-history-dismiss', $html);
         self::assertStringNotContainsString('data-agent-tab="ai-agent/agent-records"', $html);
         self::assertStringNotContainsString('title="拖动调整宽度', $html);
         self::assertStringNotContainsString('<form', $html);

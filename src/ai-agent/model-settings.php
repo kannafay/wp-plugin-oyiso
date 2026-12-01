@@ -69,7 +69,7 @@ final class Oyiso_Agent_Model_Settings
         $data = ['connections' => Oyiso_Agent_Connections::view(), 'presets' => Oyiso_Agent_Connectors::connectionPresets(), 'protocols' => Oyiso_Agent_Connectors::protocols()];
         ?>
         <div class="oyiso-agent-settings" data-agent-settings data-state="<?php echo esc_attr((string) wp_json_encode($data)); ?>">
-            <div class="oyiso-agent-settings-heading"><div><h3>模型提供商</h3><p class="description">每个连接独立保存密钥，同一家提供商可以添加多次。</p></div><button type="button" class="button button-primary" data-provider-add>添加提供商</button></div>
+            <div class="oyiso-agent-settings-heading"><div><h3>模型提供商</h3><p class="description">每个连接独立保存密钥，同一家提供商可以添加多次。</p></div><button type="button" class="button" data-provider-add>添加提供商</button></div>
             <p data-provider-notice role="status" aria-live="polite" hidden></p>
             <div class="oyiso-agent-provider-table"><table class="widefat"><thead><tr><th>连接名称</th><th>接口协议</th><th>模型</th><th>密钥</th><th>操作</th></tr></thead><tbody data-provider-rows></tbody></table></div>
             <p class="description">提供商在弹窗内单独保存。保存后可在 AI 助手对话框中选择模型。<a href="<?php echo esc_url(admin_url('options-connectors.php')); ?>">管理 WordPress 连接器</a></p>

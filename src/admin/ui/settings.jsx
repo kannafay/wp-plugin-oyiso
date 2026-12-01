@@ -3,7 +3,8 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Menu } from '@base-ui/react/menu';
-import { Bell, BookOpen, Bot, Cat, ChartNoAxesColumn, Check, Ellipsis, HardDrive, Package, RotateCcw, Save, Search, ShieldCheck, X } from 'lucide-react';
+import { Toast } from '@base-ui/react/toast';
+import { Bell, BookOpen, Bot, ChartNoAxesColumn, Check, ChevronDown, CircleAlert, Ellipsis, HardDrive, LoaderCircle, Package, RotateCcw, Save, Search, ShieldCheck, X } from 'lucide-react';
 import { SettingControl } from './setting-controls';
 
 const icons = {
@@ -57,10 +58,11 @@ function SettingsSearch({ items, select }) {
 }
 
 function HeaderActions({ saving, reset, menuTrigger }) {
+    const SaveIcon = saving ? LoaderCircle : Save;
     return (
         <div className="oyiso-settings-actions">
             <Button type="submit" className="oyiso-settings-save" disabled={saving}>
-                <Save aria-hidden="true" />{saving ? '保存中…' : '保存配置'}
+                <SaveIcon className={saving ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />{saving ? '保存中…' : '保存配置'}
             </Button>
             <Menu.Root modal={false}>
                 <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="更多操作" title="更多操作" disabled={saving}>
@@ -85,8 +87,7 @@ function HeaderActions({ saving, reset, menuTrigger }) {
 
 function Navigation({ menu, active, select }) {
     const selected = menu.find(group => group.id === active || group.pages.some(page => page.id === active));
-    const categories = useRef(null);
-    const sections = useRef(null);
+    const mobileSections = useRef(null);
 
     function follow(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -94,64 +95,122 @@ function Navigation({ menu, active, select }) {
         select(id);
     }
 
+    function pageLinks(group, className, ref) {
+        return (
+            <ul className={className} ref={ref} aria-label={group.title}>
+                {group.pages.map(page => (
+                    <li key={page.id}>
+                        <a href={'#tab=' + page.id} data-tab-id={page.id} aria-current={page.id === active ? 'page' : undefined}
+                            onClick={event => follow(event, page.id)}>{page.title}</a>
+                    </li>
+                ))}
+            </ul>
+        );
+    }
+
     useLayoutEffect(() => {
+        const list = mobileSections.current;
+        if (!list) return;
         function showCurrent() {
-            for (const list of [categories.current, sections.current]) {
-                const current = list?.querySelector('[aria-current]');
-                if (!current || list.scrollWidth <= list.clientWidth) continue;
-                const item = current.getBoundingClientRect();
-                const area = list.getBoundingClientRect();
-                if (item.left < area.left) list.scrollLeft += item.left - area.left;
-                else if (item.right > area.right) list.scrollLeft += item.right - area.right;
-            }
+            const current = list.querySelector('[aria-current="page"]');
+            if (!current || list.scrollWidth <= list.clientWidth) return;
+            const item = current.getBoundingClientRect();
+            const area = list.getBoundingClientRect();
+            if (item.left < area.left) list.scrollLeft += item.left - area.left;
+            else if (item.right > area.right) list.scrollLeft += item.right - area.right;
         }
         showCurrent();
         const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(showCurrent) : null;
-        if (categories.current) observer?.observe(categories.current);
-        if (sections.current) observer?.observe(sections.current);
+        observer?.observe(list);
         return () => observer?.disconnect();
     }, [active]);
 
+    if (!selected) return null;
+    const ActiveIcon = icons[selected.id] || Package;
     return (
         <>
-            <ul className="oyiso-settings-categories" ref={categories} aria-label="设置分类">
+            <ul className="oyiso-settings-sidebar">
                 {menu.map(group => {
                     const Icon = icons[group.id] || Package;
                     const current = group === selected;
-                    const destination = current ? active : group.pages[0]?.id ?? group.id;
-                    const hasSections = group.pages.length > 1;
+                    if (group.pages.length <= 1) {
+                        const destination = group.pages[0]?.id ?? group.id;
+                        return (
+                            <li key={group.id}>
+                                <a className="oyiso-settings-category" href={'#tab=' + destination} data-tab-id={destination}
+                                    aria-current={current ? 'page' : undefined} onClick={event => follow(event, destination)}>
+                                    <Icon aria-hidden="true" /><span>{group.title}</span>
+                                </a>
+                            </li>
+                        );
+                    }
                     return (
                         <li key={group.id}>
-                            <a href={'#tab=' + destination} data-tab-id={hasSections ? undefined : destination}
-                                data-settings-category={group.id} aria-current={current ? (hasSections ? 'location' : 'page') : undefined}
-                                onClick={event => follow(event, destination)}>
-                                <Icon aria-hidden="true" /><span>{group.title}</span>
-                            </a>
+                            <details className="oyiso-settings-nav-group" name="oyiso-settings-nav-groups" open={current}
+                                data-settings-category={group.id} data-current={current || undefined}>
+                                <summary className="oyiso-settings-category">
+                                    <Icon aria-hidden="true" /><span>{group.title}</span>
+                                    <ChevronDown className="oyiso-settings-category-chevron" aria-hidden="true" />
+                                </summary>
+                                {pageLinks(group, 'oyiso-settings-sidebar-pages')}
+                            </details>
                         </li>
                     );
                 })}
             </ul>
-            {selected?.pages.length > 1 && (
-                <ul className="oyiso-settings-subnav" ref={sections} aria-label={selected.title}>
-                    {selected.pages.map(page => (
-                        <li key={page.id}>
-                            <a href={'#tab=' + page.id} data-tab-id={page.id} aria-current={page.id === active ? 'page' : undefined}
-                                onClick={event => follow(event, page.id)}>{page.title}</a>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <div className="oyiso-settings-mobile-nav">
+                <Menu.Root modal={false}>
+                    <Menu.Trigger className="oyiso-settings-module" aria-label={'切换设置分类，当前为' + selected.title}>
+                        <ActiveIcon aria-hidden="true" /><span>{selected.title}</span>
+                        <ChevronDown className="oyiso-settings-module-chevron" aria-hidden="true" />
+                    </Menu.Trigger>
+                    <Menu.Portal>
+                        <Menu.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={10}>
+                            <Menu.Popup className="oyiso-settings-popup oyiso-settings-module-menu">
+                                {menu.map(group => {
+                                    const Icon = icons[group.id] || Package;
+                                    const current = group === selected;
+                                    const destination = current ? active : group.pages[0]?.id ?? group.id;
+                                    return (
+                                        <Menu.LinkItem key={group.id} href={'#tab=' + destination}
+                                            aria-current={current ? 'location' : undefined} className="oyiso-settings-popup-item"
+                                            onClick={event => follow(event, destination)}>
+                                            <Icon aria-hidden="true" /><span>{group.title}</span>
+                                            {current && <Check className="oyiso-settings-module-check" aria-hidden="true" />}
+                                        </Menu.LinkItem>
+                                    );
+                                })}
+                            </Menu.Popup>
+                        </Menu.Positioner>
+                    </Menu.Portal>
+                </Menu.Root>
+                {selected.pages.length > 1 && pageLinks(selected, 'oyiso-settings-subnav', mobileSections)}
+            </div>
         </>
     );
 }
 
+function revealSetting(element) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    return element?.animate?.([
+        { opacity: 0.48, transform: 'translateY(5px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+    ], { duration: 190, easing: 'cubic-bezier(.2,.72,.25,1)' });
+}
+
 function SettingTabs({ keyId, titles }) {
     const [active, setActive] = useState(0);
+    const previous = useRef(active);
     const tablist = useRef(null);
     useLayoutEffect(() => {
+        let nextPanel;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
             panel.hidden = Number(panel.dataset.tabIndex) !== active;
+            if (!panel.hidden) nextPanel = panel;
         }
+        const animation = previous.current !== active ? revealSetting(nextPanel) : undefined;
+        previous.current = active;
+        return () => animation?.cancel();
     }, [active, keyId]);
     function navigate(event) {
         let next;
@@ -193,16 +252,19 @@ function ResetDialog({ mode, close, apply, menuTrigger }) {
     );
 }
 
-function refreshDependencies(form) {
+function refreshDependencies(form, animate = false) {
     for (const row of form.querySelectorAll('[data-setting-when]')) {
         const rules = JSON.parse(row.dataset.settingWhen);
-        row.classList.toggle('oyiso-setting-dependent-hidden', !rules.every(([name, operator, expected]) => {
+        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden');
+        const visible = rules.every(([name, operator, expected]) => {
             const value = form.elements.namedItem(name)?.value ?? '';
             let equal = String(value) === String(expected);
             if (expected === true || expected === 'true') equal = ['true', '1'].includes(String(value));
             if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
             return operator === '!=' ? !equal : equal;
-        }));
+        });
+        row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
+        if (animate && visible && wasHidden) revealSetting(row);
     }
 }
 
@@ -225,6 +287,32 @@ function submittedSettings(form) {
     return settings;
 }
 
+const resetToastKey = 'oyiso-settings:reset-notice';
+
+function SettingsToasts() {
+    const { toasts } = Toast.useToastManager();
+    return (
+        <Toast.Portal>
+            <Toast.Viewport className="oyiso-settings-toasts">
+                {toasts.map(toast => {
+                    const Icon = toast.type === 'error' ? CircleAlert : Check;
+                    return (
+                        <Toast.Root key={toast.id} toast={toast} className="oyiso-settings-toast">
+                            <Toast.Content className="oyiso-settings-toast-content">
+                                <Icon className="oyiso-settings-toast-icon" aria-hidden="true" />
+                                <Toast.Title className="oyiso-settings-toast-title" />
+                                <Toast.Close className="oyiso-settings-toast-close" aria-label="关闭提示">
+                                    <X aria-hidden="true" />
+                                </Toast.Close>
+                            </Toast.Content>
+                        </Toast.Root>
+                    );
+                })}
+            </Toast.Viewport>
+        </Toast.Portal>
+    );
+}
+
 function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => group.pages.length
@@ -235,9 +323,10 @@ function Settings({ schema, config, form }) {
         return pages.has(target) ? target : pages.keys().next().value;
     };
     const [active, setActive] = useState(sectionFromUrl);
+    const previousPage = useRef(active);
     const [saving, setSaving] = useState(false);
     const [reset, setReset] = useState('');
-    const [notice, setNotice] = useState(null);
+    const { add: addToast } = Toast.useToastManager();
     const [errors, setErrors] = useState({});
     const menuTrigger = useRef(null);
     const pending = useRef(false);
@@ -262,17 +351,19 @@ function Settings({ schema, config, form }) {
             history.replaceState(null, '', '#tab=ai-agent/agent-model');
         }
         for (const [id, page] of pages) page.hidden = id !== active;
+        const animation = previousPage.current !== active ? revealSetting(pages.get(active)) : undefined;
+        previousPage.current = active;
         document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
+        return () => animation?.cancel();
     }, [active, pages]);
 
     useLayoutEffect(() => {
         refreshDependencies(form);
         const change = event => {
-            if (event.target.name?.startsWith('oyiso[')) {
-                dirty.current = true;
-                revision.current++;
-            }
-            refreshDependencies(form);
+            if (!event.target.name?.startsWith('oyiso[')) return;
+            dirty.current = true;
+            revision.current++;
+            refreshDependencies(form, true);
         };
         const navigate = event => { if (select(event.detail)) event.preventDefault(); };
         const pop = () => setActive(sectionFromUrl());
@@ -303,11 +394,23 @@ function Settings({ schema, config, form }) {
         };
     }, [form, pages, schema]);
 
+    function showSaveResult(title, error = false) {
+        addToast({ id: 'settings-save', title, type: error ? 'error' : 'success', priority: error ? 'high' : 'low', timeout: error ? 6500 : 3200 });
+    }
+
+    useEffect(() => {
+        try {
+            const restored = sessionStorage.getItem(resetToastKey);
+            if (!restored) return;
+            sessionStorage.removeItem(resetToastKey);
+            addToast({ id: 'settings-save', title: restored, type: 'success', timeout: 3200 });
+        } catch { /* Storage is optional. */ }
+    }, [addToast]);
+
     async function save(operation) {
         if (pending.current) return;
         pending.current = true;
         setSaving(true);
-        setNotice(null);
         setErrors({});
         window.tinymce?.triggerSave?.();
         const submittedRevision = revision.current;
@@ -330,11 +433,14 @@ function Settings({ schema, config, form }) {
                 const section = first?.closest('[data-section-id]');
                 if (section) select(section.dataset.sectionId);
             }
-            setNotice({ text: rejected.length ? '请检查标记的设置。' : result.data.notice, error: !!rejected.length });
+            if (operation === 'save') showSaveResult(rejected.length ? '请检查标记的设置。' : result.data.notice, !!rejected.length);
             document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: result.data }));
-            if (operation !== 'save') location.reload();
+            if (operation !== 'save') {
+                try { sessionStorage.setItem(resetToastKey, result.data.notice); } catch { /* Storage is optional. */ }
+                location.reload();
+            }
         } catch (error) {
-            setNotice({ text: error.message, error: true });
+            showSaveResult(error.message, true);
         } finally {
             pending.current = false;
             setSaving(false);
@@ -353,20 +459,13 @@ function Settings({ schema, config, form }) {
     return (
         <>
             <header className="oyiso-settings-header">
-                <div className="oyiso-settings-brand">
-                    <span className="oyiso-settings-mark" aria-hidden="true"><Cat /></span>
-                    <h1 className="oyiso-settings-title">橘子猫头</h1>
-                </div>
+                <h1 className="oyiso-settings-title">橘子猫头</h1>
                 <div className="oyiso-settings-toolbar">
                     <SettingsSearch items={searchIndex} select={select} />
                     <HeaderActions saving={saving} reset={setReset} menuTrigger={menuTrigger} />
                 </div>
             </header>
-            {notice ? (
-                <div className={'oyiso-settings-notice' + (notice.error ? ' is-error' : '')} role={notice.error ? 'alert' : 'status'}>
-                    {!notice.error && <Check aria-hidden="true" />}{notice.text}
-                </div>
-            ) : null}
+            <SettingsToasts />
             {createPortal(<Navigation menu={schema.menu} active={active} select={select} />, document.getElementById('oyiso-settings-nav'))}
             {schema.fields.map(field => createPortal(<SettingControl field={field} config={config} />,
                 form.querySelector('[data-setting-control="' + field.key + '"]'), field.key))}
@@ -388,5 +487,9 @@ const element = document.getElementById('oyiso-settings-app');
 const schema = document.getElementById('oyiso-settings-schema');
 if (element && schema && window.oyisoSettings) {
     const root = createRoot(element);
-    flushSync(() => root.render(<Settings schema={JSON.parse(schema.textContent)} config={window.oyisoSettings} form={element.closest('form')} />));
+    flushSync(() => root.render(
+        <Toast.Provider limit={1}>
+            <Settings schema={JSON.parse(schema.textContent)} config={window.oyisoSettings} form={element.closest('form')} />
+        </Toast.Provider>
+    ));
 }

@@ -27,6 +27,20 @@ final class Oyiso_Admin_Settings_Fields
         }
     }
 
+    public function renderPage(array $fields, array $values, string $prefix): void
+    {
+        $groupOpen = false;
+        foreach ($fields as $field) {
+            $type = $field['type'];
+            $standalone = $type === 'heading' || (in_array($type, ['callback', 'fieldset'], true) && empty($field['title']));
+            if ($groupOpen && $standalone) echo '</div>';
+            if (!$groupOpen && !$standalone) echo '<div class="oyiso-settings-block">';
+            $groupOpen = !$standalone;
+            $this->render($field, $values, $prefix);
+        }
+        if ($groupOpen) echo '</div>';
+    }
+
     private static function name(array $field, string $prefix): string
     {
         return $field['name'] ?? (!empty($field['id']) ? $prefix . '[' . $field['id'] . ']' : '');

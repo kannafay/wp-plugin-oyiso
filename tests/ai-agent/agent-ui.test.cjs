@@ -59,6 +59,8 @@ function frameClock(window) {
         finish() { for (let i = 0; i < 80 && frames.size; i++) this.tick(); assert.equal(frames.size, 0); },
     };
 }
+const selectedModel = f => f.window.oyisoAgentShell.getSnapshot().selectedModel;
+const chooseModel = (f, selection) => f.flush(() => f.window.oyisoAgentShell.getSnapshot().actions.selectModel(selection));
 const settingsOpen = f => f.$('[data-agent-settings-toggle]').getAttribute('aria-expanded') === 'true';
 function openSettings(f) {
     if (!settingsOpen(f)) f.click('[data-agent-settings-toggle]');
@@ -678,7 +680,7 @@ test('history is directly accessible in the toolbar and settings retain keyboard
         assert.ok(f.$(selector).querySelector('svg.lucide'));
         assert.ok(f.$(selector).textContent.trim());
     }
-    assert.ok(f.$('[data-agent-history-toggle]').parentElement.matches('.oyiso-agent-panel-actions'));
+    assert.ok(f.$('[data-agent-history-toggle]').parentElement.matches('.oyiso-agent-panel-start'));
     assert.equal(settings.contains(f.$('[data-agent-history-toggle]')), false);
     const toolbarButtons = [...f.$('.oyiso-agent-panel-actions').querySelectorAll('button')];
     assert.ok(toolbarButtons[toolbarButtons.indexOf(toggle) - 1].matches('[data-agent-refresh]'));
@@ -714,13 +716,13 @@ test('refresh reloads only the current conversation and preserves draft model ch
     });
     await settle();
     const input = f.$('#oyiso-agent-prompt'); input.value = 'Keep my draft';
-    const model = f.$('[data-agent-model]'); model.value = 'second|model-b';
+    chooseModel(f, 'second|model-b');
     const before = f.$('#oyiso-agent-panel').style.cssText;
     f.$('[data-agent-refresh]').click(); f.$('[data-agent-refresh]').click(); await settle();
     assert.equal(reads, 2); assert.equal(f.$('[data-agent-refresh]').disabled, true);
     resolve(task({ selection: 'fixture|model-a', conversation: [{ role: 'assistant', text: 'Reloaded' }] })); await settle();
     assert.match(f.$('[data-agent-messages]').textContent, /Reloaded/);
-    assert.equal(input.value, 'Keep my draft'); assert.equal(model.value, 'second|model-b');
+    assert.equal(input.value, 'Keep my draft'); assert.equal(selectedModel(f), 'second|model-b');
     assert.equal(f.$('#oyiso-agent-panel').style.cssText, before);
     assert.equal(f.$('[data-agent-refresh]').disabled, false);
     assert.equal(f.calls.some(call => call.options.method === 'POST'), false);
@@ -1887,17 +1889,20 @@ test('conversation model selection is submitted and retained when an idle conver
     }, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle();
     const select = f.$('[data-agent-model]');
-    assert.equal(select.value, 'fixture|model-a');
-    assert.equal(select.selectedOptions[0].textContent, 'model-a');
-    assert.deepEqual([...select.querySelectorAll('optgroup')].map(group => group.label), ['测试连接', '备用连接']);
-    select.value = 'second|model-b'; select.dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    assert.equal(selectedModel(f), 'fixture|model-a');
+    assert.match(select.textContent, /model-a/);
+    f.click('[data-agent-model]');
+    await settle();
+    assert.deepEqual([...f.window.document.querySelectorAll('.oyiso-agent-model-group')].map(group => group.textContent), ['测试连接', '备用连接']);
+    f.click('[data-agent-model-option="second|model-b"]');
+    await settle();
     f.$('[data-agent-close]').click(); f.$('#oyiso-agent-launcher').click(); await settle();
-    assert.equal(select.value, 'second|model-b');
-    assert.equal(select.selectedOptions[0].textContent, 'model-b');
+    assert.equal(selectedModel(f), 'second|model-b');
+    assert.match(select.textContent, /model-b/);
     f.$('#oyiso-agent-prompt').value = 'Use the selected connection'; f.$('[data-agent-send]').click(); await settle();
     const sent = f.calls.find(call => call.route === 'runs' && call.options.method === 'POST');
     assert.equal(JSON.parse(sent.options.body).selection, 'second|model-b');
-    assert.equal(select.value, 'second|model-b');
+    assert.equal(selectedModel(f), 'second|model-b');
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:model'), 'second|model-b');
 });
 
@@ -1910,12 +1915,11 @@ test('an unsent model choice survives a page reload and is used by the next mess
     };
     const original = fixture(t, router, {}, window => window.localStorage.setItem(key, '12'));
     await settle();
-    const select = original.$('[data-agent-model]');
-    select.value = 'second|model-b'; select.dispatchEvent(new original.window.Event('change', { bubbles: true }));
+    chooseModel(original, 'second|model-b');
     const saved = Object.entries(original.window.localStorage);
     const reloaded = fixture(t, router, {}, window => saved.forEach(([name, value]) => window.localStorage.setItem(name, value)));
     await settle();
-    assert.equal(reloaded.$('[data-agent-model]').value, 'second|model-b');
+    assert.equal(selectedModel(reloaded), 'second|model-b');
     reloaded.$('#oyiso-agent-prompt').value = 'Continue with my selected model';
     reloaded.$('[data-agent-send]').click(); await settle();
     assert.equal(selection, 'second|model-b');
@@ -1928,27 +1932,25 @@ test('unsent model choices stay with their own conversation when switching histo
         if (route === 'runs/12' || route === 'runs/13') return task({ id: Number(route.split('/')[1]), selection: 'fixture|model-a' });
     }, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle();
-    const select = f.$('[data-agent-model]');
-    select.value = 'second|model-b'; select.dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    chooseModel(f, 'second|model-b');
     f.$('#oyiso-agent-history [data-agent-run="13"]').click(); await settle();
-    assert.equal(select.value, 'fixture|model-a');
+    assert.equal(selectedModel(f), 'fixture|model-a');
     f.$('#oyiso-agent-history [data-agent-run="12"]').click(); await settle();
-    assert.equal(select.value, 'second|model-b');
+    assert.equal(selectedModel(f), 'second|model-b');
     f.$('[data-agent-new]').click();
-    assert.equal(select.value, 'second|model-b');
+    assert.equal(selectedModel(f), 'second|model-b');
 });
 
 test('a removed unsent model remains unavailable after reloading rather than changing the connection', async t => {
     const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/';
     const original = fixture(t, route => route === 'runs/12' ? task({ selection: 'fixture|model-a' }) : undefined, {}, window => window.localStorage.setItem(key, '12'));
     await settle();
-    const select = original.$('[data-agent-model]');
-    select.value = 'second|model-b'; select.dispatchEvent(new original.window.Event('change', { bubbles: true }));
+    chooseModel(original, 'second|model-b');
     const saved = Object.entries(original.window.localStorage);
     const reloaded = fixture(t, route => route === 'runs/12' ? task({ selection: 'fixture|model-a' }) : undefined, { models: { 'fixture|model-a': 'Original / model-a' } }, window => saved.forEach(([name, value]) => window.localStorage.setItem(name, value)));
     await settle();
-    assert.equal(reloaded.$('[data-agent-model]').value, 'second|model-b');
-    assert.equal(reloaded.$('[data-agent-model]').selectedOptions[0].disabled, true);
+    assert.equal(selectedModel(reloaded), 'second|model-b');
+    assert.match(reloaded.window.oyisoAgentShell.getSnapshot().modelLabel, /原模型已不可用/);
     assert.equal(reloaded.$('[data-agent-send]').disabled, true);
 });
 
@@ -1956,30 +1958,28 @@ test('a running task replaces an older draft choice and does not restore it afte
     const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/';
     const original = fixture(t, route => route === 'runs/12' ? task({ selection: 'fixture|model-a' }) : undefined, {}, window => window.localStorage.setItem(key, '12'));
     await settle();
-    const select = original.$('[data-agent-model]');
-    select.value = 'second|model-b'; select.dispatchEvent(new original.window.Event('change', { bubbles: true }));
+    chooseModel(original, 'second|model-b');
     const saved = Object.entries(original.window.localStorage);
     const running = fixture(t, route => route === 'runs/12' ? task({ status: 'running', selection: 'fixture|model-a' }) : undefined, {}, window => saved.forEach(([name, value]) => window.localStorage.setItem(name, value)));
     await settle();
-    assert.equal(running.$('[data-agent-model]').value, 'fixture|model-a');
+    assert.equal(selectedModel(running), 'fixture|model-a');
     assert.equal(running.$('[data-agent-model]').disabled, true);
     const afterRunning = Object.entries(running.window.localStorage);
     const completed = fixture(t, route => route === 'runs/12' ? task({ selection: 'fixture|model-a' }) : undefined, {}, window => afterRunning.forEach(([name, value]) => window.localStorage.setItem(name, value)));
     await settle();
-    assert.equal(completed.$('[data-agent-model]').value, 'fixture|model-a');
+    assert.equal(selectedModel(completed), 'fixture|model-a');
     assert.equal(completed.$('[data-agent-model]').disabled, false);
     completed.$('[data-agent-new]').click();
-    assert.equal(completed.$('[data-agent-model]').value, 'second|model-b');
+    assert.equal(selectedModel(completed), 'second|model-b');
 });
 
 test('a new conversation remembers the last chosen model across a page reload', async t => {
     const original = fixture(t);
-    const select = original.$('[data-agent-model]');
-    select.value = 'second|model-b'; select.dispatchEvent(new original.window.Event('change', { bubbles: true }));
+    chooseModel(original, 'second|model-b');
     const saved = Object.entries(original.window.localStorage);
     const reloaded = fixture(t, undefined, {}, window => saved.forEach(([name, value]) => window.localStorage.setItem(name, value)));
     await settle();
-    assert.equal(reloaded.$('[data-agent-model]').value, 'second|model-b');
+    assert.equal(selectedModel(reloaded), 'second|model-b');
     assert.equal(reloaded.$('[data-agent-model]').disabled, false);
 });
 
@@ -1989,11 +1989,11 @@ test('history restores its own model and active tasks lock model switching', asy
         window.localStorage.setItem(key, '12'); window.localStorage.setItem(key + ':model', 'second|model-b');
     });
     await settle();
-    assert.equal(f.$('[data-agent-model]').value, 'fixture|model-a');
+    assert.equal(selectedModel(f), 'fixture|model-a');
     assert.equal(f.$('[data-agent-model]').disabled, true);
-    f.$('[data-agent-new]').click();
+    f.click('[data-agent-new]');
     assert.equal(f.$('[data-agent-model]').disabled, false);
-    assert.equal(f.$('[data-agent-model]').value, 'second|model-b');
+    assert.equal(selectedModel(f), 'second|model-b');
 });
 
 test('newly saved models update an empty picker and removed models cannot silently switch connections', async t => {
@@ -2002,15 +2002,15 @@ test('newly saved models update an empty picker and removed models cannot silent
     assert.equal(f.$('[data-agent-send]').disabled, true);
     assert.equal(f.$('#oyiso-agent-prompt').disabled, false);
     assert.match(f.$('[data-agent-notice]').textContent, /暂无可用模型/);
-    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|model': '<img src=x> / model' } }));
-    assert.equal(select.value, 'new|model'); assert.equal(select.querySelector('img'), null);
-    assert.equal(select.selectedOptions[0].textContent, 'model');
-    assert.equal(select.querySelector('optgroup').label, '<img src=x>');
+    f.flush(() => f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|model': '<img src=x> / model' } })));
+    assert.equal(selectedModel(f), 'new|model'); assert.equal(select.querySelector('img'), null);
+    assert.match(select.textContent, /model/);
+    assert.match(select.textContent, /<img src=x>/);
     assert.equal(f.$('[data-agent-send]').disabled, false);
-    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'other|model': 'Other / model' } }));
-    assert.equal(select.value, 'new|model'); assert.equal(select.selectedOptions[0].disabled, true);
+    f.flush(() => f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'other|model': 'Other / model' } })));
+    assert.equal(selectedModel(f), 'new|model'); assert.match(f.window.oyisoAgentShell.getSnapshot().modelLabel, /原模型已不可用/);
     assert.equal(f.$('[data-agent-send]').disabled, true);
-    select.value = 'other|model'; select.dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    chooseModel(f, 'other|model');
     assert.equal(f.$('[data-agent-send]').disabled, false);
 });
 
@@ -2055,8 +2055,7 @@ test('chat bubbles label me and each responding model without relabeling history
     assert.equal(f.$('.oyiso-agent-message-role img'), null);
     assert.equal(f.$('.oyiso-agent-message').classList.contains('is-user'), true);
     assert.equal(f.$('[data-agent-message-index="1"]').classList.contains('is-assistant'), true);
-    f.$('[data-agent-model]').value = 'second|model-b';
-    f.$('[data-agent-model]').dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    chooseModel(f, 'second|model-b');
     f.$('[data-agent-close]').click(); f.$('#oyiso-agent-launcher').click(); await settle();
     assert.deepEqual(labels(), ['我', '测试连接 / model-a', '<img src=x> / model-b']);
 });
@@ -2077,7 +2076,7 @@ test('recorded provider names stay above each execution when connections disappe
         assert.ok(reply.children[1].querySelector('.oyiso-agent-progress'));
         assert.equal(reply.querySelector('.oyiso-agent-message-content').textContent, index === 1 ? 'First answer' : 'Second answer');
     }
-    f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|shared-model': 'Renamed group / shared-model' } }));
+    f.flush(() => f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|shared-model': 'Renamed group / shared-model' } })));
     f.$('[data-agent-refresh]').click(); await settle();
     assert.equal(f.$('[data-agent-message-index="1"]').firstElementChild.textContent, 'DeepSeek / shared-model');
     assert.equal(f.$('[data-agent-message-index="3"]').firstElementChild.textContent, 'Other provider / shared-model');
@@ -2198,7 +2197,7 @@ test('quick conversation switching keeps separate drafts and returning to the li
     f.$('[data-agent-history-back]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.equal(f.$('#oyiso-agent-panel-history').hidden, true);
-    assert.equal(f.window.document.activeElement, f.$('[data-agent-settings-toggle]'));
+    assertFocused(f, '[data-agent-history-toggle]');
     const restored = fixture(t, router, {}, window => {
         window.localStorage.setItem(key, '13');
         window.sessionStorage.setItem(key + ':draft:13', f.window.sessionStorage.getItem(key + ':draft:13'));
@@ -2847,7 +2846,9 @@ test('failed settings saves preserve unsaved keys and connection tests show erro
     key.value = 'fixture-key';
     f.$('#oyiso-settings-form').requestSubmit();
     await settle();
-    assert.match(f.$('.oyiso-settings-notice').textContent, /设置保存失败/);
+    const toast = f.$('.oyiso-settings-toast');
+    assert.match(toast.textContent, /设置保存失败/);
+    assert.equal(toast.closest('#oyiso-settings-form'), null);
     assert.equal(key.value, 'fixture-key');
     assert.equal(f.calls.some(call => call.route === 'status'), false);
     key.value = ''; f.$('[data-agent-test-connection]').click(); await settle();
@@ -3865,11 +3866,11 @@ test('context ring uses the latest request input and follows the selected model 
     const escape = new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     f.$('[data-agent-context-button]').dispatchEvent(escape);
     assert.equal(f.$('[data-agent-context]').dataset.dismissed, 'true'); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
-    f.$('[data-agent-model]').value = 'second|model-b'; f.$('[data-agent-model]').dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    chooseModel(f, 'second|model-b');
     assert.equal(f.$('[data-agent-context-percent]').textContent, '—');
     assert.equal(f.$('[data-agent-context-limit]').textContent, '模型容量：524,288 Token');
     assert.doesNotMatch(f.$('.oyiso-agent-context-detail').textContent, /预设|接口返回|响应后|待发送|自动整理/);
-    f.$('[data-agent-model]').value = 'fixture|model-a'; f.$('[data-agent-model]').dispatchEvent(new f.window.Event('change', { bubbles: true }));
+    chooseModel(f, 'fixture|model-a');
     f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-context-models-updated', { detail: { 'fixture|model-a': { limit: 500000, source: 'catalog' } } }));
     assert.equal(f.$('[data-agent-context-percent]').textContent, '50%');
     current = task({ ...current, context_usage: { selection: 'fixture|model-a', input: 400000, output: 10000 } });

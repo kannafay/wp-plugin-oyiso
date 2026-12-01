@@ -1,8 +1,10 @@
 import { createPortal, createRoot, flushSync, useSyncExternalStore } from '@wordpress/element';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
-import { Clock, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
+import { Select } from '@base-ui/react/select';
+import { Check, ChevronDown, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
+import { IconButton, PanelLayout } from './panel-layout';
 import { mountMessages } from './messages';
 import { mountHistoryList } from './history-list';
 import { mountProposals, proposalFieldLabels } from './proposals';
@@ -14,10 +16,6 @@ const layouts = [
 ];
 const menuButton = <button type="button" />;
 const emptyActions = {};
-
-function IconButton({ icon: Icon, label, ...props }) {
-    return <button type="button" className="oyiso-agent-icon-button" aria-label={label} title={label} {...props}><Icon aria-hidden="true" /></button>;
-}
 
 function moveMenuFocus(event) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -98,13 +96,50 @@ function Launcher({ view, getSnapshot, update, actions }) {
     );
 }
 
-const toolbar = document.querySelector('[data-agent-toolbar-mount]');
+function ModelPicker({ view, update, actions }) {
+    return (
+        <Select.Root modal={false} open={view.modelMenuOpen && view.panelOpen && !view.modelDisabled}
+            onOpenChange={open => update({ modelMenuOpen: open && view.panelOpen && !view.modelDisabled })}
+            value={view.selectedModel || null} disabled={view.modelDisabled || !view.modelGroups.length}
+            onValueChange={actions.selectModel}>
+            <Select.Trigger id="oyiso-agent-model" className="oyiso-agent-model-picker" data-agent-model
+                title={view.modelLabel} aria-label={'对话模型，' + view.modelLabel}>
+                <span>{view.modelLabel}</span>
+                <Select.Icon><ChevronDown aria-hidden="true" /></Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+                <Select.Positioner className="oyiso-agent-menu-positioner" side="top" align="start"
+                    alignItemWithTrigger={false} sideOffset={8} collisionPadding={8} positionMethod="fixed">
+                    <Select.Popup className="oyiso-agent-settings-menu oyiso-agent-model-menu">
+                        <Select.List>
+                            {view.modelGroups.map(group => (
+                                <Select.Group key={group.id}>
+                                    <Select.GroupLabel className="oyiso-agent-model-group">{group.label}</Select.GroupLabel>
+                                    {group.options.map(option => (
+                                        <Select.Item key={option.id} value={option.id} data-agent-model-option={option.id}
+                                            className="oyiso-agent-model-option">
+                                            <Select.ItemText>{option.name}</Select.ItemText>
+                                            <Select.ItemIndicator><Check aria-hidden="true" /></Select.ItemIndicator>
+                                        </Select.Item>
+                                    ))}
+                                </Select.Group>
+                            ))}
+                        </Select.List>
+                    </Select.Popup>
+                </Select.Positioner>
+            </Select.Portal>
+        </Select.Root>
+    );
+}
+
+const panel = document.querySelector('[data-agent-panel-mount]');
 const launcher = document.getElementById('oyiso-agent-launcher-wrap');
 
-if (toolbar && launcher) {
+if (panel && launcher) {
     let snapshot = { enabled: false, showLauncher: true, panelOpen: false, historyOpen: false,
         fullscreen: false, refreshing: false, newDisabled: true, refreshDisabled: true,
         settingsOpen: false, launcherMenuOpen: false, canSplit: false, layout: 'right',
+        modelGroups: [], selectedModel: '', modelLabel: '暂无可用模型', modelMenuOpen: false, modelDisabled: true,
     };
     const listeners = new Set();
     const getSnapshot = () => snapshot;
@@ -120,16 +155,25 @@ if (toolbar && launcher) {
     function AssistantShell() {
         const view = useSyncExternalStore(subscribe, getSnapshot);
         const actions = view.actions ?? emptyActions;
-        return (
+        const historyToggle = (
+            <IconButton icon={PanelLeft} label="对话记录" data-agent-history-toggle aria-controls="oyiso-agent-panel-history"
+                aria-expanded={view.historyOpen} onClick={actions.history} />
+        );
+        const toolbar = (
             <>
-                <IconButton icon={Clock} label="对话记录" data-agent-history-toggle aria-controls="oyiso-agent-panel-history" aria-expanded={view.historyOpen} onClick={actions.history} />
-                <button type="button" className="button oyiso-agent-new" data-agent-new onClick={actions.newConversation} disabled={view.newDisabled}>
+                <button type="button" className="button oyiso-agent-new" data-agent-new aria-label="新建对话"
+                    title="新建对话" onClick={actions.newConversation} disabled={view.newDisabled}>
                     <Plus aria-hidden="true" /><span>新建对话</span>
                 </button>
                 <IconButton icon={RefreshCw} label="刷新当前对话" data-agent-refresh aria-busy={view.refreshing} onClick={actions.refresh} disabled={view.refreshDisabled} />
-                <AssistantSettings view={view} modelUrl={toolbar.dataset.agentModelSettingsUrl} getSnapshot={getSnapshot} update={update} actions={actions} />
+                <AssistantSettings view={view} modelUrl={panel.dataset.agentModelSettingsUrl} getSnapshot={getSnapshot} update={update} actions={actions} />
                 <IconButton icon={view.fullscreen ? Minimize : Maximize} label={view.fullscreen ? '退出全屏' : '全屏'} data-agent-fullscreen-toggle aria-pressed={view.fullscreen} onClick={actions.fullscreen} />
                 <IconButton icon={X} label="关闭助手" data-agent-close onClick={actions.close} />
+            </>
+        );
+        return (
+            <>
+                <PanelLayout historyToggle={historyToggle} toolbar={toolbar} modelPicker={<ModelPicker view={view} update={update} actions={actions} />} />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
             </>
         );
@@ -137,7 +181,7 @@ if (toolbar && launcher) {
 
     window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
     window.oyisoAgentViews = { mountMessages, mountHistoryList, mountProposals, proposalFieldLabels };
-    const root = createRoot(toolbar);
+    const root = createRoot(panel);
     // Geometry initialization immediately measures the launcher element.
     flushSync(() => root.render(<AssistantShell />));
 }

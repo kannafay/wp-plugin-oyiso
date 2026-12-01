@@ -116,7 +116,7 @@ test('reduced motion closes immediately without waiting for a transition', t => 
 test('provider presets prefill independent forms and cancel clears credentials without dirtying global settings', t => {
     const f = fixture(t); const document = f.window.document;
     let changed = 0; document.querySelector('form').addEventListener('change', () => changed++);
-    assert.match(f.$('[data-provider-rows]').textContent, /添加提供商/);
+    assert.match(f.$('[data-provider-rows]').textContent, /还没有模型提供商/);
     f.$('[data-provider-add]').click();
     assert.equal(f.$('dialog').open, true);
     assert.equal(f.field('preset').value, 'openai');

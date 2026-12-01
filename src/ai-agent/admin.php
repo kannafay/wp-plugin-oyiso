@@ -277,26 +277,8 @@ final class Oyiso_Agent_Admin
         ?>
         <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
         <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing></div>
-        <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" aria-labelledby="oyiso-agent-title" hidden>
-            <?php foreach (['w', 'e', 'n', 's', 'nw', 'ne', 'sw', 'se'] as $edge): ?>
-                <div class="oyiso-agent-resize" data-agent-resize="<?php echo esc_attr($edge); ?>" <?php if (strlen($edge) === 1): ?>role="separator" tabindex="0" aria-label="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? '调整助手宽度' : '调整助手高度'); ?>" aria-controls="oyiso-agent-panel" aria-orientation="<?php echo esc_attr(in_array($edge, ['w', 'e'], true) ? 'vertical' : 'horizontal'); ?>"<?php else: ?>aria-hidden="true"<?php endif; ?>></div>
-            <?php endforeach; ?>
-            <header class="oyiso-agent-panel-heading" data-agent-drag tabindex="-1">
-                <h2 id="oyiso-agent-title">AI 助手</h2>
-                <div class="oyiso-agent-panel-actions" data-agent-toolbar-mount data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>"></div>
-            </header>
-            <div class="oyiso-agent-panel-body">
-                <section id="oyiso-agent-panel-history" class="oyiso-agent-panel-history" data-agent-runs="panel" aria-labelledby="oyiso-agent-history-title" hidden>
-                    <div class="oyiso-agent-history-heading"><h3 id="oyiso-agent-history-title">对话记录</h3><button type="button" class="oyiso-agent-icon-button" data-agent-history-manage aria-label="选择对话" aria-pressed="false" title="选择对话"><?php self::icon('square-check'); ?></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-refresh title="刷新记录" aria-label="刷新记录"><?php self::icon('refresh-cw'); ?></button><button type="button" class="oyiso-agent-icon-button" data-agent-history-back title="关闭对话记录" aria-label="关闭对话记录"><?php self::icon('x'); ?></button></div>
-                    <?php self::historySelection(); ?>
-                    <p class="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite"></p>
-                    <ul class="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话"></ul>
-                    <div class="oyiso-agent-pagination"><button type="button" class="oyiso-agent-icon-button" data-agent-history-prev aria-label="上一页" title="上一页"><?php self::icon('chevron-left'); ?></button><span data-agent-history-page></span><button type="button" class="oyiso-agent-icon-button" data-agent-history-next aria-label="下一页" title="下一页"><?php self::icon('chevron-right'); ?></button></div>
-                </section>
-                <button type="button" class="oyiso-agent-history-dismiss" data-agent-history-dismiss tabindex="-1" aria-label="关闭对话记录" hidden></button>
-                <?php self::chat(); ?>
-            </div>
-        </aside>
+        <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" data-agent-panel-mount
+            data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-labelledby="oyiso-agent-title" hidden></aside>
         <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-delete-dialog aria-labelledby="oyiso-agent-delete-title" aria-describedby="oyiso-agent-delete-description">
             <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-delete-title">删除对话</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-delete-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
             <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-delete-description" data-agent-delete-description></p><p class="oyiso-confirm-dialog__error" data-agent-delete-error role="alert" hidden></p></div>
@@ -324,41 +306,6 @@ final class Oyiso_Agent_Admin
     {
         $class = $class === '' ? '' : ' class="' . esc_attr($class) . '"';
         echo '<svg' . $class . ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#oyiso-agent-lucide-' . esc_attr($name) . '"></use></svg>';
-    }
-
-    private static function chat(): void
-    {
-        ?>
-        <div id="oyiso-agent-chat" class="oyiso-agent">
-            <p class="oyiso-agent-page-context" data-agent-page-context hidden></p>
-            <p class="oyiso-agent-notice" data-agent-notice role="status" aria-live="polite"></p>
-            <div class="oyiso-agent-scroll">
-                <details class="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden><summary>早期操作方案</summary><div data-agent-changes class="oyiso-agent-changes"></div></details>
-                <div class="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite"></div>
-                <span class="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden><span class="oyiso-agent-response-dot" aria-hidden="true"></span><span data-agent-response-label>正在准备回复…</span></span>
-            </div>
-            <div data-agent-progress-parking hidden><details class="oyiso-agent-progress" hidden><summary><span class="oyiso-agent-progress-title">执行过程</span><span class="oyiso-agent-progress-state" data-agent-status>尚未开始</span></summary><div class="oyiso-agent-progress-body"><p class="description oyiso-agent-progress-usage" data-agent-usage></p><ol class="oyiso-agent-progress-events" data-agent-events></ol></div></details></div>
-            <div class="oyiso-agent-composer">
-                <div class="oyiso-agent-composer-surface">
-                    <label class="screen-reader-text" for="oyiso-agent-prompt">任务指令</label>
-                    <div class="oyiso-agent-attachments" data-agent-attachments hidden></div>
-                    <textarea id="oyiso-agent-prompt" rows="1" maxlength="4000" placeholder="发送消息，或粘贴图片和文件…"></textarea>
-                    <div class="oyiso-agent-composer-actions">
-                        <button type="button" class="oyiso-agent-icon-button" data-agent-attach aria-label="添加附件" title="添加附件"><?php self::icon('paperclip'); ?></button><input type="file" data-agent-file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.mp4,.webm,application/pdf,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.css,.js,.ts,.php,.sql" hidden>
-                        <select id="oyiso-agent-model" class="oyiso-agent-model-picker" data-agent-model aria-label="对话模型"><option value="">暂无可用模型</option></select>
-                        <div>
-                            <span class="oyiso-agent-context" data-agent-context>
-                                <button type="button" class="oyiso-agent-context-button" data-agent-context-button aria-label="上下文用量尚未获取" aria-describedby="oyiso-agent-context-detail"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="oyiso-agent-context-track" cx="12" cy="12" r="9"/><circle class="oyiso-agent-context-value" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><span data-agent-context-percent>—</span></button>
-                                <span class="oyiso-agent-context-detail" id="oyiso-agent-context-detail" role="tooltip"><strong>上下文用量</strong><span data-agent-context-count>最近输入：—</span><span data-agent-context-limit>模型容量：未知</span></span>
-                            </span>
-                            <button type="button" class="button oyiso-agent-composer-control" data-agent-cancel aria-label="停止回复" title="停止回复" hidden><?php self::icon('square'); ?></button>
-                            <button type="button" class="button button-primary oyiso-agent-composer-control" data-agent-send aria-label="发送" title="发送"><?php self::icon('arrow-up'); ?></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <?php
     }
 
     public static function connection(): void

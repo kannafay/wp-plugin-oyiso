@@ -1,23 +1,21 @@
-:root {
-    --oyiso-color-accent: #3858e9;
-    --oyiso-color-primary: #3858e9;
-    --oyiso-color-primary-hover: #2145e6;
-    --oyiso-color-primary-active: #183ad6;
-    --oyiso-color-primary-soft: color-mix(in srgb, var(--oyiso-color-primary) 6%, #fff);
-    --oyiso-color-accent-border: color-mix(in srgb, var(--oyiso-color-primary) 25%, #fff);
-}
-
-/* Preserve the user's admin palette before Oyiso scopes its own control colors. */
+/* Capture WordPress's active palette before scoping it to plugin controls. */
 body {
     --oyiso-admin-theme-color: var(--wp-admin-theme-color, #3858e9);
+    --oyiso-admin-theme-color-rgb: var(--wp-admin-theme-color--rgb, 56, 88, 233);
     --oyiso-admin-theme-color-darker-10: var(--wp-admin-theme-color-darker-10, #2145e6);
     --oyiso-admin-theme-color-darker-20: var(--wp-admin-theme-color-darker-20, #183ad6);
+    --oyiso-color-primary: var(--oyiso-admin-theme-color);
+    --oyiso-color-accent: var(--oyiso-admin-theme-color);
+    --oyiso-color-primary-hover: var(--oyiso-admin-theme-color-darker-10);
+    --oyiso-color-primary-active: var(--oyiso-admin-theme-color-darker-20);
+    --oyiso-color-primary-soft: color-mix(in srgb, var(--oyiso-color-primary) 6%, #fff);
+    --oyiso-color-accent-border: color-mix(in srgb, var(--oyiso-color-primary) 25%, #fff);
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */
 :is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) {
     --wp-admin-theme-color: var(--oyiso-color-primary);
-    --wp-admin-theme-color--rgb: 56, 88, 233;
+    --wp-admin-theme-color--rgb: var(--oyiso-admin-theme-color-rgb);
     --wp-admin-theme-color-darker-10: var(--oyiso-color-primary-hover);
     --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-active);
 }

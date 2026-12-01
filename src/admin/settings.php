@@ -183,15 +183,17 @@ final class Oyiso_Admin_Settings
         <div class="wrap oyiso-settings" data-unique="oyiso">
             <form id="oyiso-settings-form" autocomplete="off" novalidate>
                 <div id="oyiso-settings-app"></div>
-                <nav id="oyiso-settings-nav" class="oyiso-settings-nav" aria-label="插件设置"></nav>
-                <main class="oyiso-settings-content">
-                    <?php foreach ($pages as $slug => $page): ?>
-                        <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" <?php echo $first ? '' : 'hidden'; ?>>
-                            <?php $fields->renderList($page['fields'], $values, self::OPTION); ?>
-                        </section>
-                        <?php $first = false; ?>
-                    <?php endforeach; ?>
-                </main>
+                <div class="oyiso-settings-layout">
+                    <nav id="oyiso-settings-nav" class="oyiso-settings-nav" aria-label="插件设置"></nav>
+                    <main class="oyiso-settings-content">
+                        <?php foreach ($pages as $slug => $page): ?>
+                            <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" <?php echo $first ? '' : 'hidden'; ?>>
+                                <?php $fields->renderPage($page['fields'], $values, self::OPTION); ?>
+                            </section>
+                            <?php $first = false; ?>
+                        <?php endforeach; ?>
+                    </main>
+                </div>
                 <footer class="oyiso-settings-footer"><?php echo esc_html('v' . $version); ?></footer>
             </form>
             <script type="application/json" id="oyiso-settings-schema"><?php echo wp_json_encode(['menu' => $menu, 'fields' => $fields->controls(), 'tabs' => $fields->tabs()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>

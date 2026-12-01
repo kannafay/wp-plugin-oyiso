@@ -7,7 +7,7 @@ body.oyiso-agent-frontend :where(#oyiso-agent-panel, .oyiso-confirm-dialog, .oyi
 body.oyiso-agent-frontend :where(#oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary { background: var(--oyiso-color-primary, #3858e9); color: #fff; }
 body.oyiso-agent-frontend :where(#oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:disabled { border-color: #dcdcde; background: #f6f7f7; color: #a7aaad; cursor: default; }
 body.oyiso-agent-frontend #oyiso-agent-panel :is(input, textarea, select, button) { font-family: inherit; letter-spacing: normal; text-transform: none; }
-body.oyiso-agent-frontend #oyiso-agent-panel .oyiso-agent-model-picker { appearance: auto; background-image: none; }
+body.oyiso-agent-frontend #oyiso-agent-panel .oyiso-agent-model-picker { appearance: none; background-image: none; }
 body.oyiso-agent-frontend #oyiso-agent-panel .oyiso-agent-plugin-preview dt { font-weight: 400; }
 /* Theme resets often turn every summary into a block and remove the native marker. */
 :where(body.oyiso-agent-frontend #oyiso-agent-panel) details > summary { display: list-item; list-style: disclosure-closed inside; }

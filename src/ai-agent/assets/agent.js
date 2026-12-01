@@ -15,7 +15,6 @@
 
     const $ = (selector, root = panel) => root?.querySelector(selector);
     const prompt = $('#oyiso-agent-prompt');
-    const modelSelect = $('[data-agent-model]');
     const contextMeter = $('[data-agent-context]');
     const messages = $('[data-agent-messages]');
     const scroll = $('.oyiso-agent-scroll');
@@ -29,10 +28,9 @@
     const progressEvents = $('[data-agent-events]', progress);
     const progressRecords = new Map();
     const progressVersions = new WeakMap();
-    progressParking.append(responseStatus);
     const panelHistory = $('#oyiso-agent-panel-history');
     const historyDismiss = $('[data-agent-history-dismiss]');
-    const settingsToggle = $('[data-agent-settings-toggle]');
+    const historyToggle = $('[data-agent-history-toggle]');
     const productDialog = document.querySelector('[data-agent-product-dialog]');
     let productConfirmation;
     const refillDialog = document.querySelector('[data-agent-refill-dialog]');
@@ -47,6 +45,7 @@
     let composer;
     let deleting = false;
     let refreshing = false;
+    let selectedModel = '';
     const liveRuns = new Map();
     const liveOwners = new Map();
     let sendSequence = 0;
@@ -93,28 +92,39 @@
     window.addEventListener('resize', updateLayoutControls);
     if (window.ResizeObserver) new ResizeObserver(alignContent).observe(scroll);
 
-    function populateModels(choices = config.models || {}, selected = modelSelect.value) {
+    function syncModelSelection() {
+        const label = config.models?.[selectedModel] ?? (selectedModel ? '原模型已不可用，请重新选择' : '暂无可用模型');
+        shell.update({ selectedModel, modelLabel: label });
+    }
+
+    function populateModels(choices = config.models || {}, selected = selectedModel) {
         config.models = Object.fromEntries(Object.entries(choices).filter(([id, name]) => id.includes('|') && typeof name === 'string'));
-        modelSelect.replaceChildren();
         const groups = new Map();
-        for (const [id, name] of Object.entries(config.models)) {
+        for (const [id, label] of Object.entries(config.models)) {
             const separator = id.indexOf('|');
-            const connection = id.slice(0, separator), model = id.slice(separator + 1);
-            let group = groups.get(connection);
-            if (!group) {
-                group = document.createElement('optgroup');
-                const suffix = ' / ' + model;
-                group.label = name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
-                groups.set(connection, group);
-                modelSelect.append(group);
+            const connection = id.slice(0, separator);
+            const name = id.slice(separator + 1);
+            if (!groups.has(connection)) {
+                const suffix = ' / ' + name;
+                groups.set(connection, { id: connection, label: label.endsWith(suffix) ? label.slice(0, -suffix.length) : label, options: [] });
             }
-            group.append(new Option(model, id));
+            groups.get(connection).options.push({ id, name });
         }
-        if (selected && !Object.hasOwn(config.models, selected)) {
-            const missing = new Option('原模型已不可用，请重新选择', selected); missing.disabled = true; modelSelect.add(missing);
+        selectedModel = selected || Object.keys(config.models)[0] || '';
+        shell.update({ modelGroups: [...groups.values()], modelMenuOpen: false });
+        syncModelSelection();
+    }
+
+    function selectModel(selection) {
+        if (shell.getSnapshot().modelDisabled || !Object.hasOwn(config.models || {}, selection)) return;
+        selectedModel = selection;
+        store(':model', selection);
+        if (runId) {
+            modelDrafts.set(runId, selection);
+            store(':model:' + runId, selection);
         }
-        if (!modelSelect.options.length) modelSelect.add(new Option('暂无可用模型，请先添加', ''));
-        if (selected) modelSelect.value = selected;
+        syncModelSelection();
+        controls();
     }
 
     function modelFor(id, fallback) {
@@ -157,11 +167,12 @@
 
     function setHistory(open, focus = true) {
         panelHistory.hidden = !open;
-        shell.update({ historyOpen: open });
+        panelHistory.toggleAttribute('inert', !open);
+        shell.update({ historyOpen: open, modelMenuOpen: false });
         store(':history-open', open ? '1' : '0');
         syncHistory();
         if (open) history?.reloadPanel();
-        if (focus) (open ? $('[data-agent-history-back]') : settingsToggle).focus({ preventScroll: true });
+        if (focus) (open ? $('[data-agent-history-back]') : historyToggle).focus({ preventScroll: true });
     }
 
     function syncHistory() {
@@ -197,7 +208,7 @@
         panelOpen = open;
         panel.toggleAttribute('inert', !open);
         panel.setAttribute('aria-hidden', String(!open));
-        shell.update({ panelOpen: open, launcherMenuOpen: false, settingsOpen: false });
+        shell.update({ panelOpen: open, launcherMenuOpen: false, settingsOpen: false, modelMenuOpen: false });
         toolbarTrigger?.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('oyiso-agent-open', open);
         store(':open', open ? '1' : '0');
@@ -554,7 +565,7 @@
 
     function renderContext() {
         if (!contextMeter) return;
-        const selected = modelSelect.value;
+        const selected = selectedModel;
         const model = config.contextModels?.[selected];
         const limit = Number.isSafeInteger(model?.limit) && model.limit > 0 ? model.limit : null;
         const usage = run?.context_usage?.selection === selected ? run.context_usage : null;
@@ -582,7 +593,7 @@
         const ready = config.enabled && config.supported;
         const stopping = cancelling.has(runId);
         const sendButton = $('[data-agent-send]'), stopButton = $('[data-agent-cancel]');
-        sendButton.disabled = !ready || !Object.hasOwn(config.models || {}, modelSelect.value) || loading || sending || deleting || changing.size > 0 || active || run?.status === 'cancelled' || !!messageEditor;
+        sendButton.disabled = !ready || !Object.hasOwn(config.models || {}, selectedModel) || loading || sending || deleting || changing.size > 0 || active || run?.status === 'cancelled' || !!messageEditor;
         sendButton.hidden = !!active;
         sendButton.classList.toggle('is-sending', sending);
         sendButton.setAttribute('aria-label', sending ? '正在发送' : '发送');
@@ -593,12 +604,14 @@
         stopButton.setAttribute('aria-label', stopping ? '正在停止' : '停止回复');
         stopButton.title = stopping ? '正在停止' : '停止回复';
         const retry = $('[data-agent-retry]'); if (retry) retry.disabled = $('[data-agent-send]').disabled;
-        modelSelect.disabled = !ready || loading || sending || deleting || changing.size > 0 || active;
+        const modelDisabled = !ready || loading || sending || deleting || changing.size > 0 || !!active;
         prompt.disabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
         $('[data-agent-attach]').disabled = prompt.disabled;
         $('[data-agent-file]').disabled = prompt.disabled;
         document.querySelectorAll('[data-agent-attachments] button').forEach(button => { button.disabled = prompt.disabled; });
         shell.update({
+            modelDisabled,
+            modelMenuOpen: !modelDisabled && shell.getSnapshot().modelMenuOpen,
             newDisabled: sending || deleting || changing.size > 0,
             refreshDisabled: !runId || loading || sending || changing.size > 0,
             refreshing,
@@ -623,7 +636,7 @@
     }
 
     function canReviseMessages() {
-        return run && /^[a-f0-9]{64}$/.test(run.revision || '') && config.enabled && config.supported && Object.hasOwn(config.models || {}, modelSelect.value)
+        return run && /^[a-f0-9]{64}$/.test(run.revision || '') && config.enabled && config.supported && Object.hasOwn(config.models || {}, selectedModel)
             && !loading && !sending && !deleting && !changing.size && !['queued', 'running'].includes(run.status);
     }
 
@@ -739,7 +752,7 @@
         sending = true; controls(); renderChanges(run.changes);
         try {
             const pageContext = window.oyisoAgentPage?.snapshot();
-            const body = JSON.stringify({ action, revision: pending.revision, selection: modelSelect.value, ...(action === 'edit' ? { message: text } : {}), ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
+            const body = JSON.stringify({ action, revision: pending.revision, selection: selectedModel, ...(action === 'edit' ? { message: text } : {}), ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
             const next = await api(`runs/${id}/messages/${pending.index}`, { method: 'POST', body, signal: controller.signal, live: receiver.event });
             accept(next);
             if (id === runId && sequence === sendSequence) render(next, true);
@@ -893,7 +906,7 @@
         const active = ['queued', 'running'].includes(next.status);
         // Unsent choices belong to the conversation; active tasks use the server's model.
         if (active && (!run || !['queued', 'running'].includes(run.status))) forgetModel(next.id);
-        if (!run || sending || active && modelSelect.value !== next.selection) {
+        if (!run || sending || active && selectedModel !== next.selection) {
             const selected = active ? next.selection : modelFor(next.id, next.selection);
             if (typeof selected === 'string') populateModels(config.models, selected);
         }
@@ -1002,7 +1015,7 @@
         const source = runId, sequence = ++sendSequence;
         messageView.submit(
             { key: 'pending', role: 'user', pending: true, text: message, fileNames: files.map(file => file.name).join('、') },
-            { key: 'response', role: 'assistant', executionView: 'pending', label: config.models?.[modelSelect.value] || 'AI' }
+            { key: 'response', role: 'assistant', executionView: 'pending', label: config.models?.[selectedModel] || 'AI' }
         );
         freezeProgress(); progress.dataset.executionIndex = 'pending'; progress.open = false;
         progressEvents.replaceChildren(); progressUsage.textContent = ''; progressVersions.delete(progress);
@@ -1033,9 +1046,9 @@
             let body;
             const pageContext = window.oyisoAgentPage?.snapshot();
             if (files.length) {
-                body = new FormData(); body.append('message', message); body.append('run_id', String(runId)); body.append('selection', modelSelect.value); files.forEach(file => body.append('files[]', file, file.name));
+                body = new FormData(); body.append('message', message); body.append('run_id', String(runId)); body.append('selection', selectedModel); files.forEach(file => body.append('files[]', file, file.name));
                 if (pageContext) body.append('page_context', JSON.stringify(pageContext));
-            } else body = JSON.stringify({ message, run_id: runId, selection: modelSelect.value, ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
+            } else body = JSON.stringify({ message, run_id: runId, selection: selectedModel, ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
             const next = await api('runs', { method: 'POST', body, signal: controller.signal, live: receiver.event });
             if (!accepted) accept(next);
             if (sentId === runId && sequence === sendSequence && panelOpen) render(next, true);
@@ -1154,7 +1167,11 @@
         const handled = !document.dispatchEvent(new CustomEvent('oyiso-settings-navigate', { detail: link.dataset.agentTab, cancelable: true }));
         if (!handled) return;
         event.preventDefault();
-        window.requestAnimationFrame(() => document.querySelector('.oyiso-settings-nav [aria-current="page"]')?.focus({ preventScroll: true }));
+        window.requestAnimationFrame(() => {
+            const links = [...document.querySelectorAll('.oyiso-settings-nav [aria-current="page"]')];
+            const activeLink = links.find(link => link.getClientRects().length) || links[0];
+            activeLink?.focus({ preventScroll: true });
+        });
         window.scrollTo({ top: 0, behavior: 'instant' });
     }
     toolbarTrigger?.setAttribute('aria-controls', panel.id);
@@ -1204,6 +1221,7 @@
             panel.dispatchEvent(new Event('oyiso-agent-reset-geometry'));
         },
         modelSettings: openModelSettings,
+        selectModel,
         setLauncherVisible,
         openLauncher() {
             if (!panelOpen && !launcherWrapper.hidden) setPanel(true);
@@ -1215,12 +1233,12 @@
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
     panel.addEventListener('oyiso-agent-geometry-start', () => {
         if (cancelPanelMotion) finishPanelMotion();
-        shell.update({ settingsOpen: false, launcherMenuOpen: false });
+        shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false });
     });
-    window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false }));
+    window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false }));
     document.addEventListener('keydown', event => {
-        const { settingsOpen, launcherMenuOpen } = shell.getSnapshot();
-        if (event.defaultPrevented || settingsOpen || launcherMenuOpen) return;
+        const { settingsOpen, launcherMenuOpen, modelMenuOpen } = shell.getSnapshot();
+        if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen) return;
         if (event.key === 'Escape' && panelOpen && (fullscreen || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
             event.preventDefault();
             if (!panelHistory.hidden && (!fullscreen || panel.dataset.historyLayout !== 'sidebar')) setHistory(false);
@@ -1246,13 +1264,6 @@
     prompt.addEventListener('change', event => event.stopPropagation());
     prompt.addEventListener('keypress', event => event.stopPropagation());
     prompt.addEventListener('input', rememberDraft);
-    modelSelect.addEventListener('change', event => {
-        event.stopPropagation();
-        store(':model', modelSelect.value);
-        if (runId) { modelDrafts.set(runId, modelSelect.value); store(':model:' + runId, modelSelect.value); }
-        controls();
-    });
-    modelSelect.addEventListener('keypress', event => event.stopPropagation());
     document.addEventListener('oyiso-agent-models-updated', event => { populateModels(event.detail); controls(); initialNotice(); });
     document.addEventListener('oyiso-agent-context-models-updated', event => { config.contextModels = event.detail || {}; renderContext(); });
     if (contextMeter) {
