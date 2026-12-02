@@ -577,7 +577,9 @@ body:has(.oyiso-settings) #wpfooter {
     z-index: 20;
     block-size: 60px;
     border-block-end: 1px solid var(--oyiso-border);
-    background: rgba(255, 255, 255, 0.96);
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
 }
 
 .oyiso-settings-header {
