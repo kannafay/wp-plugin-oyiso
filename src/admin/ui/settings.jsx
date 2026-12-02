@@ -302,28 +302,44 @@ function Settings({ schema, config, form }) {
     }, [active, pages]);
 
     useLayoutEffect(() => {
-        const bodyContent = document.getElementById('wpbody-content');
+        const root = form.closest('.oyiso-settings');
+        const content = form.querySelector('.oyiso-settings-content');
         const adminMenu = document.getElementById('adminmenuwrap');
-        if (!bodyContent || !adminMenu) return;
+        if (!root) return;
 
-        function syncAdminMenuHeight() {
-            const height = Math.ceil(adminMenu.offsetHeight);
-            const value = height > 0 ? `${height}px` : '0px';
-            if (bodyContent.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
-                bodyContent.style.setProperty('--oyiso-admin-menu-height', value);
+        function syncLayoutMetrics() {
+            if (adminMenu) {
+                const height = Math.ceil(adminMenu.offsetHeight);
+                const value = height > 0 ? `${height}px` : '0px';
+                if (root.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
+                    root.style.setProperty('--oyiso-admin-menu-height', value);
+                }
+            }
+            if (content) {
+                const adminBar = document.getElementById('wpadminbar')?.offsetHeight ?? 32;
+                const available = window.innerHeight - adminBar - 60;
+                const fits = content.offsetHeight > 0 && content.offsetHeight <= available;
+                if (fits) content.setAttribute('data-fits-viewport', 'true');
+                else content.removeAttribute('data-fits-viewport');
             }
             window.jQuery?.(document).trigger('wp-pin-menu');
         }
 
-        syncAdminMenuHeight();
-        if (typeof ResizeObserver === 'undefined') return;
-        const observer = new ResizeObserver(syncAdminMenuHeight);
-        observer.observe(adminMenu);
+        syncLayoutMetrics();
+        window.addEventListener('resize', syncLayoutMetrics);
+        let observer;
+        if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(syncLayoutMetrics);
+            if (adminMenu) observer.observe(adminMenu);
+            if (content) observer.observe(content);
+        }
         return () => {
-            observer.disconnect();
-            bodyContent.style.removeProperty('--oyiso-admin-menu-height');
+            window.removeEventListener('resize', syncLayoutMetrics);
+            observer?.disconnect();
+            root.style.removeProperty('--oyiso-admin-menu-height');
+            content?.removeAttribute('data-fits-viewport');
         };
-    }, [form]);
+    }, [form, active]);
 
     useLayoutEffect(() => {
         refreshDependencies(form);
