@@ -593,7 +593,7 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-content {
     inline-size: 100%;
-    max-inline-size: 1160px;
+    max-inline-size: 1240px;
     margin-inline: auto;
     padding-inline: 40px;
 }
@@ -1305,39 +1305,20 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 /* ==========================================================================
-   Switch (With Semantic Tones)
+   Switch (With Semantic Tones — Unified Control Column)
    ========================================================================== */
 
-.oyiso-setting.oyiso-setting-switcher {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 4px 20px;
+.oyiso-setting-switcher .oyiso-setting-title > label {
+    padding-block-start: 1px;
 }
 
-.oyiso-setting-switcher > .oyiso-setting-body,
-.oyiso-setting-switcher > .oyiso-setting-body > [data-setting-control],
 .oyiso-setting-toggle {
-    display: contents;
-}
-
-.oyiso-setting-switcher > .oyiso-setting-title {
-    grid-column: 1;
-}
-
-.oyiso-setting-switcher .oyiso-setting-title label {
-    padding-block-start: 0;
-}
-
-.oyiso-setting-switcher :is(.oyiso-switch-label, .oyiso-setting-description, .oyiso-setting-error) {
-    grid-column: 1;
-}
-
-.oyiso-setting-switcher .oyiso-setting-description {
-    margin-block-start: 2px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
 }
 
 .oyiso-switch {
-    grid-area: 1 / 2;
     display: inline-flex;
     align-items: center;
     flex: none;
@@ -1391,8 +1372,10 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-switch-label {
+    padding-block-start: 1px;
     color: var(--oyiso-muted-fg);
-    font-size: 12.5px;
+    font-size: 13px;
+    line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
