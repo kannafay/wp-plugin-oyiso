@@ -63,6 +63,11 @@
     font-weight: 500;
     list-style: none;
     cursor: pointer;
+    transition: color 150ms ease;
+}
+
+.oyiso-agent-permissions-table summary:hover {
+    color: var(--oyiso-color-primary-hover, #2444d6);
 }
 
 .oyiso-agent-permissions-table summary::-webkit-details-marker {

@@ -11,22 +11,22 @@
 .oyiso-confirm-dialog__heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px 12px; }
 .oyiso-confirm-dialog__heading h2 { margin: 0; color: #141926; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
 .oyiso-confirm-dialog .oyiso-confirm-dialog__close,
-.oyiso-confirm-dialog__close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #76829a; font-size: 20px; line-height: 1; cursor: pointer; outline: none; }
-.oyiso-confirm-dialog__close:hover:not(:disabled) { background: #f0f4fa; color: #141926; }
+.oyiso-confirm-dialog__close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #76829a; font-size: 20px; line-height: 1; box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0); cursor: pointer; outline: none; transition: color 150ms ease, box-shadow 150ms ease; }
+.oyiso-confirm-dialog__close:hover:not(:disabled) { color: #141926; box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1); }
 .oyiso-confirm-dialog__close:disabled { opacity: .4; cursor: default; }
-.oyiso-confirm-dialog__close:focus-visible { box-shadow: 0 0 0 3px rgba(56, 88, 233, 0.22); }
+.oyiso-confirm-dialog__close:focus-visible { box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 0 0 3px rgba(56, 88, 233, 0.22); }
 .oyiso-confirm-dialog__body { min-height: 0; padding: 0 22px 18px; overflow-y: auto; }
 .oyiso-confirm-dialog__body p { margin: 0; color: #4c576e; font-size: 13.5px; line-height: 1.55; }
 .oyiso-confirm-dialog__body .oyiso-confirm-dialog__error { margin-top: 12px; color: #dc2626; font-size: 12.5px; font-weight: 500; }
 .oyiso-confirm-dialog__footer { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid #eef2f8; background: #fff; }
-.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; height: 32px; margin: 0; padding: 0 14px; border: 1px solid #d4deec; border-radius: 8px; background: #fff; color: #141926; font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-decoration: none; box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05); cursor: pointer; transition: border-color 120ms ease, color 120ms ease; }
-.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button:not(.button-primary, .oyiso-button-danger, :disabled, .disabled):hover { border-color: #bdc9de; background: #f7f9fc; color: #141926; }
-.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button.button-primary:not(.oyiso-button-danger, :disabled, .disabled) { border-color: transparent; background: var(--oyiso-color-primary, #3858e9); color: #fff; box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25); }
-.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button.button-primary:not(.oyiso-button-danger, :disabled, .disabled):hover { border-color: transparent; background: var(--oyiso-color-primary-hover, #2444d6); color: #fff; }
+.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; height: 32px; margin: 0; padding: 0 14px; border: 1px solid #d4deec; border-radius: 8px; background: #fff; color: #141926; font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-decoration: none; box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05); cursor: pointer; transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button:not(.button-primary, .oyiso-button-danger, :disabled, .disabled):hover { border-color: #bdc9de; background: #fff; color: #141926; box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08); }
+.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button.button-primary:not(.oyiso-button-danger, :disabled, .disabled) { border-color: transparent; background: var(--oyiso-color-primary, #3858e9); color: #fff; box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25); }
+.oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button.button-primary:not(.oyiso-button-danger, :disabled, .disabled):hover { border-color: transparent; background: var(--oyiso-color-primary, #3858e9); color: #fff; box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28); }
 .oyiso-confirm-dialog .oyiso-confirm-dialog__footer .button:is(:disabled, .disabled) { border-color: transparent; background: #f0f4fa; color: #76829a; box-shadow: none; cursor: default; }
-:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled) { border-color: transparent; background: #dc2626; color: #fff; box-shadow: 0 1px 2px rgba(220, 38, 38, 0.24); }
-:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled):is(:hover, :focus-visible) { border-color: transparent; background: #b91c1c; color: #fff; }
-:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled):focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22); }
+:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled) { border-color: transparent; background: #dc2626; color: #fff; box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.24); transition: color 160ms ease, box-shadow 160ms ease; }
+:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled):is(:hover, :focus-visible) { border-color: transparent; color: #fff; box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(220, 38, 38, 0.28); }
+:is(.oyiso-confirm-dialog, .oyiso-agent-panel) .oyiso-button-danger:not(:disabled, .disabled):focus-visible { outline: none; box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.16), 0 0 0 3px rgba(220, 38, 38, 0.22); }
 @media (prefers-reduced-motion: reduce) {
     .oyiso-modal-motion, .oyiso-modal-native, .oyiso-modal-surface, .oyiso-modal-native::backdrop { transition: none; }
 }

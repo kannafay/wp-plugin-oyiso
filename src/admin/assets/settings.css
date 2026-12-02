@@ -233,6 +233,10 @@ body:has(.oyiso-settings) #wpfooter {
     color: var(--oyiso-muted-fg);
 }
 
+.oyiso-settings-search input:hover:not(:focus) {
+    border-color: #c2cfe3;
+}
+
 .oyiso-settings-search input:focus,
 .oyiso-settings-search input:focus-visible {
     border-color: var(--oyiso-color-primary);
@@ -266,13 +270,14 @@ body:has(.oyiso-settings) #wpfooter {
     border-radius: 5px;
     background: transparent;
     color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
-    transition: color 150ms ease;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-search-clear:hover {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 /* Overview Entry & Accordion Triggers */
@@ -295,9 +300,10 @@ body:has(.oyiso-settings) #wpfooter {
     font-weight: 500;
     text-align: start;
     text-decoration: none;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(20, 25, 38, 0);
     cursor: pointer;
     outline: none;
-    transition: color 200ms ease, border-color 200ms ease;
+    transition: color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-settings-overview-link {
@@ -308,13 +314,22 @@ body:has(.oyiso-settings) #wpfooter {
     border-color: var(--oyiso-border);
     background: var(--oyiso-bg);
     color: var(--oyiso-color-primary);
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
 .oyiso-settings-overview-link:not([aria-current="page"]):hover,
 .oyiso-settings-category:hover {
-    background: rgba(0, 0, 0, 0.035);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(20, 25, 38, 0);
+}
+
+.oyiso-settings-overview-link:not([aria-current="page"]):hover svg,
+.oyiso-settings-category:hover > svg:first-child {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-settings-category:hover .oyiso-settings-category-chevron {
+    color: var(--oyiso-sidebar-fg);
 }
 
 .oyiso-settings-category[data-panel-open] {
@@ -438,12 +453,13 @@ body:has(.oyiso-settings) #wpfooter {
     font-weight: 500;
     text-decoration: none;
     outline: none;
-    transition: color 200ms ease;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0);
+    transition: color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-settings-sidebar-pages a:hover {
-    background: rgba(0, 0, 0, 0.03);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.035);
 }
 
 .oyiso-settings-sidebar-pages a[aria-current="page"] {
@@ -451,8 +467,8 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings-sidebar-pages a[aria-current="page"]:hover {
-    background: transparent;
     color: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0);
 }
 
 .oyiso-settings-slider {
@@ -505,13 +521,14 @@ body:has(.oyiso-settings) #wpfooter {
     border-radius: 8px;
     background: transparent;
     color: var(--oyiso-sidebar-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
-    transition: color 150ms ease;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-mobile-trigger:hover {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 .oyiso-settings-drawer,
@@ -555,12 +572,14 @@ body:has(.oyiso-settings) #wpfooter {
     border-radius: 8px;
     background: transparent;
     color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-drawer-close:hover {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 .oyiso-settings-drawer-backdrop:is([data-starting-style], [data-ending-style]) {
@@ -684,7 +703,7 @@ body:has(.oyiso-settings) #wpfooter {
     cursor: pointer;
     user-select: none;
     outline: none;
-    transition: border-color 120ms ease, color 120ms ease;
+    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
 }
 
 .oyiso-settings-revert,
@@ -692,7 +711,7 @@ body:has(.oyiso-settings) #wpfooter {
     border-color: var(--oyiso-input);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
 .oyiso-settings-revert {
@@ -706,8 +725,8 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-revert:hover:not(:disabled),
 .oyiso-settings-more:is(:hover, [data-popup-open]):not(:disabled) {
-    background: var(--oyiso-sidebar);
     border-color: #bdc9de;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
 .oyiso-settings-save {
@@ -715,11 +734,11 @@ body:has(.oyiso-settings) #wpfooter {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
 .oyiso-settings-save:hover:not(:disabled) {
-    background: var(--oyiso-color-primary-hover);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 
 .oyiso-settings-save:disabled {
@@ -737,7 +756,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings :is(.oyiso-settings-revert, .oyiso-settings-save, .oyiso-settings-more):focus-visible {
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
 /* ==========================================================================
@@ -867,8 +886,16 @@ body:has(.oyiso-settings) #wpfooter {
     transition: color 150ms ease;
 }
 
+.oyiso-overview-status-link svg {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .oyiso-overview-status-link:hover {
     color: #064e3b;
+}
+
+.oyiso-overview-status-link:hover svg {
+    transform: translateX(2px);
 }
 
 .oyiso-overview-status[data-attention="true"] .oyiso-overview-status-link {
@@ -939,12 +966,13 @@ body:has(.oyiso-settings) #wpfooter {
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
-    transition: color 150ms ease;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
+    transition: color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-overview-group a:hover {
-    background: var(--oyiso-sidebar);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
 .oyiso-overview-row-label {
@@ -964,11 +992,13 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-overview-row-arrow {
     color: var(--oyiso-muted-fg);
     opacity: 0;
-    transition: opacity 150ms ease;
+    transform: translateX(-4px);
+    transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .oyiso-overview-group a:hover .oyiso-overview-row-arrow {
     opacity: 1;
+    transform: translateX(0);
 }
 
 /* Quick Actions Bar */
@@ -1013,28 +1043,28 @@ body:has(.oyiso-settings) #wpfooter {
     font-weight: 500;
     line-height: 1;
     text-decoration: none;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
     cursor: pointer;
-    transition: border-color 120ms ease, color 120ms ease;
+    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-overview-action:hover {
-    background: var(--oyiso-sidebar);
     border-color: #bdc9de;
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
 .oyiso-overview-action-primary {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
 .oyiso-overview-action-primary:hover {
     border-color: transparent;
-    background: var(--oyiso-color-primary-hover);
     color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 
 /* ==========================================================================
@@ -1071,33 +1101,40 @@ body:has(.oyiso-settings) #wpfooter {
     vertical-align: middle;
     text-decoration: none;
     transform: none;
-    transition: border-color 120ms ease, color 120ms ease;
+    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-settings .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     border-color: var(--oyiso-input);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
 .oyiso-settings .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    background: var(--oyiso-sidebar);
     border-color: #bdc9de;
+    background: var(--oyiso-bg);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
 .oyiso-settings .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
 .oyiso-settings .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     border-color: transparent;
-    background: var(--oyiso-color-primary-hover);
+    background: var(--oyiso-color-primary);
     color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+}
+
+.oyiso-settings :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-settings :is(.button, .button-primary, .button-secondary).button-small {
@@ -1148,6 +1185,8 @@ body:has(.oyiso-settings) #wpfooter {
     font-size: 13px;
     line-height: 1.5;
     vertical-align: middle;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
+    transition: box-shadow 140ms ease;
 }
 
 .oyiso-settings table.widefat tbody tr:first-child :is(th, td) {
@@ -1159,7 +1198,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings table.widefat tbody tr:hover :is(th, td) {
-    background: #fafbfd;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.95);
 }
 
 .oyiso-settings .description {
@@ -1376,13 +1415,14 @@ body:has(.oyiso-settings) #wpfooter {
     border: 0;
     background: transparent;
     color: var(--oyiso-sidebar-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
-    transition: color 120ms ease;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-number > button:hover:not(:disabled) {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 .oyiso-settings-number > button:disabled {
@@ -1432,9 +1472,14 @@ body:has(.oyiso-settings) #wpfooter {
     border: 0;
     border-radius: 999px;
     background: #d3dce9;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0);
     cursor: pointer;
     outline: none;
-    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+    transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease;
+}
+
+.oyiso-switch:hover:not([data-disabled]) {
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.08);
 }
 
 .oyiso-switch[data-checked] {
@@ -1450,7 +1495,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-switch:focus-visible {
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-switch[data-disabled] {
@@ -1518,9 +1563,16 @@ body:has(.oyiso-settings) #wpfooter {
     block-size: 16px;
     border: 1px solid #b5c3d9;
     background: var(--oyiso-bg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
     outline: none;
     transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-setting-choice:hover :is(.oyiso-choice-checkbox, .oyiso-choice-radio):not([data-checked], [data-indeterminate], [data-disabled]),
+:is(.oyiso-choice-checkbox, .oyiso-choice-radio):hover:not([data-checked], [data-indeterminate], [data-disabled]) {
+    border-color: #8b9ebe;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.7);
 }
 
 .oyiso-choice-checkbox {
@@ -1666,8 +1718,10 @@ body:has(.oyiso-settings) #wpfooter {
     font-size: 13.5px;
     font-weight: 500;
     text-align: start;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
     cursor: pointer;
     outline: none;
+    transition: color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-setting-group-trigger {
@@ -1675,17 +1729,21 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 :is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):hover {
-    background: var(--oyiso-sidebar);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
+}
+
+:is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):hover > .oyiso-settings-disclosure-chevron {
+    color: var(--oyiso-fg);
 }
 
 :is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):focus-visible {
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-settings-disclosure-chevron {
     flex: none;
     color: var(--oyiso-muted-fg);
-    transition: transform 240ms var(--oyiso-settings-easing);
+    transition: transform 240ms var(--oyiso-settings-easing), color 160ms ease;
 }
 
 :is([data-panel-open], [aria-expanded="true"]) > .oyiso-settings-disclosure-chevron {
@@ -1727,13 +1785,14 @@ body:has(.oyiso-settings) #wpfooter {
     border-radius: 6px;
     background: transparent;
     color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
-    transition: color 120ms ease;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-icon:hover:not(:disabled) {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 .oyiso-settings-icon:disabled {
@@ -1798,9 +1857,17 @@ body:has(.oyiso-settings) #wpfooter {
     place-items: center;
     padding: 2px;
     border: 0;
+    border-radius: 4px;
     background: transparent;
     color: inherit;
     cursor: pointer;
+    opacity: 0.78;
+    transition: opacity 150ms ease, color 150ms ease;
+}
+
+.oyiso-combobox-chip button:hover,
+.oyiso-combobox-trigger:hover {
+    opacity: 1;
 }
 
 .oyiso-settings-select {
@@ -1819,18 +1886,24 @@ body:has(.oyiso-settings) #wpfooter {
     font: inherit;
     font-size: 13.5px;
     text-align: start;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 0 rgba(56, 88, 233, 0);
     cursor: pointer;
     outline: none;
-    transition: border-color 100ms ease, box-shadow 100ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-select:hover:not(:disabled) {
     border-color: #b7c5dd;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.55), 0 0 0 0 rgba(56, 88, 233, 0);
+}
+
+.oyiso-settings-select:hover:not(:disabled) .oyiso-settings-select-icon {
+    color: var(--oyiso-fg);
 }
 
 .oyiso-settings-select:is(:focus-visible, [data-popup-open]):not(:disabled) {
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-settings-select:disabled {
@@ -1849,6 +1922,7 @@ body:has(.oyiso-settings) #wpfooter {
     display: inline-flex;
     flex: none;
     color: var(--oyiso-muted-fg);
+    transition: color 150ms ease;
 }
 
 .oyiso-settings-select-icon svg {
@@ -1941,7 +2015,9 @@ body:has(.oyiso-settings) #wpfooter {
     text-decoration: none;
     outline: none;
     user-select: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
+    transition: color 120ms ease, box-shadow 120ms ease;
 }
 
 .oyiso-settings-popup-item[data-disabled] {
@@ -1967,8 +2043,8 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-popup-item[data-highlighted],
 .oyiso-combobox-option[data-highlighted] {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
 .oyiso-settings-select-popup [data-selected][data-highlighted] {
@@ -1977,11 +2053,12 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-menu-danger {
     color: var(--oyiso-destructive);
+    box-shadow: inset 0 0 0 999px rgba(254, 242, 242, 0);
 }
 
 .oyiso-settings-menu-danger[data-highlighted] {
-    background: #fef2f2;
     color: var(--oyiso-destructive);
+    box-shadow: inset 0 0 0 999px rgba(254, 242, 242, 1);
 }
 
 .oyiso-settings-empty {
@@ -2065,13 +2142,14 @@ body:has(.oyiso-settings) #wpfooter {
     border-radius: 5px;
     background: transparent;
     color: rgba(255, 255, 255, 0.65);
+    box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0);
     cursor: pointer;
-    transition: color 120ms ease;
+    transition: color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-settings-toast-close:hover {
-    background: rgba(255, 255, 255, 0.12);
     color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.14);
 }
 
 /* ==========================================================================
@@ -2148,36 +2226,39 @@ body:has(.oyiso-settings) #wpfooter {
     line-height: 1;
     cursor: pointer;
     outline: none;
-    transition: border-color 120ms ease, color 120ms ease;
+    transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-settings-dialog-cancel {
     border-color: var(--oyiso-input);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
 .oyiso-settings-dialog-cancel:hover {
-    background: var(--oyiso-sidebar);
     border-color: #bdc9de;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
 .oyiso-settings-dialog-confirm {
     border-color: transparent;
     background: var(--oyiso-destructive);
     color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.24);
 }
 
 .oyiso-settings-dialog-confirm:hover {
-    background: var(--oyiso-destructive-hover);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(220, 38, 38, 0.28);
 }
 
 .oyiso-settings-dialog-confirm-primary {
     background: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
 .oyiso-settings-dialog-confirm-primary:hover {
-    background: var(--oyiso-color-primary-hover);
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 
 .oyiso-settings-dialog-backdrop:is([data-starting-style], [data-ending-style]),

@@ -164,10 +164,18 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    padding: 11px 2px;
+    padding: 11px 6px;
+    margin-inline: -4px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
     cursor: pointer;
     font-weight: 600;
     list-style: none;
+    transition: color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-rest-api-fields summary:hover {
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
 .oyiso-rest-api-fields summary::-webkit-details-marker {
@@ -182,6 +190,11 @@
     border-block-end: 1.5px solid var(--rest-api-muted);
     border-inline-end: 1.5px solid var(--rest-api-muted);
     transform: rotate(45deg);
+    transition: transform 180ms ease, border-color 150ms ease;
+}
+
+.oyiso-rest-api-fields summary:hover::after {
+    border-color: var(--rest-api-ink);
 }
 
 .oyiso-rest-api-fields details[open] > summary::after {

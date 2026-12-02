@@ -112,10 +112,12 @@
 
 .oyiso-agent-files button.oyiso-agent-files-thumb {
     cursor: pointer;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-agent-files button.oyiso-agent-files-thumb:hover {
     border-color: var(--oyiso-color-primary, #3858e9);
+    box-shadow: 0 2px 6px rgba(56, 88, 233, 0.14);
 }
 
 .oyiso-agent-files button.oyiso-agent-files-thumb:focus-visible {
@@ -132,9 +134,11 @@
     font-weight: 500;
     text-align: left;
     cursor: pointer;
+    transition: color 150ms ease;
 }
 
 .oyiso-agent-files button.oyiso-agent-files-name:hover {
+    color: var(--oyiso-color-primary-hover, #2444d6);
     text-decoration: underline;
 }
 

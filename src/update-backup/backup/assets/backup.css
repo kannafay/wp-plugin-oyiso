@@ -20,6 +20,12 @@
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: 10px;
     background: var(--oyiso-bg, #fff);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.oyiso-backup-card:hover {
+    border-color: #d0dbe9;
+    box-shadow: 0 2px 8px rgba(20, 25, 38, 0.04);
 }
 
 .oyiso-backup-card h3 {

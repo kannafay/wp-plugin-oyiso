@@ -52,6 +52,7 @@ body {
 
 .oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button) {
     color: var(--oyiso-color-primary);
+    transition: color 150ms ease;
 }
 
 .oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button):hover {
