@@ -11,6 +11,5 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
     ]);
 }
 
-require_once __DIR__ . '/secret-fields.php';
 require_once __DIR__ . '/telegram/index.php';
 require_once __DIR__ . '/order-email-html/index.php';

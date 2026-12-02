@@ -32,7 +32,7 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
         private static bool $shutdownHookRegistered = false;
 
         public static function register(): void {
-            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
+            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets'], 25);
             add_action(
                 'wp_ajax_oyiso_check_render_service',
                 [self::class, 'handleServiceAvailabilityCheck']
@@ -60,8 +60,7 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
                 return;
             }
 
-            $stylePath  = __DIR__ . '/assets/render-service-check.css';
-            $scriptPath = __DIR__ . '/assets/render-service-check.js';
+            $stylePath = __DIR__ . '/assets/render-service-check.css';
 
             wp_enqueue_style(
                 'oyiso-render-service-check',
@@ -69,15 +68,8 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
                 [],
                 is_file($stylePath) ? (string) filemtime($stylePath) : null
             );
-            wp_enqueue_script(
-                'oyiso-render-service-check',
-                plugins_url('assets/render-service-check.js', __FILE__),
-                ['jquery'],
-                is_file($scriptPath) ? (string) filemtime($scriptPath) : null,
-                true
-            );
             wp_localize_script(
-                'oyiso-render-service-check',
+                'oyiso-settings',
                 'oyisoRenderServiceCheck',
                 [
                     'ajaxUrl' => admin_url('admin-ajax.php'),

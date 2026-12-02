@@ -37,9 +37,16 @@ $wc_section_fields = [
                         'sanitize' => 'oyiso_wc_product_table_sanitize_slug',
                     ],
                     [
-                        'type' => 'callback',
+                        'type' => 'widget',
+                        'widget' => 'product-table-routes',
                         'title' => '访问地址',
-                        'function' => 'oyiso_wc_product_table_render_route_preview',
+                        'widget_data' => static function (): array {
+                            return [
+                                'prettyUrl' => Oyiso_WC_Product_Table::getRouteUrl(),
+                                'fallbackUrl' => Oyiso_WC_Product_Table::getFallbackUrl(),
+                                'homeUrl' => home_url('/'),
+                            ];
+                        },
                     ],
                 ],
             ],

@@ -20,34 +20,6 @@ if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
     }
 }
 
-if (!function_exists('oyiso_render_order_email_history_field')) {
-    function oyiso_render_order_email_history_field(): void {
-        echo '<button type="button" class="button button-secondary" id="oyiso-order-email-file-manager">文件管理</button>';
-        echo '<p class="description">查看并清理当前站点此前生成的 HTML 和截图。</p>';
-
-        if (!class_exists('Oyiso_New_Order_Email_File_Cleaner', false)) {
-            return;
-        }
-
-        $health = Oyiso_New_Order_Email_File_Cleaner::getHealthStatus();
-
-        if ('' === $health['message']) {
-            return;
-        }
-
-        $isError = 'error' === $health['status'];
-        $color   = $isError ? '#b91c1c' : '#b45309';
-        $icon    = $isError ? '✕' : '⚠';
-
-        printf(
-            '<p role="status" style="color:%1$s;margin-top:6px;">%2$s %3$s</p>',
-            esc_attr($color),
-            esc_html($icon),
-            esc_html($health['message'])
-        );
-    }
-}
-
 if (class_exists(Oyiso_Admin_Settings::class)) {
     Oyiso_Admin_Settings::register([
         'parent'   => 'notifications',
@@ -68,17 +40,17 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'default' => false,
             ],
             [
-                'id'         => 'woo_new_order_email_render_api_key',
-                'type'       => 'text',
-                'title'      => '渲染服务 Key',
-                'class'      => 'oyiso-secret-field',
-                'attributes' => [
+                'id'           => 'woo_new_order_email_render_api_key',
+                'type'         => 'text',
+                'title'        => '渲染服务 Key',
+                'class'        => 'oyiso-secret-field',
+                'attributes'   => [
                     'type'         => 'password',
                     'autocomplete' => 'new-password',
                     'spellcheck'   => 'false',
                 ],
-                'after'      => '<div class="oyiso-render-service-checks"><button type="button" class="button button-secondary" id="oyiso-check-render-service">检测服务可用性</button><button type="button" class="button button-secondary" id="oyiso-check-render-api-key">检测密钥正确性</button><span id="oyiso-render-service-check-status" role="status" aria-live="polite"></span></div>',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
+                'after_widget' => 'render-service-check',
+                'dependency'   => ['woo_new_order_email_html_archive', '==', true],
             ],
             [
                 'id'         => 'woo_new_order_email_image_format',
@@ -135,17 +107,17 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                         'desc'       => '用于区分不同的接收群。',
                                     ],
                                     [
-                                        'id'         => 'wecom_webhook_key',
-                                        'type'       => 'text',
-                                        'title'      => 'Webhook Key',
-                                        'class'      => 'oyiso-secret-field',
-                                        'attributes' => [
+                                        'id'           => 'wecom_webhook_key',
+                                        'type'         => 'text',
+                                        'title'        => 'Webhook Key',
+                                        'class'        => 'oyiso-secret-field',
+                                        'attributes'   => [
                                             'type'         => 'password',
                                             'autocomplete' => 'new-password',
                                             'spellcheck'   => 'false',
                                         ],
-                                        'after'      => '<div class="oyiso-render-service-checks"><button type="button" class="button button-secondary oyiso-wecom-test-button">发送测试消息</button><span class="oyiso-wecom-test-status" role="status" aria-live="polite"></span></div>',
-                                        'desc'       => '只填写 Webhook 地址中 key= 后面的内容。',
+                                        'after_widget' => 'wecom-test',
+                                        'desc'         => '只填写 Webhook 地址中 key= 后面的内容。',
                                     ],
                                 ],
                             ],
@@ -173,9 +145,16 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'dependency' => ['woo_new_order_email_html_archive', '==', true],
             ],
             [
-                'type'     => 'callback',
-                'title'    => '历史文件',
-                'function' => 'oyiso_render_order_email_history_field',
+                'type'        => 'widget',
+                'widget'      => 'order-email-history',
+                'title'       => '历史文件',
+                'widget_data' => static function (): array {
+                    return [
+                        'health' => class_exists('Oyiso_New_Order_Email_File_Cleaner', false)
+                            ? Oyiso_New_Order_Email_File_Cleaner::getHealthStatus()
+                            : ['status' => '', 'message' => ''],
+                    ];
+                },
             ],
         ],
     ]);

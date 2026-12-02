@@ -29,7 +29,7 @@ final class Oyiso_Login_Protection
         $protection = new self($wpdb, $options);
         add_action(self::CLEANUP_HOOK, [$protection, 'cleanup']);
         add_action('wp_ajax_' . self::UNLOCK_ACTION, [$protection, 'unlock']);
-        add_action('admin_enqueue_scripts', [self::class, 'enqueueAssets']);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueueAssets'], 25);
 
         if (!empty($options['opt-limit-login'])) {
             add_filter('wp_authenticate_user', [$protection, 'guardPasswordCheck'], PHP_INT_MAX);
@@ -237,20 +237,12 @@ final class Oyiso_Login_Protection
         wp_send_json_success(['message' => '已解除本站全部登录限制，并重置失败次数。']);
     }
 
-    public static function renderUnlockButton(): void
-    {
-        echo '<button type="button" class="button button-secondary" id="oyiso-unlock-logins">解除全部登录限制</button>';
-        echo ' <span id="oyiso-unlock-logins-status" role="status" aria-live="polite"></span>';
-        echo '<p class="description">立即解除本站所有 IP 的限制，并重置失败次数。已登录用户可在此操作。</p>';
-    }
-
     public static function enqueueAssets(string $hook): void
     {
         if (!oyiso_is_settings_page_hook($hook) || !current_user_can('manage_options')) {
             return;
         }
-        wp_enqueue_script('oyiso-login-protection', plugins_url('login-protection.js', __FILE__), ['jquery'], (string) filemtime(__DIR__ . '/login-protection.js'), true);
-        wp_localize_script('oyiso-login-protection', 'oyisoLoginProtection', [
+        wp_localize_script('oyiso-settings', 'oyisoLoginProtection', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce(self::UNLOCK_ACTION),
         ]);

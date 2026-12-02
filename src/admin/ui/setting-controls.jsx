@@ -8,8 +8,9 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
 import { Toggle as BaseToggle } from '@base-ui/react/toggle';
 import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Minus, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
 import { SettingsCheckbox, SettingsSelect } from './form-controls';
+import { SettingAfterWidget, SettingWidget } from './settings-widgets';
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const checked = value => value === true || value === 'true' || value === '1' || value === 1;
@@ -388,16 +389,40 @@ export function conditions(dependency, scope) {
     return [[scope + '[' + id + ']', operator, value]];
 }
 
+function SecretInput({ field, props }) {
+    const [visible, setVisible] = useState(false);
+    const label = visible ? '隐藏密钥' : '显示密钥';
+    return (
+        <span className="oyiso-secret-input">
+            <Input {...props} type={visible ? 'text' : 'password'} defaultValue={text(field.value)} />
+            <button
+                type="button"
+                className="oyiso-secret-toggle"
+                aria-label={label}
+                aria-pressed={visible}
+                title={label}
+                onClick={() => setVisible(v => !v)}
+            >
+                {visible
+                    ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
+                    : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
+            </button>
+        </span>
+    );
+}
+
 function GroupField({ field, config }) {
     const rows = field.value && typeof field.value === 'object' ? Object.values(field.value).filter(value => value && typeof value === 'object') : [];
     const sequence = useRef(rows.length);
     const marker = useRef(null);
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
+    const [enabledMap, setEnabledMap] = useState({});
     const minimum = Number(field.min) || 0;
     const maximum = Number(field.max) || Infinity;
     const sectionTitle = field.accordion_title_prefix || field.title || '规则';
     const titleField = field.accordion_title_by?.[0];
+    const enabledField = field.fields.find(source => source.id === 'enabled' && source.type === 'switcher');
 
     function add() {
         if (items.length >= maximum) return;
@@ -426,12 +451,25 @@ function GroupField({ field, config }) {
             {items.map((item, index) => {
                 const scope = field.name + '[' + index + ']';
                 const title = titles[item.key] ?? text(item.value[titleField]);
+                const isEnabled = enabledField
+                    ? (Object.hasOwn(enabledMap, item.key) ? enabledMap[item.key] : checked(item.value.enabled ?? enabledField.default))
+                    : null;
                 return (
                     <div className="oyiso-setting-group-item" key={item.key}>
                         <Collapsible.Root defaultOpen={!!item.added}>
                             <Collapsible.Trigger className="oyiso-setting-group-trigger">
                                 <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
-                                <span data-oyiso-channel-status />
+                                {enabledField ? (
+                                    <span
+                                        className="oyiso-badge"
+                                        data-tone={isEnabled ? 'success' : 'neutral'}
+                                        data-oyiso-channel-status=""
+                                        aria-live="polite"
+                                    >
+                                        <span className="oyiso-badge-dot" aria-hidden="true" />
+                                        {isEnabled ? '已启用' : '未启用'}
+                                    </span>
+                                ) : null}
                                 <span>{title || sectionTitle + ' ' + (index + 1)}</span>
                             </Collapsible.Trigger>
                             <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
@@ -441,6 +479,12 @@ function GroupField({ field, config }) {
                                         if (titleField && event.target.name === scope + '[' + titleField + ']') {
                                             const value = event.target.value;
                                             setTitles(previous => ({ ...previous, [item.key]: value }));
+                                        }
+                                    }}
+                                    onChange={event => {
+                                        if (enabledField && event.target.name === scope + '[enabled]') {
+                                            const next = checked(event.target.value);
+                                            setEnabledMap(previous => ({ ...previous, [item.key]: next }));
                                         }
                                     }}
                                 >
@@ -459,7 +503,7 @@ function GroupField({ field, config }) {
                                                     <label id={key + '-label'} htmlFor={key}>{child.title}</label>
                                                 </div>
                                                 <div className="oyiso-setting-body">
-                                                    <SettingControl field={child} config={config} />
+                                                    <SettingControl field={child} config={config} scope={scope} />
                                                     {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
                                                     {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
                                                 </div>
@@ -490,21 +534,43 @@ function GroupField({ field, config }) {
     );
 }
 
-export function SettingControl({ field, config }) {
+export function SettingControl({ field, config, scope }) {
     const props = propsFor(field);
-    if (field.type === 'switcher') return <Toggle field={field} />;
-    if (['checkbox', 'radio', 'button_set'].includes(field.type)) return <ChoiceField field={field} />;
-    if (field.type === 'group') return <GroupField field={field} config={config} />;
-    if (field.type === 'code_editor') return <CodeEditor field={field} config={config} />;
-    if (field.type === 'textarea') return <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
-    if (field.type === 'select') {
-        return field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} />;
+    let control;
+    if (field.type === 'widget') {
+        control = <SettingWidget field={field} />;
+    } else if (field.type === 'switcher') {
+        control = <Toggle field={field} />;
+    } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {
+        control = <ChoiceField field={field} />;
+    } else if (field.type === 'group') {
+        control = <GroupField field={field} config={config} />;
+    } else if (field.type === 'code_editor') {
+        control = <CodeEditor field={field} config={config} />;
+    } else if (field.type === 'textarea') {
+        control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
+    } else if (field.type === 'select') {
+        control = field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} />;
+    } else if (field.type === 'number') {
+        control = <NumericField field={field} props={props} />;
+    } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
+        control = <SecretInput field={field} props={props} />;
+    } else {
+        control = (
+            <span className="oyiso-setting-input">
+                <Input {...props} type={field.attributes?.type || 'text'} defaultValue={text(field.value)} />
+                {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
+            </span>
+        );
     }
-    if (field.type === 'number') return <NumericField field={field} props={props} />;
+
+    if (!field.after_widget) return control;
     return (
-        <span className="oyiso-setting-input">
-            <Input {...props} type={field.attributes?.type || 'text'} defaultValue={text(field.value)} />
-            {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
-        </span>
+        <>
+            {control}
+            <div className="oyiso-setting-after">
+                <SettingAfterWidget name={field.after_widget} scope={scope} />
+            </div>
+        </>
     );
 }

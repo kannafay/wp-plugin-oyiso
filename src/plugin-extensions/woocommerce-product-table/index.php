@@ -16,30 +16,6 @@ if (!function_exists('oyiso_wc_product_table_sanitize_extra_fields')) {
     }
 }
 
-if (!function_exists('oyiso_wc_product_table_render_route_preview')) {
-    function oyiso_wc_product_table_render_route_preview($args = null): void
-    {
-        $settings = Oyiso_WC_Product_Table::getSettings();
-        $pretty_url = Oyiso_WC_Product_Table::getRouteUrl();
-        $fallback_url = Oyiso_WC_Product_Table::getFallbackUrl();
-
-        $view_icon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:2px;"><path d="M7 17L17 7"/><path d="M7 7h10v10"/></svg>';
-
-        echo '<p>';
-        echo '<strong>常规访问链接</strong><br>';
-        echo '<input type="text" value="' . esc_attr($pretty_url) . '" readonly style="width:400px;font-family:monospace;" onclick="this.select()"> ';
-        echo '<a href="' . esc_url($pretty_url) . '" target="_blank" rel="noopener noreferrer" class="button">' . $view_icon . '查看</a>';
-        echo '</p>';
-
-        echo '<p>';
-        echo '<strong>备用查询参数</strong><br>';
-        echo '<input type="text" value="' . esc_attr($fallback_url) . '" readonly style="width:400px;font-family:monospace;" onclick="this.select()"> ';
-        echo '<a href="' . esc_url($fallback_url) . '" target="_blank" rel="noopener noreferrer" class="button">' . $view_icon . '查看</a>';
-        echo '<br><span class="description">当伪静态（Rewrite）失效导致当前路径 404 时，可使用此备用链接强行访问。</span>';
-        echo '</p>';
-    }
-}
-
 if (!class_exists('Oyiso_WC_Product_Table')) {
     final class Oyiso_WC_Product_Table
     {

@@ -67,11 +67,14 @@ final class Oyiso_Admin_Settings_Fields
         $result = array_intersect_key($field, array_flip([
             'id', 'type', 'title', 'label', 'desc', 'placeholder', 'attributes', 'class', 'unit', 'min', 'max',
             'step', 'default', 'multiple', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
-            'accordion_title_by', 'after', 'dependency',
+            'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency',
         ]));
         if (isset($field['options'])) {
             $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
             $result['options'] = (object) (is_array($options) ? $options : []);
+        }
+        if (isset($field['widget_data'])) {
+            $result['widget_data'] = is_callable($field['widget_data']) ? ($field['widget_data'])() : $field['widget_data'];
         }
         if (isset($field['fields'])) {
             $result['fields'] = array_map([self::class, 'descriptor'], $field['fields']);

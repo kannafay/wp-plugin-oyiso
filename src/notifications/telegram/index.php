@@ -2,12 +2,6 @@
 
 defined('ABSPATH') || exit;
 
-if (!function_exists('oyiso_render_tg_test_field')) {
-function oyiso_render_tg_test_field(): void {
-    echo '<div class="oyiso-tg-test-field"><button type="button" class="button button-secondary" id="oyiso-tg-test-button">发送测试消息</button><div id="oyiso-tg-test-status" style="margin-top:8px;" role="status" aria-live="polite"></div></div>';
-}
-}
-
 if (!function_exists('oyiso_summarize_tg_test_results')) {
     /**
      * @param array<int, array<string, mixed>> $results
@@ -81,10 +75,10 @@ Oyiso_Admin_Settings::register([
             'desc' => '填写接收者Chat ID，一行一个 <a href="https://telegram.me/chatIDrobot" target="_blank">点击获取</a>',
         ],
         [
-            'type' => 'callback',
+            'type' => 'widget',
+            'widget' => 'telegram-test',
             'title' => '测试通知',
             'desc' => '保存当前 Token 和 Chat ID 后，可发送一条测试消息验证连通性。',
-            'function' => 'oyiso_render_tg_test_field',
         ],
         [
             'id' => 'woo_notify',
@@ -204,122 +198,18 @@ add_action('admin_enqueue_scripts', function ($hook) {
         return;
     }
 
-    wp_register_script('oyiso-tg-test', '', ['jquery'], null, true);
-    wp_enqueue_script('oyiso-tg-test');
-    wp_localize_script('oyiso-tg-test', 'oyisoTgTest', [
+    wp_localize_script('oyiso-settings', 'oyisoTgTest', [
         'ajaxUrl' => admin_url('admin-ajax.php'),
         'nonce'   => wp_create_nonce('oyiso_tg_test_message'),
         'labels'  => [
-            'sending' => '发送中...',
+            'sending' => '发送中…',
             'success' => '测试消息已发送',
             'error'   => '发送失败',
             'unsaved' => '当前 Token 或 Chat ID 尚未保存，请先保存设置后再测试。',
             'recipientSuccess' => '发送成功',
         ],
     ]);
-
-    wp_add_inline_script('oyiso-tg-test', <<<'JS'
-jQuery(function ($) {
-    var $button = $('#oyiso-tg-test-button');
-    var $status = $('#oyiso-tg-test-status');
-    var $token = $('[name="oyiso[bot_token]"]');
-    var $chatIds = $('[name="oyiso[tg_chatids]"]');
-
-    if (!$button.length) {
-        return;
-    }
-
-    var savedToken = $token.val() || '';
-    var savedChatIds = $chatIds.val() || '';
-
-    function renderTestResults(data) {
-        var status = data && data.status ? data.status : 'failed';
-        var colors = {
-            success: '#15803d',
-            partial: '#b45309',
-            failed: '#b91c1c'
-        };
-        var results = data && Array.isArray(data.results) ? data.results : [];
-
-        $status.empty().css('color', colors[status] || colors.failed);
-        $('<div></div>')
-            .text(data && data.message ? data.message : oyisoTgTest.labels.error)
-            .appendTo($status);
-
-        if (!results.length) {
-            return;
-        }
-
-        var $list = $('<ul></ul>').css({
-            margin: '6px 0 0 18px'
-        });
-
-        results.forEach(function (result) {
-            var succeeded = Boolean(result && result.success);
-            var chatId = result && result.chat_id ? result.chat_id : '-';
-            var detail = succeeded
-                ? oyisoTgTest.labels.recipientSuccess
-                : (result && result.message ? result.message : oyisoTgTest.labels.error);
-
-            $('<li></li>')
-                .css('color', succeeded ? colors.success : colors.failed)
-                .text((succeeded ? '✓ ' : '✕ ') + chatId + '：' + detail)
-                .appendTo($list);
-        });
-
-        $list.appendTo($status);
-    }
-
-    document.addEventListener('oyiso-settings-saved', function () {
-        savedToken = $token.val() || '';
-        savedChatIds = $chatIds.val() || '';
-
-        if ($status.text() === oyisoTgTest.labels.unsaved) {
-            $status.empty();
-        }
-    });
-
-    $button.on('click', function () {
-        var currentToken = $token.val() || '';
-        var currentChatIds = $chatIds.val() || '';
-
-        if (currentToken !== savedToken || currentChatIds !== savedChatIds) {
-            $status.css('color', '#b91c1c').text(oyisoTgTest.labels.unsaved);
-            return;
-        }
-
-        $button.prop('disabled', true);
-        $status.css('color', '').text(oyisoTgTest.labels.sending);
-
-        $.post(oyisoTgTest.ajaxUrl, {
-            action: 'oyiso_tg_test_message',
-            nonce: oyisoTgTest.nonce
-        }).done(function (response) {
-            if (response && response.success) {
-                renderTestResults(response.data || {});
-                return;
-            }
-
-            var message = response && response.data && response.data.message
-                ? response.data.message
-                : oyisoTgTest.labels.error;
-
-            $status.css('color', '#b91c1c').text(message);
-        }).fail(function (xhr) {
-            var message = oyisoTgTest.labels.error;
-
-            if (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) {
-                message = xhr.responseJSON.data.message;
-            }
-
-            $status.css('color', '#b91c1c').text(message);
-        }).always(function () {
-            $button.prop('disabled', false);
-        });
-    });
-});
-JS);
-});
+}, 25);
 
 add_action('wp_ajax_oyiso_tg_test_message', function () {
     check_ajax_referer('oyiso_tg_test_message', 'nonce');

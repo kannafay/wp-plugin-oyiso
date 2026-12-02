@@ -91,9 +91,9 @@ Oyiso_Admin_Settings::register([
             'dependency' => ['opt-limit-login', '==', true],
         ],
         [
-            'type' => 'callback',
+            'type' => 'widget',
+            'widget' => 'login-unlock',
             'title' => '手动解除',
-            'function' => [Oyiso_Login_Protection::class, 'renderUnlockButton'],
             'dependency' => ['opt-limit-login', '==', true],
         ],
     ]

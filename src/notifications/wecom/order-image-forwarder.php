@@ -35,7 +35,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
         }
 
         public static function register(): void {
-            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
+            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets'], 25);
             add_action(
                 'wp_ajax_oyiso_test_wecom_webhook',
                 [self::class, 'handleWebhookTest']
@@ -53,17 +53,8 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 return;
             }
 
-            $scriptPath = __DIR__ . '/assets/wecom-test.js';
-
-            wp_enqueue_script(
-                'oyiso-wecom-test',
-                plugins_url('assets/wecom-test.js', __FILE__),
-                ['jquery'],
-                is_file($scriptPath) ? (string) filemtime($scriptPath) : null,
-                true
-            );
             wp_localize_script(
-                'oyiso-wecom-test',
+                'oyiso-settings',
                 'oyisoWeComTest',
                 [
                     'ajaxUrl' => admin_url('admin-ajax.php'),

@@ -1218,9 +1218,75 @@ body:has(.oyiso-settings) #wpfooter {
     margin-block-start: 10px;
 }
 
+/* Secret Input (Native React Eye/EyeOff Toggle) */
+.oyiso-secret-input {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    inline-size: min(100%, 520px);
+    max-inline-size: 100%;
+}
+
+.oyiso-secret-input input {
+    box-sizing: border-box;
+    inline-size: 100% !important;
+    max-inline-size: none !important;
+    padding-inline-end: 40px;
+}
+
+.oyiso-secret-input input::-ms-reveal,
+.oyiso-secret-input input::-ms-clear {
+    display: none;
+}
+
+.oyiso-secret-toggle {
+    position: absolute;
+    inset-inline-end: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-secret-toggle:hover {
+    color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-secret-toggle:focus-visible {
+    color: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-secret-toggle svg {
+    display: block;
+    inline-size: 16px;
+    block-size: 16px;
+}
+
+/* Inline Status Chips & Lightweight React Action Widgets */
 #oyiso-tg-test-status:empty,
 #oyiso-unlock-logins-status:empty {
     display: none;
+}
+
+.oyiso-tg-test-field {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
 }
 
 #oyiso-tg-test-status,
@@ -1233,7 +1299,113 @@ body:has(.oyiso-settings) #wpfooter {
     color: var(--oyiso-sidebar-fg);
     font-size: 12.5px;
     font-weight: 500;
-    line-height: 1.4;
+    line-height: 1.45;
+}
+
+:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-success {
+    background: #ecfdf5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
+}
+
+:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-warning {
+    background: #fffbeb;
+    color: #b45309;
+    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
+}
+
+:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-error {
+    background: #fff1f2;
+    color: #be123c;
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
+}
+
+.oyiso-tg-test-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.oyiso-tg-test-results {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-weight: 400;
+}
+
+.oyiso-tg-test-results li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.oyiso-tg-test-results li.is-success {
+    color: #047857;
+}
+
+.oyiso-tg-test-results li.is-error {
+    color: #be123c;
+}
+
+.oyiso-history-health {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-block-start: 10px;
+    padding: 6px 10px;
+    border-radius: var(--oyiso-radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.oyiso-history-health.is-warning {
+    background: #fffbeb;
+    color: #b45309;
+    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
+}
+
+.oyiso-history-health.is-error {
+    background: #fff1f2;
+    color: #be123c;
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
+}
+
+/* Product Table Route Preview */
+.oyiso-route-preview-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.oyiso-route-preview-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.oyiso-route-preview-label {
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.oyiso-route-preview-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-setting-body .oyiso-route-preview-input {
+    inline-size: min(100%, 420px);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12.5px;
+    color: var(--oyiso-sidebar-fg);
+    background: var(--oyiso-sidebar);
 }
 
 .oyiso-settings-heading {
