@@ -594,8 +594,8 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings-content {
     inline-size: 100%;
     max-inline-size: 1240px;
-    margin-inline: auto;
-    padding-inline: 40px;
+    margin-inline: 0;
+    padding-inline: 32px;
 }
 
 .oyiso-settings-header-inner {
