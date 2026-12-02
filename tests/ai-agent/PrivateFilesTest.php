@@ -312,7 +312,8 @@ final class PrivateFilesTest extends TestCase
         ob_start(); Oyiso_Agent_File_Manager::render(); $markup = ob_get_clean();
         self::assertStringContainsString('id="oyiso-agent-files"', $markup); self::assertStringContainsString('PDF', $markup);
         Oyiso_Agent_File_Manager::assets('plugins_page_oyiso');
-        self::assertTrue(wp_script_is('oyiso-agent-files', 'enqueued'));
+        self::assertTrue(wp_style_is('oyiso-agent-files', 'enqueued'));
+        self::assertTrue(wp_style_is('oyiso-agent-file-preview', 'enqueued'));
         self::assertSame(200, $this->request('GET', 'files')->get_status());
         self::assertSame(400, $this->request('DELETE', 'files', ['ids' => []])->get_status());
         self::assertSame(400, $this->request('GET', 'files', ['type' => 'executable'])->get_status());

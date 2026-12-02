@@ -26,7 +26,7 @@ Oyiso_Admin_Settings::register([
             // The browser owns this preference. Keep its input out of the settings form submission.
             'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
         ],
-        ['type' => 'callback', 'class' => 'oyiso-agent-model-providers', 'function' => [Oyiso_Agent_Model_Settings::class, 'render']],
+        ['type' => 'widget', 'widget' => 'agent-providers', 'class' => 'oyiso-agent-model-providers', 'widget_data' => [Oyiso_Agent_Model_Settings::class, 'widgetData']],
         ['id' => 'agent_advanced', 'type' => 'fieldset', 'class' => 'oyiso-agent-model-advanced', 'default' => ['max_steps' => Oyiso_Agent_Config::text('max_steps', '8'), 'model' => Oyiso_Agent_Config::text('model')], 'fields' => [
             ['id' => 'max_steps', 'type' => 'number', 'title' => '每次任务最多轮次', 'default' => '8', 'attributes' => ['min' => '2', 'max' => '15', 'step' => '1'], 'desc' => '范围 2–15。一次模型响应计为一轮，每轮最多调用 4 个工具。'],
             ['id' => 'model', 'type' => 'text', 'title' => 'WordPress 模型 ID', 'desc' => 'WordPress 连接器的模型偏好；使用已添加的模型时不生效。'],
@@ -50,7 +50,7 @@ Oyiso_Admin_Settings::register([
     'fields' => [
         ['type' => 'heading', 'content' => '工具权限'],
         ['id' => Oyiso_Agent_Permissions::OPTION, 'type' => 'callback', 'class' => 'hidden', 'default' => [], 'sanitize' => [Oyiso_Agent_Permissions::class, 'sanitize'], 'function' => static function (): void {}],
-        ['id' => 'agent_mcp_namespaces', 'type' => 'callback', 'class' => 'oyiso-agent-tool-settings', 'default' => ['woodmart'], 'sanitize' => [Oyiso_Agent_MCP::class, 'sanitizeNamespaces'], 'function' => [Oyiso_Agent_MCP::class, 'render']],
+        ['id' => 'agent_mcp_namespaces', 'type' => 'widget', 'widget' => 'agent-permissions', 'class' => 'oyiso-agent-tool-settings', 'default' => ['woodmart'], 'sanitize' => [Oyiso_Agent_MCP::class, 'sanitizeNamespaces'], 'widget_data' => [Oyiso_Agent_MCP::class, 'widgetData']],
         ['id' => Oyiso_Agent_MCP::SETTINGS_VERSION, 'type' => 'callback', 'class' => 'hidden', 'default' => '0', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'function' => static function (): void {}],
     ],
 ]);
@@ -65,6 +65,6 @@ Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-files', 'title' => '文件管理', 'icon' => 'fas fa-folder-open', 'priority' => 41,
     'fields' => [
         ['type' => 'heading', 'content' => '文件管理'],
-        ['type' => 'callback', 'class' => 'oyiso-agent-panel', 'function' => [Oyiso_Agent_File_Manager::class, 'render']],
+        ['type' => 'widget', 'widget' => 'agent-files', 'class' => 'oyiso-agent-panel'],
     ],
 ]);

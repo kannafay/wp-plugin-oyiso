@@ -52,7 +52,74 @@ final class Oyiso_Agent_MCP
     {
         if ($hook !== 'plugins_page_oyiso' || !current_user_can('manage_options') || is_network_admin() || is_user_admin()) return;
         wp_enqueue_style('oyiso-mcp-settings', plugins_url('assets/mcp-settings.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/mcp-settings.css'));
-        wp_enqueue_script('oyiso-mcp-settings', plugins_url('assets/mcp-settings.js', __FILE__), [], (string) filemtime(__DIR__ . '/assets/mcp-settings.js'), true);
+    }
+
+    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>} */
+    public static function widgetData(): array
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return [
+                'supported' => false,
+                'settingsVersionName' => self::SETTINGS_VERSION,
+                'writeOptionName' => Oyiso_Agent_Permissions::OPTION,
+                'hasWoodmart' => false,
+                'plugins' => [],
+            ];
+        }
+        $plugins = self::plugins();
+        $granted = array_fill_keys(Oyiso_Agent_Permissions::configured(), true);
+        $namespaces = self::namespaces();
+        $writable = Oyiso_Agent_Permissions::writable();
+        $queryTools = array_map(static fn(string $name): string => 'oyiso/' . $name, Oyiso_Agent_Query::TOOLS);
+        $rows = [];
+        foreach ($plugins as $namespace => $tools) {
+            $label = self::namespaceLabel($namespace);
+            $writes = array_intersect_key($writable, $tools);
+            $ownedTools = array_diff(array_keys($tools), $queryTools);
+            $members = array_map([Oyiso_Agent_Permissions::class, 'source'], $ownedTools);
+            foreach (Oyiso_Agent_Query_Catalog::sources() as $source) {
+                if (Oyiso_Agent_Query_Catalog::pluginGroup($source->namespace) === $namespace) {
+                    $members[] = $source->namespace;
+                }
+            }
+            $members = array_values(array_unique($members));
+            $toolList = [];
+            foreach ($tools as $ability) {
+                $name = $ability->get_name();
+                $kind = isset($writes[$name]) ? '写入' : (Oyiso_Agent_Permissions::required($name) !== null ? '方案预览' : '只读');
+                if ($name === 'oyiso/dismiss-product-trash') {
+                    $kind = '取消方案';
+                }
+                $toolList[] = [
+                    'name' => $name,
+                    'label' => $ability->get_label(),
+                    'kind' => $kind,
+                ];
+            }
+            $rows[] = [
+                'namespace' => $namespace,
+                'label' => $label,
+                'typeLabel' => $namespace === 'wordpress' ? '系统' : '插件',
+                'description' => match ($namespace) {
+                    'wordpress' => '文章、页面、插件管理和站点信息，',
+                    'woocommerce' => '商品管理、订单统计等，',
+                    default => '',
+                },
+                'woodmartUrl' => $namespace === 'woodmart' ? admin_url('admin.php?page=xts_mcp') : '',
+                'tools' => $toolList,
+                'members' => $members,
+                'enabledMembers' => array_values(array_intersect($members, $namespaces)),
+                'writes' => array_keys($writes),
+                'grantedWrites' => array_keys(array_intersect_key($writes, $granted)),
+            ];
+        }
+        return [
+            'supported' => true,
+            'settingsVersionName' => self::SETTINGS_VERSION,
+            'writeOptionName' => Oyiso_Agent_Permissions::OPTION,
+            'hasWoodmart' => isset($plugins['woodmart']),
+            'plugins' => $rows,
+        ];
     }
 
     /** @return array<string, WP_Ability> */

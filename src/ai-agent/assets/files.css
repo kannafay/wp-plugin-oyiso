@@ -35,7 +35,7 @@
     margin: 0;
 }
 
-.oyiso-agent-files-filters select {
+.oyiso-agent-files-filters :is(select, .oyiso-settings-select) {
     margin: 0;
 }
 
@@ -101,6 +101,11 @@
     background: var(--oyiso-sidebar, #f7f9fc);
     color: var(--oyiso-muted-fg, #76829a);
     box-sizing: border-box;
+}
+
+.oyiso-agent-files .oyiso-agent-files-thumb-icon {
+    display: grid;
+    place-items: center;
 }
 
 .oyiso-agent-files .oyiso-agent-files-thumb img {

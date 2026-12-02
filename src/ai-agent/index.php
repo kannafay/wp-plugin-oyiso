@@ -59,7 +59,7 @@ add_action('wp_abilities_api_init', [Oyiso_Agent_Abilities::class, 'register']);
 add_action('rest_api_init', [Oyiso_Agent_Admin::class, 'routes']);
 add_filter('rest_pre_serve_request', [Oyiso_Agent_Live::class, 'serve'], 10, 4);
 add_action('admin_bar_menu', [Oyiso_Agent_Admin::class, 'toolbar'], 91);
-add_action('admin_enqueue_scripts', [Oyiso_Agent_Admin::class, 'assets']);
+add_action('admin_enqueue_scripts', [Oyiso_Agent_Admin::class, 'assets'], 25);
 add_action('admin_footer', [Oyiso_Agent_Admin::class, 'panel']);
 add_action('wp_enqueue_scripts', [Oyiso_Agent_Admin::class, 'frontendAssets']);
 add_action('wp_footer', [Oyiso_Agent_Admin::class, 'panel']);

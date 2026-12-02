@@ -15,10 +15,9 @@ final class Oyiso_Agent_File_Manager
     public static function assets(string $hook): void
     {
         if ($hook !== 'plugins_page_oyiso' || !current_user_can('manage_options') || is_network_admin() || is_user_admin()) return;
-        self::previewAssets();
+        wp_enqueue_style('oyiso-agent-file-preview', plugins_url('assets/file-preview.css', __FILE__), ['oyiso-modals'], (string) filemtime(__DIR__ . '/assets/file-preview.css'));
         wp_enqueue_style('oyiso-agent-files', plugins_url('assets/files.css', __FILE__), ['oyiso-modals'], (string) filemtime(__DIR__ . '/assets/files.css'));
-        wp_enqueue_script('oyiso-agent-files', plugins_url('assets/files.js', __FILE__), ['jquery', 'oyiso-agent-file-preview'], (string) filemtime(__DIR__ . '/assets/files.js'), true);
-        wp_localize_script('oyiso-agent-files', 'oyisoAgentFiles', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest')]);
+        wp_localize_script('oyiso-settings', 'oyisoAgentFiles', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest')]);
     }
 
     public static function routes(): void

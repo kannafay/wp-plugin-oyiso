@@ -497,21 +497,18 @@ final class MCPTest extends TestCase
     public function testPluginPermissionAssetsWorkBeforeTheAgentIsEnabled(): void
     {
         update_option('oyiso', ['agent_enabled' => false], false);
-        wp_dequeue_script('oyiso-mcp-settings'); wp_deregister_script('oyiso-mcp-settings');
         wp_dequeue_style('oyiso-mcp-settings'); wp_deregister_style('oyiso-mcp-settings');
         try {
             Oyiso_Agent_MCP::assets('index.php');
-            self::assertFalse(wp_script_is('oyiso-mcp-settings', 'enqueued'));
+            self::assertFalse(wp_style_is('oyiso-mcp-settings', 'enqueued'));
             wp_set_current_user(0);
             Oyiso_Agent_MCP::assets('plugins_page_oyiso');
-            self::assertFalse(wp_script_is('oyiso-mcp-settings', 'enqueued'));
+            self::assertFalse(wp_style_is('oyiso-mcp-settings', 'enqueued'));
             wp_set_current_user(OYISO_AGENT_TEST_ADMIN);
             Oyiso_Agent_MCP::assets('plugins_page_oyiso');
-            self::assertTrue(wp_script_is('oyiso-mcp-settings', 'enqueued'));
             self::assertTrue(wp_style_is('oyiso-mcp-settings', 'enqueued'));
             self::assertFalse(Oyiso_Agent_Config::enabled());
         } finally {
-            wp_dequeue_script('oyiso-mcp-settings'); wp_deregister_script('oyiso-mcp-settings');
             wp_dequeue_style('oyiso-mcp-settings'); wp_deregister_style('oyiso-mcp-settings');
         }
     }

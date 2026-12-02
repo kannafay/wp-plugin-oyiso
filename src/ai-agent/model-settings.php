@@ -12,8 +12,18 @@ final class Oyiso_Agent_Model_Settings
             return;
         }
         wp_enqueue_style('oyiso-model-settings', plugins_url('assets/model-settings.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/model-settings.css'));
-        wp_enqueue_script('oyiso-model-settings', plugins_url('assets/model-settings.js', __FILE__), ['jquery', 'oyiso-modal-motion'], (string) filemtime(__DIR__ . '/assets/model-settings.js'), true);
-        wp_localize_script('oyiso-model-settings', 'oyisoModelSettings', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest')]);
+        wp_localize_script('oyiso-settings', 'oyisoModelSettings', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest')]);
+    }
+
+    /** @return array{connections:list<array<string, mixed>>, presets:array<string, array<string, mixed>>, protocols:array<string, array<string, mixed>>, connectorsUrl:string} */
+    public static function widgetData(): array
+    {
+        return [
+            'connections' => Oyiso_Agent_Connections::view(),
+            'presets' => Oyiso_Agent_Connectors::connectionPresets(),
+            'protocols' => Oyiso_Agent_Connectors::protocols(),
+            'connectorsUrl' => admin_url('options-connectors.php'),
+        ];
     }
 
     public static function routes(): void

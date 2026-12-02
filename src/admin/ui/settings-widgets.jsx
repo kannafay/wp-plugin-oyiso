@@ -465,6 +465,9 @@ function ProductTableRoutesWidget({ data }) {
 }
 
 import { PluginBackupWidget, PluginUpdateWidget, RestApiDocsWidget } from './maintenance-widgets';
+import { AgentPermissionsWidget } from './agent-permissions-widget';
+import { AgentFilesWidget } from './agent-files-widget';
+import { AgentProvidersWidget } from './agent-providers-widget';
 
 export function SettingWidget({ field }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
@@ -474,6 +477,9 @@ export function SettingWidget({ field }) {
     if (field.widget === 'plugin-backup') return <PluginBackupWidget data={field.widget_data} />;
     if (field.widget === 'plugin-update') return <PluginUpdateWidget data={field.widget_data} />;
     if (field.widget === 'rest-api-docs') return <RestApiDocsWidget data={field.widget_data} />;
+    if (field.widget === 'agent-permissions') return <AgentPermissionsWidget data={field.widget_data} />;
+    if (field.widget === 'agent-files') return <AgentFilesWidget />;
+    if (field.widget === 'agent-providers') return <AgentProvidersWidget data={field.widget_data} />;
     return null;
 }
 
