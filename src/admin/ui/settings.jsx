@@ -278,6 +278,8 @@ function Settings({ schema, config, form }) {
         if (!pages.has(id)) return false;
         setActive(id);
         history.replaceState(null, '', '#tab=' + id);
+        const workspace = form.querySelector('.oyiso-settings-workspace');
+        if (workspace && workspace.scrollTop > 0) workspace.scrollTop = 0;
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
         return true;
     }
@@ -300,15 +302,15 @@ function Settings({ schema, config, form }) {
     }, [active, pages]);
 
     useLayoutEffect(() => {
-        const root = form.closest('.oyiso-settings');
+        const bodyContent = document.getElementById('wpbody-content');
         const adminMenu = document.getElementById('adminmenuwrap');
-        if (!root || !adminMenu) return;
+        if (!bodyContent || !adminMenu) return;
 
         function syncAdminMenuHeight() {
             const height = Math.ceil(adminMenu.offsetHeight);
             const value = height > 0 ? `${height}px` : '0px';
-            if (root.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
-                root.style.setProperty('--oyiso-admin-menu-height', value);
+            if (bodyContent.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
+                bodyContent.style.setProperty('--oyiso-admin-menu-height', value);
             }
             window.jQuery?.(document).trigger('wp-pin-menu');
         }
@@ -319,7 +321,7 @@ function Settings({ schema, config, form }) {
         observer.observe(adminMenu);
         return () => {
             observer.disconnect();
-            root.style.removeProperty('--oyiso-admin-menu-height');
+            bodyContent.style.removeProperty('--oyiso-admin-menu-height');
         };
     }, [form]);
 

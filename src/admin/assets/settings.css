@@ -8,6 +8,7 @@ body:has(.oyiso-settings) #wpcontent {
 
 body:has(.oyiso-settings) #wpbody-content {
     padding-bottom: 0;
+    min-block-size: max(calc(100dvh - var(--wp-admin--admin-bar--height, 32px)), var(--oyiso-admin-menu-height, 0px));
 }
 
 body:has(.oyiso-settings) #wpfooter {
@@ -91,8 +92,10 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings {
     --oyiso-admin-bar: var(--wp-admin--admin-bar--height, 32px);
     --oyiso-canvas-height: calc(100dvh - var(--oyiso-admin-bar));
-    --oyiso-layout-min-height: max(var(--oyiso-canvas-height), var(--oyiso-admin-menu-height, 0px));
 
+    position: sticky;
+    inset-block-start: var(--oyiso-admin-bar);
+    block-size: var(--oyiso-canvas-height);
     container: oyiso-settings / inline-size;
     min-inline-size: 0;
     margin: 0 !important;
@@ -102,7 +105,7 @@ body:has(.oyiso-settings) #wpfooter {
 
 #oyiso-settings-form,
 .oyiso-settings-layout {
-    min-block-size: var(--oyiso-layout-min-height);
+    block-size: 100%;
 }
 
 .oyiso-settings-layout {
@@ -113,11 +116,14 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings-workspace,
 .oyiso-settings-nav {
     min-inline-size: 0;
+    block-size: 100%;
 }
 
 .oyiso-settings-workspace {
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
     background: var(--oyiso-bg);
 }
 
@@ -126,16 +132,15 @@ body:has(.oyiso-settings) #wpfooter {
    ========================================================================== */
 
 .oyiso-settings-nav {
+    overflow: hidden;
     border-inline-end: 1px solid var(--oyiso-border);
     background: var(--oyiso-sidebar);
 }
 
 .oyiso-settings-sidebar {
-    position: sticky;
-    inset-block-start: var(--oyiso-admin-bar);
     display: flex;
     flex-direction: column;
-    block-size: var(--oyiso-canvas-height);
+    block-size: 100%;
     overflow-y: auto;
     padding: 18px 14px 16px;
     user-select: none;
@@ -574,8 +579,9 @@ body:has(.oyiso-settings) #wpfooter {
 
 #oyiso-settings-app {
     position: sticky;
-    inset-block-start: var(--oyiso-admin-bar);
+    inset-block-start: 0;
     z-index: 20;
+    flex: none;
     block-size: 60px;
     border-block-end: 1px solid var(--oyiso-border);
     background: rgba(255, 255, 255, 0.86);
@@ -2129,6 +2135,24 @@ body:has(.oyiso-settings) #wpfooter {
 @media (max-width: 782px) {
     .oyiso-settings {
         --oyiso-admin-bar: 46px;
+        position: static;
+        block-size: auto;
+        min-block-size: var(--oyiso-canvas-height);
+    }
+
+    #oyiso-settings-form,
+    .oyiso-settings-layout,
+    .oyiso-settings-workspace {
+        block-size: auto;
+    }
+
+    .oyiso-settings-workspace {
+        overflow-y: visible;
+        scrollbar-gutter: auto;
+    }
+
+    #oyiso-settings-app {
+        inset-block-start: var(--oyiso-admin-bar);
     }
 }
 
