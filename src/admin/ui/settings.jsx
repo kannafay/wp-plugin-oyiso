@@ -295,8 +295,33 @@ function Settings({ schema, config, form }) {
         const animation = previousPage.current !== active ? revealSetting(pages.get(active)) : undefined;
         previousPage.current = active;
         document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
+        window.jQuery?.(document).trigger('wp-pin-menu');
         return () => animation?.cancel();
     }, [active, pages]);
+
+    useLayoutEffect(() => {
+        const root = form.closest('.oyiso-settings');
+        const adminMenu = document.getElementById('adminmenuwrap');
+        if (!root || !adminMenu) return;
+
+        function syncAdminMenuHeight() {
+            const height = Math.ceil(adminMenu.offsetHeight);
+            const value = height > 0 ? `${height}px` : '0px';
+            if (root.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
+                root.style.setProperty('--oyiso-admin-menu-height', value);
+            }
+            window.jQuery?.(document).trigger('wp-pin-menu');
+        }
+
+        syncAdminMenuHeight();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(syncAdminMenuHeight);
+        observer.observe(adminMenu);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty('--oyiso-admin-menu-height');
+        };
+    }, [form]);
 
     useLayoutEffect(() => {
         refreshDependencies(form);
@@ -306,6 +331,7 @@ function Settings({ schema, config, form }) {
             markUnsaved(true);
             revision.current++;
             refreshDependencies(form, true);
+            requestAnimationFrame(() => window.jQuery?.(document).trigger('wp-pin-menu'));
         };
         const navigate = event => { if (select(event.detail)) event.preventDefault(); };
         const pop = () => setActive(sectionFromUrl());

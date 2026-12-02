@@ -91,6 +91,7 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings {
     --oyiso-admin-bar: var(--wp-admin--admin-bar--height, 32px);
     --oyiso-canvas-height: calc(100dvh - var(--oyiso-admin-bar));
+    --oyiso-layout-min-height: max(var(--oyiso-canvas-height), var(--oyiso-admin-menu-height, 0px));
 
     container: oyiso-settings / inline-size;
     min-inline-size: 0;
@@ -101,7 +102,7 @@ body:has(.oyiso-settings) #wpfooter {
 
 #oyiso-settings-form,
 .oyiso-settings-layout {
-    min-block-size: var(--oyiso-canvas-height);
+    min-block-size: var(--oyiso-layout-min-height);
 }
 
 .oyiso-settings-layout {
