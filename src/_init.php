@@ -373,25 +373,11 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             }
 
             function syncSettingsUpdatePanel(data) {
-                var panelStatus = document.getElementById('oyiso-plugin-update-status');
-                var panelAction = document.getElementById('oyiso-plugin-update-action');
-
-                if (!panelStatus || !panelAction || !data) {
+                if (!data) {
                     return;
                 }
 
-                if (data.statusHtml !== undefined) {
-                    panelStatus.innerHTML = data.statusHtml || '';
-                }
-
-                if (data.actionHtml !== undefined) {
-                    panelAction.innerHTML = data.actionHtml || '';
-                }
-
-                var panelComparison = document.getElementById('oyiso-plugin-update-comparison');
-                if (panelComparison && data.comparisonHtml !== undefined) {
-                    panelComparison.innerHTML = data.comparisonHtml || '';
-                }
+                document.dispatchEvent(new CustomEvent('oyiso-plugin-update-synced', { detail: data }));
             }
 
             function openUpdatePage() {
@@ -415,10 +401,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 setOpen(true);
                 setLoading(true);
                 setStatus('');
-                syncSettingsUpdatePanel({
-                    statusHtml: '<p style="margin:12px 0 0;color:#6b7280;">' + escapeHtml(config.labels.checking) + '</p>',
-                    actionHtml: ''
-                });
+                syncSettingsUpdatePanel({ checking: true });
 
                 var body = new URLSearchParams();
                 body.append('action', 'oyiso_plugin_update_check');
@@ -436,7 +419,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 }).then(function (response) {
                     if (response && response.success && response.data) {
                         setStatus(response.data.statusHtml || '');
-                        syncSettingsUpdatePanel(response.data);
+                        syncSettingsUpdatePanel(Object.assign({ reloadHistory: true }, response.data));
                         syncAdminBarDot(response.data.headerBadge || null);
                         return;
                     }
@@ -446,14 +429,14 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                         : config.labels.error;
                     setStatus('<p style="color:#b91c1c;">' + escapeHtml(message) + '</p>');
                     syncSettingsUpdatePanel({
-                        statusHtml: '<p style="margin:12px 0 0;color:#b91c1c;">' + escapeHtml(message) + '</p>',
-                        actionHtml: ''
+                        status: { text: message, tone: 'error' },
+                        action: { hasUpdate: false, upgradeUrl: '', disabledReason: '' }
                     });
                 }).catch(function () {
                     setStatus('<p style="color:#b91c1c;">' + escapeHtml(config.labels.error) + '</p>');
                     syncSettingsUpdatePanel({
-                        statusHtml: '<p style="margin:12px 0 0;color:#b91c1c;">' + escapeHtml(config.labels.error) + '</p>',
-                        actionHtml: ''
+                        status: { text: config.labels.error, tone: 'error' },
+                        action: { hasUpdate: false, upgradeUrl: '', disabledReason: '' }
                     });
                 }).finally(function () {
                     setLoading(false);

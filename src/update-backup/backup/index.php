@@ -122,48 +122,25 @@ final class Oyiso_Plugin_Backup
             return;
         }
         wp_enqueue_style('oyiso-plugin-backup', plugins_url('assets/backup.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/backup.css'));
-        wp_enqueue_script('oyiso-plugin-backup', plugins_url('assets/backup.js', __FILE__), [], (string) filemtime(__DIR__ . '/assets/backup.js'), true);
-        wp_localize_script('oyiso-plugin-backup', 'oyisoPluginBackup', [
+        wp_localize_script('oyiso-settings', 'oyisoPluginBackup', [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('oyiso_plugin_backup_import'),
             'maxBytes' => self::MAX_BYTES,
         ]);
     }
 
-    public static function render(): void
+    /** @return array{exportUrl: string, isMultisite: bool, blogId: int} */
+    public static function widgetData(): array
     {
-        $exportUrl = wp_nonce_url(admin_url('admin-post.php?action=oyiso_plugin_backup_export'), 'oyiso_plugin_backup_export');
-        ?>
-        <div class="oyiso-plugin-backup-panel">
-            <p class="description">备份当前已保存的插件配置。文件直接下载到您的设备，站点不保留备份副本。</p>
-            <div class="oyiso-backup-actions">
-                <section class="oyiso-backup-card" aria-labelledby="oyiso-backup-export-title">
-                    <h3 id="oyiso-backup-export-title">下载备份</h3>
-                    <p class="description">将插件配置导出为 JSON 文件，恢复前可先下载一份备份。</p>
-                    <a class="button button-secondary" href="<?php echo esc_url($exportUrl); ?>" id="oyiso-plugin-backup-export">下载配置备份</a>
-                </section>
-                <section class="oyiso-backup-card" aria-labelledby="oyiso-backup-import-title">
-                    <h3 id="oyiso-backup-import-title">恢复配置</h3>
-                    <p class="description">选择 JSON 配置备份，最大 2 MB。恢复将覆盖当前插件设置。</p>
-                    <input type="file" id="oyiso-plugin-backup-file" accept=".json,application/json" hidden>
-                    <div class="oyiso-backup-import-actions">
-                        <button type="button" class="button" id="oyiso-plugin-backup-choose">选择 JSON 文件</button>
-                        <button type="button" class="button button-primary" id="oyiso-plugin-backup-import" disabled>恢复配置</button>
-                    </div>
-                    <div class="oyiso-backup-selected" id="oyiso-plugin-backup-file-meta" hidden>
-                        <span id="oyiso-plugin-backup-file-name"></span>
-                        <button type="button" class="button-link" id="oyiso-plugin-backup-file-remove" aria-label="取消选择文件">取消选择</button>
-                    </div>
-                </section>
-            </div>
-            <?php if (is_multisite()): ?><p class="description">当前站点 ID：<?php echo esc_html((string) get_current_blog_id()); ?>。备份与恢复仅作用于当前站点。</p><?php endif; ?>
-            <p id="oyiso-plugin-backup-status" role="status" aria-live="polite"></p>
-        </div>
-        <?php
+        return [
+            'exportUrl' => wp_nonce_url(admin_url('admin-post.php?action=oyiso_plugin_backup_export'), 'oyiso_plugin_backup_export'),
+            'isMultisite' => is_multisite(),
+            'blogId' => function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 1,
+        ];
     }
 }
 
-add_action('admin_enqueue_scripts', [Oyiso_Plugin_Backup::class, 'assets']);
+add_action('admin_enqueue_scripts', [Oyiso_Plugin_Backup::class, 'assets'], 25);
 add_action('admin_post_oyiso_plugin_backup_export', [Oyiso_Plugin_Backup::class, 'export']);
 add_action('wp_ajax_oyiso_plugin_backup_import', [Oyiso_Plugin_Backup::class, 'import']);
 
@@ -177,7 +154,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
         'priority' => 10,
         'fields' => [
             ['type' => 'heading', 'content' => '备份与恢复'],
-            ['type' => 'callback', 'function' => [Oyiso_Plugin_Backup::class, 'render']],
+            ['type' => 'widget', 'widget' => 'plugin-backup', 'widget_data' => [Oyiso_Plugin_Backup::class, 'widgetData']],
         ],
     ]);
 }

@@ -555,6 +555,19 @@ function Settings({ schema, config, form }) {
         };
     }, [form, active]);
 
+    const [updateBadge, setUpdateBadge] = useState(() => window.oyisoPluginUpdate?.headerBadge || null);
+    const backupUrl = useMemo(() => (
+        baselineFields.find(field => field.widget === 'plugin-backup')?.widget_data?.exportUrl
+        || form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')
+        || ''
+    ), [baselineFields, form]);
+
+    useEffect(() => {
+        const onBadge = event => setUpdateBadge(event.detail || null);
+        document.addEventListener('oyiso-plugin-update-badge', onBadge);
+        return () => document.removeEventListener('oyiso-plugin-update-badge', onBadge);
+    }, []);
+
     return (
         <>
             <header className="oyiso-settings-header">
@@ -568,6 +581,19 @@ function Settings({ schema, config, form }) {
                             </span>
                         ) : null}
                         <h1 className="oyiso-settings-title">{pageTitle}</h1>
+                        {updateBadge?.show && updateBadge?.text ? (
+                            <a
+                                className="oyiso-badge oyiso-update-header-badge"
+                                data-tone="default"
+                                href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
+                                onClick={event => {
+                                    if (select('oyiso-update')) event.preventDefault();
+                                }}
+                            >
+                                <span className="oyiso-badge-dot" aria-hidden="true" />
+                                {updateBadge.text}
+                            </a>
+                        ) : null}
                         {unsaved ? (
                             <span className="oyiso-badge oyiso-settings-unsaved" data-tone="warning">
                                 <span className="oyiso-badge-dot" aria-hidden="true" />
@@ -593,7 +619,7 @@ function Settings({ schema, config, form }) {
                     data={overview}
                     version={schema.version}
                     select={select}
-                    backupUrl={form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')}
+                    backupUrl={backupUrl}
                 />,
                 overviewHost
             ) : null}

@@ -5,29 +5,55 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(root, '../../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const markdown = read('README.md').split('## 设置 REST API')[1].trim();
 const renderer = read('src/ai-agent/assets/lib/markdown-it.min.js');
-const script = read('src/admin/assets/rest-api-docs.js');
+const settingsScript = read('src/admin/assets/settings-view.js');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
 const endpoint = 'http://vape.local/?rest_route=/oyiso/v1/settings&lang=zh';
 
 function openDocs(t, { clipboard, execCommand, render = true } = {}) {
+    const schema = {
+        menu: [{ id: 'rest-api', title: 'REST API', pages: [{ id: 'rest-api', title: 'REST API' }] }],
+        fields: [{
+            key: 'oyiso-setting-1',
+            type: 'widget',
+            widget: 'rest-api-docs',
+            widget_data: { markdown, endpoint, missing: false },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
     const dom = new JSDOM(`
-        <div data-oyiso-rest-api-docs>
-            <button type="button" data-copy-prompt hidden><span data-copy-label>复制给 AI</span></button>
-            <span role="status" data-copy-status></span>
-            <div data-copy-manual hidden><textarea readonly></textarea></div>
-            <div data-rest-api-content><pre></pre></div>
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="rest-api">
+                        <div data-setting-control="oyiso-setting-1"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
         </div>
-    `, { runScripts: 'outside-only', url: 'http://vape.local/' });
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=rest-api', pretendToBeVisual: true });
     t.after(() => dom.window.close());
-    const { document, navigator } = dom.window;
-    document.querySelector('[data-oyiso-rest-api-docs]').dataset.endpoint = endpoint;
-    document.querySelector('pre').textContent = markdown;
+    const { window } = dom;
+    const { document, navigator } = window;
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'http://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
     Object.defineProperty(navigator, 'clipboard', { value: clipboard });
     document.execCommand = command => execCommand?.(command, document.activeElement);
-    if (render) dom.window.eval(renderer);
-    dom.window.eval(script);
+    for (const source of reactScripts) window.eval(source);
+    if (render) window.eval(renderer);
+    window.eval(settingsScript);
     return document;
 }
 
@@ -36,7 +62,7 @@ async function clickCopy(document) {
     assert.equal(button.hidden, false);
     button.focus();
     button.click();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, 35));
     return button;
 }
 

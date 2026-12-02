@@ -1,0 +1,701 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import {
+    Check,
+    ChevronRight,
+    Copy,
+    Download,
+    ExternalLink,
+    FileJson,
+    LoaderCircle,
+    RefreshCw,
+    Upload,
+} from 'lucide-react';
+
+async function postAjax(url, params) {
+    const body = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null) body.set(key, String(value));
+    }
+    const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body,
+    });
+    let json = null;
+    try { json = await response.json(); } catch { /* Non-JSON response */ }
+    return { ok: response.ok, json };
+}
+
+function readTextFile(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => (typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('无法读取所选文件，请重新选择。')));
+        reader.onerror = reader.onabort = () => reject(new Error('无法读取所选文件，请重新选择。'));
+        reader.readAsText(file, 'UTF-8');
+    });
+}
+
+function stopFormBubble(event) {
+    event.stopPropagation();
+}
+
+export function PluginBackupWidget({ data }) {
+    const config = window.oyisoPluginBackup;
+    const exportUrl = data?.exportUrl || '';
+    const isMultisite = !!data?.isMultisite;
+    const blogId = data?.blogId;
+
+    const inputRef = useRef(null);
+    const busyRef = useRef(false);
+    const [fileName, setFileName] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [status, setStatus] = useState({ message: '', state: '' });
+
+    const selectedFile = () => inputRef.current?.files?.[0] || null;
+
+    function handleFileChange(event) {
+        event.stopPropagation();
+        const file = selectedFile();
+        setStatus({ message: '', state: '' });
+        if (file && config && file.size > config.maxBytes) {
+            if (inputRef.current) inputRef.current.value = '';
+            setFileName('');
+            setStatus({ message: '备份文件不得超过 2 MB。', state: 'is-error' });
+            return;
+        }
+        setFileName(file ? file.name : '');
+    }
+
+    function handleRemove() {
+        if (inputRef.current) inputRef.current.value = '';
+        setFileName('');
+        setStatus({ message: '', state: '' });
+    }
+
+    async function handleImport() {
+        const file = selectedFile();
+        if (!config || busyRef.current || !file) return;
+        busyRef.current = true;
+        setBusy(true);
+        setStatus({ message: '正在读取备份…', state: '' });
+        let restored = false;
+        try {
+            if (file.size > config.maxBytes) throw new Error('备份文件不得超过 2 MB。');
+            const json = (await readTextFile(file)).replace(/^\uFEFF/, '');
+            let payload;
+            try { payload = JSON.parse(json); } catch { throw new Error('所选文件不是有效的 JSON 备份。'); }
+            if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+                throw new Error('所选文件不是有效的 JSON 备份。');
+            }
+            const confirmed = typeof window.oyisoSettingsConfirm === 'function'
+                ? await window.oyisoSettingsConfirm({
+                    title: '恢复插件配置？',
+                    description: '恢复配置将覆盖当前插件设置，确定继续吗？',
+                    confirmLabel: '确认恢复',
+                    danger: true,
+                })
+                : window.confirm('恢复配置将覆盖当前插件设置，确定继续吗？');
+            if (!confirmed) {
+                setStatus({ message: '', state: '' });
+                return;
+            }
+            setStatus({ message: '正在恢复配置，请稍候…', state: '' });
+            const { ok, json: result } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_plugin_backup_import',
+                nonce: config.nonce,
+                backup: json,
+            });
+            const message = typeof result?.data?.message === 'string' ? result.data.message : '';
+            if (!ok || result?.success !== true) {
+                throw new Error(message || '恢复失败，请稍后重试。');
+            }
+            restored = true;
+            document.dispatchEvent(new Event('oyiso-settings-restored'));
+            setStatus({ message: message || '插件配置已恢复，正在刷新页面。', state: 'is-success' });
+            window.setTimeout(() => window.location.reload(), 800);
+        } catch (error) {
+            setStatus({
+                message: typeof error?.message === 'string' ? error.message : '恢复失败，请稍后重试。',
+                state: 'is-error',
+            });
+        } finally {
+            busyRef.current = restored;
+            setBusy(restored);
+        }
+    }
+
+    return (
+        <div
+            className="oyiso-plugin-backup-panel"
+            onChange={stopFormBubble}
+            onInput={stopFormBubble}
+            onKeyPress={stopFormBubble}
+        >
+            <p className="description">备份当前已保存的插件配置。文件直接下载到您的设备，站点不保留备份副本。</p>
+            <div className="oyiso-backup-actions">
+                <section className="oyiso-backup-card" aria-labelledby="oyiso-backup-export-title">
+                    <h3 id="oyiso-backup-export-title">下载备份</h3>
+                    <p className="description">将插件配置导出为 JSON 文件，恢复前可先下载一份备份。</p>
+                    <a className="button button-secondary" href={exportUrl} id="oyiso-plugin-backup-export">
+                        <Download size={14} strokeWidth={1.8} aria-hidden="true" />
+                        下载配置备份
+                    </a>
+                </section>
+                <section className="oyiso-backup-card" aria-labelledby="oyiso-backup-import-title">
+                    <h3 id="oyiso-backup-import-title">恢复配置</h3>
+                    <p className="description">选择 JSON 配置备份，最大 2 MB。恢复将覆盖当前插件设置。</p>
+                    <input
+                        ref={inputRef}
+                        type="file"
+                        id="oyiso-plugin-backup-file"
+                        accept=".json,application/json"
+                        disabled={busy}
+                        hidden
+                        onChange={handleFileChange}
+                    />
+                    <div className="oyiso-backup-import-actions">
+                        <button
+                            type="button"
+                            className="button"
+                            id="oyiso-plugin-backup-choose"
+                            disabled={busy}
+                            onClick={() => inputRef.current?.click()}
+                        >
+                            <Upload size={14} strokeWidth={1.8} aria-hidden="true" />
+                            选择 JSON 文件
+                        </button>
+                        <button
+                            type="button"
+                            className="button button-primary"
+                            id="oyiso-plugin-backup-import"
+                            disabled={busy || !fileName}
+                            onClick={handleImport}
+                        >
+                            {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
+                            恢复配置
+                        </button>
+                    </div>
+                    <div className="oyiso-backup-selected" id="oyiso-plugin-backup-file-meta" hidden={!fileName}>
+                        <FileJson size={14} strokeWidth={1.8} aria-hidden="true" />
+                        <span id="oyiso-plugin-backup-file-name">{fileName}</span>
+                        <button
+                            type="button"
+                            className="button-link"
+                            id="oyiso-plugin-backup-file-remove"
+                            aria-label="取消选择文件"
+                            disabled={busy}
+                            onClick={handleRemove}
+                        >
+                            取消选择
+                        </button>
+                    </div>
+                </section>
+            </div>
+            {isMultisite ? (
+                <p className="description">当前站点 ID：{String(blogId ?? '')}。备份与恢复仅作用于当前站点。</p>
+            ) : null}
+            <p id="oyiso-plugin-backup-status" className={status.state} role="status" aria-live="polite">
+                {status.message}
+            </p>
+        </div>
+    );
+}
+
+function forceNavigate(url) {
+    if (!url) return;
+    const win = window.top || window;
+    const target = new URL(url, win.location.href);
+    const current = new URL(win.location.href);
+    const samePage = current.origin === target.origin
+        && current.pathname === target.pathname
+        && current.search === target.search;
+    if (samePage) {
+        win.history.replaceState(null, '', target.toString());
+        win.location.reload();
+        return;
+    }
+    win.location.href = target.toString();
+}
+
+function syncAdminBarDot(payload) {
+    const link = document.querySelector('#wp-admin-bar-oyiso > a');
+    if (!link) return;
+    link.querySelectorAll('.oyiso-admin-bar-update-dot').forEach(dot => dot.remove());
+    if (payload?.show) {
+        const dot = document.createElement('span');
+        dot.className = 'oyiso-admin-bar-update-dot';
+        link.appendChild(dot);
+    }
+}
+
+export function PluginUpdateWidget({ data }) {
+    const config = window.oyisoPluginUpdate || {};
+    const labels = config.labels || {};
+
+    const [comparison, setComparison] = useState(() => data?.comparison || {
+        state: 'unknown',
+        label: '等待检查',
+        current: '',
+        latest: '',
+        published: '',
+        failed: false,
+    });
+    const [statusInfo, setStatusInfo] = useState(() => data?.status || {
+        text: '尚未检查 GitHub 更新。',
+        tone: 'neutral',
+    });
+    const [actionInfo, setActionInfo] = useState(() => data?.action || {
+        hasUpdate: false,
+        upgradeUrl: '',
+        disabledReason: '',
+    });
+    const [historyState, setHistoryState] = useState(() => data?.history || {
+        releases: null,
+        error: '',
+        needsLoad: true,
+    });
+    const [checking, setChecking] = useState(false);
+    const [historyBusy, setHistoryBusy] = useState(false);
+
+    const historyBusyRef = useRef(false);
+    const refreshPendingRef = useRef(false);
+    const historyStateRef = useRef(historyState);
+    historyStateRef.current = historyState;
+
+    const loadHistory = useCallback(async (force = false) => {
+        if (!config.ajaxUrl) return;
+        if (historyBusyRef.current) {
+            refreshPendingRef.current = refreshPendingRef.current || force;
+            return;
+        }
+        if (!force && !historyStateRef.current?.needsLoad) return;
+
+        historyBusyRef.current = true;
+        setHistoryBusy(true);
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_plugin_update_history',
+                nonce: config.nonce,
+            });
+            if (ok && json?.success && json?.data?.history) {
+                setHistoryState(json.data.history);
+                return;
+            }
+            setHistoryState(prev => ({
+                releases: prev.releases,
+                error: '暂时无法获取更新记录，请稍后重试。',
+                needsLoad: false,
+            }));
+        } catch {
+            setHistoryState(prev => ({
+                releases: prev.releases,
+                error: '暂时无法获取更新记录，请稍后重试。',
+                needsLoad: false,
+            }));
+        } finally {
+            historyBusyRef.current = false;
+            setHistoryBusy(false);
+            if (refreshPendingRef.current) {
+                refreshPendingRef.current = false;
+                loadHistory(true);
+            }
+        }
+    }, [config.ajaxUrl, config.nonce]);
+
+    useEffect(() => {
+        if (config.headerBadge) syncAdminBarDot(config.headerBadge);
+        const onSection = event => {
+            if (event.detail === 'oyiso-update') loadHistory(false);
+        };
+        const onSynced = event => {
+            const detail = event.detail;
+            if (!detail) return;
+            if (detail.checking) {
+                setStatusInfo({ text: labels.checking || '正在检查 GitHub 更新…', tone: 'neutral' });
+                setActionInfo({ hasUpdate: false, upgradeUrl: '', disabledReason: '' });
+                return;
+            }
+            if (detail.comparison) setComparison(detail.comparison);
+            if (detail.status) setStatusInfo(detail.status);
+            if (detail.action) setActionInfo(detail.action);
+            if (detail.headerBadge) {
+                syncAdminBarDot(detail.headerBadge);
+                document.dispatchEvent(new CustomEvent('oyiso-plugin-update-badge', { detail: detail.headerBadge }));
+            }
+            if (detail.reloadHistory) loadHistory(true);
+        };
+        document.addEventListener('oyiso-settings-section', onSection);
+        document.addEventListener('oyiso-plugin-update-synced', onSynced);
+        if (location.hash === '#tab=oyiso-update') loadHistory(false);
+        return () => {
+            document.removeEventListener('oyiso-settings-section', onSection);
+            document.removeEventListener('oyiso-plugin-update-synced', onSynced);
+        };
+    }, [config.headerBadge, labels.checking, loadHistory]);
+
+    async function handleCheck() {
+        if (!config.ajaxUrl || checking) return;
+        setChecking(true);
+        setActionInfo({ hasUpdate: false, upgradeUrl: '', disabledReason: '' });
+        setStatusInfo({ text: labels.checking || '正在检查 GitHub 更新…', tone: 'neutral' });
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_plugin_update_check',
+                nonce: config.nonce,
+            });
+            if (ok && json?.success && json?.data) {
+                if (json.data.comparison) setComparison(json.data.comparison);
+                if (json.data.status) setStatusInfo(json.data.status);
+                if (json.data.action) setActionInfo(json.data.action);
+                if (json.data.headerBadge) {
+                    syncAdminBarDot(json.data.headerBadge);
+                    document.dispatchEvent(new CustomEvent('oyiso-plugin-update-badge', { detail: json.data.headerBadge }));
+                }
+                return;
+            }
+            setStatusInfo({
+                text: json?.data?.message || labels.error || '检查失败，请稍后重试。',
+                tone: 'error',
+            });
+        } catch {
+            setStatusInfo({ text: labels.error || '检查失败，请稍后重试。', tone: 'error' });
+        } finally {
+            setChecking(false);
+            loadHistory(true);
+        }
+    }
+
+    async function handleUpgradeClick(event) {
+        event.preventDefault();
+        if (!actionInfo.upgradeUrl) return;
+        const confirmed = typeof window.oyisoSettingsConfirm === 'function'
+            ? await window.oyisoSettingsConfirm({
+                title: '立即更新插件？',
+                description: labels.confirmUpdate || '确定立即更新插件吗？建议先备份插件数据。',
+                confirmLabel: '立即更新',
+                danger: false,
+            })
+            : window.confirm(labels.confirmUpdate || '确定立即更新插件吗？建议先备份插件数据。');
+        if (confirmed) forceNavigate(actionInfo.upgradeUrl);
+    }
+
+    const releases = Array.isArray(historyState?.releases) ? historyState.releases : null;
+
+    return (
+        <div className="oyiso-plugin-update-panel">
+            <div id="oyiso-plugin-update-comparison">
+                <section className="oyiso-update-overview" aria-label="版本对比">
+                    <div className="oyiso-update-overview-heading">
+                        <h3>版本状态</h3>
+                        <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
+                            {comparison.label || '等待检查'}
+                        </span>
+                    </div>
+                    <div className="oyiso-update-versions">
+                        <div className="oyiso-update-version">
+                            <span className="oyiso-update-version-label">当前版本</span>
+                            <strong>{comparison.current ? 'v' + comparison.current : '未知'}</strong>
+                            <span>此站点已安装</span>
+                        </div>
+                        <div className="oyiso-update-version oyiso-update-version--latest">
+                            <span className="oyiso-update-version-label">最新版本</span>
+                            <strong>{comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}</strong>
+                            <span>{comparison.published ? '发布于 ' + comparison.published : 'GitHub 最新正式版本'}</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div className="oyiso-update-actions">
+                <button
+                    type="button"
+                    className="button button-secondary"
+                    id="oyiso-plugin-update-check"
+                    disabled={checking}
+                    onClick={handleCheck}
+                >
+                    <RefreshCw size={13} strokeWidth={1.8} className={checking ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                    {checking ? '检查中…' : '检查更新'}
+                </button>
+                <span id="oyiso-plugin-update-action">
+                    {actionInfo.hasUpdate ? (
+                        actionInfo.upgradeUrl ? (
+                            <a
+                                className="button button-primary oyiso-plugin-update-now"
+                                href={actionInfo.upgradeUrl}
+                                onClick={handleUpgradeClick}
+                            >
+                                立即更新
+                            </a>
+                        ) : (
+                            <span className="oyiso-update-disabled-wrap">
+                                <button type="button" className="button button-primary" disabled>立即更新</button>
+                                <span className="oyiso-update-disabled-hint">{actionInfo.disabledReason}</span>
+                            </span>
+                        )
+                    ) : null}
+                </span>
+                <a
+                    className="oyiso-update-repository"
+                    href="https://github.com/kannafay/wp-plugin-oyiso"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    查看 GitHub 仓库
+                    <ExternalLink size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                </a>
+            </div>
+
+            <div
+                id="oyiso-plugin-update-status"
+                className={statusInfo.tone && statusInfo.tone !== 'neutral' ? 'is-' + statusInfo.tone : undefined}
+                role="status"
+            >
+                {statusInfo.text ? <p>{statusInfo.text}</p> : null}
+            </div>
+
+            <div className="oyiso-update-history-heading">
+                <div>
+                    <h3>更新记录</h3>
+                    <p>来自 GitHub Releases，显示最近的 10 个正式版本</p>
+                </div>
+                <a
+                    href="https://github.com/kannafay/wp-plugin-oyiso/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    查看全部
+                    <ExternalLink size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                </a>
+            </div>
+
+            <div id="oyiso-plugin-update-history" aria-busy={historyBusy ? 'true' : 'false'}>
+                {historyState?.error ? (
+                    <p className="oyiso-update-history-error" role="status">
+                        {historyState.error}{' '}
+                        <button
+                            type="button"
+                            className="button-link oyiso-update-history-retry"
+                            disabled={historyBusy}
+                            onClick={() => loadHistory(true)}
+                        >
+                            重新获取
+                        </button>
+                    </p>
+                ) : null}
+
+                {releases === null ? (
+                    !historyState?.error ? (
+                        <p className="oyiso-update-history-empty">正在获取更新记录…</p>
+                    ) : null
+                ) : releases.length === 0 ? (
+                    <p className="oyiso-update-history-empty">仓库暂无正式版本的更新记录。</p>
+                ) : releases.map((release, index) => (
+                    <details key={release.tag || release.version} className="oyiso-update-release" open={index === 0}>
+                        <summary>
+                            <ChevronRight size={15} strokeWidth={2} className="oyiso-update-release-chevron" aria-hidden="true" />
+                            <strong>v{release.version}</strong>
+                            {release.isLatest ? <span className="oyiso-update-release-badge">最新</span> : null}
+                            {release.isCurrent ? <span className="oyiso-update-release-badge oyiso-update-release-badge--installed">当前安装</span> : null}
+                            <span className="oyiso-update-release-date">{release.date}</span>
+                        </summary>
+                        <div className="oyiso-update-release-body">
+                            <div className="oyiso-update-release-notes">
+                                {release.body || '此版本未提供更新说明。'}
+                            </div>
+                            <a href={release.url} target="_blank" rel="noopener noreferrer">
+                                在 GitHub 查看此版本
+                                <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                            </a>
+                        </div>
+                    </details>
+                ))}
+            </div>
+
+            <p className="oyiso-update-manual-note">
+                手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
+            </p>
+        </div>
+    );
+}
+
+function splitAtHeading(elements, tagName) {
+    const sections = [[]];
+    for (const element of elements) {
+        if (element.tagName === tagName) sections.push([]);
+        sections.at(-1).push(element);
+    }
+    return sections;
+}
+
+function renderMarkdownReference(container, markdown) {
+    if (!container || typeof window.markdownit !== 'function') return false;
+    const template = document.createElement('template');
+    template.innerHTML = window.markdownit({ html: false }).render(markdown);
+
+    const [overviewNodes, ...sections] = splitAtHeading(template.content.children, 'H3');
+    const overview = document.createElement('div');
+    overview.className = 'oyiso-rest-api-overview';
+    overview.append(...overviewNodes);
+    for (const method of overview.querySelectorAll('li > code:first-child')) {
+        method.dataset.method = method.textContent;
+    }
+
+    const layout = document.createElement('div');
+    layout.className = 'oyiso-rest-api-layout';
+    const examples = document.createElement('div');
+    examples.className = 'oyiso-rest-api-examples';
+
+    for (const [title, ...body] of sections) {
+        const section = document.createElement('section');
+        section.append(title);
+        const [introduction, ...groups] = splitAtHeading(body, 'H4');
+        section.append(...introduction);
+        if (groups.length === 0) {
+            examples.append(section);
+            continue;
+        }
+
+        section.className = 'oyiso-rest-api-fields';
+        for (const [index, [heading, ...reference]] of groups.entries()) {
+            const group = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.textContent = heading.textContent;
+            group.open = index === 0;
+            group.append(summary, ...reference);
+            section.append(group);
+        }
+        layout.append(section);
+    }
+
+    if (examples.childElementCount) layout.append(examples);
+    container.replaceChildren(overview, layout);
+    return true;
+}
+
+async function copyRestPromptText(text) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // Fall through to selection fallback on HTTP sites or denied clipboard permission.
+        }
+    }
+
+    const previousFocus = document.activeElement;
+    const buffer = document.createElement('textarea');
+    buffer.className = 'oyiso-rest-api-copy-buffer';
+    buffer.value = text;
+    buffer.readOnly = true;
+    buffer.tabIndex = -1;
+    document.body.append(buffer);
+    buffer.focus({ preventScroll: true });
+    buffer.select();
+    try {
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        buffer.remove();
+        previousFocus?.focus?.({ preventScroll: true });
+    }
+}
+
+export function RestApiDocsWidget({ data }) {
+    const markdown = String(data?.markdown || '').trim();
+    const endpoint = String(data?.endpoint || '');
+    const missing = !!data?.missing || !markdown;
+
+    const contentRef = useRef(null);
+    const manualFieldRef = useRef(null);
+    const resetTimerRef = useRef(0);
+
+    const [copied, setCopied] = useState(false);
+    const [manualVisible, setManualVisible] = useState(false);
+    const [statusText, setStatusText] = useState('');
+
+    const prompt = useMemo(() => [
+        '请根据下面的接口说明，帮我查询或修改橘子猫头插件设置。',
+        `本站接口 ${endpoint}`,
+        '先用 GET 查看当前设置。修改时只提交我明确指定的字段和值。若没有已授权的连接，请给出请求示例。文档中的示例用于说明格式。',
+        '',
+        '## 设置 REST API',
+        markdown,
+        '',
+        '## 我的需求',
+        '',
+    ].join('\n'), [endpoint, markdown]);
+
+    useEffect(() => {
+        if (missing || !contentRef.current) return;
+        renderMarkdownReference(contentRef.current, markdown);
+    }, [markdown, missing]);
+
+    const copyPrompt = useCallback(async (fromOverview = false) => {
+        const ok = await copyRestPromptText(prompt);
+        if (fromOverview) {
+            if (ok) {
+                document.dispatchEvent(new CustomEvent('oyiso-settings-notice', { detail: '已复制接口文档，可以粘贴给 AI。' }));
+            } else {
+                document.dispatchEvent(new CustomEvent('oyiso-settings-navigate', { detail: 'rest-api', cancelable: true }));
+            }
+        }
+        window.clearTimeout(resetTimerRef.current);
+        setManualVisible(!ok);
+        setCopied(ok);
+        setStatusText(ok ? '已复制，可以粘贴给 AI。' : '请手动复制选中的说明。');
+        if (ok) {
+            resetTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+        } else {
+            requestAnimationFrame(() => {
+                manualFieldRef.current?.focus();
+                manualFieldRef.current?.select();
+            });
+        }
+    }, [prompt]);
+
+    useEffect(() => {
+        if (missing) return;
+        const onOverviewCopy = () => copyPrompt(true);
+        document.addEventListener('oyiso-rest-api-copy', onOverviewCopy);
+        return () => {
+            document.removeEventListener('oyiso-rest-api-copy', onOverviewCopy);
+            window.clearTimeout(resetTimerRef.current);
+        };
+    }, [copyPrompt, missing]);
+
+    if (missing) {
+        return <p>找不到 REST API 说明，请检查插件目录中的 README.md。</p>;
+    }
+
+    return (
+        <div className="oyiso-rest-api-docs" data-oyiso-rest-api-docs="" data-endpoint={endpoint}>
+            <header className="oyiso-rest-api-header">
+                <h2>REST API</h2>
+                <button
+                    className="button button-primary oyiso-rest-api-copy"
+                    type="button"
+                    data-copy-prompt=""
+                    onClick={() => copyPrompt(false)}
+                >
+                    {copied
+                        ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                        : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                    <span data-copy-label="">{copied ? '已复制' : '复制给 AI'}</span>
+                </button>
+                <span className="screen-reader-text" role="status" data-copy-status="">{statusText}</span>
+            </header>
+            <div className="oyiso-rest-api-manual" data-copy-manual="" hidden={!manualVisible}>
+                <label htmlFor="oyiso-rest-api-prompt">请手动复制给 AI</label>
+                <textarea ref={manualFieldRef} id="oyiso-rest-api-prompt" rows={5} value={prompt} readOnly />
+            </div>
+            <div ref={contentRef} data-rest-api-content="">
+                <pre className="oyiso-rest-api-source">{markdown}</pre>
+            </div>
+        </div>
+    );
+}

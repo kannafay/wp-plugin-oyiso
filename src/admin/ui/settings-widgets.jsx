@@ -464,11 +464,16 @@ function ProductTableRoutesWidget({ data }) {
     );
 }
 
+import { PluginBackupWidget, PluginUpdateWidget, RestApiDocsWidget } from './maintenance-widgets';
+
 export function SettingWidget({ field }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
     if (field.widget === 'telegram-test') return <TelegramTestWidget />;
     if (field.widget === 'login-unlock') return <LoginUnlockWidget />;
     if (field.widget === 'product-table-routes') return <ProductTableRoutesWidget data={field.widget_data} />;
+    if (field.widget === 'plugin-backup') return <PluginBackupWidget data={field.widget_data} />;
+    if (field.widget === 'plugin-update') return <PluginUpdateWidget data={field.widget_data} />;
+    if (field.widget === 'rest-api-docs') return <RestApiDocsWidget data={field.widget_data} />;
     return null;
 }
 

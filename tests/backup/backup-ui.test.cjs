@@ -5,29 +5,68 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { JSDOM } = require('jsdom');
 const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const phpPath = path.join(repo, 'src/update-backup/backup/index.php').replaceAll('\\', '/').replaceAll("'", "\\'");
-const markup = execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_nonce_url($url,$action){return $url.'&_wpnonce=fixture';} function esc_url($text){return htmlspecialchars($text,ENT_QUOTES);} function is_multisite(){return false;} require '${phpPath}'; Oyiso_Plugin_Backup::render();`], { encoding: 'utf8' });
-const script = fs.readFileSync(path.join(repo, 'src/update-backup/backup/assets/backup.js'), 'utf8');
+const widgetData = JSON.parse(execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_nonce_url($url,$action){return $url.'&_wpnonce=fixture';} function is_multisite(){return false;} function get_current_blog_id(){return 1;} require '${phpPath}'; echo json_encode(Oyiso_Plugin_Backup::widgetData());`], { encoding: 'utf8' }));
+const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
 const payload = { plugin: 'oyiso', option_name: 'oyiso', blog_id: 1, data: { html: `<p>中文 O'Reilly \\ "quoted"</p>` } };
+
 function fixture(t, router = () => ({ success: true, data: { message: '恢复成功' } })) {
-    const dom = new JSDOM(`<form class="oyiso-settings">${markup}</form>`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only' });
+    const schema = {
+        menu: [{ id: 'oyiso-update-backup', title: '站点维护', pages: [{ id: 'oyiso-backup', title: '备份与恢复' }] }],
+        fields: [{ key: 'oyiso-setting-1', type: 'widget', widget: 'plugin-backup', widget_data: widgetData }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+    const html = `<div class="oyiso-settings" data-unique="oyiso">
+        <form id="oyiso-settings-form">
+            <nav id="oyiso-settings-nav"></nav>
+            <div id="oyiso-settings-app"></div>
+            <main class="oyiso-settings-content">
+                <section class="oyiso-settings-section" data-section-id="oyiso-backup">
+                    <div data-setting-control="oyiso-setting-1"></div>
+                </section>
+            </main>
+        </form>
+        <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+    </div>`;
+    const dom = new JSDOM(html, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso#tab=oyiso-backup', runScripts: 'outside-only', pretendToBeVisual: true });
     const { window } = dom;
     const $ = selector => window.document.querySelector(selector);
     const errors = []; const calls = []; const confirmations = []; const reloads = [];
     window.addEventListener('error', event => errors.push(event.error));
+    window.matchMedia = query => ({ matches: true, media: query });
     window.confirm = message => { confirmations.push(message); return true; };
     const nativeTimeout = window.setTimeout.bind(window);
     window.setTimeout = (fn, delay, ...args) => delay === 800 ? reloads.push(fn) : nativeTimeout(fn, delay, ...args);
+    window.oyisoSettings = { endpoint: 'https://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
     window.oyisoPluginBackup = { ajaxUrl: 'https://vape.local/wp-admin/admin-ajax.php', nonce: 'fixture-import-nonce', maxBytes: 2097152 };
     window.fetch = async (url, options) => { calls.push({ url, options }); return { ok: true, json: async () => router(url, options) }; };
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+    // Delegate React Base UI confirm host to window.confirm for unit assertions.
+    window.oyisoSettingsConfirm = options => Promise.resolve(window.confirm(options.description));
+    const flush = window.wp.element.flushSync;
     let files = [];
     const input = $('#oyiso-plugin-backup-file');
     Object.defineProperty(input, 'files', { get: () => files });
     Object.defineProperty(input, 'value', { get: () => files.length ? 'C:\\fakepath\\backup.json' : '', set: value => { if (!value) files = []; } });
-    window.eval(script);
     t.after(() => { window.close(); assert.deepEqual(errors, []); });
-    return { window, $, calls, confirmations, reloads, select: (text = JSON.stringify(payload), name = 'backup.json') => { files = [new window.File([text], name, { type: 'application/json' })]; input.dispatchEvent(new window.Event('change', { bubbles: true })); } };
+    return {
+        window, $, calls, confirmations, reloads, flush,
+        select: (text = JSON.stringify(payload), name = 'backup.json') => {
+            files = [new window.File([text], name, { type: 'application/json' })];
+            flush(() => input.dispatchEvent(new window.Event('change', { bubbles: true })));
+        },
+    };
 }
+
 async function until(check) {
     for (let count = 0; count < 50; count++) {
         if (check()) return;
@@ -50,15 +89,17 @@ test('export uses the authenticated download link and choosing a file does not s
     assert.equal(f.$('#oyiso-plugin-backup-import').disabled, false);
     assert.equal(f.$('#oyiso-plugin-backup-file-meta').hidden, false);
     assert.equal(f.$('#oyiso-plugin-backup-file-name').querySelector('img'), null);
-    f.$('#oyiso-plugin-backup-file-remove').click();
+    f.flush(() => f.$('#oyiso-plugin-backup-file-remove').click());
     assert.equal(f.$('#oyiso-plugin-backup-import').disabled, true);
     assert.equal(f.$('#oyiso-plugin-backup-file-meta').hidden, true);
 });
 
 test('the browser reads the selected JSON and posts only its text with a nonce, never multipart data', async t => {
     const f = fixture(t); const text = JSON.stringify(payload);
-    f.select(text); f.$('#oyiso-plugin-backup-import').click(); f.$('#oyiso-plugin-backup-import').click();
-    await until(() => f.reloads.length === 1);
+    f.select(text);
+    f.flush(() => f.$('#oyiso-plugin-backup-import').click());
+    f.$('#oyiso-plugin-backup-import').click();
+    await until(() => f.reloads.length === 1 && f.$('#oyiso-plugin-backup-status').className === 'is-success');
     assert.equal(f.calls.length, 1); assert.equal(f.confirmations.length, 1);
     const { options } = f.calls[0];
     assert.equal(options.method, 'POST'); assert.equal(options.credentials, 'same-origin'); assert.equal(options.cache, 'no-store');
@@ -75,13 +116,15 @@ test('the browser reads the selected JSON and posts only its text with a nonce, 
 test('invalid JSON and a cancelled confirmation leave configuration untouched and controls usable', async t => {
     const f = fixture(t);
     for (const text of ['{', '[]', 'null']) {
-        f.select(text); f.$('#oyiso-plugin-backup-import').click();
+        f.select(text);
+        f.flush(() => f.$('#oyiso-plugin-backup-import').click());
         await until(() => !f.$('#oyiso-plugin-backup-import').disabled);
         assert.match(f.$('#oyiso-plugin-backup-status').textContent, /有效的 JSON/);
     }
     assert.equal(f.calls.length, 0); assert.equal(f.confirmations.length, 0);
     f.window.confirm = () => false;
-    f.select(); f.$('#oyiso-plugin-backup-import').click();
+    f.select();
+    f.flush(() => f.$('#oyiso-plugin-backup-import').click());
     await until(() => !f.$('#oyiso-plugin-backup-import').disabled);
     assert.equal(f.calls.length, 0); assert.equal(f.$('#oyiso-plugin-backup-status').textContent, '');
 });
@@ -92,7 +135,8 @@ test('oversized files and read failures are rejected without sending any request
     assert.equal(f.$('#oyiso-plugin-backup-import').disabled, true);
     assert.match(f.$('#oyiso-plugin-backup-status').textContent, /2 MB/);
     f.window.FileReader = class { readAsText() { this.onerror(); } };
-    f.select(); f.$('#oyiso-plugin-backup-import').click();
+    f.select();
+    f.flush(() => f.$('#oyiso-plugin-backup-import').click());
     await until(() => !f.$('#oyiso-plugin-backup-import').disabled);
     assert.match(f.$('#oyiso-plugin-backup-status').textContent, /无法读取/);
     assert.equal(f.calls.length, 0);
@@ -101,7 +145,8 @@ test('oversized files and read failures are rejected without sending any request
 test('UTF-8 BOM is accepted and PHP validation errors are shown safely without a reload', async t => {
     const message = '<img src=x onerror=alert(1)> invalid configuration';
     const f = fixture(t, () => ({ success: false, data: { message } }));
-    f.select('\uFEFF' + JSON.stringify(payload)); f.$('#oyiso-plugin-backup-import').click();
+    f.select('\uFEFF' + JSON.stringify(payload));
+    f.flush(() => f.$('#oyiso-plugin-backup-import').click());
     await until(() => !f.$('#oyiso-plugin-backup-import').disabled);
     assert.equal(f.calls[0].options.body.get('backup'), JSON.stringify(payload));
     assert.equal(f.$('#oyiso-plugin-backup-status').textContent, message);
@@ -113,7 +158,8 @@ test('network and non-JSON server failures restore controls for a retry', async 
     const f = fixture(t);
     for (const failure of [async () => { throw new Error('offline'); }, async () => ({ ok: false, json: async () => { throw new Error('HTML response'); } }), async () => ({ ok: true, json: async () => null })]) {
         f.window.fetch = failure;
-        f.select(); f.$('#oyiso-plugin-backup-import').click();
+        f.select();
+        f.flush(() => f.$('#oyiso-plugin-backup-import').click());
         await until(() => !f.$('#oyiso-plugin-backup-import').disabled);
         assert.equal(f.$('#oyiso-plugin-backup-status').className, 'is-error');
         assert.equal(f.$('#oyiso-plugin-backup-choose').disabled, false);

@@ -32,7 +32,7 @@ final class Oyiso_Admin_Settings_Fields
         $groupOpen = false;
         foreach ($fields as $field) {
             $type = $field['type'];
-            $standalone = $type === 'heading' || (in_array($type, ['callback', 'fieldset'], true) && empty($field['title']));
+            $standalone = $type === 'heading' || (in_array($type, ['callback', 'fieldset', 'widget'], true) && empty($field['title']));
             if ($groupOpen && $standalone) echo '</div>';
             if (!$groupOpen && !$standalone) echo '<div class="oyiso-settings-block">';
             $groupOpen = !$standalone;
