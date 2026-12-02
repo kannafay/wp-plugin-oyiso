@@ -1,6 +1,6 @@
 .oyiso-agent-advanced-options {
     border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: 10px;
+    border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
 
@@ -49,7 +49,7 @@
 .oyiso-agent-provider-table {
     overflow-x: auto;
     border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: 10px;
+    border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
 }
 
@@ -134,7 +134,7 @@
     margin: 0 0 14px;
     padding: 10px 14px;
     border: 1px solid rgba(56, 88, 233, 0.2);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.08));
     color: var(--oyiso-color-primary, #3858e9);
     font-size: 13px;
@@ -156,7 +156,7 @@
     max-height: calc(100dvh - 48px);
     padding: 0;
     border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: 12px;
+    border-radius: var(--oyiso-radius-xl, 12px);
     background: #fff;
     color: var(--oyiso-fg, #141926);
     box-sizing: border-box;
@@ -196,7 +196,7 @@
     height: 30px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--oyiso-radius-sm, 6px);
     background: none;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 20px;
@@ -240,7 +240,7 @@
     margin: 0;
     box-sizing: border-box;
     border: 1px solid var(--oyiso-input, #d4deec);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
     font-weight: 400;
 }
 
@@ -306,7 +306,7 @@
     height: 28px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--oyiso-radius-sm, 6px);
     background: transparent;
     color: var(--oyiso-muted-fg, #76829a);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
@@ -363,7 +363,7 @@
     max-height: 180px;
     overflow-y: auto;
     border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
 }
 
 .oyiso-agent-selected-model {
@@ -392,7 +392,7 @@
     height: 26px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--oyiso-radius-sm, 6px);
     background: transparent;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 18px;
@@ -436,7 +436,7 @@
     margin: 0;
     padding: 0 12px;
     border: 1px solid var(--oyiso-input, #d4deec);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
     box-sizing: border-box;
 }
 
@@ -455,7 +455,7 @@
     margin-top: 12px;
     overflow-y: auto;
     border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option {
@@ -517,7 +517,7 @@
     margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--oyiso-input, #d4deec);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
     box-sizing: border-box;
     font: inherit;
     line-height: 1.6;
@@ -528,7 +528,7 @@
     margin: 14px 0 0;
     padding: 12px;
     border: 1px dashed var(--oyiso-input, #d4deec);
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-sidebar, #f7f9fc);
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12.5px;
@@ -562,7 +562,7 @@
 .oyiso-agent-provider-dialog-notice {
     margin: 14px 0 0;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--oyiso-radius-sm, 6px);
     background: #fff1f2;
     color: #be123c;
     font-size: 12.5px;

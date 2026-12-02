@@ -169,7 +169,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             width: min(440px, 100%);
             background: #fff;
             border: 1px solid #e5ebf4;
-            border-radius: 12px;
+            border-radius: var(--oyiso-radius-xl, 12px);
             box-shadow: 0 20px 50px rgba(20, 25, 38, 0.18);
             color: #141926;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
@@ -202,7 +202,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             margin: -4px -6px -4px 0;
             padding: 0;
             border: 0;
-            border-radius: 6px;
+            border-radius: var(--oyiso-radius-sm, 6px);
             background: transparent;
             color: #76829a;
             cursor: pointer;
@@ -263,7 +263,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             margin: 0;
             padding: 0 14px;
             border: 1px solid #d4deec;
-            border-radius: 8px;
+            border-radius: var(--oyiso-radius-md, 8px);
             box-sizing: border-box;
             cursor: pointer;
             font-family: inherit;

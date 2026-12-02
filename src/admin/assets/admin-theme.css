@@ -10,6 +10,12 @@ body {
     --oyiso-color-primary-active: var(--oyiso-admin-theme-color-darker-20);
     --oyiso-color-primary-soft: color-mix(in srgb, var(--oyiso-color-primary) 6%, #fff);
     --oyiso-color-accent-border: color-mix(in srgb, var(--oyiso-color-primary) 25%, #fff);
+    --oyiso-radius-xs: 5px;
+    --oyiso-radius-sm: 6px;
+    --oyiso-radius-md: 8px;
+    --oyiso-radius-lg: 10px;
+    --oyiso-radius-xl: 12px;
+    --oyiso-radius-pill: 999px;
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */
