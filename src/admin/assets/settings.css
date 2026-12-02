@@ -2088,7 +2088,7 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings-dialog-backdrop,
 .oyiso-settings-dialog {
     position: fixed;
-    z-index: 100004;
+    z-index: 100006;
     transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2170,6 +2170,14 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-dialog-confirm:hover {
     background: var(--oyiso-destructive-hover);
+}
+
+.oyiso-settings-dialog-confirm-primary {
+    background: var(--oyiso-color-primary);
+}
+
+.oyiso-settings-dialog-confirm-primary:hover {
+    background: var(--oyiso-color-primary-hover);
 }
 
 .oyiso-settings-dialog-backdrop:is([data-starting-style], [data-ending-style]),

@@ -54,7 +54,15 @@
             let payload;
             try { payload = JSON.parse(json); } catch { throw new Error('所选文件不是有效的 JSON 备份。'); }
             if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('所选文件不是有效的 JSON 备份。');
-            if (!window.confirm('恢复配置将覆盖当前插件设置，确定继续吗？')) { notify(); return; }
+            const confirmed = typeof window.oyisoSettingsConfirm === 'function'
+                ? await window.oyisoSettingsConfirm({
+                    title: '恢复插件配置？',
+                    description: '恢复配置将覆盖当前插件设置，确定继续吗？',
+                    confirmLabel: '确认恢复',
+                    danger: true,
+                })
+                : window.confirm('恢复配置将覆盖当前插件设置，确定继续吗？');
+            if (!confirmed) { notify(); return; }
             notify('正在恢复配置，请稍候…');
             const response = await fetch(config.ajaxUrl, {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store',

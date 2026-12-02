@@ -5,12 +5,16 @@
     vertical-align: middle;
 }
 
-body.oyiso-archive-modal-open {
-    overflow: hidden;
+.oyiso-archive-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100004;
+    background: rgba(15, 23, 42, 0.42);
+    transition: opacity 180ms ease;
 }
 
-.oyiso-archive-modal[hidden] {
-    display: none !important;
+.oyiso-archive-backdrop:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
 }
 
 .oyiso-archive-modal {
@@ -29,84 +33,25 @@ body.oyiso-archive-modal-open {
     --oyiso-destructive-hover: #b91c1c;
 
     position: fixed;
-    z-index: 100100;
     inset: 0;
+    z-index: 100005;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
+    pointer-events: none;
+    outline: none;
     color: var(--oyiso-fg);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
     font-size: 13.5px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Unify all WP buttons inside archive modal */
-.oyiso-archive-modal :is(.button, .button-primary, .button-secondary) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 12px;
-    border-width: 1px;
-    border-style: solid;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1;
-    text-decoration: none;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
-    transition: border-color 120ms ease, color 120ms ease;
-}
-
-.oyiso-archive-modal .button:not(.button-primary, .oyiso-archive-danger, :disabled, .disabled) {
-    border-color: var(--oyiso-input);
-    background: #fff;
-    color: var(--oyiso-fg);
-}
-
-.oyiso-archive-modal .button:not(.button-primary, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    border-color: #bdc9de;
-    background: var(--oyiso-sidebar);
-    color: var(--oyiso-fg);
-}
-
-.oyiso-archive-modal .button-primary:not(.oyiso-archive-danger, :disabled, .disabled) {
-    border-color: transparent;
-    background: var(--oyiso-color-primary);
-    color: #fff;
-    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
-}
-
-.oyiso-archive-modal .button-primary:not(.oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    border-color: transparent;
-    background: var(--oyiso-color-primary-hover);
-    color: #fff;
-}
-
-.oyiso-archive-modal :is(.button, .button-primary, .button-secondary).button-small {
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 12px;
-}
-
-.oyiso-archive-modal :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
-    border-color: transparent !important;
-    background: var(--oyiso-muted) !important;
-    color: var(--oyiso-muted-fg) !important;
-    box-shadow: none !important;
-    opacity: 1;
-    cursor: default;
-}
-
-.oyiso-archive-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.42);
+.oyiso-archive-modal:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
 }
 
 .oyiso-archive-dialog {
@@ -121,10 +66,7 @@ body.oyiso-archive-modal-open {
     border: 1px solid var(--oyiso-border);
     border-radius: 12px;
     box-shadow: 0 24px 60px rgba(20, 25, 38, 0.22);
-}
-
-.oyiso-archive-dialog:focus {
-    outline: none;
+    pointer-events: auto;
 }
 
 .oyiso-archive-modal.is-fullscreen {
@@ -137,6 +79,97 @@ body.oyiso-archive-modal-open {
     min-height: 100vh;
     border: 0;
     border-radius: 0;
+}
+
+/* Unified Base UI buttons inside archive modal */
+.oyiso-archive-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--oyiso-fg);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-archive-btn svg {
+    flex: none;
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-archive-btn:hover:not(:disabled) {
+    border-color: #bdc9de;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-archive-btn:focus-visible:not(:disabled) {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-archive-btn-sm {
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.oyiso-archive-btn-primary {
+    border-color: transparent;
+    background: var(--oyiso-color-primary);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+}
+
+.oyiso-archive-btn-primary svg {
+    color: currentColor;
+}
+
+.oyiso-archive-btn-primary:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--oyiso-color-primary-hover);
+    color: #fff;
+}
+
+.oyiso-archive-btn-danger {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(220, 38, 38, 0.24);
+}
+
+.oyiso-archive-btn-danger svg {
+    color: currentColor;
+}
+
+.oyiso-archive-btn-danger:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--oyiso-destructive-hover);
+    color: #fff;
+}
+
+.oyiso-archive-btn-danger:focus-visible:not(:disabled) {
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+}
+
+.oyiso-archive-btn:disabled {
+    border-color: transparent;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+    box-shadow: none;
+    cursor: default;
 }
 
 .oyiso-archive-header,
@@ -155,7 +188,7 @@ body.oyiso-archive-modal-open {
     border-bottom: 1px solid var(--oyiso-border);
 }
 
-.oyiso-archive-header h2 {
+.oyiso-archive-title {
     margin: 0 0 2px;
     color: var(--oyiso-fg);
     font-size: 15.5px;
@@ -163,7 +196,7 @@ body.oyiso-archive-modal-open {
     line-height: 1.35;
 }
 
-.oyiso-archive-header p {
+.oyiso-archive-subtitle {
     margin: 0;
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;
@@ -199,13 +232,6 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-header-button:focus-visible {
     box-shadow: 0 0 0 3px var(--oyiso-ring);
-}
-
-.oyiso-archive-header-button .dashicons {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-    line-height: 18px;
 }
 
 .oyiso-archive-body {
@@ -297,6 +323,7 @@ body.oyiso-archive-modal-open {
     text-align: left;
     background: transparent;
     border: 0;
+    font: inherit;
     cursor: pointer;
 }
 
@@ -325,8 +352,8 @@ body.oyiso-archive-modal-open {
     cursor: pointer;
 }
 
-.oyiso-archive-record-delete:hover,
-.oyiso-archive-record-delete:focus-visible {
+.oyiso-archive-record-delete:hover:not(:disabled),
+.oyiso-archive-record-delete:focus-visible:not(:disabled) {
     color: var(--oyiso-destructive);
     background: #fef2f2;
 }
@@ -338,8 +365,8 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-record-delete:disabled {
     color: var(--oyiso-muted-fg);
-    opacity: 0.5;
-    cursor: wait;
+    opacity: 0.45;
+    cursor: default;
 }
 
 .oyiso-archive-record-order {
@@ -451,22 +478,6 @@ body.oyiso-archive-modal-open {
     flex-wrap: wrap;
     min-width: 0;
     gap: 6px;
-}
-
-.oyiso-archive-preview-actions .button {
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    margin: 0;
-}
-
-.oyiso-archive-preview-actions .dashicons {
-    width: 15px;
-    height: 15px;
-    font-size: 15px;
-    line-height: 15px;
-    color: var(--oyiso-muted-fg);
 }
 
 .oyiso-archive-tabs {
@@ -584,8 +595,12 @@ body.oyiso-archive-modal-open {
     border-top: 1px solid var(--oyiso-border);
 }
 
-#oyiso-archive-cleanup-status:empty {
-    display: none;
+.oyiso-archive-footer-left {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 #oyiso-archive-cleanup-status {
@@ -617,40 +632,17 @@ body.oyiso-archive-modal-open {
     box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
 }
 
-#oyiso-archive-retry[aria-busy="true"] .dashicons,
-#oyiso-archive-rerender[aria-busy="true"] .dashicons {
-    animation: oyiso-archive-preview-spin 1s linear infinite;
-}
-
-.oyiso-archive-footer-left {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: 8px;
-}
-
-.oyiso-archive-modal .oyiso-archive-danger.button {
-    color: #fff;
-    background: var(--oyiso-destructive);
-    border-color: transparent;
-    box-shadow: 0 1px 2px rgba(220, 38, 38, 0.24);
-}
-
-.oyiso-archive-modal .oyiso-archive-danger.button:hover,
-.oyiso-archive-modal .oyiso-archive-danger.button:focus-visible {
-    color: #fff;
-    background: var(--oyiso-destructive-hover);
-    border-color: transparent;
-}
-
-.oyiso-archive-modal .oyiso-archive-danger.button:focus-visible {
-    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
-}
-
 .oyiso-archive-footer-actions {
     display: flex;
     flex: 0 0 auto;
     gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-archive-backdrop,
+    .oyiso-archive-modal {
+        transition: none;
+    }
 }
 
 @media (max-width: 900px) {
@@ -706,8 +698,7 @@ body.oyiso-archive-modal-open {
         display: contents;
     }
 
-    .oyiso-archive-danger.button,
-    #oyiso-archive-cleanup {
+    .oyiso-archive-footer-left > .oyiso-archive-btn {
         order: 1;
     }
 
@@ -716,10 +707,9 @@ body.oyiso-archive-modal-open {
         flex: 1 0 100%;
     }
 
-    .oyiso-archive-footer .button {
-        min-height: 36px;
-        padding-right: 12px;
-        padding-left: 12px;
+    .oyiso-archive-footer .oyiso-archive-btn {
+        min-height: 34px;
+        padding: 0 12px;
     }
 
     .oyiso-archive-preview-toolbar {
@@ -755,8 +745,7 @@ body.oyiso-archive-modal-open {
         flex-basis: 190px;
     }
 
-    .oyiso-archive-footer .button {
-        padding-right: 9px;
-        padding-left: 9px;
+    .oyiso-archive-footer .oyiso-archive-btn {
+        padding: 0 10px;
     }
 }

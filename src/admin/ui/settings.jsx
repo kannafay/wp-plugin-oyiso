@@ -10,6 +10,7 @@ import { SettingControl, useSlidingThumb } from './setting-controls';
 import { LinkedSettingsControls } from './form-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
+import { ArchiveManagerModal } from './archive-manager-modal';
 
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
@@ -125,6 +126,61 @@ function AdvancedSettings({ fields }) {
             </Collapsible.Trigger>
             <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible" keepMounted />
         </Collapsible.Root>
+    );
+}
+
+function ConfirmDialogHost() {
+    const [request, setRequest] = useState(null);
+
+    useEffect(() => {
+        function confirmDialog(options = {}) {
+            return new Promise(resolve => {
+                setRequest(prev => {
+                    prev?.resolve(false);
+                    return {
+                        title: options.title || '确认操作？',
+                        description: options.description || '',
+                        confirmLabel: options.confirmLabel || '确定',
+                        cancelLabel: options.cancelLabel || '取消',
+                        danger: options.danger !== false,
+                        resolve,
+                    };
+                });
+            });
+        }
+        window.oyisoSettingsConfirm = confirmDialog;
+        return () => {
+            if (window.oyisoSettingsConfirm === confirmDialog) delete window.oyisoSettingsConfirm;
+        };
+    }, []);
+
+    function settle(accepted) {
+        setRequest(prev => {
+            prev?.resolve(accepted);
+            return null;
+        });
+    }
+
+    return (
+        <AlertDialog.Root open={!!request} onOpenChange={open => { if (!open) settle(false); }}>
+            <AlertDialog.Portal>
+                <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
+                <AlertDialog.Popup className="oyiso-settings-dialog">
+                    <AlertDialog.Title>{request?.title}</AlertDialog.Title>
+                    {request?.description ? <AlertDialog.Description>{request.description}</AlertDialog.Description> : null}
+                    <div className="oyiso-settings-dialog-footer">
+                        <AlertDialog.Close className="oyiso-settings-dialog-cancel">{request?.cancelLabel || '取消'}</AlertDialog.Close>
+                        <button
+                            type="button"
+                            className={request?.danger ? 'oyiso-settings-dialog-confirm' : 'oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary'}
+                            onClick={() => settle(true)}
+                        >
+                            {request?.confirmLabel || '确定'}
+                        </button>
+                    </div>
+                </AlertDialog.Popup>
+            </AlertDialog.Portal>
+        </AlertDialog.Root>
     );
 }
 
@@ -564,6 +620,8 @@ function Settings({ schema, config, form }) {
                     save(operation);
                 }}
             />
+            <ConfirmDialogHost />
+            <ArchiveManagerModal form={form} />
         </>
     );
 }

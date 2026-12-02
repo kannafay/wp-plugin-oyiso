@@ -201,11 +201,27 @@ jQuery(function ($) {
             event.stopImmediatePropagation();
         }
 
-        if (link.classList.contains('oyiso-plugin-update-now') && !window.confirm(oyisoPluginUpdate.labels.confirmUpdate)) {
-            return;
+        var targetHref = link.href || oyisoPluginUpdate.updatePageUrl;
+        if (link.classList.contains('oyiso-plugin-update-now')) {
+            if (typeof window.oyisoSettingsConfirm === 'function') {
+                window.oyisoSettingsConfirm({
+                    title: '立即更新插件？',
+                    description: oyisoPluginUpdate.labels.confirmUpdate,
+                    confirmLabel: '立即更新',
+                    danger: false
+                }).then(function (ok) {
+                    if (ok) {
+                        forceNavigate(targetHref);
+                    }
+                });
+                return;
+            }
+            if (!window.confirm(oyisoPluginUpdate.labels.confirmUpdate)) {
+                return;
+            }
         }
 
-        forceNavigate(link.href || oyisoPluginUpdate.updatePageUrl);
+        forceNavigate(targetHref);
     }, true);
 
     $button.on('click', function () {
