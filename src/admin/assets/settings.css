@@ -131,8 +131,6 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings-sidebar {
-    position: sticky;
-    inset-block-start: var(--oyiso-admin-bar);
     display: flex;
     flex-direction: column;
     block-size: var(--oyiso-canvas-height);
@@ -140,6 +138,15 @@ body:has(.oyiso-settings) #wpfooter {
     padding: 18px 14px 16px;
     user-select: none;
     scrollbar-width: thin;
+}
+
+.oyiso-settings-nav > .oyiso-settings-sidebar {
+    position: fixed;
+    inset-block-start: var(--oyiso-admin-bar);
+    z-index: 10;
+    inline-size: 260px;
+    border-inline-end: 1px solid var(--oyiso-border);
+    background: var(--oyiso-sidebar);
 }
 
 .oyiso-settings-sidebar .oyiso-settings-brand {
