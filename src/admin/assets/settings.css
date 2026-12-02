@@ -1147,7 +1147,7 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-setting-title > label {
     display: inline-block;
     padding-block-start: 6px;
-    cursor: default;
+    cursor: auto;
 }
 
 .oyiso-setting-body {
