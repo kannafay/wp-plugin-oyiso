@@ -55,9 +55,9 @@ function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEdit
 function revealSetting(element) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     return element?.animate?.([
-        { opacity: 0.48, transform: 'translateY(5px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-    ], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        { opacity: 0 },
+        { opacity: 1 },
+    ], { duration: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
 
 function SettingTabs({ keyId, titles }) {
@@ -350,10 +350,10 @@ function Settings({ schema, config, form }) {
             history.replaceState(null, '', '#tab=ai-agent/agent-model');
         }
         for (const [id, page] of pages) page.hidden = id !== active;
-        const animation = previousPage.current !== active ? revealSetting(pages.get(active)) : undefined;
-        previousPage.current = active;
         document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
         window.jQuery?.(document).trigger('wp-pin-menu');
+        const animation = previousPage.current !== active ? revealSetting(pages.get(active)) : undefined;
+        previousPage.current = active;
         return () => animation?.cancel();
     }, [active, pages]);
 
