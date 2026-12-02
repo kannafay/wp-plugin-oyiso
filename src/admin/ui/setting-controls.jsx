@@ -460,7 +460,7 @@ function GroupField({ field, config }) {
                                                 </div>
                                                 <div className="oyiso-setting-body">
                                                     <SettingControl field={child} config={config} />
-                                                    {child.after ? <div dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
+                                                    {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
                                                     {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
                                                 </div>
                                             </div>

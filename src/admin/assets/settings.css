@@ -1100,6 +1100,96 @@ body:has(.oyiso-settings) #wpfooter {
     color: #fff;
 }
 
+.oyiso-settings :is(.button, .button-primary, .button-secondary).button-small {
+    min-height: 28px;
+    min-block-size: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.oyiso-settings :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
+    border-color: transparent !important;
+    background: var(--oyiso-muted) !important;
+    color: var(--oyiso-muted-fg) !important;
+    box-shadow: none !important;
+    opacity: 1;
+    cursor: default;
+}
+
+/* Global Modern Tables (Replaces legacy WP .widefat.striped chrome inside settings) */
+.oyiso-settings table.widefat {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    box-shadow: none;
+}
+
+.oyiso-settings table.widefat thead :is(th, td) {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--oyiso-border);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    vertical-align: middle;
+}
+
+.oyiso-settings table.widefat tbody :is(th, td) {
+    padding: 12px 14px;
+    border-top: 1px solid var(--oyiso-row-border);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    line-height: 1.5;
+    vertical-align: middle;
+}
+
+.oyiso-settings table.widefat tbody tr:first-child :is(th, td) {
+    border-top: 0;
+}
+
+.oyiso-settings table.widefat.striped > tbody > :nth-child(odd) {
+    background-color: var(--oyiso-bg);
+}
+
+.oyiso-settings table.widefat tbody tr:hover :is(th, td) {
+    background: #fafbfd;
+}
+
+.oyiso-settings .description {
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+.oyiso-setting-after {
+    margin-block-start: 10px;
+}
+
+#oyiso-tg-test-status:empty,
+#oyiso-unlock-logins-status:empty {
+    display: none;
+}
+
+#oyiso-tg-test-status,
+#oyiso-unlock-logins-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
 .oyiso-settings-heading {
     margin: 0;
     color: var(--oyiso-fg);
@@ -1194,7 +1284,7 @@ body:has(.oyiso-settings) #wpfooter {
     min-inline-size: 0;
 }
 
-.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], select, textarea) {
+.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea) {
     max-inline-size: 100%;
     min-block-size: 36px;
     margin: 0;
@@ -1209,11 +1299,11 @@ body:has(.oyiso-settings) #wpfooter {
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], select, textarea):hover:not(:disabled) {
+.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea):hover:not(:disabled) {
     border-color: #b7c5dd;
 }
 
-.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], select, textarea):focus {
+.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea):focus {
     border-color: var(--oyiso-color-primary);
     outline: none;
     box-shadow: 0 0 0 3px var(--oyiso-ring);

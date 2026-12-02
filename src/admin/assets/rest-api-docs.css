@@ -37,8 +37,8 @@
     justify-content: center;
     gap: 6px;
     min-inline-size: 112px;
-    min-block-size: 36px;
-    border-radius: 7px;
+    min-block-size: 34px;
+    border-radius: 8px;
 }
 
 .oyiso-rest-api-copy-icon {

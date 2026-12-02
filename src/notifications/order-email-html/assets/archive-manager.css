@@ -1,6 +1,7 @@
 .oyiso-order-email-retention-field .oyiso-setting-after {
     display: inline-block;
-    margin-left: 8px;
+    margin-block-start: 0;
+    margin-inline-start: 8px;
     vertical-align: middle;
 }
 
@@ -13,6 +14,20 @@ body.oyiso-archive-modal-open {
 }
 
 .oyiso-archive-modal {
+    --oyiso-color-primary: #3858e9;
+    --oyiso-color-primary-hover: #2444d6;
+    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-fg: #141926;
+    --oyiso-sidebar: #f7f9fc;
+    --oyiso-sidebar-fg: #4c576e;
+    --oyiso-muted: #f0f4fa;
+    --oyiso-muted-fg: #76829a;
+    --oyiso-border: #e5ebf4;
+    --oyiso-input: #d4deec;
+    --oyiso-destructive: #dc2626;
+    --oyiso-destructive-hover: #b91c1c;
+
     position: fixed;
     z-index: 100100;
     inset: 0;
@@ -20,12 +35,78 @@ body.oyiso-archive-modal-open {
     align-items: center;
     justify-content: center;
     padding: 24px;
+    color: var(--oyiso-fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Unify all WP buttons inside archive modal */
+.oyiso-archive-modal :is(.button, .button-primary, .button-secondary) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    transition: border-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-archive-modal .button:not(.button-primary, .oyiso-archive-danger, :disabled, .disabled) {
+    border-color: var(--oyiso-input);
+    background: #fff;
+    color: var(--oyiso-fg);
+}
+
+.oyiso-archive-modal .button:not(.button-primary, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+    border-color: #bdc9de;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-archive-modal .button-primary:not(.oyiso-archive-danger, :disabled, .disabled) {
+    border-color: transparent;
+    background: var(--oyiso-color-primary);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+}
+
+.oyiso-archive-modal .button-primary:not(.oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+    border-color: transparent;
+    background: var(--oyiso-color-primary-hover);
+    color: #fff;
+}
+
+.oyiso-archive-modal :is(.button, .button-primary, .button-secondary).button-small {
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.oyiso-archive-modal :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
+    border-color: transparent !important;
+    background: var(--oyiso-muted) !important;
+    color: var(--oyiso-muted-fg) !important;
+    box-shadow: none !important;
+    opacity: 1;
+    cursor: default;
 }
 
 .oyiso-archive-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(29, 35, 39, 0.72);
+    background: rgba(15, 23, 42, 0.42);
 }
 
 .oyiso-archive-dialog {
@@ -37,8 +118,9 @@ body.oyiso-archive-modal-open {
     flex-direction: column;
     overflow: hidden;
     background: #fff;
-    border-radius: 4px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--oyiso-border);
+    border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(20, 25, 38, 0.22);
 }
 
 .oyiso-archive-dialog:focus {
@@ -53,6 +135,7 @@ body.oyiso-archive-modal-open {
     width: 100vw;
     height: 100vh;
     min-height: 100vh;
+    border: 0;
     border-radius: 0;
 }
 
@@ -63,23 +146,27 @@ body.oyiso-archive-modal-open {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 16px 20px;
-    border-color: #dcdcde;
+    padding: 14px 20px;
+    border-color: var(--oyiso-border);
+    background: #fff;
 }
 
 .oyiso-archive-header {
-    border-bottom: 1px solid #dcdcde;
+    border-bottom: 1px solid var(--oyiso-border);
 }
 
 .oyiso-archive-header h2 {
-    margin: 0 0 3px;
-    font-size: 18px;
-    line-height: 1.4;
+    margin: 0 0 2px;
+    color: var(--oyiso-fg);
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .oyiso-archive-header p {
     margin: 0;
-    color: #646970;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
 }
 
 .oyiso-archive-header-actions {
@@ -90,30 +177,35 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-header-button {
     display: inline-flex;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
     padding: 0;
-    color: #50575e;
+    color: var(--oyiso-muted-fg);
     background: transparent;
     border: 0;
-    border-radius: 3px;
+    border-radius: 8px;
     cursor: pointer;
+    outline: none;
 }
 
 .oyiso-archive-header-button:hover,
 .oyiso-archive-header-button:focus-visible {
-    color: var(--oyiso-color-primary-hover, #2145e6);
-    background: #f0f0f1;
+    color: var(--oyiso-fg);
+    background: var(--oyiso-muted);
+}
+
+.oyiso-archive-header-button:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-archive-header-button .dashicons {
-    width: 24px;
-    height: 24px;
-    font-size: 24px;
-    line-height: 24px;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
 }
 
 .oyiso-archive-body {
@@ -128,16 +220,19 @@ body.oyiso-archive-modal-open {
     min-width: 310px;
     min-height: 0;
     flex-direction: column;
-    background: #f6f7f7;
-    border-right: 1px solid #dcdcde;
+    background: var(--oyiso-sidebar);
+    border-right: 1px solid var(--oyiso-border);
 }
 
 .oyiso-archive-sidebar-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px;
-    border-bottom: 1px solid #dcdcde;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--oyiso-border);
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .oyiso-archive-list {
@@ -150,8 +245,9 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-list-state {
     margin: 0;
-    padding: 24px 12px;
-    color: #646970;
+    padding: 28px 12px;
+    color: var(--oyiso-muted-fg);
+    font-size: 13px;
     text-align: center;
 }
 
@@ -160,10 +256,10 @@ body.oyiso-archive-modal-open {
     width: 100%;
     box-sizing: border-box;
     margin: 0 0 6px;
-    color: #1d2327;
+    color: var(--oyiso-fg);
     background: #fff;
-    border: 1px solid #dcdcde;
-    border-radius: 3px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: 8px;
     overflow: hidden;
 }
 
@@ -172,19 +268,18 @@ body.oyiso-archive-modal-open {
 }
 
 .oyiso-archive-record:hover {
-    border-color: #8c8f94;
+    border-color: #bdc9de;
 }
 
 .oyiso-archive-record-select:focus-visible {
-    border-color: var(--oyiso-color-primary, #3858e9);
-    outline: 2px solid var(--oyiso-color-primary, #3858e9);
-    outline-offset: -2px;
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary);
 }
 
 .oyiso-archive-record.is-active {
-    background: var(--oyiso-color-primary-soft, #f3f5fe);
-    border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: inset 3px 0 var(--oyiso-color-primary, #3858e9);
+    background: rgba(56, 88, 233, 0.05);
+    border-color: var(--oyiso-color-primary);
+    box-shadow: inset 3px 0 var(--oyiso-color-primary);
 }
 
 .oyiso-archive-record-top {
@@ -197,7 +292,7 @@ body.oyiso-archive-modal-open {
     display: block;
     width: 100%;
     box-sizing: border-box;
-    padding: 11px 42px 11px 12px;
+    padding: 10px 40px 10px 12px;
     color: inherit;
     text-align: left;
     background: transparent;
@@ -218,31 +313,32 @@ body.oyiso-archive-modal-open {
     top: 7px;
     right: 7px;
     display: inline-flex;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     align-items: center;
     justify-content: center;
     padding: 0;
-    color: #787c82;
+    color: var(--oyiso-muted-fg);
     background: transparent;
     border: 0;
-    border-radius: 3px;
+    border-radius: 6px;
     cursor: pointer;
 }
 
 .oyiso-archive-record-delete:hover,
 .oyiso-archive-record-delete:focus-visible {
-    color: #b32d2e;
-    background: #fbeaea;
+    color: var(--oyiso-destructive);
+    background: #fef2f2;
 }
 
 .oyiso-archive-record-delete:focus-visible {
-    outline: 2px solid #b32d2e;
+    outline: 2px solid var(--oyiso-destructive);
     outline-offset: 1px;
 }
 
 .oyiso-archive-record-delete:disabled {
-    color: #a7aaad;
+    color: var(--oyiso-muted-fg);
+    opacity: 0.5;
     cursor: wait;
 }
 
@@ -251,46 +347,50 @@ body.oyiso-archive-modal-open {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 13px;
     font-weight: 600;
 }
 
 .oyiso-archive-notification {
     flex: 0 0 auto;
     margin-left: auto;
-    padding: 1px 6px;
-    color: #646970;
-    background: #f0f0f1;
-    border-radius: 3px;
+    padding: 2px 6px;
+    color: var(--oyiso-sidebar-fg);
+    background: var(--oyiso-muted);
+    border-radius: 6px;
     font-size: 11px;
     font-weight: 500;
-    line-height: 1.8;
+    line-height: 16px;
 }
 
 .oyiso-archive-notification.is-sent {
-    color: #166534;
-    background: #edf7ee;
+    color: #047857;
+    background: #ecfdf5;
+    box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
 .oyiso-archive-notification.is-failed {
-    color: #b32d2e;
-    background: #fbeaea;
+    color: #be123c;
+    background: #fff1f2;
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
 }
 
 .oyiso-archive-notification.is-partial,
 .oyiso-archive-notification.is-retrying {
-    color: #8a5700;
-    background: #fff4d6;
+    color: #b45309;
+    background: #fffbeb;
+    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
 }
 
 .oyiso-archive-notification.is-queued,
 .oyiso-archive-notification.is-sending {
-    color: var(--oyiso-color-primary-hover, #2145e6);
-    background: var(--oyiso-color-primary-soft, #f3f5fe);
+    color: var(--oyiso-color-primary);
+    background: var(--oyiso-color-primary-soft);
 }
 
 .oyiso-archive-record-date {
     display: block;
-    color: #646970;
+    color: var(--oyiso-muted-fg);
     font-size: 12px;
 }
 
@@ -303,10 +403,10 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-badge {
     display: inline-block;
-    padding: 1px 5px;
-    color: #50575e;
-    background: #f0f0f1;
-    border-radius: 2px;
+    padding: 1px 6px;
+    color: var(--oyiso-sidebar-fg);
+    background: var(--oyiso-muted);
+    border-radius: 5px;
     font-size: 10px;
     font-weight: 600;
     line-height: 1.6;
@@ -327,15 +427,18 @@ body.oyiso-archive-modal-open {
     flex: 0 0 auto;
     align-items: center;
     justify-content: flex-start;
-    gap: 16px;
+    gap: 14px;
     padding: 0 16px;
-    border-bottom: 1px solid #dcdcde;
+    border-bottom: 1px solid var(--oyiso-border);
+    background: #fff;
 }
 
 .oyiso-archive-record-meta {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
+    color: var(--oyiso-fg);
+    font-size: 13px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -351,18 +454,19 @@ body.oyiso-archive-modal-open {
 }
 
 .oyiso-archive-preview-actions .button {
-    display: inline-flex;
-    min-height: 30px;
-    align-items: center;
-    gap: 4px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-size: 12px;
     margin: 0;
 }
 
 .oyiso-archive-preview-actions .dashicons {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    line-height: 16px;
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
+    line-height: 15px;
+    color: var(--oyiso-muted-fg);
 }
 
 .oyiso-archive-tabs {
@@ -375,16 +479,19 @@ body.oyiso-archive-modal-open {
 .oyiso-archive-tabs button {
     position: relative;
     padding: 0 2px;
-    color: #50575e;
+    color: var(--oyiso-muted-fg);
     background: transparent;
     border: 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
 }
 
 .oyiso-archive-tabs button:hover:not(:disabled),
 .oyiso-archive-tabs button:focus-visible:not(:disabled),
 .oyiso-archive-tabs button[aria-selected="true"] {
-    color: var(--oyiso-color-primary-hover, #2145e6);
+    color: var(--oyiso-color-primary);
 }
 
 .oyiso-archive-tabs button[aria-selected="true"]::after {
@@ -393,12 +500,13 @@ body.oyiso-archive-modal-open {
     bottom: 0;
     left: 0;
     height: 2px;
-    background: var(--oyiso-color-primary, #3858e9);
+    border-radius: 2px 2px 0 0;
+    background: var(--oyiso-color-primary);
     content: "";
 }
 
 .oyiso-archive-tabs button:disabled {
-    color: #a7aaad;
+    color: #a9b4c9;
     cursor: default;
 }
 
@@ -407,7 +515,7 @@ body.oyiso-archive-modal-open {
     min-height: 0;
     flex: 1 1 auto;
     overflow: auto;
-    background: #f0f0f1;
+    background: var(--oyiso-muted);
 }
 
 .oyiso-archive-preview-stage [hidden] {
@@ -423,17 +531,18 @@ body.oyiso-archive-modal-open {
     flex-direction: column;
     gap: 10px;
     padding: 32px;
-    color: #646970;
+    color: var(--oyiso-muted-fg);
+    font-size: 13px;
     text-align: center;
 }
 
 .oyiso-archive-preview-spinner {
     display: block;
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     box-sizing: border-box;
-    border: 3px solid #c3c4c7;
-    border-top-color: var(--oyiso-color-primary, #3858e9);
+    border: 2.5px solid var(--oyiso-input);
+    border-top-color: var(--oyiso-color-primary);
     border-radius: 50%;
     animation: oyiso-archive-preview-spin 0.75s linear infinite;
 }
@@ -456,8 +565,9 @@ body.oyiso-archive-modal-open {
     display: inline-block;
     max-width: 100%;
     height: auto;
+    border-radius: 8px;
     background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 2px 10px rgba(20, 25, 38, 0.1);
 }
 
 #oyiso-archive-html-preview {
@@ -471,23 +581,40 @@ body.oyiso-archive-modal-open {
 
 .oyiso-archive-footer {
     min-height: 36px;
-    border-top: 1px solid #dcdcde;
+    border-top: 1px solid var(--oyiso-border);
+}
+
+#oyiso-archive-cleanup-status:empty {
+    display: none;
 }
 
 #oyiso-archive-cleanup-status {
-    color: #646970;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
 }
 
 #oyiso-archive-cleanup-status.is-error {
-    color: #b32d2e;
+    background: #fff1f2;
+    color: #be123c;
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
 }
 
 #oyiso-archive-cleanup-status.is-success {
-    color: #008a20;
+    background: #ecfdf5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
 #oyiso-archive-cleanup-status.is-warning {
-    color: #996800;
+    background: #fffbeb;
+    color: #b45309;
+    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
 }
 
 #oyiso-archive-retry[aria-busy="true"] .dashicons,
@@ -499,30 +626,25 @@ body.oyiso-archive-modal-open {
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
 }
 
-.oyiso-archive-danger.button {
+.oyiso-archive-modal .oyiso-archive-danger.button {
     color: #fff;
-    background: #b32d2e;
-    border-color: #b32d2e;
+    background: var(--oyiso-destructive);
+    border-color: transparent;
+    box-shadow: 0 1px 2px rgba(220, 38, 38, 0.24);
 }
 
-.oyiso-archive-danger.button:hover,
-.oyiso-archive-danger.button:focus {
+.oyiso-archive-modal .oyiso-archive-danger.button:hover,
+.oyiso-archive-modal .oyiso-archive-danger.button:focus-visible {
     color: #fff;
-    background: #8f2424;
-    border-color: #8f2424;
+    background: var(--oyiso-destructive-hover);
+    border-color: transparent;
 }
 
-.oyiso-archive-danger.button:focus {
-    box-shadow: 0 0 0 1px #fff, 0 0 0 3px #b32d2e;
-}
-
-.oyiso-archive-danger.button:disabled {
-    color: rgba(255, 255, 255, 0.8) !important;
-    background: #d98d8d !important;
-    border-color: #d98d8d !important;
+.oyiso-archive-modal .oyiso-archive-danger.button:focus-visible {
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
 }
 
 .oyiso-archive-footer-actions {
@@ -553,7 +675,7 @@ body.oyiso-archive-modal-open {
         max-height: 220px;
         flex: 0 0 220px;
         border-right: 0;
-        border-bottom: 1px solid #dcdcde;
+        border-bottom: 1px solid var(--oyiso-border);
     }
 
     .oyiso-archive-preview {
@@ -594,15 +716,10 @@ body.oyiso-archive-modal-open {
         flex: 1 0 100%;
     }
 
-    #oyiso-archive-cleanup-status:empty {
-        display: none;
-    }
-
     .oyiso-archive-footer .button {
-        min-height: 40px;
+        min-height: 36px;
         padding-right: 12px;
         padding-left: 12px;
-        line-height: 38px;
     }
 
     .oyiso-archive-preview-toolbar {

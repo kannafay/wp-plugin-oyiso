@@ -1,6 +1,6 @@
 .oyiso-secret-field .oyiso-setting-after {
     display: block;
-    margin-top: 10px;
+    margin-block-start: 10px;
 }
 
 .oyiso-render-service-checks {
@@ -18,42 +18,57 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 42px;
-    margin-right: 10px;
-    padding: 1px 7px;
-    border: 1px solid transparent;
-    border-radius: 999px;
-    font-size: 12px;
+    min-inline-size: 44px;
+    margin-inline-end: 6px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11.5px;
     font-weight: 500;
-    line-height: 18px;
+    line-height: 16px;
     vertical-align: middle;
 }
 
 [data-setting-group="wecom_webhooks"] .oyiso-wecom-channel-status.is-enabled {
-    border-color: #b7dfbf;
-    background: #edf8ef;
-    color: #16752b;
+    background: #ecfdf5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
 [data-setting-group="wecom_webhooks"] .oyiso-wecom-channel-status.is-disabled {
-    border-color: #dcdcde;
-    background: #f6f7f7;
-    color: #646970;
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--oyiso-sidebar-fg, #4c576e);
+}
+
+#oyiso-render-service-check-status:empty,
+.oyiso-wecom-test-status:empty {
+    display: none;
 }
 
 #oyiso-render-service-check-status,
 .oyiso-wecom-test-status {
-    color: #646970;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
 }
 
 #oyiso-render-service-check-status.is-success,
 .oyiso-wecom-test-status.is-success {
-    color: #15803d;
+    background: #ecfdf5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
 #oyiso-render-service-check-status.is-error,
 .oyiso-wecom-test-status.is-error {
-    color: #b91c1c;
+    background: #fff1f2;
+    color: #be123c;
+    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
 }
 
 @media screen and (max-width: 782px) {
