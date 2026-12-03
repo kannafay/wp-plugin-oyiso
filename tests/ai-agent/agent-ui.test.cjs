@@ -265,12 +265,12 @@ test('storefront theme styles cannot resize assistant controls or hide disclosur
         assert.equal(css('#frontend-dialog-fixture .oyiso-confirm-dialog__close', 'background-color'), 'rgba(0, 0, 0, 0)');
         assert.equal(css('#frontend-dialog-fixture .button-primary', 'min-height'), '32px');
         f.$('[data-agent-settings-toggle]').click();
-        assert.equal(css('[data-agent-settings-toggle]', 'background-color'), 'rgb(240, 240, 241)');
+        assert.equal(css('[data-agent-settings-toggle]', 'background-color'), 'rgb(240, 244, 250)');
         assert.equal(css('[data-agent-new]', 'height'), '32px');
         f.$('[data-agent-history-toggle]').setAttribute('aria-expanded', 'true');
         f.$('[data-agent-fullscreen-toggle]').setAttribute('aria-pressed', 'true');
-        assert.equal(css('[data-agent-history-toggle]', 'background-color'), 'rgb(240, 240, 241)');
-        assert.equal(css('[data-agent-fullscreen-toggle]', 'background-color'), 'rgb(240, 240, 241)');
+        assert.equal(css('[data-agent-history-toggle]', 'background-color'), 'rgb(240, 244, 250)');
+        assert.equal(css('[data-agent-fullscreen-toggle]', 'background-color'), 'rgb(240, 244, 250)');
     }
 });
 
