@@ -256,6 +256,34 @@ function readByName(settings, name) {
     return cursor;
 }
 
+function writeByName(settings, name, value) {
+    if (!name || !name.startsWith('oyiso[')) return;
+    const path = [...name.matchAll(/\[([^\]]*)\]/g)].map(match => match[1]);
+    const last = path.pop();
+    let field = settings;
+    for (const [index, key] of path.entries()) {
+        if (typeof field[key] !== 'object' || field[key] === null) {
+            field[key] = /^(?:\d+)?$/.test(path[index + 1] ?? last) ? [] : Object.create(null);
+        }
+        field = field[key];
+    }
+    if (last === '') field.push(value);
+    else field[last] = value;
+}
+
+function formSnapshot(form) {
+    const settings = submittedSettings(form);
+    if (window.tinymce?.editors?.length) {
+        for (const editor of window.tinymce.editors) {
+            const textarea = editor.getElement?.();
+            if (textarea?.name?.startsWith('oyiso[') && form.contains(textarea)) {
+                writeByName(settings, textarea.name, editor.getContent?.() ?? textarea.value ?? '');
+            }
+        }
+    }
+    return JSON.stringify(settings);
+}
+
 const resetToastKey = 'oyiso-settings:reset-notice';
 
 function SettingsToasts() {
@@ -309,6 +337,7 @@ function Settings({ schema, config, form }) {
     const pending = useRef(false);
     const dirty = useRef(false);
     const revision = useRef(0);
+    const baselineSnapshot = useRef(null);
 
     const searchIndex = useMemo(() => allLinks.map(page => ({
         ...page,
@@ -398,11 +427,17 @@ function Settings({ schema, config, form }) {
 
     useLayoutEffect(() => {
         refreshDependencies(form);
+        baselineSnapshot.current = formSnapshot(form);
+        const syncDirty = () => {
+            if (baselineSnapshot.current === null) return;
+            markUnsaved(formSnapshot(form) !== baselineSnapshot.current);
+        };
         const change = event => {
             if (!event.target.name?.startsWith('oyiso[') &&
                 !event.target.matches?.('[data-agent-plugin-toggle], [data-agent-write-toggle]')) return;
-            markUnsaved(true);
             revision.current++;
+            syncDirty();
+            queueMicrotask(syncDirty);
             refreshDependencies(form, true);
             requestAnimationFrame(() => window.jQuery?.(document).trigger('wp-pin-menu'));
         };
@@ -413,7 +448,10 @@ function Settings({ schema, config, form }) {
             event.preventDefault();
             event.returnValue = '';
         };
-        const restored = () => markUnsaved(false);
+        const restored = () => {
+            baselineSnapshot.current = formSnapshot(form);
+            markUnsaved(false);
+        };
         const observer = new MutationObserver(mutations => {
             if (mutations.some(mutation => mutation.type === 'attributes' || mutation.addedNodes.length || mutation.removedNodes.length)) {
                 refreshDependencies(form);
@@ -482,13 +520,18 @@ function Settings({ schema, config, form }) {
             if (!response.ok || !result.success) throw new Error(result.data?.error || '设置保存失败，请重试。');
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
-            markUnsaved(operation === 'save' && (rejected.length > 0 || submittedRevision !== revision.current));
             if (operation === 'save' && rejected.length === 0 && snapshot) {
+                baselineSnapshot.current = JSON.stringify(snapshot);
                 setBaselineFields(previous => previous.map(field => {
                     const nextValue = readByName(snapshot, field.name);
                     return nextValue === undefined ? field : { ...field, value: nextValue };
                 }));
             }
+            const stillDirty = operation === 'save' && (
+                rejected.length > 0
+                || (submittedRevision !== revision.current && formSnapshot(form) !== baselineSnapshot.current)
+            );
+            markUnsaved(stillDirty);
             if (result.data.overview) setOverview(result.data.overview);
             setErrors(invalid);
             if (rejected.length) {
@@ -536,6 +579,8 @@ function Settings({ schema, config, form }) {
         for (const element of form.querySelectorAll('input[type="checkbox"][data-oyiso-checkbox]')) {
             element.dispatchEvent(new Event('oyiso-checkbox-sync'));
         }
+        baselineSnapshot.current = formSnapshot(form);
+        markUnsaved(false);
     }, [form, revertEpoch]);
 
     useEffect(() => {

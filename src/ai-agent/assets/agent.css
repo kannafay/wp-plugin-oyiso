@@ -35,7 +35,7 @@ body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-men
     --oyiso-radius-lg: 10px;
     --oyiso-radius-xl: 12px;
     --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
-    --oyiso-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 }
 
 .oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 24px; }
@@ -46,6 +46,8 @@ body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-men
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
+.oyiso-agent :is(code, pre),
+#oyiso-agent-panel :is(code, pre) { font-family: var(--oyiso-font-mono); }
 .oyiso-agent [hidden],
 #oyiso-agent-panel[hidden],
 #oyiso-agent-launcher-wrap[hidden],

@@ -9,6 +9,10 @@
     overflow-wrap: anywhere;
 }
 
+.oyiso-rest-api-docs :is(code, pre) {
+    font-family: var(--oyiso-font-mono, "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace);
+}
+
 .oyiso-rest-api-docs [hidden] {
     display: none;
 }
