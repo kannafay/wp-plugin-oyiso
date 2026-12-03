@@ -177,9 +177,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-sidebar-viewport {
+    block-size: 100%;
+}
+
+.oyiso-settings-sidebar-content {
     display: flex;
     flex-direction: column;
-    block-size: 100%;
+    min-block-size: 100%;
     padding: 18px 14px 16px;
 }
 

@@ -295,6 +295,9 @@
 
 .oyiso-archive-list-viewport {
     height: 100%;
+}
+
+.oyiso-archive-list-content {
     padding: 8px;
 }
 

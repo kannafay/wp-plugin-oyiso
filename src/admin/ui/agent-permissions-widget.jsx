@@ -228,7 +228,11 @@ export function AgentPermissionsWidget({ data }) {
                                                         <X size={16} strokeWidth={1.8} aria-hidden="true" />
                                                     </Dialog.Close>
                                                 </div>
-                                                <OverlayScrollBox className="oyiso-agent-tools-dialog-body" viewportClassName="oyiso-agent-tools-dialog-viewport">
+                                                <OverlayScrollBox
+                                                    className="oyiso-agent-tools-dialog-body"
+                                                    viewportClassName="oyiso-agent-tools-dialog-viewport"
+                                                    contentClassName="oyiso-agent-tools-dialog-content"
+                                                >
                                                     <ul className="oyiso-agent-permission-tools">
                                                         {viewingRow.tools.map(tool => (
                                                             <li key={tool.name}>

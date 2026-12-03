@@ -498,7 +498,11 @@ export function ArchiveManagerModal({ form }) {
                                             刷新
                                         </Button>
                                     </div>
-                                    <OverlayScrollBox className="oyiso-archive-list" viewportClassName="oyiso-archive-list-viewport">
+                                    <OverlayScrollBox
+                                        className="oyiso-archive-list"
+                                        viewportClassName="oyiso-archive-list-viewport"
+                                        contentClassName="oyiso-archive-list-content"
+                                    >
                                         {listState.loading ? (
                                             <div className="oyiso-archive-list-empty">
                                                 <LoaderCircle size={18} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />

@@ -140,7 +140,7 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
     );
 
     return (
-        <OverlayScrollBox className="oyiso-settings-sidebar" viewportClassName="oyiso-settings-sidebar-viewport">
+        <OverlayScrollBox className="oyiso-settings-sidebar" viewportClassName="oyiso-settings-sidebar-viewport" contentClassName="oyiso-settings-sidebar-content">
             {overview ? (
                 <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
                     {brandContent}

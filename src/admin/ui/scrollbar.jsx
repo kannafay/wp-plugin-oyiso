@@ -61,6 +61,7 @@ export function OverlayScrollBox({
     as: Tag = 'div',
     className,
     viewportClassName,
+    contentClassName,
     options,
     viewportRef,
     children,
@@ -93,7 +94,7 @@ export function OverlayScrollBox({
                 }}
                 className={viewportClassName}
             >
-                {children}
+                {contentClassName ? <div className={contentClassName}>{children}</div> : children}
             </div>
         </Tag>
     );
