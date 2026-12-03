@@ -1554,7 +1554,7 @@ test('batch selection survives a rejected deletion and submits only the confirme
     await settle(); const root = f.$('#oyiso-agent-history');
     root.querySelector('[data-agent-history-manage]').click(); root.querySelector('[data-agent-history-all]').click();
     assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 2');
-    assert.equal(root.querySelectorAll('[data-agent-history-pick]:checked').length, 2);
+    assert.equal(root.querySelectorAll('[data-agent-history-pick][aria-checked="true"]').length, 2);
     root.querySelector('[data-agent-history-delete]').click();
     assert.match(f.$('[data-agent-delete-dialog]').textContent, /所选 2 条对话/);
     f.$('[data-agent-delete-confirm]').click(); await settle();
@@ -2031,7 +2031,7 @@ test('model text and field previews never execute HTML', async t => {
     assert.equal(f.$('[data-agent-messages] img'), null);
     assert.equal(f.$('[data-agent-changes] script'), null);
     assert.equal(f.$('[data-agent-changes] pre:last-child').textContent, 'Original');
-    f.$('[data-agent-changes] input[type="checkbox"]').click();
+    f.click('[data-agent-changes] [role="checkbox"]');
     assert.match(f.$('[data-agent-changes] pre:last-child').textContent, /<p>Original/);
     assert.equal(f.$('[data-agent-messages] a').href, 'https://example.com/product');
     assert.equal(f.$('[data-agent-messages] a').rel, 'noopener noreferrer');

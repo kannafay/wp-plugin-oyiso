@@ -1,6 +1,6 @@
-import { createRoot, flushSync, useLayoutEffect, useRef } from '@wordpress/element';
+import { createRoot, flushSync } from '@wordpress/element';
 import { ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
-import { IconButton } from './panel-layout';
+import { AgentCheckbox, IconButton } from './panel-layout';
 
 const STATUSES = {
     queued: '等待执行',
@@ -25,14 +25,13 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
     const status = STATUSES[item.status] || item.status;
     const Row = inline ? 'li' : 'tr';
     const pick = (
-        <input
-            type="checkbox"
+        <AgentCheckbox
             data-agent-history-pick={item.id}
             aria-label={`选择对话：${item.title}`}
             hidden={!selecting}
             checked={selected.has(item.id)}
             disabled={busy}
-            onChange={event => callbacks.pick(item.id, event.currentTarget.checked)}
+            onCheckedChange={checked => callbacks.pick(item.id, checked)}
         />
     );
     const open = (
@@ -121,23 +120,17 @@ function HistoryRows({ items, inline, loaded, loading, selecting, selected, curr
 }
 
 function HistorySelectionBar({ selecting, selectedCount, allChecked, indeterminate, disabledAll, deleteDisabled, onToggleAll, onDelete }) {
-    const allRef = useRef(null);
-    useLayoutEffect(() => {
-        if (allRef.current) allRef.current.indeterminate = indeterminate;
-    }, [indeterminate]);
-
     return (
         <div className="oyiso-agent-history-selection" data-agent-history-selection hidden={!selecting}>
             <label>
-                <input
-                    ref={allRef}
-                    type="checkbox"
+                <AgentCheckbox
                     data-agent-history-all
                     checked={allChecked}
+                    indeterminate={indeterminate}
                     disabled={disabledAll}
-                    onChange={event => onToggleAll(event.currentTarget.checked)}
+                    onCheckedChange={checked => onToggleAll(checked)}
                 />
-                {' '}全选
+                <span>全选</span>
             </label>
             <span data-agent-history-count>{`已选 ${selectedCount}`}</span>
             <button

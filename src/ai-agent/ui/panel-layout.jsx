@@ -1,5 +1,6 @@
 import { flushSync, memo, useState } from '@wordpress/element';
-import { ArrowUp, FileText, Paperclip, Square } from 'lucide-react';
+import { Checkbox } from '@base-ui/react/checkbox';
+import { ArrowUp, Check, FileText, Minus, Paperclip, Square } from 'lucide-react';
 
 function syncUpdate(fn) {
     try {
@@ -7,6 +8,17 @@ function syncUpdate(fn) {
     } catch {
         fn();
     }
+}
+
+export function AgentCheckbox({ indeterminate = false, ...props }) {
+    const Icon = indeterminate ? Minus : Check;
+    return (
+        <Checkbox.Root {...props} className="oyiso-agent-checkbox" indeterminate={indeterminate}>
+            <Checkbox.Indicator className="oyiso-agent-checkbox-indicator">
+                <Icon aria-hidden="true" />
+            </Checkbox.Indicator>
+        </Checkbox.Root>
+    );
 }
 
 export function IconButton({ icon: Icon, label, ...props }) {

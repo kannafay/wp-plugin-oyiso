@@ -1,4 +1,5 @@
 import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
+import { AgentCheckbox } from './panel-layout';
 
 export const proposalFieldLabels = {
     description: '长描述', short_description: '短描述', seo_title: 'SEO 标题',
@@ -39,11 +40,9 @@ function FieldDiff({ field, before, after, pending, html, sourceAllowed, content
         <details className="oyiso-agent-field-diff" open={pending}>
             <summary>{proposalFieldLabels[field] || field}</summary>
             {sourceAllowed && html ? (
-                <label className="oyiso-agent-source-toggle">
-                    <input type="checkbox" checked={source} onChange={event => {
-                        event.stopPropagation();
-                        setSource(event.currentTarget.checked);
-                    }} onKeyPress={event => event.stopPropagation()} />查看 HTML
+                <label className="oyiso-agent-source-toggle" onClick={event => event.stopPropagation()}>
+                    <AgentCheckbox checked={source} onCheckedChange={setSource} />
+                    <span>查看 HTML</span>
                 </label>
             ) : null}
             <div className="oyiso-agent-diff-columns">
