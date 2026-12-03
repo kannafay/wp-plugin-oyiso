@@ -1,6 +1,7 @@
 import { flushSync, memo, useState } from '@wordpress/element';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { ArrowUp, Check, FileText, Minus, Paperclip, Square } from 'lucide-react';
+import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
 function syncUpdate(fn) {
     try {
@@ -56,13 +57,17 @@ const HistoryPane = memo(function HistoryPane() {
 
 const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHidden }) {
     return (
-        <div className="oyiso-agent-scroll">
+        <OverlayScrollBox
+            className="oyiso-agent-scroll-box"
+            viewportClassName="oyiso-agent-scroll"
+            options={{ scrollbars: { autoHide: 'leave', autoHideDelay: 600 } }}
+        >
             <details className="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden={legacyProposalsHidden}>
                 <summary>早期操作方案</summary>
                 <div data-agent-changes className="oyiso-agent-changes" />
             </details>
             <div className="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite" />
-        </div>
+        </OverlayScrollBox>
     );
 });
 

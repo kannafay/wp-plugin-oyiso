@@ -200,7 +200,7 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
     flex: none;
     gap: 6px;
     min-height: 36px;
-    padding: 6px var(--oyiso-agent-gutter, 22px);
+    padding: 6px 14px;
     box-sizing: border-box;
     border-bottom: 1px solid var(--oyiso-row-border);
     background: var(--oyiso-sidebar);
@@ -588,8 +588,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     background: #fef2f2;
     color: #b91c1c;
 }
-.oyiso-agent-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.oyiso-agent-scroll:has(> .oyiso-agent-messages > .oyiso-agent-loading) { scrollbar-gutter: stable both-edges; }
+.oyiso-agent-scroll-box { flex: 1; min-height: 0; }
+.oyiso-agent-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .oyiso-agent-messages { max-width: 810px; margin-inline: auto; padding: 20px var(--oyiso-agent-gutter, 22px) 10px; box-sizing: border-box; }
 .oyiso-agent-messages:has(> .oyiso-agent-loading) { display: flex; align-items: center; justify-content: center; min-height: 100%; }
 .oyiso-agent-loading { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--oyiso-muted-fg); font-size: 13px; }
@@ -1060,7 +1060,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 /* Proposal / Action Cards */
 .oyiso-agent-changes:empty { display: none; }
 .oyiso-agent-changes { padding: 0 var(--oyiso-agent-gutter, 22px) 4px; }
-#oyiso-agent-panel .oyiso-agent-page-context { padding-right: calc(var(--oyiso-agent-gutter) + var(--oyiso-agent-scrollbar, 0px)); }
+#oyiso-agent-panel .oyiso-agent-page-context { padding-right: var(--oyiso-agent-scrollbar, 0px); }
 #oyiso-agent-panel .oyiso-agent-notice { margin-right: calc(var(--oyiso-agent-gutter) + var(--oyiso-agent-scrollbar, 0px)); }
 .oyiso-agent-changes > h3,
 .oyiso-agent-message-changes > h3 { margin: 12px 0; color: var(--oyiso-muted-fg); font-size: 12px; font-weight: 600; }
@@ -1356,7 +1356,9 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-history-heading .oyiso-agent-icon-button svg { width: 14.5px; height: 14.5px; }
 .oyiso-agent-history-notice { flex: none; padding: 12px 14px 0; margin: 0; font-size: 12px; color: var(--oyiso-muted-fg); }
 .oyiso-agent-history-notice:empty { display: none; }
-.oyiso-agent-history-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; margin: 0; list-style: none; }
+.oyiso-agent-history-scroll { flex: 1; min-height: 0; }
+.oyiso-agent-history-scroll-viewport { height: 100%; }
+.oyiso-agent-history-list { padding: 8px; margin: 0; list-style: none; }
 .oyiso-agent-history-item { display: flex; position: relative; align-items: center; gap: 6px; padding: 0; margin: 2px 0; border: 0; border-radius: var(--oyiso-radius-md); }
 .oyiso-agent-history-open {
     display: flex;
@@ -1717,3 +1719,21 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-order-preview th, .oyiso-agent-order-preview td { padding: 9px 12px; border-bottom: 1px solid var(--oyiso-row-border); overflow-wrap: anywhere; }
 .oyiso-agent-order-preview th { position: sticky; top: 0; background: var(--oyiso-sidebar); color: var(--oyiso-sidebar-fg); font-weight: 600; }
 .oyiso-agent-order-preview tbody tr:last-child td { border-bottom: 0; }
+
+/* OverlayScrollbars theme for AI Assistant panel */
+#oyiso-agent-panel .os-theme-oyiso {
+    --os-size: 10px;
+    --os-padding-perpendicular: 2px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: rgba(100, 116, 139, 0.34);
+    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
+    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-min-size: 36px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}

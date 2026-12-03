@@ -1,6 +1,7 @@
 import { createRoot, flushSync } from '@wordpress/element';
 import { ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
 import { AgentCheckbox, IconButton } from './panel-layout';
+import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
 const STATUSES = {
     queued: '等待执行',
@@ -202,37 +203,39 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                 <p className="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite">
                     {notice}
                 </p>
-                <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" aria-busy={String(loading || loadingMore)}>
-                    <HistoryRows
-                        items={items}
-                        inline
-                        loaded={loaded}
-                        loading={loading}
-                        selecting={selecting}
-                        selected={selected}
-                        current={current}
-                        busy={busy}
-                        cancelling={cancelling}
-                        callbacks={callbacks}
-                    />
-                    {hasMore ? (
-                        <li className="oyiso-agent-history-more">
-                            <button
-                                type="button"
-                                className="oyiso-agent-history-load-more"
-                                data-agent-history-load-more
-                                disabled={loading || loadingMore}
-                                aria-busy={String(loadingMore)}
-                                onClick={callbacks.loadMore}
-                            >
-                                {loadingMore ? '正在加载…' : '加载更多'}
-                            </button>
-                        </li>
-                    ) : null}
-                    {allLoaded ? (
-                        <li className="oyiso-agent-history-end">已加载全部记录</li>
-                    ) : null}
-                </ul>
+                <OverlayScrollBox className="oyiso-agent-history-scroll" viewportClassName="oyiso-agent-history-scroll-viewport">
+                    <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" aria-busy={String(loading || loadingMore)}>
+                        <HistoryRows
+                            items={items}
+                            inline
+                            loaded={loaded}
+                            loading={loading}
+                            selecting={selecting}
+                            selected={selected}
+                            current={current}
+                            busy={busy}
+                            cancelling={cancelling}
+                            callbacks={callbacks}
+                        />
+                        {hasMore ? (
+                            <li className="oyiso-agent-history-more">
+                                <button
+                                    type="button"
+                                    className="oyiso-agent-history-load-more"
+                                    data-agent-history-load-more
+                                    disabled={loading || loadingMore}
+                                    aria-busy={String(loadingMore)}
+                                    onClick={callbacks.loadMore}
+                                >
+                                    {loadingMore ? '正在加载…' : '加载更多'}
+                                </button>
+                            </li>
+                        ) : null}
+                        {allLoaded ? (
+                            <li className="oyiso-agent-history-end">已加载全部记录</li>
+                        ) : null}
+                    </ul>
+                </OverlayScrollBox>
                 <div
                     className="oyiso-agent-history-resize"
                     data-agent-history-resize

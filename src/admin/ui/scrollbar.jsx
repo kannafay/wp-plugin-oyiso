@@ -40,9 +40,13 @@ function mergeOptions(overrides) {
     };
 }
 
+function supportsOverlayScrollbars() {
+    return typeof ResizeObserver === 'function' && typeof ResizeObserver.prototype?.disconnect === 'function';
+}
+
 export function useBodyScrollbar() {
     useEffect(() => {
-        if (typeof document === 'undefined' || !document.body || typeof ResizeObserver === 'undefined') {
+        if (typeof document === 'undefined' || !document.body || !supportsOverlayScrollbars()) {
             return undefined;
         }
         ensurePlugins();
@@ -75,7 +79,7 @@ export function OverlayScrollBox({
     useEffect(() => {
         const target = hostRef.current;
         const viewport = innerViewportRef.current;
-        if (!target || !viewport || typeof ResizeObserver === 'undefined') return undefined;
+        if (!target || !viewport || !supportsOverlayScrollbars()) return undefined;
         ensurePlugins();
         const instance = OverlayScrollbars(
             { target, elements: { viewport } },

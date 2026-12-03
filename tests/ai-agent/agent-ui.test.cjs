@@ -208,7 +208,7 @@ test('panel gutters track native and overlay scrollbars as the content area resi
     assert.equal(panel.style.getPropertyValue('--oyiso-agent-scrollbar'), '15px');
     client = 320; f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(panel.style.getPropertyValue('--oyiso-agent-scrollbar'), '0px');
-    assert.equal(f.$('[data-agent-notice]').parentElement, f.$('.oyiso-agent-scroll').parentElement);
+    assert.equal(f.$('[data-agent-notice]').parentElement, f.$('.oyiso-agent-scroll-box').parentElement);
     assert.equal(f.$('.oyiso-agent-scroll').contains(f.$('[data-agent-notice]')), false);
 });
 

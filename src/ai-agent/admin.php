@@ -222,7 +222,9 @@ final class Oyiso_Agent_Admin
             return;
         }
         Oyiso_Agent_File_Manager::previewAssets();
-        wp_enqueue_style('oyiso-agent', plugins_url('assets/agent.css', __FILE__), ['oyiso-modals'], (string) filemtime(__DIR__ . '/assets/agent.css'));
+        $osCss = dirname(__DIR__) . '/admin/assets/overlayscrollbars.min.css';
+        wp_enqueue_style('oyiso-overlayscrollbars', plugins_url('../admin/assets/overlayscrollbars.min.css', __FILE__), [], (string) filemtime($osCss));
+        wp_enqueue_style('oyiso-agent', plugins_url('assets/agent.css', __FILE__), ['oyiso-modals', 'oyiso-overlayscrollbars'], (string) filemtime(__DIR__ . '/assets/agent.css'));
         $shell = require __DIR__ . '/assets/agent-shell.asset.php';
         wp_enqueue_script('oyiso-agent-shell', plugins_url('assets/agent-shell.js', __FILE__), $shell['dependencies'], $shell['version'], true);
         wp_enqueue_script('oyiso-agent-panel', plugins_url('assets/panel.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/panel.js'), true);
