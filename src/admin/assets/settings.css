@@ -2281,7 +2281,7 @@ body:has(.oyiso-settings) #wpfooter {
     padding-inline-end: 100px;
 }
 
-.oyiso-setting-group-trigger:is([data-panel-open], [aria-expanded="true"]) {
+:is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):is([data-panel-open], [aria-expanded="true"]) {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
 }
