@@ -72,17 +72,25 @@ final class Oyiso_Agent_Store
             $valid[] = $id;
         }
         $valid = array_values(array_unique($valid));
+        $deleted = [];
         foreach ($valid as $id) {
             self::cancel($id);
             $files = Oyiso_Agent_Attachments::eraseRun($id);
-            if (is_wp_error($files)) return $files;
+            if (is_wp_error($files)) {
+                if ($deleted !== []) $files->add_data(array_merge(is_array($files->get_error_data()) ? $files->get_error_data() : [], ['deleted' => $deleted]));
+                return $files;
+            }
             // Keep records recoverable even on sites with EMPTY_TRASH_DAYS set to zero.
             update_post_meta($id, '_wp_trash_meta_status', 'private');
             update_post_meta($id, '_wp_trash_meta_time', time());
             $result = wp_update_post(['ID' => $id, 'post_status' => 'trash'], true);
-            if (is_wp_error($result)) return $result;
+            if (is_wp_error($result)) {
+                if ($deleted !== []) $result->add_data(array_merge(is_array($result->get_error_data()) ? $result->get_error_data() : [], ['deleted' => $deleted]));
+                return $result;
+            }
+            $deleted[] = $id;
         }
-        return $valid;
+        return $deleted;
     }
 
     /** @param Run $run

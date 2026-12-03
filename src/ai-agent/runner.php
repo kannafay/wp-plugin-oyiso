@@ -174,7 +174,7 @@ final class Oyiso_Agent_Runner
                     return;
                 }
                 $run['plugin_retry'] = true;
-                $run['messages'][] = (new UserMessage([new MessagePart('执行结果校验：本轮没有生成插件启停确认卡片，上一条文字中声称已生成卡片没有工具结果支持。请立即在本轮调用 list-plugins 重新查询插件，再按用户要求调用 activate-plugin 或 deactivate-plugin 生成实际确认卡片。若权限不足或工具返回错误，明确说明；不得只用文字承诺已有卡片，也不得绕过确认直接执行。')]))->toArray();
+                $run['messages'][] = (new UserMessage([new MessagePart('执行结果校验：本轮没有生成插件启停确认卡片，上一条文字中声称已生成卡片没有工具结果支持。请立即在本轮调用 list-plugins 重新查询插件，再按用户要求调用 activate-plugin 或 deactivate-plugin 生成实际确认卡片。若权限不足或工具返回错误，明确说明；不得只用文字承诺已有卡片，也不得绕过确认直接执行。')]))->toArray() + ['oyiso_internal' => true];
                 $run['status'] = 'queued';
                 Oyiso_Agent_Store::event($run, 'info', '正在补全插件确认卡片');
                 Oyiso_Agent_Store::save($run);

@@ -377,7 +377,7 @@
         try { data = await response.json(); } catch { throw new Error('服务器未返回有效数据，请检查网络或刷新页面。'); }
         if (!response.ok) {
             const error = new Error(data.message || `请求失败（HTTP ${response.status}）。`);
-            error.status = response.status; error.code = data.code;
+            error.status = response.status; error.code = data.code; error.data = data.data;
             throw error;
         }
         return data;
@@ -905,7 +905,7 @@
         const signature = JSON.stringify([next.conversation, next.status, next.events, next.executions, next.changes, next.content_changes, next.mcp_actions]);
         const partialLabel = next.partial?.text ? displayModel(next.partial.model, next.partial.model_label || next.executions?.at(-1)?.model_label) : '';
         const conversationSignature = JSON.stringify([next.conversation, [...executionData.map.keys()], partialLabel, active, !!next.partial?.text]);
-        if (!version || conversationSignature !== conversationVersion) {
+        if (!version || pendingExecution || conversationSignature !== conversationVersion) {
             conversationVersion = conversationSignature;
             composer?.syncFiles(next.conversation.flatMap(entry => entry.attachments || []));
             showMessages(next, executionData, active, animate, partialLabel);
@@ -1002,6 +1002,7 @@
         const message = generated ? override : prompt.value.trim() || (files.length ? '请分析附件。' : '');
         if (!message || $('[data-agent-send]').disabled) return;
         const source = runId, sequence = ++sendSequence;
+        clearTimeout(timer); pollController?.abort(); ++pollRevision;
         pendingExecution = true;
         messageView.submit(
             { key: 'pending', role: 'user', pending: true, text: message, fileNames: files.map(file => file.name).join('、') },
@@ -1055,7 +1056,7 @@
 
     async function regenerate(change, kind = 'post') {
         const postId = kind === 'product' ? change.product_id : change.post_id;
-        if (change.status !== 'pending' || !mayWrite(`oyiso/apply-${kind === 'product' ? 'product' : 'post'}-update`) || $('[data-agent-send]').disabled) return;
+        if (!['pending', 'filled'].includes(change.status) || !mayWrite(`oyiso/apply-${kind === 'product' ? 'product' : 'post'}-update`) || $('[data-agent-send]').disabled) return;
         if (!currentEditor(postId)) { showNotice('请在对应的内容编辑页重新生成方案。', true); return; }
         const affected = Object.entries(change.after).filter(([key, value]) => value !== change.before[key]).map(([key]) => views.proposalFieldLabels[key] || '内容').join('、');
         const target = kind === 'product' ? '商品' : change.post_type === 'page' ? '页面' : '文章';
@@ -1230,6 +1231,10 @@
         if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen || dialogs?.anyOpen()) return;
         if (event.key === 'Escape' && panelOpen && (fullscreen || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
             event.preventDefault();
+            if (messageView.isEditing()) {
+                if (!sending) closeMessageEditor();
+                return;
+            }
             if (!panelHistory.hidden && (!fullscreen || panel.dataset.historyLayout !== 'sidebar')) setHistory(false);
             else if (fullscreen) setFullscreen(false);
             else setPanel(false);
@@ -1261,7 +1266,21 @@
     });
     document.addEventListener('visibilitychange', () => {
         if (document.hidden || !panelOpen) return;
-        api('status').then(state => { if (state.models) { populateModels(state.models); controls(); initialNotice(); } }).catch(() => {});
+        api('status').then(state => {
+            const prevReady = !!(config.supported && config.enabled && Object.keys(config.models || {}).length);
+            if (typeof state.enabled === 'boolean') config.enabled = state.enabled;
+            if (typeof state.supported === 'boolean') config.supported = state.supported;
+            if (Array.isArray(state.writeTools)) config.writeTools = state.writeTools;
+            syncLauncherToggles();
+            if (toolbarItem) toolbarItem.hidden = !config.enabled;
+            if (!mayWrite('oyiso/apply-product-trash') && productConfirmation) closeProductConfirmation();
+            if (state.models) populateModels(state.models);
+            if (!config.enabled) setPanel(false, false, false);
+            if (run) renderChanges(run.changes);
+            controls();
+            const nextReady = !!(config.supported && config.enabled && Object.keys(config.models || {}).length);
+            if (!nextReady || prevReady !== nextReady) initialNotice();
+        }).catch(() => {});
     });
     function newConversation(options = {}) {
         closeMessageEditor(false); closeAnswerConfirmation();

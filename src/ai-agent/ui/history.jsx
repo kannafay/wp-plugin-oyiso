@@ -472,6 +472,8 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
         }
         if (list.loading) return;
         const requestId = ++list.requestId;
+        const prevLoaded = list.loaded;
+        const prevPage = list.page;
         list.loading = true;
         list.loadingMore = false;
         list.loaded = false;
@@ -487,6 +489,10 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
             list.notice = '';
         } catch (error) {
             if (requestId !== list.requestId) return;
+            if (list.items.length) {
+                list.loaded = prevLoaded;
+                list.page = prevPage;
+            }
             list.notice = error.message;
         } finally {
             if (requestId === list.requestId) {
@@ -520,12 +526,24 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
                         list.items = list.items.filter(item => !result.deleted.includes(item.id));
                         renderList(list);
                     }
-                    removed(result.deleted);
                     busy = false;
                     dialogs.setDeleteBusy(false);
+                    deleting(false);
+                    removed(result.deleted);
                     dialogs.closeDelete();
                     reload(true);
                 } catch (error) {
+                    const partial = Array.isArray(error.data?.deleted) ? error.data.deleted : [];
+                    if (partial.length) {
+                        partial.forEach(id => unavailableIds.add(id));
+                        pending = pending.filter(id => !partial.includes(id));
+                        for (const list of lists) {
+                            partial.forEach(id => list.selected.delete(id));
+                            list.items = list.items.filter(item => !partial.includes(item.id));
+                            renderList(list);
+                        }
+                        removed(partial);
+                    }
                     dialogs.setDeleteError(error.message);
                 } finally {
                     busy = false;
@@ -538,7 +556,23 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
                 pending = [];
                 const opener = returnFocus;
                 returnFocus = null;
-                if (opener?.isConnected) opener.focus({ preventScroll: true });
+                if (opener?.isConnected && !opener.disabled && opener.closest('[hidden], [inert]') === null) {
+                    opener.focus({ preventScroll: true });
+                    return;
+                }
+                const active = document.activeElement;
+                if (active && active !== document.body && active.isConnected && !active.disabled && active.closest('[hidden], [inert]') === null) {
+                    return;
+                }
+                const scope = lists.find(list => opener && list.root.contains(opener))?.root || panel;
+                const candidates = [
+                    scope?.querySelector('[data-agent-history-back]:not([disabled])'),
+                    scope?.querySelector('[data-agent-history-refresh]:not([disabled])'),
+                    scope?.querySelector('[data-agent-history-manage]:not([disabled])'),
+                    document.getElementById('oyiso-agent-prompt'),
+                ];
+                const target = candidates.find(el => el?.isConnected && !el.disabled && el.closest('[hidden], [inert]') === null);
+                target?.focus({ preventScroll: true });
             },
         });
     }

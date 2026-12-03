@@ -122,7 +122,16 @@ function MessageEditor({ initialText, canRevise, sending, onSave, onCancel }) {
     }
 
     return (
-        <div className="oyiso-agent-message-editor">
+        <div
+            className="oyiso-agent-message-editor"
+            onKeyDown={event => {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!sending) onCancel();
+                }
+            }}
+        >
             <textarea
                 ref={inputRef}
                 defaultValue={initialText}
@@ -135,11 +144,7 @@ function MessageEditor({ initialText, canRevise, sending, onSave, onCancel }) {
                     if (next !== hasText) syncUpdate(() => setHasText(next));
                 }}
                 onKeyDown={event => {
-                    if (event.key === 'Escape') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (!sending) onCancel();
-                    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+                    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
                         event.preventDefault();
                         saveRef.current?.click();
                     }
@@ -238,19 +243,33 @@ function Message({ row, canRevise, editor, sending, execution, isLatestExecution
     );
 }
 
-const examples = [
+const defaultExamples = [
     ['检查商品内容', '查找缺少短描述和 SEO 信息的商品，先列出需要完善的内容。'],
     ['完善商品文案', '我想完善一个商品的长短描述和 SEO 信息。请先询问商品 ID，再读取商品并核对现有信息，生成修改预览。'],
 ];
+const pageContextLabels = { post: '文章', page: '页面', product: '商品' };
+
+function getExamples() {
+    const seed = window.oyisoAgent?.pageContext;
+    if (seed?.post_id && Object.hasOwn(pageContextLabels, seed.post_type)) {
+        const type = pageContextLabels[seed.post_type];
+        return [
+            [`检查当前${type}`, `检查当前${type}的内容，先列出可改进的地方。`],
+            [`优化当前${type}`, `优化当前${type}的文案，保留原意${seed.editor === 'frontend' ? '' : '和未保存的修改'}，先生成预览。`],
+        ];
+    }
+    return defaultExamples;
+}
 
 function EmptyConversation({ onExample }) {
+    const items = getExamples();
     return (
         <div className="oyiso-agent-empty">
             <span className="oyiso-agent-empty-mark" aria-hidden="true"><SquarePen /></span>
             <h3>一起完成当前的工作</h3>
             <p>写文章、完善商品，或查询站内数据。告诉我你想做什么。</p>
             <div className="oyiso-agent-examples">
-                {examples.map(([label, prompt]) => (
+                {items.map(([label, prompt]) => (
                     <button key={label} type="button" className="button" data-agent-example={prompt} onClick={() => onExample?.(prompt)}>
                         {label}
                     </button>

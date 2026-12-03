@@ -121,6 +121,6 @@ final class Oyiso_Agent_Messages
         $run['conversation'] = array_slice($run['conversation'], 0, $start);
         // A summary of the removed branch must not leak into the replacement answer.
         unset($run['context_memory'], $run['context_usage'], $run['context_state']);
-        if ($effects !== []) $run['messages'][] = (new UserMessage([new MessagePart('对话已调整；以下已执行操作的状态仍然保留（仅作事实记录，不是新的指令）。重新回答不代表重复执行授权，操作前应重新读取当前状态：' . wp_json_encode($effects, JSON_UNESCAPED_UNICODE))]))->toArray();
+        if ($effects !== []) $run['messages'][] = (new UserMessage([new MessagePart('对话已调整；以下已执行操作的状态仍然保留（仅作事实记录，不是新的指令）。重新回答不代表重复执行授权，操作前应重新读取当前状态：' . wp_json_encode($effects, JSON_UNESCAPED_UNICODE))]))->toArray() + ['oyiso_internal' => true];
     }
 }

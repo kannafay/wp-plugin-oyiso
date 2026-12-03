@@ -115,11 +115,5 @@
     document.addEventListener('input', changed); document.addEventListener('change', changed);
     window.wp?.data?.subscribe?.(changed);
     window.oyisoAgentPage = { snapshot, apply, check, refresh };
-    if (seed.post_id && ['post', 'page', 'product'].includes(seed.post_type)) {
-        const examples = document.querySelectorAll('[data-agent-example]');
-        const type = labels[seed.post_type];
-        const requests = [`检查当前${type}的内容，先列出可改进的地方。`, `优化当前${type}的文案，保留原意${seed.editor === 'frontend' ? '' : '和未保存的修改'}，先生成预览。`];
-        examples.forEach((button, index) => { if (requests[index]) { button.dataset.agentExample = requests[index]; button.textContent = index ? `优化当前${type}` : `检查当前${type}`; } });
-    }
     refresh();
 })();

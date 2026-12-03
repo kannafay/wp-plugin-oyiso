@@ -147,7 +147,10 @@ final class Oyiso_Agent_Stream_Decoder
         }
         if ($type === 'content_block_stop') {
             $this->closed[$index] = true;
-            if (isset($this->arguments[$index])) $this->parts[$index]['input'] = self::object(json_decode($this->arguments[$index], true, 512, JSON_THROW_ON_ERROR));
+            if (isset($this->arguments[$index])) {
+                $raw = trim($this->arguments[$index]);
+                $this->parts[$index]['input'] = $raw === '' ? [] : self::object(json_decode($raw, true, 512, JSON_THROW_ON_ERROR));
+            }
         }
         if ($type === 'message_delta') {
             $this->data = array_replace($this->data, self::object($event['delta'] ?? []));

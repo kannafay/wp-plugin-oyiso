@@ -143,7 +143,7 @@ final class Oyiso_Agent_Product_Trash
             'reverted' => '已由用户恢复商品及本次操作涉及的变体。',
             default => '用户已取消删除，商品未变更；除非用户再次明确要求，不要重新提交。',
         };
-        $run['messages'][] = (new UserMessage([new MessagePart('后台商品操作结果（事实记录）：product_id=' . $change['product_id'] . '; proposal_id=' . $change['id'] . '; status=' . $status . '。' . $detail)]))->toArray();
+        $run['messages'][] = (new UserMessage([new MessagePart('后台商品操作结果（事实记录）：product_id=' . $change['product_id'] . '; proposal_id=' . $change['id'] . '; status=' . $status . '。' . $detail)]))->toArray() + ['oyiso_internal' => true];
     }
 
     /** @param Change $change */

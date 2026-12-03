@@ -191,7 +191,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
     const drafts = new Map();
     const draftUrls = new Map();
     const thumbnails = new Map();
-    const pendingObservers = new WeakMap();
+    const pendingObservers = new Map();
     let current = 0;
     let disabled = !!prompt.disabled;
 
@@ -200,9 +200,9 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
             for (const entry of entries) {
                 if (entry.isIntersecting) {
                     observer.unobserve(entry.target);
-                    const loader = pendingObservers.get(entry.target);
+                    const record = pendingObservers.get(entry.target);
                     pendingObservers.delete(entry.target);
-                    loader?.();
+                    record?.loader?.();
                 }
             }
         }, { root: panel.querySelector('.oyiso-agent-scroll'), rootMargin: '80px' })
@@ -370,8 +370,15 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
     }
 
     function syncFiles(attachments) {
-        observer?.disconnect();
         const keep = new Set(attachments.filter(file => !file.deleted && isImageMime(file.mime)).map(file => file.id));
+        if (observer) {
+            for (const [node, record] of pendingObservers) {
+                if (!node.isConnected || !keep.has(record.id)) {
+                    observer.unobserve(node);
+                    pendingObservers.delete(node);
+                }
+            }
+        }
         for (const [id, entry] of thumbnails) {
             if (!keep.has(id)) {
                 entry.controller.abort();
@@ -414,7 +421,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
             });
         };
         if (observer) {
-            pendingObservers.set(node, triggerLoad);
+            pendingObservers.set(node, { id: file.id, loader: triggerLoad });
             observer.observe(node);
             return () => {
                 cancelled = true;

@@ -319,7 +319,7 @@ final class Oyiso_Agent_MCP
             if ($action['status'] !== 'pending') return new WP_Error('agent_mcp_state', '此操作已处理，不能重复执行。', ['status' => 409]);
             if ($decision === 'dismiss') {
                 $run['mcp_actions'][$index] = array_replace($action, ['status' => 'dismissed']);
-                $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('用户已取消 MCP 操作 ' . $action['name'] . '（' . $id . '），尚未执行。用户再次明确要求之前，不要重新提交。')]))->toArray();
+                $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('用户已取消 MCP 操作 ' . $action['name'] . '（' . $id . '），尚未执行。用户再次明确要求之前，不要重新提交。')]))->toArray() + ['oyiso_internal' => true];
                 return true;
             }
             $pluginAction = in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true);
@@ -348,7 +348,7 @@ final class Oyiso_Agent_MCP
             $summary = $failed ? Oyiso_Agent_Config::error($result->get_error_message()) : self::json($result);
             $run['mcp_actions'][$index] = array_replace($run['mcp_actions'][$index] ?? $action, ['status' => $failed ? 'failed' : 'completed', 'result' => $summary]);
             Oyiso_Agent_Store::event($run, $failed ? 'error' : 'success', $action['label'], $failed ? $summary : '用户已确认并执行 MCP 操作。');
-            $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('MCP 操作结果（工具资料）：' . self::json(['name' => $action['name'], 'status' => $failed ? 'failed' : 'completed', 'result' => $summary]))]))->toArray();
+            $run['messages'][] = (new \WordPress\AiClient\Messages\DTO\UserMessage([new \WordPress\AiClient\Messages\DTO\MessagePart('MCP 操作结果（工具资料）：' . self::json(['name' => $action['name'], 'status' => $failed ? 'failed' : 'completed', 'result' => $summary]))]))->toArray() + ['oyiso_internal' => true];
             return true;
         }
         return new WP_Error('agent_mcp_missing', '待确认操作不存在。', ['status' => 404]);
