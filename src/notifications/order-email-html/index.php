@@ -80,7 +80,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                             [
                                 'id'                     => 'wecom_webhooks',
                                 'type'                   => 'group',
-                                'title'                  => 'Webhook 配置',
+                                'accordion_title_prefix' => 'Webhook 配置',
                                 'button_title'           => '添加 Key',
                                 'accordion_title_number' => true,
                                 'accordion_title_auto'   => true,

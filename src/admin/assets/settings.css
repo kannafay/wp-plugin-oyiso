@@ -64,6 +64,8 @@ body:has(.oyiso-settings) #wpfooter {
 
     --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    --oyiso-content-max: 1120px;
+    --oyiso-field-width: 560px;
 
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
@@ -632,13 +634,15 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-header-inner {
     inline-size: 100%;
+    max-inline-size: var(--oyiso-content-max);
+    margin-inline: auto;
     padding-inline: 32px;
 }
 
 .oyiso-settings-content {
     inline-size: 100%;
-    max-inline-size: 1240px;
-    margin-inline: 0;
+    max-inline-size: var(--oyiso-content-max);
+    margin-inline: auto;
     padding-inline: 32px;
 }
 
@@ -1232,7 +1236,7 @@ body:has(.oyiso-settings) #wpfooter {
     position: relative;
     display: inline-flex;
     align-items: center;
-    inline-size: min(100%, 520px);
+    inline-size: min(100%, var(--oyiso-field-width));
     max-inline-size: 100%;
 }
 
@@ -1407,10 +1411,13 @@ body:has(.oyiso-settings) #wpfooter {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    max-inline-size: var(--oyiso-field-width);
 }
 
 .oyiso-setting-body .oyiso-route-preview-input {
-    inline-size: min(100%, 420px);
+    flex: 1 1 260px;
+    min-inline-size: 0;
+    inline-size: auto;
     font-family: var(--oyiso-font-mono);
     font-size: 12.5px;
     color: var(--oyiso-sidebar-fg);
@@ -1480,7 +1487,7 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-setting-title > :is(label, .oyiso-setting-label) {
     display: inline-block;
     padding-block-start: 6px;
-    cursor: default;
+    cursor: auto;
 }
 
 .oyiso-setting-body {
@@ -1488,7 +1495,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-description {
-    max-inline-size: 72ch;
+    max-inline-size: var(--oyiso-field-width);
     margin: 6px 0 0;
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;
@@ -1537,7 +1544,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-input input:not([type="number"]) {
-    inline-size: min(100%, 520px);
+    inline-size: min(100%, var(--oyiso-field-width));
 }
 
 .oyiso-setting-input input[type="number"] {
@@ -1545,7 +1552,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-body textarea {
-    inline-size: min(100%, 76ch);
+    inline-size: min(100%, var(--oyiso-field-width));
     padding: 8px 12px;
     line-height: 1.55;
 }
@@ -1567,7 +1574,8 @@ body:has(.oyiso-settings) #wpfooter {
 
 /* WordPress Classic Editor (shadcn-styled chrome) */
 .oyiso-setting-body .wp-editor-wrap {
-    max-inline-size: 76ch;
+    inline-size: min(100%, var(--oyiso-field-width));
+    max-inline-size: 100%;
 }
 
 .oyiso-setting-body .wp-editor-tools {
@@ -2478,6 +2486,7 @@ body:has(.oyiso-settings) #wpfooter {
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
+    inline-size: min(100%, var(--oyiso-field-width));
     padding: 4px 6px;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-md);
