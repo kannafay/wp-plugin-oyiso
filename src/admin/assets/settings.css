@@ -1963,18 +1963,18 @@ body:has(.oyiso-settings) #wpfooter {
     opacity: 0;
 }
 
-.oyiso-settings-accordion-header {
+.oyiso-ui-accordion-header {
     margin: 0;
 }
 
-.oyiso-settings-accordion-panel {
+.oyiso-ui-accordion-panel {
     block-size: var(--accordion-panel-height);
     overflow: clip;
     overflow-clip-margin: 2px;
     transition: block-size 240ms var(--oyiso-settings-easing), opacity 200ms ease;
 }
 
-.oyiso-settings-accordion-panel:is([data-starting-style], [data-ending-style]) {
+.oyiso-ui-accordion-panel:is([data-starting-style], [data-ending-style]) {
     block-size: 0;
     opacity: 0;
 }

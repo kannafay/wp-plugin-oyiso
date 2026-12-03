@@ -95,7 +95,7 @@ export function SettingsAccordion({ className, multiple = true, defaultValue, ch
         <Accordion.Root
             multiple={multiple}
             defaultValue={defaultValue}
-            className={joinClasses('oyiso-settings-accordion', className)}
+            className={joinClasses('oyiso-ui-accordion', className)}
             {...props}
         >
             {children}
@@ -115,13 +115,13 @@ export function SettingsAccordionItem({
     ...props
 }) {
     return (
-        <Accordion.Item value={value} className={joinClasses('oyiso-settings-accordion-item', className)} {...props}>
-            <Accordion.Header className={joinClasses('oyiso-settings-accordion-header', headerClassName)}>
-                <Accordion.Trigger className={joinClasses('oyiso-settings-accordion-trigger', triggerClassName)}>
+        <Accordion.Item value={value} className={joinClasses('oyiso-ui-accordion-item', className)} {...props}>
+            <Accordion.Header className={joinClasses('oyiso-ui-accordion-header', headerClassName)}>
+                <Accordion.Trigger className={joinClasses('oyiso-ui-accordion-trigger', triggerClassName)}>
                     {trigger}
                 </Accordion.Trigger>
             </Accordion.Header>
-            <Accordion.Panel className={joinClasses('oyiso-settings-accordion-panel', panelClassName)} keepMounted={keepMounted}>
+            <Accordion.Panel className={joinClasses('oyiso-ui-accordion-panel', panelClassName)} keepMounted={keepMounted}>
                 {children}
             </Accordion.Panel>
         </Accordion.Item>
