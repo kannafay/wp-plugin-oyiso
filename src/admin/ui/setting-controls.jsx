@@ -356,19 +356,20 @@ function MultiSelect({ field }) {
 
 function CodeEditor({ field, config }) {
     const element = useRef(null);
-    useEffect(() => {
-        if (!config.codeEditor || !window.wp?.codeEditor || !element.current) return;
+    useLayoutEffect(() => {
+        const textarea = element.current;
+        if (!config.codeEditor || !window.wp?.codeEditor || !textarea) return;
         const settings = config.codeEditor;
-        const editor = window.wp.codeEditor.initialize(element.current, {
+        const editor = window.wp.codeEditor.initialize(textarea, {
             ...settings,
             codemirror: { ...settings.codemirror, ...field.settings },
         }).codemirror;
         function update() {
             editor.save();
-            notifyChange(element.current);
+            notifyChange(textarea);
         }
         function refresh() {
-            if (element.current?.closest('[data-section-id]:not([hidden])')) requestAnimationFrame(() => editor.refresh());
+            if (textarea.closest('[data-section-id]:not([hidden])')) requestAnimationFrame(() => editor.refresh());
         }
         editor.on('change', update);
         document.addEventListener('oyiso-settings-section', refresh);
@@ -376,10 +377,18 @@ function CodeEditor({ field, config }) {
         return () => {
             document.removeEventListener('oyiso-settings-section', refresh);
             editor.off('change', update);
-            editor.toTextArea();
+            if (textarea.parentNode) {
+                editor.toTextArea();
+            } else {
+                editor.getWrapperElement?.()?.remove();
+            }
         };
     }, [field, config]);
-    return <textarea ref={element} {...propsFor(field)} className="oyiso-code-textarea" defaultValue={text(field.value)} rows={12} />;
+    return (
+        <div className="oyiso-code-editor-wrap">
+            <textarea ref={element} {...propsFor(field)} className="oyiso-code-textarea" defaultValue={text(field.value)} rows={12} />
+        </div>
+    );
 }
 
 export function conditions(dependency, scope) {

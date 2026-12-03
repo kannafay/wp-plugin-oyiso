@@ -512,21 +512,31 @@ function Settings({ schema, config, form }) {
 
     function handleRevert() {
         form.reset();
+        if (window.tinymce?.editors?.length) {
+            for (const editor of window.tinymce.editors) {
+                const textarea = editor.getElement?.();
+                if (textarea && form.contains(textarea)) {
+                    editor.setContent(textarea.defaultValue || '');
+                }
+            }
+        }
         setRevertEpoch(epoch => epoch + 1);
         setErrors({});
         markUnsaved(false);
-        queueMicrotask(() => {
-            refreshDependencies(form);
-            for (const element of form.querySelectorAll('select[data-oyiso-select]')) {
-                element.dispatchEvent(new Event('oyiso-select-sync'));
-            }
-            for (const element of form.querySelectorAll('input[type="checkbox"][data-oyiso-checkbox]')) {
-                element.dispatchEvent(new Event('oyiso-checkbox-sync'));
-            }
-        });
         document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
         showSaveResult('已撤回更改');
     }
+
+    useLayoutEffect(() => {
+        if (revertEpoch === 0) return;
+        refreshDependencies(form);
+        for (const element of form.querySelectorAll('select[data-oyiso-select]')) {
+            element.dispatchEvent(new Event('oyiso-select-sync'));
+        }
+        for (const element of form.querySelectorAll('input[type="checkbox"][data-oyiso-checkbox]')) {
+            element.dispatchEvent(new Event('oyiso-checkbox-sync'));
+        }
+    }, [form, revertEpoch]);
 
     useEffect(() => {
         const submit = event => {
@@ -622,11 +632,16 @@ function Settings({ schema, config, form }) {
                 />,
                 overviewHost
             ) : null}
-            {baselineFields.map(field => createPortal(
-                <SettingControl key={field.key + '-' + revertEpoch} field={field} config={config} />,
-                form.querySelector('[data-setting-control="' + field.key + '"]'),
-                field.key
-            ))}
+            {baselineFields.map(field => {
+                const host = form.querySelector('[data-setting-control="' + field.key + '"]');
+                if (!host) return null;
+                const resettable = typeof field.name === 'string' && field.name.startsWith('oyiso[');
+                return createPortal(
+                    <SettingControl key={resettable ? field.key + '-' + revertEpoch : field.key} field={field} config={config} />,
+                    host,
+                    field.key
+                );
+            })}
             {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
             {Object.entries(errors).map(([id, message]) => {
