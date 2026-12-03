@@ -38,7 +38,7 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         <button
             type="button"
             className={inline ? 'oyiso-agent-history-open' : 'button button-small'}
-            title={inline ? `${item.title}\n${item.updated}` : undefined}
+            title={inline ? `${item.title}\n${status} · ${item.updated}` : undefined}
             data-agent-run={item.id}
             aria-current={item.id === current ? 'true' : undefined}
             onClick={() => callbacks.open(item.id)}
@@ -46,7 +46,11 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
             {inline ? (
                 <>
                     <span className="oyiso-agent-history-title">{item.title}</span>
-                    <span className="oyiso-agent-history-meta">{status} · {item.updated.slice(5, 16)}</span>
+                    {item.status !== 'completed' ? (
+                        <span className="oyiso-agent-history-badge" data-status={item.status}>{status}</span>
+                    ) : (
+                        <span className="screen-reader-text">{status}</span>
+                    )}
                 </>
             ) : '查看对话'}
         </button>
