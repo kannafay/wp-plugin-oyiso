@@ -182,9 +182,12 @@
         store(':history-open', open ? '1' : '0');
         syncHistory();
         if (moving) {
-            const ended = event => { if (event.target === panelHistory) finishHistoryMotion(); };
+            const targetProp = panel.dataset.historyLayout === 'sidebar' ? 'inline-size' : 'translate';
+            const ended = event => {
+                if (event.target === panelHistory && event.propertyName === targetProp) finishHistoryMotion();
+            };
             panelHistory.addEventListener('transitionend', ended);
-            const timeout = setTimeout(finishHistoryMotion, 250);
+            const timeout = setTimeout(finishHistoryMotion, 260);
             cancelHistoryMotion = () => { clearTimeout(timeout); panelHistory.removeEventListener('transitionend', ended); };
         }
         if (open) history?.reloadPanel();

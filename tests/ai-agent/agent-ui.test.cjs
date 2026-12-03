@@ -2199,12 +2199,7 @@ test('quick conversation switching keeps separate drafts and returning to the li
     assert.equal(restored.$('#oyiso-agent-prompt').value, '对话十三的草稿');
 });
 
-function openHistoryMenu(f) {
-    f.click(`${panelRecords} [data-agent-history-more]`);
-    return f.$('[data-agent-history-menu]');
-}
-
-test('panel conversation history handles errors, dropdown actions, ajax load-more and renders titles as text', async t => {
+test('panel conversation history handles errors, inline actions, ajax load-more and renders titles as text', async t => {
     let failed = true;
     const title = '<img src=x onerror="window.historyXss=true">历史对话';
     const f = fixture(t, route => {
@@ -2214,8 +2209,7 @@ test('panel conversation history handles errors, dropdown actions, ajax load-mor
     f.$('[data-agent-history-toggle]').click(); await settle();
     assert.match(f.$(`${panelRecords} [data-agent-history-notice]`).textContent, /读取对话失败/);
     failed = false;
-    openHistoryMenu(f);
-    f.click('[data-agent-history-refresh]'); await settle();
+    f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
     assert.equal(f.$(`${panelRecords} .oyiso-agent-history-title`).textContent, title);
     assert.equal(f.$(`${panelRecords} img`), null);
     assert.equal(f.window.historyXss, undefined);
@@ -2225,8 +2219,7 @@ test('panel conversation history handles errors, dropdown actions, ajax load-mor
     assert.deepEqual(titles, [title, '第二页对话']);
     assert.equal(f.$(`${panelRecords} [data-agent-history-load-more]`), null);
     assert.match(f.$(`${panelRecords} .oyiso-agent-history-end`).textContent, /已加载全部记录/);
-    openHistoryMenu(f);
-    f.click('[data-agent-history-manage]');
+    f.$(`${panelRecords} [data-agent-history-manage]`).click();
     assert.equal(f.$(`${panelRecords} [data-agent-history-selection]`).hidden, false);
 });
 
@@ -2243,14 +2236,7 @@ test('history loading, confirmed empty results and errors remain mutually exclus
         await settle();
         const root = inline ? panelRecords : '#oyiso-agent-history';
         const body = () => f.$(`${root} [data-agent-history-body]`), note = () => f.$(`${root} [data-agent-history-notice]`);
-        const refresh = () => {
-            if (inline) {
-                openHistoryMenu(f);
-                f.click('[data-agent-history-refresh]');
-            } else {
-                f.$(`${root} [data-agent-history-refresh]`).click();
-            }
-        };
+        const refresh = () => f.$(`${root} [data-agent-history-refresh]`).click();
         assert.match(body().textContent, /暂无对话记录/);
         mode = 'pending'; refresh(); await settle();
         assert.match(note().textContent, /正在读取记录/); assert.doesNotMatch(body().textContent, /暂无对话记录/);
@@ -2278,13 +2264,10 @@ test('history stays busy while reloading after loading more pages and deduplicat
     f.$('[data-agent-history-toggle]').click(); await settle();
     f.$(`${panelRecords} [data-agent-history-load-more]`).click(); await settle();
     shrinking = true;
-    openHistoryMenu(f);
-    f.click('[data-agent-history-refresh]'); await settle();
-    assert.equal(f.$(`${panelRecords} [data-agent-history-body]`).getAttribute('aria-busy'), 'true');
+    f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
+    assert.equal(f.$(`${panelRecords} [data-agent-history-refresh]`).getAttribute('aria-busy'), 'true');
     assert.doesNotMatch(f.$(`${panelRecords} [data-agent-history-body]`).textContent, /暂无对话记录/);
-    openHistoryMenu(f);
-    assert.equal(f.$('[data-agent-history-refresh]').getAttribute('aria-busy'), 'true');
-    f.click('[data-agent-history-refresh]'); await settle();
+    f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
     assert.equal(f.calls.filter(call => call.route === 'runs?page=1').length, 2);
     finish({ items: [], pages: 1 }); await settle();
     assert.equal(f.$(`${panelRecords} [data-agent-history-load-more]`), null);

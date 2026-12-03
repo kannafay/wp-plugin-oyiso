@@ -1,10 +1,6 @@
-import { createRoot, flushSync, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
-import { Menu } from '@base-ui/react/menu';
-import { MoreHorizontal, RefreshCw, Square, SquareCheck, Trash2, X } from 'lucide-react';
-import { DropdownMenuContent } from './menus';
+import { createRoot, flushSync, useLayoutEffect, useRef } from '@wordpress/element';
+import { ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
 import { IconButton } from './panel-layout';
-
-const menuButton = <button type="button" />;
 
 const STATUSES = {
     queued: '等待执行',
@@ -159,20 +155,12 @@ function HistorySelectionBar({ selecting, selectedCount, allChecked, indetermina
 
 export function HistoryView({ inline, state, callbacks, onClose }) {
     const { items, page, pages, selecting, selected, loading, loadingMore, loaded, notice, current, busy, cancelling } = state;
-    const [menuOpen, setMenuOpen] = useState(false);
     const selectedOnPage = items.filter(item => selected.has(item.id)).length;
     const allChecked = !!items.length && selectedOnPage === items.length;
     const indeterminate = selectedOnPage > 0 && selectedOnPage < items.length;
     const manageLabel = selecting ? '取消选择' : '选择对话';
     const hasMore = loaded && page < pages;
     const allLoaded = loaded && pages > 1 && page >= pages && items.length > 0;
-
-    useEffect(() => {
-        if (!inline || !menuOpen) return;
-        const close = () => setMenuOpen(false);
-        window.addEventListener('resize', close);
-        return () => window.removeEventListener('resize', close);
-    }, [inline, menuOpen]);
 
     const selectionBar = (
         <HistorySelectionBar
@@ -192,44 +180,20 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
             <div className="oyiso-agent-history-inner">
                 <div className="oyiso-agent-history-heading">
                     <h3 id="oyiso-agent-history-title">对话记录</h3>
-                    <Menu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
-                        <Menu.Trigger
-                            type="button"
-                            className="oyiso-agent-icon-button"
-                            data-agent-history-more
-                            aria-label="更多操作"
-                            title="更多操作"
-                        >
-                            <MoreHorizontal aria-hidden="true" />
-                        </Menu.Trigger>
-                        <DropdownMenuContent
-                            id="oyiso-agent-history-menu"
-                            className="oyiso-agent-settings-menu oyiso-agent-history-menu"
-                            data-agent-history-menu
-                            aria-label="对话记录操作"
-                        >
-                            <Menu.Item
-                                render={menuButton}
-                                nativeButton
-                                data-agent-history-manage
-                                aria-pressed={String(selecting)}
-                                onClick={callbacks.toggleManage}
-                            >
-                                <SquareCheck aria-hidden="true" />
-                                <span>{manageLabel}</span>
-                            </Menu.Item>
-                            <Menu.Item
-                                render={menuButton}
-                                nativeButton
-                                data-agent-history-refresh
-                                aria-busy={String(loading)}
-                                onClick={callbacks.refresh}
-                            >
-                                <RefreshCw aria-hidden="true" />
-                                <span>刷新记录</span>
-                            </Menu.Item>
-                        </DropdownMenuContent>
-                    </Menu.Root>
+                    <IconButton
+                        icon={ListChecks}
+                        label={manageLabel}
+                        data-agent-history-manage
+                        aria-pressed={String(selecting)}
+                        onClick={callbacks.toggleManage}
+                    />
+                    <IconButton
+                        icon={RefreshCw}
+                        label="刷新记录"
+                        data-agent-history-refresh
+                        aria-busy={String(loading)}
+                        onClick={callbacks.refresh}
+                    />
                     <IconButton
                         icon={X}
                         label="关闭对话记录"
