@@ -255,7 +255,6 @@
             document.body.classList.add('oyiso-agent-resizing');
             if (type === 'history') panel.classList.add('is-resizing-history');
             document.body.style.setProperty('--oyiso-agent-resize-cursor', type === 'history' || ['w', 'e'].includes(edge) ? 'ew-resize' : ['n', 's'].includes(edge) ? 'ns-resize' : ['nw', 'se'].includes(edge) ? 'nwse-resize' : 'nesw-resize');
-            if (event.currentTarget.tabIndex === 0) event.currentTarget.focus({ preventScroll: true });
         }
     }
 
