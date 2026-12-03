@@ -140,7 +140,6 @@ final class Oyiso_Admin_Settings_Fields
         $adv = $id === 'agent_advanced';
         $collapsible = !$adv && $conditions !== [] && in_array($type, ['fieldset', 'tabbed'], true);
         $attachedKey = $attached !== null ? 'oyiso-setting-' . ++$this->sequence : '';
-        $attachedConditions = $attached !== null ? self::conditions($attached, $prefix) : [];
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
             <?php if ($conditions) echo 'data-setting-when="' . esc_attr(wp_json_encode($conditions)) . '"'; ?>>
@@ -160,9 +159,8 @@ final class Oyiso_Admin_Settings_Fields
                 if ($collapsible) echo '</div>';
                 if ($attached !== null) {
                     printf(
-                        '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s" data-setting-when="%s"></div></div>',
-                        esc_attr($attachedKey),
-                        esc_attr(wp_json_encode($attachedConditions))
+                        '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s"></div></div>',
+                        esc_attr($attachedKey)
                     );
                 }
                 if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
@@ -170,7 +168,7 @@ final class Oyiso_Admin_Settings_Fields
                     printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
                 }
                 if ($attached !== null) {
-                    $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix, $attachedConditions);
+                    $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix);
                 }
                 ?>
             </div>
@@ -197,11 +195,13 @@ final class Oyiso_Admin_Settings_Fields
         } elseif ($type === 'tabbed') {
             $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
             printf('<div id="%s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
+            printf('<div class="oyiso-settings-tab-panels" data-settings-tab-panels="%s">', esc_attr($key));
             foreach ($field['tabs'] as $index => $tab) {
                 printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === 0 ? '' : 'hidden');
                 $this->renderList($tab['fields'], is_array($value) ? $value : [], $name);
                 echo '</div>';
             }
+            echo '</div>';
         } else {
             $control = self::descriptor($field);
             $control['key'] = $key;
@@ -212,7 +212,7 @@ final class Oyiso_Admin_Settings_Fields
         }
     }
 
-    private function renderAttachedConfig(array $field, string $key, array $values, string $prefix, array $conditions): void
+    private function renderAttachedConfig(array $field, string $key, array $values, string $prefix): void
     {
         $type = $field['type'];
         $id = $field['id'] ?? '';
@@ -220,8 +220,7 @@ final class Oyiso_Admin_Settings_Fields
         $value = $field['value'] ?? $values[$id] ?? $field['default'] ?? '';
         $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         ?>
-        <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
-            data-setting-when="<?php echo esc_attr(wp_json_encode($conditions)); ?>">
+        <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>">
             <div class="oyiso-setting-body">
                 <div data-setting-collapsible="<?php echo esc_attr($key); ?>" data-collapsible-label="配置" data-collapsible-attached="1"></div>
                 <div data-setting-collapsible-body="<?php echo esc_attr($key); ?>">

@@ -63,18 +63,73 @@ function SettingTabs({ keyId, titles }) {
     const [active, setActive] = useState(0);
     const previous = useRef(active);
     const listRef = useRef(null);
+    const heightAnimRef = useRef(null);
+    const panelsWrapRef = useRef(null);
     const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
 
     useLayoutEffect(() => {
+        const panelsWrap = document.querySelector('[data-settings-tab-panels="' + keyId + '"]');
+        panelsWrapRef.current = panelsWrap;
+        const switched = previous.current !== active;
+        const fromHeight = switched && panelsWrap ? panelsWrap.getBoundingClientRect().height : 0;
+
+        if (heightAnimRef.current) {
+            heightAnimRef.current.cancel();
+            heightAnimRef.current = null;
+        }
+        if (panelsWrap) {
+            panelsWrap.style.overflow = '';
+        }
+
         let nextPanel;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
             panel.hidden = Number(panel.dataset.tabIndex) !== active;
             if (!panel.hidden) nextPanel = panel;
         }
-        const animation = previous.current !== active ? revealSetting(nextPanel) : undefined;
+
+        if (
+            switched &&
+            panelsWrap &&
+            fromHeight > 0 &&
+            typeof panelsWrap.animate === 'function' &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+            const toHeight = panelsWrap.getBoundingClientRect().height;
+            if (toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
+                panelsWrap.style.overflow = 'hidden';
+                const anim = panelsWrap.animate(
+                    [
+                        { height: `${fromHeight}px` },
+                        { height: `${toHeight}px` },
+                    ],
+                    { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+                );
+                heightAnimRef.current = anim;
+                const clear = () => {
+                    if (heightAnimRef.current === anim) {
+                        heightAnimRef.current = null;
+                        panelsWrap.style.overflow = '';
+                    }
+                };
+                anim.addEventListener('finish', clear, { once: true });
+                anim.addEventListener('cancel', clear, { once: true });
+            }
+        }
+
+        const animation = switched ? revealSetting(nextPanel) : undefined;
         previous.current = active;
         return () => animation?.cancel();
     }, [active, keyId]);
+
+    useEffect(() => () => {
+        if (heightAnimRef.current) {
+            heightAnimRef.current.cancel();
+            heightAnimRef.current = null;
+        }
+        if (panelsWrapRef.current) {
+            panelsWrapRef.current.style.overflow = '';
+        }
+    }, []);
 
     return (
         <Tabs.Root value={active} onValueChange={setActive}>
@@ -158,8 +213,8 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
 
     const triggerButton = (
         <Collapsible.Trigger className={'oyiso-dependent-disclosure-trigger' + (attached ? ' is-attached' : '')}>
+            <span>{attached ? (open ? '收起' : '配置') : ((open ? '收起' : '展开') + label)}</span>
             <ChevronDown size={13.5} strokeWidth={2} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
-            <span>{attached ? (open ? '收起配置' : '配置') : ((open ? '收起' : '展开') + label)}</span>
         </Collapsible.Trigger>
     );
 

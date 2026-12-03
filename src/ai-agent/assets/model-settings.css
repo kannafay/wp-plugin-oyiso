@@ -1,4 +1,5 @@
 .oyiso-agent-advanced-options {
+    overflow: hidden;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);

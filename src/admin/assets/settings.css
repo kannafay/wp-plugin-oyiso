@@ -634,8 +634,6 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-settings-header-inner {
     inline-size: 100%;
-    max-inline-size: var(--oyiso-content-max);
-    margin-inline: 0;
     padding-inline: 32px;
 }
 
@@ -1447,13 +1445,13 @@ body:has(.oyiso-settings) #wpfooter {
     align-items: start;
     gap: 10px 24px;
     min-inline-size: 0;
-    padding-block: 16px;
+    padding-block: 22px;
     border-block-start: 1px solid var(--oyiso-row-border);
 }
 
 .oyiso-settings-block > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
     border-block-start: 0;
-    padding-block-start: 6px;
+    padding-block-start: 4px;
 }
 
 .oyiso-settings-section > .oyiso-setting {
@@ -1478,6 +1476,9 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-setting-title {
+    display: flex;
+    align-items: center;
+    min-block-size: 36px;
     font-size: 13.5px;
     font-weight: 500;
     color: var(--oyiso-fg);
@@ -1486,8 +1487,16 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-setting-title > :is(label, .oyiso-setting-label) {
     display: inline-block;
-    padding-block-start: 6px;
+    line-height: 1.45;
     cursor: auto;
+}
+
+.oyiso-setting-switcher > .oyiso-setting-title {
+    min-block-size: 32px;
+}
+
+.oyiso-setting:is(.oyiso-setting-checkbox, .oyiso-setting-radio) > .oyiso-setting-title {
+    min-block-size: 22px;
 }
 
 .oyiso-setting-body {
@@ -1551,9 +1560,9 @@ body:has(.oyiso-settings) #wpfooter {
     inline-size: 108px;
 }
 
-.oyiso-setting-body textarea {
+.oyiso-settings .oyiso-setting-body textarea {
     inline-size: min(100%, var(--oyiso-field-width));
-    padding: 8px 12px;
+    padding: 10px 12px;
     line-height: 1.55;
 }
 
@@ -2005,14 +2014,11 @@ body:has(.oyiso-settings) #wpfooter {
    Switch (With Semantic Tones — Unified Control Column)
    ========================================================================== */
 
-.oyiso-setting-switcher .oyiso-setting-title > label {
-    padding-block-start: 1px;
-}
-
 .oyiso-setting-toggle {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
+    min-block-size: 32px;
 }
 
 .oyiso-switch {
@@ -2074,7 +2080,6 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-switch-label {
-    padding-block-start: 1px;
     color: var(--oyiso-muted-fg);
     font-size: 13px;
     line-height: 1.5;
@@ -2175,6 +2180,10 @@ body:has(.oyiso-settings) #wpfooter {
     margin-block-end: 16px;
 }
 
+.oyiso-settings-tab-panels {
+    min-inline-size: 0;
+}
+
 .oyiso-segmented {
     position: relative;
     display: inline-flex;
@@ -2250,6 +2259,7 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-setting-group-item {
     position: relative;
     min-inline-size: 0;
+    overflow: hidden;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
@@ -2264,7 +2274,7 @@ body:has(.oyiso-settings) #wpfooter {
     min-block-size: 40px;
     padding: 8px 12px;
     border: 0;
-    border-radius: calc(var(--oyiso-radius-lg) - 1px);
+    border-radius: 0;
     background: transparent;
     color: var(--oyiso-fg);
     font: inherit;
@@ -2281,18 +2291,14 @@ body:has(.oyiso-settings) #wpfooter {
     padding-inline-end: 100px;
 }
 
-:is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):is([data-panel-open], [aria-expanded="true"]) {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-}
-
 /* Dependent multi-level settings collapsible disclosure (collapsed by default) */
 .oyiso-setting-switch-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     min-inline-size: 0;
+    min-block-size: 32px;
 }
 
 .oyiso-setting-switch-row > [data-setting-control] {
@@ -2302,7 +2308,8 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-setting-config-trigger-slot {
     flex: none;
-    padding-block-start: 2px;
+    display: flex;
+    align-items: center;
 }
 
 .oyiso-setting-attached-config {
@@ -2318,7 +2325,7 @@ body:has(.oyiso-settings) #wpfooter {
     align-items: center;
     gap: 5px;
     min-block-size: 30px;
-    padding: 0 11px 0 9px;
+    padding: 0 9px 0 11px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
     background: var(--oyiso-bg);
@@ -2387,7 +2394,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 :is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):focus-visible {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 3px var(--oyiso-ring);
+    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary);
 }
 
 .oyiso-settings-disclosure-chevron {
@@ -3126,7 +3133,11 @@ body:has(.oyiso-settings) #wpfooter {
         gap: 10px;
     }
 
-    .oyiso-setting-title > label {
+    .oyiso-setting-title {
+        min-block-size: 0;
+    }
+
+    .oyiso-setting-title > :is(label, .oyiso-setting-label) {
         padding-block-start: 0;
     }
 }
