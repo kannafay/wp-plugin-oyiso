@@ -1,6 +1,10 @@
-import { createRoot, flushSync, useLayoutEffect, useRef } from '@wordpress/element';
-import { ChevronLeft, ChevronRight, RefreshCw, Square, SquareCheck, Trash2, X } from 'lucide-react';
+import { createRoot, flushSync, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { Menu } from '@base-ui/react/menu';
+import { MoreHorizontal, RefreshCw, Square, SquareCheck, Trash2, X } from 'lucide-react';
+import { DropdownMenuContent } from './menus';
 import { IconButton } from './panel-layout';
+
+const menuButton = <button type="button" />;
 
 const STATUSES = {
     queued: '等待执行',
@@ -137,7 +141,7 @@ function HistorySelectionBar({ selecting, selectedCount, allChecked, indetermina
                     disabled={disabledAll}
                     onChange={event => onToggleAll(event.currentTarget.checked)}
                 />
-                {' '}本页
+                {' '}全选
             </label>
             <span data-agent-history-count>{`已选 ${selectedCount}`}</span>
             <button
@@ -154,11 +158,21 @@ function HistorySelectionBar({ selecting, selectedCount, allChecked, indetermina
 }
 
 export function HistoryView({ inline, state, callbacks, onClose }) {
-    const { items, page, pages, selecting, selected, loading, loaded, notice, current, busy, cancelling } = state;
+    const { items, page, pages, selecting, selected, loading, loadingMore, loaded, notice, current, busy, cancelling } = state;
+    const [menuOpen, setMenuOpen] = useState(false);
     const selectedOnPage = items.filter(item => selected.has(item.id)).length;
     const allChecked = !!items.length && selectedOnPage === items.length;
     const indeterminate = selectedOnPage > 0 && selectedOnPage < items.length;
     const manageLabel = selecting ? '取消选择' : '选择对话';
+    const hasMore = loaded && page < pages;
+    const allLoaded = loaded && pages > 1 && page >= pages && items.length > 0;
+
+    useEffect(() => {
+        if (!inline || !menuOpen) return;
+        const close = () => setMenuOpen(false);
+        window.addEventListener('resize', close);
+        return () => window.removeEventListener('resize', close);
+    }, [inline, menuOpen]);
 
     const selectionBar = (
         <HistorySelectionBar
@@ -178,20 +192,44 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
             <div className="oyiso-agent-history-inner">
                 <div className="oyiso-agent-history-heading">
                     <h3 id="oyiso-agent-history-title">对话记录</h3>
-                    <IconButton
-                        icon={SquareCheck}
-                        label={manageLabel}
-                        data-agent-history-manage
-                        aria-pressed={String(selecting)}
-                        onClick={callbacks.toggleManage}
-                    />
-                    <IconButton
-                        icon={RefreshCw}
-                        label="刷新记录"
-                        data-agent-history-refresh
-                        aria-busy={String(loading)}
-                        onClick={callbacks.refresh}
-                    />
+                    <Menu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+                        <Menu.Trigger
+                            type="button"
+                            className="oyiso-agent-icon-button"
+                            data-agent-history-more
+                            aria-label="更多操作"
+                            title="更多操作"
+                        >
+                            <MoreHorizontal aria-hidden="true" />
+                        </Menu.Trigger>
+                        <DropdownMenuContent
+                            id="oyiso-agent-history-menu"
+                            className="oyiso-agent-settings-menu oyiso-agent-history-menu"
+                            data-agent-history-menu
+                            aria-label="对话记录操作"
+                        >
+                            <Menu.Item
+                                render={menuButton}
+                                nativeButton
+                                data-agent-history-manage
+                                aria-pressed={String(selecting)}
+                                onClick={callbacks.toggleManage}
+                            >
+                                <SquareCheck aria-hidden="true" />
+                                <span>{manageLabel}</span>
+                            </Menu.Item>
+                            <Menu.Item
+                                render={menuButton}
+                                nativeButton
+                                data-agent-history-refresh
+                                aria-busy={String(loading)}
+                                onClick={callbacks.refresh}
+                            >
+                                <RefreshCw aria-hidden="true" />
+                                <span>刷新记录</span>
+                            </Menu.Item>
+                        </DropdownMenuContent>
+                    </Menu.Root>
                     <IconButton
                         icon={X}
                         label="关闭对话记录"
@@ -203,7 +241,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                 <p className="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite">
                     {notice}
                 </p>
-                <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" aria-busy={String(loading)}>
+                <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" aria-busy={String(loading || loadingMore)}>
                     <HistoryRows
                         items={items}
                         inline
@@ -216,24 +254,33 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                         cancelling={cancelling}
                         callbacks={callbacks}
                     />
+                    {hasMore ? (
+                        <li className="oyiso-agent-history-more">
+                            <button
+                                type="button"
+                                className="oyiso-agent-history-load-more"
+                                data-agent-history-load-more
+                                disabled={loading || loadingMore}
+                                aria-busy={String(loadingMore)}
+                                onClick={callbacks.loadMore}
+                            >
+                                {loadingMore ? '正在加载…' : '加载更多'}
+                            </button>
+                        </li>
+                    ) : null}
+                    {allLoaded ? (
+                        <li className="oyiso-agent-history-end">已加载全部记录</li>
+                    ) : null}
                 </ul>
-                <div className="oyiso-agent-pagination">
-                    <IconButton
-                        icon={ChevronLeft}
-                        label="上一页"
-                        data-agent-history-prev
-                        disabled={page <= 1}
-                        onClick={callbacks.prevPage}
-                    />
-                    <span data-agent-history-page>{`${page} / ${pages}`}</span>
-                    <IconButton
-                        icon={ChevronRight}
-                        label="下一页"
-                        data-agent-history-next
-                        disabled={page >= pages}
-                        onClick={callbacks.nextPage}
-                    />
-                </div>
+                <div
+                    className="oyiso-agent-history-resize"
+                    data-agent-history-resize
+                    role="separator"
+                    tabIndex={0}
+                    aria-label="调整对话记录宽度"
+                    aria-orientation="vertical"
+                    aria-controls="oyiso-agent-panel-history"
+                />
             </div>
         );
     }
@@ -279,7 +326,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                             <th>操作</th>
                         </tr>
                     </thead>
-                    <tbody data-agent-history-body aria-busy={String(loading)}>
+                    <tbody data-agent-history-body aria-busy={String(loading || loadingMore)}>
                         <HistoryRows
                             items={items}
                             inline={false}
@@ -295,27 +342,24 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                     </tbody>
                 </table>
             </div>
-            <div className="oyiso-agent-pagination">
-                <button
-                    type="button"
-                    className="button"
-                    data-agent-history-prev
-                    disabled={page <= 1}
-                    onClick={callbacks.prevPage}
-                >
-                    上一页
-                </button>
-                <span data-agent-history-page>{`${page} / ${pages}`}</span>
-                <button
-                    type="button"
-                    className="button"
-                    data-agent-history-next
-                    disabled={page >= pages}
-                    onClick={callbacks.nextPage}
-                >
-                    下一页
-                </button>
-            </div>
+            {hasMore || allLoaded ? (
+                <div className="oyiso-agent-history-footer">
+                    {hasMore ? (
+                        <button
+                            type="button"
+                            className="button"
+                            data-agent-history-load-more
+                            disabled={loading || loadingMore}
+                            aria-busy={String(loadingMore)}
+                            onClick={callbacks.loadMore}
+                        >
+                            {loadingMore ? '正在加载…' : '加载更多'}
+                        </button>
+                    ) : (
+                        <span className="oyiso-agent-history-end">已加载全部记录</span>
+                    )}
+                </div>
+            ) : null}
         </>
     );
 }
@@ -345,9 +389,11 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
             selected: new Set(),
             selecting: false,
             loading: false,
+            loadingMore: false,
             loaded: false,
             notice: '',
             again: false,
+            requestId: 0,
         };
     });
 
@@ -360,6 +406,7 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
             selecting: list.selecting,
             selected: new Set(list.selected),
             loading: list.loading,
+            loadingMore: list.loadingMore,
             loaded: list.loaded,
             notice: list.notice,
             current: current(),
@@ -393,17 +440,8 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
             refresh() {
                 load(list);
             },
-            prevPage() {
-                if (!list.loading && list.page > 1) {
-                    list.page--;
-                    load(list);
-                }
-            },
-            nextPage() {
-                if (!list.loading && list.page < list.pages) {
-                    list.page++;
-                    load(list);
-                }
+            loadMore() {
+                load(list, { append: true });
             },
         };
         syncUpdate(() => {
@@ -439,31 +477,68 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
         }
     }
 
-    async function load(list) {
-        if (list.loading || (list.inline && (list.root.hidden || panel.hidden))) return;
+    async function load(list, { append = false } = {}) {
+        if (list.inline && (list.root.hidden || panel.hidden)) return;
+        if (append) {
+            if (list.loading || list.loadingMore || list.page >= list.pages) return;
+            const requestId = ++list.requestId;
+            list.loadingMore = true;
+            list.notice = '';
+            renderList(list);
+            try {
+                const nextPage = list.page + 1;
+                const data = await api(`runs?page=${nextPage}`);
+                if (requestId !== list.requestId) return;
+                list.pages = Number.isSafeInteger(data.pages) ? Math.max(1, data.pages) : 1;
+                const existing = new Set(list.items.map(item => item.id));
+                const incoming = (Array.isArray(data.items) ? data.items : []).filter(
+                    item => !unavailableIds.has(item.id) && !existing.has(item.id)
+                );
+                list.items = [...list.items, ...incoming];
+                list.page = Math.min(nextPage, list.pages);
+                list.loaded = true;
+                list.notice = '';
+            } catch (error) {
+                if (requestId !== list.requestId) return;
+                list.notice = error.message;
+            } finally {
+                if (requestId === list.requestId) {
+                    list.loadingMore = false;
+                    renderList(list);
+                    if (list.again) {
+                        list.again = false;
+                        load(list);
+                    }
+                }
+            }
+            return;
+        }
+        if (list.loading) return;
+        const requestId = ++list.requestId;
         list.loading = true;
+        list.loadingMore = false;
         list.loaded = false;
+        list.page = 1;
         list.notice = list.items.length ? '' : '正在读取记录…';
         renderList(list);
         try {
-            let data;
-            while (true) {
-                data = await api(`runs?page=${list.page}`);
-                list.pages = Number.isSafeInteger(data.pages) ? Math.max(1, data.pages) : 1;
-                if (list.page <= list.pages) break;
-                list.page = list.pages;
-            }
-            list.items = data.items.filter(item => !unavailableIds.has(item.id));
+            const data = await api('runs?page=1');
+            if (requestId !== list.requestId) return;
+            list.pages = Number.isSafeInteger(data.pages) ? Math.max(1, data.pages) : 1;
+            list.items = (Array.isArray(data.items) ? data.items : []).filter(item => !unavailableIds.has(item.id));
             list.loaded = true;
             list.notice = '';
         } catch (error) {
+            if (requestId !== list.requestId) return;
             list.notice = error.message;
         } finally {
-            list.loading = false;
-            renderList(list);
-            if (list.again) {
-                list.again = false;
-                load(list);
+            if (requestId === list.requestId) {
+                list.loading = false;
+                renderList(list);
+                if (list.again) {
+                    list.again = false;
+                    load(list);
+                }
             }
         }
     }
@@ -515,7 +590,7 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
 
     function reload(force = false) {
         lists.forEach(list => {
-            if (force && list.loading) list.again = true;
+            if (force && (list.loading || list.loadingMore)) list.again = true;
             else load(list);
         });
     }

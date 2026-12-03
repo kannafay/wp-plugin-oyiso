@@ -2199,24 +2199,35 @@ test('quick conversation switching keeps separate drafts and returning to the li
     assert.equal(restored.$('#oyiso-agent-prompt').value, '对话十三的草稿');
 });
 
-test('panel conversation history handles errors, empty results and pagination and renders titles as text', async t => {
+function openHistoryMenu(f) {
+    f.click(`${panelRecords} [data-agent-history-more]`);
+    return f.$('[data-agent-history-menu]');
+}
+
+test('panel conversation history handles errors, dropdown actions, ajax load-more and renders titles as text', async t => {
     let failed = true;
     const title = '<img src=x onerror="window.historyXss=true">历史对话';
     const f = fixture(t, route => {
         if (route === 'runs?page=1') return failed ? { ok: false, status: 500, body: { message: '读取对话失败' } } : { items: [{ id: 12, title, status: 'completed', updated: '2026-10-19' }], pages: 2 };
-        if (route === 'runs?page=2') return { items: [], pages: 2 };
+        if (route === 'runs?page=2') return { items: [{ id: 11, title: '第二页对话', status: 'completed', updated: '2026-10-18' }], pages: 2 };
     }, {}, undefined, { globalOnly: true });
     f.$('[data-agent-history-toggle]').click(); await settle();
     assert.match(f.$(`${panelRecords} [data-agent-history-notice]`).textContent, /读取对话失败/);
     failed = false;
-    f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
+    openHistoryMenu(f);
+    f.click('[data-agent-history-refresh]'); await settle();
     assert.equal(f.$(`${panelRecords} .oyiso-agent-history-title`).textContent, title);
     assert.equal(f.$(`${panelRecords} img`), null);
     assert.equal(f.window.historyXss, undefined);
-    f.$(`${panelRecords} [data-agent-history-next]`).click(); await settle();
-    assert.equal(f.$(`${panelRecords} [data-agent-history-page]`).textContent, '2 / 2');
-    assert.match(f.$(`${panelRecords} [data-agent-history-body]`).textContent, /暂无对话记录/);
-    assert.equal(f.$(`${panelRecords} [data-agent-history-next]`).disabled, true);
+    assert.ok(f.$(`${panelRecords} [data-agent-history-load-more]`));
+    f.$(`${panelRecords} [data-agent-history-load-more]`).click(); await settle();
+    const titles = [...f.window.document.querySelectorAll(`${panelRecords} .oyiso-agent-history-title`)].map(el => el.textContent);
+    assert.deepEqual(titles, [title, '第二页对话']);
+    assert.equal(f.$(`${panelRecords} [data-agent-history-load-more]`), null);
+    assert.match(f.$(`${panelRecords} .oyiso-agent-history-end`).textContent, /已加载全部记录/);
+    openHistoryMenu(f);
+    f.click('[data-agent-history-manage]');
+    assert.equal(f.$(`${panelRecords} [data-agent-history-selection]`).hidden, false);
 });
 
 test('history loading, confirmed empty results and errors remain mutually exclusive', async t => {
@@ -2232,7 +2243,14 @@ test('history loading, confirmed empty results and errors remain mutually exclus
         await settle();
         const root = inline ? panelRecords : '#oyiso-agent-history';
         const body = () => f.$(`${root} [data-agent-history-body]`), note = () => f.$(`${root} [data-agent-history-notice]`);
-        const refresh = () => f.$(`${root} [data-agent-history-refresh]`).click();
+        const refresh = () => {
+            if (inline) {
+                openHistoryMenu(f);
+                f.click('[data-agent-history-refresh]');
+            } else {
+                f.$(`${root} [data-agent-history-refresh]`).click();
+            }
+        };
         assert.match(body().textContent, /暂无对话记录/);
         mode = 'pending'; refresh(); await settle();
         assert.match(note().textContent, /正在读取记录/); assert.doesNotMatch(body().textContent, /暂无对话记录/);
@@ -2251,22 +2269,80 @@ test('history loading, confirmed empty results and errors remain mutually exclus
     });
 });
 
-test('history stays busy while reloading a page that disappears after records are removed', async t => {
+test('history stays busy while reloading after loading more pages and deduplicates refreshes', async t => {
     let shrinking = false, finish;
     const f = fixture(t, route => {
-        if (route === 'runs?page=2') return { items: [], pages: shrinking ? 1 : 2 };
-        if (route === 'runs?page=1') return shrinking ? new Promise(resolve => { finish = resolve; }) : { items: [], pages: 2 };
+        if (route === 'runs?page=2') return { items: [{ id: 11, title: '较早对话', status: 'completed', updated: '2026-10-18' }], pages: shrinking ? 1 : 2 };
+        if (route === 'runs?page=1') return shrinking ? new Promise(resolve => { finish = resolve; }) : { items: [{ id: 12, title: '最新对话', status: 'completed', updated: '2026-10-19' }], pages: 2 };
     }, {}, undefined, { globalOnly: true });
     f.$('[data-agent-history-toggle]').click(); await settle();
-    f.$(`${panelRecords} [data-agent-history-next]`).click(); await settle();
-    shrinking = true; f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
-    assert.equal(f.$(`${panelRecords} [data-agent-history-refresh]`).getAttribute('aria-busy'), 'true');
+    f.$(`${panelRecords} [data-agent-history-load-more]`).click(); await settle();
+    shrinking = true;
+    openHistoryMenu(f);
+    f.click('[data-agent-history-refresh]'); await settle();
+    assert.equal(f.$(`${panelRecords} [data-agent-history-body]`).getAttribute('aria-busy'), 'true');
     assert.doesNotMatch(f.$(`${panelRecords} [data-agent-history-body]`).textContent, /暂无对话记录/);
-    f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
+    openHistoryMenu(f);
+    assert.equal(f.$('[data-agent-history-refresh]').getAttribute('aria-busy'), 'true');
+    f.click('[data-agent-history-refresh]'); await settle();
     assert.equal(f.calls.filter(call => call.route === 'runs?page=1').length, 2);
     finish({ items: [], pages: 1 }); await settle();
-    assert.equal(f.$(`${panelRecords} [data-agent-history-page]`).textContent, '1 / 1');
+    assert.equal(f.$(`${panelRecords} [data-agent-history-load-more]`), null);
     assert.match(f.$(`${panelRecords} [data-agent-history-body]`).textContent, /暂无对话记录/);
+});
+
+test('history sidebar supports width resizing, persists across reloads, and avoids drawer animation on panel open', async t => {
+    const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/';
+    const f = fixture(t, route => route === 'runs?page=1' ? { items: [], pages: 1 } : undefined, {}, window => {
+        geometry(window);
+        window.localStorage.setItem(key + ':history-open', '1');
+        window.localStorage.setItem(key + ':open', '0');
+    }, { globalOnly: true, motion: true });
+    await settle();
+    const panel = f.$('#oyiso-agent-panel');
+    // Opening the panel while history is already open must not trigger history drawer motion.
+    f.$('#oyiso-agent-launcher').click();
+    assert.equal(panel.hasAttribute('data-history-motion'), false);
+    assert.equal(f.$('#oyiso-agent-panel-history').hidden, false);
+    // Explicitly toggling history while the panel is open enables drawer motion.
+    f.$('[data-agent-history-toggle]').click();
+    assert.equal(panel.hasAttribute('data-history-motion'), true);
+    f.$('[data-agent-history-toggle]').click();
+    assert.equal(panel.hasAttribute('data-history-motion'), true);
+    // Keyboard resizing on the history separator updates width and persists it.
+    const handle = f.$('[data-agent-history-resize]');
+    handle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+    assert.equal(panel.style.getPropertyValue('--oyiso-agent-history-custom-width'), '272px');
+    assert.equal(f.window.localStorage.getItem(key + ':history-width'), '272');
+    // Resetting geometry clears custom history width.
+    openSettings(f);
+    f.click('[data-agent-reset]');
+    assert.equal(panel.style.getPropertyValue('--oyiso-agent-history-custom-width'), '');
+    assert.equal(f.window.localStorage.getItem(key + ':history-width'), null);
+});
+
+test('settings menu avoids keyboard highlight on pointer open and fullscreen toggles transition class cleanly', async t => {
+    const f = fixture(t, undefined, {}, geometry, { motion: true });
+    const panel = f.$('#oyiso-agent-panel');
+    const menu = openSettings(f);
+    await settle();
+    assert.equal(menu.hasAttribute('data-keyboard-nav'), false);
+    menuKey(f, 'ArrowDown');
+    assert.equal(menu.hasAttribute('data-keyboard-nav'), true);
+    menu.dispatchEvent(new f.window.Event('pointermove', { bubbles: true }));
+    assert.equal(menu.hasAttribute('data-keyboard-nav'), false);
+    menuKey(f, 'Escape');
+    await settle();
+    let currentRect = { left: 960, top: 0, width: 480, height: 900 };
+    panel.getBoundingClientRect = () => (panel.hasAttribute('data-agent-fullscreen')
+        ? { left: 0, top: 0, width: 1440, height: 900 }
+        : currentRect);
+    f.$('[data-agent-fullscreen-toggle]').click();
+    assert.equal(panel.classList.contains('is-fullscreen-transitioning'), true);
+    const endEvent = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(endEvent, 'propertyName', { value: 'width' });
+    panel.dispatchEvent(endEvent);
+    assert.equal(panel.classList.contains('is-fullscreen-transitioning'), false);
 });
 
 test('an unsent new conversation draft survives viewing history and disappears after successful submission', async t => {
@@ -2786,12 +2862,17 @@ test('saving native settings updates availability and clears entered credentials
     assert.match(input.placeholder, /已配置/);
 });
 
-test('history pagination requests a separate page', async t => {
-    const f = fixture(t, route => route.startsWith('runs?page=') ? { items: [], pages: 2 } : undefined);
-    await settle(); f.$('[data-agent-history-next]').click(); await settle();
-    assert.equal(f.$('[data-agent-history-page]').textContent, '2 / 2');
+test('history load-more requests the next page and appends items', async t => {
+    const f = fixture(t, route => {
+        if (route === 'runs?page=1') return { items: [{ id: 12, title: '第一页对话', status: 'completed', updated: '2026-10-19' }], pages: 2 };
+        if (route === 'runs?page=2') return { items: [{ id: 11, title: '第二页对话', status: 'completed', updated: '2026-10-18' }], pages: 2 };
+    });
+    await settle();
+    f.$('#oyiso-agent-history [data-agent-history-load-more]').click();
+    await settle();
     assert.ok(f.calls.some(call => call.route === 'runs?page=2'));
-    assert.equal(f.$('[data-agent-history-next]').disabled, true);
+    assert.equal(f.$('#oyiso-agent-history [data-agent-history-load-more]'), null);
+    assert.match(f.$('#oyiso-agent-history [data-agent-history-body]').textContent, /第一页对话[\s\S]*第二页对话/);
 });
 
 test('connection test requires saving edited endpoint or key first', async t => {

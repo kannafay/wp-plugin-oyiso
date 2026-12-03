@@ -7,16 +7,20 @@
     const wrapper = document.getElementById('oyiso-agent-launcher-wrap');
     const resizers = Array.from(panel?.querySelectorAll('[data-agent-resize]') || []);
     const heading = panel?.querySelector('[data-agent-drag]');
+    const panelHistory = document.getElementById('oyiso-agent-panel-history');
     if (!config || !panel || !launcher || !wrapper || !resizers.length || !heading) return;
 
     const key = `oyiso-agent:${config.user}:${new URL(config.url).pathname}`;
     const visibleHeaderWidth = 160;
+    const defaultHistoryWidth = 232;
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     const read = suffix => { try { return localStorage.getItem(key + suffix); } catch { return null; } };
     const save = (suffix, value) => { try { localStorage.setItem(key + suffix, value); } catch { /* Storage is optional. */ } };
     config.showLauncher = read(':launcher') !== '0';
     let width = Number(read(':width')) || null;
     if (!Number.isFinite(width) || width < 1) width = null;
+    let historyWidth = Number(read(':history-width')) || null;
+    if (!Number.isFinite(historyWidth) || historyWidth < 180) historyWidth = null;
     let position = null;
     try {
         const saved = JSON.parse(read(':position'));
@@ -76,6 +80,30 @@
         };
     }
 
+    function historyBounds() {
+        const panelWidth = panel.offsetWidth || parseFloat(document.body.style.getPropertyValue('--oyiso-agent-panel-width')) || 480;
+        const sidebar = panel.dataset.historyLayout === 'sidebar';
+        const max = Math.max(180, Math.min(480, Math.round(panelWidth - (sidebar ? 260 : 48))));
+        return { min: 180, max, defaultWidth: defaultHistoryWidth };
+    }
+
+    function applyHistoryWidth() {
+        const bounds = historyBounds();
+        const current = clamp(Math.round(historyWidth ?? bounds.defaultWidth), bounds.min, bounds.max);
+        if (historyWidth !== null) {
+            panel.style.setProperty('--oyiso-agent-history-custom-width', `${Math.round(historyWidth)}px`);
+        } else {
+            panel.style.removeProperty('--oyiso-agent-history-custom-width');
+        }
+        const handle = panelHistory?.querySelector('[data-agent-history-resize]');
+        if (handle) {
+            handle.setAttribute('aria-valuemin', String(bounds.min));
+            handle.setAttribute('aria-valuemax', String(bounds.max));
+            handle.setAttribute('aria-valuenow', String(current));
+            handle.setAttribute('aria-valuetext', `${current} 像素`);
+        }
+    }
+
     function applyGeometry() {
         const floating = !docked();
         let bounds = floating ? windowBounds() : widthBounds();
@@ -126,6 +154,7 @@
             panel.dataset.historyLayout = historyLayout;
             panel.dispatchEvent(new Event('oyiso-agent-history-layout'));
         }
+        applyHistoryWidth();
         return rect;
     }
 
@@ -191,19 +220,39 @@
 
     function start(event, type, edge = '') {
         if (!config.enabled || gesture || event.button !== 0 || event.isPrimary === false || (type === 'window' && docked()) || (type === 'resize' && docked() && edge !== dockEdge())) return;
-        if (type !== 'launcher' && panel.hasAttribute('data-agent-fullscreen')) return;
+        if (type !== 'launcher' && type !== 'history' && panel.hasAttribute('data-agent-fullscreen')) return;
         if (type === 'launcher' && panel.getAttribute('aria-hidden') === 'false') return;
         panel.dispatchEvent(new Event('oyiso-agent-geometry-start'));
         clearTimeout(clickTimer);
         suppressClick = false;
         if (event.pointerType === 'touch') wrapper.classList.remove('is-hovered');
         const point = placeLauncher();
-        gesture = { type, edge, floating: !docked(), id: event.pointerId, target: event.currentTarget, startX: event.clientX, startY: event.clientY, x: point.x, y: point.y, rect: applyGeometry(), oldWidth: width, oldPosition: position, oldWindow: windowState, moved: false };
+        const bounds = historyBounds();
+        const currentHistoryWidth = clamp(Math.round(panelHistory?.offsetWidth || historyWidth || bounds.defaultWidth), bounds.min, bounds.max);
+        gesture = {
+            type,
+            edge,
+            floating: !docked(),
+            id: event.pointerId,
+            target: event.currentTarget,
+            startX: event.clientX,
+            startY: event.clientY,
+            x: point.x,
+            y: point.y,
+            rect: applyGeometry(),
+            oldWidth: width,
+            oldPosition: position,
+            oldWindow: windowState,
+            oldHistoryWidth: historyWidth,
+            startHistoryWidth: currentHistoryWidth,
+            moved: false,
+        };
         try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* Document listeners also handle browsers without pointer capture. */ }
-        if (type === 'resize') {
+        if (type === 'resize' || type === 'history') {
             event.preventDefault();
             document.body.classList.add('oyiso-agent-resizing');
-            document.body.style.setProperty('--oyiso-agent-resize-cursor', ['w', 'e'].includes(edge) ? 'ew-resize' : ['n', 's'].includes(edge) ? 'ns-resize' : ['nw', 'se'].includes(edge) ? 'nwse-resize' : 'nesw-resize');
+            if (type === 'history') panel.classList.add('is-resizing-history');
+            document.body.style.setProperty('--oyiso-agent-resize-cursor', type === 'history' || ['w', 'e'].includes(edge) ? 'ew-resize' : ['n', 's'].includes(edge) ? 'ns-resize' : ['nw', 'se'].includes(edge) ? 'nwse-resize' : 'nesw-resize');
             if (event.currentTarget.tabIndex === 0) event.currentTarget.focus({ preventScroll: true });
         }
     }
@@ -213,12 +262,14 @@
         const active = gesture;
         gesture = null;
         document.body.classList.remove('oyiso-agent-resizing', 'oyiso-agent-dragging');
+        panel.classList.remove('is-resizing-history');
         document.body.style.removeProperty('--oyiso-agent-resize-cursor');
         wrapper.classList.remove('is-dragging');
         if (cancelled) {
             width = active.oldWidth;
             position = active.oldPosition;
             windowState = active.oldWindow;
+            historyWidth = active.oldHistoryWidth;
             applyGeometry();
             placeLauncher();
         } else if (active.moved) {
@@ -228,6 +279,8 @@
                 save(':position', JSON.stringify(position));
                 suppressClick = true;
                 clickTimer = setTimeout(() => { suppressClick = false; }, 0);
+            } else if (active.type === 'history') {
+                save(':history-width', String(Math.round(historyWidth)));
             } else if (active.type === 'window' || active.floating) {
                 save(':window', JSON.stringify(windowState));
             } else {
@@ -235,7 +288,7 @@
             }
         }
         if (active.target.hasPointerCapture?.(active.id)) active.target.releasePointerCapture(active.id);
-        window.dispatchEvent(new Event('resize'));
+        if (active.type !== 'history') window.dispatchEvent(new Event('resize'));
     }
 
     document.addEventListener('pointermove', event => {
@@ -249,6 +302,10 @@
             wrapper.classList.add('is-dragging');
             document.body.classList.add('oyiso-agent-dragging');
             moveLauncher(gesture.x + dx, gesture.y + dy);
+        } else if (gesture.type === 'history') {
+            const bounds = historyBounds();
+            historyWidth = clamp(Math.round(gesture.startHistoryWidth + dx), bounds.min, bounds.max);
+            applyHistoryWidth();
         } else if (gesture.type === 'window') {
             document.body.classList.add('oyiso-agent-dragging');
             moveWindow(gesture.rect, dx, dy);
@@ -343,11 +400,45 @@
     window.addEventListener('resize', sync);
     panel.addEventListener('oyiso-agent-launcher-visibility', sync);
     if (window.ResizeObserver) new ResizeObserver(() => { if (!gesture && !panel.hidden) applyGeometry(); }).observe(heading);
+    if (panelHistory) {
+        panelHistory.addEventListener('pointerdown', event => {
+            const handle = event.target.closest('[data-agent-history-resize]');
+            if (!handle) return;
+            start({
+                button: event.button,
+                isPrimary: event.isPrimary,
+                pointerId: event.pointerId,
+                pointerType: event.pointerType,
+                clientX: event.clientX,
+                clientY: event.clientY,
+                currentTarget: handle,
+                preventDefault: () => event.preventDefault(),
+            }, 'history', 'e');
+        });
+        panelHistory.addEventListener('lostpointercapture', event => finish(event, true));
+        panelHistory.addEventListener('keydown', event => {
+            const handle = event.target.closest('[data-agent-history-resize]');
+            if (!handle || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const bounds = historyBounds();
+            const step = event.shiftKey ? 40 : 20;
+            const current = clamp(Math.round(panelHistory.offsetWidth || historyWidth || bounds.defaultWidth), bounds.min, bounds.max);
+            historyWidth = event.key === 'Home'
+                ? bounds.min
+                : event.key === 'End'
+                    ? bounds.max
+                    : clamp(current + (event.key === 'ArrowRight' ? step : -step), bounds.min, bounds.max);
+            applyHistoryWidth();
+            save(':history-width', String(historyWidth));
+        });
+    }
     panel.addEventListener('oyiso-agent-reset-geometry', () => {
         if (gesture) finish(null, true);
         width = null;
         windowState = null;
-        try { localStorage.removeItem(key + ':width'); localStorage.removeItem(key + ':window'); } catch { /* Storage is optional. */ }
+        historyWidth = null;
+        try { localStorage.removeItem(key + ':width'); localStorage.removeItem(key + ':window'); localStorage.removeItem(key + ':history-width'); } catch { /* Storage is optional. */ }
         window.dispatchEvent(new Event('resize'));
     });
     sync();

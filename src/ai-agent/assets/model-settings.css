@@ -98,9 +98,15 @@
     max-width: min(220px, 100%);
 }
 
+.oyiso-agent-provider-table th:last-child,
+.oyiso-agent-provider-table td:last-child:not([colspan]) {
+    text-align: right;
+}
+
 .oyiso-agent-provider-actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
     min-width: 155px;
 }
@@ -177,7 +183,8 @@
     z-index: 100006;
 }
 
-.oyiso-agent-provider-popup {
+.oyiso-agent-provider-popup,
+.oyiso-agent-model-popup {
     inset: 0;
     margin: auto;
     z-index: 100007;

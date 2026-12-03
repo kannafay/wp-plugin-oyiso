@@ -55,6 +55,8 @@
     let panelOpen = false;
     let openedFromToolbar = false;
     let cancelPanelMotion;
+    let cancelFullscreenMotion;
+    let cancelHistoryMotion;
     let fullscreen = false;
     let fullscreenPreviousFloating = false;
     const messageView = views.mountMessages(messages, {
@@ -160,12 +162,31 @@
         try { sessionStorage.removeItem(storageKey + ':draft:' + id); } catch { /* Storage is optional. */ }
     }
 
-    function setHistory(open, focus = true) {
+    function finishHistoryMotion() {
+        cancelHistoryMotion?.();
+        cancelHistoryMotion = undefined;
+        panel.removeAttribute('data-history-motion');
+    }
+
+    function setHistory(open, focus = true, animate = true) {
+        const wasOpen = !panelHistory.hidden;
+        const moving = animate && panelOpen && open !== wasOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        finishHistoryMotion();
+        if (moving) {
+            panel.setAttribute('data-history-motion', '');
+            if (!open) panelHistory.getBoundingClientRect();
+        }
         panelHistory.hidden = !open;
         panelHistory.toggleAttribute('inert', !open);
         shell.update({ historyOpen: open, modelMenuOpen: false });
         store(':history-open', open ? '1' : '0');
         syncHistory();
+        if (moving) {
+            const ended = event => { if (event.target === panelHistory) finishHistoryMotion(); };
+            panelHistory.addEventListener('transitionend', ended);
+            const timeout = setTimeout(finishHistoryMotion, 250);
+            cancelHistoryMotion = () => { clearTimeout(timeout); panelHistory.removeEventListener('transitionend', ended); };
+        }
         if (open) history?.reloadPanel();
         if (focus) (open ? $('[data-agent-history-back]') : historyToggle).focus({ preventScroll: true });
     }
@@ -176,6 +197,13 @@
         chat.toggleAttribute('inert', overlay);
         historyDismiss.hidden = !overlay;
         if (moveFocus) $('[data-agent-history-back]').focus({ preventScroll: true });
+    }
+
+    function finishFullscreenMotion(syncGeometry = true) {
+        cancelFullscreenMotion?.();
+        cancelFullscreenMotion = undefined;
+        panel.classList.remove('is-fullscreen-transitioning');
+        if (syncGeometry) window.dispatchEvent(new Event('resize'));
     }
 
     function finishPanelMotion() {
@@ -190,6 +218,8 @@
         if (open && !config.enabled) return;
         const wasOpen = panelOpen;
         const moving = animate && open !== panelOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        finishHistoryMotion();
+        if (cancelFullscreenMotion) finishFullscreenMotion(false);
         cancelPanelMotion?.();
         cancelPanelMotion = undefined;
         if (moving) {
@@ -252,8 +282,9 @@
     }
 
     function setLayout(floating) {
-        if (fullscreen) setFullscreen(false);
+        if (fullscreen) setFullscreen(false, false);
         if (cancelPanelMotion) finishPanelMotion();
+        if (cancelFullscreenMotion) finishFullscreenMotion(false);
         document.body.classList.toggle('oyiso-agent-floating', floating);
         store(':layout', floating ? 'floating' : 'docked');
         updateLayoutControls();
@@ -261,17 +292,22 @@
     }
 
     function setSide(left) {
-        if (fullscreen) setFullscreen(false);
+        if (fullscreen) setFullscreen(false, false);
         if (cancelPanelMotion) finishPanelMotion();
+        if (cancelFullscreenMotion) finishFullscreenMotion(false);
         document.body.classList.toggle('oyiso-agent-dock-left', left);
         store(':side', left ? 'left' : 'right');
         updateLayoutControls();
         window.dispatchEvent(new Event('resize'));
     }
 
-    function setFullscreen(open) {
+    function setFullscreen(open, animate = true) {
         if (open === fullscreen || (open && !config.enabled)) return;
         if (cancelPanelMotion) finishPanelMotion();
+        if (cancelFullscreenMotion) finishFullscreenMotion(false);
+        const shouldAnimate = animate && panelOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const fromRect = shouldAnimate ? panel.getBoundingClientRect() : null;
+        const canAnimate = !!(fromRect && fromRect.width > 0 && fromRect.height > 0);
         if (open) fullscreenPreviousFloating = document.body.classList.contains('oyiso-agent-floating');
         fullscreen = open;
         document.body.classList.toggle('oyiso-agent-floating', open || fullscreenPreviousFloating);
@@ -280,6 +316,32 @@
         store(':fullscreen', open ? '1' : '0');
         updateLayoutControls();
         window.dispatchEvent(new Event('resize'));
+        if (!canAnimate) return;
+        const targetRect = panel.getBoundingClientRect();
+        if (!(targetRect.width > 0 && targetRect.height > 0)) return;
+        const applyRect = rect => Object.assign(panel.style, {
+            left: `${Math.round(rect.left)}px`,
+            top: `${Math.round(rect.top)}px`,
+            width: `${Math.round(rect.width)}px`,
+            height: `${Math.round(rect.height)}px`,
+            right: 'auto',
+            bottom: 'auto',
+        });
+        applyRect(fromRect);
+        panel.getBoundingClientRect();
+        panel.classList.add('is-fullscreen-transitioning');
+        applyRect(targetRect);
+        const ended = event => {
+            if (event.target === panel && ['width', 'height', 'left', 'top'].includes(event.propertyName)) {
+                finishFullscreenMotion();
+            }
+        };
+        panel.addEventListener('transitionend', ended);
+        const timeout = setTimeout(() => finishFullscreenMotion(), 260);
+        cancelFullscreenMotion = () => {
+            clearTimeout(timeout);
+            panel.removeEventListener('transitionend', ended);
+        };
     }
 
     function updateLayoutControls() {
@@ -1156,6 +1218,7 @@
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
     panel.addEventListener('oyiso-agent-geometry-start', () => {
         if (cancelPanelMotion) finishPanelMotion();
+        if (cancelFullscreenMotion) finishFullscreenMotion(false);
         shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false });
     });
     window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false }));
@@ -1287,8 +1350,8 @@
         composer.switchTo(runId);
         setSide(localStorage.getItem(storageKey + ':side') === 'left');
         setLayout(localStorage.getItem(storageKey + ':layout') === 'floating');
-        if (localStorage.getItem(storageKey + ':fullscreen') === '1') setFullscreen(true);
-        if (localStorage.getItem(storageKey + ':history-open') === '1') setHistory(true, false);
+        if (localStorage.getItem(storageKey + ':fullscreen') === '1') setFullscreen(true, false);
+        if (localStorage.getItem(storageKey + ':history-open') === '1') setHistory(true, false, false);
         if (localStorage.getItem(storageKey + ':open') === '1') setPanel(true, false, false);
     } catch { /* Storage is optional. */ }
     syncHistory();

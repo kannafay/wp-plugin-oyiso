@@ -161,8 +161,14 @@
     white-space: nowrap;
 }
 
+.oyiso-agent-files-table th:last-child,
+.oyiso-agent-files-table td:last-child:not([colspan]) {
+    text-align: right;
+}
+
 .oyiso-agent-files-actions {
     display: flex;
+    justify-content: flex-end;
     gap: 6px;
     white-space: nowrap;
 }
