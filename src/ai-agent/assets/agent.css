@@ -662,7 +662,19 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-message.is-user { align-items: flex-end; }
 .oyiso-agent-message :is([data-agent-execution-mount], [data-agent-message-files], [data-agent-message-editor-mount], [data-agent-proposal-mount]) { display: contents; }
 .oyiso-agent-change-footer:empty { display: none; }
-.oyiso-agent-message-actions { display: flex; align-items: center; gap: 2px; }
+.oyiso-agent-message-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+}
+.oyiso-agent-message:is(:hover, :focus-within) > .oyiso-agent-message-actions,
+.oyiso-agent-message-actions:has(.is-copied) {
+    opacity: 1;
+    pointer-events: auto;
+}
 #oyiso-agent-panel .oyiso-agent-message-actions .oyiso-agent-icon-button {
     width: 28px;
     height: 28px;
@@ -1646,7 +1658,10 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 
 /* Responsive & Docking */
 @media (hover: none) { .oyiso-agent-history-item > .oyiso-agent-history-row-actions { position: static; opacity: 1; } }
-@media (hover: none), (pointer: coarse) { .oyiso-agent-attachment.is-image .oyiso-agent-attachment-remove { opacity: 1; pointer-events: auto; } }
+@media (hover: none), (pointer: coarse) {
+    .oyiso-agent-attachment.is-image .oyiso-agent-attachment-remove,
+    .oyiso-agent-message-actions { opacity: 1; pointer-events: auto; }
+}
 @media (min-width: 1024px) {
     body:not(.oyiso-agent-floating) #wpadminbar { right: 0; width: auto; min-width: 0; }
     body.oyiso-agent-open:not(.oyiso-agent-floating):not(.oyiso-agent-dock-left) #wpadminbar { right: var(--oyiso-agent-panel-width); }
