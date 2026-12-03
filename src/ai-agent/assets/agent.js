@@ -31,11 +31,9 @@
     const panelHistory = $('#oyiso-agent-panel-history');
     const historyDismiss = $('[data-agent-history-dismiss]');
     const historyToggle = $('[data-agent-history-toggle]');
-    const productDialog = document.querySelector('[data-agent-product-dialog]');
+    const dialogs = window.oyisoAgentDialogs;
     let productConfirmation;
-    const refillDialog = document.querySelector('[data-agent-refill-dialog]');
     let refillConfirmation;
-    const answerDialog = document.querySelector('[data-agent-answer-dialog]');
     let answerConfirmation;
     let messageEditor;
     const statuses = { queued: '等待执行', running: '执行中', waiting: '等待确认', awaiting_input: '等待补充', blocked: '无法继续', completed: '已完成', failed: '执行失败', cancelled: '已取消' };
@@ -658,10 +656,20 @@
         if (!canReviseMessages() || messageEditor) return;
         const pending = { id: runId, index, revision: run.revision, trigger };
         if (action === 'edit') editMessage(pending, trigger.closest('[data-agent-message-index]'), entry.text);
-        else {
+        else if (dialogs) {
             answerConfirmation = pending;
-            window.oyisoModalMotion.show(answerDialog);
-            $('[data-agent-answer-cancel]', answerDialog).focus();
+            dialogs.openAnswer({
+                onConfirm: () => {
+                    const currentPending = answerConfirmation;
+                    closeAnswerConfirmation();
+                    if (currentPending) reviseMessage(currentPending, 'regenerate');
+                },
+                onClose: () => {
+                    const trigger = answerConfirmation?.trigger;
+                    answerConfirmation = null;
+                    if (panelOpen) (trigger?.isConnected ? trigger : prompt).focus({ preventScroll: true });
+                },
+            });
         }
     }
 
@@ -724,17 +732,9 @@
     }
 
     function closeAnswerConfirmation() {
-        const trigger = answerConfirmation?.trigger; answerConfirmation = null;
-        if (answerDialog?.open) window.oyisoModalMotion.hide(answerDialog, () => { if (panelOpen) (trigger?.isConnected ? trigger : prompt).focus({ preventScroll: true }); });
+        if (dialogs?.isOpen('answer')) dialogs.closeAnswer();
+        else answerConfirmation = null;
     }
-
-    answerDialog?.querySelectorAll('[data-agent-answer-close], [data-agent-answer-cancel]').forEach(button => button.addEventListener('click', closeAnswerConfirmation));
-    answerDialog?.addEventListener('cancel', event => { event.preventDefault(); closeAnswerConfirmation(); });
-    answerDialog?.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
-    answerDialog?.querySelector('[data-agent-answer-confirm]').addEventListener('click', () => {
-        const pending = answerConfirmation; closeAnswerConfirmation();
-        if (pending) reviseMessage(pending, 'regenerate');
-    });
 
     async function reviseMessage(pending, action, text) {
         if (!canReviseMessages() || pending.id !== runId) return;
@@ -834,32 +834,29 @@
     }
 
     function confirmProductTrash(change, trigger) {
-        if (!mayWrite('oyiso/apply-product-trash') || !productDialog || changing.has(change.id) || !run?.changes.some(item => item.id === change.id && item.type === 'trash' && item.status === 'pending') || ['queued', 'running', 'cancelled'].includes(run.status)) return;
+        if (!mayWrite('oyiso/apply-product-trash') || !dialogs || changing.has(change.id) || !run?.changes.some(item => item.id === change.id && item.type === 'trash' && item.status === 'pending') || ['queued', 'running', 'cancelled'].includes(run.status)) return;
         productConfirmation = { runId, proposal: change.id, trigger };
-        $('[data-agent-product-description]', productDialog).textContent = '确定将“' + change.name + '”（#' + change.product_id + '，SKU：' + (change.sku || '未设置') + '）及其 ' + (change.variation_count || 0) + ' 个关联变体移入回收站？';
-        window.oyisoModalMotion.show(productDialog);
-        $('[data-agent-product-cancel]', productDialog).focus();
-    }
-
-    function closeProductConfirmation() {
-        if (!productDialog) return;
-        const trigger = productConfirmation?.trigger;
-        productConfirmation = null;
-        window.oyisoModalMotion.hide(productDialog, () => {
-            if (trigger?.isConnected) trigger.focus();
-            else if (panelOpen) prompt.focus();
+        dialogs.openProduct({
+            description: '确定将“' + change.name + '”（#' + change.product_id + '，SKU：' + (change.sku || '未设置') + '）及其 ' + (change.variation_count || 0) + ' 个关联变体移入回收站？',
+            onConfirm: () => {
+                const pending = productConfirmation;
+                if (!pending) return;
+                closeProductConfirmation();
+                if (pending.runId === runId && run?.changes.some(item => item.id === pending.proposal && item.type === 'trash' && item.status === 'pending')) applyChange(pending.proposal, 'trash');
+            },
+            onClose: () => {
+                const opener = productConfirmation?.trigger;
+                productConfirmation = null;
+                if (opener?.isConnected) opener.focus();
+                else if (panelOpen) prompt.focus();
+            },
         });
     }
 
-    productDialog?.querySelectorAll('[data-agent-product-close], [data-agent-product-cancel]').forEach(button => button.addEventListener('click', closeProductConfirmation));
-    productDialog?.addEventListener('cancel', event => { event.preventDefault(); closeProductConfirmation(); });
-    productDialog?.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
-    productDialog?.querySelector('[data-agent-product-confirm]').addEventListener('click', () => {
-        const pending = productConfirmation;
-        if (!pending) return;
-        closeProductConfirmation();
-        if (pending.runId === runId && run?.changes.some(change => change.id === pending.proposal && change.type === 'trash' && change.status === 'pending')) applyChange(pending.proposal, 'trash');
-    });
+    function closeProductConfirmation() {
+        if (dialogs?.isOpen('product')) dialogs.closeProduct();
+        else productConfirmation = null;
+    }
 
     function currentRefill() {
         const pending = refillConfirmation;
@@ -871,34 +868,31 @@
     }
 
     function closeRefillConfirmation() {
-        const trigger = refillConfirmation?.trigger;
-        refillConfirmation = null;
-        if (!refillDialog?.open) return;
-        window.oyisoModalMotion.hide(refillDialog, () => {
-            if (panelOpen && trigger?.isConnected) trigger.focus();
-            else if (panelOpen) prompt.focus();
-        });
+        if (dialogs?.isOpen('refill')) dialogs.closeRefill();
+        else refillConfirmation = null;
     }
 
     function requestEditorFill(change, kind, trigger) {
         const current = (kind === 'product' ? run?.changes : run?.content_changes)?.find(item => item.id === change.id);
         if (current?.status === 'pending') { fillEditor(current, kind); return; }
-        if (current?.status !== 'filled' || !canFillProposal(current) || !refillDialog) return;
+        if (current?.status !== 'filled' || !canFillProposal(current) || !dialogs) return;
         refillConfirmation = { runId, proposal: current.id, kind, postId: kind === 'product' ? current.product_id : current.post_id, trigger };
         if (!currentRefill()) { refillConfirmation = null; return; }
-        $('[data-agent-refill-description]', refillDialog).textContent = `确认将“${current.title || current.name || '未命名'}”（#${refillConfirmation.postId}）的方案内容重新填入当前编辑器？`;
-        window.oyisoModalMotion.show(refillDialog);
-        $('[data-agent-refill-cancel]', refillDialog).focus();
+        dialogs.openRefill({
+            description: `确认将“${current.title || current.name || '未命名'}”（#${refillConfirmation.postId}）的方案内容重新填入当前编辑器？`,
+            onConfirm: () => {
+                const resolved = currentRefill(), pending = refillConfirmation;
+                closeRefillConfirmation();
+                if (resolved && pending) fillEditor(resolved, pending.kind);
+            },
+            onClose: () => {
+                const opener = refillConfirmation?.trigger;
+                refillConfirmation = null;
+                if (panelOpen && opener?.isConnected) opener.focus();
+                else if (panelOpen) prompt.focus();
+            },
+        });
     }
-
-    refillDialog?.querySelectorAll('[data-agent-refill-close], [data-agent-refill-cancel]').forEach(button => button.addEventListener('click', closeRefillConfirmation));
-    refillDialog?.addEventListener('cancel', event => { event.preventDefault(); closeRefillConfirmation(); });
-    refillDialog?.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
-    refillDialog?.querySelector('[data-agent-refill-confirm]').addEventListener('click', () => {
-        const change = currentRefill(), pending = refillConfirmation;
-        closeRefillConfirmation();
-        if (change && pending) fillEditor(change, pending.kind);
-    });
 
     function render(next, animate = false) {
         if (next.id !== runId) return;
@@ -1238,7 +1232,7 @@
     window.addEventListener('resize', () => shell.update({ settingsOpen: false, launcherMenuOpen: false, modelMenuOpen: false }));
     document.addEventListener('keydown', event => {
         const { settingsOpen, launcherMenuOpen, modelMenuOpen } = shell.getSnapshot();
-        if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen) return;
+        if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen || dialogs?.anyOpen()) return;
         if (event.key === 'Escape' && panelOpen && (fullscreen || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
             event.preventDefault();
             if (!panelHistory.hidden && (!fullscreen || panel.dataset.historyLayout !== 'sidebar')) setHistory(false);

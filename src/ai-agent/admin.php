@@ -230,8 +230,8 @@ final class Oyiso_Agent_Admin
         wp_add_inline_script('oyiso-agent-page', 'window.oyisoAgent.pageContext = ' . wp_json_encode(Oyiso_Agent_Page_Context::current()) . ';', 'before');
         wp_enqueue_script('oyiso-agent-markdown-it', plugins_url('assets/lib/markdown-it.min.js', __FILE__), [], '15.0.3', true);
         wp_enqueue_script('oyiso-agent-markdown', plugins_url('assets/markdown.js', __FILE__), ['oyiso-agent-markdown-it'], (string) filemtime(__DIR__ . '/assets/markdown.js'), true);
-        wp_enqueue_script('oyiso-agent-history', plugins_url('assets/history.js', __FILE__), ['oyiso-modal-motion'], (string) filemtime(__DIR__ . '/assets/history.js'), true);
-        wp_enqueue_script('oyiso-agent-composer', plugins_url('assets/composer.js', __FILE__), ['oyiso-agent-file-preview'], (string) filemtime(__DIR__ . '/assets/composer.js'), true);
+        wp_enqueue_script('oyiso-agent-history', plugins_url('assets/history.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/history.js'), true);
+        wp_enqueue_script('oyiso-agent-composer', plugins_url('assets/composer.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/composer.js'), true);
         wp_enqueue_script('oyiso-agent-live', plugins_url('assets/live.js', __FILE__), [], (string) filemtime(__DIR__ . '/assets/live.js'), true);
         wp_enqueue_script('oyiso-agent', plugins_url('assets/agent.js', __FILE__), ['jquery', 'oyiso-agent-panel', 'oyiso-agent-page', 'oyiso-agent-markdown', 'oyiso-agent-history', 'oyiso-agent-composer', 'oyiso-agent-live'], (string) filemtime(__DIR__ . '/assets/agent.js'), true);
         wp_localize_script('oyiso-agent-panel', 'oyisoAgent', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest'), 'user' => get_current_user_id(), 'enabled' => Oyiso_Agent_Config::enabled(), 'supported' => Oyiso_Agent_Config::supported(), 'writeTools' => Oyiso_Agent_Permissions::granted(), 'models' => Oyiso_Agent_Connections::choices(), 'attachmentMaxFile' => min(Oyiso_Agent_Attachments::MAX_FILE, wp_max_upload_size()), 'attachmentMaxImage' => min(Oyiso_Agent_Attachments::MAX_IMAGE_UPLOAD, wp_max_upload_size()), 'attachmentMaxVideo' => min(Oyiso_Agent_Attachments::MAX_VIDEO_UPLOAD, wp_max_upload_size()), 'attachmentMaxTotal' => min(Oyiso_Agent_Attachments::MAX_UPLOAD_TOTAL, max(0, wp_convert_hr_to_bytes(ini_get('post_max_size') ?: '8M') - 65536)), 'attachmentTextPreview' => Oyiso_Agent_Attachments::MAX_TEXT_PREVIEW]);
@@ -279,26 +279,6 @@ final class Oyiso_Agent_Admin
         <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing></div>
         <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" data-agent-panel-mount
             data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-labelledby="oyiso-agent-title" hidden></aside>
-        <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-delete-dialog aria-labelledby="oyiso-agent-delete-title" aria-describedby="oyiso-agent-delete-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-delete-title">删除对话</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-delete-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
-            <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-delete-description" data-agent-delete-description></p><p class="oyiso-confirm-dialog__error" data-agent-delete-error role="alert" hidden></p></div>
-            <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-delete-cancel>取消</button><button type="button" class="button oyiso-button-danger" data-agent-delete-confirm>删除</button></div>
-        </dialog>
-        <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-answer-dialog aria-labelledby="oyiso-agent-answer-title" aria-describedby="oyiso-agent-answer-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-answer-title">重新回答</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-answer-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
-            <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-answer-description">将重新生成本轮回答，并移除后续消息。已执行的站点修改会保留。</p></div>
-            <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-answer-cancel>取消</button><button type="button" class="button button-primary" data-agent-answer-confirm>重新回答</button></div>
-        </dialog>
-        <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-product-dialog aria-labelledby="oyiso-agent-product-title" aria-describedby="oyiso-agent-product-description">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-product-title">商品移入回收站</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-product-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
-            <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-product-description" data-agent-product-description></p><p class="description">商品及其关联变体会从前台下架，图片和历史订单保留。可在回收站保留期间恢复。</p></div>
-            <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-product-cancel>取消</button><button type="button" class="button oyiso-button-danger" data-agent-product-confirm>移入回收站</button></div>
-        </dialog>
-        <dialog class="oyiso-agent-confirm oyiso-confirm-dialog" data-agent-refill-dialog aria-labelledby="oyiso-agent-refill-title" aria-describedby="oyiso-agent-refill-description oyiso-agent-refill-note">
-            <div class="oyiso-confirm-dialog__heading"><h2 id="oyiso-agent-refill-title">重新填入编辑器</h2><button type="button" class="oyiso-confirm-dialog__close" data-agent-refill-close aria-label="关闭"><?php self::icon('x'); ?></button></div>
-            <div class="oyiso-confirm-dialog__body"><p id="oyiso-agent-refill-description" data-agent-refill-description></p><p class="description" id="oyiso-agent-refill-note">将重新载入该方案涉及的内容，填入后仍需使用 WordPress 的保存按钮手动保存。</p></div>
-            <div class="oyiso-confirm-dialog__footer"><button type="button" class="button" data-agent-refill-cancel>取消</button><button type="button" class="button button-primary" data-agent-refill-confirm>确认重新填入</button></div>
-        </dialog>
         <?php
     }
 

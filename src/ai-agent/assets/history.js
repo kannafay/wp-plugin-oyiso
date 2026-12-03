@@ -2,7 +2,7 @@
     'use strict';
     window.oyisoAgentHistory = ({ api, openRun, current, updated, removed, unavailable, canDelete, deleting }) => {
         const panel = document.getElementById('oyiso-agent-panel');
-        const dialog = document.querySelector('[data-agent-delete-dialog]');
+        const dialogs = window.oyisoAgentDialogs;
         const find = (root, selector) => root.querySelector(selector);
         const statuses = { queued: '等待执行', running: '执行中', waiting: '等待确认', awaiting_input: '等待补充', blocked: '无法继续', completed: '已完成', failed: '执行失败', cancelled: '已取消' };
         const lists = [...document.querySelectorAll('[data-agent-runs]')].map(root => ({ root, inline: root.dataset.agentRuns === 'panel', page: 1, pages: 1, items: [], selected: new Set(), selecting: false, loading: false, loaded: false }));
@@ -88,39 +88,47 @@
             finally { list.loading = false; refresh.setAttribute('aria-busy', 'false'); renderList(list); if (list.again) { list.again = false; load(list); } }
         }
         function confirmDelete(ids, trigger) {
-            if (!ids.length || busy || !canDelete()) return;
-            pending = [...ids]; returnFocus = trigger;
-            find(dialog, '[data-agent-delete-description]').textContent = `确定删除${ids.length === 1 ? '这条' : `所选 ${ids.length} 条`}对话及其附件？附件删除后无法恢复，正在执行的任务也会停止。`;
-            find(dialog, '[data-agent-delete-error]').hidden = true;
-            window.oyisoModalMotion.show(dialog);
-            find(dialog, '[data-agent-delete-cancel]').focus();
+            if (!ids.length || busy || !canDelete() || !dialogs) return;
+            pending = [...ids];
+            returnFocus = trigger;
+            dialogs.openDelete({
+                description: `确定删除${ids.length === 1 ? '这条' : `所选 ${ids.length} 条`}对话及其附件？附件删除后无法恢复，正在执行的任务也会停止。`,
+                onConfirm: async () => {
+                    if (busy || !pending.length || !canDelete()) return;
+                    busy = true;
+                    deleting(true);
+                    dialogs.setDeleteBusy(true);
+                    dialogs.setDeleteError('');
+                    try {
+                        const result = await api('runs', { method: 'DELETE', body: JSON.stringify({ ids: pending }) });
+                        result.deleted.forEach(id => unavailableIds.add(id));
+                        for (const list of lists) {
+                            result.deleted.forEach(id => list.selected.delete(id));
+                            list.items = list.items.filter(item => !result.deleted.includes(item.id));
+                            renderList(list);
+                        }
+                        removed(result.deleted);
+                        busy = false;
+                        dialogs.setDeleteBusy(false);
+                        dialogs.closeDelete();
+                        reload(true);
+                    } catch (error) {
+                        dialogs.setDeleteError(error.message);
+                    } finally {
+                        busy = false;
+                        dialogs.setDeleteBusy(false);
+                        deleting(false);
+                        lists.forEach(syncSelection);
+                    }
+                },
+                onClose: () => {
+                    pending = [];
+                    const opener = returnFocus;
+                    returnFocus = null;
+                    if (opener?.isConnected) opener.focus({ preventScroll: true });
+                },
+            });
         }
-        function closeDialog() {
-            if (busy || !dialog.open || dialog.classList.contains('is-closing')) return;
-            pending = []; const trigger = returnFocus;
-            window.oyisoModalMotion.hide(dialog, () => { if (trigger?.isConnected) trigger.focus({ preventScroll: true }); });
-        }
-        find(dialog, '[data-agent-delete-cancel]').addEventListener('click', closeDialog);
-        find(dialog, '[data-agent-delete-close]').addEventListener('click', closeDialog);
-        dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(); });
-        dialog.addEventListener('keydown', event => { if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation(); });
-        dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(); });
-        find(dialog, '[data-agent-delete-confirm]').addEventListener('click', async () => {
-            if (busy || !pending.length || !canDelete()) return;
-            busy = true; deleting(true);
-            const submit = find(dialog, '[data-agent-delete-confirm]'); const cancel = find(dialog, '[data-agent-delete-cancel]'); const dismiss = find(dialog, '[data-agent-delete-close]');
-            submit.disabled = cancel.disabled = dismiss.disabled = true;
-            try {
-                const result = await api('runs', { method: 'DELETE', body: JSON.stringify({ ids: pending }) });
-                result.deleted.forEach(id => unavailableIds.add(id));
-                for (const list of lists) {
-                    result.deleted.forEach(id => list.selected.delete(id));
-                    list.items = list.items.filter(item => !result.deleted.includes(item.id)); renderList(list);
-                }
-                removed(result.deleted); busy = false; closeDialog(); reload(true);
-            } catch (error) { const note = find(dialog, '[data-agent-delete-error]'); note.textContent = error.message; note.hidden = false; }
-            finally { busy = false; submit.disabled = cancel.disabled = dismiss.disabled = false; deleting(false); lists.forEach(syncSelection); }
-        });
         for (const list of lists) {
             list.render = window.oyisoAgentViews.mountHistoryList(find(list.root, '[data-agent-history-body]'), {
                 open: openRun,

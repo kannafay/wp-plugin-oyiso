@@ -8,6 +8,7 @@ import { IconButton, PanelLayout } from './panel-layout';
 import { mountMessages } from './messages';
 import { mountHistoryList } from './history-list';
 import { mountProposals, proposalFieldLabels } from './proposals';
+import { createAgentDialogs } from './dialogs';
 
 const layouts = [
     { value: 'left', label: '左侧', name: '左侧分屏', Icon: PanelLeft },
@@ -152,6 +153,7 @@ if (panel && launcher) {
         snapshot = { ...snapshot, ...patch };
         listeners.forEach(listener => listener());
     }
+    const { AgentDialogsHost, dialogsApi, filePreviewApi } = createAgentDialogs();
     function AssistantShell() {
         const view = useSyncExternalStore(subscribe, getSnapshot);
         const actions = view.actions ?? emptyActions;
@@ -175,11 +177,14 @@ if (panel && launcher) {
             <>
                 <PanelLayout historyToggle={historyToggle} toolbar={toolbar} modelPicker={<ModelPicker view={view} update={update} actions={actions} />} />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
+                <AgentDialogsHost />
             </>
         );
     }
 
     window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
+    window.oyisoAgentDialogs = dialogsApi;
+    window.oyisoAgentFilePreview = filePreviewApi;
     window.oyisoAgentViews = { mountMessages, mountHistoryList, mountProposals, proposalFieldLabels };
     const root = createRoot(panel);
     // Geometry initialization immediately measures the launcher element.

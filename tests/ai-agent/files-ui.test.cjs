@@ -7,8 +7,6 @@ const { JSDOM } = require('jsdom');
 const repo = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
-const previewSource = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/file-preview.js'), 'utf8');
-const modalSource = fs.readFileSync(path.join(repo, 'src/admin/assets/modal-motion.js'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
     .map(file => {
         const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
@@ -273,17 +271,4 @@ test('a changed search aborts pending thumbnails and late private bytes never en
     assert.match(f.$('[data-files-body]').textContent, /new.md/);
     assert.equal(f.$('[data-files-body] img'), null);
     assert.equal(f.objects.length, 0);
-});
-
-test('side-panel file-preview helper remains intact and rejects SVG and deleted files', async t => {
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://vape.local/wp-admin/index.php', runScripts: 'outside-only' });
-    const { window } = dom;
-    window.matchMedia = () => ({ matches: true });
-    window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
-    window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-    window.eval(modalSource); window.eval(previewSource);
-    assert.equal(window.oyisoAgentFilePreview.can({ mime: 'image/svg+xml' }), false);
-    assert.equal(window.oyisoAgentFilePreview.can({ mime: 'image/png', deleted: true }), false);
-    assert.equal(window.oyisoAgentFilePreview.can({ mime: 'image/webp' }), true);
-    window.close();
 });

@@ -9,7 +9,6 @@ final class Oyiso_Agent_File_Manager
     public static function previewAssets(): void
     {
         wp_enqueue_style('oyiso-agent-file-preview', plugins_url('assets/file-preview.css', __FILE__), ['oyiso-modals'], (string) filemtime(__DIR__ . '/assets/file-preview.css'));
-        wp_enqueue_script('oyiso-agent-file-preview', plugins_url('assets/file-preview.js', __FILE__), ['oyiso-modal-motion'], (string) filemtime(__DIR__ . '/assets/file-preview.js'), true);
     }
 
     public static function assets(string $hook): void

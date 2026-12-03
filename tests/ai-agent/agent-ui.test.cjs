@@ -38,7 +38,6 @@ const historyScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/histo
 const pageScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/page-context.js'), 'utf8');
 const modalScript = fs.readFileSync(path.join(repo, 'src/admin/assets/modal-motion.js'), 'utf8');
 const composerScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/composer.js'), 'utf8');
-const previewScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/file-preview.js'), 'utf8');
 const liveScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/live.js'), 'utf8');
 const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
@@ -137,7 +136,7 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     window.eval(markdownVendor);
     window.eval(markdownScript);
     window.eval(modalScript); window.eval(historyScript);
-    window.eval(previewScript); window.eval(composerScript);
+    window.eval(composerScript);
     window.eval(liveScript);
     window.eval(pageScript);
     view.afterGeometry?.(window);
@@ -503,15 +502,15 @@ test('filled proposals can be restored to classic and block editors after a relo
         assert.ok(button); assert.equal(button.disabled, false);
         button.click(); button.click(); await settle();
         const dialog = f.$('[data-agent-refill-dialog]');
-        assert.equal(dialog.open, true); assert.match(dialog.textContent, /重新填入当前编辑器.*手动保存/);
+        assert.ok(dialog); assert.match(dialog.textContent, /重新填入当前编辑器.*手动保存/);
         assert.equal(f.window.document.activeElement, f.$('[data-agent-refill-cancel]'));
         assert.equal(f.calls.some(call => call.route.includes('/content/')), false);
         assert.equal(editor === 'gutenberg' ? values.content : f.$('#content').value, saved[field]);
         f.$('[data-agent-refill-cancel]').click();
-        assert.equal(dialog.open, false); assert.equal(f.window.document.activeElement, button);
+        assert.equal(f.$('[data-agent-refill-dialog]'), null); assert.equal(f.window.document.activeElement, button);
         assert.equal(f.calls.some(call => call.route.includes('/content/')), false);
         button.click();
-        f.$('[data-agent-refill-confirm]').click(); f.$('[data-agent-refill-confirm]').click(); await settle();
+        const refillConfirm = f.$('[data-agent-refill-confirm]'); refillConfirm.click(); refillConfirm.click(); await settle();
         assert.equal(editor === 'gutenberg' ? values.content : f.$('#content').value, after[field]);
         assert.equal(editor === 'gutenberg' ? values.title : f.$('#title').value, 'My later title');
         assert.equal(editor === 'gutenberg' ? values.excerpt : f.$('#excerpt').value, after[summary]);
@@ -538,11 +537,10 @@ test('refill confirmation closes safely and cannot act on a changed conversation
         await settle();
         const button = f.$('[data-agent-changes] button'); button.click();
         const dialog = f.$('[data-agent-refill-dialog]');
-        assert.equal(dialog.open, true); assert.equal(dialog.querySelector('img'), null);
+        assert.ok(dialog); assert.equal(dialog.querySelector('img'), null);
         assert.match(dialog.textContent, /<img src=x> Article/);
         if (mode === 'escape') {
-            dialog.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            dialog.dispatchEvent(new f.window.Event('cancel', { cancelable: true }));
+            dialog.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             assert.equal(f.window.document.activeElement, button);
             assert.equal(f.$('#oyiso-agent-panel').hidden, false);
         } else if (mode === 'conversation') f.$('[data-agent-new]').click();
@@ -552,8 +550,8 @@ test('refill confirmation closes safely and cannot act on a changed conversation
             current = task({ content_changes: [{ ...change, status: 'superseded' }] });
             f.$('[data-agent-refresh]').click(); await settle();
         }
-        f.$('[data-agent-refill-confirm]').click(); await settle();
-        assert.equal(dialog.open, false);
+        f.$('[data-agent-refill-confirm]')?.click(); await settle();
+        assert.equal(f.$('[data-agent-refill-dialog]'), null);
         assert.equal(f.calls.some(call => call.route.includes('/content/')), false);
         assert.equal(f.$('#content').value, saved.content);
     });
@@ -1267,14 +1265,14 @@ test('product trash cards require modal confirmation and support restore without
     const apply = productButton(f, '移入回收站'); assert.ok(apply.classList.contains('oyiso-button-danger'));
     apply.click();
     const dialog = f.$('[data-agent-product-dialog]');
-    assert.equal(dialog.open, true); assert.ok(dialog.classList.contains('oyiso-modal-motion'));
+    assert.ok(dialog); assert.ok(dialog.classList.contains('oyiso-confirm-popup'));
     assert.match(dialog.textContent, /商品示例.*#99.*SKU-99/);
     assert.equal(f.window.document.activeElement, f.$('[data-agent-product-cancel]'));
     assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
-    f.$('[data-agent-product-cancel]').click(); assert.equal(dialog.open, false);
+    f.$('[data-agent-product-cancel]').click(); assert.equal(f.$('[data-agent-product-dialog]'), null);
     assert.equal(f.window.document.activeElement, apply);
     apply.click();
-    f.$('[data-agent-product-confirm]').click(); f.$('[data-agent-product-confirm]').click(); await settle();
+    const productConfirm = f.$('[data-agent-product-confirm]'); productConfirm.click(); productConfirm.click(); await settle();
     const requests = f.calls.filter(call => call.route.includes('/changes/'));
     assert.equal(requests.length, 1); assert.equal(JSON.parse(requests[0].options.body).action, 'trash');
     assert.equal(requests[0].options.headers['X-WP-Nonce'], 'fixture-nonce');
@@ -1298,7 +1296,7 @@ test('product deletion can be dismissed and unsafe product text stays escaped', 
     assert.equal(f.$('[data-agent-changes]').querySelector('script,img'), null);
     productButton(f, '不删除').click(); await settle();
     assert.match(f.$('[data-agent-changes]').textContent, /已取消/);
-    assert.equal(f.$('[data-agent-product-dialog]').open, false);
+    assert.equal(f.$('[data-agent-product-dialog]'), null);
     assert.equal(productButton(f, '移入回收站'), undefined);
 });
 
@@ -1309,11 +1307,11 @@ test('a stale product confirmation cannot apply after conversation or proposal c
     await settle(); productButton(f, '移入回收站').click();
     state = task({ changes: [{ ...change, status: 'dismissed' }] });
     f.$('[data-agent-refresh]').click(); await settle();
-    f.$('[data-agent-product-confirm]').click(); await settle();
+    f.$('[data-agent-product-confirm]')?.click(); await settle();
     assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
     state = task({ status: 'waiting', changes: [change] });
     f.$('[data-agent-refresh]').click(); await settle(); productButton(f, '移入回收站').click();
-    f.$('[data-agent-new]').click(); f.$('[data-agent-product-confirm]').click(); await settle();
+    f.$('[data-agent-new]').click(); f.$('[data-agent-product-confirm]')?.click(); await settle();
     assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
 });
 
@@ -1322,9 +1320,8 @@ test('product confirmation Escape keeps the assistant open and a rejected deleti
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', changes: [change] }) : route.includes('/changes/') ? { ok: false, status: 409, body: { message: '商品已发生变化，请重新读取。' } } : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle(); f.$('[data-agent-fullscreen-toggle]').click(); productButton(f, '移入回收站').click();
     const dialog = f.$('[data-agent-product-dialog]');
-    dialog.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    dialog.dispatchEvent(new f.window.Event('cancel', { cancelable: true }));
-    assert.equal(dialog.open, false); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
+    dialog.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal(f.$('[data-agent-product-dialog]'), null); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.ok(f.$('#oyiso-agent-panel').hasAttribute('data-agent-fullscreen'));
     productButton(f, '移入回收站').click(); f.$('[data-agent-product-confirm]').click(); await settle();
     assert.match(f.$('[data-agent-notice]').textContent, /商品已发生变化/);
@@ -1342,7 +1339,7 @@ test('product writes are individually opt-in and restoring also requires its own
         assert.equal(productButton(f, '不删除').disabled, false);
         assert.equal(productButton(f, '恢复商品').disabled, !writeTools?.includes('oyiso/revert-product-trash'));
         productButton(f, '移入回收站').click();
-        assert.equal(f.$('[data-agent-product-dialog]').open, false);
+        assert.equal(f.$('[data-agent-product-dialog]'), null);
         assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
     }
 });
@@ -1356,15 +1353,15 @@ test('saving permission changes updates pending cards and cancels an open deleti
     };
     await settle(); productButton(f, '移入回收站').click();
     await saved();
-    assert.equal(f.$('[data-agent-product-dialog]').open, false);
+    assert.equal(f.$('[data-agent-product-dialog]'), null);
     assert.equal(productButton(f, '移入回收站').disabled, true);
-    f.$('[data-agent-product-confirm]').click(); await settle();
+    f.$('[data-agent-product-confirm]')?.click(); await settle();
     assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
     writeTools = ['oyiso/apply-product-trash']; await saved();
     assert.equal(productButton(f, '移入回收站').disabled, false);
     assert.doesNotMatch(f.$('[data-agent-changes]').textContent, /未获写入授权/);
     productButton(f, '移入回收站').click();
-    assert.equal(f.$('[data-agent-product-dialog]').open, true);
+    assert.ok(f.$('[data-agent-product-dialog]'));
 });
 
 test('read-only settings block content writes and MCP writes while cancellation remains available', async t => {
@@ -1404,7 +1401,7 @@ test('running and cancelled conversations cannot submit product deletions', asyn
         await settle();
         assert.equal(productButton(f, '移入回收站').disabled, true);
         productButton(f, '移入回收站').click();
-        assert.equal(f.$('[data-agent-product-dialog]').open, false);
+        assert.equal(f.$('[data-agent-product-dialog]'), null);
         assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
     }
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'cancelled', changes: [trashProposal({ status: 'applied' })] }) : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
@@ -1530,20 +1527,19 @@ test('single deletion needs a modal confirmation and safely clears the active co
     }, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle();
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
-    const dialog = f.window.document.querySelector('[data-agent-delete-dialog]');
-    assert.equal(dialog.open, true); assert.match(dialog.textContent, /确定删除这条对话/);
+    assert.ok(f.$('[data-agent-delete-dialog]')); assert.match(f.$('[data-agent-delete-dialog]').textContent, /确定删除这条对话/);
     assert.equal(f.calls.some(call => call.options.method === 'DELETE'), false);
-    dialog.querySelector('[data-agent-delete-cancel]').click(); assert.equal(dialog.open, false);
+    f.$('[data-agent-delete-cancel]').click(); assert.equal(f.$('[data-agent-delete-dialog]'), null);
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
-    dialog.querySelector('[data-agent-delete-close]').click(); assert.equal(dialog.open, false);
+    f.$('[data-agent-delete-close]').click(); assert.equal(f.$('[data-agent-delete-dialog]'), null);
     assert.equal(f.window.document.activeElement, f.$('#oyiso-agent-history [data-agent-history-remove="12"]'));
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
-    dialog.querySelector('[data-agent-delete-confirm]').click(); dialog.querySelector('[data-agent-delete-confirm]').click(); await settle();
+    const deleteConfirm = f.$('[data-agent-delete-confirm]'); deleteConfirm.click(); deleteConfirm.click(); await settle();
     assert.equal(f.calls.filter(call => call.options.method === 'DELETE').length, 1);
-    assert.equal(dialog.querySelector('[data-agent-delete-confirm]').disabled, true);
-    assert.equal(dialog.querySelector('[data-agent-delete-close]').disabled, true);
+    assert.equal(f.$('[data-agent-delete-confirm]').disabled, true);
+    assert.equal(f.$('[data-agent-delete-close]').disabled, true);
     finish(); await settle();
-    assert.equal(dialog.open, false); assert.equal(f.$('#oyiso-agent-history [data-agent-run="12"]'), null);
+    assert.equal(f.$('[data-agent-delete-dialog]'), null); assert.equal(f.$('#oyiso-agent-history [data-agent-run="12"]'), null);
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/'), null);
     assert.equal(f.$('.oyiso-agent-message'), null); assert.ok(f.$('.oyiso-agent-empty'));
 });
@@ -1563,28 +1559,28 @@ test('batch selection survives a rejected deletion and submits only the confirme
     assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 2');
     assert.equal(root.querySelectorAll('[data-agent-history-pick]:checked').length, 2);
     root.querySelector('[data-agent-history-delete]').click();
-    const dialog = f.window.document.querySelector('[data-agent-delete-dialog]');
-    assert.match(dialog.textContent, /所选 2 条对话/);
-    dialog.querySelector('[data-agent-delete-confirm]').click(); await settle();
-    assert.equal(dialog.open, true); assert.match(dialog.querySelector('[data-agent-delete-error]').textContent, /没有删除权限/);
+    assert.match(f.$('[data-agent-delete-dialog]').textContent, /所选 2 条对话/);
+    f.$('[data-agent-delete-confirm]').click(); await settle();
+    assert.ok(f.$('[data-agent-delete-dialog]')); assert.match(f.$('[data-agent-delete-error]').textContent, /没有删除权限/);
     assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 2');
-    reject = false; dialog.querySelector('[data-agent-delete-confirm]').click(); await settle();
-    assert.equal(dialog.open, false); assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 0');
+    reject = false; f.$('[data-agent-delete-confirm]').click(); await settle();
+    assert.equal(f.$('[data-agent-delete-dialog]'), null); assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 0');
 });
 
-test('conversation delete dismissals wait for the exit animation and cannot submit during it', async t => {
-    const f = fixture(t, route => route === 'runs?page=1' ? { items: [{ id: 12, title: '保留的对话', status: 'completed', updated: '2026-10-20 16:15:49' }], pages: 1 } : undefined, {}, undefined, { motion: true });
-    await settle(); const trigger = f.$('#oyiso-agent-history [data-agent-history-remove="12"]'); const dialog = f.$('[data-agent-delete-dialog]');
+test('conversation delete dismissals close via close button, cancel, and Escape without submitting', async t => {
+    const f = fixture(t, route => route === 'runs?page=1' ? { items: [{ id: 12, title: '保留的对话', status: 'completed', updated: '2026-10-20 16:15:49' }], pages: 1 } : undefined);
+    await settle(); const trigger = f.$('#oyiso-agent-history [data-agent-history-remove="12"]');
     for (const dismiss of [
-        () => dialog.querySelector('[data-agent-delete-close]').click(),
-        () => dialog.dispatchEvent(new f.window.Event('cancel', { cancelable: true })),
-        () => dialog.click(),
+        () => f.$('[data-agent-delete-close]').click(),
+        () => f.$('[data-agent-delete-cancel]').click(),
+        () => f.$('[data-agent-delete-dialog]').dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
     ]) {
-        trigger.click(); dismiss();
-        assert.equal(dialog.open, true); assert.equal(dialog.inert, true);
-        dialog.querySelector('[data-agent-delete-confirm]').click();
+        trigger.click();
+        assert.ok(f.$('[data-agent-delete-dialog]'));
+        dismiss();
+        assert.equal(f.$('[data-agent-delete-dialog]'), null);
         assert.equal(f.calls.some(call => call.options.method === 'DELETE'), false);
-        transitionEnd(f, dialog); assert.equal(dialog.open, false); assert.equal(f.window.document.activeElement, trigger);
+        assert.equal(f.window.document.activeElement, trigger);
     }
 });
 
@@ -1658,9 +1654,9 @@ test('conversation images open the shared private preview instead of downloading
     });
     await settle(); const trigger = f.$('.oyiso-agent-message-attachments button');
     assert.match(trigger.title, /预览/); trigger.click(); await settle();
-    assert.equal(f.$('.oyiso-agent-file-preview').open, true);
+    assert.ok(f.$('.oyiso-agent-file-preview'));
     assert.equal(f.$('.oyiso-agent-file-preview img').src, 'blob:https://vape.local/private-image');
-    f.$('[aria-label="关闭预览"]').click(); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
+    f.$('[aria-label="关闭预览"]').click(); assert.equal(f.$('.oyiso-agent-file-preview'), null); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
 });
 
 test('draft images preview locally without uploading and the separate remove button still works', async t => {
@@ -1674,7 +1670,7 @@ test('draft images preview locally without uploading and the separate remove but
     const preview = f.$('[aria-label="预览待发送附件：photo.png"]');
     assert.equal(preview.textContent, '');
     assert.ok(preview.querySelector('img')); preview.click(); await settle();
-    assert.equal(f.$('.oyiso-agent-file-preview').open, true);
+    assert.ok(f.$('.oyiso-agent-file-preview'));
     assert.equal(f.$('.oyiso-agent-file-preview img').src, 'blob:https://vape.local/draft-2');
     assert.equal(objects[1].type, 'image/png'); assert.equal(objects[1].size, file.size);
     assert.equal(f.calls.some(call => call.route.startsWith('files/') || call.options.method === 'POST'), false);
@@ -3950,11 +3946,11 @@ test('regeneration requires confirmation and prevents repeated submissions', asy
     let current = task({ conversation: [{ role: 'user', text: 'Request' }, { role: 'assistant', text: 'Answer' }] });
     const f = fixture(t, route => route === 'runs/12' ? current : route === 'runs/12/messages/1' ? new Promise(done => { resolve = done; }) : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle(); const trigger = f.$('[data-agent-message-action="regenerate"]'); trigger.click();
-    assert.equal(f.$('[data-agent-answer-dialog]').open, true); assert.equal(f.window.document.activeElement, f.$('[data-agent-answer-cancel]'));
+    assert.ok(f.$('[data-agent-answer-dialog]')); assert.equal(f.window.document.activeElement, f.$('[data-agent-answer-cancel]'));
     assert.equal(f.calls.some(call => call.route.includes('/messages/')), false);
-    f.$('[data-agent-answer-cancel]').click(); await settle(); assert.equal(f.$('[data-agent-answer-dialog]').open, false);
+    f.$('[data-agent-answer-cancel]').click(); await settle(); assert.equal(f.$('[data-agent-answer-dialog]'), null);
     assert.equal(f.window.document.activeElement, trigger); trigger.click();
-    f.$('[data-agent-answer-confirm]').click(); f.$('[data-agent-answer-confirm]').click(); await settle();
+    const answerConfirm = f.$('[data-agent-answer-confirm]'); answerConfirm.click(); answerConfirm.click(); await settle();
     assert.equal(f.calls.filter(call => call.route === 'runs/12/messages/1').length, 1); assert.equal(trigger.disabled, true);
     current = task({ revision: 'b'.repeat(64), conversation: [{ role: 'user', text: 'Request' }, { role: 'assistant', text: 'New answer' }] });
     resolve(current); await settle();
@@ -3971,8 +3967,8 @@ test('failed editing retains the draft and stale confirmations close when the co
     assert.match(f.$('[data-agent-notice]').textContent, /对话已更新/);
     f.$('[data-agent-edit-cancel]').click(); f.$('[data-agent-message-action="regenerate"]').click();
     current = task({ ...current, revision: 'b'.repeat(64) }); f.$('[data-agent-refresh]').click(); await settle();
-    assert.equal(f.$('[data-agent-answer-dialog]').open, false);
-    f.$('[data-agent-answer-confirm]').click(); await settle(); assert.equal(f.calls.filter(call => call.route === 'runs/12/messages/1').length, 0);
+    assert.equal(f.$('[data-agent-answer-dialog]'), null);
+    f.$('[data-agent-answer-confirm]')?.click(); await settle(); assert.equal(f.calls.filter(call => call.route === 'runs/12/messages/1').length, 0);
     f.$('[data-agent-message-action="edit"]').click(); f.$('[data-agent-new]').click();
     assert.equal(f.$('.oyiso-agent-message-editor'), null); assert.equal(f.$('[data-agent-send]').disabled, false);
 });
