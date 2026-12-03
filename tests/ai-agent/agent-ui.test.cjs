@@ -829,7 +829,7 @@ test('live status has its own row below the execution disclosure and stays with 
         assert.equal(row.querySelector('.oyiso-agent-progress-state').hidden, false);
     }
     assert.equal(f.$('[data-agent-response-status]').hidden, true);
-    assert.equal(status.parentElement, rows[1].parentElement);
+    assert.equal(f.$('[data-agent-response-status]').parentElement, rows[1].parentElement);
     assert.equal(rows[0].parentElement.querySelector('[data-agent-response-status]'), null);
 });
 

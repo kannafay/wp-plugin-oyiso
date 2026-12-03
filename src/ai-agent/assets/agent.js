@@ -15,19 +15,8 @@
 
     const $ = (selector, root = panel) => root?.querySelector(selector);
     const prompt = $('#oyiso-agent-prompt');
-    const contextMeter = $('[data-agent-context]');
     const messages = $('[data-agent-messages]');
     const scroll = $('.oyiso-agent-scroll');
-    const notice = $('[data-agent-notice]');
-    const responseStatus = $('[data-agent-response-status]');
-    const responseLabel = $('[data-agent-response-label]');
-    const progress = $('.oyiso-agent-progress');
-    const progressParking = $('[data-agent-progress-parking]');
-    const progressState = $('[data-agent-status]', progress);
-    const progressUsage = $('[data-agent-usage]', progress);
-    const progressEvents = $('[data-agent-events]', progress);
-    const progressRecords = new Map();
-    const progressVersions = new WeakMap();
     const panelHistory = $('#oyiso-agent-panel-history');
     const historyDismiss = $('[data-agent-history-dismiss]');
     const historyToggle = $('[data-agent-history-toggle]');
@@ -35,7 +24,6 @@
     let productConfirmation;
     let refillConfirmation;
     let answerConfirmation;
-    let messageEditor;
     const statuses = { queued: '等待执行', running: '执行中', waiting: '等待确认', awaiting_input: '等待补充', blocked: '无法继续', completed: '已完成', failed: '执行失败', cancelled: '已取消' };
     const storageKey = `oyiso-agent:${config.user}:${new URL(config.url).pathname}`;
     const changing = new Set();
@@ -55,6 +43,7 @@
     let timer;
     let sending = false;
     let sendingDraft;
+    let pendingExecution = false;
     const cancelling = new Set();
     let composing = false;
     const stepping = new Set();
@@ -63,7 +52,6 @@
     let pollController;
     let version = '';
     let conversationVersion = '';
-    let executionHosts = new Map();
     let panelOpen = false;
     let openedFromToolbar = false;
     let cancelPanelMotion;
@@ -73,6 +61,15 @@
         paint: paintMessage,
         getComposer: () => composer,
         onAction: messageAction,
+        onSaveEdit: (pending, value) => reviseMessage(pending, 'edit', value),
+        onCancelEdit: () => closeMessageEditor(),
+        onExample: text => {
+            if (prompt.disabled) return;
+            prompt.value = text;
+            rememberDraft();
+            composer?.resize();
+            prompt.focus();
+        },
     });
     const renderProposals = views.mountProposals($('[data-agent-changes]'), messages, {
         applyChange, applyContent, confirmProductTrash, requestEditorFill, regenerate,
@@ -347,63 +344,41 @@
 
     function showConversationLoading() {
         if (!$('[data-agent-loading]', messages)) {
-            messageView.set([], 'loading');
+            pendingExecution = false;
+            messageView.set([], 'loading', new Map(), undefined);
             conversationVersion = '';
-            executionHosts.clear();
             renderChanges([]);
+            shell.sync({ progressParked: true });
         }
         messages.setAttribute('aria-busy', 'true');
     }
 
-    function copyProgress() {
-        const copy = progress.cloneNode(true);
-        $('[data-agent-response-status]', copy)?.remove();
-        for (const name of ['status', 'usage', 'events']) $(`[data-agent-${name}]`, copy)?.removeAttribute(`data-agent-${name}`);
-        $('.oyiso-agent-progress-title', copy).hidden = false;
-        $('.oyiso-agent-progress-state', copy).hidden = false;
-        return copy;
-    }
-
-    function freezeProgress() {
-        const index = Number(progress.dataset.executionIndex);
-        if (progressRecords.get(index) !== progress) return;
-        const copy = copyProgress(); progressRecords.set(index, copy); progress.replaceWith(copy);
-    }
-
     function parkProgress() {
-        progressParking.append(progress, responseStatus); progress.hidden = true; progress.open = false;
-        delete progress.dataset.executionIndex; progressRecords.clear();
+        pendingExecution = false;
+        shell.sync({ progressParked: true });
     }
 
-    function fillProgress(element, record) {
-        element.hidden = false; element.dataset.executionIndex = String(record.index); element.dataset.status = record.status;
-        const state = $('.oyiso-agent-progress-state', element); state.hidden = false; state.textContent = statuses[record.status] || record.status;
+    function formatUsage(record) {
         const checks = [record.summary_calls ? `${record.summary_calls} 次整理` : '', record.review_calls ? `${record.review_calls} 次结果检查` : ''].filter(Boolean);
-        $('.oyiso-agent-progress-usage', element).textContent = `${record.legacy ? '历史合并记录 · 最近任务 ' : ''}${Number(record.step || 0) + Number(record.summary_calls || 0) + Number(record.review_calls || 0)} 次模型调用${checks.length ? `（含 ${checks.join('、')}）` : ''} · ${record.legacy ? '累计 ' : ''}${Number(record.tokens || 0).toLocaleString()} Token${record.truncated ? ' · 记录较长，部分细节已省略' : ''}`;
-        const signature = JSON.stringify(record.events || []);
-        if (progressVersions.get(element) === signature) return;
-        progressVersions.set(element, signature);
-        const list = $('.oyiso-agent-progress-events', element); list.replaceChildren();
-        for (const event of record.events || []) {
-            const item = node('li', `is-${event.type}`); item.append(node('span', '', event.label));
-            if (event.detail) { const detail = node('small'); messageText(detail, event.detail); item.append(detail); }
-            list.append(item);
-        }
-        if (!list.childElementCount) list.append(node('li', 'description', ['queued', 'running'].includes(record.status) ? '等待模型响应…' : '本轮没有额外执行事件。'));
+        return `${record.legacy ? '历史合并记录 · 最近任务 ' : ''}${Number(record.step || 0) + Number(record.summary_calls || 0) + Number(record.review_calls || 0)} 次模型调用${checks.length ? `（含 ${checks.join('、')}）` : ''} · ${record.legacy ? '累计 ' : ''}${Number(record.tokens || 0).toLocaleString()} Token${record.truncated ? ' · 记录较长，部分细节已省略' : ''}`;
     }
 
-    function renderExecutions(next) {
+    function buildExecutions(next) {
         let records = (next.executions || []).filter(record => Number.isInteger(record.index) && (record.index === -1 || next.conversation[record.index]?.role === 'user'));
         if (!records.length) records = [{ index: next.conversation.map(entry => entry.role).lastIndexOf('user'), status: next.status, step: next.step, tokens: next.tokens, events: next.events, legacy: true }];
         const latest = records[records.length - 1];
-        if (progress.dataset.executionIndex !== String(latest.index)) { freezeProgress(); progress.open = false; }
-        const indexes = new Set(records.map(record => record.index));
-        for (const [index, element] of progressRecords) if (!indexes.has(index)) { if (element !== progress) element.remove(); progressRecords.delete(index); }
+        const map = new Map();
         for (const record of records) {
-            const element = record === latest ? progress : progressRecords.get(record.index) || copyProgress();
-            progressRecords.set(record.index, element); fillProgress(element, record === latest ? { ...record, status: next.status, step: next.step } : record);
+            const current = record === latest ? { ...record, status: next.status, step: next.step } : record;
+            map.set(current.index, {
+                index: current.index,
+                status: current.status,
+                stateLabel: statuses[current.status] || current.status,
+                usage: formatUsage(current),
+                events: current.events || [],
+            });
         }
-        return progressRecords;
+        return { map, latestIndex: latest?.index };
     }
 
     function displayModel(model = '', label = '', selection = run?.selection) {
@@ -413,7 +388,7 @@
         return matches.length === 1 ? matches[0][1] : model || label || 'AI';
     }
 
-    function showMessages(next, executionRows, active, animate, partialLabel) {
+    function showMessages(next, executionData, active, animate, partialLabel) {
         const models = [...new Set((next.events || []).filter(event => event.label === '模型已响应' && event.detail).map(event => event.detail))];
         const rows = next.conversation.map((entry, index) => ({
             key: 'message:' + index,
@@ -433,34 +408,32 @@
             label: partialLabel,
         });
 
-        const placements = new Map();
-        const current = [...executionRows.keys()].at(-1);
-        for (const index of executionRows.keys()) {
+        const current = executionData.latestIndex;
+        for (const index of executionData.map.keys()) {
             const boundary = next.conversation.findIndex((entry, position) => position > index && entry.role === 'user');
             const reply = next.conversation.findIndex((entry, position) => position > index && (boundary < 0 || position < boundary) && entry.role === 'assistant');
-            if (reply >= 0) placements.set(index, '[data-agent-message-index="' + reply + '"]');
-            else if (index === current && next.partial?.text) placements.set(index, '[data-agent-partial]');
-            else {
+            if (reply >= 0) {
+                const target = rows.find(item => item.index === reply);
+                if (target) target.executionKey = index;
+            } else if (index === current && next.partial?.text) {
+                rows[rows.length - 1].executionKey = index;
+            } else {
                 const record = next.executions?.find(item => item.index === index);
-                const row = { key: 'execution:' + index, role: 'assistant', executionView: index, label: displayModel('', record?.model_label, index === current ? next.selection : '') };
+                const row = {
+                    key: index >= 0 && boundary < 0 ? 'message:' + (index + 1) : 'execution:' + index,
+                    role: 'assistant',
+                    executionView: index,
+                    executionKey: index,
+                    label: displayModel('', record?.model_label, index === current ? next.selection : ''),
+                };
                 const position = rows.findIndex(item => item.index === boundary);
                 if (position < 0) rows.push(row);
                 else rows.splice(position, 0, row);
-                placements.set(index, '[data-agent-execution-view="' + index + '"]');
             }
         }
         const mode = !next.conversation.length && !next.partial?.text && !active ? 'empty' : 'messages';
-        messageView.set(rows, mode);
-        executionHosts = new Map([...placements].map(([index, selector]) => [index, $('[data-agent-execution-mount]', $(selector, messages))]));
-    }
-
-    function placeExecutions(records) {
-        for (const [index, element] of records) {
-            const host = executionHosts.get(index);
-            if (!host) continue;
-            if (element.parentNode !== host) host.append(element);
-            if (element === progress && responseStatus.previousElementSibling !== progress) progress.after(responseStatus);
-        }
+        pendingExecution = false;
+        messageView.set(rows, mode, executionData.map, current);
     }
 
     const connectionSnapshot = preset => JSON.stringify(Array.from(document.querySelectorAll(`[data-agent-connection="${preset}"]`), input => [input.name, input.type === 'checkbox' ? input.checked : input.value]));
@@ -504,14 +477,7 @@
             if (!text) { text = failed.error || '执行失败，原消息已保留。'; error = true; }
             retry ||= () => retryFailedMessage(failed);
         }
-        notice.textContent = text;
-        if (text && retry) {
-            const button = node('button', 'button button-small', '重试此消息'); button.type = 'button'; button.dataset.agentRetry = '';
-            button.disabled = $('[data-agent-send]').disabled;
-            button.addEventListener('click', retry); notice.append(button);
-        }
-        notice.classList.toggle('is-error', error);
-        notice.hidden = !text;
+        shell.sync({ notice: { text: text || '', error: !!error, retry: text ? retry : null } });
     }
 
     function failedRequest(next) {
@@ -547,8 +513,7 @@
         history?.setCurrent();
     }
 
-    function renderContext() {
-        if (!contextMeter) return;
+    function buildContext() {
         const selected = selectedModel;
         const model = config.contextModels?.[selected];
         const limit = Number.isSafeInteger(model?.limit) && model.limit > 0 ? model.limit : null;
@@ -556,65 +521,67 @@
         const used = Number.isSafeInteger(usage?.input) && usage.input > 0 ? usage.input : null;
         const ratio = used !== null && limit !== null ? used / limit : null;
         const percent = ratio === null ? '—' : ratio > 0 && ratio < 0.001 ? '<0.1%' : `${Number((ratio * 100).toFixed(1))}%`;
-        contextMeter.dataset.level = ratio === null ? 'unknown' : ratio >= 0.95 ? 'high' : ratio >= 0.8 ? 'warning' : 'normal';
-        $('[data-agent-context-percent]', contextMeter).textContent = percent;
-        $('.oyiso-agent-context-value', contextMeter).setAttribute('stroke-dashoffset', String(100 - Math.min(1, Math.max(0, ratio || 0)) * 100));
         const count = used !== null ? `最近输入：${used.toLocaleString()} Token` : '最近输入：—';
         const capacity = limit !== null ? `模型容量：${limit.toLocaleString()} Token` : '模型容量：未知';
-        $('[data-agent-context-count]', contextMeter).textContent = count;
-        $('[data-agent-context-limit]', contextMeter).textContent = capacity;
         const compacting = ['queued', 'running'].includes(run?.status) && run?.context_state?.phase === 'compacting';
-        $('[data-agent-context-button]', contextMeter).setAttribute('aria-busy', String(compacting));
-        $('[data-agent-context-button]', contextMeter).setAttribute('aria-label', `上下文用量${ratio === null ? '尚无法计算占比' : percent}。${count}。${capacity}。`);
+        return {
+            level: ratio === null ? 'unknown' : ratio >= 0.95 ? 'high' : ratio >= 0.8 ? 'warning' : 'normal',
+            percent,
+            offset: 100 - Math.min(1, Math.max(0, ratio || 0)) * 100,
+            count,
+            limit: capacity,
+            compacting,
+            label: `上下文用量${ratio === null ? '尚无法计算占比' : percent}。${count}。${capacity}。`,
+        };
+    }
+
+    function renderContext() {
+        shell.sync({ context: buildContext() });
     }
 
     function controls() {
-        renderContext();
-        const legacyProposals = $('[data-agent-legacy-proposals]');
-        if (legacyProposals) legacyProposals.hidden = !$('[data-agent-changes]').childElementCount;
         if (refillConfirmation && !currentRefill()) closeRefillConfirmation();
-        const active = run && ['queued', 'running'].includes(run.status);
-        const ready = config.enabled && config.supported;
+        const active = !!(run && ['queued', 'running'].includes(run.status));
+        const ready = !!(config.enabled && config.supported);
         const stopping = cancelling.has(runId);
-        const sendButton = $('[data-agent-send]'), stopButton = $('[data-agent-cancel]');
-        sendButton.disabled = !ready || !Object.hasOwn(config.models || {}, selectedModel) || loading || sending || deleting || changing.size > 0 || active || run?.status === 'cancelled' || !!messageEditor;
-        sendButton.hidden = !!active;
-        sendButton.classList.toggle('is-sending', sending);
-        sendButton.setAttribute('aria-label', sending ? '正在发送' : '发送');
-        sendButton.title = sending ? '正在发送' : '发送';
-        sendButton.setAttribute('aria-busy', String(sending));
-        stopButton.hidden = !active;
-        stopButton.disabled = stopping;
-        stopButton.setAttribute('aria-label', stopping ? '正在停止' : '停止回复');
-        stopButton.title = stopping ? '正在停止' : '停止回复';
-        const retry = $('[data-agent-retry]'); if (retry) retry.disabled = $('[data-agent-send]').disabled;
-        const modelDisabled = !ready || loading || sending || deleting || changing.size > 0 || !!active;
-        prompt.disabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
-        $('[data-agent-attach]').disabled = prompt.disabled;
-        $('[data-agent-file]').disabled = prompt.disabled;
-        composer?.setDisabled(prompt.disabled);
-        shell.update({
+        const sendDisabled = !ready || !Object.hasOwn(config.models || {}, selectedModel) || loading || sending || deleting || changing.size > 0 || active || run?.status === 'cancelled' || messageView.isEditing();
+        const modelDisabled = !ready || loading || sending || deleting || changing.size > 0 || active;
+        const promptDisabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
+        const stateLabel = sending ? '发送中' : loading ? '读取中' : pendingExecution ? '未发送' : run?.status === 'running' ? (run.partial?.text ? '回复中' : '思考中') : run ? statuses[run.status] || run.status : '尚未开始';
+        const statusCode = pendingExecution ? (sending ? 'queued' : 'failed') : (run?.status || 'idle');
+        const waiting = !loading && (sending || active) && (!run?.partial?.text || run?.completion_state === 'reviewing');
+        let responseText = sending ? '正在发送…' : '正在思考…';
+        if (active && run.status === 'queued') responseText = run.step > 0 ? '正在继续处理…' : '正在准备回复…';
+        if (active && run.context_state?.phase === 'compacting') responseText = '正在整理较早的对话…';
+        if (active && run.completion_state === 'reviewing') responseText = '正在核对任务结果…';
+        if (stopping) responseText = '正在停止…';
+        const parked = !messageView.hasActiveExecution();
+        composer?.setDisabled(promptDisabled);
+        shell.sync({
+            context: buildContext(),
+            legacyProposalsHidden: !$('[data-agent-changes]').childElementCount,
+            active,
+            sending,
+            stopping,
+            sendDisabled,
+            promptDisabled,
             modelDisabled,
             modelMenuOpen: !modelDisabled && shell.getSnapshot().modelMenuOpen,
             newDisabled: sending || deleting || changing.size > 0,
             refreshDisabled: !runId || loading || sending || changing.size > 0,
             refreshing,
+            progressParked: parked,
+            progressStatusLabel: stateLabel,
+            progressStatusCode: statusCode,
+            progressWaiting: waiting,
+            progressResponseLabel: responseText,
         });
-        const pending = progress.dataset.executionIndex === 'pending';
-        progressState.textContent = sending ? '发送中' : loading ? '读取中' : pending ? '未发送' : run?.status === 'running' ? (run.partial?.text ? '回复中' : '思考中') : run ? statuses[run.status] || run.status : '尚未开始';
-        if (pending || !run) progressUsage.textContent = '';
-        progress.hidden = !run && !sending && !loading && !pending;
-        progress.dataset.status = pending ? sending ? 'queued' : 'failed' : run?.status || 'idle';
-        const waiting = !loading && (sending || active) && (!run?.partial?.text || run?.completion_state === 'reviewing');
-        responseStatus.hidden = !waiting;
-        $('.oyiso-agent-progress-title', progress).hidden = false;
-        progressState.hidden = waiting;
-        let state = sending ? '正在发送…' : '正在思考…';
-        if (active && run.status === 'queued') state = run.step > 0 ? '正在继续处理…' : '正在准备回复…';
-        if (active && run.context_state?.phase === 'compacting') state = '正在整理较早的对话…';
-        if (active && run.completion_state === 'reviewing') state = '正在核对任务结果…';
-        if (stopping) state = '正在停止…';
-        responseLabel.textContent = state;
+        messageView.setLiveStatus({
+            waiting,
+            responseLabel: responseText,
+            stateLabel,
+            statusCode,
+        });
         messages.setAttribute('aria-busy', String(!!(sending || active || loading)));
         syncMessageActions();
     }
@@ -626,12 +593,7 @@
 
     function syncMessageActions() {
         const ready = canReviseMessages();
-        messageView.allowRevision(!!ready && !messageEditor);
-        if (messageEditor) {
-            messageEditor.input.disabled = sending;
-            messageEditor.save.disabled = !ready || !messageEditor.input.value.trim();
-            messageEditor.cancel.disabled = sending;
-        }
+        messageView.setRevisionState(ready, sending);
         if (answerConfirmation && (answerConfirmation.id !== runId || answerConfirmation.revision !== run?.revision || !ready)) closeAnswerConfirmation();
     }
 
@@ -639,10 +601,12 @@
         const entry = run?.conversation[index];
         if (!entry) return;
         if (action === 'copy') { copyMessage(entry.text, trigger); return; }
-        if (!canReviseMessages() || messageEditor) return;
+        if (!canReviseMessages() || messageView.isEditing()) return;
         const pending = { id: runId, index, revision: run.revision, trigger };
-        if (action === 'edit') editMessage(pending, trigger.closest('[data-agent-message-index]'), entry.text);
-        else if (dialogs) {
+        if (action === 'edit') {
+            messageView.openEditor(pending, entry.text);
+            controls();
+        } else if (dialogs) {
             answerConfirmation = pending;
             dialogs.openAnswer({
                 onConfirm: () => {
@@ -690,31 +654,10 @@
     }
 
     function closeMessageEditor(focus = true) {
-        if (!messageEditor) return;
-        const editor = messageEditor; messageEditor = null;
-        editor.form.remove(); editor.item.classList.remove('is-editing');
-        if (focus && editor.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
+        const editor = messageView.closeEditor();
+        if (!editor) return;
+        if (focus && editor.trigger?.isConnected) editor.trigger.focus({ preventScroll: true });
         controls();
-    }
-
-    function editMessage(pending, item, text) {
-        const form = node('div', 'oyiso-agent-message-editor');
-        const input = node('textarea'); input.value = text; input.maxLength = 4000; input.rows = 4; input.setAttribute('aria-label', '编辑消息');
-        const actions = node('div', 'oyiso-agent-message-editor-actions');
-        const cancel = node('button', 'button', '取消'), save = node('button', 'button button-primary', '保存并重新发送');
-        cancel.type = save.type = 'button'; cancel.dataset.agentEditCancel = ''; save.dataset.agentEditSave = '';
-        actions.append(cancel, save); form.append(input, node('p', 'description', '将重新回答，并移除后续消息；已执行的站点修改会保留。'), actions);
-        item.classList.add('is-editing'); $('[data-agent-message-editor-mount]', item).append(form);
-        messageEditor = { ...pending, item, form, input, cancel, save };
-        cancel.addEventListener('click', () => closeMessageEditor());
-        save.addEventListener('click', () => { if (!save.disabled) reviseMessage(pending, 'edit', input.value.trim()); });
-        input.addEventListener('input', syncMessageActions);
-        input.addEventListener('keydown', event => {
-            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!sending) closeMessageEditor(); }
-            else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) { event.preventDefault(); save.click(); }
-        });
-        input.addEventListener('change', event => event.stopPropagation());
-        controls(); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
     }
 
     function closeAnswerConfirmation() {
@@ -816,7 +759,7 @@
             proposalLabel,
             contentText,
         });
-        $('[data-agent-legacy-proposals]').hidden = !$('[data-agent-changes]').childElementCount;
+        shell.sync({ legacyProposalsHidden: !$('[data-agent-changes]').childElementCount });
     }
 
     function confirmProductTrash(change, trigger) {
@@ -893,19 +836,21 @@
         run = next;
         if (next.status === 'cancelled') liveRuns.delete(next.id);
         if (next.status === 'failed') restoreFailedDraft(next);
-        const executionRows = renderExecutions(next);
+        const executionData = buildExecutions(next);
+        const signature = JSON.stringify([next.conversation, next.status, next.events, next.executions, next.changes, next.content_changes, next.mcp_actions]);
+        const partialLabel = next.partial?.text ? displayModel(next.partial.model, next.partial.model_label || next.executions?.at(-1)?.model_label) : '';
+        const conversationSignature = JSON.stringify([next.conversation, [...executionData.map.keys()], partialLabel, active, !!next.partial?.text]);
+        if (!version || conversationSignature !== conversationVersion) {
+            conversationVersion = conversationSignature;
+            composer?.syncFiles(next.conversation.flatMap(entry => entry.attachments || []));
+            showMessages(next, executionData, active, animate, partialLabel);
+        } else if (signature !== version) {
+            messageView.setExecutions(executionData.map, executionData.latestIndex);
+        }
         controls();
         if (next.error || next.status === 'failed') showNotice(!next.selection && next.error.startsWith('尚无可用的工具调用模型') ? '此对话尚未选择模型。请在下方选择已添加的模型后重新发送。' : next.error || '执行失败，原消息已保留。', true, next.status === 'failed' && failedRequest(next) ? () => retryFailedMessage(next) : null);
         else if (next.status === 'cancelled') showNotice('任务已取消，后续步骤和待审核修改已停止。可新建对话继续。');
         else showNotice('');
-        const signature = JSON.stringify([next.conversation, next.status, next.events, next.changes, next.content_changes, next.mcp_actions]);
-        const partialLabel = next.partial?.text ? displayModel(next.partial.model, next.partial.model_label || next.executions?.at(-1)?.model_label) : '';
-        const conversationSignature = JSON.stringify([next.conversation, [...executionRows.keys()], partialLabel, active, !!next.partial?.text]);
-        if (!version || conversationSignature !== conversationVersion) {
-            conversationVersion = conversationSignature;
-            composer?.syncFiles(next.conversation.flatMap(entry => entry.attachments || []));
-            showMessages(next, executionRows, active, animate, partialLabel);
-        }
         if (signature !== version) {
             version = signature;
             renderChanges(next.changes);
@@ -915,7 +860,6 @@
             if (window.oyisoAgentMarkdown) window.oyisoAgentMarkdown(partialContent, next.partial.text, { streaming: active, animate, scroll });
             else partialContent.textContent = next.partial.text;
         }
-        placeExecutions(executionRows);
         syncMessageActions();
         if (nearBottom) scroll.scrollTop = scroll.scrollHeight;
     }
@@ -993,13 +937,12 @@
         const message = generated ? override : prompt.value.trim() || (files.length ? '请分析附件。' : '');
         if (!message || $('[data-agent-send]').disabled) return;
         const source = runId, sequence = ++sendSequence;
+        pendingExecution = true;
         messageView.submit(
             { key: 'pending', role: 'user', pending: true, text: message, fileNames: files.map(file => file.name).join('、') },
-            { key: 'response', role: 'assistant', executionView: 'pending', label: config.models?.[selectedModel] || 'AI' }
+            { key: 'response', role: 'assistant', executionView: 'pending', executionKey: 'pending', label: config.models?.[selectedModel] || 'AI' },
+            { index: 'pending', status: 'queued', stateLabel: '发送中', usage: '', events: [], hideEmpty: true }
         );
-        freezeProgress(); progress.dataset.executionIndex = 'pending'; progress.open = false;
-        progressEvents.replaceChildren(); progressUsage.textContent = ''; progressVersions.delete(progress);
-        $('[data-agent-execution-view="pending"] [data-agent-execution-mount]', messages).append(progress, responseStatus);
         let accepted = false, sentId = 0;
         const accept = next => {
             if (accepted) return;
@@ -1125,7 +1068,6 @@
         parkProgress();
         remember(id);
         showConversationLoading();
-        progressEvents.replaceChildren(); progressVersions.delete(progress);
         $('[data-agent-changes]').replaceChildren();
         prompt.value = draftFor(id);
         composer?.switchTo(id);
@@ -1207,6 +1149,8 @@
             if (!panelOpen && !launcherWrapper.hidden) setPanel(true);
         },
         hideLauncher: () => setLauncherVisible(false),
+        send: () => send(),
+        cancel: cancelCurrentRun,
     });
     historyDismiss.addEventListener('click', () => setHistory(false));
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
@@ -1225,7 +1169,6 @@
             else setPanel(false);
         }
     });
-    $('[data-agent-send]').addEventListener('click', send);
     prompt.addEventListener('compositionstart', () => { composing = true; });
     prompt.addEventListener('compositionend', () => { composing = false; });
     prompt.addEventListener('keydown', event => {
@@ -1245,13 +1188,6 @@
     prompt.addEventListener('input', rememberDraft);
     document.addEventListener('oyiso-agent-models-updated', event => { populateModels(event.detail); controls(); initialNotice(); });
     document.addEventListener('oyiso-agent-context-models-updated', event => { config.contextModels = event.detail || {}; renderContext(); });
-    if (contextMeter) {
-        for (const type of ['mouseenter', 'focusin']) contextMeter.addEventListener(type, () => { delete contextMeter.dataset.dismissed; });
-        contextMeter.addEventListener('keydown', event => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault(); event.stopPropagation(); contextMeter.dataset.dismissed = 'true';
-        });
-    }
     document.addEventListener('oyiso-agent-files-deleted', event => {
         if (!run || !Array.isArray(event.detail)) return;
         for (const entry of run.conversation) for (const file of entry.attachments || []) if (event.detail.includes(file.id)) file.deleted = true;
@@ -1260,10 +1196,6 @@
     document.addEventListener('visibilitychange', () => {
         if (document.hidden || !panelOpen) return;
         api('status').then(state => { if (state.models) { populateModels(state.models); controls(); initialNotice(); } }).catch(() => {});
-    });
-    chat.addEventListener('click', event => {
-        const example = event.target.closest('[data-agent-example]');
-        if (example && !prompt.disabled) { prompt.value = example.dataset.agentExample; rememberDraft(); composer?.resize(); prompt.focus(); }
     });
     function newConversation(options = {}) {
         closeMessageEditor(false); closeAnswerConfirmation();
@@ -1276,11 +1208,9 @@
         let preferred;
         try { preferred = localStorage.getItem(storageKey + ':model'); } catch { /* Storage is optional. */ }
         populateModels(config.models, Object.hasOwn(config.models || {}, preferred) ? preferred : '');
-        messageView.set([], 'empty');
+        messageView.set([], 'empty', new Map(), undefined);
         conversationVersion = '';
-        executionHosts.clear();
         messages.setAttribute('aria-busy', 'false');
-        progressEvents.replaceChildren(); progressVersions.delete(progress);
         renderChanges([]);
         prompt.value = draft;
         composer?.switchTo(0);
@@ -1288,7 +1218,7 @@
         controls(); initialNotice(); prompt.focus();
     }
 
-    $('[data-agent-cancel]').addEventListener('click', async () => {
+    async function cancelCurrentRun() {
         if (cancelling.has(runId) || !run || !['queued', 'running'].includes(run.status)) return;
         const id = runId;
         cancelling.add(id); controls();
@@ -1298,7 +1228,7 @@
             else { if (id === runId) showNotice(error.message, true); loadLists(); }
         }
         finally { cancelling.delete(id); controls(); }
-    });
+    }
     composer = window.oyisoAgentComposer({ panel, prompt, key: storageKey, api, notice: showNotice });
     history = window.oyisoAgentHistory({
         api, openRun, current: () => runId, unavailable: unavailableRun,

@@ -18,6 +18,24 @@ const layouts = [
 ];
 const menuButton = <button type="button" />;
 const emptyActions = {};
+const defaultContext = {
+    level: 'unknown',
+    percent: '—',
+    offset: 100,
+    count: '最近输入：—',
+    limit: '模型容量：未知',
+    compacting: false,
+    label: '上下文用量尚未获取',
+};
+const emptyNotice = { text: '', error: false, retry: null };
+
+function syncFlush(fn) {
+    try {
+        flushSync(fn);
+    } catch {
+        fn();
+    }
+}
 
 function moveMenuFocus(event) {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -138,10 +156,20 @@ const panel = document.querySelector('[data-agent-panel-mount]');
 const launcher = document.getElementById('oyiso-agent-launcher-wrap');
 
 if (panel && launcher) {
-    let snapshot = { enabled: false, showLauncher: true, panelOpen: false, historyOpen: false,
+    let snapshot = {
+        enabled: false, showLauncher: true, panelOpen: false, historyOpen: false,
         fullscreen: false, refreshing: false, newDisabled: true, refreshDisabled: true,
         settingsOpen: false, launcherMenuOpen: false, canSplit: false, layout: 'right',
         modelGroups: [], selectedModel: '', modelLabel: '暂无可用模型', modelMenuOpen: false, modelDisabled: true,
+        active: false, sending: false, stopping: false, sendDisabled: true, promptDisabled: true,
+        legacyProposalsHidden: true,
+        notice: emptyNotice,
+        context: defaultContext,
+        progressParked: true,
+        progressStatusLabel: '尚未开始',
+        progressStatusCode: 'idle',
+        progressWaiting: false,
+        progressResponseLabel: '正在准备回复…',
     };
     const listeners = new Set();
     const getSnapshot = () => snapshot;
@@ -153,6 +181,11 @@ if (panel && launcher) {
         if (!Object.keys(patch).some(key => snapshot[key] !== patch[key])) return;
         snapshot = { ...snapshot, ...patch };
         listeners.forEach(listener => listener());
+    }
+    function sync(patch) {
+        if (!Object.keys(patch).some(key => snapshot[key] !== patch[key])) return;
+        snapshot = { ...snapshot, ...patch };
+        syncFlush(() => listeners.forEach(listener => listener()));
     }
     const { AgentDialogsHost, dialogsApi, filePreviewApi } = createAgentDialogs();
     function AssistantShell() {
@@ -176,14 +209,14 @@ if (panel && launcher) {
         );
         return (
             <>
-                <PanelLayout historyToggle={historyToggle} toolbar={toolbar} modelPicker={<ModelPicker view={view} update={update} actions={actions} />} />
+                <PanelLayout view={view} actions={actions} historyToggle={historyToggle} toolbar={toolbar} modelPicker={<ModelPicker view={view} update={update} actions={actions} />} />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
                 <AgentDialogsHost />
             </>
         );
     }
 
-    window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
+    window.oyisoAgentShell = { update, sync, getSnapshot, connect: actions => update({ actions }) };
     window.oyisoAgentDialogs = dialogsApi;
     window.oyisoAgentFilePreview = filePreviewApi;
     window.oyisoAgentComposer = createAgentComposer;

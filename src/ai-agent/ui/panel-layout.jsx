@@ -1,5 +1,13 @@
-import { memo } from '@wordpress/element';
+import { flushSync, memo, useState } from '@wordpress/element';
 import { ArrowUp, FileText, Paperclip, Square } from 'lucide-react';
+
+function syncUpdate(fn) {
+    try {
+        flushSync(fn);
+    } catch {
+        fn();
+    }
+}
 
 export function IconButton({ icon: Icon, label, ...props }) {
     return (
@@ -34,78 +42,172 @@ const HistoryPane = memo(function HistoryPane() {
     );
 });
 
-const ConversationBody = memo(function ConversationBody() {
+const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHidden }) {
     return (
-        <>
-            <div className="oyiso-agent-page-context-line">
-                <FileText aria-hidden="true" />
-                <p className="oyiso-agent-page-context" data-agent-page-context hidden />
-            </div>
-            <p className="oyiso-agent-notice" data-agent-notice role="status" aria-live="polite" />
-            <div className="oyiso-agent-scroll">
-                <details className="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden>
-                    <summary>早期操作方案</summary>
-                    <div data-agent-changes className="oyiso-agent-changes" />
-                </details>
-                <div className="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite" />
-            </div>
-            <div data-agent-progress-parking hidden>
-                <details className="oyiso-agent-progress" hidden>
-                    <summary>
-                        <span className="oyiso-agent-progress-title">执行过程</span>
-                        <span className="oyiso-agent-progress-state" data-agent-status>尚未开始</span>
-                    </summary>
-                    <div className="oyiso-agent-progress-body">
-                        <p className="description oyiso-agent-progress-usage" data-agent-usage />
-                        <ol className="oyiso-agent-progress-events" data-agent-events />
-                    </div>
-                </details>
-                <span className="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden>
-                    <span className="oyiso-agent-response-dot" aria-hidden="true" /><span data-agent-response-label>正在准备回复…</span>
-                </span>
-            </div>
-        </>
+        <div className="oyiso-agent-scroll">
+            <details className="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden={legacyProposalsHidden}>
+                <summary>早期操作方案</summary>
+                <div data-agent-changes className="oyiso-agent-changes" />
+            </details>
+            <div className="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite" />
+        </div>
     );
 });
 
-const ContextMeter = memo(function ContextMeter() {
+function NoticeBar({ notice, sendDisabled }) {
+    const text = notice?.text || '';
+    const isError = !!notice?.error;
+    const retry = notice?.retry || null;
     return (
-        <span className="oyiso-agent-context" data-agent-context>
-            <button type="button" className="oyiso-agent-context-button" data-agent-context-button
-                aria-label="上下文用量尚未获取" aria-describedby="oyiso-agent-context-detail">
+        <p
+            className={`oyiso-agent-notice${isError ? ' is-error' : ''}`}
+            data-agent-notice
+            role="status"
+            aria-live="polite"
+            hidden={!text}
+        >
+            {text}
+            {text && retry ? (
+                <button
+                    type="button"
+                    className="button button-small"
+                    data-agent-retry
+                    disabled={sendDisabled}
+                    onClick={retry}
+                >
+                    重试此消息
+                </button>
+            ) : null}
+        </p>
+    );
+}
+
+function ParkedProgress({ parked, statusLabel, statusCode, waiting, responseLabel }) {
+    return (
+        <div data-agent-progress-parking hidden>
+            {parked ? (
+                <>
+                    <details className="oyiso-agent-progress" data-status={statusCode || 'idle'} hidden>
+                        <summary>
+                            <span className="oyiso-agent-progress-title">执行过程</span>
+                            <span className="oyiso-agent-progress-state" data-agent-status hidden={waiting}>
+                                {statusLabel || '尚未开始'}
+                            </span>
+                        </summary>
+                        <div className="oyiso-agent-progress-body">
+                            <p className="description oyiso-agent-progress-usage" data-agent-usage />
+                            <ol className="oyiso-agent-progress-events" data-agent-events />
+                        </div>
+                    </details>
+                    <span className="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden={!waiting}>
+                        <span className="oyiso-agent-response-dot" aria-hidden="true" />
+                        <span data-agent-response-label>{responseLabel || '正在准备回复…'}</span>
+                    </span>
+                </>
+            ) : null}
+        </div>
+    );
+}
+
+function ContextMeter({ context }) {
+    const [dismissed, setDismissed] = useState(false);
+    return (
+        <span
+            className="oyiso-agent-context"
+            data-agent-context
+            data-level={context.level}
+            data-dismissed={dismissed ? 'true' : undefined}
+            onMouseEnter={() => { if (dismissed) syncUpdate(() => setDismissed(false)); }}
+            onFocus={() => { if (dismissed) syncUpdate(() => setDismissed(false)); }}
+            onKeyDown={event => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                syncUpdate(() => setDismissed(true));
+            }}
+        >
+            <button
+                type="button"
+                className="oyiso-agent-context-button"
+                data-agent-context-button
+                aria-busy={String(!!context.compacting)}
+                aria-label={context.label}
+                aria-describedby="oyiso-agent-context-detail"
+            >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                     <circle className="oyiso-agent-context-track" cx="12" cy="12" r="9" />
-                    <circle className="oyiso-agent-context-value" cx="12" cy="12" r="9" pathLength="100" strokeDasharray="100" strokeDashoffset="100" />
+                    <circle
+                        className="oyiso-agent-context-value"
+                        cx="12"
+                        cy="12"
+                        r="9"
+                        pathLength="100"
+                        strokeDasharray="100"
+                        strokeDashoffset={String(context.offset)}
+                    />
                 </svg>
-                <span data-agent-context-percent>—</span>
+                <span data-agent-context-percent>{context.percent}</span>
             </button>
             <span className="oyiso-agent-context-detail" id="oyiso-agent-context-detail" role="tooltip">
                 <strong>上下文用量</strong>
-                <span data-agent-context-count>最近输入：—</span>
-                <span data-agent-context-limit>模型容量：未知</span>
+                <span data-agent-context-count>{context.count}</span>
+                <span data-agent-context-limit>{context.limit}</span>
             </span>
         </span>
     );
-});
+}
 
-function Composer({ modelPicker }) {
+function Composer({ view, actions, modelPicker }) {
+    const sendLabel = view.sending ? '正在发送' : '发送';
+    const stopLabel = view.stopping ? '正在停止' : '停止回复';
     return (
         <div className="oyiso-agent-composer">
             <div className="oyiso-agent-composer-surface">
                 <label className="screen-reader-text" htmlFor="oyiso-agent-prompt">任务指令</label>
                 <div className="oyiso-agent-attachments" data-agent-attachments hidden />
-                <textarea id="oyiso-agent-prompt" rows={1} maxLength={4000} placeholder="发送消息，或粘贴图片和文件…" />
+                <textarea
+                    id="oyiso-agent-prompt"
+                    rows={1}
+                    maxLength={4000}
+                    placeholder="发送消息，或粘贴图片和文件…"
+                    disabled={view.promptDisabled}
+                />
                 <div className="oyiso-agent-composer-actions">
-                    <IconButton icon={Paperclip} label="添加附件" data-agent-attach />
-                    <input type="file" data-agent-file multiple
-                        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.mp4,.webm,application/pdf,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.css,.js,.ts,.php,.sql" hidden />
+                    <IconButton icon={Paperclip} label="添加附件" data-agent-attach disabled={view.promptDisabled} />
+                    <input
+                        type="file"
+                        data-agent-file
+                        multiple
+                        disabled={view.promptDisabled}
+                        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.mp4,.webm,application/pdf,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.css,.js,.ts,.php,.sql"
+                        hidden
+                    />
                     {modelPicker}
                     <div className="oyiso-agent-composer-submit">
-                        <ContextMeter />
-                        <button type="button" className="button oyiso-agent-composer-control" data-agent-cancel aria-label="停止回复" title="停止回复" hidden>
+                        <ContextMeter context={view.context} />
+                        <button
+                            type="button"
+                            className="button oyiso-agent-composer-control"
+                            data-agent-cancel
+                            aria-label={stopLabel}
+                            title={stopLabel}
+                            hidden={!view.active}
+                            disabled={view.stopping}
+                            onClick={actions.cancel}
+                        >
                             <Square aria-hidden="true" />
                         </button>
-                        <button type="button" className="button button-primary oyiso-agent-composer-control" data-agent-send aria-label="发送" title="发送">
+                        <button
+                            type="button"
+                            className={`button button-primary oyiso-agent-composer-control${view.sending ? ' is-sending' : ''}`}
+                            data-agent-send
+                            aria-label={sendLabel}
+                            title={sendLabel}
+                            aria-busy={String(!!view.sending)}
+                            hidden={view.active}
+                            disabled={view.sendDisabled}
+                            onClick={actions.send}
+                        >
                             <ArrowUp aria-hidden="true" />
                         </button>
                     </div>
@@ -115,7 +217,7 @@ function Composer({ modelPicker }) {
     );
 }
 
-export function PanelLayout({ historyToggle, toolbar, modelPicker }) {
+export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker }) {
     return (
         <>
             <ResizeHandles />
@@ -129,8 +231,20 @@ export function PanelLayout({ historyToggle, toolbar, modelPicker }) {
             <div className="oyiso-agent-panel-body">
                 <HistoryPane />
                 <div id="oyiso-agent-chat" className="oyiso-agent">
-                    <ConversationBody />
-                    <Composer modelPicker={modelPicker} />
+                    <div className="oyiso-agent-page-context-line">
+                        <FileText aria-hidden="true" />
+                        <p className="oyiso-agent-page-context" data-agent-page-context hidden />
+                    </div>
+                    <NoticeBar notice={view.notice} sendDisabled={view.sendDisabled} />
+                    <ConversationScroll legacyProposalsHidden={view.legacyProposalsHidden} />
+                    <ParkedProgress
+                        parked={view.progressParked}
+                        statusLabel={view.progressStatusLabel}
+                        statusCode={view.progressStatusCode}
+                        waiting={view.progressWaiting}
+                        responseLabel={view.progressResponseLabel}
+                    />
+                    <Composer view={view} actions={actions} modelPicker={modelPicker} />
                 </div>
             </div>
         </>
