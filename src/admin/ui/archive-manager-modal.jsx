@@ -5,6 +5,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { OverlayScrollBox } from './scrollbar';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
 
@@ -497,7 +498,7 @@ export function ArchiveManagerModal({ form }) {
                                             刷新
                                         </Button>
                                     </div>
-                                    <div className="oyiso-archive-list">
+                                    <OverlayScrollBox className="oyiso-archive-list" viewportClassName="oyiso-archive-list-viewport">
                                         {listState.loading ? (
                                             <div className="oyiso-archive-list-empty">
                                                 <LoaderCircle size={18} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
@@ -570,7 +571,7 @@ export function ArchiveManagerModal({ form }) {
                                                 </div>
                                             );
                                         })}
-                                    </div>
+                                    </OverlayScrollBox>
                                 </aside>
 
                                 <section className="oyiso-archive-preview">
@@ -631,7 +632,11 @@ export function ArchiveManagerModal({ form }) {
                                         </Tabs.Root>
                                     </div>
 
-                                    <div className="oyiso-archive-preview-stage">
+                                    <OverlayScrollBox
+                                        className="oyiso-archive-preview-stage"
+                                        viewportClassName="oyiso-archive-preview-viewport"
+                                        options={{ overflow: { x: 'scroll', y: 'scroll' } }}
+                                    >
                                         {previewStatus.loading || !previewStatus.url ? (
                                             <div className="oyiso-archive-preview-message">
                                                 {previewStatus.loading ? (
@@ -677,7 +682,7 @@ export function ArchiveManagerModal({ form }) {
                                                 }}
                                             />
                                         ) : null}
-                                    </div>
+                                    </OverlayScrollBox>
                                 </section>
                             </div>
 

@@ -3,6 +3,7 @@ import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
 import { SettingsCheckbox } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 
 function toolKindTone(kind) {
     if (kind === '写入') return 'write';
@@ -50,6 +51,7 @@ export function AgentPermissionsWidget({ data }) {
     const hasWoodmart = !!data?.hasWoodmart;
 
     const [rows, setRows] = useState(() => buildInitialRows(data?.plugins));
+    const [dialogOpen, setDialogOpen] = useState(false);
     const [viewingNamespace, setViewingNamespace] = useState(null);
     const markerRef = useRef(null);
     const viewingRow = viewingNamespace ? rows.find(row => row.namespace === viewingNamespace) || null : null;
@@ -123,7 +125,10 @@ export function AgentPermissionsWidget({ data }) {
                                                         <Button
                                                             className="oyiso-agent-permission-trigger"
                                                             data-agent-permission-trigger=""
-                                                            onClick={() => setViewingNamespace(row.namespace)}
+                                                            onClick={() => {
+                                                                setViewingNamespace(row.namespace);
+                                                                setDialogOpen(true);
+                                                            }}
                                                         >
                                                             查看工具
                                                         </Button>
@@ -200,7 +205,15 @@ export function AgentPermissionsWidget({ data }) {
                             {hasWoodmart ? (
                                 <p className="description">WoodMart 区块和布局编辑适用于 Gutenberg；待处理的区块修改还需要在 AI Block Queue 中完成。</p>
                             ) : null}
-                            <Dialog.Root open={!!viewingRow} onOpenChange={nextOpen => { if (!nextOpen) setViewingNamespace(null); }}>
+                            <Dialog.Root
+                                open={dialogOpen && !!viewingRow}
+                                onOpenChange={nextOpen => {
+                                    setDialogOpen(nextOpen);
+                                }}
+                                onOpenChangeComplete={nextOpen => {
+                                    if (!nextOpen) setViewingNamespace(null);
+                                }}
+                            >
                                 <Dialog.Portal>
                                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                                     <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-tools-dialog" data-agent-tools-dialog="">
@@ -215,7 +228,7 @@ export function AgentPermissionsWidget({ data }) {
                                                         <X size={16} strokeWidth={1.8} aria-hidden="true" />
                                                     </Dialog.Close>
                                                 </div>
-                                                <div className="oyiso-agent-tools-dialog-body">
+                                                <OverlayScrollBox className="oyiso-agent-tools-dialog-body" viewportClassName="oyiso-agent-tools-dialog-viewport">
                                                     <ul className="oyiso-agent-permission-tools">
                                                         {viewingRow.tools.map(tool => (
                                                             <li key={tool.name}>
@@ -224,7 +237,7 @@ export function AgentPermissionsWidget({ data }) {
                                                             </li>
                                                         ))}
                                                     </ul>
-                                                </div>
+                                                </OverlayScrollBox>
                                             </>
                                         ) : null}
                                     </Dialog.Popup>

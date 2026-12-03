@@ -152,8 +152,11 @@
 
 .oyiso-agent-tools-dialog-body {
     max-block-size: min(60vh, 460px);
+}
+
+.oyiso-agent-tools-dialog-viewport {
+    max-block-size: min(60vh, 460px);
     padding: 4px 20px 12px;
-    overflow-y: auto;
 }
 
 .oyiso-agent-permission-tools {

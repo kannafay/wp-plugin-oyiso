@@ -56,15 +56,27 @@ async function buildAgentShell() {
     const directory = path.join(repo, folder);
     const files = await fs.readdir(directory);
     const license = files.find(file => /^licen[cs]e(?:\.[a-z]+)?$/i.test(file));
-    if (!license) throw new Error('Bundled dependency is missing a license file: ' + name);
-    return name + '\n' + (await fs.readFile(path.join(directory, license), 'utf8')).trim();
+    if (license) {
+      return name + '\n' + (await fs.readFile(path.join(directory, license), 'utf8')).trim();
+    }
+    const pkg = JSON.parse(await fs.readFile(path.join(directory, 'package.json'), 'utf8'));
+    if (!pkg.license) throw new Error('Bundled dependency is missing a license file: ' + name);
+    const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name || '';
+    return [name, `License: ${pkg.license}`, author ? `Author: ${author}` : '', pkg.homepage || ''].filter(Boolean).join('\n');
   }));
 
-  await Promise.all([
+  const writes = [
     fs.writeFile(path.join(repo, output), script),
     fs.writeFile(path.join(repo, bundle + '.asset.php'), manifest),
     fs.writeFile(path.join(repo, bundle + '.LICENSE.txt'), licenses.join('\n\n') + '\n'),
-  ]);
+  ];
+  if (settings) {
+    writes.push(fs.copyFile(
+      path.join(repo, 'node_modules/overlayscrollbars/styles/overlayscrollbars.min.css'),
+      path.join(repo, 'src/admin/assets/overlayscrollbars.min.css')
+    ));
+  }
+  await Promise.all(writes);
 }
 
 buildAgentShell().catch(error => {

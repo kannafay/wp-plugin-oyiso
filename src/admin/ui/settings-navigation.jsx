@@ -3,6 +3,7 @@ import { Accordion } from '@base-ui/react/accordion';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
+import { OverlayScrollBox } from './scrollbar';
 
 const SUB_ITEM_STRIDE = 35; // 33px item + 2px gap
 
@@ -139,7 +140,7 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
     );
 
     return (
-        <div className="oyiso-settings-sidebar">
+        <OverlayScrollBox className="oyiso-settings-sidebar" viewportClassName="oyiso-settings-sidebar-viewport">
             {overview ? (
                 <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
                     {brandContent}
@@ -198,7 +199,7 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
                     );
                 })}
             </Accordion.Root>
-        </div>
+        </OverlayScrollBox>
     );
 }
 

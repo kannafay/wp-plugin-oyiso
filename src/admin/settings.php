@@ -344,7 +344,8 @@ final class Oyiso_Admin_Settings
         $dependencies = $manifest['dependencies'];
         $codeEditor = wp_enqueue_code_editor(['type' => 'text/html']);
         if ($codeEditor !== false) $dependencies[] = 'code-editor';
-        wp_enqueue_style('oyiso-settings', plugins_url('assets/settings.css', __FILE__), ['oyiso-admin-theme', 'dashicons'], (string) filemtime($directory . 'settings.css'));
+        wp_enqueue_style('oyiso-overlayscrollbars', plugins_url('assets/overlayscrollbars.min.css', __FILE__), [], (string) filemtime($directory . 'overlayscrollbars.min.css'));
+        wp_enqueue_style('oyiso-settings', plugins_url('assets/settings.css', __FILE__), ['oyiso-admin-theme', 'oyiso-overlayscrollbars', 'dashicons'], (string) filemtime($directory . 'settings.css'));
         wp_enqueue_script('oyiso-settings', plugins_url('assets/settings-view.js', __FILE__), $dependencies, $manifest['version'], true);
         wp_localize_script('oyiso-settings', 'oyisoSettings', [
             'endpoint' => admin_url('admin-ajax.php'),

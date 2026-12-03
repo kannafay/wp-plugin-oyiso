@@ -10,6 +10,7 @@ import { SettingControl, useSlidingThumb } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
+import { useBodyScrollbar } from './scrollbar';
 
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
@@ -459,6 +460,7 @@ function Settings({ schema, config, form }) {
     const [baselineFields, setBaselineFields] = useState(schema.fields);
     const [revertEpoch, setRevertEpoch] = useState(0);
     const previousPage = useRef(active);
+    useBodyScrollbar();
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
