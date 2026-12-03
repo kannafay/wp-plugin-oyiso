@@ -34,6 +34,10 @@
     let selectedModel = '';
     const liveRuns = new Map();
     const liveOwners = new Map();
+    const runCache = new Map();
+    const runCacheLimit = 15;
+    const runCacheKey = storageKey + ':run-cache';
+    let runCacheHydrated = false;
     let sendSequence = 0;
     const drafts = new Map();
     const modelDrafts = new Map();
@@ -79,6 +83,62 @@
 
     function store(key, value) {
         try { localStorage.setItem(storageKey + key, value); } catch { /* Storage is optional. */ }
+    }
+
+    function hydrateRunCache() {
+        if (runCacheHydrated) return;
+        runCacheHydrated = true;
+        try {
+            const raw = JSON.parse(sessionStorage.getItem(runCacheKey) || '[]');
+            if (!Array.isArray(raw)) return;
+            for (const entry of raw) {
+                if (Array.isArray(entry) && Number.isSafeInteger(entry[0]) && entry[0] > 0 && entry[1] && Array.isArray(entry[1].conversation)) {
+                    runCache.set(entry[0], entry[1]);
+                }
+            }
+        } catch { /* Storage is optional. */ }
+    }
+
+    function persistRunCache() {
+        try {
+            const entries = [...runCache.entries()].slice(-runCacheLimit);
+            while (entries.length) {
+                try {
+                    sessionStorage.setItem(runCacheKey, JSON.stringify(entries));
+                    return;
+                } catch {
+                    entries.shift();
+                }
+            }
+            sessionStorage.removeItem(runCacheKey);
+        } catch { /* Storage is optional. */ }
+    }
+
+    function loadCachedRun(id) {
+        if (!Number.isSafeInteger(id) || id <= 0) return null;
+        hydrateRunCache();
+        const cached = runCache.get(id) || null;
+        if (cached) {
+            runCache.delete(id);
+            runCache.set(id, cached);
+        }
+        return cached;
+    }
+
+    function cacheRun(next) {
+        if (!next || !Number.isSafeInteger(next.id) || next.id <= 0 || !Array.isArray(next.conversation)) return;
+        hydrateRunCache();
+        const snapshot = next.partial ? { ...next, partial: null } : next;
+        runCache.delete(next.id);
+        runCache.set(next.id, snapshot);
+        while (runCache.size > runCacheLimit) runCache.delete(runCache.keys().next().value);
+        persistRunCache();
+    }
+
+    function dropCachedRun(id) {
+        hydrateRunCache();
+        if (!runCache.delete(id)) return;
+        persistRunCache();
     }
 
     function alignContent() {
@@ -253,6 +313,10 @@
         if (open) {
             alignContent();
             if (focus) $('[data-agent-close]').focus({ preventScroll: true });
+            if (runId > 0 && (!run || run.id !== runId)) {
+                const cached = liveRuns.get(runId) || loadCachedRun(runId);
+                if (cached) render(cached);
+            }
             poll();
             if (!wasOpen && !panelHistory.hidden) history?.reloadPanel();
         } else {
@@ -899,6 +963,7 @@
             if (typeof selected === 'string') populateModels(config.models, selected);
         }
         run = next;
+        cacheRun(next);
         if (next.status === 'cancelled') liveRuns.delete(next.id);
         if (next.status === 'failed') restoreFailedDraft(next);
         const executionData = buildExecutions(next);
@@ -950,7 +1015,7 @@
     }
 
     function unavailableRun(id) {
-        liveRuns.delete(id); liveOwners.delete(id);
+        liveRuns.delete(id); liveOwners.delete(id); dropCachedRun(id);
         history?.forget(id);
         if (id !== runId) return;
         newConversation();
@@ -1128,17 +1193,23 @@
         if (id === runId && run) { if (!panelOpen) setPanel(true); return; }
         closeMessageEditor(false); closeAnswerConfirmation();
         clearTimeout(timer);
+        const cached = liveRuns.get(id) || loadCachedRun(id);
         runId = id;
         run = null;
         version = '';
+        conversationVersion = '';
         parkProgress();
         remember(id);
-        showConversationLoading();
-        $('[data-agent-changes]').replaceChildren();
         prompt.value = draftFor(id);
         composer?.switchTo(id);
         rememberDraft();
-        initialNotice();
+        if (cached) {
+            render(cached);
+        } else {
+            showConversationLoading();
+            $('[data-agent-changes]').replaceChildren();
+            initialNotice();
+        }
         setPanel(true);
     }
 
@@ -1260,7 +1331,21 @@
     document.addEventListener('oyiso-agent-models-updated', event => { populateModels(event.detail); controls(); initialNotice(); });
     document.addEventListener('oyiso-agent-context-models-updated', event => { config.contextModels = event.detail || {}; renderContext(); });
     document.addEventListener('oyiso-agent-files-deleted', event => {
-        if (!run || !Array.isArray(event.detail)) return;
+        if (!Array.isArray(event.detail)) return;
+        hydrateRunCache();
+        let cacheChanged = false;
+        for (const cached of runCache.values()) {
+            for (const entry of cached.conversation || []) {
+                for (const file of entry.attachments || []) {
+                    if (event.detail.includes(file.id) && !file.deleted) {
+                        file.deleted = true;
+                        cacheChanged = true;
+                    }
+                }
+            }
+        }
+        if (cacheChanged) persistRunCache();
+        if (!run) return;
         for (const entry of run.conversation) for (const file of entry.attachments || []) if (event.detail.includes(file.id)) file.deleted = true;
         render(run);
     });
@@ -1322,7 +1407,7 @@
         canDelete: () => !sending && !changing.size,
         deleting: value => { deleting = value; controls(); },
         removed: ids => {
-            ids.forEach(forgetDraft);
+            ids.forEach(id => { forgetDraft(id); dropCachedRun(id); });
             if (ids.includes(runId)) newConversation({ discardCurrent: true });
         },
     });
