@@ -635,14 +635,14 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-settings-header-inner {
     inline-size: 100%;
     max-inline-size: var(--oyiso-content-max);
-    margin-inline: auto;
+    margin-inline: 0;
     padding-inline: 32px;
 }
 
 .oyiso-settings-content {
     inline-size: 100%;
     max-inline-size: var(--oyiso-content-max);
-    margin-inline: auto;
+    margin-inline: 0;
     padding-inline: 32px;
 }
 
