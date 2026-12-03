@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
+import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
-import { SettingsButton } from './form-controls';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
 
@@ -488,15 +488,14 @@ export function ArchiveManagerModal({ form }) {
                                             <strong>归档文件</strong>
                                             {records.length ? <span className="oyiso-archive-count">{records.length}</span> : null}
                                         </div>
-                                        <SettingsButton
-                                            size="sm"
+                                        <Button
                                             className="oyiso-archive-btn oyiso-archive-btn-sm"
                                             disabled={listState.loading}
                                             onClick={() => loadRecords(activeId)}
                                         >
                                             <RefreshCw size={12.5} strokeWidth={1.8} className={listState.loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                                             刷新
-                                        </SettingsButton>
+                                        </Button>
                                     </div>
                                     <div className="oyiso-archive-list">
                                         {listState.loading ? (
@@ -589,26 +588,26 @@ export function ArchiveManagerModal({ form }) {
                                             )}
                                         </div>
                                         <div className="oyiso-archive-preview-actions" aria-label="截图操作">
-                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
+                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
                                                 <Copy size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 <span>复制</span>
-                                            </SettingsButton>
-                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
+                                            </Button>
+                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
                                                 <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 <span>下载</span>
-                                            </SettingsButton>
-                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
+                                            </Button>
+                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
                                                 {sendMode === 'resend'
                                                     ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
                                                     : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                 <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
-                                            </SettingsButton>
-                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
+                                            </Button>
+                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
                                                 {sendMode === 'rerender'
                                                     ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
                                                     : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                 <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
-                                            </SettingsButton>
+                                            </Button>
                                         </div>
                                         <Tabs.Root
                                             className="oyiso-archive-tabs-root"
@@ -684,13 +683,13 @@ export function ArchiveManagerModal({ form }) {
 
                             <footer className="oyiso-archive-footer">
                                 <div className="oyiso-archive-footer-left">
-                                    <SettingsButton className="oyiso-archive-btn oyiso-archive-btn-danger-outline" disabled={filesBusy || !records.length} onClick={requestClearAll}>
+                                    <Button className="oyiso-archive-btn oyiso-archive-btn-danger-outline" disabled={filesBusy || !records.length} onClick={requestClearAll}>
                                         <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
                                         清空所有文件
-                                    </SettingsButton>
-                                    <SettingsButton className="oyiso-archive-btn" disabled={filesBusy || isPermanent || !records.length} onClick={requestCleanup}>
+                                    </Button>
+                                    <Button className="oyiso-archive-btn" disabled={filesBusy || isPermanent || !records.length} onClick={requestCleanup}>
                                         清理过期文件
-                                    </SettingsButton>
+                                    </Button>
                                     {isPermanent ? (
                                         <span className="oyiso-archive-footer-note">{labels.disabled || '永久保留模式下无需清理'}</span>
                                     ) : null}

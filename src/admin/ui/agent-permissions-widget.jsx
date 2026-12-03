@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { SettingsCheckbox, SettingsDisclosure } from './form-controls';
+import { Button } from '@base-ui/react/button';
+import { Dialog } from '@base-ui/react/dialog';
+import { X } from 'lucide-react';
+import { SettingsCheckbox } from './form-controls';
+
+function toolKindTone(kind) {
+    if (kind === '写入') return 'write';
+    if (kind === '方案预览') return 'preview';
+    return 'read';
+}
 
 function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -41,7 +50,9 @@ export function AgentPermissionsWidget({ data }) {
     const hasWoodmart = !!data?.hasWoodmart;
 
     const [rows, setRows] = useState(() => buildInitialRows(data?.plugins));
+    const [viewingNamespace, setViewingNamespace] = useState(null);
     const markerRef = useRef(null);
+    const viewingRow = viewingNamespace ? rows.find(row => row.namespace === viewingNamespace) || null : null;
 
     useEffect(() => {
         if (window.location.hash === '#tab=ai-agent/agent-mcp') {
@@ -107,24 +118,18 @@ export function AgentPermissionsWidget({ data }) {
                                                 <th scope="row">{row.label}</th>
                                                 <td>{row.typeLabel}</td>
                                                 <td>
-                                                    <span>{row.description}共 {row.tools.length} 个工具</span>
-                                                    <SettingsDisclosure
-                                                        className="oyiso-agent-permission-disclosure"
-                                                        triggerClassName="oyiso-agent-permission-trigger"
-                                                        trigger="查看工具"
-                                                        data-agent-permission-disclosure=""
-                                                    >
-                                                        <ul className="oyiso-agent-permission-tools">
-                                                            {row.tools.map(tool => (
-                                                                <li key={tool.name}>
-                                                                    <span>{tool.label}</span>
-                                                                    <span className="description">{tool.kind}</span>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </SettingsDisclosure>
+                                                    <div className="oyiso-agent-permission-summary">
+                                                        <span>{row.description}共 {row.tools.length} 个工具</span>
+                                                        <Button
+                                                            className="oyiso-agent-permission-trigger"
+                                                            data-agent-permission-trigger=""
+                                                            onClick={() => setViewingNamespace(row.namespace)}
+                                                        >
+                                                            查看工具
+                                                        </Button>
+                                                    </div>
                                                     {row.woodmartUrl ? (
-                                                        <p className="description">
+                                                        <p className="description oyiso-agent-permission-links">
                                                             <a href={row.woodmartUrl}>WoodMart MCP 设置</a>
                                                             {' · '}
                                                             <a href="https://woodmarttheme.com/docs/woodmart-mcp/" target="_blank" rel="noopener noreferrer">接入说明</a>
@@ -195,6 +200,36 @@ export function AgentPermissionsWidget({ data }) {
                             {hasWoodmart ? (
                                 <p className="description">WoodMart 区块和布局编辑适用于 Gutenberg；待处理的区块修改还需要在 AI Block Queue 中完成。</p>
                             ) : null}
+                            <Dialog.Root open={!!viewingRow} onOpenChange={nextOpen => { if (!nextOpen) setViewingNamespace(null); }}>
+                                <Dialog.Portal>
+                                    <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
+                                    <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-tools-dialog" data-agent-tools-dialog="">
+                                        {viewingRow ? (
+                                            <>
+                                                <div className="oyiso-agent-tools-dialog-header">
+                                                    <div className="oyiso-agent-tools-dialog-heading">
+                                                        <Dialog.Title>{viewingRow.label}</Dialog.Title>
+                                                        <span className="oyiso-agent-tools-dialog-count">共 {viewingRow.tools.length} 个工具</span>
+                                                    </div>
+                                                    <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                    </Dialog.Close>
+                                                </div>
+                                                <div className="oyiso-agent-tools-dialog-body">
+                                                    <ul className="oyiso-agent-permission-tools">
+                                                        {viewingRow.tools.map(tool => (
+                                                            <li key={tool.name}>
+                                                                <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
+                                                                <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            </>
+                                        ) : null}
+                                    </Dialog.Popup>
+                                </Dialog.Portal>
+                            </Dialog.Root>
                         </>
                     )}
                 </>

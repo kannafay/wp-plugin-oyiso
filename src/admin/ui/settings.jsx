@@ -81,10 +81,8 @@ function SettingTabs({ keyId, titles }) {
             panelsWrap.style.overflow = '';
         }
 
-        let nextPanel;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
             panel.hidden = Number(panel.dataset.tabIndex) !== active;
-            if (!panel.hidden) nextPanel = panel;
         }
 
         if (
@@ -116,9 +114,7 @@ function SettingTabs({ keyId, titles }) {
             }
         }
 
-        const animation = switched ? revealSetting(nextPanel) : undefined;
         previous.current = active;
-        return () => animation?.cancel();
     }, [active, keyId]);
 
     useEffect(() => () => {

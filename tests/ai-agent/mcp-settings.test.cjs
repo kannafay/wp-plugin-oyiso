@@ -111,7 +111,13 @@ test('one plugin switch selects its write tools while other plugins and built-in
     f.click(f.toggle('fixture-a'));
     assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create', 'fixture-a/delete']);
     assert.equal(f.isChecked(f.toggle('fixture-b')), false);
-    assert.equal(f.window.document.querySelector('[data-agent-permission-disclosure] button').getAttribute('aria-expanded'), 'false');
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null);
+    f.click(f.window.document.querySelector('[data-agent-write-group="fixture-a"] [data-agent-permission-trigger]'));
+    const dialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(dialog);
+    assert.match(dialog.textContent, /fixture-a\/create/);
+    f.click(dialog.querySelector('button[aria-label="关闭"]'));
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null);
 });
 
 test('turning a plugin off removes all of its submitted grants while preserving other plugins', t => {
