@@ -1,0 +1,276 @@
+import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
+import { Dialog } from '@base-ui/react/dialog';
+import { Eye, LoaderCircle, Wrench, X } from 'lucide-react';
+
+const DEFAULT_ACCENT = '#a36616';
+const DEFAULT_PRESETS = [
+    { color: '#a36616', label: '默认琥珀' },
+    { color: '#2563eb', label: '蓝色' },
+    { color: '#15803d', label: '绿色' },
+    { color: '#7c3aed', label: '紫色' },
+    { color: '#be123c', label: '玫红' },
+    { color: '#334155', label: '石板灰' },
+];
+
+export function normalizeMaintenanceColor(value, fallback = DEFAULT_ACCENT) {
+    if (typeof value !== 'string' || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim())) {
+        return fallback;
+    }
+    const hex = value.trim().toLowerCase();
+    return hex.length === 4
+        ? '#' + hex.slice(1).split('').map(digit => digit + digit).join('')
+        : hex;
+}
+
+function contrastingText(hex) {
+    const channels = hex.slice(1).match(/../g).map(channel => {
+        const value = parseInt(channel, 16) / 255;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    });
+    const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
+}
+
+function computeColorVars(value, fallback = DEFAULT_ACCENT) {
+    const accent = normalizeMaintenanceColor(value, fallback);
+    const hover = '#' + accent.slice(1).match(/../g).map(channel => (
+        Math.round(parseInt(channel, 16) * 0.9).toString(16).padStart(2, '0')
+    )).join('');
+    return {
+        '--oyiso-maintenance-accent': accent,
+        '--oyiso-maintenance-on-accent': contrastingText(accent),
+        '--oyiso-maintenance-accent-hover': hover,
+        '--oyiso-maintenance-on-accent-hover': contrastingText(hover),
+    };
+}
+
+function notifyFormChange(element) {
+    element?.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+export function CheckoutMaintenanceAccentWidget({ field }) {
+    const fallback = field.widget_data?.default || field.default || DEFAULT_ACCENT;
+    const presets = useMemo(
+        () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
+            ? field.widget_data.presets
+            : DEFAULT_PRESETS),
+        [field.widget_data]
+    );
+    const [accent, setAccent] = useState(() => normalizeMaintenanceColor(field.value || fallback, fallback));
+    const [hexText, setHexText] = useState(() => normalizeMaintenanceColor(field.value || fallback, fallback));
+    const colorInputRef = useRef(null);
+
+    const commitColor = useCallback((rawValue, notify = true) => {
+        const next = normalizeMaintenanceColor(rawValue, fallback);
+        setAccent(next);
+        setHexText(next);
+        if (notify) {
+            queueMicrotask(() => notifyFormChange(colorInputRef.current));
+        }
+    }, [fallback]);
+
+    function handleNativeChange(event) {
+        const next = normalizeMaintenanceColor(event.target.value, fallback);
+        setAccent(next);
+        setHexText(next);
+    }
+
+    function handleHexInput(event) {
+        const raw = event.target.value;
+        setHexText(raw);
+        if (/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(raw.trim())) {
+            const next = normalizeMaintenanceColor(raw, fallback);
+            setAccent(next);
+            queueMicrotask(() => notifyFormChange(colorInputRef.current));
+        }
+    }
+
+    function handleHexBlur() {
+        commitColor(hexText, true);
+    }
+
+    return (
+        <div className="oyiso-maintenance-accent-widget">
+            <div className="oyiso-maintenance-accent-control">
+                <input
+                    ref={colorInputRef}
+                    id={field.key}
+                    type="color"
+                    name={field.name}
+                    value={accent}
+                    aria-label="选择强调色"
+                    data-oyiso-maintenance-accent=""
+                    onChange={handleNativeChange}
+                />
+                <input
+                    type="text"
+                    value={hexText}
+                    maxLength={7}
+                    pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?"
+                    aria-label="强调色色值"
+                    data-oyiso-maintenance-accent-hex=""
+                    onChange={handleHexInput}
+                    onBlur={handleHexBlur}
+                    onKeyDown={event => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            commitColor(hexText, true);
+                        }
+                    }}
+                />
+            </div>
+            <div className="oyiso-maintenance-color-presets" role="group" aria-label="预设颜色">
+                {presets.map(preset => (
+                    <button
+                        key={preset.color}
+                        type="button"
+                        className="oyiso-maintenance-color-preset"
+                        data-oyiso-maintenance-color={preset.color}
+                        style={{ '--oyiso-preset-color': preset.color }}
+                        aria-label={preset.label}
+                        title={preset.label}
+                        aria-pressed={accent === preset.color}
+                        onClick={() => commitColor(preset.color, true)}
+                    />
+                ))}
+            </div>
+            <p className="oyiso-setting-description">选择预设色或点击色块自定义颜色，也可直接输入色值。其他配色会自动由强调色生成。</p>
+        </div>
+    );
+}
+
+export function CheckoutMaintenancePreviewWidget({ data }) {
+    const defaults = useMemo(() => ({
+        template: 'default',
+        accent: DEFAULT_ACCENT,
+        title: 'Checkout is under maintenance',
+        message: 'Checkout is currently under maintenance. Please try placing your order again later.',
+        button: 'Got it',
+        ...(data?.defaults || {}),
+    }), [data]);
+    const templates = useMemo(
+        () => (Array.isArray(data?.templates) && data.templates.length ? data.templates : ['default']),
+        [data]
+    );
+    const settingsRoot = data?.settingsRoot || 'oyiso[oyiso_wc_checkout_maintenance_options]';
+    const previewUrl = data?.previewUrl || '';
+    const nonce = data?.nonce || '';
+
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [content, setContent] = useState(null);
+    const busyRef = useRef(false);
+
+    function readLiveSettings() {
+        const result = {};
+        for (const fieldName of ['template', 'accent', 'title', 'message', 'button']) {
+            const input = document.querySelector(`[name="${settingsRoot}[${fieldName}]"]`);
+            const editor = fieldName === 'message' && input && window.tinymce && window.tinymce.get(input.id);
+            const raw = editor && !editor.isHidden() ? editor.getContent() : input?.value;
+            result[fieldName] = (typeof raw === 'string' && raw.trim()) ? raw.trim() : defaults[fieldName];
+        }
+        return result;
+    }
+
+    async function handlePreview() {
+        if (busyRef.current || !previewUrl) return;
+        busyRef.current = true;
+        setBusy(true);
+        setFailed(false);
+        try {
+            const response = await window.fetch(previewUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': nonce,
+                },
+                body: JSON.stringify(readLiveSettings()),
+            });
+            if (!response.ok) throw new Error('Preview unavailable');
+            const payload = await response.json();
+            setContent(payload);
+            setOpen(true);
+        } catch {
+            setFailed(true);
+        } finally {
+            busyRef.current = false;
+            setBusy(false);
+        }
+    }
+
+    const activeContent = content || defaults;
+    const resolvedTemplate = templates.includes(activeContent.template) ? activeContent.template : 'default';
+    const hasHtml = typeof activeContent.messageHtml === 'string' && activeContent.messageHtml.trim() !== '';
+    const colorVars = computeColorVars(activeContent.accent, defaults.accent);
+
+    return (
+        <div className="oyiso-maintenance-preview-widget">
+            <button
+                type="button"
+                className="button button-secondary"
+                data-oyiso-checkout-maintenance-preview=""
+                disabled={busy}
+                aria-busy={busy ? 'true' : undefined}
+                onClick={handlePreview}
+            >
+                {busy
+                    ? <LoaderCircle size={14} strokeWidth={1.9} className="oyiso-settings-spinner" aria-hidden="true" />
+                    : <Eye size={14} strokeWidth={1.8} aria-hidden="true" />}
+                预览弹窗
+            </button>
+            <p className="oyiso-setting-description">预览当前填写的内容，无需保存或开启维护。</p>
+            <p className="oyiso-setting-error" role="alert" data-oyiso-maintenance-preview-error="" hidden={!failed}>
+                预览失败，请刷新页面后重试。
+            </p>
+
+            <Dialog.Root open={open} onOpenChange={setOpen}>
+                <Dialog.Portal>
+                    <Dialog.Backdrop className="oyiso-checkout-maintenance-backdrop" />
+                    <Dialog.Popup
+                        className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-preview-popup"
+                        data-template={resolvedTemplate}
+                        style={colorVars}
+                        aria-labelledby="oyiso-checkout-maintenance-preview-title"
+                        aria-describedby="oyiso-checkout-maintenance-preview-message"
+                    >
+                        <div className="oyiso-checkout-maintenance-dialog__content">
+                            <Dialog.Close className="oyiso-checkout-maintenance-dialog__close" aria-label="关闭" data-oyiso-maintenance-close="">
+                                <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                            </Dialog.Close>
+                            <div className="oyiso-checkout-maintenance-dialog__header">
+                                <div className="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
+                                    <Wrench size={26} strokeWidth={1.6} aria-hidden="true" />
+                                </div>
+                                <Dialog.Title id="oyiso-checkout-maintenance-preview-title" className="oyiso-checkout-maintenance-dialog__title">
+                                    {activeContent.title || defaults.title}
+                                </Dialog.Title>
+                            </div>
+                            {hasHtml ? (
+                                <div
+                                    id="oyiso-checkout-maintenance-preview-message"
+                                    className="oyiso-checkout-maintenance-dialog__message"
+                                    data-format="html"
+                                    dangerouslySetInnerHTML={{ __html: activeContent.messageHtml }}
+                                />
+                            ) : (
+                                <div
+                                    id="oyiso-checkout-maintenance-preview-message"
+                                    className="oyiso-checkout-maintenance-dialog__message"
+                                    data-format="text"
+                                >
+                                    {activeContent.message || defaults.message}
+                                </div>
+                            )}
+                            <Dialog.Close className="oyiso-checkout-maintenance-dialog__button" data-oyiso-maintenance-close="">
+                                {activeContent.button || defaults.button}
+                            </Dialog.Close>
+                        </div>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
+        </div>
+    );
+}

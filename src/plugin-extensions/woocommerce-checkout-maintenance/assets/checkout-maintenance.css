@@ -13,7 +13,7 @@ html.oyiso-checkout-maintenance-open {
     overflow: hidden;
 }
 
-dialog.oyiso-checkout-maintenance-dialog {
+.oyiso-checkout-maintenance-dialog {
     --oyiso-maintenance-accent: #a36616;
     --oyiso-maintenance-on-accent: #fff;
     --oyiso-maintenance-accent-hover: #935c14;
@@ -170,7 +170,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 /* Minimal: a compact, text-first notice with an outlined action. */
-dialog.oyiso-checkout-maintenance-dialog[data-template="minimal"] {
+.oyiso-checkout-maintenance-dialog[data-template="minimal"] {
     max-width: 420px;
     border-color: var(--oyiso-maintenance-border);
     border-radius: 8px;
@@ -213,7 +213,7 @@ dialog.oyiso-checkout-maintenance-dialog[data-template="minimal"] {
 }
 
 /* Soft: a centered notice with a quiet tint of the selected accent. */
-dialog.oyiso-checkout-maintenance-dialog[data-template="soft"] {
+.oyiso-checkout-maintenance-dialog[data-template="soft"] {
     border-color: var(--oyiso-maintenance-border);
     border-radius: 24px;
     background: var(--oyiso-maintenance-tint);
@@ -259,7 +259,7 @@ dialog.oyiso-checkout-maintenance-dialog[data-template="soft"] {
 }
 
 /* Dark: a distinct header band above the message and light action. */
-dialog.oyiso-checkout-maintenance-dialog[data-template="dark"] {
+.oyiso-checkout-maintenance-dialog[data-template="dark"] {
     border-color: var(--oyiso-maintenance-dark-border);
     border-radius: 12px;
     background: var(--oyiso-maintenance-dark);
@@ -316,15 +316,44 @@ dialog.oyiso-checkout-maintenance-dialog[data-template="dark"] {
     outline-color: var(--oyiso-maintenance-light);
 }
 
+.oyiso-checkout-maintenance-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100010;
+    background: rgb(17 24 39 / 48%);
+    backdrop-filter: blur(2px);
+    transition: opacity 180ms ease;
+}
+
+.oyiso-checkout-maintenance-preview-popup {
+    position: fixed;
+    inset: 0;
+    z-index: 100011;
+    height: fit-content;
+    font-family: var(--oyiso-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif);
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-checkout-maintenance-backdrop:is([data-starting-style], [data-ending-style]),
+.oyiso-checkout-maintenance-preview-popup:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+}
+
+.oyiso-checkout-maintenance-preview-popup:is([data-starting-style], [data-ending-style]) {
+    transform: translateY(6px) scale(0.98);
+}
+
 .oyiso-maintenance-accent-control { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.oyiso-setting .oyiso-maintenance-accent-control input[type="color"] { box-sizing: border-box; width: 48px; height: 38px; min-height: 0; margin: 0; padding: 3px; border: 1px solid #8c8f94; border-radius: 4px; background: #fff; cursor: pointer; }
-.oyiso-setting .oyiso-maintenance-accent-control input[type="text"] { box-sizing: border-box; width: 112px; height: 38px; margin: 0; }
-.oyiso-maintenance-color-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.oyiso-setting .oyiso-maintenance-accent-control input[type="color"] { box-sizing: border-box; width: 46px; height: 36px; min-height: 0; margin: 0; padding: 3px; border: 1px solid var(--oyiso-input, #d4deec); border-radius: var(--oyiso-radius-md, 8px); background: #fff; cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.oyiso-setting .oyiso-maintenance-accent-control input[type="color"]:hover { border-color: #b7c5dd; }
+.oyiso-setting .oyiso-maintenance-accent-control input[type="text"] { box-sizing: border-box; width: 112px; height: 36px; margin: 0; font-family: var(--oyiso-font-mono, ui-monospace, monospace); font-size: 13px; }
+.oyiso-maintenance-color-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .oyiso-maintenance-color-presets + .description,
 [data-oyiso-checkout-maintenance-preview] + .description { margin-top: 6px; }
-.oyiso-setting .oyiso-maintenance-color-preset { box-sizing: border-box; width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 4px; background: var(--oyiso-preset-color); box-shadow: 0 0 0 1px #dcdcde; cursor: pointer; }
-.oyiso-setting .oyiso-maintenance-color-preset[aria-pressed="true"] { box-shadow: 0 0 0 2px #20242b; }
-.oyiso-setting .oyiso-maintenance-color-preset:focus-visible { outline: 2px solid #20242b; outline-offset: 3px; }
+.oyiso-setting .oyiso-maintenance-color-preset { box-sizing: border-box; width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; border: 2px solid #fff; border-radius: var(--oyiso-radius-sm, 6px); background: var(--oyiso-preset-color); box-shadow: 0 0 0 1px var(--oyiso-input, #d4deec); cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; }
+.oyiso-setting .oyiso-maintenance-color-preset:hover { transform: scale(1.08); box-shadow: 0 0 0 1.5px #8b9ebe; }
+.oyiso-setting .oyiso-maintenance-color-preset[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--oyiso-fg, #141926); }
+.oyiso-setting .oyiso-maintenance-color-preset:focus-visible { outline: 2px solid var(--oyiso-color-primary, #3858e9); outline-offset: 3px; }
 
 .oyiso-maintenance-message-field .wp-switch-editor { margin-top: 0; }
 
@@ -352,4 +381,7 @@ dialog.oyiso-checkout-maintenance-dialog[data-template="dark"] {
 
 @media (prefers-reduced-motion: reduce) {
     .oyiso-checkout-maintenance-dialog[open] { animation: none; }
+    .oyiso-checkout-maintenance-backdrop,
+    .oyiso-checkout-maintenance-preview-popup,
+    .oyiso-setting .oyiso-maintenance-color-preset { transition: none; }
 }

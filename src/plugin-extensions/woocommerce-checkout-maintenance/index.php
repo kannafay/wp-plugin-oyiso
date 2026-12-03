@@ -20,7 +20,6 @@ final class Oyiso_WC_Checkout_Maintenance
         add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
         add_action('wp_footer', [self::class, 'renderFrontendDialog']);
-        add_action('admin_footer', [self::class, 'renderAdminDialog']);
     }
 
     /** @return array{template: string, accent: string, title: string, message: string, button: string} */
@@ -204,8 +203,36 @@ final class Oyiso_WC_Checkout_Maintenance
     public static function enqueueAdminAssets(): void
     {
         if (($_GET['page'] ?? '') === 'oyiso') {
-            self::enqueueAssets(['jquery']);
+            wp_enqueue_style(self::ASSET_HANDLE, plugins_url('assets/checkout-maintenance.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/checkout-maintenance.css'));
         }
+    }
+
+    /** @return array{default: string, presets: list<array{color: string, label: string}>} */
+    public static function accentWidgetData(): array
+    {
+        return [
+            'default' => self::getDefaults()['accent'],
+            'presets' => [
+                ['color' => '#a36616', 'label' => '默认琥珀'],
+                ['color' => '#2563eb', 'label' => '蓝色'],
+                ['color' => '#15803d', 'label' => '绿色'],
+                ['color' => '#7c3aed', 'label' => '紫色'],
+                ['color' => '#be123c', 'label' => '玫红'],
+                ['color' => '#334155', 'label' => '石板灰'],
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function previewWidgetData(): array
+    {
+        return [
+            'defaults' => self::getDefaults(),
+            'templates' => array_keys(self::getTemplateOptions()),
+            'settingsRoot' => 'oyiso[' . self::OPTION_SETTINGS . ']',
+            'previewUrl' => rest_url('oyiso/v1/checkout-maintenance/preview'),
+            'nonce' => wp_create_nonce('wp_rest'),
+        ];
     }
 
     /** @param list<string> $dependencies */

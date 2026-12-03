@@ -468,6 +468,7 @@ import { PluginBackupWidget, PluginUpdateWidget, RestApiDocsWidget } from './mai
 import { AgentPermissionsWidget } from './agent-permissions-widget';
 import { AgentFilesWidget } from './agent-files-widget';
 import { AgentProvidersWidget } from './agent-providers-widget';
+import { CheckoutMaintenanceAccentWidget, CheckoutMaintenancePreviewWidget } from './checkout-maintenance-widgets';
 
 export function SettingWidget({ field }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
@@ -480,6 +481,8 @@ export function SettingWidget({ field }) {
     if (field.widget === 'agent-permissions') return <AgentPermissionsWidget data={field.widget_data} />;
     if (field.widget === 'agent-files') return <AgentFilesWidget />;
     if (field.widget === 'agent-providers') return <AgentProvidersWidget data={field.widget_data} />;
+    if (field.widget === 'checkout-maintenance-accent') return <CheckoutMaintenanceAccentWidget field={field} />;
+    if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} />;
     return null;
 }
 

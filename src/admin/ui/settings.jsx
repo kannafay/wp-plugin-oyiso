@@ -7,7 +7,6 @@ import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, X } from 'lucide-react';
 import { SettingControl, useSlidingThumb } from './setting-controls';
-import { LinkedSettingsControls } from './form-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
@@ -628,7 +627,6 @@ function Settings({ schema, config, form }) {
                 form.querySelector('[data-setting-control="' + field.key + '"]'),
                 field.key
             ))}
-            <LinkedSettingsControls form={form} />
             {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
             {Object.entries(errors).map(([id, message]) => {

@@ -38,10 +38,11 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
                 ],
                 [
                     'id' => 'accent',
-                    'type' => 'callback',
+                    'type' => 'widget',
+                    'widget' => 'checkout-maintenance-accent',
                     'title' => '强调色',
                     'default' => $defaults['accent'],
-                    'function' => [Oyiso_WC_Checkout_Maintenance::class, 'renderAccentField'],
+                    'widget_data' => [Oyiso_WC_Checkout_Maintenance::class, 'accentWidgetData'],
                 ],
                 [
                     'id' => 'title',
@@ -67,9 +68,10 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
                     'default' => $defaults['button'],
                 ],
                 [
-                    'type' => 'callback',
+                    'type' => 'widget',
+                    'widget' => 'checkout-maintenance-preview',
                     'title' => '弹窗预览',
-                    'function' => [Oyiso_WC_Checkout_Maintenance::class, 'renderPreview'],
+                    'widget_data' => [Oyiso_WC_Checkout_Maintenance::class, 'previewWidgetData'],
                 ],
             ],
         ],
