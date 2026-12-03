@@ -2716,6 +2716,21 @@ body:has(.oyiso-settings) #wpfooter {
     justify-content: space-between;
 }
 
+.oyiso-combobox-check,
+.oyiso-combobox-option > span:last-child:has(> svg) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.oyiso-combobox-option svg {
+    display: block;
+    inline-size: 14px;
+    block-size: 14px;
+    flex: none;
+}
+
 /* Selected select item stays regular weight (no bold jump) */
 .oyiso-settings-select-popup [data-selected],
 .oyiso-combobox-option[data-selected] {

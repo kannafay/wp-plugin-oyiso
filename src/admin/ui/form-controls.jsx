@@ -35,7 +35,7 @@ export function SettingsCheckbox({ indeterminate = false, className, ...props })
     const Icon = indeterminate ? Minus : Check;
     return (
         <Checkbox.Root {...props} className={joinClasses('oyiso-choice-checkbox', className)} indeterminate={indeterminate}>
-            <Checkbox.Indicator><Icon aria-hidden="true" /></Checkbox.Indicator>
+            <Checkbox.Indicator><Icon size={12} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
         </Checkbox.Root>
     );
 }
@@ -45,7 +45,7 @@ export function SettingsSelect({ items, value, onValueChange, disabled, containe
         <Select.Root items={items} value={value} onValueChange={onValueChange} disabled={disabled} modal={false}>
             <Select.Trigger {...trigger} className={joinClasses('oyiso-settings-select', className)}>
                 <Select.Value className="oyiso-settings-select-value" />
-                <Select.Icon className="oyiso-settings-select-icon"><ChevronDown aria-hidden="true" /></Select.Icon>
+                <Select.Icon className="oyiso-settings-select-icon"><ChevronDown size={14} strokeWidth={1.9} aria-hidden="true" /></Select.Icon>
             </Select.Trigger>
             <Select.Portal container={container}>
                 <Select.Positioner className="oyiso-settings-popup-positioner" sideOffset={5} collisionPadding={8}
@@ -55,7 +55,7 @@ export function SettingsSelect({ items, value, onValueChange, disabled, containe
                             {items.map(item => (
                                 <Select.Item key={item.value} value={item.value} className="oyiso-combobox-option">
                                     <Select.ItemText>{item.label}</Select.ItemText>
-                                    <Select.ItemIndicator><Check aria-hidden="true" /></Select.ItemIndicator>
+                                    <Select.ItemIndicator className="oyiso-combobox-check"><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Select.ItemIndicator>
                                 </Select.Item>
                             ))}
                         </Select.List>
