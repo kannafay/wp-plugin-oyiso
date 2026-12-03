@@ -2928,12 +2928,12 @@ test('panel resize changes split width, persists it and supports keyboard limits
     handle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     assert.equal(handle.getAttribute('aria-valuenow'), '960');
     handle.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    assert.equal(handle.getAttribute('aria-valuenow'), '360');
+    assert.equal(handle.getAttribute('aria-valuenow'), '420');
     await chooseLayout(f, 'floating');
     pointer(f, handle, 'pointerdown', 800, 400);
     pointer(f, f.window.document, 'pointermove', 560, 400);
     pointer(f, f.window.document, 'pointerup', 560, 400);
-    assert.equal(handle.getAttribute('aria-valuenow'), '600');
+    assert.equal(handle.getAttribute('aria-valuenow'), '660');
 });
 
 const windowKey = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/';
@@ -3174,7 +3174,7 @@ test('left split resizes from its right edge with matching keyboard direction an
     outer.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     assert.equal(inner.getAttribute('aria-valuenow'), '704');
     inner.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    assert.equal(inner.getAttribute('aria-valuenow'), '360');
+    assert.equal(inner.getAttribute('aria-valuenow'), '420');
     inner.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     assert.equal(inner.getAttribute('aria-valuenow'), '960');
     await chooseLayout(f, 'right');
@@ -3535,13 +3535,13 @@ test('viewport-wide floating windows restore their horizontal overflow without l
 test('window minimum size and available viewport constrain all resize directions', t => {
     const f = floatingWindow(t);
     resizeFloating(f, 'nw', 4000, 4000);
-    assert.deepEqual(windowRect(f), { x: 490, y: 265, width: 360, height: 360 });
+    assert.deepEqual(windowRect(f), { x: 430, y: 265, width: 420, height: 360 });
     resizeFloating(f, 'nw', -4000, -4000);
     assert.deepEqual(windowRect(f), { x: 5, y: 5, width: 845, height: 620 });
     resizeFloating(f, 'se', 4000, 4000);
     assert.deepEqual(windowRect(f), { x: 5, y: 5, width: 1590, height: 990 });
     resizeFloating(f, 'se', -4000, -4000);
-    assert.deepEqual(windowRect(f), { x: 5, y: 5, width: 360, height: 360 });
+    assert.deepEqual(windowRect(f), { x: 5, y: 5, width: 420, height: 360 });
 });
 
 test('overflow geometry restores and adapts to a taller wrapped header without trapping the drag handle', async t => {

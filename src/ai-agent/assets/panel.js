@@ -52,10 +52,12 @@
     const leftDock = () => document.body.classList.contains('oyiso-agent-dock-left');
     const dockEdge = () => leftDock() ? 'e' : 'w';
 
+    const minPanelWidth = 420;
+
     function widthBounds() {
         const { w, gap } = viewport();
         const max = Math.max(1, Math.min(1000, docked() ? w - 640 : w - gap * 2));
-        return { min: Math.min(360, max), max, defaultWidth: docked() ? clamp(w * 0.34, 400, 560) : 480 };
+        return { min: Math.min(minPanelWidth, max), max, defaultWidth: docked() ? clamp(w * 0.34, 420, 560) : 480 };
     }
 
     function windowBounds() {
@@ -64,7 +66,7 @@
         const maxWidth = Math.max(1, w - gap * 2), maxHeight = Math.max(1, h - gap * 2);
         // Keep the header vertically visible while the body may extend below it.
         const headerHeight = Math.min(maxHeight, heading.offsetHeight || 76);
-        return { left: gap, right: w - gap, top: gap, bottom: h - gap, headerBottom: Math.max(gap, h - gap - headerHeight), maxWidth, maxHeight, minWidth: Math.min(360, maxWidth), minHeight: Math.min(360, maxHeight) };
+        return { left: gap, right: w - gap, top: gap, bottom: h - gap, headerBottom: Math.max(gap, h - gap - headerHeight), maxWidth, maxHeight, minWidth: Math.min(minPanelWidth, maxWidth), minHeight: Math.min(360, maxHeight) };
     }
 
     function horizontalBounds(width, bounds) {

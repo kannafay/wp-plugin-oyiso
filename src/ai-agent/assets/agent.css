@@ -259,10 +259,10 @@ body:is(.oyiso-agent-resizing, .oyiso-agent-dragging) iframe { pointer-events: n
     z-index: 2;
     display: flex;
     flex: none;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 9px;
+    gap: 8px;
     min-height: 54px;
     padding: 8px 12px 8px 14px;
     background: rgba(255, 255, 255, 0.88);
@@ -274,7 +274,7 @@ body:is(.oyiso-agent-resizing, .oyiso-agent-dragging) iframe { pointer-events: n
 #oyiso-agent-panel[data-agent-window] .oyiso-agent-panel-heading { cursor: grab; touch-action: none; user-select: none; }
 body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-panel-heading { cursor: grabbing; }
 #oyiso-agent-panel[data-agent-window] .oyiso-agent-panel-heading:focus-visible { outline: 2px solid var(--oyiso-color-primary); outline-offset: -3px; }
-.oyiso-agent-panel-start { display: inline-flex; align-items: center; gap: 8px; }
+.oyiso-agent-panel-start { display: inline-flex; flex: none; align-items: center; gap: 8px; }
 .oyiso-agent-panel-heading h2 {
     margin: 0;
     color: var(--oyiso-fg);
@@ -288,11 +288,11 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-panel-actions {
     position: relative;
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
     gap: 4px;
-    max-width: 100%;
     margin-left: auto;
 }
 .oyiso-agent-panel-actions > .button {
@@ -1700,6 +1700,12 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     body.oyiso-agent-transitioning #oyiso-agent-panel[data-agent-window] { transition: none; }
     #oyiso-agent-panel.is-fullscreen-transitioning { transition: none; }
 }
+@container oyiso-agent (max-width: 400px) {
+    .oyiso-agent-new span { display: none; }
+    .oyiso-agent-panel-actions > .oyiso-agent-new { width: 32px; justify-content: center; padding: 0; }
+    .oyiso-agent-panel-actions { gap: 2px; }
+}
+
 @media (max-width: 600px) {
     #oyiso-agent-panel { --oyiso-agent-gutter: 16px; }
     .oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 16px; }
