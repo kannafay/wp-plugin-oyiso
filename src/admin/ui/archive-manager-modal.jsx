@@ -115,6 +115,15 @@ export function ArchiveManagerModal({ form }) {
     const htmlTimer = useRef(0);
     const activePreviewRef = useRef(activePreview);
     activePreviewRef.current = activePreview;
+    const activeIdRef = useRef(activeId);
+    activeIdRef.current = activeId;
+    const isPermanentRef = useRef(savedRetention === '0');
+    isPermanentRef.current = savedRetention === '0';
+    const openRef = useRef(open);
+    openRef.current = open;
+    const lastConfirmRef = useRef(null);
+    if (confirmState) lastConfirmRef.current = confirmState;
+    const displayConfirm = confirmState || lastConfirmRef.current;
 
     const activeRecord = records.find(r => r.id === activeId) || null;
     const activeImage = activeRecord?.images?.length ? activeRecord.images[0] : null;
@@ -184,7 +193,7 @@ export function ArchiveManagerModal({ form }) {
     const loadRecords = useCallback(async (preferredId = '', preferredMode = '') => {
         if (!config) return;
         clearHtmlTimeout();
-        requestSeq.current += 1;
+        const seq = ++requestSeq.current;
         setListState({ loading: true, error: '' });
         setPreviewStatus({ loading: true, message: labels.listLoading || '正在读取归档文件…', url: '' });
 
@@ -193,6 +202,7 @@ export function ArchiveManagerModal({ form }) {
                 action: 'oyiso_list_order_email_archives',
                 nonce: config.nonce,
             });
+            if (seq !== requestSeq.current || !openRef.current) return;
             if (!ok || json?.success !== true || !json?.data) {
                 setRecords([]);
                 setActiveId('');
@@ -212,6 +222,7 @@ export function ArchiveManagerModal({ form }) {
             setActiveId(next.id);
             showPreview(next, preferredMode || activePreviewRef.current);
         } catch {
+            if (seq !== requestSeq.current || !openRef.current) return;
             setRecords([]);
             setActiveId('');
             setListState({ loading: false, error: labels.listError || '无法读取归档文件。' });
@@ -225,9 +236,10 @@ export function ArchiveManagerModal({ form }) {
             const trigger = event.target?.closest?.('#oyiso-order-email-file-manager');
             if (!trigger) return;
             event.preventDefault();
+            openRef.current = true;
             setOpen(true);
-            setStatusBar(isPermanent ? { text: labels.disabled || '永久保留模式下无需清理。', type: '' } : { text: '', type: '' });
-            loadRecords(activeId);
+            setStatusBar(isPermanentRef.current ? { text: labels.disabled || '永久保留模式下无需清理。', type: '' } : { text: '', type: '' });
+            loadRecords(activeIdRef.current);
         };
         const onSaved = () => {
             const retentionField = form?.querySelector('[name="oyiso[woo_new_order_email_file_retention]"]');
@@ -242,7 +254,7 @@ export function ArchiveManagerModal({ form }) {
             document.removeEventListener('oyiso-settings-saved', onSaved);
             clearHtmlTimeout();
         };
-    }, [config, form, activeId, isPermanent, labels.disabled, loadRecords]);
+    }, [config, form, labels.disabled, loadRecords]);
 
     if (!config) return null;
 
@@ -425,10 +437,12 @@ export function ArchiveManagerModal({ form }) {
                 open={open}
                 onOpenChange={nextOpen => {
                     if (!nextOpen) {
+                        if (confirmState) return;
                         clearHtmlTimeout();
                         requestSeq.current += 1;
                         setFullscreen(false);
                     }
+                    openRef.current = nextOpen;
                     setOpen(nextOpen);
                 }}
             >
@@ -661,20 +675,20 @@ export function ArchiveManagerModal({ form }) {
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <AlertDialog.Popup className="oyiso-settings-dialog">
-                        <AlertDialog.Title>{confirmState?.title}</AlertDialog.Title>
-                        <AlertDialog.Description>{confirmState?.description}</AlertDialog.Description>
+                        <AlertDialog.Title>{displayConfirm?.title}</AlertDialog.Title>
+                        <AlertDialog.Description>{displayConfirm?.description}</AlertDialog.Description>
                         <div className="oyiso-settings-dialog-footer">
                             <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
                             <button
                                 type="button"
-                                className={confirmState?.danger ? 'oyiso-settings-dialog-confirm' : 'oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary'}
+                                className={displayConfirm?.danger ? 'oyiso-settings-dialog-confirm' : 'oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary'}
                                 onClick={() => {
                                     const run = confirmState?.onConfirm;
                                     setConfirmState(null);
                                     run?.();
                                 }}
                             >
-                                {confirmState?.confirmLabel || '确定'}
+                                {displayConfirm?.confirmLabel || '确定'}
                             </button>
                         </div>
                     </AlertDialog.Popup>

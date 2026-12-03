@@ -80,7 +80,7 @@ function propsFor(field) {
     };
 }
 
-function Toggle({ field }) {
+function Toggle({ field, onToggleChange }) {
     const preference = Object.hasOwn(field.attributes || {}, 'data-agent-launcher-preference');
     const [on, setOn] = useState(() => checked(field.value));
     const [available, setAvailable] = useState(!preference);
@@ -108,6 +108,7 @@ function Toggle({ field }) {
         setOn(next);
         input.current.value = next ? '1' : '0';
         notifyChange(input.current);
+        onToggleChange?.(next);
     }
 
     return (
@@ -356,13 +357,15 @@ function MultiSelect({ field }) {
 
 function CodeEditor({ field, config }) {
     const element = useRef(null);
+    const settingsRef = useRef({ fieldSettings: field.settings, codeEditor: config.codeEditor });
+    settingsRef.current = { fieldSettings: field.settings, codeEditor: config.codeEditor };
     useLayoutEffect(() => {
         const textarea = element.current;
-        if (!config.codeEditor || !window.wp?.codeEditor || !textarea) return;
-        const settings = config.codeEditor;
+        const { codeEditor, fieldSettings } = settingsRef.current;
+        if (!codeEditor || !window.wp?.codeEditor || !textarea) return;
         const editor = window.wp.codeEditor.initialize(textarea, {
-            ...settings,
-            codemirror: { ...settings.codemirror, ...field.settings },
+            ...codeEditor,
+            codemirror: { ...codeEditor.codemirror, ...fieldSettings },
         }).codemirror;
         function update() {
             editor.save();
@@ -383,7 +386,7 @@ function CodeEditor({ field, config }) {
                 editor.getWrapperElement?.()?.remove();
             }
         };
-    }, [field, config]);
+    }, [field.key]);
     return (
         <div className="oyiso-code-editor-wrap">
             <textarea ref={element} {...propsFor(field)} className="oyiso-code-textarea" defaultValue={text(field.value)} rows={12} />
@@ -512,7 +515,14 @@ function GroupField({ field, config }) {
                                                     <label id={key + '-label'} htmlFor={key}>{child.title}</label>
                                                 </div>
                                                 <div className="oyiso-setting-body">
-                                                    <SettingControl field={child} config={config} scope={scope} />
+                                                    <SettingControl
+                                                        field={child}
+                                                        config={config}
+                                                        scope={scope}
+                                                        onToggleChange={source.id === 'enabled'
+                                                            ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
+                                                            : undefined}
+                                                    />
                                                     {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
                                                     {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
                                                 </div>
@@ -543,13 +553,13 @@ function GroupField({ field, config }) {
     );
 }
 
-export function SettingControl({ field, config, scope }) {
+export function SettingControl({ field, config, scope, onToggleChange }) {
     const props = propsFor(field);
     let control;
     if (field.type === 'widget') {
         control = <SettingWidget field={field} />;
     } else if (field.type === 'switcher') {
-        control = <Toggle field={field} />;
+        control = <Toggle field={field} onToggleChange={onToggleChange} />;
     } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {
         control = <ChoiceField field={field} />;
     } else if (field.type === 'group') {

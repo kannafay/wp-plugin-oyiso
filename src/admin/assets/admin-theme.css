@@ -50,7 +50,7 @@ body {
     background: var(--oyiso-color-primary-hover);
 }
 
-:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
+:is(.oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
     outline: 2px solid var(--oyiso-color-primary) !important;
     outline-offset: 2px;
     box-shadow: none;

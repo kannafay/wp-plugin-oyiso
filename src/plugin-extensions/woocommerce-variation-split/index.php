@@ -37,13 +37,17 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
             }
 
             $options = get_option('oyiso', []);
-            $config = $options[self::OPTION_CONFIG] ?? [];
+            $config = is_array($options[self::OPTION_CONFIG] ?? null) ? $options[self::OPTION_CONFIG] : [];
+            $default_copy_fields = ['image', 'price', 'sku', 'gtin', 'stock', 'weight_dimensions', 'shipping_class', 'long_description', 'short_description', 'categories', 'tags', 'attributes', 'brand'];
+            $copy_fields = array_key_exists('copy_fields', $config)
+                ? (is_array($config['copy_fields']) ? $config['copy_fields'] : [])
+                : $default_copy_fields;
 
             self::$settings_cache = [
                 'naming_rule' => $config['naming_rule'] ?? '{parent} {attr}',
                 'new_product_status' => $config['new_product_status'] ?? 'draft',
                 'original_product_action' => $config['original_product_action'] ?? 'keep',
-                'copy_fields' => $config['copy_fields'] ?? ['image', 'price', 'sku', 'gtin', 'stock', 'weight_dimensions', 'shipping_class', 'long_description', 'short_description', 'categories', 'tags', 'attributes', 'brand'],
+                'copy_fields' => $copy_fields,
             ];
 
             return self::$settings_cache;

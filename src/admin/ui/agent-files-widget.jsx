@@ -168,8 +168,11 @@ export function AgentFilesWidget() {
                 ...(options.headers || {}),
             },
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || `请求失败（HTTP ${response.status}）`);
+        let data = null;
+        try { data = await response.json(); } catch { /* Non-JSON response */ }
+        if (!response.ok || !data || typeof data !== 'object') {
+            throw new Error(data?.message || `请求失败（HTTP ${response.status}）`);
+        }
         return data;
     }, [config]);
 

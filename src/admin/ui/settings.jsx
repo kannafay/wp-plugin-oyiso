@@ -130,6 +130,9 @@ function AdvancedSettings({ fields }) {
 
 function ConfirmDialogHost() {
     const [request, setRequest] = useState(null);
+    const lastRequestRef = useRef(null);
+    if (request) lastRequestRef.current = request;
+    const display = request || lastRequestRef.current;
 
     useEffect(() => {
         function confirmDialog(options = {}) {
@@ -165,16 +168,16 @@ function ConfirmDialogHost() {
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog">
-                    <AlertDialog.Title>{request?.title}</AlertDialog.Title>
-                    {request?.description ? <AlertDialog.Description>{request.description}</AlertDialog.Description> : null}
+                    <AlertDialog.Title>{display?.title}</AlertDialog.Title>
+                    {display?.description ? <AlertDialog.Description>{display.description}</AlertDialog.Description> : null}
                     <div className="oyiso-settings-dialog-footer">
-                        <AlertDialog.Close className="oyiso-settings-dialog-cancel">{request?.cancelLabel || '取消'}</AlertDialog.Close>
+                        <AlertDialog.Close className="oyiso-settings-dialog-cancel">{display?.cancelLabel || '取消'}</AlertDialog.Close>
                         <button
                             type="button"
-                            className={request?.danger ? 'oyiso-settings-dialog-confirm' : 'oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary'}
+                            className={display?.danger ? 'oyiso-settings-dialog-confirm' : 'oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary'}
                             onClick={() => settle(true)}
                         >
-                            {request?.confirmLabel || '确定'}
+                            {display?.confirmLabel || '确定'}
                         </button>
                     </div>
                 </AlertDialog.Popup>
@@ -184,7 +187,9 @@ function ConfirmDialogHost() {
 }
 
 function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
-    const isAll = mode === 'reset_all';
+    const lastModeRef = useRef('');
+    if (mode) lastModeRef.current = mode;
+    const isAll = (mode || lastModeRef.current) === 'reset_all';
     return (
         <AlertDialog.Root open={!!mode} onOpenChange={open => { if (!open) close(); }}>
             <AlertDialog.Portal>
@@ -452,6 +457,31 @@ function Settings({ schema, config, form }) {
             baselineSnapshot.current = formSnapshot(form);
             markUnsaved(false);
         };
+        const boundEditors = new Map();
+        const bindTinyMceEditor = editor => {
+            if (!editor || boundEditors.has(editor)) return;
+            const textarea = editor.getElement?.();
+            if (!textarea?.name?.startsWith('oyiso[') || !form.contains(textarea)) return;
+            const onEditorChange = () => {
+                revision.current++;
+                syncDirty();
+            };
+            const onEditorInit = () => {
+                textarea.defaultValue = editor.getContent?.() ?? textarea.value ?? '';
+                if (!dirty.current) {
+                    baselineSnapshot.current = formSnapshot(form);
+                }
+            };
+            editor.on?.('change input keyup Undo Redo SetContent', onEditorChange);
+            editor.on?.('init', onEditorInit);
+            if (editor.initialized) onEditorInit();
+            boundEditors.set(editor, { onEditorChange, onEditorInit });
+        };
+        const onAddEditor = event => bindTinyMceEditor(event?.editor);
+        if (window.tinymce) {
+            for (const editor of window.tinymce.editors || []) bindTinyMceEditor(editor);
+            window.tinymce.on?.('AddEditor', onAddEditor);
+        }
         const observer = new MutationObserver(mutations => {
             if (mutations.some(mutation => mutation.type === 'attributes' || mutation.addedNodes.length || mutation.removedNodes.length)) {
                 refreshDependencies(form);
@@ -466,6 +496,11 @@ function Settings({ schema, config, form }) {
         window.addEventListener('beforeunload', leaving);
         return () => {
             observer.disconnect();
+            window.tinymce?.off?.('AddEditor', onAddEditor);
+            for (const [editor, handlers] of boundEditors) {
+                editor.off?.('change input keyup Undo Redo SetContent', handlers.onEditorChange);
+                editor.off?.('init', handlers.onEditorInit);
+            }
             form.removeEventListener('change', change);
             form.removeEventListener('input', change);
             document.removeEventListener('oyiso-settings-navigate', navigate);
@@ -516,13 +551,41 @@ function Settings({ schema, config, form }) {
         values.set('section', active);
         try {
             const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
-            const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.data?.error || '设置保存失败，请重试。');
+            let result = null;
+            try { result = await response.json(); } catch { /* Non-JSON response */ }
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.data?.error || `设置保存失败（HTTP ${response.status}），请重试。`);
+            }
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
             if (operation === 'save' && rejected.length === 0 && snapshot) {
                 baselineSnapshot.current = JSON.stringify(snapshot);
+                if (window.tinymce?.editors?.length) {
+                    for (const editor of window.tinymce.editors) {
+                        const textarea = editor.getElement?.();
+                        if (textarea?.name?.startsWith('oyiso[') && form.contains(textarea)) {
+                            textarea.defaultValue = editor.getContent?.() ?? textarea.value ?? '';
+                        }
+                    }
+                }
+                const savedNamespaces = new Set((Array.isArray(snapshot.agent_mcp_namespaces) ? snapshot.agent_mcp_namespaces : []).filter(Boolean));
                 setBaselineFields(previous => previous.map(field => {
+                    if (field.widget === 'agent-permissions' && field.widget_data?.plugins) {
+                        const writeOptionName = field.widget_data.writeOptionName || 'agent_write_tools';
+                        const savedWrites = new Set((Array.isArray(snapshot[writeOptionName]) ? snapshot[writeOptionName] : []).filter(Boolean));
+                        return {
+                            ...field,
+                            value: [...savedNamespaces],
+                            widget_data: {
+                                ...field.widget_data,
+                                plugins: field.widget_data.plugins.map(plugin => ({
+                                    ...plugin,
+                                    enabledMembers: (plugin.members || []).filter(member => savedNamespaces.has(member)),
+                                    grantedWrites: (plugin.writes || []).filter(write => savedWrites.has(write)),
+                                })),
+                            },
+                        };
+                    }
                     const nextValue = readByName(snapshot, field.name);
                     return nextValue === undefined ? field : { ...field, value: nextValue };
                 }));

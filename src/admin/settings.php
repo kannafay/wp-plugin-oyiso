@@ -182,13 +182,74 @@ final class Oyiso_Admin_Settings
         return $fields;
     }
 
+    private static function defaultValue(array $field): mixed
+    {
+        if (array_key_exists('default', $field)) {
+            return $field['default'];
+        }
+        $type = $field['type'] ?? '';
+        if ($type === 'fieldset' && !empty($field['fields']) && is_array($field['fields'])) {
+            return self::defaults($field['fields']);
+        }
+        if ($type === 'tabbed' && !empty($field['tabs']) && is_array($field['tabs'])) {
+            $nested = [];
+            foreach ($field['tabs'] as $tab) {
+                $nested = array_replace($nested, self::defaults($tab['fields'] ?? []));
+            }
+            return $nested;
+        }
+        if ($type === 'checkbox') {
+            return [];
+        }
+        return '';
+    }
+
     private static function defaults(array $fields): array
     {
         $defaults = [];
         foreach ($fields as $field) {
-            if (!empty($field['id'])) $defaults[$field['id']] = $field['default'] ?? '';
+            if (!empty($field['id'])) $defaults[$field['id']] = self::defaultValue($field);
         }
         return $defaults;
+    }
+
+    private static function sanitizeFieldValue(array $field, mixed $raw): mixed
+    {
+        if (!is_scalar($raw) && !is_array($raw)) $raw = '';
+        if (isset($field['sanitize']) && is_callable($field['sanitize'])) {
+            return ($field['sanitize'])($raw);
+        }
+        if (($field['sanitize'] ?? true) === false) {
+            return $raw;
+        }
+        $type = $field['type'] ?? '';
+        if ($type === 'checkbox') {
+            if (!is_array($raw)) return [];
+            return array_values(array_filter(wp_kses_post_deep($raw), static fn($item): bool => $item !== ''));
+        }
+        if ($type === 'fieldset' && is_array($raw) && !empty($field['fields']) && is_array($field['fields'])) {
+            $sanitized = wp_kses_post_deep($raw);
+            foreach ($field['fields'] as $child) {
+                $childId = $child['id'] ?? '';
+                if ($childId !== '' && array_key_exists($childId, $raw)) {
+                    $sanitized[$childId] = self::sanitizeFieldValue($child, $raw[$childId]);
+                }
+            }
+            return $sanitized;
+        }
+        if ($type === 'tabbed' && is_array($raw) && !empty($field['tabs']) && is_array($field['tabs'])) {
+            $sanitized = wp_kses_post_deep($raw);
+            foreach ($field['tabs'] as $tab) {
+                foreach ($tab['fields'] ?? [] as $child) {
+                    $childId = $child['id'] ?? '';
+                    if ($childId !== '' && array_key_exists($childId, $raw)) {
+                        $sanitized[$childId] = self::sanitizeFieldValue($child, $raw[$childId]);
+                    }
+                }
+            }
+            return $sanitized;
+        }
+        return is_array($raw) ? wp_kses_post_deep($raw) : wp_kses_post((string) $raw);
     }
 
     public static function options(): array
@@ -230,13 +291,7 @@ final class Oyiso_Admin_Settings
                 if (!array_key_exists($id, $incoming)) continue;
                 $raw = $incoming[$id];
                 if (!is_scalar($raw) && !is_array($raw)) $raw = '';
-                if (isset($field['sanitize']) && is_callable($field['sanitize'])) {
-                    $value = ($field['sanitize'])($raw);
-                } elseif (($field['sanitize'] ?? true) === false) {
-                    $value = $raw;
-                } else {
-                    $value = is_array($raw) ? wp_kses_post_deep($raw) : wp_kses_post((string) $raw);
-                }
+                $value = self::sanitizeFieldValue($field, $raw);
                 if (isset($field['validate']) && is_callable($field['validate'])) {
                     $error = ($field['validate'])($raw);
                     if (!empty($error)) {

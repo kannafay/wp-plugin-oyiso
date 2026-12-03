@@ -2373,7 +2373,8 @@ body:has(.oyiso-settings) #wpfooter {
    Validation & AlertDialog
    ========================================================================== */
 
-.oyiso-setting-error {
+.oyiso-setting-error,
+.oyiso-settings-dialog p.oyiso-setting-error {
     margin: 6px 0 0;
     color: var(--oyiso-destructive);
     font-size: 12.5px;

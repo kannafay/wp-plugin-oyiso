@@ -108,8 +108,11 @@ export function AgentProvidersWidget({ data }) {
             ...(bodyData === undefined ? {} : { body: JSON.stringify(bodyData) }),
             ...(signal ? { signal } : {}),
         });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || `请求失败（HTTP ${response.status}）。`);
+        let result = null;
+        try { result = await response.json(); } catch { /* Non-JSON response */ }
+        if (!response.ok || !result || typeof result !== 'object') {
+            throw new Error(result?.message || `请求失败（HTTP ${response.status}）。`);
+        }
         return result;
     }, [config]);
 
