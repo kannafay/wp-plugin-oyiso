@@ -97,15 +97,19 @@ final class Oyiso_Admin_Settings_Fields
         $class = 'oyiso-setting oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         $title = $field['title'] ?? '';
         $adv = $id === 'agent_advanced';
+        $collapsible = !$adv && $conditions !== [] && in_array($type, ['fieldset', 'tabbed'], true);
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
             <?php if ($conditions) echo 'data-setting-when="' . esc_attr(wp_json_encode($conditions)) . '"'; ?>>
             <?php if ($title !== ''): ?>
-                <div class="oyiso-setting-title"><label id="<?php echo esc_attr($key . '-label'); ?>" for="<?php echo esc_attr($key); ?>"><?php echo wp_kses_post($title); ?></label></div>
+                <div class="oyiso-setting-title"><span id="<?php echo esc_attr($key . '-label'); ?>" class="oyiso-setting-label"><?php echo wp_kses_post($title); ?></span></div>
             <?php endif; ?>
             <div class="oyiso-setting-body">
                 <?php
                 if (!empty($field['before'])) echo $field['before'];
+                if ($collapsible) {
+                    printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
+                }
                 if ($type === 'callback') {
                     if (is_callable($field['function'] ?? null)) ($field['function'])($field['args'] ?? null);
                 } elseif ($type === 'wp_editor') {
@@ -135,6 +139,7 @@ final class Oyiso_Admin_Settings_Fields
                     $this->controls[] = $control;
                     printf('<div data-setting-control="%s"></div>', esc_attr($key));
                 }
+                if ($collapsible) echo '</div>';
                 if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
                 if (!empty($field['desc'])) {
                     printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));

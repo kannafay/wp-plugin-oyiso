@@ -5,7 +5,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
-import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { SettingControl, useSlidingThumb } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
@@ -124,6 +124,36 @@ function AdvancedSettings({ fields }) {
                 高级选项
             </Collapsible.Trigger>
             <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible" keepMounted />
+        </Collapsible.Root>
+    );
+}
+
+function DependentDisclosure({ body, label }) {
+    const panel = useRef(null);
+    const [open, setOpen] = useState(false);
+
+    useLayoutEffect(() => {
+        if (panel.current && body) {
+            panel.current.append(body);
+        }
+    }, [body]);
+
+    return (
+        <Collapsible.Root
+            className="oyiso-dependent-disclosure"
+            open={open}
+            onOpenChange={nextOpen => {
+                setOpen(nextOpen);
+                if (nextOpen) {
+                    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+                }
+            }}
+        >
+            <Collapsible.Trigger className="oyiso-dependent-disclosure-trigger">
+                <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                <span>{open ? '收起' : '展开'}{label}</span>
+            </Collapsible.Trigger>
+            <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted />
         </Collapsible.Root>
     );
 }
@@ -297,12 +327,19 @@ function SettingsToasts() {
         <Toast.Portal>
             <Toast.Viewport className="oyiso-settings-toasts">
                 {toasts.map(toast => {
-                    const Icon = toast.type === 'error' ? CircleAlert : Check;
+                    const Icon = toast.type === 'error'
+                        ? CircleAlert
+                        : toast.type === 'warning'
+                            ? TriangleAlert
+                            : Check;
                     return (
                         <Toast.Root key={toast.id} toast={toast} className="oyiso-settings-toast">
                             <Toast.Content className="oyiso-settings-toast-content">
                                 <Icon size={15} strokeWidth={2.3} className="oyiso-settings-toast-icon" aria-hidden="true" />
-                                <Toast.Title className="oyiso-settings-toast-title" />
+                                <div className="oyiso-settings-toast-body">
+                                    <Toast.Title className="oyiso-settings-toast-title" />
+                                    {toast.description ? <Toast.Description className="oyiso-settings-toast-desc" /> : null}
+                                </div>
                                 <Toast.Close className="oyiso-settings-toast-close" aria-label="关闭提示">
                                     <X size={14} strokeWidth={2} aria-hidden="true" />
                                 </Toast.Close>
@@ -319,6 +356,13 @@ function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
     const advancedHost = form.querySelector('#oyiso-agent-advanced');
     const advancedFields = form.querySelector('#oyiso-agent-advanced-fields');
+    const dependentDisclosures = useMemo(() => (
+        [...form.querySelectorAll('[data-setting-collapsible]')].map(host => {
+            const key = host.dataset.settingCollapsible;
+            const body = form.querySelector('[data-setting-collapsible-body="' + key + '"]');
+            return body ? { key, host, body, label: host.dataset.collapsibleLabel || '详细配置' } : null;
+        }).filter(Boolean)
+    ), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
         ? group.pages.map(page => ({ ...page, category: group.title })) : [group])), [schema]);
     const sectionFromUrl = () => {
@@ -751,6 +795,11 @@ function Settings({ schema, config, form }) {
                 );
             })}
             {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
+            {dependentDisclosures.map(item => createPortal(
+                <DependentDisclosure body={item.body} label={item.label} />,
+                item.host,
+                item.key
+            ))}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
             {Object.entries(errors).map(([id, message]) => {
                 const body = form.querySelector('[data-setting-id="' + CSS.escape(id) + '"] > .oyiso-setting-body');
@@ -778,7 +827,7 @@ const schema = document.getElementById('oyiso-settings-schema');
 if (element && schema && window.oyisoSettings) {
     const root = createRoot(element);
     flushSync(() => root.render(
-        <Toast.Provider limit={1}>
+        <Toast.Provider limit={3}>
             <Settings schema={JSON.parse(schema.textContent)} config={window.oyisoSettings} form={element.closest('form')} />
         </Toast.Provider>
     ));

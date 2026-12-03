@@ -783,21 +783,20 @@ export function AgentFilesWidget() {
                         </div>
                         <div className="oyiso-settings-dialog-footer oyiso-agent-file-preview-actions">
                             {preview.error && preview.file ? (
-                                <button
-                                    type="button"
-                                    className="oyiso-settings-dialog-cancel oyiso-agent-file-preview-retry"
+                                <SettingsButton
+                                    className="oyiso-agent-file-preview-retry"
                                     onClick={() => openPreview(preview.file)}
                                 >
                                     重试
-                                </button>
+                                </SettingsButton>
                             ) : null}
                             {preview.url && preview.file ? (
                                 <a
-                                    className="oyiso-settings-dialog-confirm oyiso-settings-dialog-confirm-primary"
+                                    className="oyiso-settings-dialog-cancel oyiso-agent-file-preview-download"
                                     href={preview.url}
                                     download={preview.name || preview.file.name}
                                 >
-                                    下载
+                                    <Download size={13.5} strokeWidth={1.8} aria-hidden="true" />下载
                                 </a>
                             ) : null}
                             <Dialog.Close className="oyiso-settings-dialog-cancel">关闭</Dialog.Close>

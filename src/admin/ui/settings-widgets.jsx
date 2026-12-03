@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
+import { Toast } from '@base-ui/react/toast';
 import {
     Check,
     CircleAlert,
@@ -13,6 +14,19 @@ import {
     TriangleAlert,
 } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
+
+function useNotifyToast() {
+    const manager = Toast.useToastManager();
+    return (title, type = 'success', description = '') => {
+        if (!title) return;
+        manager?.add?.({
+            title,
+            description: description || undefined,
+            type,
+            timeout: type === 'error' ? 4800 : 3200,
+        });
+    };
+}
 
 async function postAjax(url, params, timeoutMs = 0) {
     const body = new URLSearchParams();
@@ -65,12 +79,11 @@ function RenderServiceCheckWidget() {
     const config = window.oyisoRenderServiceCheck || {};
     const labels = config.labels || {};
     const [busyAction, setBusyAction] = useState('');
-    const [status, setStatus] = useState({ type: '', message: '' });
+    const notify = useNotifyToast();
 
     async function runCheck(action, extra = {}) {
         if (!config.ajaxUrl || busyAction) return;
         setBusyAction(action);
-        setStatus({ type: '', message: '' });
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action,
@@ -78,12 +91,12 @@ function RenderServiceCheckWidget() {
                 ...extra,
             });
             if (ok && json?.success) {
-                setStatus({ type: 'success', message: responseMessage(json, '检测成功。') });
+                notify(responseMessage(json, '检测成功。'), 'success');
                 return;
             }
-            setStatus({ type: 'error', message: responseMessage(json, labels.error || '检测失败，请稍后重试。') });
+            notify(responseMessage(json, labels.error || '检测失败，请稍后重试。'), 'error');
         } catch {
-            setStatus({ type: 'error', message: labels.error || '检测失败，请稍后重试。' });
+            notify(labels.error || '检测失败，请稍后重试。', 'error');
         } finally {
             setBusyAction('');
         }
@@ -93,7 +106,7 @@ function RenderServiceCheckWidget() {
         const input = document.querySelector('[name="oyiso[woo_new_order_email_render_api_key]"]');
         const apiKey = String(input?.value || '').trim();
         if (!apiKey) {
-            setStatus({ type: 'error', message: labels.keyMissing || '请先填写渲染服务 Key。' });
+            notify(labels.keyMissing || '请先填写渲染服务 Key。', 'error');
             return;
         }
         runCheck('oyiso_check_render_api_key', { apiKey });
@@ -119,14 +132,6 @@ function RenderServiceCheckWidget() {
                 {busyAction === 'oyiso_check_render_api_key' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                 {busyAction === 'oyiso_check_render_api_key' ? (labels.checking || '检测中…') : '检测密钥正确性'}
             </SettingsButton>
-            <span
-                id="oyiso-render-service-check-status"
-                className={status.type ? 'is-' + status.type : undefined}
-                role="status"
-                aria-live="polite"
-            >
-                {status.message}
-            </span>
         </div>
     );
 }
@@ -134,8 +139,8 @@ function RenderServiceCheckWidget() {
 function WeComTestWidget({ scope }) {
     const config = window.oyisoWeComTest || {};
     const [busy, setBusy] = useState(false);
-    const [status, setStatus] = useState({ type: '', message: '' });
     const wrapRef = useRef(null);
+    const notify = useNotifyToast();
 
     async function handleTest() {
         if (!config.ajaxUrl || busy) return;
@@ -144,11 +149,10 @@ function WeComTestWidget({ scope }) {
             || item?.querySelector('input[name$="[wecom_webhook_key]"]');
         const key = String(input?.value || '').trim();
         if (!key) {
-            setStatus({ type: 'error', message: '请先填写 Webhook Key。' });
+            notify('请先填写 Webhook Key。', 'error');
             return;
         }
         setBusy(true);
-        setStatus({ type: '', message: '' });
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_test_wecom_webhook',
@@ -156,12 +160,12 @@ function WeComTestWidget({ scope }) {
                 key,
             });
             if (ok && json?.success) {
-                setStatus({ type: 'success', message: responseMessage(json, '测试消息已发送。') });
+                notify(responseMessage(json, '测试消息已发送。'), 'success');
                 return;
             }
-            setStatus({ type: 'error', message: responseMessage(json, '测试发送失败。') });
+            notify(responseMessage(json, '测试发送失败。'), 'error');
         } catch {
-            setStatus({ type: 'error', message: '测试发送失败。' });
+            notify('测试发送失败。', 'error');
         } finally {
             setBusy(false);
         }
@@ -178,13 +182,6 @@ function WeComTestWidget({ scope }) {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? '发送中…' : '发送测试消息'}
             </SettingsButton>
-            <span
-                className={'oyiso-wecom-test-status' + (status.type ? ' is-' + status.type : '')}
-                role="status"
-                aria-live="polite"
-            >
-                {status.message}
-            </span>
         </div>
     );
 }
@@ -218,6 +215,7 @@ function TelegramTestWidget() {
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState(null);
     const savedRef = useRef({ token: '', chatIds: '' });
+    const notify = useNotifyToast();
 
     useEffect(() => {
         const readValues = () => ({
@@ -242,36 +240,27 @@ function TelegramTestWidget() {
         const currentToken = String(document.querySelector('[name="oyiso[bot_token]"]')?.value || '');
         const currentChatIds = String(document.querySelector('[name="oyiso[tg_chatids]"]')?.value || '');
         if (currentToken !== savedRef.current.token || currentChatIds !== savedRef.current.chatIds) {
-            setResult({
-                status: 'failed',
-                message: labels.unsaved || '当前 Token 或 Chat ID 尚未保存，请先保存设置后再测试。',
-                results: [],
-                unsaved: true,
-            });
+            notify(labels.unsaved || '当前 Token 或 Chat ID 尚未保存，请先保存设置后再测试。', 'error');
             return;
         }
         setBusy(true);
-        setResult({ status: 'pending', message: labels.sending || '发送中…', results: [] });
+        setResult(null);
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_tg_test_message',
                 nonce: config.nonce,
             });
             if (ok && json?.success && json?.data) {
-                setResult({
-                    status: json.data.status || 'failed',
-                    message: json.data.message || labels.error || '发送失败',
-                    results: Array.isArray(json.data.results) ? json.data.results : [],
-                });
+                const status = json.data.status || 'failed';
+                const message = json.data.message || labels.error || '发送失败';
+                const details = Array.isArray(json.data.results) ? json.data.results : [];
+                notify(message, status === 'success' ? 'success' : status === 'partial' ? 'warning' : 'error');
+                setResult(details.length > 1 || status !== 'success' ? { status, message, results: details } : null);
                 return;
             }
-            setResult({
-                status: 'failed',
-                message: responseMessage(json, labels.error || '发送失败'),
-                results: [],
-            });
+            notify(responseMessage(json, labels.error || '发送失败'), 'error');
         } catch {
-            setResult({ status: 'failed', message: labels.error || '发送失败', results: [] });
+            notify(labels.error || '发送失败', 'error');
         } finally {
             setBusy(false);
         }
@@ -296,32 +285,29 @@ function TelegramTestWidget() {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? (labels.sending || '发送中…') : '发送测试消息'}
             </SettingsButton>
-            <div id="oyiso-tg-test-status" className={toneClass || undefined} role="status" aria-live="polite">
-                {result ? (
+            {result?.results?.length ? (
+                <div id="oyiso-tg-test-status" className={toneClass || undefined} role="status" aria-live="polite">
                     <div className="oyiso-tg-test-summary">
-                        <span>{result.message}</span>
-                        {result.results?.length ? (
-                            <ul className="oyiso-tg-test-results">
-                                {result.results.map((item, idx) => {
-                                    const ok = !!item?.success;
-                                    const chatId = item?.chat_id || '-';
-                                    const detail = ok
-                                        ? (labels.recipientSuccess || '发送成功')
-                                        : (item?.message || labels.error || '发送失败');
-                                    return (
-                                        <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
-                                            {ok
-                                                ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
-                                                : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
-                                            <span>{chatId}：{detail}</span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        ) : null}
+                        <ul className="oyiso-tg-test-results">
+                            {result.results.map((item, idx) => {
+                                const ok = !!item?.success;
+                                const chatId = item?.chat_id || '-';
+                                const detail = ok
+                                    ? (labels.recipientSuccess || '发送成功')
+                                    : (item?.message || labels.error || '发送失败');
+                                return (
+                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
+                                        {ok
+                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
+                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
+                                        <span>{chatId}：{detail}</span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </div>
-                ) : null}
-            </div>
+                </div>
+            ) : null}
         </div>
     );
 }
@@ -329,24 +315,23 @@ function TelegramTestWidget() {
 function LoginUnlockWidget() {
     const config = window.oyisoLoginProtection || {};
     const [busy, setBusy] = useState(false);
-    const [status, setStatus] = useState({ type: '', message: '' });
+    const notify = useNotifyToast();
 
     async function handleUnlock() {
         if (!config.ajaxUrl || busy) return;
         setBusy(true);
-        setStatus({ type: '', message: '' });
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_unlock_login_limits',
                 nonce: config.nonce,
             }, 15000);
             if (ok && json?.success) {
-                setStatus({ type: 'success', message: responseMessage(json, '已解除全部登录限制。') });
+                notify(responseMessage(json, '已解除全部登录限制。'), 'success');
                 return;
             }
-            setStatus({ type: 'error', message: responseMessage(json, '解除失败，请稍后重试。') });
+            notify(responseMessage(json, '解除失败，请稍后重试。'), 'error');
         } catch {
-            setStatus({ type: 'error', message: '解除失败，请刷新页面后重试。' });
+            notify('解除失败，请刷新页面后重试。', 'error');
         } finally {
             setBusy(false);
         }
@@ -364,14 +349,6 @@ function LoginUnlockWidget() {
                     {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <ShieldCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
                     {busy ? '正在解除…' : '解除全部登录限制'}
                 </SettingsButton>
-                <span
-                    id="oyiso-unlock-logins-status"
-                    className={status.type ? 'is-' + status.type : undefined}
-                    role="status"
-                    aria-live="polite"
-                >
-                    {status.message}
-                </span>
             </div>
             <p className="oyiso-setting-description">立即解除本站所有 IP 的限制，并重置失败次数。已登录用户可在此操作。</p>
         </div>
@@ -384,6 +361,7 @@ function ProductTableRoutesWidget({ data }) {
     const homeUrl = String(data?.homeUrl || '');
     const [copiedKey, setCopiedKey] = useState('');
     const timerRef = useRef(0);
+    const notify = useNotifyToast();
 
     useEffect(() => {
         const onSaved = () => {
@@ -404,8 +382,12 @@ function ProductTableRoutesWidget({ data }) {
     async function handleCopy(key, value) {
         if (!value) return;
         const ok = await copyText(value);
-        if (!ok) return;
+        if (!ok) {
+            notify('复制失败，请手动选中链接复制。', 'error');
+            return;
+        }
         setCopiedKey(key);
+        notify('链接已复制到剪贴板', 'success');
         if (timerRef.current) window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(() => setCopiedKey(''), 1800);
     }

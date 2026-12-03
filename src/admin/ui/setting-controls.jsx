@@ -305,6 +305,7 @@ function MultiSelect({ field }) {
     const values = new Set(initial.filter(Boolean));
     const [selected, setSelected] = useState(() => [...values].map(value => items.find(item => item.value === value) || { value, label: value }));
     const hidden = useRef(null);
+    const chipsRef = useRef(null);
     return (
         <Combobox.Root
             items={items}
@@ -319,7 +320,7 @@ function MultiSelect({ field }) {
         >
             <input ref={hidden} type="hidden" name={field.name} value="" />
             {selected.map(item => <input key={item.value} type="hidden" name={field.name + '[]'} value={item.value} />)}
-            <Combobox.Chips className="oyiso-combobox">
+            <Combobox.Chips ref={chipsRef} className="oyiso-combobox">
                 {selected.map(item => (
                     <Combobox.Chip key={item.value} className="oyiso-combobox-chip" aria-label={item.label}>
                         <span>{item.label}</span>
@@ -337,7 +338,7 @@ function MultiSelect({ field }) {
                 </Combobox.Trigger>
             </Combobox.Chips>
             <Combobox.Portal>
-                <Combobox.Positioner className="oyiso-settings-popup-positioner" sideOffset={5} collisionPadding={8}>
+                <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8}>
                     <Combobox.Popup className="oyiso-settings-options">
                         <Combobox.Empty className="oyiso-settings-empty">没有匹配的选项</Combobox.Empty>
                         <Combobox.List>
@@ -512,7 +513,7 @@ function GroupField({ field, config }) {
                                                 data-setting-when={when.length ? JSON.stringify(when) : undefined}
                                             >
                                                 <div className="oyiso-setting-title">
-                                                    <label id={key + '-label'} htmlFor={key}>{child.title}</label>
+                                                    <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
                                                 </div>
                                                 <div className="oyiso-setting-body">
                                                     <SettingControl

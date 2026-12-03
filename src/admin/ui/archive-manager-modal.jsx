@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
-import { Camera, Copy, Download, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { Tabs } from '@base-ui/react/tabs';
+import { Toast } from '@base-ui/react/toast';
+import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { SettingsButton } from './form-controls';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
 
@@ -96,6 +99,17 @@ async function writePngToClipboard(pngBlob) {
 export function ArchiveManagerModal({ form }) {
     const config = window.oyisoOrderEmailArchiveManager;
     const labels = config?.labels || {};
+    const toastManager = Toast.useToastManager();
+
+    const notify = useCallback((text, type = 'success') => {
+        if (!text) return;
+        const normalized = type === 'error' ? 'error' : type === 'warning' || type === 'partial' ? 'warning' : 'success';
+        toastManager?.add?.({
+            title: text,
+            type: normalized,
+            timeout: normalized === 'error' ? 4800 : 3200,
+        });
+    }, [toastManager]);
 
     const [open, setOpen] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
@@ -104,7 +118,6 @@ export function ArchiveManagerModal({ form }) {
     const [activeId, setActiveId] = useState('');
     const [activePreview, setActivePreview] = useState('');
     const [previewStatus, setPreviewStatus] = useState({ loading: false, message: '请选择左侧订单查看文件', url: '' });
-    const [statusBar, setStatusBar] = useState({ text: '', type: '' });
     const [filesBusy, setFilesBusy] = useState(false);
     const [sendMode, setSendMode] = useState('');
     const [copying, setCopying] = useState(false);
@@ -238,14 +251,12 @@ export function ArchiveManagerModal({ form }) {
             event.preventDefault();
             openRef.current = true;
             setOpen(true);
-            setStatusBar(isPermanentRef.current ? { text: labels.disabled || '永久保留模式下无需清理。', type: '' } : { text: '', type: '' });
             loadRecords(activeIdRef.current);
         };
         const onSaved = () => {
             const retentionField = form?.querySelector('[name="oyiso[woo_new_order_email_file_retention]"]');
             const next = String(retentionField?.value || '24');
             setSavedRetention(next);
-            setStatusBar(next === '0' ? { text: labels.disabled || '永久保留模式下无需清理。', type: '' } : { text: '', type: '' });
         };
         document.addEventListener('click', onClick);
         document.addEventListener('oyiso-settings-saved', onSaved);
@@ -254,7 +265,7 @@ export function ArchiveManagerModal({ form }) {
             document.removeEventListener('oyiso-settings-saved', onSaved);
             clearHtmlTimeout();
         };
-    }, [config, form, labels.disabled, loadRecords]);
+    }, [config, form, loadRecords]);
 
     if (!config) return null;
 
@@ -265,19 +276,18 @@ export function ArchiveManagerModal({ form }) {
 
     async function handleCopyImage() {
         if (!activeImage || activePreview !== 'image') {
-            setStatusBar({ text: labels.copyError || '无法复制截图，请使用下载按钮。', type: 'error' });
+            notify(labels.copyError || '无法复制截图，请使用下载按钮。', 'error');
             return;
         }
         setCopying(true);
-        setStatusBar({ text: labels.copying || '正在复制截图…', type: '' });
         try {
             const response = await fetch(buildImageUrl(activeImage.filename), { credentials: 'same-origin' });
             if (!response.ok) throw new Error('Image request failed');
             const pngBlob = await convertImageBlobToPng(await response.blob());
             await writePngToClipboard(pngBlob);
-            setStatusBar({ text: labels.copySuccess || '截图已复制到剪贴板。', type: 'success' });
+            notify(labels.copySuccess || '截图已复制到剪贴板。', 'success');
         } catch {
-            setStatusBar({ text: labels.copyError || '无法复制截图，请使用下载按钮。', type: 'error' });
+            notify(labels.copyError || '无法复制截图，请使用下载按钮。', 'error');
         } finally {
             setCopying(false);
         }
@@ -309,7 +319,6 @@ export function ArchiveManagerModal({ form }) {
         setRecords(prev => prev.map(item => (item.id === record.id
             ? { ...item, notification: { status: 'sending', label: '通知中', detail: busyLabel } }
             : item)));
-        setStatusBar({ text: `#${record.orderNumber}：${busyLabel}`, type: '' });
 
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
@@ -319,12 +328,12 @@ export function ArchiveManagerModal({ form }) {
                 file: source.filename,
             });
             if (!ok || json?.success !== true || !json?.data) {
-                setStatusBar({ text: `#${record.orderNumber}：${getResponseMessage(json, labels.retryError || '重新发送失败。')}`, type: 'error' });
+                notify(`#${record.orderNumber}：${getResponseMessage(json, labels.retryError || '重新发送失败。')}`, 'error');
             } else {
-                setStatusBar({ text: `#${record.orderNumber}：${json.data.message}`, type: json.data.status || 'success' });
+                notify(`#${record.orderNumber}：${json.data.message}`, json.data.status || 'success');
             }
         } catch {
-            setStatusBar({ text: `#${record.orderNumber}：${labels.retryUnknown || '请求中断，请稍后刷新查看。'}`, type: 'error' });
+            notify(`#${record.orderNumber}：${labels.retryUnknown || '请求中断，请稍后刷新查看。'}`, 'error');
         } finally {
             setSendMode('');
             setFilesBusy(false);
@@ -334,7 +343,6 @@ export function ArchiveManagerModal({ form }) {
 
     async function executeDelete(record) {
         setFilesBusy(true);
-        setStatusBar({ text: labels.deleting || '正在删除订单文件…', type: '' });
         const preferredId = activeId !== record.id ? activeId : '';
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
@@ -343,13 +351,13 @@ export function ArchiveManagerModal({ form }) {
                 record: record.id,
             });
             if (!ok || json?.success !== true) {
-                setStatusBar({ text: getResponseMessage(json, labels.deleteError || '删除失败。'), type: 'error' });
+                notify(getResponseMessage(json, labels.deleteError || '删除失败。'), 'error');
                 return;
             }
-            setStatusBar({ text: json.data?.message || '订单文件已删除。', type: 'success' });
+            notify(json.data?.message || '订单文件已删除。', 'success');
             loadRecords(preferredId);
         } catch {
-            setStatusBar({ text: labels.deleteError || '删除失败。', type: 'error' });
+            notify(labels.deleteError || '删除失败。', 'error');
         } finally {
             setFilesBusy(false);
         }
@@ -360,11 +368,11 @@ export function ArchiveManagerModal({ form }) {
         const retentionField = form?.querySelector('[name="oyiso[woo_new_order_email_file_retention]"]');
         const currentRetention = String(retentionField?.value || '');
         if (currentRetention !== savedRetention) {
-            setStatusBar({ text: labels.unsaved || '保留时间尚未保存，请先保存设置。', type: 'error' });
+            notify(labels.unsaved || '保留时间尚未保存，请先保存设置。', 'error');
             return;
         }
         if (isPermanent) {
-            setStatusBar({ text: labels.disabled || '永久保留模式下无需清理。', type: '' });
+            notify(labels.disabled || '永久保留模式下无需清理。', 'warning');
             return;
         }
         setConfirmState({
@@ -374,20 +382,19 @@ export function ArchiveManagerModal({ form }) {
             danger: false,
             onConfirm: async () => {
                 setFilesBusy(true);
-                setStatusBar({ text: labels.cleaning || '正在清理…', type: '' });
                 try {
                     const { ok, json } = await postAjax(config.ajaxUrl, {
                         action: 'oyiso_cleanup_order_email_files_now',
                         nonce: config.cleanupNonce,
                     });
                     if (!ok || json?.success !== true) {
-                        setStatusBar({ text: getResponseMessage(json, labels.cleanupError || '清理失败。'), type: 'error' });
+                        notify(getResponseMessage(json, labels.cleanupError || '清理失败。'), 'error');
                         return;
                     }
-                    setStatusBar({ text: json.data?.message || '清理完成。', type: 'success' });
+                    notify(json.data?.message || '清理完成。', 'success');
                     loadRecords(activeId);
                 } catch {
-                    setStatusBar({ text: labels.cleanupError || '清理失败。', type: 'error' });
+                    notify(labels.cleanupError || '清理失败。', 'error');
                 } finally {
                     setFilesBusy(false);
                 }
@@ -404,22 +411,21 @@ export function ArchiveManagerModal({ form }) {
             danger: true,
             onConfirm: async () => {
                 setFilesBusy(true);
-                setStatusBar({ text: labels.clearing || '正在清空…', type: '' });
                 try {
                     const { ok, json } = await postAjax(config.ajaxUrl, {
                         action: 'oyiso_clear_order_email_files_now',
                         nonce: config.clearNonce,
                     });
                     if (!ok || json?.success !== true) {
-                        setStatusBar({ text: getResponseMessage(json, labels.clearError || '清空失败。'), type: 'error' });
+                        notify(getResponseMessage(json, labels.clearError || '清空失败。'), 'error');
                         return;
                     }
                     setActiveId('');
                     setActivePreview('');
-                    setStatusBar({ text: json.data?.message || '已清空。', type: 'success' });
+                    notify(json.data?.message || '已清空。', 'success');
                     loadRecords('');
                 } catch {
-                    setStatusBar({ text: labels.clearError || '清空失败。', type: 'error' });
+                    notify(labels.clearError || '清空失败。', 'error');
                 } finally {
                     setFilesBusy(false);
                 }
@@ -478,24 +484,37 @@ export function ArchiveManagerModal({ form }) {
                             <div className="oyiso-archive-body">
                                 <aside className="oyiso-archive-sidebar" aria-label="订单邮件归档列表">
                                     <div className="oyiso-archive-sidebar-header">
-                                        <strong>归档文件</strong>
-                                        <button
-                                            type="button"
+                                        <div className="oyiso-archive-sidebar-title">
+                                            <strong>归档文件</strong>
+                                            {records.length ? <span className="oyiso-archive-count">{records.length}</span> : null}
+                                        </div>
+                                        <SettingsButton
+                                            size="sm"
                                             className="oyiso-archive-btn oyiso-archive-btn-sm"
                                             disabled={listState.loading}
                                             onClick={() => loadRecords(activeId)}
                                         >
-                                            <RefreshCw size={13} strokeWidth={1.8} className={listState.loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                                            <RefreshCw size={12.5} strokeWidth={1.8} className={listState.loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                                             刷新
-                                        </button>
+                                        </SettingsButton>
                                     </div>
                                     <div className="oyiso-archive-list">
                                         {listState.loading ? (
-                                            <p className="oyiso-archive-list-state">{labels.listLoading || '正在读取归档文件…'}</p>
+                                            <div className="oyiso-archive-list-empty">
+                                                <LoaderCircle size={18} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                <p>{labels.listLoading || '正在读取归档文件…'}</p>
+                                            </div>
                                         ) : listState.error ? (
-                                            <p className="oyiso-archive-list-state">{listState.error}</p>
+                                            <div className="oyiso-archive-list-empty is-error">
+                                                <p>{listState.error}</p>
+                                            </div>
                                         ) : !records.length ? (
-                                            <p className="oyiso-archive-list-state">{labels.empty || '当前站点还没有邮件归档文件。'}</p>
+                                            <div className="oyiso-archive-list-empty">
+                                                <span className="oyiso-archive-empty-icon" aria-hidden="true">
+                                                    <Inbox size={18} strokeWidth={1.7} />
+                                                </span>
+                                                <p>{labels.empty || '当前站点还没有邮件归档文件。'}</p>
+                                            </div>
                                         ) : records.map(record => {
                                             const notification = record.notification || { status: 'unknown', label: '状态未知', detail: '' };
                                             const statusKey = KNOWN_STATUSES.has(notification.status) ? notification.status : 'unknown';
@@ -558,56 +577,71 @@ export function ArchiveManagerModal({ form }) {
                                 <section className="oyiso-archive-preview">
                                     <div className="oyiso-archive-preview-toolbar">
                                         <div className="oyiso-archive-record-meta">
-                                            {activeRecord ? `#${activeRecord.orderNumber} · ${activeRecord.createdAt}` : (listState.loading ? (labels.listLoading || '正在读取归档文件…') : '请选择一条归档记录')}
+                                            {activeRecord ? (
+                                                <>
+                                                    <span className="oyiso-archive-record-meta-order">#{activeRecord.orderNumber}</span>
+                                                    <span className="oyiso-archive-record-meta-time">{activeRecord.createdAt}</span>
+                                                </>
+                                            ) : (
+                                                <span className="oyiso-archive-record-meta-placeholder">
+                                                    {listState.loading ? (labels.listLoading || '正在读取归档文件…') : '未选择归档记录'}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="oyiso-archive-preview-actions" aria-label="截图操作">
-                                            <button type="button" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
-                                                <Copy size={13} strokeWidth={1.8} aria-hidden="true" />
+                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
+                                                <Copy size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 <span>复制</span>
-                                            </button>
-                                            <button type="button" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
-                                                <Download size={13} strokeWidth={1.8} aria-hidden="true" />
+                                            </SettingsButton>
+                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
+                                                <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 <span>下载</span>
-                                            </button>
-                                            <button type="button" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
+                                            </SettingsButton>
+                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
                                                 {sendMode === 'resend'
-                                                    ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                    : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
+                                                    ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                    : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                 <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
-                                            </button>
-                                            <button type="button" className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
+                                            </SettingsButton>
+                                            <SettingsButton size="sm" className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
                                                 {sendMode === 'rerender'
-                                                    ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                    : <Camera size={13} strokeWidth={1.8} aria-hidden="true" />}
+                                                    ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                    : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                 <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
-                                            </button>
+                                            </SettingsButton>
                                         </div>
-                                        <div className="oyiso-archive-tabs" role="tablist" aria-label="预览类型">
-                                            <button
-                                                type="button"
-                                                role="tab"
-                                                disabled={!activeImage}
-                                                aria-selected={activePreview === 'image'}
-                                                onClick={() => activeRecord && showPreview(activeRecord, 'image')}
-                                            >
-                                                截图
-                                            </button>
-                                            <button
-                                                type="button"
-                                                role="tab"
-                                                disabled={!activeRecord?.html}
-                                                aria-selected={activePreview === 'html'}
-                                                onClick={() => activeRecord && showPreview(activeRecord, 'html')}
-                                            >
-                                                HTML
-                                            </button>
-                                        </div>
+                                        <Tabs.Root
+                                            className="oyiso-archive-tabs-root"
+                                            value={activePreview || 'image'}
+                                            onValueChange={next => {
+                                                if (activeRecord && (next === 'image' || next === 'html')) {
+                                                    showPreview(activeRecord, next);
+                                                }
+                                            }}
+                                        >
+                                            <Tabs.List className="oyiso-archive-segmented" aria-label="预览类型">
+                                                <Tabs.Tab value="image" className="oyiso-archive-segmented-tab" disabled={!activeImage}>
+                                                    <ImageIcon size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    截图
+                                                </Tabs.Tab>
+                                                <Tabs.Tab value="html" className="oyiso-archive-segmented-tab" disabled={!activeRecord?.html}>
+                                                    <FileCode size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    HTML
+                                                </Tabs.Tab>
+                                            </Tabs.List>
+                                        </Tabs.Root>
                                     </div>
 
                                     <div className="oyiso-archive-preview-stage">
                                         {previewStatus.loading || !previewStatus.url ? (
                                             <div className="oyiso-archive-preview-message">
-                                                {previewStatus.loading ? <span className="oyiso-archive-preview-spinner" aria-hidden="true" /> : null}
+                                                {previewStatus.loading ? (
+                                                    <LoaderCircle size={20} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                ) : (
+                                                    <span className="oyiso-archive-empty-icon oyiso-archive-empty-icon-lg" aria-hidden="true">
+                                                        <ImageIcon size={20} strokeWidth={1.6} />
+                                                    </span>
+                                                )}
                                                 <span>{previewStatus.message}</span>
                                             </div>
                                         ) : null}
@@ -650,20 +684,19 @@ export function ArchiveManagerModal({ form }) {
 
                             <footer className="oyiso-archive-footer">
                                 <div className="oyiso-archive-footer-left">
-                                    <button type="button" className="oyiso-archive-btn oyiso-archive-btn-danger" disabled={filesBusy} onClick={requestClearAll}>
+                                    <SettingsButton className="oyiso-archive-btn oyiso-archive-btn-danger-outline" disabled={filesBusy || !records.length} onClick={requestClearAll}>
+                                        <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
                                         清空所有文件
-                                    </button>
-                                    <button type="button" className="oyiso-archive-btn" disabled={filesBusy || isPermanent} onClick={requestCleanup}>
+                                    </SettingsButton>
+                                    <SettingsButton className="oyiso-archive-btn" disabled={filesBusy || isPermanent || !records.length} onClick={requestCleanup}>
                                         清理过期文件
-                                    </button>
-                                    {statusBar.text ? (
-                                        <span id="oyiso-archive-cleanup-status" className={statusBar.type ? 'is-' + statusBar.type : ''} role="status" aria-live="polite">
-                                            {statusBar.text}
-                                        </span>
+                                    </SettingsButton>
+                                    {isPermanent ? (
+                                        <span className="oyiso-archive-footer-note">{labels.disabled || '永久保留模式下无需清理'}</span>
                                     ) : null}
                                 </div>
                                 <div className="oyiso-archive-footer-actions">
-                                    <Dialog.Close className="oyiso-archive-btn oyiso-archive-btn-primary">关闭</Dialog.Close>
+                                    <Dialog.Close className="oyiso-archive-btn">关闭</Dialog.Close>
                                 </div>
                             </footer>
                         </div>
