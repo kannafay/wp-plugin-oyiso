@@ -265,9 +265,13 @@ function EmptyConversation({ onExample }) {
     const items = getExamples();
     return (
         <div className="oyiso-agent-empty">
-            <span className="oyiso-agent-empty-mark" aria-hidden="true"><SquarePen /></span>
-            <h3>一起完成当前的工作</h3>
-            <p>写文章、完善商品，或查询站内数据。告诉我你想做什么。</p>
+            <div className="oyiso-agent-empty-head">
+                <span className="oyiso-agent-empty-mark" aria-hidden="true"><SquarePen /></span>
+                <div className="oyiso-agent-empty-copy">
+                    <h3>一起完成当前的工作</h3>
+                    <p>写文章、完善商品，或查询站内数据。告诉我你想做什么。</p>
+                </div>
+            </div>
             <div className="oyiso-agent-examples">
                 {items.map(([label, prompt]) => (
                     <button key={label} type="button" className="button" data-agent-example={prompt} onClick={() => onExample?.(prompt)}>

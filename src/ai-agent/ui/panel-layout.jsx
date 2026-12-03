@@ -235,8 +235,8 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
             <ResizeHandles />
             <header className="oyiso-agent-panel-heading" data-agent-drag tabIndex={-1}>
                 <div className="oyiso-agent-panel-start">
-                    {historyToggle}
                     <h2 id="oyiso-agent-title">AI 助手</h2>
+                    {historyToggle}
                 </div>
                 <div className="oyiso-agent-panel-actions">{toolbar}</div>
             </header>
