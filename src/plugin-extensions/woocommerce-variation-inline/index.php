@@ -273,6 +273,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             }
             $results = [];
             $skipped = 0;
+            $sku_updated = false;
 
             foreach ($variation_ids as $variation_id) {
                 $variation = wc_get_product($variation_id);
@@ -289,9 +290,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                         continue;
                     }
                     delete_post_meta($variation_id, '_sku');
-                    if (function_exists('wc_update_product_lookup_tables_column')) {
-                        wc_update_product_lookup_tables_column('sku', [$variation_id]);
-                    }
+                    $sku_updated = true;
                     $results[] = ['variation_id' => $variation_id, 'sku' => ''];
                     continue;
                 }
@@ -341,9 +340,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
 
                 if (!$preview_only) {
                     update_post_meta($variation_id, '_sku', $sku_to_set);
-                    if (function_exists('wc_update_product_lookup_tables_column')) {
-                        wc_update_product_lookup_tables_column('sku', [$variation_id]);
-                    }
+                    $sku_updated = true;
                 }
 
                 $results[] = [
@@ -351,6 +348,10 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                     'sku' => $sku_to_set,
                     'attrs' => $preview_only ? $attr_labels : [],
                 ];
+            }
+
+            if (!$preview_only && $sku_updated && function_exists('wc_update_product_lookup_tables_column')) {
+                wc_update_product_lookup_tables_column('sku');
             }
 
             if ($preview_only) {

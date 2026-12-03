@@ -22,6 +22,50 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             add_action('wp_ajax_oyiso_coupon_lottery_draw', [self::class, 'handleDraw']);
             add_action('wp_ajax_oyiso_coupon_lottery_claim', [self::class, 'handleClaim']);
             add_action('wp_ajax_oyiso_coupon_lottery_records', [self::class, 'handleRecords']);
+            add_filter('woocommerce_coupon_get_discount_amount', [self::class, 'capCouponMaximumDiscount'], 20, 5);
+        }
+
+        public static function capCouponMaximumDiscount($discount, $discounting_amount, $cart_item, $single, $coupon) {
+            if (!($coupon instanceof WC_Coupon) || $coupon->get_discount_type() !== 'percent') {
+                return $discount;
+            }
+
+            $max_discount = (float) $coupon->get_meta('_oyiso_coupon_lottery_maximum_discount', true);
+            $discount_value = (float) $discount;
+
+            if ($max_discount <= 0 || $discount_value <= 0) {
+                return $discount;
+            }
+
+            if (!$single && function_exists('WC') && WC()->cart) {
+                $rate = ((float) $coupon->get_amount()) / 100;
+                $total_uncapped = 0.0;
+
+                if ($rate > 0) {
+                    foreach (WC()->cart->get_cart() as $item) {
+                        if (empty($item['data']) || !($item['data'] instanceof WC_Product)) {
+                            continue;
+                        }
+                        if (!$coupon->is_valid_for_product($item['data'], $item)) {
+                            continue;
+                        }
+                        $line_total = isset($item['line_subtotal'])
+                            ? (float) $item['line_subtotal']
+                            : (float) $item['data']->get_price() * (int) ($item['quantity'] ?? 1);
+                        if ($line_total > 0) {
+                            $total_uncapped += $line_total * $rate;
+                        }
+                    }
+                }
+
+                if ($total_uncapped > $max_discount) {
+                    return min($discount_value, $discount_value * ($max_discount / $total_uncapped));
+                }
+
+                return $discount;
+            }
+
+            return min($discount_value, $max_discount);
         }
 
         public static function maybeCreateTable(): void {
@@ -800,7 +844,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
         }
 
         private static function evaluateAvailability(int $user_id, array $payload): array {
-            $now = current_time('timestamp');
+            $now = time();
             $start_at = self::parseDateTime($payload['start_at'] ?? '');
             $end_at = self::parseDateTime($payload['end_at'] ?? '');
 
@@ -1311,7 +1355,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             }
 
             if ($payload['range_type'] === 'percent' && $payload['maximum_discount'] !== '') {
-                update_post_meta($coupon_id, 'maximum_amount', $payload['maximum_discount']);
+                update_post_meta($coupon_id, '_oyiso_coupon_lottery_maximum_discount', $payload['maximum_discount']);
             }
 
             update_post_meta($coupon_id, '_oyiso_coupon_lottery_record_id', $record_id);

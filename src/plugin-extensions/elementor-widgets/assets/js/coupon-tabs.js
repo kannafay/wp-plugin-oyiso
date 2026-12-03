@@ -167,9 +167,26 @@
             return;
         }
 
-        window.oyisoCouponsSliderObserver = new MutationObserver(debounce(function () {
+        var schedule = debounce(function () {
             scheduleSegmentedSliders(document);
-        }, 60));
+        }, 60);
+
+        window.oyisoCouponsSliderObserver = new MutationObserver(function (mutations) {
+            var hasRelevantMutation = mutations.some(function (mutation) {
+                if (mutation.type !== 'attributes') {
+                    return true;
+                }
+                var target = mutation.target;
+                if (!target || target.nodeType !== 1) {
+                    return false;
+                }
+                return !target.hasAttribute('data-coupon-tabs-slider');
+            });
+
+            if (hasRelevantMutation) {
+                schedule();
+            }
+        });
 
         window.oyisoCouponsSliderObserver.observe(document.body, {
             attributes: true,
@@ -177,6 +194,12 @@
             childList: true,
             subtree: true
         });
+    }
+
+    function setSliderProperty(slider, name, value) {
+        if (slider.style.getPropertyValue(name) !== value) {
+            slider.style.setProperty(name, value);
+        }
     }
 
     function updateSegmentedSlider(root) {
@@ -191,7 +214,7 @@
         var widget = root.closest('.elementor-widget-oyiso_coupons');
 
         if (!widget || !widget.classList.contains('oyiso-coupons-tabs-style-segmented')) {
-            slider.style.setProperty('--oyiso-tabs-slider-opacity', '0');
+            setSliderProperty(slider, '--oyiso-tabs-slider-opacity', '0');
             slider.classList.remove('is-ready');
             return;
         }
@@ -203,11 +226,11 @@
             var x = tabRect.left - tabsRect.left + tabs.scrollLeft;
             var y = tabRect.top - tabsRect.top + tabs.scrollTop;
 
-            slider.style.setProperty('--oyiso-tabs-slider-x', x + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-y', y + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-width', tabRect.width + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-height', tabRect.height + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-opacity', '1');
+            setSliderProperty(slider, '--oyiso-tabs-slider-x', x + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-y', y + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-width', tabRect.width + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-height', tabRect.height + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-opacity', '1');
 
             if (!isReady) {
                 window.requestAnimationFrame(function () {

@@ -190,7 +190,7 @@ if (!function_exists('oyiso_wc_cart')) {
 
         $title = '🛒购物车变更';
         $quantityLine = sprintf("<b>数量：</b>%d\n", $quantity);
-        $subtotal = $product->get_price() * $quantity;
+        $subtotal = (float) $product->get_price() * (int) $quantity;
 
         if ($type === 'add') {
             $title = '✨加入购物车';
@@ -205,7 +205,7 @@ if (!function_exists('oyiso_wc_cart')) {
             $oldQuantity = isset($extra['old_quantity']) ? (int) $extra['old_quantity'] : $quantity;
             $newQuantity = isset($extra['new_quantity']) ? (int) $extra['new_quantity'] : max(0, $oldQuantity - 1);
             $quantity = $newQuantity;
-            $subtotal = $product->get_price() * $quantity;
+            $subtotal = (float) $product->get_price() * (int) $quantity;
             $quantityLine = sprintf("<b>数量：</b>%d → %d\n", $oldQuantity, $newQuantity);
         }
 
@@ -661,7 +661,7 @@ if ($notify_options['woo_add_to_cart'] ?? false) {
         $bot = oyiso_get_tg_bot();
         if (!$bot) return;
 
-        $product = wc_get_product($product_id);
+        $product = wc_get_product($variation_id ?: $product_id);
         if (!$product) return;
 
         $cartItem = WC()->cart ? WC()->cart->get_cart_item($cart_item_key) : [];
@@ -1003,8 +1003,8 @@ class Oyiso_Status_Tracking_Adapter implements Oyiso_Shipping_Tracking_Adapter {
 
     public function get_tracking_items(WC_Order $order): array {
         // 状态模式下，没有物理追踪号。我们“伪造”一条全发货记录。
-        // 为了防重（基于追踪号），我们生成一个虚拟的单号
-        $virtual_tracking_number = 'STATUS-' . current_time('U');
+        // 使用稳定的虚拟单号，确保订单状态反复切换时防重逻辑有效
+        $virtual_tracking_number = 'STATUS-' . $order->get_id();
         
         $productsList = [];
         foreach ($order->get_items() as $itemId => $item) {
@@ -1121,7 +1121,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
             foreach ($productsList as $pl) {
                 $pl = (object) $pl;
                 $itemId = !empty($pl->item_id) ? (int) $pl->item_id : 0;
-                $productId = (int) ($pl->product ?? 0);
+                $productId = (int) ($pl->product_id ?? $pl->product ?? 0);
                 $qty = (int) $pl->qty;
                 if ($itemId && isset($orderItems[$itemId])) {
                     $map[$itemId] = ($map[$itemId] ?? 0) + $qty;
@@ -1311,12 +1311,10 @@ $options = get_option('oyiso', []);
 $notifyOpts = $options['woo_notify_options'] ?? [];
 if (!empty($notifyOpts['woo_order_shipped'])) {
     $shippedChannel = $notifyOpts['woo_order_shipped_channel'] ?? 'status';
-    if ($shippedChannel !== 'status') {
-        $adapter = Oyiso_Shipping_Adapter_Factory::get_adapter($shippedChannel);
-        if ($adapter && $adapter->is_active()) {
-            $adapter->register_triggers(function($order_id) use ($adapter) {
-                oyiso_check_and_send_tracking_notification((int) $order_id, $adapter);
-            });
-        }
+    $adapter = Oyiso_Shipping_Adapter_Factory::get_adapter($shippedChannel);
+    if ($adapter && $adapter->is_active()) {
+        $adapter->register_triggers(function($order_id) use ($adapter) {
+            oyiso_check_and_send_tracking_notification((int) $order_id, $adapter);
+        });
     }
 }

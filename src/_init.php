@@ -337,8 +337,12 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
 
             function setOpen(open) {
                 var surface = modal.querySelector('.oyiso-admin-update-modal');
-                if (open) window.oyisoModalMotion.show(modal, surface);
-                else window.oyisoModalMotion.hide(modal, function () {}, surface);
+                if (window.oyisoModalMotion) {
+                    if (open) window.oyisoModalMotion.show(modal, surface);
+                    else window.oyisoModalMotion.hide(modal, function () {}, surface);
+                } else {
+                    modal.hidden = !open;
+                }
             }
 
             function setLoading(loading) {

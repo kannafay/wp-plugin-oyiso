@@ -181,10 +181,11 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return;
             }
 
+            $is_fallback_query = isset($_GET[self::QUERY_VAR]);
             $canonical_url = self::getRouteUrl();
             $requested_url = self::getCurrentRequestUrl();
 
-            if ($requested_url !== '' && self::normalizeUrlWithoutTrailingSlash($requested_url) !== $requested_url) {
+            if (!$is_fallback_query && $requested_url !== '' && self::normalizeUrlWithoutTrailingSlash($requested_url) !== $requested_url) {
                 wp_safe_redirect($canonical_url, 301);
                 exit;
             }
@@ -575,6 +576,14 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
             if ($request_uri === '') {
                 return '';
+            }
+
+            $home_parts = wp_parse_url(home_url('/'));
+            if (is_array($home_parts) && !empty($home_parts['host'])) {
+                $scheme = $home_parts['scheme'] ?? (is_ssl() ? 'https' : 'http');
+                $host = $home_parts['host'];
+                $port = isset($home_parts['port']) ? ':' . $home_parts['port'] : '';
+                return $scheme . '://' . $host . $port . '/' . ltrim($request_uri, '/');
             }
 
             return home_url($request_uri);

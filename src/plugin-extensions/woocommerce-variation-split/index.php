@@ -173,8 +173,14 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 }
             }
 
-            // 处理原产品
-            self::handleOriginalProduct($product, $config['original_product_action']);
+            if (!empty($created) && function_exists('wc_update_product_lookup_tables_column')) {
+                wc_update_product_lookup_tables_column('sku');
+            }
+
+            // 仅在至少成功拆分或已存在拆分结果时处理原产品，避免全部失败后误下架原产品
+            if (!empty($created) || $skipped > 0) {
+                self::handleOriginalProduct($product, $config['original_product_action']);
+            }
 
             wp_send_json_success([
                 'message' => sprintf(
@@ -420,9 +426,6 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                     $sku_to_set .= '-' . strtoupper(wp_generate_password(4, false));
                 }
                 update_post_meta($new_id, '_sku', $sku_to_set);
-                if (function_exists('wc_update_product_lookup_tables_column')) {
-                    wc_update_product_lookup_tables_column('sku', [$new_id]);
-                }
             }
 
             // GTIN 回退写入（旧版 WC 无 set_global_unique_id 方法时）
@@ -438,8 +441,8 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                         $terms = wp_get_object_terms($parent->get_id(), $tax, ['fields' => 'ids']);
                         if (!empty($terms) && !is_wp_error($terms)) {
                             wp_set_object_terms($new_id, $terms, $tax);
+                            break;
                         }
-                        break;
                     }
                 }
             }

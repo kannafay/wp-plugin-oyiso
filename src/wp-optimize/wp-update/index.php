@@ -77,17 +77,18 @@ if (!function_exists('oyiso_clear_core_update_data')) {
 
 if (!function_exists('oyiso_clear_plugin_update_data')) {
     function oyiso_clear_plugin_update_data() {
-        static $cache = null;
-        if ($cache === null) {
-            $cache = (object) [
-                'last_checked'    => time(),
-                'checked'         => [],
-                'response'        => [],
-                'translations'    => [],
-                'no_update'       => [],
-            ];
+        $transient = (object) [
+            'last_checked'    => time(),
+            'checked'         => [],
+            'response'        => [],
+            'translations'    => [],
+            'no_update'       => [],
+        ];
+        // 保留本插件自身已缓存的 GitHub 更新条目，避免屏蔽 WP 更新导致自更新失效
+        if (class_exists('Oyiso_GitHub_Updater')) {
+            $transient = (new Oyiso_GitHub_Updater())->injectStoredUpdate($transient);
         }
-        return $cache;
+        return $transient;
     }
 }
 

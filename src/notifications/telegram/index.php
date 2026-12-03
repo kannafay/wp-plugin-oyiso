@@ -246,8 +246,8 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
         ], 400);
     }
 
-    $siteName = get_bloginfo('name');
-    $siteUrl = get_bloginfo('url');
+    $siteName = htmlspecialchars((string) get_bloginfo('name'), ENT_QUOTES, 'UTF-8');
+    $siteUrl = htmlspecialchars((string) get_bloginfo('url'), ENT_QUOTES, 'UTF-8');
     $blogId = function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0;
     $siteType = is_multisite() ? '多站点网络' : '独立站点';
     $message = sprintf(
@@ -263,7 +263,13 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
     wp_send_json_success(oyiso_summarize_tg_test_results($result['results']));
 });
 
-// 仅在 WooCommerce 激活时加载通知模块
+// 仅在 WooCommerce 激活时加载通知模块（兼容插件加载顺序）
 if (class_exists('WooCommerce')) {
     require_once __DIR__ . '/tg-woo-notify.php';
+} else {
+    add_action('plugins_loaded', function () {
+        if (class_exists('WooCommerce')) {
+            require_once __DIR__ . '/tg-woo-notify.php';
+        }
+    }, 20);
 }

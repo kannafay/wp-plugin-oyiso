@@ -88,6 +88,18 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             return $this->mergeReleaseIntoTransient($transient, true);
         }
 
+        public function injectStoredUpdate($transient) {
+            if (!is_object($transient)) {
+                return $transient;
+            }
+
+            if (!is_admin() && !wp_doing_cron()) {
+                return $transient;
+            }
+
+            return $this->mergeReleaseIntoTransient($transient, false);
+        }
+
         public function injectPluginInfo($result, $action, $args) {
             if ($action !== 'plugin_information' || empty($args->slug) || $args->slug !== self::PLUGIN_SLUG) {
                 return $result;

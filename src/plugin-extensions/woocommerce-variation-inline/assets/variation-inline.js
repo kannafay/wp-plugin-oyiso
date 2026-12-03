@@ -531,6 +531,7 @@
                 lastSavedValues[vid + '_' + jQuery(this).data('field')] = jQuery(this).val();
             });
         }
+        bindPanelSync($variation);
     }
 
     // 展开面板编辑 → 同步回内联
@@ -647,9 +648,13 @@
         };
     }
 
+    function getProductId() {
+        return parseInt(config.product_id, 10) || parseInt($('#post_ID').val(), 10) || 0;
+    }
+
     function canUseOfficialVariationSave() {
         return !!(
-            config.product_id &&
+            getProductId() &&
             config.variation_save_action &&
             config.variation_save_nonce
         );
@@ -668,7 +673,7 @@
         data.push(
             { name: 'action', value: config.variation_save_action },
             { name: 'security', value: config.variation_save_nonce },
-            { name: 'product_id', value: config.product_id },
+            { name: 'product_id', value: getProductId() },
             { name: 'product-type', value: $('#product-type').val() || 'variable' }
         );
         return data;
@@ -950,7 +955,7 @@
                 data: {
                     action: config.generate_sku_action,
                     nonce: config.nonce,
-                    product_id: config.product_id,
+                    product_id: getProductId(),
                     mode: mode,
                     prefix: prefix,
                     use_abbr: useAbbr,
@@ -1156,7 +1161,7 @@
             url: config.ajaxurl,
             type: 'POST',
             dataType: 'json',
-            data: $.extend({action: config.clear_covers_action, nonce: config.nonce, product_id: config.product_id}, data)
+            data: $.extend({action: config.clear_covers_action, nonce: config.nonce, product_id: getProductId()}, data)
         });
         if (!response || !response.success) {
             throw new Error(response && response.data ? response.data.message : '清除失败，请重试。');
@@ -1263,7 +1268,7 @@
                 data: {
                     action: config.generate_sku_action,
                     nonce: config.nonce,
-                    product_id: config.product_id,
+                    product_id: getProductId(),
                     mode: m,
                     prefix: prefix,
                     use_abbr: useAbbr,
@@ -1342,7 +1347,7 @@
             var sku = $el.data('sku');
             if (!sku) return;
 
-            var $tip = $('<span class="oyiso-vi-sku-tip">' + sku + '</span>').appendTo('body');
+            var $tip = $('<span class="oyiso-vi-sku-tip"></span>').text(sku).appendTo('body');
             var rect = $el[0].getBoundingClientRect();
             $tip.css({
                 left: (rect.left + rect.width / 2 + window.scrollX) + 'px',

@@ -128,7 +128,11 @@ if (!empty($options['opt-disable-pingback'])) {
     // 兜底：用输出缓冲移除主题硬编码的 <link rel="pingback">
     add_action('template_redirect', function () {
         ob_start(function ($html) {
-            return preg_replace('/\s*<link\s+rel=[\'"]pingback[\'"][^>]*>\s*/i', '', $html);
+            if (!is_string($html) || stripos($html, 'pingback') === false) {
+                return $html;
+            }
+            $replaced = preg_replace('/\s*<link\s+rel=[\'"]pingback[\'"][^>]*>\s*/i', '', $html);
+            return $replaced !== null ? $replaced : $html;
         });
     }, 1);
 
