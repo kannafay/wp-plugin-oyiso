@@ -1,0 +1,542 @@
+import { createRoot, flushSync, useLayoutEffect, useRef } from '@wordpress/element';
+import { ChevronLeft, ChevronRight, RefreshCw, Square, SquareCheck, Trash2, X } from 'lucide-react';
+import { IconButton } from './panel-layout';
+
+const STATUSES = {
+    queued: '等待执行',
+    running: '执行中',
+    waiting: '等待确认',
+    awaiting_input: '等待补充',
+    blocked: '无法继续',
+    completed: '已完成',
+    failed: '执行失败',
+    cancelled: '已取消',
+};
+
+function syncUpdate(fn) {
+    try {
+        flushSync(fn);
+    } catch {
+        fn();
+    }
+}
+
+function HistoryRow({ item, inline, selecting, selected, current, busy, cancelling, callbacks }) {
+    const status = STATUSES[item.status] || item.status;
+    const Row = inline ? 'li' : 'tr';
+    const pick = (
+        <input
+            type="checkbox"
+            data-agent-history-pick={item.id}
+            aria-label={`选择对话：${item.title}`}
+            hidden={!selecting}
+            checked={selected.has(item.id)}
+            disabled={busy}
+            onChange={event => callbacks.pick(item.id, event.currentTarget.checked)}
+        />
+    );
+    const open = (
+        <button
+            type="button"
+            className={inline ? 'oyiso-agent-history-open' : 'button button-small'}
+            title={inline ? `${item.title}\n${item.updated}` : undefined}
+            data-agent-run={item.id}
+            aria-current={item.id === current ? 'true' : undefined}
+            onClick={() => callbacks.open(item.id)}
+        >
+            {inline ? (
+                <>
+                    <span className="oyiso-agent-history-title">{item.title}</span>
+                    <span className="oyiso-agent-history-meta">{status} · {item.updated.slice(5, 16)}</span>
+                </>
+            ) : '查看对话'}
+        </button>
+    );
+    const tools = (
+        <div className="oyiso-agent-history-row-actions">
+            {['queued', 'running', 'waiting'].includes(item.status) ? (
+                <button
+                    type="button"
+                    className="oyiso-agent-icon-button"
+                    title="取消任务"
+                    aria-label="取消任务"
+                    disabled={cancelling.has(item.id)}
+                    onClick={() => callbacks.cancel(item.id)}
+                >
+                    <Square aria-hidden="true" />
+                </button>
+            ) : null}
+            <button
+                type="button"
+                className="oyiso-agent-icon-button"
+                title={`删除对话：${item.title}`}
+                aria-label={`删除对话：${item.title}`}
+                data-agent-history-remove={item.id}
+                onClick={event => callbacks.remove(item.id, event.currentTarget)}
+            >
+                <Trash2 aria-hidden="true" />
+            </button>
+        </div>
+    );
+    return (
+        <Row className={inline ? 'oyiso-agent-history-item' : undefined}>
+            {inline ? pick : <td data-agent-history-select-column hidden={!selecting}>{pick}</td>}
+            {inline ? (
+                <>
+                    {open}
+                    {tools}
+                </>
+            ) : (
+                <>
+                    <td>{item.title}</td>
+                    <td>{status}</td>
+                    <td>{item.updated}</td>
+                    <td>{open}{tools}</td>
+                </>
+            )}
+        </Row>
+    );
+}
+
+function HistoryRows({ items, inline, loaded, loading, selecting, selected, current, busy, cancelling, callbacks }) {
+    if (items.length) {
+        return items.map(item => (
+            <HistoryRow
+                key={item.id}
+                item={item}
+                inline={inline}
+                selecting={selecting}
+                selected={selected}
+                current={current}
+                busy={busy}
+                cancelling={cancelling}
+                callbacks={callbacks}
+            />
+        ));
+    }
+    if (!loaded || loading) return null;
+    return inline
+        ? <li className="oyiso-agent-history-empty">暂无对话记录</li>
+        : <tr><td colSpan={5} className="oyiso-agent-history-empty">暂无对话记录</td></tr>;
+}
+
+function HistorySelectionBar({ selecting, selectedCount, allChecked, indeterminate, disabledAll, deleteDisabled, onToggleAll, onDelete }) {
+    const allRef = useRef(null);
+    useLayoutEffect(() => {
+        if (allRef.current) allRef.current.indeterminate = indeterminate;
+    }, [indeterminate]);
+
+    return (
+        <div className="oyiso-agent-history-selection" data-agent-history-selection hidden={!selecting}>
+            <label>
+                <input
+                    ref={allRef}
+                    type="checkbox"
+                    data-agent-history-all
+                    checked={allChecked}
+                    disabled={disabledAll}
+                    onChange={event => onToggleAll(event.currentTarget.checked)}
+                />
+                {' '}本页
+            </label>
+            <span data-agent-history-count>{`已选 ${selectedCount}`}</span>
+            <button
+                type="button"
+                className="button button-small"
+                data-agent-history-delete
+                disabled={deleteDisabled}
+                onClick={event => onDelete(event.currentTarget)}
+            >
+                删除
+            </button>
+        </div>
+    );
+}
+
+export function HistoryView({ inline, state, callbacks, onClose }) {
+    const { items, page, pages, selecting, selected, loading, loaded, notice, current, busy, cancelling } = state;
+    const selectedOnPage = items.filter(item => selected.has(item.id)).length;
+    const allChecked = !!items.length && selectedOnPage === items.length;
+    const indeterminate = selectedOnPage > 0 && selectedOnPage < items.length;
+    const manageLabel = selecting ? '取消选择' : '选择对话';
+
+    const selectionBar = (
+        <HistorySelectionBar
+            selecting={selecting}
+            selectedCount={selected.size}
+            allChecked={allChecked}
+            indeterminate={indeterminate}
+            disabledAll={!items.length || busy}
+            deleteDisabled={!selected.size || busy}
+            onToggleAll={callbacks.toggleAll}
+            onDelete={callbacks.deleteSelected}
+        />
+    );
+
+    if (inline) {
+        return (
+            <div className="oyiso-agent-history-inner">
+                <div className="oyiso-agent-history-heading">
+                    <h3 id="oyiso-agent-history-title">对话记录</h3>
+                    <IconButton
+                        icon={SquareCheck}
+                        label={manageLabel}
+                        data-agent-history-manage
+                        aria-pressed={String(selecting)}
+                        onClick={callbacks.toggleManage}
+                    />
+                    <IconButton
+                        icon={RefreshCw}
+                        label="刷新记录"
+                        data-agent-history-refresh
+                        aria-busy={String(loading)}
+                        onClick={callbacks.refresh}
+                    />
+                    <IconButton
+                        icon={X}
+                        label="关闭对话记录"
+                        data-agent-history-back
+                        onClick={onClose}
+                    />
+                </div>
+                {selectionBar}
+                <p className="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite">
+                    {notice}
+                </p>
+                <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" aria-busy={String(loading)}>
+                    <HistoryRows
+                        items={items}
+                        inline
+                        loaded={loaded}
+                        loading={loading}
+                        selecting={selecting}
+                        selected={selected}
+                        current={current}
+                        busy={busy}
+                        cancelling={cancelling}
+                        callbacks={callbacks}
+                    />
+                </ul>
+                <div className="oyiso-agent-pagination">
+                    <IconButton
+                        icon={ChevronLeft}
+                        label="上一页"
+                        data-agent-history-prev
+                        disabled={page <= 1}
+                        onClick={callbacks.prevPage}
+                    />
+                    <span data-agent-history-page>{`${page} / ${pages}`}</span>
+                    <IconButton
+                        icon={ChevronRight}
+                        label="下一页"
+                        data-agent-history-next
+                        disabled={page >= pages}
+                        onClick={callbacks.nextPage}
+                    />
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <div className="oyiso-agent-heading">
+                <p className="description">查看对话和执行过程，或选择对话批量删除。</p>
+                <div>
+                    <button
+                        type="button"
+                        className="button"
+                        data-agent-history-manage
+                        aria-pressed={String(selecting)}
+                        aria-label={manageLabel}
+                        title={manageLabel}
+                        onClick={callbacks.toggleManage}
+                    >
+                        {manageLabel}
+                    </button>
+                    {' '}
+                    <button
+                        type="button"
+                        className="button"
+                        data-agent-history-refresh
+                        aria-busy={String(loading)}
+                        onClick={callbacks.refresh}
+                    >
+                        刷新记录
+                    </button>
+                </div>
+            </div>
+            {selectionBar}
+            <p role="status" aria-live="polite" data-agent-history-notice>{notice}</p>
+            <div className="oyiso-agent-table-wrap">
+                <table className="widefat striped">
+                    <thead>
+                        <tr>
+                            <th data-agent-history-select-column hidden={!selecting}>选择</th>
+                            <th>对话</th>
+                            <th>状态</th>
+                            <th>更新时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody data-agent-history-body aria-busy={String(loading)}>
+                        <HistoryRows
+                            items={items}
+                            inline={false}
+                            loaded={loaded}
+                            loading={loading}
+                            selecting={selecting}
+                            selected={selected}
+                            current={current}
+                            busy={busy}
+                            cancelling={cancelling}
+                            callbacks={callbacks}
+                        />
+                    </tbody>
+                </table>
+            </div>
+            <div className="oyiso-agent-pagination">
+                <button
+                    type="button"
+                    className="button"
+                    data-agent-history-prev
+                    disabled={page <= 1}
+                    onClick={callbacks.prevPage}
+                >
+                    上一页
+                </button>
+                <span data-agent-history-page>{`${page} / ${pages}`}</span>
+                <button
+                    type="button"
+                    className="button"
+                    data-agent-history-next
+                    disabled={page >= pages}
+                    onClick={callbacks.nextPage}
+                >
+                    下一页
+                </button>
+            </div>
+        </>
+    );
+}
+
+export function createAgentHistory({ api, openRun, current, updated, removed, unavailable, canDelete, deleting, closePanelHistory }) {
+    const panel = document.getElementById('oyiso-agent-panel');
+    const dialogs = window.oyisoAgentDialogs;
+    const unavailableIds = new Set();
+    const cancelling = new Set();
+    let pending = [];
+    let returnFocus = null;
+    let busy = false;
+
+    const lists = [...document.querySelectorAll('[data-agent-runs]')].map(root => {
+        const inline = root.dataset.agentRuns === 'panel';
+        const reactRoot = createRoot(root);
+        for (const eventName of ['change', 'keypress']) {
+            root.addEventListener(eventName, event => event.stopPropagation());
+        }
+        return {
+            root,
+            inline,
+            reactRoot,
+            page: 1,
+            pages: 1,
+            items: [],
+            selected: new Set(),
+            selecting: false,
+            loading: false,
+            loaded: false,
+            notice: '',
+            again: false,
+        };
+    });
+
+    function renderList(list) {
+        list.root.toggleAttribute('data-agent-selecting', list.selecting);
+        const state = {
+            items: list.items,
+            page: list.page,
+            pages: list.pages,
+            selecting: list.selecting,
+            selected: new Set(list.selected),
+            loading: list.loading,
+            loaded: list.loaded,
+            notice: list.notice,
+            current: current(),
+            busy,
+            cancelling: new Set(cancelling),
+        };
+        const callbacks = {
+            open: openRun,
+            cancel: id => cancelTask(list, id),
+            remove: (id, trigger) => confirmDelete([id], trigger),
+            pick(id, checked) {
+                if (checked) list.selected.add(id);
+                else list.selected.delete(id);
+                renderList(list);
+            },
+            toggleManage() {
+                list.selecting = !list.selecting;
+                if (!list.selecting) list.selected.clear();
+                renderList(list);
+            },
+            toggleAll(checked) {
+                list.items.forEach(item => {
+                    if (checked) list.selected.add(item.id);
+                    else list.selected.delete(item.id);
+                });
+                renderList(list);
+            },
+            deleteSelected(trigger) {
+                confirmDelete([...list.selected], trigger);
+            },
+            refresh() {
+                load(list);
+            },
+            prevPage() {
+                if (!list.loading && list.page > 1) {
+                    list.page--;
+                    load(list);
+                }
+            },
+            nextPage() {
+                if (!list.loading && list.page < list.pages) {
+                    list.page++;
+                    load(list);
+                }
+            },
+        };
+        syncUpdate(() => {
+            list.reactRoot.render(
+                <HistoryView
+                    inline={list.inline}
+                    state={state}
+                    callbacks={callbacks}
+                    onClose={closePanelHistory}
+                />
+            );
+        });
+    }
+
+    async function cancelTask(list, id) {
+        if (cancelling.has(id)) return;
+        cancelling.add(id);
+        lists.forEach(renderList);
+        try {
+            updated(await api('runs/' + id + '/cancel', { method: 'POST', body: '{}' }));
+            reload(true);
+        } catch (error) {
+            if (error.status === 404 && error.code === 'agent_task_missing') {
+                unavailable(id);
+            } else {
+                list.notice = error.message;
+                renderList(list);
+                if (error.status === 409) reload(true);
+            }
+        } finally {
+            cancelling.delete(id);
+            lists.forEach(renderList);
+        }
+    }
+
+    async function load(list) {
+        if (list.loading || (list.inline && (list.root.hidden || panel.hidden))) return;
+        list.loading = true;
+        list.loaded = false;
+        list.notice = list.items.length ? '' : '正在读取记录…';
+        renderList(list);
+        try {
+            let data;
+            while (true) {
+                data = await api(`runs?page=${list.page}`);
+                list.pages = Number.isSafeInteger(data.pages) ? Math.max(1, data.pages) : 1;
+                if (list.page <= list.pages) break;
+                list.page = list.pages;
+            }
+            list.items = data.items.filter(item => !unavailableIds.has(item.id));
+            list.loaded = true;
+            list.notice = '';
+        } catch (error) {
+            list.notice = error.message;
+        } finally {
+            list.loading = false;
+            renderList(list);
+            if (list.again) {
+                list.again = false;
+                load(list);
+            }
+        }
+    }
+
+    function confirmDelete(ids, trigger) {
+        if (!ids.length || busy || !canDelete() || !dialogs) return;
+        pending = [...ids];
+        returnFocus = trigger;
+        dialogs.openDelete({
+            description: `确定删除${ids.length === 1 ? '这条' : `所选 ${ids.length} 条`}对话及其附件？附件删除后无法恢复，正在执行的任务也会停止。`,
+            onConfirm: async () => {
+                if (busy || !pending.length || !canDelete()) return;
+                busy = true;
+                deleting(true);
+                dialogs.setDeleteBusy(true);
+                dialogs.setDeleteError('');
+                try {
+                    const result = await api('runs', { method: 'DELETE', body: JSON.stringify({ ids: pending }) });
+                    result.deleted.forEach(id => unavailableIds.add(id));
+                    for (const list of lists) {
+                        result.deleted.forEach(id => list.selected.delete(id));
+                        list.items = list.items.filter(item => !result.deleted.includes(item.id));
+                        renderList(list);
+                    }
+                    removed(result.deleted);
+                    busy = false;
+                    dialogs.setDeleteBusy(false);
+                    dialogs.closeDelete();
+                    reload(true);
+                } catch (error) {
+                    dialogs.setDeleteError(error.message);
+                } finally {
+                    busy = false;
+                    dialogs.setDeleteBusy(false);
+                    deleting(false);
+                    lists.forEach(renderList);
+                }
+            },
+            onClose: () => {
+                pending = [];
+                const opener = returnFocus;
+                returnFocus = null;
+                if (opener?.isConnected) opener.focus({ preventScroll: true });
+            },
+        });
+    }
+
+    lists.forEach(renderList);
+
+    function reload(force = false) {
+        lists.forEach(list => {
+            if (force && list.loading) list.again = true;
+            else load(list);
+        });
+    }
+
+    function forget(id) {
+        unavailableIds.add(id);
+        for (const list of lists) {
+            list.selected.delete(id);
+            list.items = list.items.filter(item => item.id !== id);
+            renderList(list);
+        }
+        reload(true);
+    }
+
+    return {
+        reload,
+        forget,
+        reloadPanel: () => {
+            const list = lists.find(item => item.inline);
+            if (list) load(list);
+        },
+        setCurrent: () => lists.forEach(renderList),
+    };
+}

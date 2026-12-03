@@ -34,10 +34,8 @@ const shellScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent-s
 const panelScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/panel.js'), 'utf8');
 const markdownVendor = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/lib/markdown-it.min.js'), 'utf8');
 const markdownScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/markdown.js'), 'utf8');
-const historyScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/history.js'), 'utf8');
 const pageScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/page-context.js'), 'utf8');
 const modalScript = fs.readFileSync(path.join(repo, 'src/admin/assets/modal-motion.js'), 'utf8');
-const composerScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/composer.js'), 'utf8');
 const liveScript = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/live.js'), 'utf8');
 const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
@@ -135,8 +133,7 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     window.eval(panelScript);
     window.eval(markdownVendor);
     window.eval(markdownScript);
-    window.eval(modalScript); window.eval(historyScript);
-    window.eval(composerScript);
+    window.eval(modalScript);
     window.eval(liveScript);
     window.eval(pageScript);
     view.afterGeometry?.(window);

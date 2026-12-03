@@ -230,10 +230,8 @@ final class Oyiso_Agent_Admin
         wp_add_inline_script('oyiso-agent-page', 'window.oyisoAgent.pageContext = ' . wp_json_encode(Oyiso_Agent_Page_Context::current()) . ';', 'before');
         wp_enqueue_script('oyiso-agent-markdown-it', plugins_url('assets/lib/markdown-it.min.js', __FILE__), [], '15.0.3', true);
         wp_enqueue_script('oyiso-agent-markdown', plugins_url('assets/markdown.js', __FILE__), ['oyiso-agent-markdown-it'], (string) filemtime(__DIR__ . '/assets/markdown.js'), true);
-        wp_enqueue_script('oyiso-agent-history', plugins_url('assets/history.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/history.js'), true);
-        wp_enqueue_script('oyiso-agent-composer', plugins_url('assets/composer.js', __FILE__), ['oyiso-agent-shell'], (string) filemtime(__DIR__ . '/assets/composer.js'), true);
         wp_enqueue_script('oyiso-agent-live', plugins_url('assets/live.js', __FILE__), [], (string) filemtime(__DIR__ . '/assets/live.js'), true);
-        wp_enqueue_script('oyiso-agent', plugins_url('assets/agent.js', __FILE__), ['jquery', 'oyiso-agent-panel', 'oyiso-agent-page', 'oyiso-agent-markdown', 'oyiso-agent-history', 'oyiso-agent-composer', 'oyiso-agent-live'], (string) filemtime(__DIR__ . '/assets/agent.js'), true);
+        wp_enqueue_script('oyiso-agent', plugins_url('assets/agent.js', __FILE__), ['jquery', 'oyiso-agent-panel', 'oyiso-agent-page', 'oyiso-agent-markdown', 'oyiso-agent-live'], (string) filemtime(__DIR__ . '/assets/agent.js'), true);
         wp_localize_script('oyiso-agent-panel', 'oyisoAgent', ['url' => rest_url('oyiso-agent/v1/'), 'nonce' => wp_create_nonce('wp_rest'), 'user' => get_current_user_id(), 'enabled' => Oyiso_Agent_Config::enabled(), 'supported' => Oyiso_Agent_Config::supported(), 'writeTools' => Oyiso_Agent_Permissions::granted(), 'models' => Oyiso_Agent_Connections::choices(), 'attachmentMaxFile' => min(Oyiso_Agent_Attachments::MAX_FILE, wp_max_upload_size()), 'attachmentMaxImage' => min(Oyiso_Agent_Attachments::MAX_IMAGE_UPLOAD, wp_max_upload_size()), 'attachmentMaxVideo' => min(Oyiso_Agent_Attachments::MAX_VIDEO_UPLOAD, wp_max_upload_size()), 'attachmentMaxTotal' => min(Oyiso_Agent_Attachments::MAX_UPLOAD_TOTAL, max(0, wp_convert_hr_to_bytes(ini_get('post_max_size') ?: '8M') - 65536)), 'attachmentTextPreview' => Oyiso_Agent_Attachments::MAX_TEXT_PREVIEW]);
         wp_add_inline_script('oyiso-agent-panel', 'window.oyisoAgent.contextModels = ' . wp_json_encode(Oyiso_Agent_Context::models()) . ';', 'after');
     }
@@ -273,19 +271,12 @@ final class Oyiso_Agent_Admin
         if (!self::available()) {
             return;
         }
-        readfile(__DIR__ . '/assets/lucide.svg');
         ?>
         <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
         <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing></div>
         <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" data-agent-panel-mount
             data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-labelledby="oyiso-agent-title" hidden></aside>
         <?php
-    }
-
-    private static function icon(string $name, string $class = ''): void
-    {
-        $class = $class === '' ? '' : ' class="' . esc_attr($class) . '"';
-        echo '<svg' . $class . ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#oyiso-agent-lucide-' . esc_attr($name) . '"></use></svg>';
     }
 
     public static function connection(): void
@@ -312,14 +303,7 @@ final class Oyiso_Agent_Admin
             echo '<p class="description">请先启用 AI Agent 并保存配置，刷新页面后查看对话记录。</p>';
             return;
         }
-        echo '<div id="oyiso-agent-history" class="oyiso-agent" data-agent-runs="history"><div class="oyiso-agent-heading"><p class="description">查看对话和执行过程，或选择对话批量删除。</p><div><button type="button" class="button" data-agent-history-manage aria-pressed="false">选择对话</button> <button type="button" class="button" data-agent-history-refresh>刷新记录</button></div></div>';
-        self::historySelection();
-        echo '<p role="status" aria-live="polite" data-agent-history-notice></p><div class="oyiso-agent-table-wrap"><table class="widefat striped"><thead><tr><th data-agent-history-select-column hidden>选择</th><th>对话</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody data-agent-history-body><tr><td colspan="5">正在读取记录…</td></tr></tbody></table></div><div class="oyiso-agent-pagination"><button type="button" class="button" data-agent-history-prev>上一页</button><span data-agent-history-page></span><button type="button" class="button" data-agent-history-next>下一页</button></div></div>';
-    }
-
-    private static function historySelection(): void
-    {
-        echo '<div class="oyiso-agent-history-selection" data-agent-history-selection hidden><label><input type="checkbox" data-agent-history-all> 本页</label><span data-agent-history-count>已选 0</span><button type="button" class="button button-small" data-agent-history-delete disabled>删除</button></div>';
+        echo '<div id="oyiso-agent-history" class="oyiso-agent" data-agent-runs="history"></div>';
     }
 
     public static function tools(): void

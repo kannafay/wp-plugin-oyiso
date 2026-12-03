@@ -71,7 +71,7 @@
     let fullscreenPreviousFloating = false;
     const messageView = views.mountMessages(messages, {
         paint: paintMessage,
-        renderFiles: (container, files) => composer?.renderFiles(container, files),
+        getComposer: () => composer,
         onAction: messageAction,
     });
     const renderProposals = views.mountProposals($('[data-agent-changes]'), messages, {
@@ -300,20 +300,6 @@
         if (text !== undefined) element.textContent = text;
         return element;
     };
-
-    function createIcon(name) {
-        const namespace = 'http://www.w3.org/2000/svg';
-        const icon = document.createElementNS(namespace, 'svg');
-        const attributes = {
-            viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
-            'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false',
-        };
-        for (const [attribute, value] of Object.entries(attributes)) icon.setAttribute(attribute, value);
-        const use = document.createElementNS(namespace, 'use');
-        use.setAttribute('href', `#oyiso-agent-lucide-${name}`);
-        icon.append(use);
-        return icon;
-    }
 
     async function api(path, options = {}) {
         const { live, ...init } = options;
@@ -606,7 +592,7 @@
         prompt.disabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
         $('[data-agent-attach]').disabled = prompt.disabled;
         $('[data-agent-file]').disabled = prompt.disabled;
-        document.querySelectorAll('[data-agent-attachments] button').forEach(button => { button.disabled = prompt.disabled; });
+        composer?.setDisabled(prompt.disabled);
         shell.update({
             modelDisabled,
             modelMenuOpen: !modelDisabled && shell.getSnapshot().modelMenuOpen,
@@ -1222,7 +1208,6 @@
         },
         hideLauncher: () => setLauncherVisible(false),
     });
-    $('[data-agent-history-back]').addEventListener('click', () => setHistory(false));
     historyDismiss.addEventListener('click', () => setHistory(false));
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
     panel.addEventListener('oyiso-agent-geometry-start', () => {
@@ -1314,9 +1299,10 @@
         }
         finally { cancelling.delete(id); controls(); }
     });
-    composer = window.oyisoAgentComposer({ panel, prompt, key: storageKey, api, notice: showNotice, createIcon });
+    composer = window.oyisoAgentComposer({ panel, prompt, key: storageKey, api, notice: showNotice });
     history = window.oyisoAgentHistory({
         api, openRun, current: () => runId, unavailable: unavailableRun,
+        closePanelHistory: () => setHistory(false),
         updated: data => { if (data.id === runId) render(data); },
         canDelete: () => !sending && !changing.size,
         deleting: value => { deleting = value; controls(); },

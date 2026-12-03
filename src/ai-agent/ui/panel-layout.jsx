@@ -1,5 +1,5 @@
 import { memo } from '@wordpress/element';
-import { ArrowUp, ChevronLeft, ChevronRight, FileText, Paperclip, RefreshCw, Square, SquareCheck, X } from 'lucide-react';
+import { ArrowUp, FileText, Paperclip, Square } from 'lucide-react';
 
 export function IconButton({ icon: Icon, label, ...props }) {
     return (
@@ -27,28 +27,7 @@ const HistoryPane = memo(function HistoryPane() {
     return (
         <>
             <section id="oyiso-agent-panel-history" className="oyiso-agent-panel-history" data-agent-runs="panel"
-                aria-labelledby="oyiso-agent-history-title" hidden>
-                <div className="oyiso-agent-history-inner">
-                    <div className="oyiso-agent-history-heading">
-                        <h3 id="oyiso-agent-history-title">对话记录</h3>
-                        <IconButton icon={SquareCheck} label="选择对话" data-agent-history-manage aria-pressed={false} />
-                        <IconButton icon={RefreshCw} label="刷新记录" data-agent-history-refresh />
-                        <IconButton icon={X} label="关闭对话记录" data-agent-history-back />
-                    </div>
-                    <div className="oyiso-agent-history-selection" data-agent-history-selection hidden>
-                        <label><input type="checkbox" data-agent-history-all /> 本页</label>
-                        <span data-agent-history-count>已选 0</span>
-                        <button type="button" className="button button-small" data-agent-history-delete disabled>删除</button>
-                    </div>
-                    <p className="oyiso-agent-history-notice" data-agent-history-notice role="status" aria-live="polite" />
-                    <ul className="oyiso-agent-history-list" data-agent-history-body aria-label="历史对话" />
-                    <div className="oyiso-agent-pagination">
-                        <IconButton icon={ChevronLeft} label="上一页" data-agent-history-prev />
-                        <span data-agent-history-page />
-                        <IconButton icon={ChevronRight} label="下一页" data-agent-history-next />
-                    </div>
-                </div>
-            </section>
+                aria-labelledby="oyiso-agent-history-title" hidden />
             <button type="button" className="oyiso-agent-history-dismiss" data-agent-history-dismiss tabIndex={-1}
                 aria-label="关闭对话记录" hidden />
         </>

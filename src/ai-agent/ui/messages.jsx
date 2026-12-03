@@ -1,5 +1,6 @@
 import { createRoot, flushSync, useLayoutEffect, useRef } from '@wordpress/element';
 import { Copy, Pencil, RotateCw, SquarePen } from 'lucide-react';
+import { MessageAttachments } from './composer';
 
 const actions = {
     copy: ['复制消息', Copy],
@@ -25,20 +26,12 @@ function MessageActions({ row, canRevise, onAction }) {
     );
 }
 
-function Message({ row, canRevise, onAction, paint, renderFiles }) {
+function Message({ row, canRevise, onAction, paint, getComposer }) {
     const content = useRef(null);
-    const files = useRef(null);
-    const { role, text, partial, animate, attachments, attachmentsKey } = row;
+    const { role, text, partial, animate, attachments } = row;
     useLayoutEffect(() => {
         if (content.current && !partial) paint(content.current, text, role, animate);
     }, [text, role, partial, animate, paint]);
-    useLayoutEffect(() => {
-        const host = files.current;
-        if (!host) return;
-        renderFiles(host, attachments);
-        return () => host.replaceChildren();
-    // Saved attachments are immutable until their serialized values change.
-    }, [attachmentsKey, renderFiles]);
     const user = role === 'user';
     return (
         <article className={`oyiso-agent-message is-${user ? 'user' : 'assistant'}${row.streaming ? ' is-streaming' : ''}`}
@@ -50,7 +43,9 @@ function Message({ row, canRevise, onAction, paint, renderFiles }) {
             {row.fileNames ? <span className="description">{row.fileNames}</span> : null}
             {row.index !== undefined ? (
                 <>
-                    <div data-agent-message-files ref={files} />
+                    <div data-agent-message-files>
+                        <MessageAttachments attachments={attachments} composer={getComposer?.()} />
+                    </div>
                     <MessageActions row={row} canRevise={canRevise} onAction={onAction} />
                     <div data-agent-message-editor-mount />
                     {!user ? <div data-agent-proposal-mount /> : null}

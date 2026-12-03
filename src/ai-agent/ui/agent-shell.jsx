@@ -6,9 +6,10 @@ import { Check, ChevronDown, Maximize, MessageCircle, Minimize, PanelLeft, Panel
 import { ContextMenuContent, DropdownMenuContent } from './menus';
 import { IconButton, PanelLayout } from './panel-layout';
 import { mountMessages } from './messages';
-import { mountHistoryList } from './history-list';
 import { mountProposals, proposalFieldLabels } from './proposals';
 import { createAgentDialogs } from './dialogs';
+import { createAgentComposer } from './composer';
+import { createAgentHistory } from './history';
 
 const layouts = [
     { value: 'left', label: '左侧', name: '左侧分屏', Icon: PanelLeft },
@@ -185,7 +186,9 @@ if (panel && launcher) {
     window.oyisoAgentShell = { update, getSnapshot, connect: actions => update({ actions }) };
     window.oyisoAgentDialogs = dialogsApi;
     window.oyisoAgentFilePreview = filePreviewApi;
-    window.oyisoAgentViews = { mountMessages, mountHistoryList, mountProposals, proposalFieldLabels };
+    window.oyisoAgentComposer = createAgentComposer;
+    window.oyisoAgentHistory = createAgentHistory;
+    window.oyisoAgentViews = { mountMessages, mountProposals, proposalFieldLabels };
     const root = createRoot(panel);
     // Geometry initialization immediately measures the launcher element.
     flushSync(() => root.render(<AssistantShell />));
