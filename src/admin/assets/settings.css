@@ -2279,6 +2279,28 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 /* Dependent multi-level settings collapsible disclosure (collapsed by default) */
+.oyiso-setting-switch-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-inline-size: 0;
+}
+
+.oyiso-setting-switch-row > [data-setting-control] {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
+.oyiso-setting-config-trigger-slot {
+    flex: none;
+    padding-block-start: 2px;
+}
+
+.oyiso-setting-attached-config {
+    min-inline-size: 0;
+}
+
 .oyiso-dependent-disclosure {
     min-inline-size: 0;
 }
@@ -2286,16 +2308,17 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-dependent-disclosure-trigger {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-block-size: 32px;
-    padding: 0 12px 0 10px;
+    gap: 5px;
+    min-block-size: 30px;
+    padding: 0 11px 0 9px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
     background: var(--oyiso-bg);
-    color: var(--oyiso-fg);
+    color: var(--oyiso-sidebar-fg);
     font: inherit;
     font-size: 12.5px;
     font-weight: 500;
+    white-space: nowrap;
     box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
     cursor: pointer;
     outline: none;
@@ -2305,6 +2328,13 @@ body:has(.oyiso-settings) #wpfooter {
 .oyiso-dependent-disclosure-trigger:hover {
     border-color: var(--oyiso-input);
     background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-dependent-disclosure-trigger[aria-expanded="true"] {
+    border-color: var(--oyiso-input);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
 }
 
 .oyiso-dependent-disclosure-trigger:focus-visible {
@@ -2313,7 +2343,7 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-dependent-disclosure-panel > [data-setting-collapsible-body] {
-    margin-block-start: 12px;
+    margin-block-start: 14px;
     padding: 14px 16px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
@@ -2322,6 +2352,22 @@ body:has(.oyiso-settings) #wpfooter {
 
 .oyiso-dependent-disclosure-panel > [data-setting-collapsible-body] > .oyiso-settings-tabbar {
     margin-block-end: 12px;
+}
+
+.oyiso-dependent-disclosure-panel .oyiso-setting {
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 8px 18px;
+}
+
+.oyiso-dependent-disclosure-panel .oyiso-setting:has(> .oyiso-setting-body:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media screen and (max-width: 640px) {
+    .oyiso-setting-switch-row {
+        flex-wrap: wrap;
+        gap: 8px 12px;
+    }
 }
 
 :is(.oyiso-setting-group-trigger, .oyiso-agent-advanced-trigger):hover {

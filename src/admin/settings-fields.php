@@ -22,23 +22,63 @@ final class Oyiso_Admin_Settings_Fields
 
     public function renderList(array $fields, array $values, string $prefix): void
     {
-        foreach ($fields as $field) {
-            $this->render($field, $values, $prefix);
+        $count = count($fields);
+        for ($i = 0; $i < $count; $i++) {
+            $attached = null;
+            if (self::isPairedConfig($fields, $i, $prefix)) {
+                $attached = $fields[$i + 1];
+                $i++;
+            }
+            $this->render($fields[$i], $values, $prefix, $attached);
         }
     }
 
     public function renderPage(array $fields, array $values, string $prefix): void
     {
         $groupOpen = false;
-        foreach ($fields as $field) {
+        $count = count($fields);
+        for ($i = 0; $i < $count; $i++) {
+            $field = $fields[$i];
             $type = $field['type'];
             $standalone = $type === 'heading' || (in_array($type, ['callback', 'fieldset', 'widget'], true) && empty($field['title']));
             if ($groupOpen && $standalone) echo '</div>';
             if (!$groupOpen && !$standalone) echo '<div class="oyiso-settings-block">';
             $groupOpen = !$standalone;
-            $this->render($field, $values, $prefix);
+            $attached = null;
+            if (self::isPairedConfig($fields, $i, $prefix)) {
+                $attached = $fields[$i + 1];
+                $i++;
+            }
+            $this->render($field, $values, $prefix, $attached);
         }
         if ($groupOpen) echo '</div>';
+    }
+
+    private static function isPairedConfig(array $fields, int $index, string $prefix): bool
+    {
+        $current = $fields[$index] ?? null;
+        $next = $fields[$index + 1] ?? null;
+        if (!is_array($current) || !is_array($next)) return false;
+        if (($current['type'] ?? '') !== 'switcher' || empty($current['id'])) return false;
+        if (!in_array($next['type'] ?? '', ['tabbed', 'fieldset', 'group'], true)) return false;
+        if (($next['id'] ?? '') === 'agent_advanced') return false;
+
+        $expectedName = $prefix . '[' . $current['id'] . ']';
+        $nextConditions = self::conditions($next, $prefix);
+        if (count($nextConditions) !== 1) return false;
+        [$depName, $depOp, $depVal] = $nextConditions[0];
+        if ($depName !== $expectedName || $depOp !== '==' || !in_array($depVal, [true, 'true', '1', 1], true)) {
+            return false;
+        }
+
+        // Only merge when no other sibling depends on this switcher.
+        foreach ($fields as $otherIndex => $other) {
+            if ($otherIndex === $index || $otherIndex === $index + 1 || !is_array($other)) continue;
+            foreach (self::conditions($other, $prefix) as $rule) {
+                if (($rule[0] ?? '') === $expectedName) return false;
+            }
+        }
+        return true;
     }
 
     private static function name(array $field, string $prefix): string
@@ -82,7 +122,7 @@ final class Oyiso_Admin_Settings_Fields
         return $result;
     }
 
-    private function render(array $field, array $values, string $prefix): void
+    private function render(array $field, array $values, string $prefix, ?array $attached = null): void
     {
         $type = $field['type'];
         if ($type === 'heading') {
@@ -95,9 +135,12 @@ final class Oyiso_Admin_Settings_Fields
         $value = $field['value'] ?? $values[$id] ?? $field['default'] ?? '';
         $conditions = self::conditions($field, $prefix);
         $class = 'oyiso-setting oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
+        if ($attached !== null) $class .= ' oyiso-setting-has-config';
         $title = $field['title'] ?? '';
         $adv = $id === 'agent_advanced';
         $collapsible = !$adv && $conditions !== [] && in_array($type, ['fieldset', 'tabbed'], true);
+        $attachedKey = $attached !== null ? 'oyiso-setting-' . ++$this->sequence : '';
+        $attachedConditions = $attached !== null ? self::conditions($attached, $prefix) : [];
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
             <?php if ($conditions) echo 'data-setting-when="' . esc_attr(wp_json_encode($conditions)) . '"'; ?>>
@@ -107,44 +150,90 @@ final class Oyiso_Admin_Settings_Fields
             <div class="oyiso-setting-body">
                 <?php
                 if (!empty($field['before'])) echo $field['before'];
+                if ($attached !== null) {
+                    echo '<div class="oyiso-setting-switch-row">';
+                }
                 if ($collapsible) {
                     printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
                 }
-                if ($type === 'callback') {
-                    if (is_callable($field['function'] ?? null)) ($field['function'])($field['args'] ?? null);
-                } elseif ($type === 'wp_editor') {
-                    wp_editor((string) $value, $key, [
-                        'textarea_name' => $name,
-                        'media_buttons' => $field['media_buttons'] ?? false,
-                        'wpautop' => $field['wpautop'] ?? false,
-                        'editor_height' => (int) ($field['height'] ?? 200),
-                    ]);
-                } elseif ($type === 'fieldset') {
-                    if ($adv) echo '<div id="oyiso-agent-advanced"></div><div id="oyiso-agent-advanced-fields">';
-                    $this->renderList($field['fields'], is_array($value) ? $value : [], $name);
-                    if ($adv) echo '</div>';
-                } elseif ($type === 'tabbed') {
-                    $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
-                    printf('<div id="%s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
-                    foreach ($field['tabs'] as $index => $tab) {
-                        printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === 0 ? '' : 'hidden');
-                        $this->renderList($tab['fields'], is_array($value) ? $value : [], $name);
-                        echo '</div>';
-                    }
-                } else {
-                    $control = self::descriptor($field);
-                    $control['key'] = $key;
-                    $control['name'] = $name;
-                    $control['value'] = $value;
-                    $this->controls[] = $control;
-                    printf('<div data-setting-control="%s"></div>', esc_attr($key));
-                }
+                $this->renderControl($field, $key, $name, $value, $adv);
                 if ($collapsible) echo '</div>';
+                if ($attached !== null) {
+                    printf(
+                        '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s" data-setting-when="%s"></div></div>',
+                        esc_attr($attachedKey),
+                        esc_attr(wp_json_encode($attachedConditions))
+                    );
+                }
                 if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
                 if (!empty($field['desc'])) {
                     printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
                 }
+                if ($attached !== null) {
+                    $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix, $attachedConditions);
+                }
                 ?>
+            </div>
+        </div>
+        <?php
+    }
+
+    private function renderControl(array $field, string $key, string $name, mixed $value, bool $adv = false): void
+    {
+        $type = $field['type'];
+        if ($type === 'callback') {
+            if (is_callable($field['function'] ?? null)) ($field['function'])($field['args'] ?? null);
+        } elseif ($type === 'wp_editor') {
+            wp_editor((string) $value, $key, [
+                'textarea_name' => $name,
+                'media_buttons' => $field['media_buttons'] ?? false,
+                'wpautop' => $field['wpautop'] ?? false,
+                'editor_height' => (int) ($field['height'] ?? 200),
+            ]);
+        } elseif ($type === 'fieldset') {
+            if ($adv) echo '<div id="oyiso-agent-advanced"></div><div id="oyiso-agent-advanced-fields">';
+            $this->renderList($field['fields'], is_array($value) ? $value : [], $name);
+            if ($adv) echo '</div>';
+        } elseif ($type === 'tabbed') {
+            $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
+            printf('<div id="%s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
+            foreach ($field['tabs'] as $index => $tab) {
+                printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === 0 ? '' : 'hidden');
+                $this->renderList($tab['fields'], is_array($value) ? $value : [], $name);
+                echo '</div>';
+            }
+        } else {
+            $control = self::descriptor($field);
+            $control['key'] = $key;
+            $control['name'] = $name;
+            $control['value'] = $value;
+            $this->controls[] = $control;
+            printf('<div data-setting-control="%s"></div>', esc_attr($key));
+        }
+    }
+
+    private function renderAttachedConfig(array $field, string $key, array $values, string $prefix, array $conditions): void
+    {
+        $type = $field['type'];
+        $id = $field['id'] ?? '';
+        $name = self::name($field, $prefix);
+        $value = $field['value'] ?? $values[$id] ?? $field['default'] ?? '';
+        $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
+        ?>
+        <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
+            data-setting-when="<?php echo esc_attr(wp_json_encode($conditions)); ?>">
+            <div class="oyiso-setting-body">
+                <div data-setting-collapsible="<?php echo esc_attr($key); ?>" data-collapsible-label="配置" data-collapsible-attached="1"></div>
+                <div data-setting-collapsible-body="<?php echo esc_attr($key); ?>">
+                    <?php
+                    if (!empty($field['before'])) echo $field['before'];
+                    $this->renderControl($field, $key, $name, $value, false);
+                    if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
+                    if (!empty($field['desc'])) {
+                        printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
+                    }
+                    ?>
+                </div>
             </div>
         </div>
         <?php

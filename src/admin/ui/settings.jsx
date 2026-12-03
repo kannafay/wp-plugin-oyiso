@@ -128,7 +128,7 @@ function AdvancedSettings({ fields }) {
     );
 }
 
-function DependentDisclosure({ body, label }) {
+function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
     const panel = useRef(null);
     const [open, setOpen] = useState(false);
 
@@ -138,9 +138,32 @@ function DependentDisclosure({ body, label }) {
         }
     }, [body]);
 
+    useEffect(() => {
+        if (!errors || !Object.keys(errors).length || !body) return;
+        const container = body.closest('[data-setting-id]');
+        const containerId = container?.dataset?.settingId;
+        if (containerId && Object.hasOwn(errors, containerId)) {
+            setOpen(true);
+            return;
+        }
+        for (const errorId of Object.keys(errors)) {
+            if (body.querySelector('[data-setting-id="' + CSS.escape(errorId) + '"]')) {
+                setOpen(true);
+                return;
+            }
+        }
+    }, [errors, body]);
+
+    const triggerButton = (
+        <Collapsible.Trigger className={'oyiso-dependent-disclosure-trigger' + (attached ? ' is-attached' : '')}>
+            <ChevronDown size={13.5} strokeWidth={2} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+            <span>{attached ? (open ? '收起配置' : '配置') : ((open ? '收起' : '展开') + label)}</span>
+        </Collapsible.Trigger>
+    );
+
     return (
         <Collapsible.Root
-            className="oyiso-dependent-disclosure"
+            className={'oyiso-dependent-disclosure' + (attached ? ' is-attached' : '')}
             open={open}
             onOpenChange={nextOpen => {
                 setOpen(nextOpen);
@@ -149,10 +172,7 @@ function DependentDisclosure({ body, label }) {
                 }
             }}
         >
-            <Collapsible.Trigger className="oyiso-dependent-disclosure-trigger">
-                <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
-                <span>{open ? '收起' : '展开'}{label}</span>
-            </Collapsible.Trigger>
+            {triggerSlot ? createPortal(triggerButton, triggerSlot) : triggerButton}
             <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted />
         </Collapsible.Root>
     );
@@ -360,7 +380,15 @@ function Settings({ schema, config, form }) {
         [...form.querySelectorAll('[data-setting-collapsible]')].map(host => {
             const key = host.dataset.settingCollapsible;
             const body = form.querySelector('[data-setting-collapsible-body="' + key + '"]');
-            return body ? { key, host, body, label: host.dataset.collapsibleLabel || '详细配置' } : null;
+            const triggerSlot = form.querySelector('[data-setting-collapsible-trigger="' + key + '"]');
+            return body ? {
+                key,
+                host,
+                body,
+                triggerSlot,
+                attached: host.dataset.collapsibleAttached === '1',
+                label: host.dataset.collapsibleLabel || '详细配置',
+            } : null;
         }).filter(Boolean)
     ), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
@@ -796,7 +824,13 @@ function Settings({ schema, config, form }) {
             })}
             {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
             {dependentDisclosures.map(item => createPortal(
-                <DependentDisclosure body={item.body} label={item.label} />,
+                <DependentDisclosure
+                    body={item.body}
+                    triggerSlot={item.triggerSlot}
+                    label={item.label}
+                    attached={item.attached}
+                    errors={errors}
+                />,
                 item.host,
                 item.key
             ))}
