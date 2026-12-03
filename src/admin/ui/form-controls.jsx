@@ -84,7 +84,7 @@ export function SettingsDisclosure({
                 {trigger}
             </Collapsible.Trigger>
             <Collapsible.Panel className={joinClasses('oyiso-settings-collapsible', panelClassName)} keepMounted={keepMounted}>
-                {children}
+                <div className="oyiso-settings-collapsible-clip">{children}</div>
             </Collapsible.Panel>
         </Collapsible.Root>
     );
@@ -122,7 +122,7 @@ export function SettingsAccordionItem({
                 </Accordion.Trigger>
             </Accordion.Header>
             <Accordion.Panel className={joinClasses('oyiso-ui-accordion-panel', panelClassName)} keepMounted={keepMounted}>
-                {children}
+                <div className="oyiso-settings-collapsible-clip">{children}</div>
             </Accordion.Panel>
         </Accordion.Item>
     );

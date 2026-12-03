@@ -123,7 +123,9 @@ function AdvancedSettings({ fields }) {
                 <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
                 高级选项
             </Collapsible.Trigger>
-            <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible" keepMounted />
+            <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                <div ref={panel} className="oyiso-settings-collapsible-clip" />
+            </Collapsible.Panel>
         </Collapsible.Root>
     );
 }
@@ -173,7 +175,9 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             }}
         >
             {triggerSlot ? createPortal(triggerButton, triggerSlot) : triggerButton}
-            <Collapsible.Panel ref={panel} className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted />
+            <Collapsible.Panel className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted>
+                <div ref={panel} className="oyiso-settings-collapsible-clip" />
+            </Collapsible.Panel>
         </Collapsible.Root>
     );
 }

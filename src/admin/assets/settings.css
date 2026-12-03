@@ -2342,7 +2342,7 @@ body:has(.oyiso-settings) #wpfooter {
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
-.oyiso-dependent-disclosure-panel > [data-setting-collapsible-body] {
+.oyiso-dependent-disclosure-panel [data-setting-collapsible-body] {
     margin-block-start: 14px;
     padding: 14px 16px;
     border: 1px solid var(--oyiso-border);
@@ -2350,7 +2350,7 @@ body:has(.oyiso-settings) #wpfooter {
     background: var(--oyiso-bg);
 }
 
-.oyiso-dependent-disclosure-panel > [data-setting-collapsible-body] > .oyiso-settings-tabbar {
+.oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-settings-tabbar {
     margin-block-end: 12px;
 }
 
@@ -2402,32 +2402,29 @@ body:has(.oyiso-settings) #wpfooter {
     transform: rotate(90deg);
 }
 
-.oyiso-settings-collapsible {
-    block-size: var(--collapsible-panel-height);
-    overflow: clip;
-    overflow-clip-margin: 2px;
-    transition: block-size 240ms var(--oyiso-settings-easing), opacity 200ms ease;
+.oyiso-settings-collapsible,
+.oyiso-ui-accordion-panel {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+        grid-template-rows 240ms var(--oyiso-settings-easing),
+        opacity 200ms ease;
 }
 
-.oyiso-settings-collapsible:is([data-starting-style], [data-ending-style]) {
-    block-size: 0;
+.oyiso-settings-collapsible:is([data-starting-style], [data-ending-style]),
+.oyiso-ui-accordion-panel:is([data-starting-style], [data-ending-style]) {
+    grid-template-rows: 0fr;
     opacity: 0;
+}
+
+.oyiso-settings-collapsible-clip {
+    min-block-size: 0;
+    overflow: hidden;
 }
 
 .oyiso-ui-accordion-header {
     margin: 0;
-}
-
-.oyiso-ui-accordion-panel {
-    block-size: var(--accordion-panel-height);
-    overflow: clip;
-    overflow-clip-margin: 2px;
-    transition: block-size 240ms var(--oyiso-settings-easing), opacity 200ms ease;
-}
-
-.oyiso-ui-accordion-panel:is([data-starting-style], [data-ending-style]) {
-    block-size: 0;
-    opacity: 0;
 }
 
 .oyiso-setting-group-body {

@@ -486,50 +486,52 @@ function GroupField({ field, config }) {
                                 <span>{title || sectionTitle + ' ' + (index + 1)}</span>
                             </Collapsible.Trigger>
                             <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
-                                <div
-                                    className="oyiso-setting-group-body"
-                                    onInput={event => {
-                                        if (titleField && event.target.name === scope + '[' + titleField + ']') {
-                                            const value = event.target.value;
-                                            setTitles(previous => ({ ...previous, [item.key]: value }));
-                                        }
-                                    }}
-                                    onChange={event => {
-                                        if (enabledField && event.target.name === scope + '[enabled]') {
-                                            const next = checked(event.target.value);
-                                            setEnabledMap(previous => ({ ...previous, [item.key]: next }));
-                                        }
-                                    }}
-                                >
-                                    {field.fields.map(source => {
-                                        const key = field.key + '-' + item.key + '-' + source.id;
-                                        const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
-                                        const when = conditions(source.dependency, scope);
-                                        return (
-                                            <div
-                                                key={key}
-                                                className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
-                                                data-setting-id={child.id}
-                                                data-setting-when={when.length ? JSON.stringify(when) : undefined}
-                                            >
-                                                <div className="oyiso-setting-title">
-                                                    <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
+                                <div className="oyiso-settings-collapsible-clip">
+                                    <div
+                                        className="oyiso-setting-group-body"
+                                        onInput={event => {
+                                            if (titleField && event.target.name === scope + '[' + titleField + ']') {
+                                                const value = event.target.value;
+                                                setTitles(previous => ({ ...previous, [item.key]: value }));
+                                            }
+                                        }}
+                                        onChange={event => {
+                                            if (enabledField && event.target.name === scope + '[enabled]') {
+                                                const next = checked(event.target.value);
+                                                setEnabledMap(previous => ({ ...previous, [item.key]: next }));
+                                            }
+                                        }}
+                                    >
+                                        {field.fields.map(source => {
+                                            const key = field.key + '-' + item.key + '-' + source.id;
+                                            const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
+                                            const when = conditions(source.dependency, scope);
+                                            return (
+                                                <div
+                                                    key={key}
+                                                    className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
+                                                    data-setting-id={child.id}
+                                                    data-setting-when={when.length ? JSON.stringify(when) : undefined}
+                                                >
+                                                    <div className="oyiso-setting-title">
+                                                        <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
+                                                    </div>
+                                                    <div className="oyiso-setting-body">
+                                                        <SettingControl
+                                                            field={child}
+                                                            config={config}
+                                                            scope={scope}
+                                                            onToggleChange={source.id === 'enabled'
+                                                                ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
+                                                                : undefined}
+                                                        />
+                                                        {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
+                                                        {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
+                                                    </div>
                                                 </div>
-                                                <div className="oyiso-setting-body">
-                                                    <SettingControl
-                                                        field={child}
-                                                        config={config}
-                                                        scope={scope}
-                                                        onToggleChange={source.id === 'enabled'
-                                                            ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
-                                                            : undefined}
-                                                    />
-                                                    {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
-                                                    {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             </Collapsible.Panel>
                         </Collapsible.Root>
