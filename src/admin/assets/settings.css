@@ -1929,8 +1929,18 @@ body:has(.oyiso-settings) #wpfooter {
     transition: transform 240ms var(--oyiso-settings-easing), color 160ms ease;
 }
 
+.oyiso-settings-disclosure-chevron-right {
+    flex: none;
+    color: currentColor;
+    transition: transform 200ms var(--oyiso-settings-easing), color 160ms ease;
+}
+
 :is([data-panel-open], [aria-expanded="true"]) > .oyiso-settings-disclosure-chevron {
     transform: rotate(180deg);
+}
+
+:is([data-panel-open], [aria-expanded="true"]) > .oyiso-settings-disclosure-chevron-right {
+    transform: rotate(90deg);
 }
 
 .oyiso-settings-collapsible {
@@ -1941,6 +1951,22 @@ body:has(.oyiso-settings) #wpfooter {
 }
 
 .oyiso-settings-collapsible:is([data-starting-style], [data-ending-style]) {
+    block-size: 0;
+    opacity: 0;
+}
+
+.oyiso-settings-accordion-header {
+    margin: 0;
+}
+
+.oyiso-settings-accordion-panel {
+    block-size: var(--accordion-panel-height);
+    overflow: clip;
+    overflow-clip-margin: 2px;
+    transition: block-size 240ms var(--oyiso-settings-easing), opacity 200ms ease;
+}
+
+.oyiso-settings-accordion-panel:is([data-starting-style], [data-ending-style]) {
     block-size: 0;
     opacity: 0;
 }

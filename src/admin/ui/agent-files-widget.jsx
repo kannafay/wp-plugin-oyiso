@@ -14,7 +14,7 @@ import {
     Video,
     X,
 } from 'lucide-react';
-import { SettingsCheckbox, SettingsSelect } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/;
 const VIDEO_MIME = /^video\/(mp4|webm|quicktime|ogg)$/;
@@ -465,21 +465,19 @@ export function AgentFilesWidget() {
         >
             <div className="oyiso-agent-files-heading">
                 <p className="description">管理当前账号在 AI 对话中发送的图片、视频、PDF 和文本附件。图片和视频支持在线预览。</p>
-                <button
-                    type="button"
-                    className="button"
+                <SettingsButton
                     data-files-refresh=""
                     aria-busy={loading ? 'true' : 'false'}
                     onClick={() => loadFiles(pageRef.current, searchRef.current, typeRef.current)}
                 >
                     <RefreshCw size={13} strokeWidth={1.8} className={loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                     刷新
-                </button>
+                </SettingsButton>
             </div>
 
             <div className="oyiso-agent-files-filters">
                 <label className="screen-reader-text" htmlFor="oyiso-agent-files-search">文件名</label>
-                <input
+                <SettingsInput
                     id="oyiso-agent-files-search"
                     type="search"
                     maxLength={180}
@@ -512,9 +510,7 @@ export function AgentFilesWidget() {
                         loadFiles(1, searchRef.current, val);
                     }}
                 />
-                <button
-                    type="button"
-                    className="button"
+                <SettingsButton
                     data-files-search=""
                     onClick={() => {
                         pageRef.current = 1;
@@ -523,18 +519,16 @@ export function AgentFilesWidget() {
                 >
                     <Search size={13} strokeWidth={1.8} aria-hidden="true" />
                     搜索
-                </button>
+                </SettingsButton>
                 <span data-files-summary="">{summary}</span>
-                <button
-                    type="button"
-                    className="button"
+                <SettingsButton
                     data-files-delete-selected=""
                     disabled={!selectedIds.size || busy}
                     onClick={event => openDeleteConfirm([...selectedIds], event.currentTarget)}
                 >
                     <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
                     {selectedIds.size ? `删除所选（${selectedIds.size}）` : '删除所选'}
-                </button>
+                </SettingsButton>
             </div>
 
             <p data-files-notice="" role="status" aria-live="polite">{notice}</p>
@@ -544,15 +538,14 @@ export function AgentFilesWidget() {
                     还有 {migration.remaining} 个旧附件待迁移
                     {migration.failed ? `，${migration.failed} 个迁移失败，原数据已保留` : '，后台会分批处理'}。
                 </span>{' '}
-                <button
-                    type="button"
-                    className="button button-small"
+                <SettingsButton
+                    size="sm"
                     data-files-migrate=""
                     disabled={migrating}
                     onClick={handleMigrate}
                 >
                     {migration.failed ? '重试迁移' : '迁移旧附件'}
-                </button>
+                </SettingsButton>
             </p>
 
             <div className="oyiso-agent-files-table">
@@ -638,34 +631,31 @@ export function AgentFilesWidget() {
                                     <td>
                                         <div className="oyiso-agent-files-actions">
                                             {previewable ? (
-                                                <button
-                                                    type="button"
-                                                    className="button button-small"
+                                                <SettingsButton
+                                                    size="sm"
                                                     aria-label={`在线预览：${file.name}`}
                                                     onClick={event => openPreview(file, event.currentTarget)}
                                                 >
                                                     <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                     预览
-                                                </button>
+                                                </SettingsButton>
                                             ) : null}
-                                            <button
-                                                type="button"
-                                                className="button button-small"
+                                            <SettingsButton
+                                                size="sm"
                                                 disabled={downloadingId === file.id}
                                                 aria-label={`下载附件：${file.name}`}
                                                 onClick={() => handleDownload(file)}
                                             >
                                                 <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 下载
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="button button-small"
+                                            </SettingsButton>
+                                            <SettingsButton
+                                                size="sm"
                                                 aria-label={`删除附件：${file.name}`}
                                                 onClick={event => openDeleteConfirm([file.id], event.currentTarget)}
                                             >
                                                 删除
-                                            </button>
+                                            </SettingsButton>
                                         </div>
                                     </td>
                                 </tr>
@@ -678,9 +668,7 @@ export function AgentFilesWidget() {
             <div className="oyiso-agent-files-footer">
                 <p className="description" data-files-directory="">{directory}</p>
                 <div>
-                    <button
-                        type="button"
-                        className="button"
+                    <SettingsButton
                         data-files-prev=""
                         disabled={page <= 1 || busy}
                         onClick={() => {
@@ -688,11 +676,9 @@ export function AgentFilesWidget() {
                         }}
                     >
                         上一页
-                    </button>
+                    </SettingsButton>
                     <span data-files-page="">{page} / {pages}</span>
-                    <button
-                        type="button"
-                        className="button"
+                    <SettingsButton
                         data-files-next=""
                         disabled={page >= pages || busy}
                         onClick={() => {
@@ -700,7 +686,7 @@ export function AgentFilesWidget() {
                         }}
                     >
                         下一页
-                    </button>
+                    </SettingsButton>
                 </div>
             </div>
 

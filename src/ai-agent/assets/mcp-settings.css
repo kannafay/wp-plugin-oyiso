@@ -48,48 +48,31 @@
     margin: 0;
 }
 
-.oyiso-agent-permissions-table details {
+.oyiso-agent-permissions-table .oyiso-agent-permission-disclosure {
     margin-top: 8px;
 }
 
-.oyiso-agent-permissions-table summary {
+.oyiso-agent-permissions-table .oyiso-agent-permission-trigger {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     width: fit-content;
     padding: 2px 0;
+    border: 0;
+    background: transparent;
     color: var(--oyiso-color-primary, #3858e9);
+    font: inherit;
     font-size: 12.5px;
     font-weight: 500;
-    list-style: none;
     cursor: pointer;
     transition: color 150ms ease;
 }
 
-.oyiso-agent-permissions-table summary:hover {
+.oyiso-agent-permissions-table .oyiso-agent-permission-trigger:hover {
     color: var(--oyiso-color-primary-hover, #2444d6);
 }
 
-.oyiso-agent-permissions-table summary::-webkit-details-marker {
-    display: none;
-}
-
-.oyiso-agent-permissions-table summary::before {
-    content: "";
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(-45deg);
-    transition: transform 180ms ease;
-}
-
-.oyiso-agent-permissions-table details[open] > summary::before {
-    transform: rotate(45deg);
-}
-
-.oyiso-agent-permissions-table summary:focus-visible {
+.oyiso-agent-permissions-table .oyiso-agent-permission-trigger:focus-visible {
     outline: 2px solid var(--oyiso-color-primary, #3858e9);
     outline-offset: 3px;
     border-radius: var(--oyiso-radius-xs, 5px);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { SettingsCheckbox } from './form-controls';
+import { SettingsCheckbox, SettingsDisclosure } from './form-controls';
 
 function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -108,8 +108,12 @@ export function AgentPermissionsWidget({ data }) {
                                                 <td>{row.typeLabel}</td>
                                                 <td>
                                                     <span>{row.description}共 {row.tools.length} 个工具</span>
-                                                    <details>
-                                                        <summary>查看工具</summary>
+                                                    <SettingsDisclosure
+                                                        className="oyiso-agent-permission-disclosure"
+                                                        triggerClassName="oyiso-agent-permission-trigger"
+                                                        trigger="查看工具"
+                                                        data-agent-permission-disclosure=""
+                                                    >
                                                         <ul className="oyiso-agent-permission-tools">
                                                             {row.tools.map(tool => (
                                                                 <li key={tool.name}>
@@ -118,7 +122,7 @@ export function AgentPermissionsWidget({ data }) {
                                                                 </li>
                                                             ))}
                                                         </ul>
-                                                    </details>
+                                                    </SettingsDisclosure>
                                                     {row.woodmartUrl ? (
                                                         <p className="description">
                                                             <a href={row.woodmartUrl}>WoodMart MCP 设置</a>

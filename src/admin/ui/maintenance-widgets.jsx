@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import {
     Check,
+    ChevronDown,
     ChevronRight,
     Copy,
     Download,
@@ -10,6 +11,7 @@ import {
     RefreshCw,
     Upload,
 } from 'lucide-react';
+import { SettingsAccordion, SettingsAccordionItem, SettingsButton } from './form-controls';
 
 async function postAjax(url, params) {
     const body = new URLSearchParams();
@@ -157,26 +159,23 @@ export function PluginBackupWidget({ data }) {
                         onChange={handleFileChange}
                     />
                     <div className="oyiso-backup-import-actions">
-                        <button
-                            type="button"
-                            className="button"
+                        <SettingsButton
                             id="oyiso-plugin-backup-choose"
                             disabled={busy}
                             onClick={() => inputRef.current?.click()}
                         >
                             <Upload size={14} strokeWidth={1.8} aria-hidden="true" />
                             选择 JSON 文件
-                        </button>
-                        <button
-                            type="button"
-                            className="button button-primary"
+                        </SettingsButton>
+                        <SettingsButton
+                            variant="primary"
                             id="oyiso-plugin-backup-import"
                             disabled={busy || !fileName}
                             onClick={handleImport}
                         >
                             {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                             恢复配置
-                        </button>
+                        </SettingsButton>
                     </div>
                     <div className="oyiso-backup-selected" id="oyiso-plugin-backup-file-meta" hidden={!fileName}>
                         <FileJson size={14} strokeWidth={1.8} aria-hidden="true" />
@@ -410,16 +409,15 @@ export function PluginUpdateWidget({ data }) {
             </div>
 
             <div className="oyiso-update-actions">
-                <button
-                    type="button"
-                    className="button button-secondary"
+                <SettingsButton
+                    variant="secondary"
                     id="oyiso-plugin-update-check"
                     disabled={checking}
                     onClick={handleCheck}
                 >
                     <RefreshCw size={13} strokeWidth={1.8} className={checking ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                     {checking ? '检查中…' : '检查更新'}
-                </button>
+                </SettingsButton>
                 <span id="oyiso-plugin-update-action">
                     {actionInfo.hasUpdate ? (
                         actionInfo.upgradeUrl ? (
@@ -432,7 +430,7 @@ export function PluginUpdateWidget({ data }) {
                             </a>
                         ) : (
                             <span className="oyiso-update-disabled-wrap">
-                                <button type="button" className="button button-primary" disabled>立即更新</button>
+                                <SettingsButton variant="primary" disabled>立即更新</SettingsButton>
                                 <span className="oyiso-update-disabled-hint">{actionInfo.disabledReason}</span>
                             </span>
                         )
@@ -476,14 +474,14 @@ export function PluginUpdateWidget({ data }) {
                 {historyState?.error ? (
                     <p className="oyiso-update-history-error" role="status">
                         {historyState.error}{' '}
-                        <button
-                            type="button"
-                            className="button-link oyiso-update-history-retry"
+                        <SettingsButton
+                            variant="link"
+                            className="oyiso-update-history-retry"
                             disabled={historyBusy}
                             onClick={() => loadHistory(true)}
                         >
                             重新获取
-                        </button>
+                        </SettingsButton>
                     </p>
                 ) : null}
 
@@ -493,26 +491,42 @@ export function PluginUpdateWidget({ data }) {
                     ) : null
                 ) : releases.length === 0 ? (
                     <p className="oyiso-update-history-empty">仓库暂无正式版本的更新记录。</p>
-                ) : releases.map((release, index) => (
-                    <details key={release.tag || release.version} className="oyiso-update-release" open={index === 0}>
-                        <summary>
-                            <ChevronRight size={15} strokeWidth={2} className="oyiso-update-release-chevron" aria-hidden="true" />
-                            <strong>v{release.version}</strong>
-                            {release.isLatest ? <span className="oyiso-update-release-badge">最新</span> : null}
-                            {release.isCurrent ? <span className="oyiso-update-release-badge oyiso-update-release-badge--installed">当前安装</span> : null}
-                            <span className="oyiso-update-release-date">{release.date}</span>
-                        </summary>
-                        <div className="oyiso-update-release-body">
-                            <div className="oyiso-update-release-notes">
-                                {release.body || '此版本未提供更新说明。'}
-                            </div>
-                            <a href={release.url} target="_blank" rel="noopener noreferrer">
-                                在 GitHub 查看此版本
-                                <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
-                            </a>
-                        </div>
-                    </details>
-                ))}
+                ) : (
+                    <SettingsAccordion
+                        defaultValue={[releases[0].tag || releases[0].version]}
+                    >
+                        {releases.map(release => {
+                            const key = release.tag || release.version;
+                            return (
+                                <SettingsAccordionItem
+                                    key={key}
+                                    value={key}
+                                    className="oyiso-update-release"
+                                    triggerClassName="oyiso-update-release-trigger"
+                                    trigger={(
+                                        <>
+                                            <ChevronRight size={15} strokeWidth={2} className="oyiso-update-release-chevron oyiso-settings-disclosure-chevron-right" aria-hidden="true" />
+                                            <strong>v{release.version}</strong>
+                                            {release.isLatest ? <span className="oyiso-update-release-badge">最新</span> : null}
+                                            {release.isCurrent ? <span className="oyiso-update-release-badge oyiso-update-release-badge--installed">当前安装</span> : null}
+                                            <span className="oyiso-update-release-date">{release.date}</span>
+                                        </>
+                                    )}
+                                >
+                                    <div className="oyiso-update-release-body">
+                                        <div className="oyiso-update-release-notes">
+                                            {release.body || '此版本未提供更新说明。'}
+                                        </div>
+                                        <a href={release.url} target="_blank" rel="noopener noreferrer">
+                                            在 GitHub 查看此版本
+                                            <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                                        </a>
+                                    </div>
+                                </SettingsAccordionItem>
+                            );
+                        })}
+                    </SettingsAccordion>
+                )}
             </div>
 
             <p className="oyiso-update-manual-note">
@@ -531,49 +545,52 @@ function splitAtHeading(elements, tagName) {
     return sections;
 }
 
-function renderMarkdownReference(container, markdown) {
-    if (!container || typeof window.markdownit !== 'function') return false;
+function nodesHtml(nodes) {
+    const container = document.createElement('div');
+    container.append(...nodes);
+    return container.innerHTML;
+}
+
+function parseMarkdownReference(markdown) {
+    if (typeof window.markdownit !== 'function') return null;
     const template = document.createElement('template');
     template.innerHTML = window.markdownit({ html: false }).render(markdown);
 
     const [overviewNodes, ...sections] = splitAtHeading(template.content.children, 'H3');
     const overview = document.createElement('div');
-    overview.className = 'oyiso-rest-api-overview';
     overview.append(...overviewNodes);
     for (const method of overview.querySelectorAll('li > code:first-child')) {
         method.dataset.method = method.textContent;
     }
 
-    const layout = document.createElement('div');
-    layout.className = 'oyiso-rest-api-layout';
-    const examples = document.createElement('div');
-    examples.className = 'oyiso-rest-api-examples';
+    const fieldSections = [];
+    const exampleSections = [];
 
     for (const [title, ...body] of sections) {
-        const section = document.createElement('section');
-        section.append(title);
         const [introduction, ...groups] = splitAtHeading(body, 'H4');
-        section.append(...introduction);
         if (groups.length === 0) {
-            examples.append(section);
+            exampleSections.push({
+                title: title.textContent,
+                html: nodesHtml([title, ...introduction]),
+            });
             continue;
         }
-
-        section.className = 'oyiso-rest-api-fields';
-        for (const [index, [heading, ...reference]] of groups.entries()) {
-            const group = document.createElement('details');
-            const summary = document.createElement('summary');
-            summary.textContent = heading.textContent;
-            group.open = index === 0;
-            group.append(summary, ...reference);
-            section.append(group);
-        }
-        layout.append(section);
+        fieldSections.push({
+            title: title.textContent,
+            introHtml: nodesHtml(introduction),
+            groups: groups.map(([heading, ...reference], index) => ({
+                id: `${title.textContent}-${index}`,
+                title: heading.textContent,
+                html: nodesHtml(reference),
+            })),
+        });
     }
 
-    if (examples.childElementCount) layout.append(examples);
-    container.replaceChildren(overview, layout);
-    return true;
+    return {
+        overviewHtml: overview.innerHTML,
+        fieldSections,
+        exampleSections,
+    };
 }
 
 async function copyRestPromptText(text) {
@@ -610,13 +627,14 @@ export function RestApiDocsWidget({ data }) {
     const endpoint = String(data?.endpoint || '');
     const missing = !!data?.missing || !markdown;
 
-    const contentRef = useRef(null);
     const manualFieldRef = useRef(null);
     const resetTimerRef = useRef(0);
 
     const [copied, setCopied] = useState(false);
     const [manualVisible, setManualVisible] = useState(false);
     const [statusText, setStatusText] = useState('');
+
+    const parsed = useMemo(() => (missing ? null : parseMarkdownReference(markdown)), [markdown, missing]);
 
     const prompt = useMemo(() => [
         '请根据下面的接口说明，帮我查询或修改橘子猫头插件设置。',
@@ -629,11 +647,6 @@ export function RestApiDocsWidget({ data }) {
         '## 我的需求',
         '',
     ].join('\n'), [endpoint, markdown]);
-
-    useEffect(() => {
-        if (missing || !contentRef.current) return;
-        renderMarkdownReference(contentRef.current, markdown);
-    }, [markdown, missing]);
 
     const copyPrompt = useCallback(async (fromOverview = false) => {
         const ok = await copyRestPromptText(prompt);
@@ -676,9 +689,9 @@ export function RestApiDocsWidget({ data }) {
         <div className="oyiso-rest-api-docs" data-oyiso-rest-api-docs="" data-endpoint={endpoint}>
             <header className="oyiso-rest-api-header">
                 <h2>REST API</h2>
-                <button
-                    className="button button-primary oyiso-rest-api-copy"
-                    type="button"
+                <SettingsButton
+                    variant="primary"
+                    className="oyiso-rest-api-copy"
                     data-copy-prompt=""
                     onClick={() => copyPrompt(false)}
                 >
@@ -686,15 +699,55 @@ export function RestApiDocsWidget({ data }) {
                         ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
                         : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
                     <span data-copy-label="">{copied ? '已复制' : '复制给 AI'}</span>
-                </button>
+                </SettingsButton>
                 <span className="screen-reader-text" role="status" data-copy-status="">{statusText}</span>
             </header>
             <div className="oyiso-rest-api-manual" data-copy-manual="" hidden={!manualVisible}>
                 <label htmlFor="oyiso-rest-api-prompt">请手动复制给 AI</label>
                 <textarea ref={manualFieldRef} id="oyiso-rest-api-prompt" rows={5} value={prompt} readOnly />
             </div>
-            <div ref={contentRef} data-rest-api-content="">
-                <pre className="oyiso-rest-api-source">{markdown}</pre>
+            <div data-rest-api-content="">
+                {parsed ? (
+                    <>
+                        <div className="oyiso-rest-api-overview" dangerouslySetInnerHTML={{ __html: parsed.overviewHtml }} />
+                        <div className="oyiso-rest-api-layout">
+                            {parsed.fieldSections.map(section => (
+                                <section key={section.title} className="oyiso-rest-api-fields">
+                                    <h3>{section.title}</h3>
+                                    {section.introHtml ? <div dangerouslySetInnerHTML={{ __html: section.introHtml }} /> : null}
+                                    <SettingsAccordion defaultValue={section.groups[0] ? [section.groups[0].id] : []}>
+                                        {section.groups.map(group => (
+                                            <SettingsAccordionItem
+                                                key={group.id}
+                                                value={group.id}
+                                                className="oyiso-rest-api-group"
+                                                triggerClassName="oyiso-rest-api-group-trigger"
+                                                data-rest-api-group=""
+                                                trigger={(
+                                                    <>
+                                                        <span>{group.title}</span>
+                                                        <ChevronDown size={15} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                                                    </>
+                                                )}
+                                            >
+                                                <div dangerouslySetInnerHTML={{ __html: group.html }} />
+                                            </SettingsAccordionItem>
+                                        ))}
+                                    </SettingsAccordion>
+                                </section>
+                            ))}
+                            {parsed.exampleSections.length ? (
+                                <div className="oyiso-rest-api-examples">
+                                    {parsed.exampleSections.map(section => (
+                                        <section key={section.title} dangerouslySetInnerHTML={{ __html: section.html }} />
+                                    ))}
+                                </div>
+                            ) : null}
+                        </div>
+                    </>
+                ) : (
+                    <pre className="oyiso-rest-api-source">{markdown}</pre>
+                )}
             </div>
         </div>
     );

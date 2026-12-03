@@ -70,9 +70,9 @@ test('the README provides the endpoint, field groups and JSON example', t => {
     const document = openDocs(t);
     const methods = Array.from(document.querySelectorAll('[data-method]'), code => code.textContent);
     assert.deepEqual(methods, ['GET', 'PATCH']);
-    const groups = Array.from(document.querySelectorAll('.oyiso-rest-api-fields details'));
-    assert.deepEqual(groups.map(group => group.querySelector('summary').textContent), ['功能开关', '变体工具', '结账维护文案']);
-    assert.deepEqual(groups.map(group => group.open), [true, false, false]);
+    const groups = Array.from(document.querySelectorAll('.oyiso-rest-api-fields [data-rest-api-group]'));
+    assert.deepEqual(groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').textContent), ['功能开关', '变体工具', '结账维护文案']);
+    assert.deepEqual(groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')), ['true', 'false', 'false']);
     const example = JSON.parse(document.querySelector('pre code.language-json').textContent);
     assert.equal(example.oyiso_wc_product_table_enabled, true);
 });

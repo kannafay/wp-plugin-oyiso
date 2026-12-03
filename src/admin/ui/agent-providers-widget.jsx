@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Eye, EyeOff, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
-import { SettingsCheckbox, SettingsSelect } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
 
 const PRESET_OPTIONS = [
     { value: 'openai', label: 'OpenAI' },
@@ -485,16 +485,14 @@ export function AgentProvidersWidget({ data }) {
                     <h3>模型提供商</h3>
                     <p className="description">每个连接独立保存密钥，同一家提供商可以添加多次。</p>
                 </div>
-                <button
-                    type="button"
-                    className="button"
+                <SettingsButton
                     data-provider-add=""
                     disabled={busy}
                     onClick={event => openProviderDialog(null, event.currentTarget)}
                 >
                     <Plus size={14} strokeWidth={2} aria-hidden="true" />
                     添加提供商
-                </button>
+                </SettingsButton>
             </div>
 
             <p
@@ -555,31 +553,29 @@ export function AgentProvidersWidget({ data }) {
                                     </td>
                                     <td>
                                         <div className="oyiso-agent-provider-actions">
-                                            <button
-                                                type="button"
-                                                className="button button-small"
+                                            <SettingsButton
+                                                size="sm"
                                                 disabled={busy || !row.configured || !rowModels.length || isTesting}
                                                 onClick={() => handleTestConnection(row)}
                                             >
                                                 {isTesting ? <LoaderCircle size={12} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                                                 测试
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="button button-small"
+                                            </SettingsButton>
+                                            <SettingsButton
+                                                size="sm"
                                                 disabled={busy}
                                                 onClick={event => openProviderDialog(row, event.currentTarget)}
                                             >
                                                 编辑
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="button button-small oyiso-agent-provider-delete"
+                                            </SettingsButton>
+                                            <SettingsButton
+                                                size="sm"
+                                                className="oyiso-agent-provider-delete"
                                                 disabled={busy}
                                                 onClick={() => handleDeleteProvider(row)}
                                             >
                                                 删除
-                                            </button>
+                                            </SettingsButton>
                                         </div>
                                     </td>
                                 </tr>
@@ -647,7 +643,7 @@ export function AgentProvidersWidget({ data }) {
 
                                 <label>
                                     连接名称
-                                    <input
+                                    <SettingsInput
                                         ref={nameInputRef}
                                         type="text"
                                         maxLength={80}
@@ -661,7 +657,7 @@ export function AgentProvidersWidget({ data }) {
 
                                 <label className="oyiso-agent-provider-wide">
                                     Base URL
-                                    <input
+                                    <SettingsInput
                                         type="url"
                                         maxLength={1000}
                                         spellCheck={false}
@@ -693,7 +689,7 @@ export function AgentProvidersWidget({ data }) {
                                 <div className="oyiso-agent-provider-wide oyiso-agent-provider-key">
                                     <label htmlFor="oyiso-provider-key">API Key</label>
                                     <div className="oyiso-agent-key-control">
-                                        <input
+                                        <SettingsInput
                                             id="oyiso-provider-key"
                                             type={keyVisible ? 'text' : 'password'}
                                             maxLength={4096}
@@ -746,24 +742,20 @@ export function AgentProvidersWidget({ data }) {
                                             可用模型 <span data-model-count="">{models.length} / 30</span>
                                         </h3>
                                         <div className="oyiso-agent-models-actions">
-                                            <button
-                                                type="button"
-                                                className="button"
+                                            <SettingsButton
                                                 data-model-fetch=""
                                                 disabled={busy}
                                                 onClick={event => openModelDialog('catalog', event.currentTarget)}
                                             >
                                                 获取模型列表
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="button"
+                                            </SettingsButton>
+                                            <SettingsButton
                                                 data-model-add=""
                                                 disabled={busy}
                                                 onClick={event => openModelDialog('manual', event.currentTarget)}
                                             >
                                                 手动添加
-                                            </button>
+                                            </SettingsButton>
                                         </div>
                                     </div>
                                     <div className="oyiso-agent-selected-models" data-model-selected="">
@@ -793,19 +785,18 @@ export function AgentProvidersWidget({ data }) {
                         </div>
 
                         <div className="oyiso-agent-provider-dialog-footer">
-                            <button type="button" className="button" data-provider-close="" disabled={busy} onClick={closeProviderDialog}>
+                            <SettingsButton data-provider-close="" disabled={busy} onClick={closeProviderDialog}>
                                 取消
-                            </button>
-                            <button
-                                type="button"
-                                className="button button-primary"
+                            </SettingsButton>
+                            <SettingsButton
+                                variant="primary"
                                 data-provider-save=""
                                 disabled={busy}
                                 onClick={handleSaveProvider}
                             >
                                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                                 保存提供商
-                            </button>
+                            </SettingsButton>
                         </div>
                     </Dialog.Popup>
                 </Dialog.Portal>
@@ -853,7 +844,7 @@ export function AgentProvidersWidget({ data }) {
                                 <div data-model-catalog-view="">
                                     <p className="description">勾选要使用的模型，确认后加入当前提供商。</p>
                                     <label className="screen-reader-text" htmlFor="oyiso-model-search">搜索模型</label>
-                                    <input
+                                    <SettingsInput
                                         id="oyiso-model-search"
                                         type="search"
                                         placeholder="搜索模型名称或 ID"
@@ -931,9 +922,7 @@ export function AgentProvidersWidget({ data }) {
                         <div className="oyiso-agent-provider-dialog-footer">
                             {modelMode === 'catalog' ? (
                                 <div className="oyiso-agent-model-footer-status" data-model-catalog-actions="">
-                                    <button
-                                        type="button"
-                                        className="button"
+                                    <SettingsButton
                                         data-model-retry=""
                                         disabled={catalogBusy}
                                         onClick={() => fetchCatalogModels({
@@ -946,25 +935,24 @@ export function AgentProvidersWidget({ data }) {
                                     >
                                         <RefreshCw size={13} strokeWidth={1.8} className={catalogBusy ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                                         重新获取
-                                    </button>
+                                    </SettingsButton>
                                     <span className="oyiso-agent-model-selection-count" data-model-selection-count="">
                                         已选 {modelSelection.size} / 30
                                     </span>
                                 </div>
                             ) : null}
                             <div className="oyiso-agent-model-footer-actions">
-                                <button type="button" className="button" data-model-close="" onClick={closeModelDialog}>
+                                <SettingsButton data-model-close="" onClick={closeModelDialog}>
                                     取消
-                                </button>
-                                <button
-                                    type="button"
-                                    className="button button-primary"
+                                </SettingsButton>
+                                <SettingsButton
+                                    variant="primary"
                                     data-model-apply=""
                                     disabled={!canApplyModels}
                                     onClick={applyModels}
                                 >
                                     {modelMode === 'catalog' ? '添加所选模型' : '添加模型'}
-                                </button>
+                                </SettingsButton>
                             </div>
                         </div>
                     </Dialog.Popup>

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { Input } from '@base-ui/react/input';
 import {
     Check,
     CircleAlert,
@@ -13,6 +12,7 @@ import {
     ShieldCheck,
     TriangleAlert,
 } from 'lucide-react';
+import { SettingsButton, SettingsInput } from './form-controls';
 
 async function postAjax(url, params, timeoutMs = 0) {
     const body = new URLSearchParams();
@@ -101,26 +101,24 @@ function RenderServiceCheckWidget() {
 
     return (
         <div className="oyiso-render-service-checks">
-            <button
-                type="button"
-                className="button button-secondary"
+            <SettingsButton
+                variant="secondary"
                 id="oyiso-check-render-service"
                 disabled={!!busyAction}
                 onClick={() => runCheck('oyiso_check_render_service')}
             >
                 {busyAction === 'oyiso_check_render_service' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                 {busyAction === 'oyiso_check_render_service' ? (labels.checking || '检测中…') : '检测服务可用性'}
-            </button>
-            <button
-                type="button"
-                className="button button-secondary"
+            </SettingsButton>
+            <SettingsButton
+                variant="secondary"
                 id="oyiso-check-render-api-key"
                 disabled={!!busyAction}
                 onClick={handleKeyCheck}
             >
                 {busyAction === 'oyiso_check_render_api_key' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
                 {busyAction === 'oyiso_check_render_api_key' ? (labels.checking || '检测中…') : '检测密钥正确性'}
-            </button>
+            </SettingsButton>
             <span
                 id="oyiso-render-service-check-status"
                 className={status.type ? 'is-' + status.type : undefined}
@@ -171,15 +169,15 @@ function WeComTestWidget({ scope }) {
 
     return (
         <div ref={wrapRef} className="oyiso-render-service-checks">
-            <button
-                type="button"
-                className="button button-secondary oyiso-wecom-test-button"
+            <SettingsButton
+                variant="secondary"
+                className="oyiso-wecom-test-button"
                 disabled={busy}
                 onClick={handleTest}
             >
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? '发送中…' : '发送测试消息'}
-            </button>
+            </SettingsButton>
             <span
                 className={'oyiso-wecom-test-status' + (status.type ? ' is-' + status.type : '')}
                 role="status"
@@ -197,10 +195,10 @@ function OrderEmailHistoryWidget({ data }) {
 
     return (
         <div className="oyiso-order-email-history-widget">
-            <button type="button" className="button button-secondary" id="oyiso-order-email-file-manager">
+            <SettingsButton variant="secondary" id="oyiso-order-email-file-manager">
                 <FolderOpen size={14} strokeWidth={1.8} aria-hidden="true" />
                 文件管理
-            </button>
+            </SettingsButton>
             <p className="oyiso-setting-description">查看并清理当前站点此前生成的 HTML 和截图。</p>
             {health?.message ? (
                 <div className={'oyiso-history-health ' + (isError ? 'is-error' : 'is-warning')} role="status">
@@ -289,16 +287,15 @@ function TelegramTestWidget() {
 
     return (
         <div className="oyiso-tg-test-field">
-            <button
-                type="button"
-                className="button button-secondary"
+            <SettingsButton
+                variant="secondary"
                 id="oyiso-tg-test-button"
                 disabled={busy}
                 onClick={handleSend}
             >
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? (labels.sending || '发送中…') : '发送测试消息'}
-            </button>
+            </SettingsButton>
             <div id="oyiso-tg-test-status" className={toneClass || undefined} role="status" aria-live="polite">
                 {result ? (
                     <div className="oyiso-tg-test-summary">
@@ -358,16 +355,15 @@ function LoginUnlockWidget() {
     return (
         <div className="oyiso-login-unlock-widget">
             <div className="oyiso-render-service-checks">
-                <button
-                    type="button"
-                    className="button button-secondary"
+                <SettingsButton
+                    variant="secondary"
                     id="oyiso-unlock-logins"
                     disabled={busy}
                     onClick={handleUnlock}
                 >
                     {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <ShieldCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
                     {busy ? '正在解除…' : '解除全部登录限制'}
-                </button>
+                </SettingsButton>
                 <span
                     id="oyiso-unlock-logins-status"
                     className={status.type ? 'is-' + status.type : undefined}
@@ -430,23 +426,22 @@ function ProductTableRoutesWidget({ data }) {
                 <div key={row.key} className="oyiso-route-preview-item">
                     <span className="oyiso-route-preview-label">{row.label}</span>
                     <div className="oyiso-route-preview-row">
-                        <Input
+                        <SettingsInput
                             type="text"
                             className="oyiso-route-preview-input"
                             value={row.url}
                             readOnly
                             onClick={event => event.currentTarget.select()}
                         />
-                        <button
-                            type="button"
-                            className="button button-secondary"
+                        <SettingsButton
+                            variant="secondary"
                             onClick={() => handleCopy(row.key, row.url)}
                         >
                             {copiedKey === row.key
                                 ? <Check size={13} strokeWidth={2} aria-hidden="true" />
                                 : <Copy size={13} strokeWidth={1.8} aria-hidden="true" />}
                             {copiedKey === row.key ? '已复制' : '复制'}
-                        </button>
+                        </SettingsButton>
                         <a
                             href={row.url}
                             target="_blank"

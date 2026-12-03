@@ -194,34 +194,35 @@
     border-bottom: 1px solid var(--oyiso-row-border, #eef2f8);
 }
 
-.oyiso-update-release > summary {
+.oyiso-update-release-trigger {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
+    width: 100%;
     padding: 14px 10px;
+    border: 0;
     border-radius: var(--oyiso-radius-sm, 6px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
     cursor: pointer;
-    list-style: none;
     transition: box-shadow 150ms ease;
 }
 
-.oyiso-update-release > summary::-webkit-details-marker {
-    display: none;
-}
-
-.oyiso-update-release > summary > strong {
+.oyiso-update-release-trigger > strong {
     font-size: 13.5px;
     font-weight: 600;
     color: var(--oyiso-fg, #141926);
 }
 
-.oyiso-update-release > summary:hover {
+.oyiso-update-release-trigger:hover {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
-.oyiso-update-release > summary:focus-visible {
+.oyiso-update-release-trigger:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
@@ -230,10 +231,6 @@
     flex: none;
     color: var(--oyiso-muted-fg, #76829a);
     transition: transform 180ms ease;
-}
-
-.oyiso-update-release[open] > summary > .oyiso-update-release-chevron {
-    transform: rotate(90deg);
 }
 
 .oyiso-update-release-badge--installed {

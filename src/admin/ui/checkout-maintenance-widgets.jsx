@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Eye, LoaderCircle, Wrench, X } from 'lucide-react';
+import { SettingsButton, SettingsInput } from './form-controls';
 
 const DEFAULT_ACCENT = '#a36616';
 const DEFAULT_PRESETS = [
@@ -102,7 +103,7 @@ export function CheckoutMaintenanceAccentWidget({ field }) {
                     data-oyiso-maintenance-accent=""
                     onChange={handleNativeChange}
                 />
-                <input
+                <SettingsInput
                     type="text"
                     value={hexText}
                     maxLength={7}
@@ -208,9 +209,8 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
 
     return (
         <div className="oyiso-maintenance-preview-widget">
-            <button
-                type="button"
-                className="button button-secondary"
+            <SettingsButton
+                variant="secondary"
                 data-oyiso-checkout-maintenance-preview=""
                 disabled={busy}
                 aria-busy={busy ? 'true' : undefined}
@@ -220,7 +220,7 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
                     ? <LoaderCircle size={14} strokeWidth={1.9} className="oyiso-settings-spinner" aria-hidden="true" />
                     : <Eye size={14} strokeWidth={1.8} aria-hidden="true" />}
                 预览弹窗
-            </button>
+            </SettingsButton>
             <p className="oyiso-setting-description">预览当前填写的内容，无需保存或开启维护。</p>
             <p className="oyiso-setting-error" role="alert" data-oyiso-maintenance-preview-error="" hidden={!failed}>
                 预览失败，请刷新页面后重试。
