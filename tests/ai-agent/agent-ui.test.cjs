@@ -239,14 +239,14 @@ test('storefront theme styles cannot resize assistant controls or hide disclosur
             assert.equal(css(selector, 'padding-left'), '0px', selector);
             assert.equal(css(selector, 'background-color'), 'rgba(0, 0, 0, 0)', selector);
         }
-        assert.equal(css('[data-agent-context-button]', 'min-height'), '34px');
+        assert.equal(css('[data-agent-context-button]', 'min-height'), '30px');
         assert.equal(css('[data-agent-context-button]', 'padding-left'), '7px');
         assert.equal(css('[data-agent-context-button]', 'background-color'), 'rgba(0, 0, 0, 0)');
-        assert.equal(css('[data-agent-model]', 'height'), '34px');
+        assert.equal(css('[data-agent-model]', 'height'), '30px');
         assert.equal(css('[data-agent-model]', 'background-image'), 'none');
         for (const selector of ['[data-agent-send]', '[data-agent-cancel]']) {
-            assert.equal(css(selector, 'width'), '34px');
-            assert.equal(css(selector, 'height'), '34px');
+            assert.equal(css(selector, 'width'), '30px');
+            assert.equal(css(selector, 'height'), '30px');
             assert.equal(css(selector, 'padding-left'), '0px');
             assert.equal(css(selector, 'padding-right'), '0px');
             assert.equal(css(selector + ' svg', 'width'), '20px');

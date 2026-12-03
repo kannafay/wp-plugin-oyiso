@@ -527,32 +527,32 @@
     transition: box-shadow 140ms ease;
 }
 
-.oyiso-agent-model-option + .oyiso-agent-model-option {
+.oyiso-agent-model-dialog .oyiso-agent-model-option + .oyiso-agent-model-option {
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
 }
 
-.oyiso-agent-model-option:hover {
+.oyiso-agent-model-dialog .oyiso-agent-model-option:hover {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
-.oyiso-agent-model-option input[type="checkbox"],
-.oyiso-agent-model-option .oyiso-choice-checkbox {
+.oyiso-agent-model-dialog .oyiso-agent-model-option input[type="checkbox"],
+.oyiso-agent-model-dialog .oyiso-agent-model-option .oyiso-choice-checkbox {
     flex: none;
     margin: 2px 0 0;
 }
 
-.oyiso-agent-model-option > span {
+.oyiso-agent-model-dialog .oyiso-agent-model-option > span {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.oyiso-agent-model-id {
+.oyiso-agent-model-dialog .oyiso-agent-model-id {
     display: block;
     color: var(--oyiso-fg, #141926);
     font-size: 13px;
 }
 
-.oyiso-agent-model-option small {
+.oyiso-agent-model-dialog .oyiso-agent-model-option small {
     display: block;
     margin-top: 3px;
     color: var(--oyiso-muted-fg, #76829a);

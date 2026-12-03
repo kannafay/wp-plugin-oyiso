@@ -778,7 +778,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     padding: 10px var(--oyiso-agent-gutter, 22px) 16px;
 }
 .oyiso-agent-composer-surface {
-    padding: 12px 12px 10px;
+    padding: 10px 10px 8px;
     border: 1px solid var(--oyiso-input);
     border-radius: 14px;
     background: var(--oyiso-bg);
@@ -817,32 +817,30 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-composer-actions {
     display: flex;
     align-items: center;
-    gap: 5px;
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--oyiso-row-border);
+    gap: 4px;
+    margin-top: 6px;
 }
-.oyiso-agent-composer-actions > .oyiso-agent-composer-submit { display: flex; flex: none; gap: 6px; margin-left: auto; }
+.oyiso-agent-composer-actions > .oyiso-agent-composer-submit { display: flex; flex: none; gap: 4px; margin-left: auto; }
 #oyiso-agent-panel .oyiso-agent-composer-actions > .oyiso-agent-icon-button,
 .oyiso-agent-composer-actions > .oyiso-agent-icon-button {
     flex: none;
-    width: 32px;
-    height: 34px;
-    min-height: 34px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
     border-radius: var(--oyiso-radius-md);
 }
 .oyiso-agent-composer-actions .oyiso-agent-model-picker {
     display: inline-flex;
     flex: 0 1 auto;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
-    max-width: 300px;
+    max-width: 280px;
     width: auto;
-    height: 34px;
-    min-height: 34px;
+    height: 30px;
+    min-height: 30px;
     margin: 0;
-    padding: 0 9px;
+    padding: 0 8px;
     border: 0;
     border-radius: var(--oyiso-radius-md);
     background: transparent;
@@ -858,37 +856,49 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-model-picker[data-popup-open] svg { transform: rotate(180deg); }
 .oyiso-agent-model-picker:disabled { color: var(--oyiso-muted-fg); opacity: 0.7; cursor: default; }
 .oyiso-agent-settings-menu.oyiso-agent-model-menu {
-    width: min(max(226px, var(--anchor-width)), var(--available-width));
-    max-height: min(300px, var(--available-height));
+    width: min(max(196px, var(--anchor-width)), var(--available-width));
+    max-height: min(280px, var(--available-height));
+    padding: 4px;
+    border-radius: var(--oyiso-radius-lg);
+    font-size: 12.5px;
 }
-.oyiso-agent-model-group { padding: 8px 10px 4px; color: var(--oyiso-muted-fg); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.oyiso-agent-model-group { padding: 5px 8px 3px; color: var(--oyiso-muted-fg); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
 .oyiso-agent-model-option {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    min-height: 32px;
-    padding: 5px 10px;
-    border-radius: var(--oyiso-radius-md);
+    gap: 8px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: var(--oyiso-radius-sm);
+    box-shadow: none;
     overflow-wrap: anywhere;
     cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
 }
-.oyiso-agent-model-option:is([data-highlighted], [data-selected]) {
+.oyiso-agent-model-option:hover,
+.oyiso-agent-model-option[data-highlighted] {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+.oyiso-agent-model-option[data-selected],
+.oyiso-agent-model-option[data-selected]:hover,
+.oyiso-agent-model-option[data-selected][data-highlighted] {
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
-.oyiso-agent-model-option svg { display: block; flex: none; width: 15px; height: 15px; color: var(--oyiso-color-primary); }
+.oyiso-agent-model-option svg { display: block; flex: none; width: 14px; height: 14px; color: var(--oyiso-color-primary); }
 #oyiso-agent-panel .oyiso-agent-composer-actions .oyiso-agent-composer-control,
 .oyiso-agent-composer-actions .oyiso-agent-composer-control {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
     margin: 0;
     padding: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     line-height: 1;
 }
 .oyiso-agent-context { position: relative; display: inline-flex; flex: none; align-items: center; }
@@ -897,8 +907,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 34px;
-    min-height: 34px;
+    height: 30px;
+    min-height: 30px;
     margin: 0;
     padding: 0 7px;
     border: 0;
