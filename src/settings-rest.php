@@ -13,17 +13,34 @@ final class Oyiso_Settings_REST
     private const CHECKOUT_OPTIONS = 'oyiso_wc_checkout_maintenance_options';
     private const CHECKOUT_COPY_FIELDS = ['title' => true, 'message' => true, 'button' => true];
 
+    public static function isEnabled(): bool
+    {
+        $options = get_option(self::OPTION, []);
+        return is_array($options) && !empty($options['oyiso_rest_api_enabled']);
+    }
+
+    public static function permissionCheck(): bool|WP_Error
+    {
+        if (!oyiso_can_access_settings_page()) {
+            return false;
+        }
+        if (!self::isEnabled()) {
+            return new WP_Error('oyiso_rest_api_disabled', 'REST API 尚未启用，请先在插件设置中开启。', ['status' => 403]);
+        }
+        return true;
+    }
+
     public static function registerRoutes(): void
     {
         register_rest_route('oyiso/v1', '/settings', [
             [
                 'methods' => WP_REST_Server::READABLE,
-                'permission_callback' => 'oyiso_can_access_settings_page',
+                'permission_callback' => [self::class, 'permissionCheck'],
                 'callback' => [self::class, 'read'],
             ],
             [
                 'methods' => 'PATCH',
-                'permission_callback' => 'oyiso_can_access_settings_page',
+                'permission_callback' => [self::class, 'permissionCheck'],
                 'callback' => [self::class, 'update'],
             ],
         ]);

@@ -18,16 +18,22 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 18px;
+    gap: 10px;
+    padding: 12px 18px;
     border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
     background: var(--oyiso-sidebar, #f7f9fc);
+}
+
+.oyiso-update-overview-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
 }
 
 .oyiso-plugin-update-panel h3 {
     margin: 0;
     color: var(--oyiso-fg, #141926);
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 600;
     line-height: 1.4;
 }
@@ -71,25 +77,28 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    padding: 16px 18px;
+    padding: 18px 20px;
     min-width: 0;
 }
 
 .oyiso-update-version--latest {
-    border-inline-start: 1px solid var(--oyiso-border, #e5ebf4);
+    border-inline-start: 1px solid var(--oyiso-row-border, #eef2f8);
+}
+
+.oyiso-update-overview.has-update .oyiso-update-version--latest {
     background: rgba(56, 88, 233, 0.04);
 }
 
 .oyiso-update-version strong {
-    font-size: 22px;
+    font-size: 24px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     overflow-wrap: anywhere;
 }
 
-.oyiso-update-version--latest strong {
+.oyiso-update-overview.has-update .oyiso-update-version--latest strong {
     color: var(--oyiso-color-primary, #3858e9);
 }
 
@@ -100,16 +109,27 @@
 
 .oyiso-update-version > .oyiso-update-version-label {
     color: var(--oyiso-sidebar-fg, #4c576e);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
 }
 
-.oyiso-update-actions {
+.oyiso-update-overview-footer {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 14px;
+    gap: 12px 16px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--oyiso-border, #e5ebf4);
+    background: var(--oyiso-sidebar, #f7f9fc);
+}
+
+.oyiso-update-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline-start: auto;
 }
 
 .oyiso-update-disabled-wrap {
@@ -128,22 +148,24 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    margin-inline-start: auto;
-    font-size: 13px;
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    font-size: 12.5px;
     font-weight: 500;
     text-decoration: none;
-    transition: color 150ms ease, opacity 150ms ease;
+    transition: color 150ms ease;
 }
 
 .oyiso-update-repository:hover {
-    text-decoration: underline;
-    opacity: 0.85;
+    color: var(--oyiso-color-primary, #3858e9);
+    text-decoration: none;
 }
 
 #oyiso-plugin-update-status {
-    margin-top: 12px;
-    color: var(--oyiso-sidebar-fg, #4c576e);
-    font-size: 13px;
+    flex: 1 1 240px;
+    min-inline-size: 0;
+    color: var(--oyiso-muted-fg, #76829a);
+    font-size: 12.5px;
+    line-height: 1.5;
 }
 
 #oyiso-plugin-update-status p {
@@ -164,11 +186,11 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
-    margin: 28px 0 12px;
+    margin: 26px 0 12px;
 }
 
 .oyiso-update-history-heading p {
-    margin: 4px 0 0;
+    margin: 3px 0 0;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12.5px;
 }
@@ -177,21 +199,30 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 13px;
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    font-size: 12.5px;
     font-weight: 500;
     text-decoration: none;
+    transition: color 150ms ease;
 }
 
 .oyiso-update-history-heading > a:hover {
-    text-decoration: underline;
+    color: var(--oyiso-color-primary, #3858e9);
+}
+
+#oyiso-plugin-update-history {
+    overflow: hidden;
+    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border-radius: var(--oyiso-radius-lg, 10px);
+    background: var(--oyiso-bg, #fff);
 }
 
 .oyiso-update-release {
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
 }
 
-.oyiso-update-release:last-child {
-    border-bottom: 1px solid var(--oyiso-row-border, #eef2f8);
+.oyiso-update-release:first-child {
+    border-top: 0;
 }
 
 .oyiso-update-release-trigger {
@@ -200,9 +231,9 @@
     flex-wrap: wrap;
     gap: 10px;
     width: 100%;
-    padding: 14px 10px;
+    padding: 13px 16px;
     border: 0;
-    border-radius: var(--oyiso-radius-sm, 6px);
+    border-radius: 0;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -215,6 +246,7 @@
 .oyiso-update-release-trigger > strong {
     font-size: 13.5px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--oyiso-fg, #141926);
 }
 
@@ -224,13 +256,13 @@
 
 .oyiso-update-release-trigger:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
+    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary, #3858e9);
 }
 
 .oyiso-update-release-chevron {
     flex: none;
     color: var(--oyiso-muted-fg, #76829a);
-    transition: transform 180ms ease;
+    transition: transform 200ms var(--oyiso-settings-easing, ease);
 }
 
 .oyiso-update-release-badge--installed {
@@ -246,14 +278,16 @@
 }
 
 .oyiso-update-release-body {
-    padding: 4px 34px 18px;
-    line-height: 1.75;
+    padding: 4px 16px 16px 40px;
+    line-height: 1.7;
 }
 
 .oyiso-update-release-notes {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     margin: 0 0 10px;
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--oyiso-border, #e5ebf4);
     color: var(--oyiso-sidebar-fg, #4c576e);
     font-size: 13px;
 }
@@ -264,31 +298,31 @@
     gap: 4px;
     font-size: 12.5px;
     font-weight: 500;
+    text-decoration: none;
+}
+
+.oyiso-update-release-body > a:hover {
+    text-decoration: underline;
 }
 
 .oyiso-update-history-empty,
 .oyiso-update-history-error {
     margin: 0;
-    padding: 16px 0;
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    padding: 16px 18px;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 13px;
 }
 
 .oyiso-update-history-error {
-    padding: 10px 14px;
-    border: 0;
-    border-radius: var(--oyiso-radius-md, 8px);
     background: #fff1f2;
     color: #be123c;
-    box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);
 }
 
 .oyiso-update-manual-note {
-    margin: 18px 0 0;
+    margin: 14px 0 0;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12.5px;
-    line-height: 1.7;
+    line-height: 1.65;
 }
 
 .oyiso-update-manual-note code {
@@ -301,33 +335,17 @@
     font-size: 12px;
 }
 
-@media (max-width: 600px) {
-    .oyiso-update-overview-heading {
-        padding: 10px 12px;
+@media (max-width: 640px) {
+    .oyiso-update-versions {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    .oyiso-update-version {
-        padding: 12px;
+    .oyiso-update-version--latest {
+        border-inline-start: 0;
+        border-top: 1px solid var(--oyiso-row-border, #eef2f8);
     }
 
-    .oyiso-update-version strong {
-        font-size: 20px;
-    }
-
-    .oyiso-update-repository {
+    .oyiso-update-actions {
         margin-inline-start: 0;
-    }
-
-    .oyiso-update-release > summary {
-        gap: 8px;
-    }
-
-    .oyiso-update-release-date {
-        width: 100%;
-        padding-inline-start: 24px;
-    }
-
-    .oyiso-update-release-body {
-        padding-inline: 24px 8px;
     }
 }

@@ -41,7 +41,7 @@ final class Oyiso_Admin_Settings
         'plugin' => ['插件管理', [
             'oyiso-backup' => '备份与恢复',
             'oyiso-update' => '检查更新',
-            'rest-api' => 'REST API 文档',
+            'rest-api' => 'REST API',
         ]],
     ];
 
@@ -113,6 +113,7 @@ final class Oyiso_Admin_Settings
             'plugin-extensions/elementor-widgets' => 'opt-elementor-widgets',
             'plugin-extensions/seopress' => 'oyiso_seopress_remove_archive_links',
             'ai-agent/agent-model' => 'agent_enabled',
+            'rest-api' => 'oyiso_rest_api_enabled',
         ] as $page => $field) {
             $enabled = $on($field);
             $setBadge($page, $enabled ? '已启用' : '未启用', $enabled ? 'success' : 'neutral');

@@ -3,20 +3,22 @@
 }
 
 .oyiso-plugin-backup-panel > .description {
-    margin: 0 0 16px;
+    margin: 0 0 18px;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 13px;
 }
 
 .oyiso-backup-actions {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 16px;
 }
 
 .oyiso-backup-card {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-    padding: 20px;
+    padding: 20px 22px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
@@ -25,21 +27,54 @@
 
 .oyiso-backup-card:hover {
     border-color: #d0dbe9;
-    box-shadow: 0 2px 8px rgba(20, 25, 38, 0.04);
+    box-shadow: 0 2px 10px rgba(20, 25, 38, 0.04);
+}
+
+.oyiso-backup-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.oyiso-backup-card-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: var(--oyiso-radius-md, 8px);
+}
+
+.oyiso-backup-card-icon--export {
+    background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.1));
+    color: var(--oyiso-color-primary, #3858e9);
+}
+
+.oyiso-backup-card-icon--import {
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--oyiso-sidebar-fg, #4c576e);
 }
 
 .oyiso-backup-card h3 {
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     color: var(--oyiso-fg, #141926);
     font-size: 14.5px;
     font-weight: 600;
+    line-height: 1.35;
 }
 
-.oyiso-backup-card > .description {
-    margin: 0 0 16px;
+.oyiso-backup-card .description {
+    margin: 0;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 13px;
     line-height: 1.55;
+}
+
+.oyiso-backup-card-footer {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    margin-block-start: 18px;
 }
 
 .oyiso-backup-import-actions,
@@ -51,8 +86,8 @@
 }
 
 .oyiso-backup-selected {
-    margin-top: 12px;
-    padding: 8px 10px;
+    margin-top: 14px;
+    padding: 8px 11px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-sidebar, #f7f9fc);

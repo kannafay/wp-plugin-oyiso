@@ -30,6 +30,13 @@ Oyiso_Admin_Settings::register([
     'icon' => 'fas fa-book',
     'priority' => 60,
     'fields' => [
+        [
+            'id' => 'oyiso_rest_api_enabled',
+            'type' => 'switcher',
+            'title' => '启用 REST API',
+            'label' => '开启后可通过 /wp-json/oyiso/v1/settings 查询或更新开放的插件设置。',
+            'default' => false,
+        ],
         ['type' => 'widget', 'widget' => 'rest-api-docs', 'widget_data' => 'oyiso_rest_api_docs_widget_data'],
     ],
 ]);

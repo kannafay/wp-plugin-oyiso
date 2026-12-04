@@ -53,6 +53,7 @@ wp_cache_flush();
 $variation = 'oyiso_wc_variation_quick_ops';
 $maintenance = 'oyiso_wc_checkout_maintenance_options';
 $fixture = [
+    'oyiso_rest_api_enabled' => '1',
     'opt-elementor-widgets' => '0',
     'oyiso_wc_product_table_enabled' => '0',
     'oyiso_wc_checkout_maintenance_enabled' => '0',
@@ -75,12 +76,15 @@ try {
     $check($patch(['opt-elementor-widgets' => true])->get_status() === 403, 'PATCH requires manage_options.');
     remove_filter('map_meta_cap', $denySettings, 10);
 
+    $check($request('GET')->get_status() === 403, 'REST API must be disabled by default.');
+    $check($patch(['opt-elementor-widgets' => true])->get_status() === 403, 'PATCH must be blocked when REST API is disabled.');
+
+    update_option('oyiso', ['oyiso_rest_api_enabled' => '1']);
     $defaults = $request('GET')->get_data();
     $check($defaults['oyiso_wc_product_table_enabled'] === false, 'Missing switches must be off.');
     $check($defaults[$maintenance]['message'] === Oyiso_WC_Checkout_Maintenance::getDefaults()['message'], 'GET must use the existing notice defaults.');
-    $check($readStored() === null, 'GET must leave a missing option untouched.');
-    $check($patch(['opt-elementor-widgets' => true])->get_status() === 200, 'PATCH must be able to create the option.');
-    $check($readStored() === ['opt-elementor-widgets' => true], 'Creation must store only submitted fields.');
+    $check($patch(['opt-elementor-widgets' => true])->get_status() === 200, 'PATCH must update settings when REST API is enabled.');
+    $check($readStored() === ['oyiso_rest_api_enabled' => '1', 'opt-elementor-widgets' => true], 'PATCH must preserve existing options while storing submitted fields.');
 
     update_option('oyiso', $fixture);
     $initial = $request('GET');
