@@ -39,9 +39,9 @@ final class Oyiso_Admin_Settings
             'code-analytics/custom-code' => '自定义代码',
         ]],
         'plugin' => ['插件管理', [
+            'rest-api' => 'REST API',
             'oyiso-backup' => '备份与恢复',
             'oyiso-update' => '检查更新',
-            'rest-api' => 'REST API',
         ]],
     ];
 
