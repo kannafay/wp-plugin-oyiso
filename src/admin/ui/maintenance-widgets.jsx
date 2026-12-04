@@ -286,19 +286,16 @@ export function PluginUpdateWidget({ data }) {
         if (!el || !el.classList.contains('has-update')) return;
         const rect = el.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
-        const dx = x - rect.width / 2;
-        const dy = y - rect.height / 2;
-        const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
-        const kx = dx !== 0 ? (rect.width / 2) / Math.abs(dx) : Infinity;
-        const ky = dy !== 0 ? (rect.height / 2) / Math.abs(dy) : Infinity;
-        const proximity = Math.min(1, Math.max(0, 1 / Math.min(kx, ky)));
-        const strength = Math.min(1, 0.45 + Math.pow(proximity, 1.5) * 0.55);
+        const x = Math.min(rect.width, Math.max(0, event.clientX - rect.left));
+        const y = Math.min(rect.height, Math.max(0, event.clientY - rect.top));
+        const px = (x / rect.width) * 100;
+        const py = (y / rect.height) * 100;
+        const edgeDist = Math.min(x, rect.width - x, y, rect.height - y);
+        const near = Math.max(0, 1 - edgeDist / 90);
+        const strength = 0.55 + near * 0.45;
         el.dataset.glowActive = 'true';
-        el.style.setProperty('--oyiso-glow-angle', `${angle.toFixed(1)}deg`);
-        el.style.setProperty('--oyiso-glow-x', `${x.toFixed(1)}px`);
-        el.style.setProperty('--oyiso-glow-y', `${y.toFixed(1)}px`);
+        el.style.setProperty('--oyiso-glow-x', `${px.toFixed(2)}%`);
+        el.style.setProperty('--oyiso-glow-y', `${py.toFixed(2)}%`);
         el.style.setProperty('--oyiso-glow-strength', strength.toFixed(3));
     }, []);
 
@@ -306,7 +303,6 @@ export function PluginUpdateWidget({ data }) {
         const el = overviewGlowRef.current;
         if (!el) return;
         delete el.dataset.glowActive;
-        el.style.removeProperty('--oyiso-glow-angle');
         el.style.removeProperty('--oyiso-glow-x');
         el.style.removeProperty('--oyiso-glow-y');
         el.style.removeProperty('--oyiso-glow-strength');
@@ -440,6 +436,12 @@ export function PluginUpdateWidget({ data }) {
                     onPointerMove={comparison.state === 'available' ? handleOverviewPointerMove : undefined}
                     onPointerLeave={comparison.state === 'available' ? handleOverviewPointerLeave : undefined}
                 >
+                    {comparison.state === 'available' ? (
+                        <>
+                            <span className="oyiso-update-glow-aura" aria-hidden="true" />
+                            <span className="oyiso-update-glow-rim" aria-hidden="true" />
+                        </>
+                    ) : null}
                     <section className={'oyiso-update-overview' + (comparison.state === 'available' ? ' has-update' : '')} data-state={comparison.state || 'unknown'} aria-label="版本对比">
                     <div className="oyiso-update-overview-main">
                         <div className="oyiso-update-overview-body">
