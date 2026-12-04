@@ -26,41 +26,93 @@
 .oyiso-update-overview-body {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    flex: 1 1 360px;
+    gap: 10px;
+    flex: 1 1 380px;
     min-inline-size: 0;
 }
 
-.oyiso-update-headline {
+.oyiso-update-compare {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     flex-wrap: wrap;
-    gap: 8px 10px;
+    gap: 12px 22px;
 }
 
-.oyiso-update-current {
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.2;
+.oyiso-update-ver {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-inline-size: 0;
+}
+
+.oyiso-update-ver-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--oyiso-muted-fg, #76829a);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.oyiso-update-ver-date {
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    opacity: 0.85;
+}
+
+.oyiso-update-ver-date::before {
+    content: "·";
+    margin-inline-end: 6px;
+    opacity: 0.6;
+}
+
+.oyiso-update-ver strong {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
     color: var(--oyiso-fg, #141926);
 }
 
-.oyiso-update-latest-meta {
-    color: var(--oyiso-muted-fg, #76829a);
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-}
-
-.oyiso-update-latest-meta em {
-    font-style: normal;
+.oyiso-update-ver--latest strong {
     font-weight: 600;
-    color: var(--oyiso-sidebar-fg, #4c576e);
+    color: var(--oyiso-muted-fg, #76829a);
 }
 
-.oyiso-update-overview.has-update .oyiso-update-latest-meta em {
+.oyiso-update-overview[data-state="current"] .oyiso-update-ver--latest strong {
+    color: #047857;
+}
+
+.oyiso-update-overview.has-update .oyiso-update-ver--current strong {
+    font-weight: 600;
+    color: var(--oyiso-muted-fg, #76829a);
+}
+
+.oyiso-update-overview.has-update .oyiso-update-ver--latest strong {
+    font-weight: 700;
     color: var(--oyiso-color-primary, #3858e9);
+}
+
+.oyiso-update-ver strong.is-placeholder {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0;
+    color: var(--oyiso-muted-fg, #76829a);
+}
+
+.oyiso-update-ver-sep {
+    inline-size: 1px;
+    block-size: 32px;
+    margin-block-end: 2px;
+    background: var(--oyiso-border, #e5ebf4);
+    flex: none;
+}
+
+.oyiso-update-compare .oyiso-update-state {
+    margin-block-end: 3px;
 }
 
 .oyiso-update-history-heading h3 {
