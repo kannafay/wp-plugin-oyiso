@@ -1,3 +1,19 @@
+@property --oyiso-glow-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 225deg;
+}
+
+@keyframes oyiso-update-glow-orbit {
+    from {
+        --oyiso-glow-angle: 0deg;
+    }
+
+    to {
+        --oyiso-glow-angle: 360deg;
+    }
+}
+
 .oyiso-settings .oyiso-settings-section > .oyiso-update-panel-field > .oyiso-setting-body {
     margin-inline-start: 0;
 }
@@ -7,7 +23,69 @@
     color: var(--oyiso-fg, #141926);
 }
 
+.oyiso-update-overview-wrap {
+    position: relative;
+    border-radius: var(--oyiso-radius-lg, 10px);
+    --oyiso-glow-angle: 225deg;
+    --oyiso-glow-strength: 0.58;
+}
+
+.oyiso-update-overview-wrap.has-update {
+    animation: oyiso-update-glow-orbit 9s linear infinite;
+}
+
+.oyiso-update-overview-wrap.has-update[data-glow-active="true"] {
+    animation: none;
+}
+
+.oyiso-update-overview-wrap.has-update::before,
+.oyiso-update-overview-wrap.has-update::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background: conic-gradient(
+        from calc(var(--oyiso-glow-angle) - 70deg) at 50% 50%,
+        transparent 0deg,
+        #3858e9 26deg,
+        #06b6d4 56deg,
+        #f59e0b 86deg,
+        #ec4899 114deg,
+        #8b5cf6 138deg,
+        transparent 168deg,
+        transparent 360deg
+    );
+    transition: opacity 280ms ease;
+}
+
+/* Soft outer iridescent aura */
+.oyiso-update-overview-wrap.has-update::before {
+    inset: -3px;
+    z-index: 0;
+    border-radius: calc(var(--oyiso-radius-lg, 10px) + 3px);
+    filter: blur(14px);
+    opacity: calc(var(--oyiso-glow-strength) * 0.36);
+}
+
+/* Crisp directional glowing rim */
+.oyiso-update-overview-wrap.has-update::after {
+    inset: -1px;
+    z-index: 2;
+    padding: 1.5px;
+    border-radius: calc(var(--oyiso-radius-lg, 10px) + 1px);
+    opacity: calc(0.45 + var(--oyiso-glow-strength) * 0.55);
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+}
+
 .oyiso-update-overview {
+    position: relative;
+    z-index: 1;
     overflow: hidden;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-lg, 10px);
@@ -15,10 +93,33 @@
 }
 
 .oyiso-update-overview.has-update {
-    border-color: rgba(56, 88, 233, 0.28);
+    border-color: rgba(56, 88, 233, 0.22);
+}
+
+/* Subtle inner light spill following pointer */
+.oyiso-update-overview.has-update::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        260px circle at var(--oyiso-glow-x, 20%) var(--oyiso-glow-y, 50%),
+        rgba(56, 88, 233, 0.08),
+        rgba(236, 72, 153, 0.04) 45%,
+        transparent 72%
+    );
+    opacity: 0;
+    transition: opacity 280ms ease;
+}
+
+.oyiso-update-overview-wrap.has-update[data-glow-active="true"] .oyiso-update-overview::before {
+    opacity: 1;
 }
 
 .oyiso-update-overview-main {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -360,6 +461,8 @@
 }
 
 .oyiso-update-manual-note {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding: 10px 22px;
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
@@ -377,6 +480,12 @@
     color: var(--oyiso-fg, #141926);
     font-family: var(--oyiso-font-mono, ui-monospace, monospace);
     font-size: 11.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-update-overview-wrap.has-update {
+        animation: none;
+    }
 }
 
 @container (max-width: 640px) {

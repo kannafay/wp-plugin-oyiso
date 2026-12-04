@@ -278,7 +278,39 @@ export function PluginUpdateWidget({ data }) {
     const historyBusyRef = useRef(false);
     const refreshPendingRef = useRef(false);
     const historyStateRef = useRef(historyState);
+    const overviewGlowRef = useRef(null);
     historyStateRef.current = historyState;
+
+    const handleOverviewPointerMove = useCallback(event => {
+        const el = overviewGlowRef.current;
+        if (!el || !el.classList.contains('has-update')) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        const dx = x - rect.width / 2;
+        const dy = y - rect.height / 2;
+        const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+        const kx = dx !== 0 ? (rect.width / 2) / Math.abs(dx) : Infinity;
+        const ky = dy !== 0 ? (rect.height / 2) / Math.abs(dy) : Infinity;
+        const proximity = Math.min(1, Math.max(0, 1 / Math.min(kx, ky)));
+        const strength = Math.min(1, 0.45 + Math.pow(proximity, 1.5) * 0.55);
+        el.dataset.glowActive = 'true';
+        el.style.setProperty('--oyiso-glow-angle', `${angle.toFixed(1)}deg`);
+        el.style.setProperty('--oyiso-glow-x', `${x.toFixed(1)}px`);
+        el.style.setProperty('--oyiso-glow-y', `${y.toFixed(1)}px`);
+        el.style.setProperty('--oyiso-glow-strength', strength.toFixed(3));
+    }, []);
+
+    const handleOverviewPointerLeave = useCallback(() => {
+        const el = overviewGlowRef.current;
+        if (!el) return;
+        delete el.dataset.glowActive;
+        el.style.removeProperty('--oyiso-glow-angle');
+        el.style.removeProperty('--oyiso-glow-x');
+        el.style.removeProperty('--oyiso-glow-y');
+        el.style.removeProperty('--oyiso-glow-strength');
+    }, []);
 
     const loadHistory = useCallback(async (force = false) => {
         if (!config.ajaxUrl) return;
@@ -402,7 +434,13 @@ export function PluginUpdateWidget({ data }) {
     return (
         <div className="oyiso-plugin-update-panel">
             <div id="oyiso-plugin-update-comparison">
-                <section className={'oyiso-update-overview' + (comparison.state === 'available' ? ' has-update' : '')} data-state={comparison.state || 'unknown'} aria-label="版本对比">
+                <div
+                    ref={overviewGlowRef}
+                    className={'oyiso-update-overview-wrap' + (comparison.state === 'available' ? ' has-update' : '')}
+                    onPointerMove={comparison.state === 'available' ? handleOverviewPointerMove : undefined}
+                    onPointerLeave={comparison.state === 'available' ? handleOverviewPointerLeave : undefined}
+                >
+                    <section className={'oyiso-update-overview' + (comparison.state === 'available' ? ' has-update' : '')} data-state={comparison.state || 'unknown'} aria-label="版本对比">
                     <div className="oyiso-update-overview-main">
                         <div className="oyiso-update-overview-body">
                             <div className="oyiso-update-compare">
@@ -480,7 +518,8 @@ export function PluginUpdateWidget({ data }) {
                     <p className="oyiso-update-manual-note">
                         手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
                     </p>
-                </section>
+                    </section>
+                </div>
             </div>
 
             <div className="oyiso-update-history-heading">
