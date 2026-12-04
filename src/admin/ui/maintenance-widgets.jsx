@@ -408,15 +408,11 @@ export function PluginUpdateWidget({ data }) {
                     {hasAvailableUpdate ? (
                         <>
                             <span className="oyiso-update-glow-aura" aria-hidden="true">
-                                <span className="oyiso-update-glow-aura-ring">
-                                    <span className="oyiso-update-glow-spinner" />
-                                </span>
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
                             </span>
                             <span className="oyiso-update-glow-rim" aria-hidden="true">
-                                <span className="oyiso-update-glow-spinner" />
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
