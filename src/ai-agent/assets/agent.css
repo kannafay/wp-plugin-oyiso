@@ -123,10 +123,12 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
     filter: drop-shadow(0 4px 12px rgba(20, 25, 38, 0.16)) drop-shadow(0 1px 3px rgba(20, 25, 38, 0.1));
 }
 #oyiso-agent-launcher-wrap[data-agent-edge="left"] #oyiso-agent-launcher {
+    padding-left: 10px;
     border-radius: 0 999px 999px 0;
     border-left-color: transparent;
 }
 #oyiso-agent-launcher-wrap[data-agent-edge="right"] #oyiso-agent-launcher {
+    padding-right: 10px;
     border-radius: 999px 0 0 999px;
     border-right-color: transparent;
 }
