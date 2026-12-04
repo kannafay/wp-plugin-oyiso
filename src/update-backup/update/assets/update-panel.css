@@ -1,10 +1,16 @@
 @keyframes oyiso-update-dash-orbit {
-    from {
-        stroke-dashoffset: 100;
+    0% {
+        stroke-dashoffset: calc(var(--oyiso-dash-base, 0) + 100);
+        animation-timing-function: cubic-bezier(0.55, 0.05, 0.45, 0.95);
     }
 
-    to {
-        stroke-dashoffset: 0;
+    50% {
+        stroke-dashoffset: calc(var(--oyiso-dash-base, 0) + 50);
+        animation-timing-function: cubic-bezier(0.55, 0.05, 0.45, 0.95);
+    }
+
+    100% {
+        stroke-dashoffset: var(--oyiso-dash-base, 0);
     }
 }
 
@@ -78,18 +84,11 @@
     fill: none;
     stroke: url(#oyiso-update-glow-grad);
     stroke-linecap: round;
-    stroke-dasharray: 22 78;
-    animation: oyiso-update-dash-orbit 7.5s linear infinite;
-}
-
-.oyiso-update-glow-dash--aura {
-    stroke-width: 7;
-    stroke-opacity: 0.55;
+    animation: oyiso-update-dash-orbit 6.4s infinite;
 }
 
 .oyiso-update-glow-dash--rim {
     stroke-width: 1.75;
-    stroke-opacity: 0.95;
 }
 
 /* Crisp 1.5px full-border rim revealed on hover */
