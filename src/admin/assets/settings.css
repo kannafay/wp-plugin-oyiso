@@ -672,7 +672,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-content {
     inline-size: 100%;
     max-inline-size: var(--oyiso-content-max);
-    margin-inline: 0;
+    margin-inline: auto;
     padding-inline: 32px;
 }
 
