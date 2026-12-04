@@ -408,13 +408,46 @@ export function PluginUpdateWidget({ data }) {
                     {hasAvailableUpdate ? (
                         <>
                             <span className="oyiso-update-glow-aura" aria-hidden="true">
-                                <span className="oyiso-update-glow-beam" />
+                                <svg className="oyiso-update-glow-svg" focusable="false">
+                                    <defs>
+                                        <linearGradient id="oyiso-update-glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stopColor="#3858e9" />
+                                            <stop offset="26%" stopColor="#06b6d4" />
+                                            <stop offset="52%" stopColor="#f59e0b" />
+                                            <stop offset="76%" stopColor="#ec4899" />
+                                            <stop offset="100%" stopColor="#8b5cf6" />
+                                        </linearGradient>
+                                    </defs>
+                                    <rect
+                                        className="oyiso-update-glow-dash oyiso-update-glow-dash--aura"
+                                        x="0"
+                                        y="0"
+                                        width="100%"
+                                        height="100%"
+                                        rx="9.5"
+                                        ry="9.5"
+                                        pathLength="100"
+                                    />
+                                </svg>
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
                             </span>
+                            <span className="oyiso-update-glow-rim-trace" aria-hidden="true">
+                                <svg className="oyiso-update-glow-svg" focusable="false">
+                                    <rect
+                                        className="oyiso-update-glow-dash oyiso-update-glow-dash--rim"
+                                        x="0"
+                                        y="0"
+                                        width="100%"
+                                        height="100%"
+                                        rx="9.5"
+                                        ry="9.5"
+                                        pathLength="100"
+                                    />
+                                </svg>
+                            </span>
                             <span className="oyiso-update-glow-rim" aria-hidden="true">
-                                <span className="oyiso-update-glow-beam" />
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
