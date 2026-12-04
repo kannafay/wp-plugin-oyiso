@@ -909,18 +909,18 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-overview-status-trigger {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
+    box-shadow: inset 0 0 0 999px rgba(255, 251, 235, 0);
     cursor: pointer;
     outline: none;
     transition: box-shadow 150ms ease;
 }
 
 .oyiso-overview-status-trigger:hover {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
+    box-shadow: inset 0 0 0 999px rgba(255, 251, 235, 0.75);
 }
 
 .oyiso-overview-status-trigger:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.5);
 }
 
 .oyiso-overview-status-text {
@@ -991,7 +991,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-overview-status-list {
-    border-block-start: 1px solid var(--oyiso-row-border);
+    border-block-start: 1px solid rgba(217, 119, 6, 0.12);
 }
 
 .oyiso-overview-status-item {
@@ -1004,11 +1004,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-overview-status-item + .oyiso-overview-status-item {
-    border-block-start: 1px solid var(--oyiso-row-border);
+    border-block-start: 1px solid rgba(217, 119, 6, 0.12);
 }
 
 .oyiso-overview-status-item:hover {
-    background: var(--oyiso-sidebar);
+    background: rgba(255, 251, 235, 0.65);
 }
 
 .oyiso-overview-status-item-text {
