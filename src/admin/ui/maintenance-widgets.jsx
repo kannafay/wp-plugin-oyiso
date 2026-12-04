@@ -403,59 +403,25 @@ export function PluginUpdateWidget({ data }) {
         <div className="oyiso-plugin-update-panel">
             <div id="oyiso-plugin-update-comparison">
                 <section className={'oyiso-update-overview' + (comparison.state === 'available' ? ' has-update' : '')} aria-label="版本对比">
-                    <div className="oyiso-update-overview-main">
-                        <div className="oyiso-update-versions">
-                            <div className="oyiso-update-version">
-                                <div className="oyiso-update-version-head">
-                                    <span className="oyiso-update-version-label">当前版本</span>
-                                    <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
-                                        {comparison.label || '等待检查'}
-                                    </span>
-                                </div>
-                                <strong>{comparison.current ? 'v' + comparison.current : '未知'}</strong>
-                            </div>
-                            <span className="oyiso-update-version-divider" aria-hidden="true" />
-                            <div className="oyiso-update-version oyiso-update-version--latest">
-                                <div className="oyiso-update-version-head">
-                                    <span className="oyiso-update-version-label">最新版本</span>
-                                    {comparison.published ? (
-                                        <span className="oyiso-update-version-meta">{comparison.published}</span>
-                                    ) : null}
-                                </div>
-                                <strong>{comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}</strong>
-                            </div>
-                        </div>
-                        <div className="oyiso-update-actions">
-                            <SettingsButton
-                                variant="secondary"
-                                id="oyiso-plugin-update-check"
-                                disabled={checking}
-                                onClick={handleCheck}
-                            >
-                                <RefreshCw size={13} strokeWidth={1.8} className={checking ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
-                                {checking ? '检查中…' : '检查更新'}
-                            </SettingsButton>
-                            <span id="oyiso-plugin-update-action">
-                                {actionInfo.hasUpdate ? (
-                                    actionInfo.upgradeUrl ? (
-                                        <a
-                                            className="button button-primary oyiso-plugin-update-now"
-                                            href={actionInfo.upgradeUrl}
-                                            onClick={handleUpgradeClick}
-                                        >
-                                            立即更新
-                                        </a>
-                                    ) : (
-                                        <span className="oyiso-update-disabled-wrap">
-                                            <SettingsButton variant="primary" disabled>立即更新</SettingsButton>
-                                            <span className="oyiso-update-disabled-hint">{actionInfo.disabledReason}</span>
-                                        </span>
-                                    )
-                                ) : null}
+                    <div className="oyiso-update-version">
+                        <div className="oyiso-update-version-head">
+                            <span className="oyiso-update-version-label">当前版本</span>
+                            <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
+                                {comparison.label || '等待检查'}
                             </span>
                         </div>
+                        <strong>{comparison.current ? 'v' + comparison.current : '未知'}</strong>
                     </div>
-                    <div className="oyiso-update-overview-footer">
+                    <div className="oyiso-update-version oyiso-update-version--latest">
+                        <div className="oyiso-update-version-head">
+                            <span className="oyiso-update-version-label">最新版本</span>
+                            {comparison.published ? (
+                                <span className="oyiso-update-version-meta">{comparison.published}</span>
+                            ) : null}
+                        </div>
+                        <strong>{comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}</strong>
+                    </div>
+                    <div className="oyiso-update-summary">
                         <div
                             id="oyiso-plugin-update-status"
                             className={statusInfo.tone && statusInfo.tone !== 'neutral' ? 'is-' + statusInfo.tone : undefined}
@@ -463,15 +429,46 @@ export function PluginUpdateWidget({ data }) {
                         >
                             {statusInfo.text ? <p>{statusInfo.text}</p> : null}
                         </div>
-                        <a
-                            className="oyiso-update-repository"
-                            href="https://github.com/kannafay/wp-plugin-oyiso"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            GitHub 仓库
-                            <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
-                        </a>
+                        <div className="oyiso-update-summary-actions">
+                            <div className="oyiso-update-actions">
+                                <SettingsButton
+                                    variant="secondary"
+                                    id="oyiso-plugin-update-check"
+                                    disabled={checking}
+                                    onClick={handleCheck}
+                                >
+                                    <RefreshCw size={13} strokeWidth={1.8} className={checking ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                                    {checking ? '检查中…' : '检查更新'}
+                                </SettingsButton>
+                                <span id="oyiso-plugin-update-action">
+                                    {actionInfo.hasUpdate ? (
+                                        actionInfo.upgradeUrl ? (
+                                            <a
+                                                className="button button-primary oyiso-plugin-update-now"
+                                                href={actionInfo.upgradeUrl}
+                                                onClick={handleUpgradeClick}
+                                            >
+                                                立即更新
+                                            </a>
+                                        ) : (
+                                            <span className="oyiso-update-disabled-wrap">
+                                                <SettingsButton variant="primary" disabled>立即更新</SettingsButton>
+                                                <span className="oyiso-update-disabled-hint">{actionInfo.disabledReason}</span>
+                                            </span>
+                                        )
+                                    ) : null}
+                                </span>
+                            </div>
+                            <a
+                                className="oyiso-update-repository"
+                                href="https://github.com/kannafay/wp-plugin-oyiso"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                GitHub 仓库
+                                <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                            </a>
+                        </div>
                     </div>
                 </section>
             </div>
