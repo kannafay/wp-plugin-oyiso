@@ -478,6 +478,10 @@ export function PluginUpdateWidget({ data }) {
                 </section>
             </div>
 
+            <p className="oyiso-update-manual-note">
+                手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
+            </p>
+
             <div className="oyiso-update-history-heading">
                 <div>
                     <h3>更新记录</h3>
@@ -551,10 +555,6 @@ export function PluginUpdateWidget({ data }) {
                     </SettingsAccordion>
                 )}
             </div>
-
-            <p className="oyiso-update-manual-note">
-                手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
-            </p>
         </div>
     );
 }

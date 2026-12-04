@@ -356,7 +356,7 @@
 }
 
 .oyiso-update-manual-note {
-    margin: 14px 0 0;
+    margin: 10px 2px 0;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12.5px;
     line-height: 1.65;
