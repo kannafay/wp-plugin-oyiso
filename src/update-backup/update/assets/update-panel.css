@@ -512,7 +512,6 @@
     margin: 0;
     padding: 10px 22px;
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
-    background: var(--oyiso-sidebar, #f7f9fc);
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12px;
     line-height: 1.6;
@@ -522,7 +521,7 @@
     padding: 1px 6px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-xs, 5px);
-    background: var(--oyiso-bg, #fff);
+    background: var(--oyiso-sidebar, #f7f9fc);
     color: var(--oyiso-fg, #141926);
     font-family: var(--oyiso-font-mono, ui-monospace, monospace);
     font-size: 11.5px;
