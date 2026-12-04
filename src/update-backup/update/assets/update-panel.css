@@ -10,39 +10,56 @@
 .oyiso-update-overview-wrap {
     position: relative;
     border-radius: var(--oyiso-radius-lg, 10px);
-    --oyiso-glow-x: 120px;
+    --oyiso-glow-x: 140px;
     --oyiso-glow-y: 0px;
-    --oyiso-glow-strength: 0.65;
+    --oyiso-glow-gradient: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
 }
 
-/* Soft outer iridescent aura localized to spotlight (parent blurs freely without mask-clipping) */
+/* Soft outer iridescent aura: cruising beam by default, full perimeter bloom on hover */
 .oyiso-update-glow-aura {
     position: absolute;
     inset: 0;
     z-index: 0;
     pointer-events: none;
     filter: blur(13px);
-    opacity: calc(var(--oyiso-glow-strength) * 0.36);
 }
 
-.oyiso-update-glow-aura::before {
+.oyiso-update-glow-aura::before,
+.oyiso-update-glow-aura::after {
     content: "";
     position: absolute;
     inset: -2px;
     border-radius: calc(var(--oyiso-radius-lg, 10px) + 2px);
-    background: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
+    background: var(--oyiso-glow-gradient);
+    transition: opacity 320ms ease;
+}
+
+.oyiso-update-glow-aura::before {
+    opacity: 0.28;
     -webkit-mask-image: radial-gradient(
-        150px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
-        rgba(0, 0, 0, 0.5) 42%,
-        transparent 74%
+        rgba(0, 0, 0, 0.55) 45%,
+        transparent 78%
     );
     mask-image: radial-gradient(
-        150px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
-        rgba(0, 0, 0, 0.5) 42%,
-        transparent 74%
+        rgba(0, 0, 0, 0.55) 45%,
+        transparent 78%
     );
+}
+
+.oyiso-update-glow-aura::after {
+    opacity: 0;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::before {
+    opacity: 0;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::after {
+    opacity: 0.24;
 }
 
 /* Crisp 1.5px glowing rim sitting flush on the card border */
@@ -64,24 +81,37 @@
     mask-composite: exclude;
 }
 
-.oyiso-update-glow-rim::before {
+.oyiso-update-glow-rim::before,
+.oyiso-update-glow-rim::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
-    opacity: calc(0.45 + var(--oyiso-glow-strength) * 0.55);
+    background: var(--oyiso-glow-gradient);
+    transition: opacity 300ms ease;
+}
+
+.oyiso-update-glow-rim::before {
+    opacity: 0.9;
     -webkit-mask-image: radial-gradient(
-        165px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
-        rgba(0, 0, 0, 0.65) 45%,
-        transparent 76%
+        rgba(0, 0, 0, 0.72) 50%,
+        transparent 80%
     );
     mask-image: radial-gradient(
-        165px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
-        rgba(0, 0, 0, 0.65) 45%,
-        transparent 76%
+        rgba(0, 0, 0, 0.72) 50%,
+        transparent 80%
     );
+}
+
+.oyiso-update-glow-rim::after {
+    opacity: 0;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-rim::after {
+    opacity: 0.95;
 }
 
 .oyiso-update-overview {
@@ -91,27 +121,6 @@
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
-}
-
-/* Subtle inner light spill following pointer */
-.oyiso-update-overview.has-update::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background: radial-gradient(
-        190px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
-        rgba(56, 88, 233, 0.07),
-        rgba(236, 72, 153, 0.035) 45%,
-        transparent 72%
-    );
-    opacity: 0;
-    transition: opacity 260ms ease;
-}
-
-.oyiso-update-overview-wrap.has-update[data-glow-active="true"] .oyiso-update-overview::before {
-    opacity: 1;
 }
 
 .oyiso-update-overview-main {
