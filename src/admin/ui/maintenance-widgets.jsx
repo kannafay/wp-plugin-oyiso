@@ -406,7 +406,12 @@ export function PluginUpdateWidget({ data }) {
                     <div className="oyiso-update-overview-body">
                         <div className="oyiso-update-compare">
                             <div className="oyiso-update-ver oyiso-update-ver--current">
-                                <span className="oyiso-update-ver-label">当前版本</span>
+                                <span className="oyiso-update-ver-label">
+                                    <span>当前版本</span>
+                                    <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
+                                        {comparison.label || '等待检查'}
+                                    </span>
+                                </span>
                                 <strong className={!comparison.current ? 'is-placeholder' : undefined}>
                                     {comparison.current ? 'v' + comparison.current : '未知'}
                                 </strong>
@@ -414,16 +419,13 @@ export function PluginUpdateWidget({ data }) {
                             <span className="oyiso-update-ver-sep" aria-hidden="true" />
                             <div className="oyiso-update-ver oyiso-update-ver--latest">
                                 <span className="oyiso-update-ver-label">
-                                    最新版本
+                                    <span>最新版本</span>
                                     {comparison.published ? <span className="oyiso-update-ver-date">{comparison.published}</span> : null}
                                 </span>
                                 <strong className={!comparison.latest ? 'is-placeholder' : undefined}>
                                     {comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}
                                 </strong>
                             </div>
-                            <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
-                                {comparison.label || '等待检查'}
-                            </span>
                         </div>
                         <div
                             id="oyiso-plugin-update-status"

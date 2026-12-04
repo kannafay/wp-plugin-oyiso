@@ -42,7 +42,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 3px;
+    gap: 4px;
     min-inline-size: 0;
 }
 
@@ -50,6 +50,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-block-size: 20px;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 11.5px;
     font-weight: 500;
@@ -105,14 +106,16 @@
 
 .oyiso-update-ver-sep {
     inline-size: 1px;
-    block-size: 32px;
+    block-size: 36px;
     margin-block-end: 2px;
     background: var(--oyiso-border, #e5ebf4);
     flex: none;
 }
 
-.oyiso-update-compare .oyiso-update-state {
-    margin-block-end: 3px;
+.oyiso-update-ver-label .oyiso-update-state {
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 16px;
 }
 
 .oyiso-update-history-heading h3 {
