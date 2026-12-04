@@ -1,3 +1,13 @@
+@keyframes oyiso-update-glow-flow {
+    from {
+        background-position: 0% 50%;
+    }
+
+    to {
+        background-position: 200% 50%;
+    }
+}
+
 .oyiso-settings .oyiso-settings-section > .oyiso-update-panel-field > .oyiso-setting-body {
     margin-inline-start: 0;
 }
@@ -12,7 +22,15 @@
     border-radius: var(--oyiso-radius-lg, 10px);
     --oyiso-glow-x: 140px;
     --oyiso-glow-y: 0px;
-    --oyiso-glow-gradient: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
+    --oyiso-glow-gradient: linear-gradient(
+        90deg,
+        #3858e9 0%,
+        #06b6d4 20%,
+        #f59e0b 40%,
+        #ec4899 60%,
+        #8b5cf6 80%,
+        #3858e9 100%
+    );
 }
 
 /* Soft outer iridescent aura: cruising beam by default, full perimeter bloom on hover */
@@ -37,13 +55,13 @@
 .oyiso-update-glow-aura::before {
     opacity: 0.28;
     -webkit-mask-image: radial-gradient(
-        240px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px 65px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.55) 45%,
         transparent 78%
     );
     mask-image: radial-gradient(
-        240px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px 65px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.55) 45%,
         transparent 78%
@@ -51,7 +69,10 @@
 }
 
 .oyiso-update-glow-aura::after {
+    background-size: 200% 100%;
     opacity: 0;
+    animation: oyiso-update-glow-flow 4s linear infinite;
+    animation-play-state: paused;
 }
 
 .oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::before {
@@ -60,6 +81,7 @@
 
 .oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::after {
     opacity: 0.24;
+    animation-play-state: running;
 }
 
 /* Crisp 1.5px glowing rim sitting flush on the card border */
@@ -93,13 +115,13 @@
 .oyiso-update-glow-rim::before {
     opacity: 0.9;
     -webkit-mask-image: radial-gradient(
-        260px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px 70px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.72) 50%,
         transparent 80%
     );
     mask-image: radial-gradient(
-        260px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px 70px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.72) 50%,
         transparent 80%
@@ -107,11 +129,15 @@
 }
 
 .oyiso-update-glow-rim::after {
+    background-size: 200% 100%;
     opacity: 0;
+    animation: oyiso-update-glow-flow 4s linear infinite;
+    animation-play-state: paused;
 }
 
 .oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-rim::after {
     opacity: 0.95;
+    animation-play-state: running;
 }
 
 .oyiso-update-overview {
@@ -488,7 +514,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .oyiso-update-overview-wrap.has-update {
+    .oyiso-update-overview-wrap.has-update,
+    .oyiso-update-glow-aura::after,
+    .oyiso-update-glow-rim::after {
         animation: none;
     }
 }
