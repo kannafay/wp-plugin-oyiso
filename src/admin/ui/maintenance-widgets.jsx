@@ -403,42 +403,27 @@ export function PluginUpdateWidget({ data }) {
         <div className="oyiso-plugin-update-panel">
             <div id="oyiso-plugin-update-comparison">
                 <section className={'oyiso-update-overview' + (comparison.state === 'available' ? ' has-update' : '')} aria-label="版本对比">
-                    <div className="oyiso-update-overview-heading">
-                        <div className="oyiso-update-overview-title">
-                            <h3>版本状态</h3>
-                            <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
-                                {comparison.label || '等待检查'}
-                            </span>
-                        </div>
-                        <a
-                            className="oyiso-update-repository"
-                            href="https://github.com/kannafay/wp-plugin-oyiso"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            查看 GitHub 仓库
-                            <ExternalLink size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                        </a>
-                    </div>
-                    <div className="oyiso-update-versions">
-                        <div className="oyiso-update-version">
-                            <span className="oyiso-update-version-label">当前版本</span>
-                            <strong>{comparison.current ? 'v' + comparison.current : '未知'}</strong>
-                            <span>此站点已安装</span>
-                        </div>
-                        <div className="oyiso-update-version oyiso-update-version--latest">
-                            <span className="oyiso-update-version-label">最新版本</span>
-                            <strong>{comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}</strong>
-                            <span>{comparison.published ? '发布于 ' + comparison.published : 'GitHub 最新正式版本'}</span>
-                        </div>
-                    </div>
-                    <div className="oyiso-update-overview-footer">
-                        <div
-                            id="oyiso-plugin-update-status"
-                            className={statusInfo.tone && statusInfo.tone !== 'neutral' ? 'is-' + statusInfo.tone : undefined}
-                            role="status"
-                        >
-                            {statusInfo.text ? <p>{statusInfo.text}</p> : null}
+                    <div className="oyiso-update-overview-main">
+                        <div className="oyiso-update-versions">
+                            <div className="oyiso-update-version">
+                                <div className="oyiso-update-version-head">
+                                    <span className="oyiso-update-version-label">当前版本</span>
+                                    <span className={'oyiso-update-state oyiso-update-state--' + (comparison.state || 'unknown')}>
+                                        {comparison.label || '等待检查'}
+                                    </span>
+                                </div>
+                                <strong>{comparison.current ? 'v' + comparison.current : '未知'}</strong>
+                            </div>
+                            <span className="oyiso-update-version-divider" aria-hidden="true" />
+                            <div className="oyiso-update-version oyiso-update-version--latest">
+                                <div className="oyiso-update-version-head">
+                                    <span className="oyiso-update-version-label">最新版本</span>
+                                    {comparison.published ? (
+                                        <span className="oyiso-update-version-meta">{comparison.published}</span>
+                                    ) : null}
+                                </div>
+                                <strong>{comparison.latest ? 'v' + comparison.latest : (comparison.failed ? '获取失败' : '尚未检查')}</strong>
+                            </div>
                         </div>
                         <div className="oyiso-update-actions">
                             <SettingsButton
@@ -469,6 +454,24 @@ export function PluginUpdateWidget({ data }) {
                                 ) : null}
                             </span>
                         </div>
+                    </div>
+                    <div className="oyiso-update-overview-footer">
+                        <div
+                            id="oyiso-plugin-update-status"
+                            className={statusInfo.tone && statusInfo.tone !== 'neutral' ? 'is-' + statusInfo.tone : undefined}
+                            role="status"
+                        >
+                            {statusInfo.text ? <p>{statusInfo.text}</p> : null}
+                        </div>
+                        <a
+                            className="oyiso-update-repository"
+                            href="https://github.com/kannafay/wp-plugin-oyiso"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            GitHub 仓库
+                            <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                        </a>
                     </div>
                 </section>
             </div>

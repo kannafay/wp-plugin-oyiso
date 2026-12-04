@@ -118,7 +118,8 @@
     margin-block-end: 10px;
 }
 
-.oyiso-rest-api-layout h3 {
+.oyiso-rest-api-section-head h3,
+.oyiso-rest-api-example-card h3 {
     margin: 0 0 8px;
     color: var(--rest-api-ink);
     font-size: 14.5px;
@@ -169,6 +170,10 @@
 
 .oyiso-rest-api-fields .oyiso-rest-api-group:first-child {
     border-block-start: 0;
+}
+
+.oyiso-rest-api-fields .oyiso-ui-accordion-header {
+    margin: 0;
 }
 
 .oyiso-rest-api-fields .oyiso-rest-api-group-trigger {

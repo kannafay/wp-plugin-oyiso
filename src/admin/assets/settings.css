@@ -2506,6 +2506,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-ui-accordion-header {
     margin: 0;
+    font: inherit;
+    line-height: inherit;
 }
 
 .oyiso-setting-group-body {
