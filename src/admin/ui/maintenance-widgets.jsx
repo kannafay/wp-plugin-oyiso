@@ -408,74 +408,15 @@ export function PluginUpdateWidget({ data }) {
                     {hasAvailableUpdate ? (
                         <>
                             <span className="oyiso-update-glow-aura" aria-hidden="true">
-                                <svg className="oyiso-update-glow-svg" focusable="false">
-                                    <defs>
-                                        <linearGradient id="oyiso-update-glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                            <stop offset="0%" stopColor="#3858e9" />
-                                            <stop offset="26%" stopColor="#06b6d4" />
-                                            <stop offset="52%" stopColor="#f59e0b" />
-                                            <stop offset="76%" stopColor="#ec4899" />
-                                            <stop offset="100%" stopColor="#8b5cf6" />
-                                        </linearGradient>
-                                    </defs>
-                                    {[
-                                        { len: 26, base: -1, op: 0.16, w: 8 },
-                                        { len: 18, base: -5, op: 0.24, w: 7 },
-                                        { len: 10, base: -9, op: 0.34, w: 6 },
-                                    ].map(layer => (
-                                        <rect
-                                            key={layer.len}
-                                            className="oyiso-update-glow-dash"
-                                            x="0"
-                                            y="0"
-                                            width="100%"
-                                            height="100%"
-                                            rx="9.5"
-                                            ry="9.5"
-                                            pathLength="100"
-                                            style={{
-                                                '--oyiso-dash-base': layer.base,
-                                                strokeDasharray: `${layer.len} ${100 - layer.len}`,
-                                                strokeOpacity: layer.op,
-                                                strokeWidth: layer.w,
-                                            }}
-                                        />
-                                    ))}
-                                </svg>
+                                <span className="oyiso-update-glow-aura-ring">
+                                    <span className="oyiso-update-glow-spinner" />
+                                </span>
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
                             </span>
-                            <span className="oyiso-update-glow-rim-trace" aria-hidden="true">
-                                <svg className="oyiso-update-glow-svg" focusable="false">
-                                    {[
-                                        { len: 28, base: 0, op: 0.12 },
-                                        { len: 24, base: -2, op: 0.16 },
-                                        { len: 20, base: -4, op: 0.2 },
-                                        { len: 16, base: -6, op: 0.24 },
-                                        { len: 11, base: -8.5, op: 0.32 },
-                                        { len: 6, base: -11, op: 0.42 },
-                                    ].map(layer => (
-                                        <rect
-                                            key={layer.len}
-                                            className="oyiso-update-glow-dash oyiso-update-glow-dash--rim"
-                                            x="0"
-                                            y="0"
-                                            width="100%"
-                                            height="100%"
-                                            rx="9.5"
-                                            ry="9.5"
-                                            pathLength="100"
-                                            style={{
-                                                '--oyiso-dash-base': layer.base,
-                                                strokeDasharray: `${layer.len} ${100 - layer.len}`,
-                                                strokeOpacity: layer.op,
-                                            }}
-                                        />
-                                    ))}
-                                </svg>
-                            </span>
                             <span className="oyiso-update-glow-rim" aria-hidden="true">
+                                <span className="oyiso-update-glow-spinner" />
                                 <span className="oyiso-update-glow-full">
                                     <span className="oyiso-update-glow-flow" />
                                 </span>
