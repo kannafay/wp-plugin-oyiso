@@ -278,60 +278,9 @@ export function PluginUpdateWidget({ data }) {
     const historyBusyRef = useRef(false);
     const refreshPendingRef = useRef(false);
     const historyStateRef = useRef(historyState);
-    const overviewGlowRef = useRef(null);
     historyStateRef.current = historyState;
 
     const hasAvailableUpdate = comparison.state === 'available';
-
-    useEffect(() => {
-        const el = overviewGlowRef.current;
-        if (!el || !hasAvailableUpdate) return undefined;
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-            el.style.setProperty('--oyiso-glow-x', '16%');
-            el.style.setProperty('--oyiso-glow-y', '0%');
-            return undefined;
-        }
-
-        const SPEED = 220; // px/s constant perimeter speed
-        let rafId = 0;
-        let lastTime = 0;
-        let curS = 140;
-
-        const pointOnPerimeter = (d, w, h) => {
-            const p = 2 * (w + h);
-            const s = ((d % p) + p) % p;
-            if (s < w) return [s, 0];
-            if (s < w + h) return [w, s - w];
-            if (s < 2 * w + h) return [w - (s - w - h), h];
-            return [0, h - (s - 2 * w - h)];
-        };
-
-        const step = now => {
-            rafId = window.requestAnimationFrame(step);
-            if (document.hidden) {
-                lastTime = now;
-                return;
-            }
-            const rect = el.getBoundingClientRect();
-            const w = rect.width;
-            const h = rect.height;
-            if (w <= 0 || h <= 0) {
-                lastTime = now;
-                return;
-            }
-            const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
-            lastTime = now;
-
-            const p = 2 * (w + h);
-            curS = (((curS + SPEED * dt) % p) + p) % p;
-            const [gx, gy] = pointOnPerimeter(curS, w, h);
-            el.style.setProperty('--oyiso-glow-x', `${gx.toFixed(1)}px`);
-            el.style.setProperty('--oyiso-glow-y', `${gy.toFixed(1)}px`);
-        };
-
-        rafId = window.requestAnimationFrame(step);
-        return () => window.cancelAnimationFrame(rafId);
-    }, [hasAvailableUpdate]);
 
     const loadHistory = useCallback(async (force = false) => {
         if (!config.ajaxUrl) return;
@@ -455,14 +404,21 @@ export function PluginUpdateWidget({ data }) {
     return (
         <div className="oyiso-plugin-update-panel">
             <div id="oyiso-plugin-update-comparison">
-                <div
-                    ref={overviewGlowRef}
-                    className={'oyiso-update-overview-wrap' + (hasAvailableUpdate ? ' has-update' : '')}
-                >
+                <div className={'oyiso-update-overview-wrap' + (hasAvailableUpdate ? ' has-update' : '')}>
                     {hasAvailableUpdate ? (
                         <>
-                            <span className="oyiso-update-glow-aura" aria-hidden="true" />
-                            <span className="oyiso-update-glow-rim" aria-hidden="true" />
+                            <span className="oyiso-update-glow-aura" aria-hidden="true">
+                                <span className="oyiso-update-glow-beam" />
+                                <span className="oyiso-update-glow-full">
+                                    <span className="oyiso-update-glow-flow" />
+                                </span>
+                            </span>
+                            <span className="oyiso-update-glow-rim" aria-hidden="true">
+                                <span className="oyiso-update-glow-beam" />
+                                <span className="oyiso-update-glow-full">
+                                    <span className="oyiso-update-glow-flow" />
+                                </span>
+                            </span>
                         </>
                     ) : null}
                     <section className={'oyiso-update-overview' + (hasAvailableUpdate ? ' has-update' : '')} data-state={comparison.state || 'unknown'} aria-label="版本对比">

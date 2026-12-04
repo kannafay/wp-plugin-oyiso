@@ -1,10 +1,20 @@
-@keyframes oyiso-update-glow-flow {
+@keyframes oyiso-update-beam-orbit {
     from {
-        background-position: 0% 50%;
+        offset-distance: 0%;
     }
 
     to {
-        background-position: 200% 50%;
+        offset-distance: 100%;
+    }
+}
+
+@keyframes oyiso-update-glow-flow {
+    from {
+        transform: translate3d(0, 0, 0);
+    }
+
+    to {
+        transform: translate3d(-50%, 0, 0);
     }
 }
 
@@ -20,68 +30,39 @@
 .oyiso-update-overview-wrap {
     position: relative;
     border-radius: var(--oyiso-radius-lg, 10px);
-    --oyiso-glow-x: 140px;
-    --oyiso-glow-y: 0px;
-    --oyiso-glow-gradient: linear-gradient(
+    --oyiso-glow-beam: linear-gradient(
+        90deg,
+        transparent 0%,
+        #3858e9 18%,
+        #06b6d4 38%,
+        #f59e0b 58%,
+        #ec4899 78%,
+        #8b5cf6 90%,
+        transparent 100%
+    );
+    --oyiso-glow-loop: linear-gradient(
         90deg,
         #3858e9 0%,
-        #06b6d4 20%,
-        #f59e0b 40%,
-        #ec4899 60%,
-        #8b5cf6 80%,
+        #06b6d4 10%,
+        #f59e0b 20%,
+        #ec4899 30%,
+        #8b5cf6 40%,
+        #3858e9 50%,
+        #06b6d4 60%,
+        #f59e0b 70%,
+        #ec4899 80%,
+        #8b5cf6 90%,
         #3858e9 100%
     );
 }
 
-/* Soft outer iridescent aura: cruising beam by default, full perimeter bloom on hover */
+/* Soft outer iridescent aura */
 .oyiso-update-glow-aura {
     position: absolute;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    filter: blur(13px);
-}
-
-.oyiso-update-glow-aura::before,
-.oyiso-update-glow-aura::after {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: calc(var(--oyiso-radius-lg, 10px) + 2px);
-    background: var(--oyiso-glow-gradient);
-    transition: opacity 320ms ease;
-}
-
-.oyiso-update-glow-aura::before {
-    opacity: 0.28;
-    -webkit-mask-image: radial-gradient(
-        240px 65px at var(--oyiso-glow-x) var(--oyiso-glow-y),
-        #000 0%,
-        rgba(0, 0, 0, 0.55) 45%,
-        transparent 78%
-    );
-    mask-image: radial-gradient(
-        240px 65px at var(--oyiso-glow-x) var(--oyiso-glow-y),
-        #000 0%,
-        rgba(0, 0, 0, 0.55) 45%,
-        transparent 78%
-    );
-}
-
-.oyiso-update-glow-aura::after {
-    background-size: 200% 100%;
-    opacity: 0;
-    animation: oyiso-update-glow-flow 4s linear infinite;
-    animation-play-state: paused;
-}
-
-.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::before {
-    opacity: 0;
-}
-
-.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura::after {
-    opacity: 0.24;
-    animation-play-state: running;
+    filter: blur(14px);
 }
 
 /* Crisp 1.5px glowing rim sitting flush on the card border */
@@ -103,40 +84,71 @@
     mask-composite: exclude;
 }
 
-.oyiso-update-glow-rim::before,
-.oyiso-update-glow-rim::after {
-    content: "";
+/* GPU-composited cruising beam following the exact rounded border path */
+.oyiso-update-glow-beam {
+    position: absolute;
+    top: 0;
+    left: 0;
+    inline-size: 280px;
+    block-size: 46px;
+    border-radius: 999px;
+    background: var(--oyiso-glow-beam);
+    offset-path: inset(0 round var(--oyiso-radius-lg, 10px));
+    offset-anchor: 50% 50%;
+    offset-rotate: auto;
+    will-change: offset-distance, opacity;
+    animation: oyiso-update-beam-orbit 7.5s linear infinite;
+    transition: opacity 280ms ease;
+}
+
+.oyiso-update-glow-aura .oyiso-update-glow-beam {
+    block-size: 28px;
+    opacity: 0.42;
+}
+
+.oyiso-update-glow-rim .oyiso-update-glow-beam {
+    opacity: 0.95;
+}
+
+/* Full-perimeter flowing iridescent layer revealed on hover (GPU translate3d) */
+.oyiso-update-glow-full {
     position: absolute;
     inset: 0;
-    background: var(--oyiso-glow-gradient);
-    transition: opacity 300ms ease;
-}
-
-.oyiso-update-glow-rim::before {
-    opacity: 0.9;
-    -webkit-mask-image: radial-gradient(
-        260px 70px at var(--oyiso-glow-x) var(--oyiso-glow-y),
-        #000 0%,
-        rgba(0, 0, 0, 0.72) 50%,
-        transparent 80%
-    );
-    mask-image: radial-gradient(
-        260px 70px at var(--oyiso-glow-x) var(--oyiso-glow-y),
-        #000 0%,
-        rgba(0, 0, 0, 0.72) 50%,
-        transparent 80%
-    );
-}
-
-.oyiso-update-glow-rim::after {
-    background-size: 200% 100%;
+    overflow: hidden;
+    border-radius: var(--oyiso-radius-lg, 10px);
     opacity: 0;
+    transition: opacity 320ms ease;
+}
+
+.oyiso-update-glow-aura .oyiso-update-glow-full {
+    inset: -2px;
+    border-radius: calc(var(--oyiso-radius-lg, 10px) + 2px);
+}
+
+.oyiso-update-glow-flow {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 200%;
+    background: var(--oyiso-glow-loop);
+    will-change: transform;
     animation: oyiso-update-glow-flow 4s linear infinite;
     animation-play-state: paused;
 }
 
-.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-rim::after {
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-beam {
+    opacity: 0;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-aura .oyiso-update-glow-full {
+    opacity: 0.28;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-rim .oyiso-update-glow-full {
     opacity: 0.95;
+}
+
+.oyiso-update-overview-wrap.has-update:hover .oyiso-update-glow-flow {
     animation-play-state: running;
 }
 
@@ -514,9 +526,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .oyiso-update-overview-wrap.has-update,
-    .oyiso-update-glow-aura::after,
-    .oyiso-update-glow-rim::after {
+    .oyiso-update-glow-beam,
+    .oyiso-update-glow-flow {
         animation: none;
     }
 }
