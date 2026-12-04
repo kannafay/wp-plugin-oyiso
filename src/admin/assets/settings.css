@@ -196,15 +196,78 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: var(--oyiso-sidebar);
 }
 
+.oyiso-settings-sidebar .oyiso-settings-brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 4px 16px 6px;
+}
+
+.oyiso-settings-drawer .oyiso-settings-brand-row {
+    padding-inline-end: 34px;
+}
+
 .oyiso-settings-sidebar .oyiso-settings-brand {
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 2px 6px 16px;
+    min-inline-size: 0;
     border-radius: var(--oyiso-radius-md);
     color: var(--oyiso-fg);
     text-decoration: none;
     outline: none;
+    box-shadow: none;
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand-update {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand-update:hover {
+    background: rgba(56, 88, 233, 0.16);
+    color: var(--oyiso-color-primary);
+    text-decoration: none;
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand-update:focus,
+.oyiso-settings-sidebar .oyiso-settings-brand-update:active {
+    color: var(--oyiso-color-primary);
+    text-decoration: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand-update:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-settings-sidebar .oyiso-settings-brand-update .oyiso-badge-dot {
+    background: var(--oyiso-color-primary);
 }
 
 .oyiso-settings-brand-icon {

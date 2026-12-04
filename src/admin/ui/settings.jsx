@@ -824,7 +824,7 @@ function Settings({ schema, config, form }) {
             <header className="oyiso-settings-header">
                 <div className="oyiso-settings-header-inner">
                     <div className="oyiso-settings-breadcrumb">
-                        <MobileSettingsMenu {...navigation} />
+                        <MobileSettingsMenu {...navigation} updateBadge={updateBadge} />
                         {current?.category ? (
                             <span className="oyiso-settings-breadcrumb-group">
                                 <span>{current.category}</span>
@@ -832,19 +832,6 @@ function Settings({ schema, config, form }) {
                             </span>
                         ) : null}
                         <h1 className="oyiso-settings-title">{pageTitle}</h1>
-                        {updateBadge?.show && updateBadge?.text ? (
-                            <a
-                                className="oyiso-badge oyiso-update-header-badge"
-                                data-tone="default"
-                                href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
-                                onClick={event => {
-                                    if (select('oyiso-update')) event.preventDefault();
-                                }}
-                            >
-                                <span className="oyiso-badge-dot" aria-hidden="true" />
-                                {updateBadge.text}
-                            </a>
-                        ) : null}
                         {unsaved ? (
                             <span className="oyiso-badge oyiso-settings-unsaved" data-tone="warning">
                                 <span className="oyiso-badge-dot" aria-hidden="true" />
@@ -863,7 +850,7 @@ function Settings({ schema, config, form }) {
                 </div>
             </header>
             <SettingsToasts />
-            {createPortal(<SidebarMenu {...navigation} />, document.getElementById('oyiso-settings-nav'))}
+            {createPortal(<SidebarMenu {...navigation} updateBadge={updateBadge} />, document.getElementById('oyiso-settings-nav'))}
             {overviewHost ? createPortal(
                 <SettingsOverview
                     menu={schema.menu}

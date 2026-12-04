@@ -110,7 +110,7 @@ function SubMenu({ pages, active, follow }) {
     );
 }
 
-export function SidebarMenu({ menu, active, items, select, version, overview, container, searchInputRef }) {
+export function SidebarMenu({ menu, active, items, select, version, overview, container, searchInputRef, updateBadge }) {
     const groupId = menu.find(group => group.pages.some(page => page.id === active))?.id;
     const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
 
@@ -139,15 +139,34 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
         </>
     );
 
+    const updateVersionMatch = updateBadge?.show && updateBadge?.text
+        ? String(updateBadge.text).match(/v[\d.]+(?:-[\w.]+)?/i)
+        : null;
+    const updateLabel = updateVersionMatch ? `新版 ${updateVersionMatch[0]}` : (updateBadge?.text || '');
+
     return (
         <OverlayScrollBox className="oyiso-settings-sidebar" viewportClassName="oyiso-settings-sidebar-viewport" contentClassName="oyiso-settings-sidebar-content">
-            {overview ? (
-                <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
-                    {brandContent}
-                </a>
-            ) : (
-                <div className="oyiso-settings-brand">{brandContent}</div>
-            )}
+            <div className="oyiso-settings-brand-row">
+                {overview ? (
+                    <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
+                        {brandContent}
+                    </a>
+                ) : (
+                    <div className="oyiso-settings-brand">{brandContent}</div>
+                )}
+                {updateBadge?.show && updateLabel ? (
+                    <a
+                        className="oyiso-settings-brand-update"
+                        href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
+                        title={updateBadge.text}
+                        aria-label={updateBadge.text}
+                        onClick={event => follow(event, 'oyiso-update')}
+                    >
+                        <span className="oyiso-badge-dot" aria-hidden="true" />
+                        <span>{updateLabel}</span>
+                    </a>
+                ) : null}
+            </div>
 
             <SettingsSearch items={items} select={select} container={container} inputRef={searchInputRef} />
 
