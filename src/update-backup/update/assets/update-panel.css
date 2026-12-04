@@ -1,42 +1,3 @@
-@property --oyiso-glow-x {
-    syntax: "<percentage>";
-    inherits: true;
-    initial-value: 16%;
-}
-
-@property --oyiso-glow-y {
-    syntax: "<percentage>";
-    inherits: true;
-    initial-value: 0%;
-}
-
-@keyframes oyiso-update-glow-trace {
-    0% {
-        --oyiso-glow-x: 0%;
-        --oyiso-glow-y: 0%;
-    }
-
-    44% {
-        --oyiso-glow-x: 100%;
-        --oyiso-glow-y: 0%;
-    }
-
-    50% {
-        --oyiso-glow-x: 100%;
-        --oyiso-glow-y: 100%;
-    }
-
-    94% {
-        --oyiso-glow-x: 0%;
-        --oyiso-glow-y: 100%;
-    }
-
-    100% {
-        --oyiso-glow-x: 0%;
-        --oyiso-glow-y: 0%;
-    }
-}
-
 .oyiso-settings .oyiso-settings-section > .oyiso-update-panel-field > .oyiso-setting-body {
     margin-inline-start: 0;
 }
@@ -49,17 +10,9 @@
 .oyiso-update-overview-wrap {
     position: relative;
     border-radius: var(--oyiso-radius-lg, 10px);
-    --oyiso-glow-x: 16%;
-    --oyiso-glow-y: 0%;
+    --oyiso-glow-x: 120px;
+    --oyiso-glow-y: 0px;
     --oyiso-glow-strength: 0.65;
-}
-
-.oyiso-update-overview-wrap.has-update {
-    animation: oyiso-update-glow-trace 10s linear infinite;
-}
-
-.oyiso-update-overview-wrap.has-update[data-glow-active="true"] {
-    animation: none;
 }
 
 /* Soft outer iridescent aura localized to spotlight (parent blurs freely without mask-clipping) */
@@ -68,9 +21,8 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    filter: blur(14px);
+    filter: blur(13px);
     opacity: calc(var(--oyiso-glow-strength) * 0.36);
-    transition: opacity 240ms ease;
 }
 
 .oyiso-update-glow-aura::before {
@@ -80,16 +32,16 @@
     border-radius: calc(var(--oyiso-radius-lg, 10px) + 2px);
     background: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
     -webkit-mask-image: radial-gradient(
-        210px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        150px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.5) 42%,
-        transparent 72%
+        transparent 74%
     );
     mask-image: radial-gradient(
-        210px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        150px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.5) 42%,
-        transparent 72%
+        transparent 74%
     );
 }
 
@@ -119,18 +71,17 @@
     background: linear-gradient(115deg, #3858e9 0%, #06b6d4 26%, #f59e0b 52%, #ec4899 76%, #8b5cf6 100%);
     opacity: calc(0.45 + var(--oyiso-glow-strength) * 0.55);
     -webkit-mask-image: radial-gradient(
-        220px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        165px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.65) 45%,
-        transparent 74%
+        transparent 76%
     );
     mask-image: radial-gradient(
-        220px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        165px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.65) 45%,
-        transparent 74%
+        transparent 76%
     );
-    transition: opacity 240ms ease;
 }
 
 .oyiso-update-overview {
@@ -150,7 +101,7 @@
     z-index: 0;
     pointer-events: none;
     background: radial-gradient(
-        240px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        190px circle at var(--oyiso-glow-x) var(--oyiso-glow-y),
         rgba(56, 88, 233, 0.07),
         rgba(236, 72, 153, 0.035) 45%,
         transparent 72%

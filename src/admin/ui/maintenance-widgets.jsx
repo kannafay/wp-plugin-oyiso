@@ -279,7 +279,94 @@ export function PluginUpdateWidget({ data }) {
     const refreshPendingRef = useRef(false);
     const historyStateRef = useRef(historyState);
     const overviewGlowRef = useRef(null);
+    const glowPointerRef = useRef({ active: false, x: 0, y: 0, strength: 0.65 });
     historyStateRef.current = historyState;
+
+    const hasAvailableUpdate = comparison.state === 'available';
+
+    useEffect(() => {
+        const el = overviewGlowRef.current;
+        if (!el || !hasAvailableUpdate) return undefined;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+            el.style.setProperty('--oyiso-glow-x', '16%');
+            el.style.setProperty('--oyiso-glow-y', '0%');
+            el.style.setProperty('--oyiso-glow-strength', '0.65');
+            return undefined;
+        }
+
+        const SPEED = 220; // px/s constant perimeter speed
+        let rafId = 0;
+        let lastTime = 0;
+        let curS = 120;
+        let curStrength = 0.65;
+
+        const pointOnPerimeter = (d, w, h) => {
+            const p = 2 * (w + h);
+            const s = ((d % p) + p) % p;
+            if (s < w) return [s, 0];
+            if (s < w + h) return [w, s - w];
+            if (s < 2 * w + h) return [w - (s - w - h), h];
+            return [0, h - (s - 2 * w - h)];
+        };
+
+        const projectToPerimeter = (x, y, w, h) => {
+            const dTop = y;
+            const dBottom = h - y;
+            const dLeft = x;
+            const dRight = w - x;
+            const min = Math.min(dTop, dBottom, dLeft, dRight);
+            if (min === dTop) return x;
+            if (min === dRight) return w + y;
+            if (min === dBottom) return 2 * w + h - x;
+            return 2 * w + 2 * h - y;
+        };
+
+        const step = now => {
+            rafId = window.requestAnimationFrame(step);
+            if (document.hidden) {
+                lastTime = now;
+                return;
+            }
+            const rect = el.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            if (w <= 0 || h <= 0) {
+                lastTime = now;
+                return;
+            }
+            const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
+            lastTime = now;
+
+            const p = 2 * (w + h);
+            const ptr = glowPointerRef.current;
+            let targetStrength = 0.65;
+
+            if (ptr.active) {
+                const targetS = projectToPerimeter(
+                    Math.min(w, Math.max(0, ptr.x)),
+                    Math.min(h, Math.max(0, ptr.y)),
+                    w,
+                    h
+                );
+                const delta = (((targetS - curS) % p) + p * 1.5) % p - p * 0.5;
+                const follow = 1 - Math.exp(-16 * dt);
+                curS = (((curS + delta * follow) % p) + p) % p;
+                targetStrength = ptr.strength;
+            } else {
+                curS = (((curS + SPEED * dt) % p) + p) % p;
+            }
+
+            curStrength += (targetStrength - curStrength) * (1 - Math.exp(-12 * dt));
+            const [gx, gy] = pointOnPerimeter(curS, w, h);
+
+            el.style.setProperty('--oyiso-glow-x', `${gx.toFixed(1)}px`);
+            el.style.setProperty('--oyiso-glow-y', `${gy.toFixed(1)}px`);
+            el.style.setProperty('--oyiso-glow-strength', curStrength.toFixed(3));
+        };
+
+        rafId = window.requestAnimationFrame(step);
+        return () => window.cancelAnimationFrame(rafId);
+    }, [hasAvailableUpdate]);
 
     const handleOverviewPointerMove = useCallback(event => {
         const el = overviewGlowRef.current;
@@ -288,24 +375,21 @@ export function PluginUpdateWidget({ data }) {
         if (!rect.width || !rect.height) return;
         const x = Math.min(rect.width, Math.max(0, event.clientX - rect.left));
         const y = Math.min(rect.height, Math.max(0, event.clientY - rect.top));
-        const px = (x / rect.width) * 100;
-        const py = (y / rect.height) * 100;
         const edgeDist = Math.min(x, rect.width - x, y, rect.height - y);
         const near = Math.max(0, 1 - edgeDist / 90);
-        const strength = 0.55 + near * 0.45;
+        glowPointerRef.current = {
+            active: true,
+            x,
+            y,
+            strength: 0.6 + near * 0.4,
+        };
         el.dataset.glowActive = 'true';
-        el.style.setProperty('--oyiso-glow-x', `${px.toFixed(2)}%`);
-        el.style.setProperty('--oyiso-glow-y', `${py.toFixed(2)}%`);
-        el.style.setProperty('--oyiso-glow-strength', strength.toFixed(3));
     }, []);
 
     const handleOverviewPointerLeave = useCallback(() => {
+        glowPointerRef.current.active = false;
         const el = overviewGlowRef.current;
-        if (!el) return;
-        delete el.dataset.glowActive;
-        el.style.removeProperty('--oyiso-glow-x');
-        el.style.removeProperty('--oyiso-glow-y');
-        el.style.removeProperty('--oyiso-glow-strength');
+        if (el) delete el.dataset.glowActive;
     }, []);
 
     const loadHistory = useCallback(async (force = false) => {
