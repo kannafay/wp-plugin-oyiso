@@ -878,8 +878,20 @@ function Settings({ schema, config, form }) {
                 const host = form.querySelector('[data-setting-control="' + field.key + '"]');
                 if (!host) return null;
                 const resettable = typeof field.name === 'string' && field.name.startsWith('oyiso[');
+                const inPlaceRevert = resettable && (
+                    field.type === 'switcher'
+                    || field.type === 'button_set'
+                    || field.type === 'checkbox'
+                    || field.type === 'radio'
+                    || (field.type === 'select' && !field.multiple)
+                );
                 return createPortal(
-                    <SettingControl key={resettable ? field.key + '-' + revertEpoch : field.key} field={field} config={config} />,
+                    <SettingControl
+                        key={resettable && !inPlaceRevert ? field.key + '-' + revertEpoch : field.key}
+                        field={field}
+                        config={config}
+                        revertEpoch={inPlaceRevert ? revertEpoch : 0}
+                    />,
                     host,
                     field.key
                 );

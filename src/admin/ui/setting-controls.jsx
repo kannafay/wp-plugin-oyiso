@@ -80,12 +80,21 @@ function propsFor(field) {
     };
 }
 
-function Toggle({ field, onToggleChange }) {
+function Toggle({ field, onToggleChange, revertEpoch = 0 }) {
     const preference = Object.hasOwn(field.attributes || {}, 'data-agent-launcher-preference');
     const [on, setOn] = useState(() => checked(field.value));
     const [available, setAvailable] = useState(!preference);
     const input = useRef(null);
+    const lastRevert = useRef(revertEpoch);
     const tone = WARNING_SWITCH_IDS.has(field.id) ? 'warning' : 'default';
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        if (!preference) {
+            const next = checked(field.value);
+            if (on !== next) setOn(next);
+        }
+    }
 
     useEffect(() => {
         if (!preference) return;
@@ -140,7 +149,7 @@ function choicesFor(field) {
     );
 }
 
-function SingleSelect({ field }) {
+function SingleSelect({ field, revertEpoch = 0 }) {
     const items = choicesFor(field);
     const initial = text(field.value);
     if (initial && !items.some(item => item.value === initial)) {
@@ -151,9 +160,16 @@ function SingleSelect({ field }) {
     }
 
     const props = propsFor(field);
-    const [value, setValue] = useState(() => (items.some(item => item.value === initial) ? initial : items[0]?.value));
+    const resolvedInitial = items.some(item => item.value === initial) ? initial : items[0]?.value;
+    const [value, setValue] = useState(() => resolvedInitial);
     const input = useRef(null);
+    const lastRevert = useRef(revertEpoch);
     const disabled = props.disabled || !items.length;
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        if (value !== resolvedInitial) setValue(resolvedInitial);
+    }
 
     return (
         <>
@@ -175,14 +191,21 @@ function SingleSelect({ field }) {
     );
 }
 
-function SegmentedField({ field }) {
+function SegmentedField({ field, revertEpoch = 0 }) {
     const options = choicesFor(field);
     const disabled = propsFor(field).disabled;
     const initial = Array.isArray(field.value) ? text(field.value[0]) : text(field.value);
-    const [value, setValue] = useState(() => (options.some(option => option.value === initial) ? initial : options[0]?.value ?? ''));
+    const resolvedInitial = options.some(option => option.value === initial) ? initial : options[0]?.value ?? '';
+    const [value, setValue] = useState(() => resolvedInitial);
     const input = useRef(null);
     const groupRef = useRef(null);
+    const lastRevert = useRef(revertEpoch);
     const thumb = useSlidingThumb(groupRef, '[data-pressed]', value);
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        if (value !== resolvedInitial) setValue(resolvedInitial);
+    }
 
     return (
         <>
@@ -229,11 +252,19 @@ function SegmentedField({ field }) {
     );
 }
 
-function ChoiceField({ field }) {
-    if (field.type === 'button_set') return <SegmentedField field={field} />;
+function ChoiceField({ field, revertEpoch = 0 }) {
+    if (field.type === 'button_set') return <SegmentedField field={field} revertEpoch={revertEpoch} />;
     const multiple = field.type === 'checkbox';
     const disabled = propsFor(field).disabled;
-    const selected = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const initialList = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const [selected, setSelected] = useState(() => initialList);
+    const lastRevert = useRef(revertEpoch);
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        setSelected(initialList);
+    }
+
     const className = 'oyiso-choice-list' + (field.inline ? ' is-inline' : '');
     const groupLabel = field.key + '-label';
     const choices = choicesFor(field).map(({ value, label }, index) => {
@@ -245,7 +276,12 @@ function ChoiceField({ field }) {
                         id={id}
                         name={field.name + '[]'}
                         value={value}
-                        defaultChecked={selected.includes(value)}
+                        checked={selected.includes(value)}
+                        onCheckedChange={next => {
+                            setSelected(prev => (next
+                                ? (prev.includes(value) ? prev : [...prev, value])
+                                : prev.filter(item => item !== value)));
+                        }}
                         disabled={disabled}
                         aria-label={label}
                     />
@@ -264,7 +300,14 @@ function ChoiceField({ field }) {
             {choices}
         </div>
     ) : (
-        <RadioGroup className={className} name={field.name} aria-labelledby={groupLabel} defaultValue={selected[0]} disabled={disabled}>
+        <RadioGroup
+            className={className}
+            name={field.name}
+            aria-labelledby={groupLabel}
+            value={selected[0] ?? ''}
+            onValueChange={next => setSelected([text(next)])}
+            disabled={disabled}
+        >
             {choices}
         </RadioGroup>
     );
@@ -556,15 +599,15 @@ function GroupField({ field, config }) {
     );
 }
 
-export function SettingControl({ field, config, scope, onToggleChange }) {
+export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0 }) {
     const props = propsFor(field);
     let control;
     if (field.type === 'widget') {
         control = <SettingWidget field={field} />;
     } else if (field.type === 'switcher') {
-        control = <Toggle field={field} onToggleChange={onToggleChange} />;
+        control = <Toggle field={field} onToggleChange={onToggleChange} revertEpoch={revertEpoch} />;
     } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {
-        control = <ChoiceField field={field} />;
+        control = <ChoiceField field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'group') {
         control = <GroupField field={field} config={config} />;
     } else if (field.type === 'code_editor') {
@@ -572,7 +615,7 @@ export function SettingControl({ field, config, scope, onToggleChange }) {
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     } else if (field.type === 'select') {
-        control = field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} />;
+        control = field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'number') {
         control = <NumericField field={field} props={props} />;
     } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
