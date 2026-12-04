@@ -208,9 +208,14 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
         }
     }, [errors, body]);
 
+    const closedText = attached ? '配置' : '展开' + label;
+    const openText = attached ? '收起' : '收起' + label;
     const triggerButton = (
         <Collapsible.Trigger className={'oyiso-dependent-disclosure-trigger' + (attached ? ' is-attached' : '')}>
-            <span>{attached ? (open ? '收起' : '配置') : ((open ? '收起' : '展开') + label)}</span>
+            <span className="oyiso-dependent-disclosure-label">
+                <span className="oyiso-dependent-disclosure-text is-closed" aria-hidden={open}>{closedText}</span>
+                <span className="oyiso-dependent-disclosure-text is-open" aria-hidden={!open}>{openText}</span>
+            </span>
             <ChevronDown size={13.5} strokeWidth={2} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
         </Collapsible.Trigger>
     );
