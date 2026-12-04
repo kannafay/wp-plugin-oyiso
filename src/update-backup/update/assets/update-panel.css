@@ -55,13 +55,13 @@
 .oyiso-update-glow-aura::before {
     opacity: 0.28;
     -webkit-mask-image: radial-gradient(
-        240px 65px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px 65px at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.55) 45%,
         transparent 78%
     );
     mask-image: radial-gradient(
-        240px 65px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        240px 65px at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.55) 45%,
         transparent 78%
@@ -115,13 +115,13 @@
 .oyiso-update-glow-rim::before {
     opacity: 0.9;
     -webkit-mask-image: radial-gradient(
-        260px 70px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px 70px at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.72) 50%,
         transparent 80%
     );
     mask-image: radial-gradient(
-        260px 70px ellipse at var(--oyiso-glow-x) var(--oyiso-glow-y),
+        260px 70px at var(--oyiso-glow-x) var(--oyiso-glow-y),
         #000 0%,
         rgba(0, 0, 0, 0.72) 50%,
         transparent 80%
