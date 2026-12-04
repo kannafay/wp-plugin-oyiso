@@ -593,26 +593,30 @@ export function ArchiveManagerModal({ form }) {
                                             )}
                                         </div>
                                         <div className="oyiso-archive-preview-actions" aria-label="截图操作">
-                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
-                                                <Copy size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                <span>复制</span>
-                                            </Button>
-                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
-                                                <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                <span>下载</span>
-                                            </Button>
-                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
-                                                {sendMode === 'resend'
-                                                    ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                    : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
-                                                <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
-                                            </Button>
-                                            <Button className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
-                                                {sendMode === 'rerender'
-                                                    ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                    : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
-                                                <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
-                                            </Button>
+                                            <div className="oyiso-btn-group oyiso-btn-group--sm">
+                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleCopyImage}>
+                                                    <Copy size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    <span>复制</span>
+                                                </Button>
+                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canScreenshotAct} onClick={handleDownloadImage}>
+                                                    <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    <span>下载</span>
+                                                </Button>
+                                            </div>
+                                            <div className="oyiso-btn-group oyiso-btn-group--sm">
+                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRetry} onClick={() => handleSendRecord('resend')}>
+                                                    {sendMode === 'resend'
+                                                        ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                        : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
+                                                    <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
+                                                </Button>
+                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
+                                                    {sendMode === 'rerender'
+                                                        ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                        : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
+                                                    <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
+                                                </Button>
+                                            </div>
                                         </div>
                                         <Tabs.Root
                                             className="oyiso-archive-tabs-root"

@@ -633,32 +633,34 @@ export function AgentFilesWidget() {
                                     <td>{file.created}</td>
                                     <td>
                                         <div className="oyiso-agent-files-actions">
-                                            {previewable ? (
+                                            <div className="oyiso-btn-group oyiso-btn-group--sm" role="group" aria-label="附件操作">
+                                                {previewable ? (
+                                                    <SettingsButton
+                                                        size="sm"
+                                                        aria-label={`在线预览：${file.name}`}
+                                                        onClick={event => openPreview(file, event.currentTarget)}
+                                                    >
+                                                        <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                        预览
+                                                    </SettingsButton>
+                                                ) : null}
                                                 <SettingsButton
                                                     size="sm"
-                                                    aria-label={`在线预览：${file.name}`}
-                                                    onClick={event => openPreview(file, event.currentTarget)}
+                                                    disabled={downloadingId === file.id}
+                                                    aria-label={`下载附件：${file.name}`}
+                                                    onClick={() => handleDownload(file)}
                                                 >
-                                                    <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                    预览
+                                                    <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    下载
                                                 </SettingsButton>
-                                            ) : null}
-                                            <SettingsButton
-                                                size="sm"
-                                                disabled={downloadingId === file.id}
-                                                aria-label={`下载附件：${file.name}`}
-                                                onClick={() => handleDownload(file)}
-                                            >
-                                                <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                下载
-                                            </SettingsButton>
-                                            <SettingsButton
-                                                size="sm"
-                                                aria-label={`删除附件：${file.name}`}
-                                                onClick={event => openDeleteConfirm([file.id], event.currentTarget)}
-                                            >
-                                                删除
-                                            </SettingsButton>
+                                                <SettingsButton
+                                                    size="sm"
+                                                    aria-label={`删除附件：${file.name}`}
+                                                    onClick={event => openDeleteConfirm([file.id], event.currentTarget)}
+                                                >
+                                                    删除
+                                                </SettingsButton>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>

@@ -253,7 +253,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
         <>
             <div className="oyiso-agent-heading">
                 <p className="description">查看对话和执行过程，或选择对话批量删除。</p>
-                <div>
+                <div className="oyiso-btn-group">
                     <button
                         type="button"
                         className="button"
@@ -265,7 +265,6 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                     >
                         {manageLabel}
                     </button>
-                    {' '}
                     <button
                         type="button"
                         className="button"

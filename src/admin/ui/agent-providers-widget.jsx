@@ -556,29 +556,31 @@ export function AgentProvidersWidget({ data }) {
                                     </td>
                                     <td>
                                         <div className="oyiso-agent-provider-actions">
-                                            <SettingsButton
-                                                size="sm"
-                                                disabled={busy || !row.configured || !rowModels.length || isTesting}
-                                                onClick={() => handleTestConnection(row)}
-                                            >
-                                                {isTesting ? <LoaderCircle size={12} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
-                                                测试
-                                            </SettingsButton>
-                                            <SettingsButton
-                                                size="sm"
-                                                disabled={busy}
-                                                onClick={event => openProviderDialog(row, event.currentTarget)}
-                                            >
-                                                编辑
-                                            </SettingsButton>
-                                            <SettingsButton
-                                                size="sm"
-                                                className="oyiso-agent-provider-delete"
-                                                disabled={busy}
-                                                onClick={() => handleDeleteProvider(row)}
-                                            >
-                                                删除
-                                            </SettingsButton>
+                                            <div className="oyiso-btn-group oyiso-btn-group--sm" role="group" aria-label="提供商操作">
+                                                <SettingsButton
+                                                    size="sm"
+                                                    disabled={busy || !row.configured || !rowModels.length || isTesting}
+                                                    onClick={() => handleTestConnection(row)}
+                                                >
+                                                    {isTesting ? <LoaderCircle size={12} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
+                                                    测试
+                                                </SettingsButton>
+                                                <SettingsButton
+                                                    size="sm"
+                                                    disabled={busy}
+                                                    onClick={event => openProviderDialog(row, event.currentTarget)}
+                                                >
+                                                    编辑
+                                                </SettingsButton>
+                                                <SettingsButton
+                                                    size="sm"
+                                                    className="oyiso-agent-provider-delete"
+                                                    disabled={busy}
+                                                    onClick={() => handleDeleteProvider(row)}
+                                                >
+                                                    删除
+                                                </SettingsButton>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -744,7 +746,7 @@ export function AgentProvidersWidget({ data }) {
                                         <h3 id="oyiso-provider-models-title">
                                             可用模型 <span data-model-count="">{models.length} / 30</span>
                                         </h3>
-                                        <div className="oyiso-agent-models-actions">
+                                        <div className="oyiso-agent-models-actions oyiso-btn-group" role="group" aria-label="添加模型">
                                             <SettingsButton
                                                 data-model-fetch=""
                                                 disabled={busy}

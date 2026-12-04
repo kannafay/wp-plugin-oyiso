@@ -114,24 +114,26 @@ function RenderServiceCheckWidget() {
 
     return (
         <div className="oyiso-render-service-checks">
-            <SettingsButton
-                variant="secondary"
-                id="oyiso-check-render-service"
-                disabled={!!busyAction}
-                onClick={() => runCheck('oyiso_check_render_service')}
-            >
-                {busyAction === 'oyiso_check_render_service' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
-                {busyAction === 'oyiso_check_render_service' ? (labels.checking || '检测中…') : '检测服务可用性'}
-            </SettingsButton>
-            <SettingsButton
-                variant="secondary"
-                id="oyiso-check-render-api-key"
-                disabled={!!busyAction}
-                onClick={handleKeyCheck}
-            >
-                {busyAction === 'oyiso_check_render_api_key' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
-                {busyAction === 'oyiso_check_render_api_key' ? (labels.checking || '检测中…') : '检测密钥正确性'}
-            </SettingsButton>
+            <div className="oyiso-btn-group" role="group" aria-label="渲染服务检测">
+                <SettingsButton
+                    variant="secondary"
+                    id="oyiso-check-render-service"
+                    disabled={!!busyAction}
+                    onClick={() => runCheck('oyiso_check_render_service')}
+                >
+                    {busyAction === 'oyiso_check_render_service' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
+                    {busyAction === 'oyiso_check_render_service' ? (labels.checking || '检测中…') : '检测服务可用性'}
+                </SettingsButton>
+                <SettingsButton
+                    variant="secondary"
+                    id="oyiso-check-render-api-key"
+                    disabled={!!busyAction}
+                    onClick={handleKeyCheck}
+                >
+                    {busyAction === 'oyiso_check_render_api_key' ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
+                    {busyAction === 'oyiso_check_render_api_key' ? (labels.checking || '检测中…') : '检测密钥正确性'}
+                </SettingsButton>
+            </div>
         </div>
     );
 }
@@ -415,24 +417,26 @@ function ProductTableRoutesWidget({ data }) {
                             readOnly
                             onClick={event => event.currentTarget.select()}
                         />
-                        <SettingsButton
-                            variant="secondary"
-                            onClick={() => handleCopy(row.key, row.url)}
-                        >
-                            {copiedKey === row.key
-                                ? <Check size={13} strokeWidth={2} aria-hidden="true" />
-                                : <Copy size={13} strokeWidth={1.8} aria-hidden="true" />}
-                            {copiedKey === row.key ? '已复制' : '复制'}
-                        </SettingsButton>
-                        <a
-                            href={row.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="button button-secondary"
-                        >
-                            <ExternalLink size={13} strokeWidth={1.8} aria-hidden="true" />
-                            查看
-                        </a>
+                        <div className="oyiso-btn-group">
+                            <SettingsButton
+                                variant="secondary"
+                                onClick={() => handleCopy(row.key, row.url)}
+                            >
+                                {copiedKey === row.key
+                                    ? <Check size={13} strokeWidth={2} aria-hidden="true" />
+                                    : <Copy size={13} strokeWidth={1.8} aria-hidden="true" />}
+                                {copiedKey === row.key ? '已复制' : '复制'}
+                            </SettingsButton>
+                            <a
+                                href={row.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="button button-secondary"
+                            >
+                                <ExternalLink size={13} strokeWidth={1.8} aria-hidden="true" />
+                                查看
+                            </a>
+                        </div>
                     </div>
                     {row.desc ? <p className="oyiso-setting-description">{row.desc}</p> : null}
                 </div>
