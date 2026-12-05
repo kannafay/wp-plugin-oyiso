@@ -545,9 +545,10 @@ function GroupField({ field, config }) {
     const itemRefs = useRef(new Map());
     const enteringKeysRef = useRef(new Set());
     const removingKeysRef = useRef(new Set());
+    const removeTimersRef = useRef(new Map());
+    const enterFrameRef = useRef(0);
     const flipRectsRef = useRef(null);
     const activeAnimsRef = useRef(new Set());
-    const enterAnimsRef = useRef(new Map());
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
     const [enabledMap, setEnabledMap] = useState({});
@@ -569,9 +570,14 @@ function GroupField({ field, config }) {
     };
 
     useEffect(() => () => {
+        if (enterFrameRef.current && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(enterFrameRef.current);
+            enterFrameRef.current = 0;
+        }
+        for (const timer of removeTimersRef.current.values()) clearTimeout(timer);
+        removeTimersRef.current.clear();
         for (const anim of activeAnimsRef.current) anim.cancel?.();
         activeAnimsRef.current.clear();
-        enterAnimsRef.current.clear();
         removingKeysRef.current.clear();
     }, []);
 
@@ -600,47 +606,34 @@ function GroupField({ field, config }) {
             }
         }
 
-        // 2. Smooth unfold + lift for newly added items
+        // 2. Sync dependencies and release grid-row enter state on next frame (0fr -> 1fr, zero height snap)
         if (enteringKeysRef.current.size > 0) {
             const addedKeys = [...enteringKeysRef.current];
             enteringKeysRef.current.clear();
             const ownerForm = marker.current?.closest?.('form') || null;
+            let hasAnimatedEnter = false;
             for (const key of addedKeys) {
-                const el = itemRefs.current.get(key);
-                if (!el) continue;
-                syncSettingDependencies(el, ownerForm || el);
-                if (skipMotion || typeof el.animate !== 'function') continue;
-                const targetHeight = el.getBoundingClientRect().height;
-                if (targetHeight <= 0) continue;
+                const slot = itemRefs.current.get(key);
+                if (!slot) continue;
+                syncSettingDependencies(slot, ownerForm || slot);
+                if (!skipMotion && slot.dataset.motion === 'enter') {
+                    void slot.offsetHeight;
+                    hasAnimatedEnter = true;
+                }
+            }
+            if (hasAnimatedEnter) {
                 ownerForm?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-                const anim = trackAnim(el.animate(
-                    [
-                        {
-                            height: '0px',
-                            marginBlockEnd: '-8px',
-                            opacity: 0,
-                            transform: 'translate3d(0, -6px, 0) scale(0.985)',
-                            borderColor: 'rgba(56, 88, 233, 0.38)',
-                        },
-                        {
-                            height: `${targetHeight}px`,
-                            marginBlockEnd: '0px',
-                            opacity: 1,
-                            transform: 'translate3d(0, 0, 0) scale(1)',
-                            borderColor: 'var(--oyiso-border)',
-                        },
-                    ],
-                    { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-                ));
-                if (anim) {
-                    enterAnimsRef.current.set(key, anim);
-                    const clearEnter = () => {
-                        if (enterAnimsRef.current.get(key) === anim) {
-                            enterAnimsRef.current.delete(key);
-                        }
-                    };
-                    anim.addEventListener?.('finish', clearEnter, { once: true });
-                    anim.addEventListener?.('cancel', clearEnter, { once: true });
+                const releaseEnter = () => {
+                    enterFrameRef.current = 0;
+                    setItems(previous => (previous.some(item => item.entering)
+                        ? previous.map(item => (item.entering ? { ...item, entering: false } : item))
+                        : previous));
+                };
+                if (typeof requestAnimationFrame === 'function') {
+                    if (enterFrameRef.current) cancelAnimationFrame(enterFrameRef.current);
+                    enterFrameRef.current = requestAnimationFrame(releaseEnter);
+                } else {
+                    releaseEnter();
                 }
             }
         }
@@ -650,7 +643,7 @@ function GroupField({ field, config }) {
         if (items.length >= maximum) return;
         const key = sequence.current++;
         enteringKeysRef.current.add(key);
-        setItems(previous => [...previous, { key, value: {}, added: true }]);
+        setItems(previous => [...previous, { key, value: {}, added: true, entering: !reducedMotion() }]);
         queueMicrotask(() => notifyChange(marker.current));
     }
 
@@ -658,43 +651,41 @@ function GroupField({ field, config }) {
         if (removingKeysRef.current.has(key)) return;
         if (items.length - removingKeysRef.current.size <= minimum) return;
 
-        const el = itemRefs.current.get(key);
-        const startHeight = el ? el.getBoundingClientRect().height : 0;
-        if (!el || startHeight <= 0 || typeof el.animate !== 'function' || reducedMotion()) {
+        const slot = itemRefs.current.get(key);
+        if (!slot || reducedMotion()) {
             setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
             queueMicrotask(() => notifyChange(marker.current));
             return;
         }
 
         removingKeysRef.current.add(key);
-        el.style.pointerEvents = 'none';
         marker.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-        const anim = trackAnim(el.animate(
-            [
-                {
-                    height: `${startHeight}px`,
-                    marginBlockEnd: '0px',
-                    opacity: 1,
-                    transform: 'scale(1)',
-                },
-                {
-                    height: '0px',
-                    marginBlockEnd: '-8px',
-                    opacity: 0,
-                    transform: 'scale(0.97)',
-                },
-            ],
-            { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
-        ));
-        anim.addEventListener('finish', () => {
+
+        let finished = false;
+        const complete = () => {
+            if (finished) return;
+            finished = true;
+            slot.removeEventListener('transitionend', onEnd);
+            slot.removeEventListener('transitioncancel', onEnd);
+            const timer = removeTimersRef.current.get(key);
+            if (timer) {
+                clearTimeout(timer);
+                removeTimersRef.current.delete(key);
+            }
             removingKeysRef.current.delete(key);
             setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
             queueMicrotask(() => notifyChange(marker.current));
-        }, { once: true });
-        anim.addEventListener('cancel', () => {
-            removingKeysRef.current.delete(key);
-            el.style.pointerEvents = '';
-        }, { once: true });
+        };
+        const onEnd = event => {
+            if (event.target === slot && event.propertyName === 'grid-template-rows') {
+                complete();
+            }
+        };
+
+        slot.addEventListener('transitionend', onEnd);
+        slot.addEventListener('transitioncancel', onEnd);
+        removeTimersRef.current.set(key, window.setTimeout(complete, 280));
+        setItems(previous => previous.map(item => (item.key === key ? { ...item, exiting: true } : item)));
     }
 
     function move(index, offset) {
@@ -725,98 +716,102 @@ function GroupField({ field, config }) {
                 const isEnabled = enabledField
                     ? (Object.hasOwn(enabledMap, item.key) ? enabledMap[item.key] : checked(item.value.enabled ?? enabledField.default))
                     : null;
+                const motion = item.exiting ? 'exit' : item.entering ? 'enter' : undefined;
                 return (
                     <div
-                        className="oyiso-setting-group-item"
+                        className="oyiso-setting-group-slot"
+                        data-motion={motion}
                         key={item.key}
                         ref={node => {
                             if (node) itemRefs.current.set(item.key, node);
                             else itemRefs.current.delete(item.key);
                         }}
                     >
-                        <Collapsible.Root
-                            defaultOpen={!!item.added}
-                            onOpenChange={() => {
-                                enterAnimsRef.current.get(item.key)?.cancel?.();
-                                marker.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-                            }}
-                        >
-                            <Collapsible.Trigger className="oyiso-setting-group-trigger">
-                                <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
-                                {enabledField ? (
-                                    <span
-                                        className="oyiso-badge"
-                                        data-tone={isEnabled ? 'success' : 'neutral'}
-                                        data-oyiso-channel-status=""
-                                        aria-live="polite"
-                                    >
-                                        <span className="oyiso-badge-dot" aria-hidden="true" />
-                                        {isEnabled ? '已启用' : '未启用'}
-                                    </span>
-                                ) : null}
-                                <span>{title || sectionTitle + ' ' + (index + 1)}</span>
-                            </Collapsible.Trigger>
-                            <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
-                                <div className="oyiso-settings-collapsible-clip">
-                                    <div
-                                        className="oyiso-setting-group-body"
-                                        onInput={event => {
-                                            if (titleField && event.target.name === scope + '[' + titleField + ']') {
-                                                const value = event.target.value;
-                                                setTitles(previous => ({ ...previous, [item.key]: value }));
-                                            }
-                                        }}
-                                        onChange={event => {
-                                            enterAnimsRef.current.get(item.key)?.cancel?.();
-                                            if (enabledField && event.target.name === scope + '[enabled]') {
-                                                const next = checked(event.target.value);
-                                                setEnabledMap(previous => ({ ...previous, [item.key]: next }));
-                                            }
-                                        }}
-                                    >
-                                        {field.fields.map(source => {
-                                            const key = field.key + '-' + item.key + '-' + source.id;
-                                            const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
-                                            const when = conditions(source.dependency, scope);
-                                            return (
-                                                <div
-                                                    key={key}
-                                                    className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
-                                                    data-setting-id={child.id}
-                                                    data-setting-when={when.length ? JSON.stringify(when) : undefined}
-                                                >
-                                                    <div className="oyiso-setting-title">
-                                                        <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
-                                                    </div>
-                                                    <div className="oyiso-setting-body">
-                                                        <SettingControl
-                                                            field={child}
-                                                            config={config}
-                                                            scope={scope}
-                                                            onToggleChange={source.id === 'enabled'
-                                                                ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
-                                                                : undefined}
-                                                        />
-                                                        {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
-                                                        {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                        <div className="oyiso-setting-group-slot-inner">
+                            <div className="oyiso-setting-group-item">
+                                <Collapsible.Root
+                                    defaultOpen={!!item.added}
+                                    onOpenChange={() => {
+                                        marker.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                    }}
+                                >
+                                    <Collapsible.Trigger className="oyiso-setting-group-trigger">
+                                        <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                                        {enabledField ? (
+                                            <span
+                                                className="oyiso-badge"
+                                                data-tone={isEnabled ? 'success' : 'neutral'}
+                                                data-oyiso-channel-status=""
+                                                aria-live="polite"
+                                            >
+                                                <span className="oyiso-badge-dot" aria-hidden="true" />
+                                                {isEnabled ? '已启用' : '未启用'}
+                                            </span>
+                                        ) : null}
+                                        <span>{title || sectionTitle + ' ' + (index + 1)}</span>
+                                    </Collapsible.Trigger>
+                                    <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                        <div className="oyiso-settings-collapsible-clip">
+                                            <div
+                                                className="oyiso-setting-group-body"
+                                                onInput={event => {
+                                                    if (titleField && event.target.name === scope + '[' + titleField + ']') {
+                                                        const value = event.target.value;
+                                                        setTitles(previous => ({ ...previous, [item.key]: value }));
+                                                    }
+                                                }}
+                                                onChange={event => {
+                                                    if (enabledField && event.target.name === scope + '[enabled]') {
+                                                        const next = checked(event.target.value);
+                                                        setEnabledMap(previous => ({ ...previous, [item.key]: next }));
+                                                    }
+                                                }}
+                                            >
+                                                {field.fields.map(source => {
+                                                    const key = field.key + '-' + item.key + '-' + source.id;
+                                                    const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
+                                                    const when = conditions(source.dependency, scope);
+                                                    return (
+                                                        <div
+                                                            key={key}
+                                                            className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
+                                                            data-setting-id={child.id}
+                                                            data-setting-when={when.length ? JSON.stringify(when) : undefined}
+                                                        >
+                                                            <div className="oyiso-setting-title">
+                                                                <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
+                                                            </div>
+                                                            <div className="oyiso-setting-body">
+                                                                <SettingControl
+                                                                    field={child}
+                                                                    config={config}
+                                                                    scope={scope}
+                                                                    onToggleChange={source.id === 'enabled'
+                                                                        ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
+                                                                        : undefined}
+                                                                />
+                                                                {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
+                                                                {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </Collapsible.Panel>
+                                </Collapsible.Root>
+                                <div className="oyiso-setting-group-actions">
+                                    <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}>
+                                        <ArrowUp size={15} strokeWidth={1.8} aria-hidden="true" />
+                                    </button>
+                                    <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
+                                        <ArrowDown size={15} strokeWidth={1.8} aria-hidden="true" />
+                                    </button>
+                                    <button className="oyiso-settings-icon" type="button" aria-label="删除规则" title="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}>
+                                        <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
+                                    </button>
                                 </div>
-                            </Collapsible.Panel>
-                        </Collapsible.Root>
-                        <div className="oyiso-setting-group-actions">
-                            <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}>
-                                <ArrowUp size={15} strokeWidth={1.8} aria-hidden="true" />
-                            </button>
-                            <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
-                                <ArrowDown size={15} strokeWidth={1.8} aria-hidden="true" />
-                            </button>
-                            <button className="oyiso-settings-icon" type="button" aria-label="删除规则" title="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}>
-                                <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
-                            </button>
+                            </div>
                         </div>
                     </div>
                 );

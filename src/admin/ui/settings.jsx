@@ -852,9 +852,14 @@ function Settings({ schema, config, form }) {
         }
 
         function isTrackedHeightTransition(event) {
-            return event.propertyName === 'height'
-                && event.target instanceof Element
-                && event.target.matches('.oyiso-settings-collapsible, .oyiso-ui-accordion-panel');
+            if (!(event.target instanceof Element)) return false;
+            if (event.propertyName === 'height') {
+                return event.target.matches('.oyiso-settings-collapsible, .oyiso-ui-accordion-panel');
+            }
+            if (event.propertyName === 'grid-template-rows') {
+                return event.target.matches('.oyiso-setting-group-slot');
+            }
+            return false;
         }
 
         function onTransitionStart(event) {

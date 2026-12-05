@@ -167,24 +167,14 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
     };
 }
 
-test('GroupField hides conditional child rows before measuring height for add animation', async t => {
+test('GroupField uses live grid-row 0fr->1fr enter/exit without hardcoded pixel height and hides conditional rows immediately', async t => {
     const f = createFixture(t);
     await settle();
 
-    const animateCalls = [];
-    const origGetRect = f.window.HTMLElement.prototype.getBoundingClientRect;
-    f.window.HTMLElement.prototype.getBoundingClientRect = function () {
-        if (this.classList?.contains('oyiso-setting-group-item')) {
-            const msgRow = this.querySelector('[data-setting-when]');
-            const hidden = !!msgRow?.classList.contains('oyiso-setting-dependent-hidden');
-            // Simulate layout height: 320px without hidden message row, 470px if message row were still visible.
-            return { top: 0, left: 0, right: 500, width: 500, height: hidden ? 320 : 470, bottom: hidden ? 320 : 470 };
-        }
-        return origGetRect.call(this);
-    };
-    f.window.HTMLElement.prototype.animate = function (keyframes, options) {
-        if (this.classList?.contains('oyiso-setting-group-item')) {
-            animateCalls.push({ keyframes, options });
+    let hardcodedHeightAnimCalls = 0;
+    f.window.HTMLElement.prototype.animate = function (keyframes) {
+        if (Array.isArray(keyframes) && keyframes.some(frame => frame && 'height' in frame)) {
+            hardcodedHeightAnimCalls++;
         }
         return {
             cancel() {},
@@ -192,19 +182,43 @@ test('GroupField hides conditional child rows before measuring height for add an
         };
     };
 
+    const rafQueue = [];
+    f.window.requestAnimationFrame = cb => {
+        rafQueue.push(cb);
+        return rafQueue.length;
+    };
+
     const addBtn = f.document.querySelector('.oyiso-setting-add');
     assert.ok(addBtn, 'add button should exist');
     addBtn.click();
+    await new Promise(resolve => setImmediate(resolve));
+
+    const slots = f.document.querySelectorAll('.oyiso-setting-group-slot');
+    assert.equal(slots.length, 2);
+    const addedSlot = slots[1];
+    assert.equal(addedSlot.getAttribute('data-motion'), 'enter', 'newly added slot starts in 0fr enter state');
+    assert.equal(hardcodedHeightAnimCalls, 0, 'enter animation must not hardcode pixel height via WAAPI');
+
+    const secondMessageRow = addedSlot.querySelector('[data-setting-when]');
+    assert.ok(secondMessageRow.classList.contains('oyiso-setting-dependent-hidden'), 'conditional row on newly added item must be hidden before transition starts');
+
+    // Flushing animation frame releases data-motion so CSS transitions 0fr -> 1fr smoothly.
+    assert.ok(rafQueue.length > 0, 'enter animation should schedule requestAnimationFrame');
+    while (rafQueue.length) rafQueue.shift()(Date.now());
     await settle();
+    assert.equal(addedSlot.getAttribute('data-motion'), null, 'enter state releases to natural 1fr on next frame');
 
-    assert.equal(animateCalls.length, 1, 'newly added group item should play enter unfold animation');
-    assert.equal(animateCalls[0].keyframes[0].height, '0px');
-    assert.equal(animateCalls[0].keyframes[1].height, '320px', 'measured target height must exclude hidden conditional message row');
+    // Deleting transitions to exit (1fr -> 0fr) and removes on grid-template-rows transitionend.
+    const deleteBtn = addedSlot.querySelector('button[aria-label="删除规则"]');
+    deleteBtn.click();
+    await settle(5);
+    assert.equal(addedSlot.getAttribute('data-motion'), 'exit', 'deleting slot transitions to 0fr exit state');
 
-    const items = f.document.querySelectorAll('.oyiso-setting-group-item');
-    assert.equal(items.length, 2);
-    const secondMessageRow = items[1].querySelector('[data-setting-when]');
-    assert.ok(secondMessageRow.classList.contains('oyiso-setting-dependent-hidden'), 'conditional row on newly added item must be hidden immediately');
+    const endEv = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(endEv, 'propertyName', { value: 'grid-template-rows' });
+    addedSlot.dispatchEvent(endEv);
+    await settle();
+    assert.equal(f.document.querySelectorAll('.oyiso-setting-group-slot').length, 1, 'slot is removed after grid-template-rows exit transition');
 });
 
 test('DependentDisclosure expand/collapse defers sticky viewport flips during height transition and prevents scroll jump', async t => {

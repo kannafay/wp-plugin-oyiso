@@ -2708,8 +2708,43 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
    ========================================================================== */
 
 .oyiso-setting-group-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.oyiso-setting-group-slot {
     display: grid;
-    gap: 8px;
+    grid-template-rows: 1fr;
+    padding-block-end: 8px;
+    opacity: 1;
+    overflow-anchor: none;
+    transition:
+        grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        padding-block-end 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 220ms ease;
+}
+
+.oyiso-setting-group-slot[data-motion="enter"] {
+    grid-template-rows: 0fr;
+    padding-block-end: 0;
+    opacity: 0;
+}
+
+.oyiso-setting-group-slot[data-motion="exit"] {
+    grid-template-rows: 0fr;
+    padding-block-end: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        grid-template-rows 240ms cubic-bezier(0.32, 0.72, 0, 1),
+        padding-block-end 240ms cubic-bezier(0.32, 0.72, 0, 1),
+        opacity 180ms ease;
+}
+
+.oyiso-setting-group-slot-inner {
+    min-block-size: 0;
+    overflow: hidden;
 }
 
 .oyiso-setting-group-item {
@@ -2721,7 +2756,19 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
-    transform-origin: center top;
+    transform: translate3d(0, 0, 0);
+    transition:
+        transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 320ms ease;
+}
+
+.oyiso-setting-group-slot[data-motion="enter"] > .oyiso-setting-group-slot-inner > .oyiso-setting-group-item {
+    transform: translate3d(0, -6px, 0);
+    border-color: rgba(56, 88, 233, 0.36);
+}
+
+.oyiso-setting-group-slot[data-motion="exit"] > .oyiso-setting-group-slot-inner > .oyiso-setting-group-item {
+    transform: translate3d(0, -4px, 0);
 }
 
 .oyiso-setting-group-trigger,
@@ -2989,6 +3036,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-setting-add {
+    align-self: flex-start;
     justify-self: start;
     transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 120ms ease;
 }
