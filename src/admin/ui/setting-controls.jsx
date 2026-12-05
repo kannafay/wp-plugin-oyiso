@@ -10,6 +10,7 @@ import { Toggle as BaseToggle } from '@base-ui/react/toggle';
 import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
 import { SettingsCheckbox, SettingsSelect } from './form-controls';
+import { RichEditor } from './rich-editor';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -603,13 +604,15 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     const props = propsFor(field);
     let control;
     if (field.type === 'widget') {
-        control = <SettingWidget field={field} />;
+        control = <SettingWidget field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'switcher') {
         control = <Toggle field={field} onToggleChange={onToggleChange} revertEpoch={revertEpoch} />;
     } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {
         control = <ChoiceField field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'group') {
         control = <GroupField field={field} config={config} />;
+    } else if (field.type === 'wp_editor' || field.type === 'rich_editor') {
+        control = <RichEditor field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'code_editor') {
         control = <CodeEditor field={field} config={config} />;
     } else if (field.type === 'textarea') {

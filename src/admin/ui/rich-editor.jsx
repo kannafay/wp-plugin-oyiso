@@ -1,0 +1,378 @@
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { Popover } from '@base-ui/react/popover';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import {
+    Bold,
+    Code,
+    Code2,
+    Italic,
+    Link2,
+    List,
+    ListOrdered,
+    Quote,
+    Redo2,
+    Strikethrough,
+    Underline,
+    Undo2,
+    Unlink,
+} from 'lucide-react';
+import { SettingsButton, SettingsInput } from './form-controls';
+
+function normalizeEditorHtml(html) {
+    if (typeof html !== 'string') return '';
+    const trimmed = html.trim();
+    if (!trimmed || trimmed === '<p></p>' || trimmed === '<p><br></p>') return '';
+    return trimmed;
+}
+
+function normalizeLinkUrl(raw) {
+    const value = String(raw || '').trim();
+    if (!value) return '';
+    if (/^(?:https?:|mailto:|tel:|\/|#)/i.test(value)) return value;
+    return 'https://' + value;
+}
+
+function parseEditorHeight(height) {
+    if (typeof height === 'number' && Number.isFinite(height) && height >= 100) return height;
+    const match = String(height || '').match(/(\d+)/);
+    const parsed = match ? Number(match[1]) : 180;
+    return Number.isFinite(parsed) && parsed >= 100 ? parsed : 180;
+}
+
+function ToolbarButton({ active, disabled, label, onClick, children }) {
+    return (
+        <button
+            type="button"
+            className="oyiso-rich-editor-btn"
+            aria-label={label}
+            title={label}
+            aria-pressed={active ? 'true' : 'false'}
+            data-active={active ? 'true' : undefined}
+            disabled={disabled}
+            onMouseDown={event => event.preventDefault()}
+            onClick={onClick}
+        >
+            {children}
+        </button>
+    );
+}
+
+export function RichEditor({ field, revertEpoch = 0 }) {
+    const initialHtml = typeof field.value === 'string' ? field.value : '';
+    const [mode, setMode] = useState('visual');
+    const [html, setHtml] = useState(initialHtml);
+    const [, setSelectionTick] = useState(0);
+    const [linkOpen, setLinkOpen] = useState(false);
+    const [linkUrl, setLinkUrl] = useState('');
+
+    const hiddenRef = useRef(null);
+    const lastCommittedRef = useRef(initialHtml);
+    const baselineRef = useRef(initialHtml);
+    const minHeight = parseEditorHeight(field.height);
+
+    const notifyForm = useCallback(() => {
+        const node = hiddenRef.current;
+        if (!node) return;
+        node.dispatchEvent(new Event('input', { bubbles: true }));
+        node.dispatchEvent(new Event('change', { bubbles: true }));
+    }, []);
+
+    const editor = useEditor({
+        extensions: [
+            StarterKit.configure({
+                heading: false,
+                codeBlock: false,
+                horizontalRule: false,
+                link: {
+                    openOnClick: false,
+                    autolink: true,
+                    HTMLAttributes: {
+                        rel: 'noopener noreferrer',
+                    },
+                },
+            }),
+        ],
+        content: initialHtml,
+        immediatelyRender: false,
+        editorProps: {
+            attributes: {
+                class: 'oyiso-rich-editor-prosemirror',
+                'aria-labelledby': field.key + '-label',
+            },
+        },
+        onUpdate({ editor: instance }) {
+            const next = normalizeEditorHtml(instance.getHTML());
+            if (next === lastCommittedRef.current) return;
+            lastCommittedRef.current = next;
+            setHtml(next);
+            queueMicrotask(notifyForm);
+        },
+        onSelectionUpdate() {
+            setSelectionTick(tick => tick + 1);
+        },
+        onTransaction() {
+            setSelectionTick(tick => tick + 1);
+        },
+    });
+
+    // Keep baseline synced after successful save updates field.value.
+    useEffect(() => {
+        const nextBaseline = typeof field.value === 'string' ? field.value : '';
+        if (nextBaseline === baselineRef.current) return;
+        baselineRef.current = nextBaseline;
+        if (nextBaseline === lastCommittedRef.current) return;
+        lastCommittedRef.current = nextBaseline;
+        setHtml(nextBaseline);
+        if (editor && !editor.isDestroyed) {
+            editor.commands.setContent(nextBaseline, { emitUpdate: false });
+        }
+    }, [editor, field.value]);
+
+    // Smooth in-place reset on "撤回更改".
+    useEffect(() => {
+        if (revertEpoch === 0) return;
+        const baseline = typeof field.value === 'string' ? field.value : '';
+        baselineRef.current = baseline;
+        lastCommittedRef.current = baseline;
+        setHtml(baseline);
+        if (editor && !editor.isDestroyed) {
+            editor.commands.setContent(baseline, { emitUpdate: false });
+        }
+    }, [editor, field.value, revertEpoch]);
+
+    function switchMode(nextMode) {
+        if (nextMode === mode) return;
+        if (nextMode === 'visual' && editor && !editor.isDestroyed) {
+            editor.commands.setContent(html, { emitUpdate: false });
+        } else if (nextMode === 'html' && editor && !editor.isDestroyed) {
+            const current = normalizeEditorHtml(editor.getHTML());
+            lastCommittedRef.current = current;
+            setHtml(current);
+        }
+        setLinkOpen(false);
+        setMode(nextMode);
+    }
+
+    function handleHtmlChange(event) {
+        const next = event.target.value;
+        lastCommittedRef.current = next;
+        setHtml(next);
+        queueMicrotask(notifyForm);
+    }
+
+    function handleLinkOpenChange(nextOpen) {
+        if (nextOpen && editor) {
+            setLinkUrl(String(editor.getAttributes('link')?.href || ''));
+        }
+        setLinkOpen(nextOpen);
+    }
+
+    function applyLink(event) {
+        event?.preventDefault?.();
+        if (!editor) return;
+        const normalized = normalizeLinkUrl(linkUrl);
+        if (!normalized) {
+            editor.chain().focus().extendMarkRange('link').unsetLink().run();
+        } else {
+            editor.chain().focus().extendMarkRange('link').setLink({ href: normalized }).run();
+        }
+        setLinkOpen(false);
+    }
+
+    function removeLink() {
+        if (!editor) return;
+        editor.chain().focus().extendMarkRange('link').unsetLink().run();
+        setLinkUrl('');
+        setLinkOpen(false);
+    }
+
+    const isHtml = mode === 'html';
+    const hasLink = !!editor?.isActive('link');
+
+    return (
+        <div className="oyiso-rich-editor" data-mode={mode}>
+            <textarea
+                ref={hiddenRef}
+                id={field.key}
+                name={field.name}
+                value={html}
+                readOnly
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+            />
+            <div className="oyiso-rich-editor-toolbar" role="toolbar" aria-label="富文本格式工具栏">
+                <div className="oyiso-rich-editor-tools">
+                    <ToolbarButton
+                        label="加粗"
+                        active={!isHtml && !!editor?.isActive('bold')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleBold().run()}
+                    >
+                        <Bold size={14} strokeWidth={2.2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="斜体"
+                        active={!isHtml && !!editor?.isActive('italic')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleItalic().run()}
+                    >
+                        <Italic size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="下划线"
+                        active={!isHtml && !!editor?.isActive('underline')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleUnderline().run()}
+                    >
+                        <Underline size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="删除线"
+                        active={!isHtml && !!editor?.isActive('strike')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleStrike().run()}
+                    >
+                        <Strikethrough size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+
+                    <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+
+                    <Popover.Root open={linkOpen} onOpenChange={handleLinkOpenChange}>
+                        <Popover.Trigger
+                            type="button"
+                            className="oyiso-rich-editor-btn"
+                            aria-label="插入或编辑链接"
+                            title="链接"
+                            aria-pressed={!isHtml && hasLink ? 'true' : 'false'}
+                            data-active={!isHtml && hasLink ? 'true' : undefined}
+                            disabled={isHtml || !editor}
+                            onMouseDown={event => event.preventDefault()}
+                        >
+                            <Link2 size={14} strokeWidth={2} aria-hidden="true" />
+                        </Popover.Trigger>
+                        <Popover.Portal>
+                            <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={12}>
+                                <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="设置链接地址">
+                                    <div className="oyiso-rich-editor-link-row">
+                                        <SettingsInput
+                                            type="url"
+                                            className="oyiso-rich-editor-link-input"
+                                            placeholder="https://example.com"
+                                            value={linkUrl}
+                                            onChange={event => setLinkUrl(event.target.value)}
+                                            onKeyDown={event => {
+                                                if (event.key === 'Enter') applyLink(event);
+                                            }}
+                                        />
+                                        <SettingsButton variant="primary" size="sm" onClick={applyLink}>
+                                            应用
+                                        </SettingsButton>
+                                        {hasLink ? (
+                                            <button
+                                                type="button"
+                                                className="oyiso-rich-editor-btn oyiso-rich-editor-btn--danger"
+                                                aria-label="移除链接"
+                                                title="移除链接"
+                                                onClick={removeLink}
+                                            >
+                                                <Unlink size={14} strokeWidth={2} aria-hidden="true" />
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                </Popover.Popup>
+                            </Popover.Positioner>
+                        </Popover.Portal>
+                    </Popover.Root>
+
+                    <ToolbarButton
+                        label="无序列表"
+                        active={!isHtml && !!editor?.isActive('bulletList')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleBulletList().run()}
+                    >
+                        <List size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="有序列表"
+                        active={!isHtml && !!editor?.isActive('orderedList')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+                    >
+                        <ListOrdered size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="引用"
+                        active={!isHtml && !!editor?.isActive('blockquote')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+                    >
+                        <Quote size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="行内代码"
+                        active={!isHtml && !!editor?.isActive('code')}
+                        disabled={isHtml || !editor}
+                        onClick={() => editor?.chain().focus().toggleCode().run()}
+                    >
+                        <Code size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+
+                    <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+
+                    <ToolbarButton
+                        label="撤销"
+                        disabled={isHtml || !editor?.can().undo()}
+                        onClick={() => editor?.chain().focus().undo().run()}
+                    >
+                        <Undo2 size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                    <ToolbarButton
+                        label="重做"
+                        disabled={isHtml || !editor?.can().redo()}
+                        onClick={() => editor?.chain().focus().redo().run()}
+                    >
+                        <Redo2 size={14} strokeWidth={2} aria-hidden="true" />
+                    </ToolbarButton>
+                </div>
+
+                <div className="oyiso-rich-editor-mode" role="group" aria-label="编辑模式">
+                    <button
+                        type="button"
+                        className="oyiso-rich-editor-mode-btn"
+                        aria-pressed={!isHtml ? 'true' : 'false'}
+                        data-active={!isHtml ? 'true' : undefined}
+                        onClick={() => switchMode('visual')}
+                    >
+                        可视化
+                    </button>
+                    <button
+                        type="button"
+                        className="oyiso-rich-editor-mode-btn"
+                        aria-pressed={isHtml ? 'true' : 'false'}
+                        data-active={isHtml ? 'true' : undefined}
+                        onClick={() => switchMode('html')}
+                    >
+                        <Code2 size={12.5} strokeWidth={2} aria-hidden="true" />
+                        HTML
+                    </button>
+                </div>
+            </div>
+
+            <div className="oyiso-rich-editor-surface" style={{ '--oyiso-rich-editor-min-height': `${minHeight}px` }}>
+                {isHtml ? (
+                    <textarea
+                        className="oyiso-rich-editor-source"
+                        value={html}
+                        aria-label="HTML 源码"
+                        spellCheck={false}
+                        onChange={handleHtmlChange}
+                    />
+                ) : (
+                    <EditorContent editor={editor} className="oyiso-rich-editor-content" />
+                )}
+            </div>
+        </div>
+    );
+}

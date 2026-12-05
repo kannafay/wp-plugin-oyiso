@@ -107,7 +107,7 @@ final class Oyiso_Admin_Settings_Fields
         $result = array_intersect_key($field, array_flip([
             'id', 'type', 'title', 'label', 'desc', 'placeholder', 'attributes', 'class', 'unit', 'min', 'max',
             'step', 'default', 'multiple', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
-            'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency',
+            'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency', 'height',
         ]));
         if (isset($field['options'])) {
             $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
@@ -181,13 +181,6 @@ final class Oyiso_Admin_Settings_Fields
         $type = $field['type'];
         if ($type === 'callback') {
             if (is_callable($field['function'] ?? null)) ($field['function'])($field['args'] ?? null);
-        } elseif ($type === 'wp_editor') {
-            wp_editor((string) $value, $key, [
-                'textarea_name' => $name,
-                'media_buttons' => $field['media_buttons'] ?? false,
-                'wpautop' => $field['wpautop'] ?? false,
-                'editor_height' => (int) ($field['height'] ?? 200),
-            ]);
         } elseif ($type === 'fieldset') {
             if ($adv) echo '<div id="oyiso-agent-advanced"></div><div id="oyiso-agent-advanced-fields">';
             $this->renderList($field['fields'], is_array($value) ? $value : [], $name);

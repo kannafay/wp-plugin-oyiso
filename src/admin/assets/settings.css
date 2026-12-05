@@ -1827,145 +1827,260 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     max-inline-size: 100%;
 }
 
-/* WordPress Classic Editor (shadcn-styled chrome) */
-.oyiso-setting-body .wp-editor-wrap {
+/* Tiptap Rich Text Editor */
+.oyiso-rich-editor {
     inline-size: min(100%, var(--oyiso-field-width));
     max-inline-size: 100%;
-}
-
-.oyiso-setting-body .wp-editor-tools {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    margin-block-end: 8px;
-}
-
-.oyiso-setting-body .wp-editor-tools::after {
-    display: none;
-}
-
-.oyiso-setting-body .wp-editor-tabs {
-    float: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--oyiso-radius-md);
-    background: var(--oyiso-muted);
-}
-
-.oyiso-setting-body .wp-switch-editor {
-    float: none;
-    position: static;
-    top: auto;
-    height: 28px;
-    margin: 0;
-    padding: 0 11px;
-    border: 0;
-    border-radius: var(--oyiso-radius-sm);
-    background: transparent;
-    color: var(--oyiso-sidebar-fg);
-    font-family: var(--oyiso-font-sans);
-    font-size: 12.5px;
-    font-weight: 500;
-    line-height: 28px;
-    box-shadow: none;
-    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-}
-
-.oyiso-setting-body .wp-switch-editor:hover {
-    color: var(--oyiso-fg);
-}
-
-.oyiso-setting-body .tmce-active .switch-tmce,
-.oyiso-setting-body .html-active .switch-html {
-    background: var(--oyiso-bg);
-    color: var(--oyiso-fg);
-    border: 0;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.08);
-}
-
-.oyiso-setting-body .wp-editor-container {
+    overflow: hidden;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
-    overflow: hidden;
-    box-shadow: none;
-    transition: border-color 120ms ease, box-shadow 120ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-setting-body .wp-editor-container:hover {
+.oyiso-rich-editor:hover {
     border-color: #b7c5dd;
 }
 
-.oyiso-setting-body .wp-editor-container:focus-within {
+.oyiso-rich-editor:focus-within {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
-.oyiso-setting-body .quicktags-toolbar,
-.oyiso-setting-body .mce-toolbar-grp {
+.oyiso-rich-editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
     padding: 6px 8px;
-    border-bottom: 1px solid var(--oyiso-border);
+    border-block-end: 1px solid var(--oyiso-border);
     background: var(--oyiso-sidebar);
 }
 
-.oyiso-setting-body .quicktags-toolbar {
-    display: flex;
+.oyiso-rich-editor-tools {
+    display: inline-flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 4px;
-    min-height: 0;
+    gap: 2px;
 }
 
-.oyiso-setting-body .quicktags-toolbar input.ed_button.button-small {
-    min-block-size: 26px;
-    min-inline-size: 26px;
-    height: 26px;
+.oyiso-rich-editor-btn {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
     margin: 0;
-    padding: 0 8px;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: var(--oyiso-radius-sm);
     background: transparent;
     color: var(--oyiso-sidebar-fg);
-    font-family: var(--oyiso-font-sans);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 24px;
-    box-shadow: none;
+    cursor: pointer;
+    outline: none;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.oyiso-setting-body .quicktags-toolbar input.ed_button.button-small:hover {
-    border-color: var(--oyiso-border);
+.oyiso-rich-editor-btn:hover:not(:disabled) {
     background: var(--oyiso-bg);
+    border-color: var(--oyiso-border);
     color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
 }
 
-.oyiso-setting-body .wp-editor-container textarea.wp-editor-area {
+.oyiso-rich-editor-btn[data-active="true"] {
+    background: var(--oyiso-color-primary-soft);
+    border-color: rgba(56, 88, 233, 0.22);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-rich-editor-btn--danger:hover:not(:disabled) {
+    background: #fef2f2;
+    border-color: rgba(220, 38, 38, 0.24);
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-rich-editor-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+.oyiso-rich-editor-btn:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-rich-editor-sep {
+    inline-size: 1px;
+    block-size: 16px;
+    margin-inline: 4px;
+    background: var(--oyiso-border);
+    flex: none;
+}
+
+.oyiso-rich-editor-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-muted);
+    flex: none;
+}
+
+.oyiso-rich-editor-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    block-size: 24px;
+    margin: 0;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--oyiso-sidebar-fg);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-rich-editor-mode-btn:hover {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-rich-editor-mode-btn[data-active="true"] {
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.08);
+}
+
+.oyiso-rich-editor-surface {
+    background: var(--oyiso-bg);
+}
+
+.oyiso-rich-editor-content {
+    display: block;
+}
+
+.oyiso-rich-editor-prosemirror {
+    min-block-size: var(--oyiso-rich-editor-min-height, 180px);
+    padding: 12px 14px;
+    color: var(--oyiso-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 13.5px;
+    line-height: 1.65;
+    outline: none;
+    overflow-wrap: anywhere;
+}
+
+.oyiso-rich-editor-prosemirror > :first-child {
+    margin-block-start: 0;
+}
+
+.oyiso-rich-editor-prosemirror > :last-child {
+    margin-block-end: 0;
+}
+
+.oyiso-rich-editor-prosemirror :where(p, ul, ol, blockquote) {
+    margin: 0 0 0.7em;
+}
+
+.oyiso-rich-editor-prosemirror :where(ul, ol) {
+    padding-inline-start: 1.4em;
+}
+
+.oyiso-rich-editor-prosemirror ul {
+    list-style: disc;
+}
+
+.oyiso-rich-editor-prosemirror ol {
+    list-style: decimal;
+}
+
+.oyiso-rich-editor-prosemirror li > p {
+    margin: 0;
+}
+
+.oyiso-rich-editor-prosemirror blockquote {
+    padding-inline-start: 12px;
+    border-inline-start: 2px solid var(--oyiso-input);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-rich-editor-prosemirror code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--oyiso-muted);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12.5px;
+}
+
+.oyiso-rich-editor-prosemirror a {
+    color: var(--oyiso-color-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.oyiso-settings .oyiso-setting-body textarea.oyiso-rich-editor-source {
     display: block;
     inline-size: 100%;
+    min-block-size: var(--oyiso-rich-editor-min-height, 180px);
+    margin: 0;
     padding: 12px 14px;
     border: 0 !important;
     border-radius: 0 !important;
-    outline: 0 !important;
-    box-shadow: none !important;
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-mono);
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.65;
+    box-shadow: none !important;
+    outline: none !important;
     resize: vertical;
 }
 
-.oyiso-setting-body .mce-panel {
-    border: 0;
-    background: transparent;
+.oyiso-rich-editor-link-popover {
+    inline-size: min(320px, calc(100vw - 32px));
+    padding: 8px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: var(--oyiso-bg);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+    outline: none;
+    transform-origin: var(--transform-origin);
+    transition: opacity 140ms ease, transform 160ms var(--oyiso-settings-easing);
 }
 
-.oyiso-setting-body .mce-statusbar {
-    border-top: 1px solid var(--oyiso-border);
-    background: var(--oyiso-sidebar);
+.oyiso-rich-editor-link-popover:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+}
+
+.oyiso-rich-editor-link-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.oyiso-rich-editor-link-input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    outline: none;
+}
+
+.oyiso-rich-editor-link-input:focus {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 /* Base UI Color Picker Popover */

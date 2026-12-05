@@ -38,10 +38,10 @@ final class Oyiso_WC_Checkout_Maintenance
     public static function getTemplateOptions(): array
     {
         return [
-            'default' => '默认模板',
-            'minimal' => '简约文字',
-            'soft' => '温和居中',
-            'dark' => '深色面板',
+            'default' => '商务留白',
+            'minimal' => '社论线条',
+            'soft' => '居中卡片',
+            'dark' => '深灰极夜',
         ];
     }
 
@@ -207,6 +207,21 @@ final class Oyiso_WC_Checkout_Maintenance
         }
     }
 
+    /** @return array{default: string, accent: string, templates: list<array{id: string, label: string}>} */
+    public static function templateWidgetData(): array
+    {
+        $templates = [];
+        foreach (self::getTemplateOptions() as $id => $label) {
+            $templates[] = ['id' => $id, 'label' => $label];
+        }
+        $settings = self::getSettings();
+        return [
+            'default' => self::getDefaults()['template'],
+            'accent' => $settings['accent'],
+            'templates' => $templates,
+        ];
+    }
+
     /** @return array{default: string, presets: list<array{color: string, label: string}>} */
     public static function accentWidgetData(): array
     {
@@ -299,7 +314,7 @@ final class Oyiso_WC_Checkout_Maintenance
                 </button>
                 <div class="oyiso-checkout-maintenance-dialog__header">
                     <div class="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
-                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-7.1 7.1a2.1 2.1 0 0 1-3-3l7.1-7.1a6 6 0 0 1 7.9-7.9z" /></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
                     </div>
                     <h2 id="oyiso-checkout-maintenance-title" class="oyiso-checkout-maintenance-dialog__title"></h2>
                 </div>

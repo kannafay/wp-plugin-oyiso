@@ -1,10 +1,16 @@
-import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
-import { Eye, LoaderCircle, Pipette, Wrench, X } from 'lucide-react';
+import { Check, Clock, Eye, LoaderCircle, Pipette, X } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
 
 const DEFAULT_ACCENT = '#a36616';
+const DEFAULT_TEMPLATES = [
+    { id: 'default', label: '商务留白' },
+    { id: 'minimal', label: '社论线条' },
+    { id: 'soft', label: '居中卡片' },
+    { id: 'dark', label: '深灰极夜' },
+];
 const DEFAULT_PRESETS = [
     { color: '#a36616', label: '默认琥珀' },
     { color: '#2563eb', label: '蓝色' },
@@ -87,7 +93,91 @@ function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-export function CheckoutMaintenanceAccentWidget({ field }) {
+function broadcastAccent(color) {
+    document.dispatchEvent(new CustomEvent('oyiso-maintenance-accent-preview', { detail: color }));
+}
+
+export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
+    const fallback = field.widget_data?.default || field.default || 'default';
+    const templates = useMemo(
+        () => (Array.isArray(field.widget_data?.templates) && field.widget_data.templates.length
+            ? field.widget_data.templates
+            : DEFAULT_TEMPLATES),
+        [field.widget_data]
+    );
+    const resolveTemplate = useCallback(
+        value => (templates.some(item => item.id === value) ? value : fallback),
+        [fallback, templates]
+    );
+    const [selected, setSelected] = useState(() => resolveTemplate(field.value || fallback));
+    const [previewAccent, setPreviewAccent] = useState(() => normalizeMaintenanceColor(field.widget_data?.accent || DEFAULT_ACCENT));
+    const inputRef = useRef(null);
+
+    useEffect(() => {
+        setSelected(resolveTemplate(field.value || fallback));
+    }, [field.value, fallback, resolveTemplate, revertEpoch]);
+
+    useEffect(() => {
+        const onAccent = event => {
+            if (typeof event.detail === 'string') {
+                setPreviewAccent(normalizeMaintenanceColor(event.detail, DEFAULT_ACCENT));
+            }
+        };
+        document.addEventListener('oyiso-maintenance-accent-preview', onAccent);
+        return () => document.removeEventListener('oyiso-maintenance-accent-preview', onAccent);
+    }, []);
+
+    function selectTemplate(id) {
+        if (id === selected) return;
+        setSelected(id);
+        queueMicrotask(() => notifyFormChange(inputRef.current));
+    }
+
+    const previewVars = useMemo(() => computeColorVars(previewAccent), [previewAccent]);
+
+    return (
+        <div className="oyiso-maintenance-template-widget" style={previewVars}>
+            <input ref={inputRef} type="hidden" id={field.key} name={field.name} value={selected} />
+            <div className="oyiso-maintenance-template-grid" role="radiogroup" aria-labelledby={field.key + '-label'}>
+                {templates.map(item => {
+                    const active = selected === item.id;
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active ? 'true' : 'false'}
+                            className="oyiso-maintenance-template-card"
+                            data-template-option={item.id}
+                            data-selected={active ? 'true' : undefined}
+                            onClick={() => selectTemplate(item.id)}
+                        >
+                            <span className="oyiso-maintenance-template-stage" data-preview={item.id} aria-hidden="true">
+                                <span className="oyiso-tpl-mini">
+                                    <span className="oyiso-tpl-mini-head">
+                                        <span className="oyiso-tpl-mini-dot" />
+                                        <span className="oyiso-tpl-mini-title" />
+                                    </span>
+                                    <span className="oyiso-tpl-mini-line" />
+                                    <span className="oyiso-tpl-mini-line oyiso-tpl-mini-line--short" />
+                                    <span className="oyiso-tpl-mini-cta" />
+                                </span>
+                            </span>
+                            <span className="oyiso-maintenance-template-meta">
+                                <span className="oyiso-maintenance-template-name">{item.label}</span>
+                                <span className="oyiso-maintenance-template-check" aria-hidden="true">
+                                    {active ? <Check size={12} strokeWidth={2.4} /> : null}
+                                </span>
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
     const fallback = field.widget_data?.default || field.default || DEFAULT_ACCENT;
     const presets = useMemo(
         () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
@@ -103,11 +193,20 @@ export function CheckoutMaintenanceAccentWidget({ field }) {
     const boardRef = useRef(null);
     const hueRef = useRef(null);
 
+    useEffect(() => {
+        const next = normalizeMaintenanceColor(field.value || fallback, fallback);
+        setAccent(next);
+        setHexText(next);
+        setHsv(hexToHsv(next));
+        broadcastAccent(next);
+    }, [field.value, fallback, revertEpoch]);
+
     const commitColor = useCallback((rawValue, notify = true) => {
         const next = normalizeMaintenanceColor(rawValue, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
+        broadcastAccent(next);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
@@ -123,6 +222,7 @@ export function CheckoutMaintenanceAccentWidget({ field }) {
         setHsv(clamped);
         setAccent(next);
         setHexText(next);
+        broadcastAccent(next);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
@@ -133,6 +233,7 @@ export function CheckoutMaintenanceAccentWidget({ field }) {
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
+        broadcastAccent(next);
     }
 
     function handleHexInput(event) {
@@ -142,6 +243,7 @@ export function CheckoutMaintenanceAccentWidget({ field }) {
             const next = normalizeMaintenanceColor(raw, fallback);
             setAccent(next);
             setHsv(hexToHsv(next));
+            broadcastAccent(next);
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
     }
@@ -456,7 +558,7 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
                             </Dialog.Close>
                             <div className="oyiso-checkout-maintenance-dialog__header">
                                 <div className="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
-                                    <Wrench size={26} strokeWidth={1.6} aria-hidden="true" />
+                                    <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
                                 </div>
                                 <Dialog.Title id="oyiso-checkout-maintenance-preview-title" className="oyiso-checkout-maintenance-dialog__title">
                                     {activeContent.title || defaults.title}

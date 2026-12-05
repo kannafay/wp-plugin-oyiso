@@ -870,7 +870,11 @@ function Settings({ schema, config, form }) {
                     || field.type === 'button_set'
                     || field.type === 'checkbox'
                     || field.type === 'radio'
+                    || field.type === 'wp_editor'
+                    || field.type === 'rich_editor'
                     || (field.type === 'select' && !field.multiple)
+                    || field.widget === 'checkout-maintenance-template'
+                    || field.widget === 'checkout-maintenance-accent'
                 );
                 return createPortal(
                     <SettingControl

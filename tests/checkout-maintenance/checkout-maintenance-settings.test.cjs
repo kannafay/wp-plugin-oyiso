@@ -221,3 +221,137 @@ test('failed preview shows inline alert and never injects raw editor HTML', asyn
     assert.equal(f.$('[data-oyiso-maintenance-preview-error]').hidden, false);
     assert.equal(f.$('[data-oyiso-checkout-maintenance-preview]').disabled, false);
 });
+
+test('visual template picker and Tiptap rich editor sync live values into saved inputs and preview', async t => {
+    const schema = {
+        menu: [{ id: 'plugin-extensions', title: '插件扩展', pages: [{ id: 'plugin-extensions/woocommerce-checkout-maintenance', title: '下单维护' }] }],
+        fields: [
+            {
+                key: 'oyiso-setting-1',
+                id: 'template',
+                name: 'oyiso[oyiso_wc_checkout_maintenance_options][template]',
+                type: 'widget',
+                widget: 'checkout-maintenance-template',
+                value: 'default',
+                default: 'default',
+                widget_data: {
+                    default: 'default',
+                    accent: '#a36616',
+                    templates: [
+                        { id: 'default', label: '商务留白' },
+                        { id: 'minimal', label: '社论线条' },
+                        { id: 'soft', label: '居中卡片' },
+                        { id: 'dark', label: '深灰极夜' },
+                    ],
+                },
+            },
+            {
+                key: 'oyiso-setting-2',
+                id: 'accent',
+                name: 'oyiso[oyiso_wc_checkout_maintenance_options][accent]',
+                type: 'widget',
+                widget: 'checkout-maintenance-accent',
+                value: '#a36616',
+                default: '#a36616',
+                widget_data: {
+                    default: '#a36616',
+                    presets: [{ color: '#a36616', label: '默认琥珀' }, { color: '#2563eb', label: '蓝色' }],
+                },
+            },
+            {
+                key: 'oyiso-setting-3',
+                id: 'message',
+                name: 'oyiso[oyiso_wc_checkout_maintenance_options][message]',
+                type: 'wp_editor',
+                value: '<p>Initial notice</p>',
+                height: '180px',
+            },
+            {
+                key: 'oyiso-setting-4',
+                type: 'widget',
+                widget: 'checkout-maintenance-preview',
+                widget_data: {
+                    defaults,
+                    templates,
+                    settingsRoot: 'oyiso[oyiso_wc_checkout_maintenance_options]',
+                    previewUrl: '/preview',
+                    nonce: 'preview-nonce',
+                },
+            },
+        ],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+
+    const html = `<div class="oyiso-settings" data-unique="oyiso">
+        <form id="oyiso-settings-form">
+            <nav id="oyiso-settings-nav"></nav>
+            <div id="oyiso-settings-app"></div>
+            <main class="oyiso-settings-content">
+                <section class="oyiso-settings-section" data-section-id="plugin-extensions/woocommerce-checkout-maintenance">
+                    <div data-setting-control="oyiso-setting-1"></div>
+                    <div data-setting-control="oyiso-setting-2"></div>
+                    <div data-setting-control="oyiso-setting-3"></div>
+                    <div data-setting-control="oyiso-setting-4"></div>
+                </section>
+            </main>
+        </form>
+        <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+    </div>`;
+
+    const dom = new JSDOM(html, {
+        url: 'https://vape.local/wp-admin/plugins.php?page=oyiso#tab=plugin-extensions/woocommerce-checkout-maintenance',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    const errors = [];
+    let lastPreviewPayload = null;
+    window.addEventListener('error', event => errors.push(event.error));
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'https://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'settings-nonce' };
+    window.fetch = async (url, options) => {
+        lastPreviewPayload = JSON.parse(options.body);
+        return { ok: true, json: async () => ({ ...lastPreviewPayload, messageHtml: lastPreviewPayload.message }) };
+    };
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+    t.after(() => { window.close(); assert.deepEqual(errors, []); });
+
+    const flush = window.wp.element.flushSync;
+    const $ = selector => window.document.querySelector(selector);
+    await settle();
+
+    const templateInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][template]"]');
+    assert.equal(templateInput.value, 'default');
+    flush(() => $('[data-template-option="minimal"]').click());
+    await settle();
+    assert.equal(templateInput.value, 'minimal');
+
+    flush(() => $('[data-oyiso-maintenance-color="#2563eb"]').click());
+    await settle();
+    assert.equal($('.oyiso-maintenance-template-widget').style.getPropertyValue('--oyiso-maintenance-accent'), '#2563eb');
+
+    const messageInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][message]"]');
+    assert.equal(messageInput.value, '<p>Initial notice</p>');
+
+    const htmlModeButton = [...window.document.querySelectorAll('.oyiso-rich-editor-mode-btn')].find(btn => btn.textContent.includes('HTML'));
+    flush(() => htmlModeButton.click());
+    await settle();
+    const sourceArea = $('.oyiso-rich-editor-source');
+    assert.ok(sourceArea);
+    flush(() => {
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(sourceArea, '<p><strong>Tiptap HTML</strong></p>');
+        sourceArea.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await settle();
+    assert.equal(messageInput.value, '<p><strong>Tiptap HTML</strong></p>');
+
+    flush(() => $('[data-oyiso-checkout-maintenance-preview]').click());
+    await settle();
+    assert.equal(lastPreviewPayload.template, 'minimal');
+    assert.equal(lastPreviewPayload.accent, '#2563eb');
+    assert.equal(lastPreviewPayload.message, '<p><strong>Tiptap HTML</strong></p>');
+    assert.equal($('.oyiso-checkout-maintenance-preview-popup').dataset.template, 'minimal');
+});

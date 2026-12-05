@@ -30,11 +30,11 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
             'fields' => [
                 [
                     'id' => 'template',
-                    'type' => 'select',
+                    'type' => 'widget',
+                    'widget' => 'checkout-maintenance-template',
                     'title' => '弹窗模板',
-                    'options' => Oyiso_WC_Checkout_Maintenance::getTemplateOptions(),
                     'default' => $defaults['template'],
-                    'desc' => '选择喜欢的风格，再点击下方“预览弹窗”查看效果。',
+                    'widget_data' => [Oyiso_WC_Checkout_Maintenance::class, 'templateWidgetData'],
                 ],
                 [
                     'id' => 'accent',
@@ -56,10 +56,8 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
                     'class' => 'oyiso-maintenance-message-field',
                     'title' => '客户提示',
                     'default' => $defaults['message'],
-                    'media_buttons' => false,
-                    'wpautop' => true,
-                    'height' => '200px',
-                    'desc' => '支持可视化编辑，也可切换到“代码”输入 HTML。留空时使用默认提示。',
+                    'height' => '180px',
+                    'desc' => '支持可视化富文本编辑，也可切换至 HTML 输入代码。留空时使用默认提示。',
                 ],
                 [
                     'id' => 'button',
