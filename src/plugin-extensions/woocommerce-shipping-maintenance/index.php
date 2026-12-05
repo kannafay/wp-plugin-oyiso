@@ -50,7 +50,7 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
                     }
 
                     $key = $method->id . ':' . $method->get_instance_id();
-                    $options[$key] = $zone['zone_name'] . ' — ' . wp_strip_all_tags($method->get_title()) . ' (' . $key . ')';
+                    $options[$key] = $zone['zone_name'] . ' - ' . wp_strip_all_tags($method->get_title()) . ' (' . $key . ')';
                 }
             }
 
