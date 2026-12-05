@@ -2541,7 +2541,20 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-tab-panels {
+    position: relative;
     min-inline-size: 0;
+}
+
+.oyiso-settings-tab-content {
+    will-change: transform, opacity;
+}
+
+.oyiso-settings-tab-content.is-exiting {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 0;
+    pointer-events: none;
+    user-select: none;
 }
 
 .oyiso-segmented {
