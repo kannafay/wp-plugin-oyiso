@@ -9,7 +9,8 @@
     position: fixed;
     inset: 0;
     z-index: 100004;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(15, 23, 42, 0.42);
+    -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     transition: opacity 180ms ease;
 }
@@ -21,15 +22,15 @@
 .oyiso-archive-modal {
     --oyiso-color-primary: #3858e9;
     --oyiso-color-primary-hover: #2444d6;
-    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.08);
-    --oyiso-ring: rgba(56, 88, 233, 0.2);
-    --oyiso-fg: #0f172a;
-    --oyiso-sidebar: #fafafa;
-    --oyiso-sidebar-fg: #475569;
-    --oyiso-muted: #f4f4f5;
-    --oyiso-muted-fg: #71717a;
-    --oyiso-border: #e4e4e7;
-    --oyiso-input: #d4d4d8;
+    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-fg: #141926;
+    --oyiso-sidebar: #f7f9fc;
+    --oyiso-sidebar-fg: #4c576e;
+    --oyiso-muted: #f0f4fa;
+    --oyiso-muted-fg: #76829a;
+    --oyiso-border: #e5ebf4;
+    --oyiso-input: #d4deec;
     --oyiso-destructive: #dc2626;
     --oyiso-destructive-hover: #b91c1c;
     --oyiso-radius-xs: 5px;
@@ -71,7 +72,7 @@
     background: #fff;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-xl);
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 16px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
     pointer-events: auto;
 }
 
@@ -93,19 +94,19 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 32px;
+    min-height: 34px;
     margin: 0;
-    padding: 0 12px;
-    border: 1px solid var(--oyiso-border);
+    padding: 0 14px;
+    border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-md);
     background: #fff;
     color: var(--oyiso-fg);
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
     cursor: pointer;
     outline: none;
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
@@ -181,18 +182,24 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 13px 18px;
     background: #fff;
 }
 
 .oyiso-archive-header {
+    padding: 16px 20px;
     border-bottom: 1px solid var(--oyiso-border);
+}
+
+.oyiso-archive-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--oyiso-border);
+    background: #fafbfd;
 }
 
 .oyiso-archive-title {
     margin: 0 0 1px;
     color: var(--oyiso-fg);
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 600;
     line-height: 1.35;
     letter-spacing: -0.01em;

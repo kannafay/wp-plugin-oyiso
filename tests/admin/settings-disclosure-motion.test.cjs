@@ -19,7 +19,7 @@ const settle = async (ms = 20) => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}) {
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraHtml = '' } = {}) {
     const schema = {
         version: '2.0.0',
         menu: [{
@@ -29,7 +29,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                 { id: 'shop/checkout-shipping', title: '结账与配送' },
                 { id: 'shop/order-notifications', title: '订单通知' },
             ],
-        }],
+        }, ...extraMenu],
         fields: [
             {
                 key: 'oyiso-setting-1',
@@ -91,6 +91,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                     ast: { label: 'AST（物流追踪）', desc: '每次添加追踪号时触发，支持多次发货' },
                 },
             },
+            ...extraFields,
         ],
         tabs: [],
         overview: {},
@@ -140,6 +141,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                                             <div data-setting-control="oyiso-setting-3"></div>
                                         </div>
                                     </div>
+                                    ${extraHtml}
                                 </div>
                             </section>
                             <section class="oyiso-settings-section" data-section-id="shop/order-notifications" hidden>
@@ -697,4 +699,128 @@ test('no-reload save syncs WordPress admin bar submenu visibility for product ta
     assert.equal(ptItem.hidden, false);
     assert.equal(ptItem.querySelector('a').getAttribute('href'), 'http://vape.local/products-table/');
     assert.equal(f.document.getElementById('wp-admin-bar-oyiso-agent').hidden, false);
+});
+
+test('sidebar navigation allows multiple menu groups to stay expanded independently', async t => {
+    const f = createFixture(t, {
+        extraMenu: [{
+            id: 'site',
+            title: '站点维护',
+            pages: [{ id: 'site/security', title: '安全防护' }],
+        }],
+    });
+    await settle();
+
+    const triggers = [...f.document.querySelectorAll('.oyiso-settings-category')];
+    assert.equal(triggers.length, 2);
+    assert.equal(triggers[0].getAttribute('aria-expanded'), 'true');
+    assert.equal(triggers[1].getAttribute('aria-expanded'), 'false');
+
+    triggers[1].click();
+    await settle();
+    assert.equal(triggers[0].getAttribute('aria-expanded'), 'true');
+    assert.equal(triggers[1].getAttribute('aria-expanded'), 'true');
+
+    triggers[0].click();
+    await settle();
+    assert.equal(triggers[0].getAttribute('aria-expanded'), 'false');
+    assert.equal(triggers[1].getAttribute('aria-expanded'), 'true');
+});
+
+test('long single select renders searchable popover that filters options and updates hidden value', async t => {
+    const options = {};
+    for (let i = 1; i <= 12; i++) {
+        options[`lang_${i}`] = i === 11 ? '简体中文 (zh-CN)' : `Language ${i}`;
+    }
+    const f = createFixture(t, {
+        extraFields: [{
+            key: 'oyiso-setting-99',
+            id: 'agent_language',
+            name: 'oyiso[agent_language]',
+            type: 'select',
+            title: '内容语言',
+            value: 'lang_1',
+            default: 'lang_1',
+            options,
+        }],
+        extraHtml: `<div class="oyiso-setting" data-setting-id="agent_language">
+            <div class="oyiso-setting-title"><span id="oyiso-setting-99-label" class="oyiso-setting-label">内容语言</span></div>
+            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-99"></div></div>
+        </div>`,
+    });
+    await settle();
+
+    const trigger = f.document.querySelector('[data-setting-id="agent_language"] .oyiso-settings-select');
+    assert.ok(trigger);
+    assert.equal(trigger.textContent.trim(), 'Language 1');
+
+    trigger.click();
+    await settle();
+
+    const searchInput = f.document.querySelector('.oyiso-select-search-input');
+    assert.ok(searchInput, 'long select should render a search input');
+    assert.equal(f.document.querySelectorAll('[data-select-opt]').length, 12);
+
+    const setter = Object.getOwnPropertyDescriptor(f.window.HTMLInputElement.prototype, 'value').set;
+    setter.call(searchInput, '中文');
+    searchInput.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle();
+
+    const filtered = [...f.document.querySelectorAll('[data-select-opt]')];
+    assert.equal(filtered.length, 1);
+    assert.match(filtered[0].textContent, /简体中文/);
+
+    filtered[0].click();
+    await settle();
+
+    assert.equal(f.document.querySelector('input[name="oyiso[agent_language]"]').value, 'lang_11');
+    assert.match(trigger.textContent, /简体中文/);
+});
+
+test('dependent setting rows animate height and opacity smoothly when toggled', async t => {
+    const f = createFixture(t, {
+        extraHtml: `<div class="oyiso-setting oyiso-setting-dependent-hidden" data-setting-id="dep_row" data-setting-when='[["oyiso[oyiso_wc_checkout_maintenance_enabled]","==","1"]]'>
+            <div class="oyiso-setting-title"><span class="oyiso-setting-label">依赖项</span></div>
+            <div class="oyiso-setting-body">依赖内容</div>
+        </div>`,
+    });
+    await settle();
+
+    const depRow = f.document.querySelector('[data-setting-id="dep_row"]');
+    assert.ok(depRow.classList.contains('oyiso-setting-dependent-hidden'));
+
+    const calls = [];
+    depRow.getBoundingClientRect = () => ({ height: 72, top: 0, bottom: 72, left: 0, right: 400, width: 400 });
+    depRow.animate = (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            addEventListener(type, fn) { listeners.set(type, fn); },
+            cancel() { listeners.get('cancel')?.(); },
+            finish() { listeners.get('finish')?.(); },
+        };
+        calls.push(anim);
+        return anim;
+    };
+
+    const toggle = f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch');
+    toggle.click();
+    await settle();
+
+    assert.equal(depRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].keyframes[0].height, '0px');
+    assert.equal(calls[0].keyframes[1].height, '72px');
+    calls[0].finish();
+
+    toggle.click();
+    await settle();
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].keyframes[0].height, '72px');
+    assert.equal(calls[1].keyframes[1].height, '0px');
+    assert.equal(depRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    calls[1].finish();
+    assert.equal(depRow.classList.contains('oyiso-setting-dependent-hidden'), true);
 });

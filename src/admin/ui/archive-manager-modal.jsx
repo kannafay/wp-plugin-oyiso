@@ -720,8 +720,15 @@ export function ArchiveManagerModal({ form }) {
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <AlertDialog.Popup className="oyiso-settings-dialog">
-                        <AlertDialog.Title>{displayConfirm?.title}</AlertDialog.Title>
-                        <AlertDialog.Description>{displayConfirm?.description}</AlertDialog.Description>
+                        <div className="oyiso-settings-dialog-head">
+                            <AlertDialog.Title>{displayConfirm?.title}</AlertDialog.Title>
+                            <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
+                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                            </AlertDialog.Close>
+                        </div>
+                        <div className="oyiso-settings-dialog-body">
+                            <AlertDialog.Description>{displayConfirm?.description}</AlertDialog.Description>
+                        </div>
                         <div className="oyiso-settings-dialog-footer">
                             <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
                             <button

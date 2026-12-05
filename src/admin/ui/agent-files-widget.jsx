@@ -15,6 +15,7 @@ import {
     X,
 } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/;
 const VIDEO_MIME = /^video\/(mp4|webm|quicktime|ogg)$/;
@@ -704,11 +705,11 @@ export function AgentFilesWidget() {
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <AlertDialog.Popup className="oyiso-settings-dialog oyiso-agent-files-confirm">
-                        <div className="oyiso-agent-dialog-head">
+                        <div className="oyiso-settings-dialog-head oyiso-agent-dialog-head">
                             <AlertDialog.Title>删除附件</AlertDialog.Title>
                             <button
                                 type="button"
-                                className="oyiso-agent-dialog-close"
+                                className="oyiso-dialog-close oyiso-agent-dialog-close"
                                 data-files-delete-close=""
                                 aria-label="关闭"
                                 disabled={deleteDialog.busy}
@@ -717,12 +718,14 @@ export function AgentFilesWidget() {
                                 <X size={16} strokeWidth={1.8} aria-hidden="true" />
                             </button>
                         </div>
-                        <AlertDialog.Description data-files-delete-description="">
-                            确定删除{deleteDialog.ids.length === 1 ? '这个' : `所选 ${deleteDialog.ids.length} 个`}附件？文件删除后无法恢复，所属对话会保留并标记附件已删除。
-                        </AlertDialog.Description>
-                        <p className="oyiso-setting-error" data-files-delete-error="" role="alert" hidden={!deleteDialog.error}>
-                            {deleteDialog.error}
-                        </p>
+                        <div className="oyiso-settings-dialog-body">
+                            <AlertDialog.Description data-files-delete-description="">
+                                确定删除{deleteDialog.ids.length === 1 ? '这个' : `所选 ${deleteDialog.ids.length} 个`}附件？文件删除后无法恢复，所属对话会保留并标记附件已删除。
+                            </AlertDialog.Description>
+                            <p className="oyiso-setting-error" data-files-delete-error="" role="alert" hidden={!deleteDialog.error}>
+                                {deleteDialog.error}
+                            </p>
+                        </div>
                         <div className="oyiso-settings-dialog-footer">
                             <AlertDialog.Close
                                 className="oyiso-settings-dialog-cancel"
@@ -753,7 +756,7 @@ export function AgentFilesWidget() {
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-file-preview-popup">
-                        <div className="oyiso-agent-dialog-head">
+                        <div className="oyiso-settings-dialog-head oyiso-agent-dialog-head">
                             <div className="oyiso-agent-file-preview-head-meta">
                                 <Dialog.Title id="oyiso-agent-file-preview-title">{preview.name || preview.file?.name || '附件预览'}</Dialog.Title>
                                 {preview.file ? (
@@ -762,11 +765,16 @@ export function AgentFilesWidget() {
                                     </p>
                                 ) : null}
                             </div>
-                            <Dialog.Close className="oyiso-agent-dialog-close" aria-label="关闭预览">
+                            <Dialog.Close className="oyiso-dialog-close oyiso-agent-dialog-close" aria-label="关闭预览">
                                 <X size={16} strokeWidth={1.8} aria-hidden="true" />
                             </Dialog.Close>
                         </div>
-                        <div className="oyiso-agent-file-preview-body">
+                        <OverlayScrollBox
+                            className="oyiso-agent-file-preview-body"
+                            viewportClassName="oyiso-agent-file-preview-viewport"
+                            contentClassName="oyiso-agent-file-preview-scroll-content"
+                            options={{ overflow: { x: 'scroll', y: 'scroll' } }}
+                        >
                             {preview.loading ? (
                                 <div className="oyiso-agent-file-preview-status is-loading" role="status">
                                     <span>正在加载预览…</span>
@@ -784,7 +792,7 @@ export function AgentFilesWidget() {
                                     <video ref={previewVideoRef} src={preview.url} controls playsInline preload="metadata" />
                                 ) : null}
                             </div>
-                        </div>
+                        </OverlayScrollBox>
                         <div className="oyiso-settings-dialog-footer oyiso-agent-file-preview-actions">
                             {preview.error && preview.file ? (
                                 <SettingsButton

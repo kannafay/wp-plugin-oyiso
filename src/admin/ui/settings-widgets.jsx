@@ -18,6 +18,7 @@ import {
     X,
 } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 
 function useNotifyToast() {
     const manager = Toast.useToastManager();
@@ -196,6 +197,7 @@ function TelegramScreenshotTestWidget({ scope }) {
     const config = window.oyisoTelegramScreenshotTest || {};
     const wrapRef = useRef(null);
     const [busy, setBusy] = useState(false);
+    const notify = useNotifyToast();
 
     async function handleTest() {
         if (busy || !config.ajaxUrl || !config.nonce) return;
@@ -492,10 +494,10 @@ function LoginUnlockWidget() {
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <Dialog.Popup className="oyiso-settings-dialog oyiso-login-details-dialog">
-                        <div className="oyiso-login-details-head">
+                        <div className="oyiso-settings-dialog-head">
                             <Dialog.Title>登录拦截详情</Dialog.Title>
-                            <Dialog.Close className="oyiso-settings-icon" aria-label="关闭">
-                                <X size={16} strokeWidth={2} aria-hidden="true" />
+                            <Dialog.Close className="oyiso-dialog-close" aria-label="关闭">
+                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
                             </Dialog.Close>
                         </div>
                         <div className="oyiso-login-details-toolbar">
@@ -514,7 +516,11 @@ function LoginUnlockWidget() {
                             </div>
                         </div>
                         {error ? <p className="oyiso-login-details-error" role="alert">{error}</p> : null}
-                        <div className="oyiso-login-details-table-wrap">
+                        <OverlayScrollBox
+                            className="oyiso-login-details-table-wrap"
+                            viewportClassName="oyiso-login-details-table-viewport"
+                            options={{ overflow: { x: 'scroll', y: 'scroll' } }}
+                        >
                             <table className="oyiso-login-details-table">
                                 <thead>
                                     <tr>
@@ -559,6 +565,9 @@ function LoginUnlockWidget() {
                                     ))}
                                 </tbody>
                             </table>
+                        </OverlayScrollBox>
+                        <div className="oyiso-settings-dialog-footer">
+                            <Dialog.Close className="oyiso-settings-dialog-cancel">关闭</Dialog.Close>
                         </div>
                     </Dialog.Popup>
                 </Dialog.Portal>

@@ -11,6 +11,7 @@ import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSelect } from './form-controls';
 import { RichEditor } from './rich-editor';
+import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -29,11 +30,136 @@ function readDependencyValue(form, name) {
     return form.querySelector?.(`[name="${escaped}"]`)?.value ?? '';
 }
 
-export function syncSettingDependencies(scope, form = scope?.closest?.('form') || scope, onReveal = null) {
+const rowMotionState = new WeakMap();
+
+function readPx(value) {
+    const num = Number.parseFloat(value);
+    return Number.isFinite(num) ? num : 0;
+}
+
+function stopRowMotion(row) {
+    const prev = rowMotionState.get(row);
+    if (!prev) return null;
+    rowMotionState.delete(row);
+    prev.anim.cancel();
+    row.style.overflow = '';
+    return prev;
+}
+
+function animateDependentRow(row, visible, form) {
+    const existing = rowMotionState.get(row);
+    const computed = window.getComputedStyle?.(row);
+    const curHeight = existing ? row.getBoundingClientRect().height : 0;
+    const curPadTop = existing && computed ? readPx(computed.paddingTop) : 0;
+    const curPadBottom = existing && computed ? readPx(computed.paddingBottom) : 0;
+    const curOpacity = existing && computed ? Number.parseFloat(computed.opacity || '1') : (visible ? 0 : 1);
+
+    if (existing) {
+        rowMotionState.delete(row);
+        existing.anim.cancel();
+    }
+
+    if (visible) {
+        row.classList.remove('oyiso-setting-dependent-hidden');
+        row.style.overflow = '';
+        const naturalStyle = window.getComputedStyle?.(row);
+        const targetHeight = row.getBoundingClientRect().height;
+        if (targetHeight <= 0) return;
+        const targetPadTop = naturalStyle ? readPx(naturalStyle.paddingTop) : 0;
+        const targetPadBottom = naturalStyle ? readPx(naturalStyle.paddingBottom) : 0;
+        const startHeight = existing ? curHeight : 0;
+        const startPadTop = existing ? curPadTop : 0;
+        const startPadBottom = existing ? curPadBottom : 0;
+        const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 0;
+
+        row.style.overflow = 'hidden';
+        const anim = row.animate(
+            [
+                {
+                    height: `${startHeight}px`,
+                    paddingTop: `${startPadTop}px`,
+                    paddingBottom: `${startPadBottom}px`,
+                    opacity: startOpacity,
+                },
+                {
+                    height: `${targetHeight}px`,
+                    paddingTop: `${targetPadTop}px`,
+                    paddingBottom: `${targetPadBottom}px`,
+                    opacity: 1,
+                },
+            ],
+            { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        const entry = { anim, direction: 'show' };
+        rowMotionState.set(row, entry);
+        const cleanup = () => {
+            if (rowMotionState.get(row) === entry) {
+                rowMotionState.delete(row);
+                row.style.overflow = '';
+            }
+        };
+        anim.addEventListener('finish', cleanup, { once: true });
+        anim.addEventListener('cancel', cleanup, { once: true });
+        form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
+        return;
+    }
+
+    const startHeight = existing ? curHeight : row.getBoundingClientRect().height;
+    if (startHeight <= 0) {
+        row.classList.add('oyiso-setting-dependent-hidden');
+        row.style.overflow = '';
+        return;
+    }
+    const startPadTop = existing ? curPadTop : (computed ? readPx(computed.paddingTop) : 0);
+    const startPadBottom = existing ? curPadBottom : (computed ? readPx(computed.paddingBottom) : 0);
+    const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 1;
+
+    row.style.overflow = 'hidden';
+    const anim = row.animate(
+        [
+            {
+                height: `${startHeight}px`,
+                paddingTop: `${startPadTop}px`,
+                paddingBottom: `${startPadBottom}px`,
+                opacity: startOpacity,
+            },
+            {
+                height: '0px',
+                paddingTop: '0px',
+                paddingBottom: '0px',
+                opacity: 0,
+            },
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+    const entry = { anim, direction: 'hide' };
+    rowMotionState.set(row, entry);
+    anim.addEventListener('finish', () => {
+        if (rowMotionState.get(row) === entry) {
+            rowMotionState.delete(row);
+            row.classList.add('oyiso-setting-dependent-hidden');
+            row.style.overflow = '';
+        }
+    }, { once: true });
+    anim.addEventListener('cancel', () => {
+        if (rowMotionState.get(row) === entry) {
+            rowMotionState.delete(row);
+            row.style.overflow = '';
+        }
+    }, { once: true });
+    form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
+}
+
+export function syncSettingDependencies(scope, form = scope?.closest?.('form') || scope, options = null) {
     if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    const onReveal = typeof options === 'function' ? options : options?.onReveal || null;
+    const shouldAnimate = typeof options === 'object' && options !== null ? !!options.animate : false;
+    const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     for (const row of scope.querySelectorAll('[data-setting-when]')) {
         const rules = JSON.parse(row.dataset.settingWhen);
-        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden');
+        const motion = rowMotionState.get(row);
+        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden') || motion?.direction === 'hide';
         const visible = rules.every(([name, operator, expected]) => {
             const value = readDependencyValue(form, name);
             let equal = String(value) === String(expected);
@@ -41,6 +167,21 @@ export function syncSettingDependencies(scope, form = scope?.closest?.('form') |
             if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
             return operator === '!=' ? !equal : equal;
         });
+
+        if (visible === !wasHidden) {
+            continue;
+        }
+
+        const inVisibleSection = !row.closest?.('[data-section-id][hidden]') && !row.closest?.('.oyiso-settings-tab-content[hidden]');
+        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && typeof row.animate === 'function';
+
+        if (canAnimate) {
+            animateDependentRow(row, visible, form);
+            if (onReveal && visible && wasHidden) onReveal(row);
+            continue;
+        }
+
+        stopRowMotion(row);
         row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
         if (onReveal && visible && wasHidden) onReveal(row);
     }
@@ -256,6 +397,9 @@ function SingleSelect({ field, revertEpoch = 0 }) {
                 items={items}
                 value={value ?? null}
                 disabled={disabled}
+                searchable={items.length > 10}
+                searchPlaceholder={field.settings?.search_placeholder || '搜索选项…'}
+                emptyLabel={field.settings?.no_results_text || '没有匹配的选项'}
                 aria-labelledby={props['aria-labelledby']}
                 aria-describedby={props['aria-describedby']}
                 onValueChange={next => {
@@ -549,16 +693,18 @@ function MultiSelect({ field }) {
             </Combobox.Chips>
             <Combobox.Portal>
                 <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8}>
-                    <Combobox.Popup className="oyiso-settings-options">
-                        <Combobox.Empty className="oyiso-settings-empty">{field.settings?.no_results_text || '没有匹配的选项'}</Combobox.Empty>
-                        <Combobox.List>
-                            {item => (
-                                <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
-                                    <span>{item.label}</span>
-                                    <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
-                                </Combobox.Item>
-                            )}
-                        </Combobox.List>
+                    <Combobox.Popup className="oyiso-settings-options oyiso-settings-options-scroll">
+                        <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
+                            <Combobox.Empty className="oyiso-settings-empty">{field.settings?.no_results_text || '没有匹配的选项'}</Combobox.Empty>
+                            <Combobox.List>
+                                {item => (
+                                    <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
+                                        <span>{item.label}</span>
+                                        <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
+                                    </Combobox.Item>
+                                )}
+                            </Combobox.List>
+                        </OverlayScrollBox>
                     </Combobox.Popup>
                 </Combobox.Positioner>
             </Combobox.Portal>

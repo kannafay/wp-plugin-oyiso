@@ -1,4 +1,4 @@
-import { forwardRef, useRef, useState } from '@wordpress/element';
+import { forwardRef, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Button } from '@base-ui/react/button';
 import { Checkbox } from '@base-ui/react/checkbox';
@@ -6,7 +6,8 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Input } from '@base-ui/react/input';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, ChevronRight, Minus } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Minus, Search, X } from 'lucide-react';
+import { OverlayScrollBox } from './scrollbar';
 
 function joinClasses(...parts) {
     return parts.filter(Boolean).join(' ');
@@ -41,7 +42,211 @@ export function SettingsCheckbox({ indeterminate = false, className, ...props })
     );
 }
 
-export function SettingsSelect({ items, value, onValueChange, disabled, container, className, ...trigger }) {
+function SearchableSelect({
+    items,
+    value,
+    onValueChange,
+    disabled,
+    container,
+    className,
+    searchPlaceholder = '搜索选项…',
+    emptyLabel = '没有匹配的选项',
+    ...trigger
+}) {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const [highlightedIndex, setHighlightedIndex] = useState(0);
+    const searchInputRef = useRef(null);
+    const listViewportRef = useRef(null);
+
+    const selectedItem = items.find(item => item.value === value) || null;
+    const filtered = useMemo(() => {
+        const term = query.trim().toLowerCase();
+        if (!term) return items;
+        return items.filter(item => (
+            String(item.label ?? '').toLowerCase().includes(term)
+            || String(item.value ?? '').toLowerCase().includes(term)
+        ));
+    }, [items, query]);
+
+    useEffect(() => {
+        if (!open) return;
+        const idx = filtered.findIndex(item => item.value === value);
+        setHighlightedIndex(idx >= 0 ? idx : 0);
+    }, [open, query, filtered, value]);
+
+    useEffect(() => {
+        if (!open) return;
+        const frame = requestAnimationFrame(() => {
+            searchInputRef.current?.focus({ preventScroll: true });
+            const selectedEl = listViewportRef.current?.querySelector('[data-selected]');
+            selectedEl?.scrollIntoView?.({ block: 'nearest' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [open]);
+
+    function handleOpenChange(nextOpen) {
+        setOpen(nextOpen);
+        if (!nextOpen) setQuery('');
+    }
+
+    function selectItem(item) {
+        onValueChange?.(item.value);
+        setOpen(false);
+        setQuery('');
+    }
+
+    function handleSearchKeyDown(event) {
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            if (!filtered.length) return;
+            setHighlightedIndex(prev => {
+                const next = (prev + 1) % filtered.length;
+                listViewportRef.current?.querySelectorAll('[data-select-opt]')[next]?.scrollIntoView?.({ block: 'nearest' });
+                return next;
+            });
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (!filtered.length) return;
+            setHighlightedIndex(prev => {
+                const next = (prev - 1 + filtered.length) % filtered.length;
+                listViewportRef.current?.querySelectorAll('[data-select-opt]')[next]?.scrollIntoView?.({ block: 'nearest' });
+                return next;
+            });
+        } else if (event.key === 'Enter') {
+            event.preventDefault();
+            const target = filtered[highlightedIndex] || filtered[0];
+            if (target) selectItem(target);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            setOpen(false);
+            setQuery('');
+        }
+    }
+
+    return (
+        <Popover.Root open={open} onOpenChange={handleOpenChange} modal={false}>
+            <Popover.Trigger
+                {...trigger}
+                type="button"
+                disabled={disabled}
+                className={joinClasses('oyiso-settings-select', className)}
+            >
+                <span className="oyiso-settings-select-value">
+                    {selectedItem ? selectedItem.label : (value ?? '')}
+                </span>
+                <span className="oyiso-settings-select-icon">
+                    <ChevronDown size={14} strokeWidth={1.9} aria-hidden="true" />
+                </span>
+            </Popover.Trigger>
+            <Popover.Portal container={container}>
+                <Popover.Positioner
+                    className="oyiso-settings-popup-positioner"
+                    sideOffset={5}
+                    collisionPadding={8}
+                    align="start"
+                    positionMethod="fixed"
+                >
+                    <Popover.Popup className="oyiso-settings-options oyiso-settings-options-scroll oyiso-settings-select-popup oyiso-settings-select-searchable">
+                        <div className="oyiso-select-search">
+                            <Search size={13.5} strokeWidth={2} className="oyiso-select-search-icon" aria-hidden="true" />
+                            <input
+                                ref={searchInputRef}
+                                type="text"
+                                className="oyiso-select-search-input"
+                                value={query}
+                                placeholder={searchPlaceholder}
+                                aria-label={searchPlaceholder}
+                                onChange={event => setQuery(event.target.value)}
+                                onKeyDown={handleSearchKeyDown}
+                            />
+                            {query ? (
+                                <button
+                                    type="button"
+                                    className="oyiso-select-search-clear"
+                                    aria-label="清除搜索"
+                                    onClick={() => {
+                                        setQuery('');
+                                        searchInputRef.current?.focus({ preventScroll: true });
+                                    }}
+                                >
+                                    <X size={12.5} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                            ) : null}
+                        </div>
+                        <OverlayScrollBox
+                            className="oyiso-select-scroll oyiso-select-scroll-searchable"
+                            viewportClassName="oyiso-select-scroll-viewport"
+                            contentClassName="oyiso-select-scroll-content"
+                            viewportRef={listViewportRef}
+                        >
+                            {filtered.length ? (
+                                <div role="listbox" className="oyiso-select-option-list">
+                                    {filtered.map((item, index) => {
+                                        const isSelected = item.value === value;
+                                        const isHighlighted = index === highlightedIndex;
+                                        return (
+                                            <button
+                                                key={item.value}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={isSelected}
+                                                data-select-opt=""
+                                                data-selected={isSelected ? '' : undefined}
+                                                data-highlighted={isHighlighted ? '' : undefined}
+                                                className="oyiso-combobox-option oyiso-select-option-btn"
+                                                onMouseEnter={() => setHighlightedIndex(index)}
+                                                onClick={() => selectItem(item)}
+                                            >
+                                                <span className="oyiso-select-option-text">{item.label}</span>
+                                                {isSelected ? (
+                                                    <span className="oyiso-combobox-check">
+                                                        <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                                    </span>
+                                                ) : null}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <div className="oyiso-settings-empty">{emptyLabel}</div>
+                            )}
+                        </OverlayScrollBox>
+                    </Popover.Popup>
+                </Popover.Positioner>
+            </Popover.Portal>
+        </Popover.Root>
+    );
+}
+
+export function SettingsSelect({
+    items,
+    value,
+    onValueChange,
+    disabled,
+    container,
+    className,
+    searchable = false,
+    searchPlaceholder,
+    emptyLabel,
+    ...trigger
+}) {
+    if (searchable) {
+        return (
+            <SearchableSelect
+                items={items}
+                value={value}
+                onValueChange={onValueChange}
+                disabled={disabled}
+                container={container}
+                className={className}
+                searchPlaceholder={searchPlaceholder}
+                emptyLabel={emptyLabel}
+                {...trigger}
+            />
+        );
+    }
+
     return (
         <Select.Root items={items} value={value} onValueChange={onValueChange} disabled={disabled} modal={false}>
             <Select.Trigger {...trigger} className={joinClasses('oyiso-settings-select', className)}>
@@ -51,15 +256,17 @@ export function SettingsSelect({ items, value, onValueChange, disabled, containe
             <Select.Portal container={container}>
                 <Select.Positioner className="oyiso-settings-popup-positioner" sideOffset={5} collisionPadding={8}
                     align="start" alignItemWithTrigger={false} positionMethod="fixed" hideWhenDetached>
-                    <Select.Popup className="oyiso-settings-options oyiso-settings-select-popup">
-                        <Select.List>
-                            {items.map(item => (
-                                <Select.Item key={item.value} value={item.value} className="oyiso-combobox-option">
-                                    <Select.ItemText>{item.label}</Select.ItemText>
-                                    <Select.ItemIndicator className="oyiso-combobox-check"><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Select.ItemIndicator>
-                                </Select.Item>
-                            ))}
-                        </Select.List>
+                    <Select.Popup className="oyiso-settings-options oyiso-settings-options-scroll oyiso-settings-select-popup">
+                        <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
+                            <Select.List>
+                                {items.map(item => (
+                                    <Select.Item key={item.value} value={item.value} className="oyiso-combobox-option">
+                                        <Select.ItemText>{item.label}</Select.ItemText>
+                                        <Select.ItemIndicator className="oyiso-combobox-check"><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Select.ItemIndicator>
+                                    </Select.Item>
+                                ))}
+                            </Select.List>
+                        </OverlayScrollBox>
                     </Select.Popup>
                 </Select.Positioner>
             </Select.Portal>
@@ -191,7 +398,14 @@ export function SettingsCascader({
                 >
                     <Popover.Popup className="oyiso-settings-options oyiso-cascader-popup">
                         <div className="oyiso-cascader-columns">
-                            <div ref={leftRef} className="oyiso-cascader-col oyiso-cascader-col-parent" role="listbox" aria-label="一级分类">
+                            <OverlayScrollBox
+                                className="oyiso-cascader-col oyiso-cascader-col-parent"
+                                viewportClassName="oyiso-cascader-col-viewport"
+                                contentClassName="oyiso-cascader-col-content"
+                                viewportRef={leftRef}
+                                role="listbox"
+                                aria-label="一级分类"
+                            >
                                 {groups.map((group, index) => {
                                     const isActive = activeGroup?.value === group.value;
                                     const hasSelected = match?.group.value === group.value;
@@ -214,8 +428,15 @@ export function SettingsCascader({
                                         </button>
                                     );
                                 })}
-                            </div>
-                            <div ref={rightRef} className="oyiso-cascader-col oyiso-cascader-col-child" role="listbox" aria-label="二级选项">
+                            </OverlayScrollBox>
+                            <OverlayScrollBox
+                                className="oyiso-cascader-col oyiso-cascader-col-child"
+                                viewportClassName="oyiso-cascader-col-viewport"
+                                contentClassName="oyiso-cascader-col-content"
+                                viewportRef={rightRef}
+                                role="listbox"
+                                aria-label="二级选项"
+                            >
                                 {(activeGroup?.children || []).map((child, index, list) => {
                                     const isSelected = child.value === value;
                                     return (
@@ -238,7 +459,7 @@ export function SettingsCascader({
                                         </button>
                                     );
                                 })}
-                            </div>
+                            </OverlayScrollBox>
                         </div>
                     </Popover.Popup>
                 </Popover.Positioner>

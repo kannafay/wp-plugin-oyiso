@@ -55,24 +55,26 @@ function SettingsSearch({ items, select, container, inputRef }) {
             </Autocomplete.InputGroup>
             <Autocomplete.Portal container={container}>
                 <Autocomplete.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={10}>
-                    <Autocomplete.Popup className="oyiso-settings-popup oyiso-settings-search-results">
-                        {term ? <Autocomplete.Empty className="oyiso-settings-empty">未找到匹配的设置项</Autocomplete.Empty> : null}
-                        <Autocomplete.List>
-                            {page => (
-                                <Autocomplete.Item
-                                    key={page.id}
-                                    value={page}
-                                    className="oyiso-settings-popup-item"
-                                    onClick={() => {
-                                        select(page.id);
-                                        setQuery('');
-                                    }}
-                                >
-                                    <span>{page.title}</span>
-                                    {page.category ? <small>{page.category}</small> : null}
-                                </Autocomplete.Item>
-                            )}
-                        </Autocomplete.List>
+                    <Autocomplete.Popup className="oyiso-settings-popup oyiso-settings-options-scroll oyiso-settings-search-results">
+                        <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
+                            {term ? <Autocomplete.Empty className="oyiso-settings-empty">未找到匹配的设置项</Autocomplete.Empty> : null}
+                            <Autocomplete.List>
+                                {page => (
+                                    <Autocomplete.Item
+                                        key={page.id}
+                                        value={page}
+                                        className="oyiso-settings-popup-item"
+                                        onClick={() => {
+                                            select(page.id);
+                                            setQuery('');
+                                        }}
+                                    >
+                                        <span>{page.title}</span>
+                                        {page.category ? <small>{page.category}</small> : null}
+                                    </Autocomplete.Item>
+                                )}
+                            </Autocomplete.List>
+                        </OverlayScrollBox>
                     </Autocomplete.Popup>
                 </Autocomplete.Positioner>
             </Autocomplete.Portal>
@@ -115,10 +117,8 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
     const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
 
     useLayoutEffect(() => {
-        setExpanded(prev => {
-            if (!groupId) return prev.length ? [] : prev;
-            return prev.length === 1 && prev[0] === groupId ? prev : [groupId];
-        });
+        if (!groupId) return;
+        setExpanded(prev => (prev.includes(groupId) ? prev : [...prev, groupId]));
     }, [groupId]);
 
     function follow(event, id) {
@@ -185,7 +185,7 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
 
             <Accordion.Root
                 className="oyiso-settings-accordion"
-                multiple={false}
+                multiple={true}
                 value={expanded}
                 onValueChange={setExpanded}
             >

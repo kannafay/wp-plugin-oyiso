@@ -129,7 +129,7 @@ test('provider modal opens, closes cleanly, clears entered key, and resets state
 test('pending save disables cancellation and clears key after completion', async t => {
     let finish;
     const f = fixture(t, [row()], () => new Promise(resolve => { finish = resolve; }));
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-rows] [data-provider-edit]');
     f.type('key', 'fixture-save-key');
     f.click('[data-provider-key-toggle]');
     f.click('[data-provider-save]');
@@ -218,11 +218,11 @@ test('legacy Gemini edits keep their compatible API and native protocol saves pe
     const f = fixture(t, [legacy, native], (route, options) => ({ connections: [legacy, row('native', JSON.parse(options.body))] }));
     assert.equal(f.$('[data-provider-id="legacy"] td:nth-child(2)').textContent, 'OpenAI Compatible');
     assert.equal(f.$('[data-provider-id="native"] td:nth-child(2)').textContent, 'Google Generative AI');
-    f.click('[data-provider-id="legacy"] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-id="legacy"] [data-provider-edit]');
     assert.equal(f.field('protocol').textContent.trim(), PROTOCOL_LABELS.openai_chat);
     assert.equal(f.field('url').value, legacy.url);
     f.click('[data-provider-close]'); await settle();
-    f.click('[data-provider-id="native"] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-id="native"] [data-provider-edit]');
     assert.equal(f.field('protocol').textContent.trim(), PROTOCOL_LABELS.gemini);
     f.chooseProtocol('anthropic_messages');
     f.click('[data-provider-save]'); await settle();
@@ -232,7 +232,7 @@ test('legacy Gemini edits keep their compatible API and native protocol saves pe
     assert.equal(payload.key, '');
     assert.equal(f.calls[0].route, 'providers/native');
     assert.equal(f.$('[data-provider-id="native"] td:nth-child(2)').textContent, 'Anthropic');
-    f.click('[data-provider-id="native"] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-id="native"] [data-provider-edit]');
     assert.equal(f.field('protocol').textContent.trim(), PROTOCOL_LABELS.anthropic_messages);
 });
 
@@ -251,17 +251,20 @@ test('a key-only connection saves without models and becomes usable after editin
     assert.equal(f.calls.length, 1); assert.deepEqual(JSON.parse(f.calls[0].options.body).models, []);
     assert.equal(f.$('[data-provider-dialog]'), null);
     assert.match(f.$('[data-provider-id="draft"] td:nth-child(3)').textContent, /未添加模型，暂不可用/);
-    assert.equal(f.$('[data-provider-id="draft"] .oyiso-agent-provider-actions button').disabled, true);
+    f.click('[data-provider-id="draft"] [data-provider-more]'); await settle();
+    assert.equal(f.$('[data-provider-test]').getAttribute('aria-disabled'), 'true');
+    f.click('[data-provider-id="draft"] [data-provider-more]'); await settle();
     assert.deepEqual(Object.keys(f.modelUpdates.at(-1)), []);
     assert.match(f.$('[data-provider-notice]').textContent, /已保存.*稍后编辑/);
-    const edit = () => f.click('[data-provider-id="draft"] .oyiso-agent-provider-actions button:nth-child(2)');
+    const edit = () => f.click('[data-provider-id="draft"] [data-provider-edit]');
     edit(); assert.deepEqual(f.selectedModels(), []); assert.match(f.field('key').placeholder, /已配置/);
     f.click('[data-provider-save]'); await settle();
     assert.equal(f.calls[1].options.method, 'PUT'); assert.equal(JSON.parse(f.calls[1].options.body).key, '');
     edit(); f.click('[data-model-add]'); f.type(f.$('[data-model-manual]'), 'completed-model'); f.click('[data-model-apply]');
     f.click('[data-provider-save]'); await settle();
     assert.deepEqual(JSON.parse(f.calls[2].options.body).models, ['completed-model']);
-    assert.equal(f.$('[data-provider-id="draft"] .oyiso-agent-provider-actions button').disabled, false);
+    f.click('[data-provider-id="draft"] [data-provider-more]'); await settle();
+    assert.notEqual(f.$('[data-provider-test]').getAttribute('aria-disabled'), 'true');
     assert.ok(f.modelUpdates.at(-1)['draft|completed-model']);
 });
 
@@ -298,7 +301,7 @@ test('edit keeps blank key, publishes model choices and safely renders names and
     const rows = [row('first', { name: '<img src=x onerror=alert(1)>' })];
     const f = fixture(t, rows, () => ({ connections: [row('first', { name: '新名称' })] }));
     assert.equal(f.$('[data-provider-rows] img'), null);
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-rows] [data-provider-edit]');
     assert.equal(f.field('key').value, ''); assert.match(f.field('key').placeholder, /已配置/);
     f.type('name', '新名称'); f.click('[data-provider-save]'); await settle();
     assert.equal(f.calls[0].options.method, 'PUT'); assert.equal(f.calls[0].route, 'providers/first');
@@ -308,7 +311,7 @@ test('edit keeps blank key, publishes model choices and safely renders names and
 
 test('failed saves retain entered credentials for retry and reopening resets clear-key state', async t => {
     const f = fixture(t, [row()], () => ({ ok: false, status: 400, body: { message: '<script>invalid</script>' } }));
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)');
+    f.click('[data-provider-rows] [data-provider-edit]');
     const toggle = f.$('[data-provider-key-toggle]');
     f.type('key', 'fixture-retry-key'); f.click(toggle); f.click('[data-provider-save]'); await settle();
     assert.ok(f.$('[data-provider-dialog]')); assert.equal(f.field('key').value, 'fixture-retry-key');
@@ -331,20 +334,26 @@ test('test model selector, duplicate protection and stale results remain correct
     let finish;
     const f = fixture(t, [row()], (route) => route.endsWith('/test') ? new Promise(resolve => { finish = resolve; }) : { connections: [row('first', { name: '已更新' })] });
     f.chooseSelect(f.$('[data-provider-rows] .oyiso-settings-select'), 'model-b');
-    const testButton = f.$('[data-provider-rows] .oyiso-agent-provider-actions button');
-    f.click(testButton); f.click(testButton);
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
+    f.click('[data-provider-test]'); await settle();
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
+    assert.equal(f.$('[data-provider-test]').getAttribute('aria-disabled'), 'true');
+    f.click('[data-provider-test]'); await settle();
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
     assert.equal(f.calls.length, 1); assert.equal(JSON.parse(f.calls[0].options.body).model, 'model-b');
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-provider-save]'); await settle();
-    assert.equal(f.$('[data-provider-rows] .oyiso-agent-provider-actions button').disabled, true);
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-provider-save]'); await settle();
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
+    assert.equal(f.$('[data-provider-test]').getAttribute('aria-disabled'), 'true');
     finish({ provider: '旧名称', model: 'model-b', message: '成功' }); await settle();
     assert.match(f.$('[data-provider-notice]').textContent, /重新测试/);
-    assert.equal(f.$('[data-provider-rows] .oyiso-agent-provider-actions button').disabled, false);
+    assert.notEqual(f.$('[data-provider-test]')?.getAttribute('aria-disabled'), 'true');
 });
 
 test('delete errors preserve rows and successful deletion publishes the remaining model choices', async t => {
     let fail = true;
     const f = fixture(t, [row()], () => fail ? { ok: false, status: 409, body: { message: '配置正在保存' } } : { connections: [] });
     await settle();
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
     f.click('.oyiso-agent-provider-delete');
     await settle();
     f.click('.oyiso-settings-dialog-confirm');
@@ -352,6 +361,7 @@ test('delete errors preserve rows and successful deletion publishes the remainin
     assert.match(f.$('[data-provider-notice]').textContent, /正在保存/);
     assert.equal(f.$('[data-provider-rows]').children.length, 1);
     fail = false;
+    f.click('[data-provider-rows] [data-provider-more]'); await settle();
     f.click('.oyiso-agent-provider-delete');
     await settle();
     f.click('.oyiso-settings-dialog-confirm');
@@ -383,7 +393,7 @@ test('manual model dialog batches and deduplicates IDs and saves only with its p
 test('manual validation and limits keep previous models and Gemini aliases keep their saved ID', async t => {
     const ids = Array.from({ length: 30 }, (_, i) => `model-${i}`);
     const f = fixture(t, [row('first', { models: ids })]);
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-model-add]');
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-model-add]');
     for (const value of ['bad model', 'bad|model', 'x'.repeat(201), '模'.repeat(100)]) {
         f.type(f.$('[data-model-manual]'), value); f.click('[data-model-apply]');
         assert.match(f.$('[data-model-notice]').textContent, /模型 ID/);
@@ -397,7 +407,7 @@ test('manual validation and limits keep previous models and Gemini aliases keep 
     f.click('[data-model-add]'); f.type(f.$('[data-model-manual]'), 'one-more'); f.click('[data-model-apply]');
     assert.match(f.$('[data-model-count]').textContent, /30/);
     const g = fixture(t, [row('gemini', { preset: 'gemini', protocol: 'gemini', models: ['models/gemini-fixture'] })]);
-    g.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); g.click('[data-model-add]');
+    g.click('[data-provider-rows] [data-provider-edit]'); g.click('[data-model-add]');
     g.type(g.$('[data-model-manual]'), 'gemini-fixture\nmodels/gemini-fixture'); g.click('[data-model-apply]');
     assert.deepEqual(g.selectedModels(), ['models/gemini-fixture']);
 });
@@ -407,7 +417,7 @@ test('fetched models support search and draft checkbox selection while retaining
     const saved = row('first', { models: ['manual-model', 'server-a'] });
     const f = fixture(t, [saved], route => route === 'providers/models' ? new Promise(resolve => { finish = resolve; }) : { connections: [saved] });
     let changed = 0; f.window.document.querySelector('form').addEventListener('change', () => changed++);
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-model-fetch]');
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-model-fetch]');
     assert.equal(f.$('[data-model-apply]').disabled, true); assert.equal(f.$('[data-model-retry]').disabled, true);
     assert.match(f.$('[data-model-status]').textContent, /正在获取/);
     const call = f.calls[0]; const payload = JSON.parse(call.options.body);
@@ -440,7 +450,7 @@ test('model list errors offer manual entry without clearing provider fields or s
 
 test('adding models manually after catalog selection keeps both parts of the unsaved provider', async t => {
     const f = fixture(t, [row('first', { models: ['manual-old', 'server-a'] })], () => ({ models: [{ id: 'server-a', name: 'A' }, { id: 'server-b', name: 'B' }] }));
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-model-fetch]'); await settle();
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-model-fetch]'); await settle();
     f.setModelChecked('server-a', false); f.setModelChecked('server-b', true);
     f.click('[data-model-apply]'); await settle();
     f.click('[data-model-add]'); f.type(f.$('[data-model-manual]'), 'manual-new,server-b');
@@ -471,7 +481,7 @@ test('closing, reopening or switching to manual entry aborts and ignores earlier
 test('checkbox limit feedback enforces 30-model cap while allowing swapping to a different model', async t => {
     const ids = Array.from({ length: 31 }, (_, i) => `model-${i}`);
     const f = fixture(t, [row('first', { models: ids.slice(0, 30) })], () => ({ models: ids.map(id => ({ id, name: id })) }));
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-model-fetch]'); await settle();
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-model-fetch]'); await settle();
     assert.equal(f.setModelChecked('model-30', true).getAttribute('aria-checked'), 'false');
     assert.match(f.$('[data-model-notice]').textContent, /30/);
     f.setModelChecked('model-0', false);
@@ -490,7 +500,7 @@ test('model-list context capacities are saved for selected models and discarded 
             payload = JSON.parse(options.body);
             return { connections: [row('first', { models: payload.models, context_windows: payload.context_windows, context_limits: payload.context_windows ? { 'known-model': { limit: 32768, source: 'catalog' } } : {} })] };
         });
-        f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)');
+        f.click('[data-provider-rows] [data-provider-edit]');
         f.click('[data-model-fetch]'); await settle();
         f.setModelChecked('known-model', true); f.setModelChecked('invalid-model', true); f.click('[data-model-apply]'); await settle();
         if (changeEndpoint) f.type('url', 'https://another.example.com/v1');
@@ -506,7 +516,7 @@ test('Gemini context capacities preserve an existing models prefix', async t => 
         if (route === 'providers/models') return { models: [{ id: 'gemini-fixture', name: 'Gemini', context_window: 1048576 }] };
         payload = JSON.parse(options.body); return { connections: [row('first', payload)] };
     });
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.click('[data-model-fetch]'); await settle();
+    f.click('[data-provider-rows] [data-provider-edit]'); f.click('[data-model-fetch]'); await settle();
     assert.equal(f.$('[data-model-catalog] [data-model-option]').getAttribute('data-model-option'), 'models/gemini-fixture');
     f.click('[data-model-apply]'); await settle();
     f.click('[data-provider-save]'); await settle();
@@ -517,7 +527,7 @@ test('Gemini context capacities preserve an existing models prefix', async t => 
 test('retry, empty and partial lists remain usable and closing model dialog keeps provider state', async t => {
     let count = 0;
     const f = fixture(t, [row('first', { models: ['kept-model'] })], () => ++count === 1 ? { ok: false, status: 502, body: { message: '暂时不可用' } } : count === 2 ? { models: [], truncated: false } : { models: [{ id: 'new-model', name: 'New' }], truncated: true });
-    f.click('[data-provider-rows] .oyiso-agent-provider-actions button:nth-child(2)'); f.type('key', 'fixture-kept-key');
+    f.click('[data-provider-rows] [data-provider-edit]'); f.type('key', 'fixture-kept-key');
     f.click('[data-model-fetch]'); await settle(); f.click('[data-model-retry]'); await settle();
     assert.match(f.$('[data-model-status]').textContent, /未返回可选模型/);
     f.click('[data-model-retry]'); await settle(); assert.match(f.$('[data-model-status]').textContent, /未完整返回/);

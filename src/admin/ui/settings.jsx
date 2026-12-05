@@ -11,7 +11,7 @@ import { SettingControl, syncSettingDependencies, useSlidingThumb } from './sett
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
-import { useBodyScrollbar } from './scrollbar';
+import { OverlayScrollBox, useBodyScrollbar } from './scrollbar';
 
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
@@ -51,14 +51,6 @@ function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEdit
             </Menu.Root>
         </div>
     );
-}
-
-function revealSetting(element) {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    return element?.animate?.([
-        { opacity: 0 },
-        { opacity: 1 },
-    ], { duration: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
 
 function SettingTabs({ keyId, titles }) {
@@ -462,8 +454,17 @@ function ConfirmDialogHost() {
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog">
-                    <AlertDialog.Title>{display?.title}</AlertDialog.Title>
-                    {display?.description ? <AlertDialog.Description>{display.description}</AlertDialog.Description> : null}
+                    <div className="oyiso-settings-dialog-head">
+                        <AlertDialog.Title>{display?.title}</AlertDialog.Title>
+                        <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
+                            <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                        </AlertDialog.Close>
+                    </div>
+                    {display?.description ? (
+                        <div className="oyiso-settings-dialog-body">
+                            <AlertDialog.Description>{display.description}</AlertDialog.Description>
+                        </div>
+                    ) : null}
                     <div className="oyiso-settings-dialog-footer">
                         <AlertDialog.Close className="oyiso-settings-dialog-cancel">{display?.cancelLabel || '取消'}</AlertDialog.Close>
                         <button
@@ -489,14 +490,21 @@ function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={menuTrigger}>
-                    <AlertDialog.Title>
-                        {isAll ? '恢复全部默认设置？' : `恢复「${pageTitle}」默认设置？`}
-                    </AlertDialog.Title>
-                    <AlertDialog.Description>
-                        {isAll
-                            ? '橘子猫头的全部设置项将重置为初始值，此操作不可撤销。'
-                            : `仅将「${pageTitle}」中的配置项重置为初始值，不影响其他页面。`}
-                    </AlertDialog.Description>
+                    <div className="oyiso-settings-dialog-head">
+                        <AlertDialog.Title>
+                            {isAll ? '恢复全部默认设置？' : `恢复「${pageTitle}」默认设置？`}
+                        </AlertDialog.Title>
+                        <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
+                            <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                        </AlertDialog.Close>
+                    </div>
+                    <div className="oyiso-settings-dialog-body">
+                        <AlertDialog.Description>
+                            {isAll
+                                ? '橘子猫头的全部设置项将重置为初始值，此操作不可撤销。'
+                                : `仅将「${pageTitle}」中的配置项重置为初始值，不影响其他页面。`}
+                        </AlertDialog.Description>
+                    </div>
                     <div className="oyiso-settings-dialog-footer">
                         <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
                         <button type="button" className="oyiso-settings-dialog-confirm" onClick={apply}>
@@ -510,7 +518,7 @@ function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
 }
 
 function refreshDependencies(form, animate = false) {
-    syncSettingDependencies(form, form, animate ? revealSetting : null);
+    syncSettingDependencies(form, form, { animate });
 }
 
 function submittedSettings(form) {
@@ -842,7 +850,11 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
             <Popover.Portal>
                 <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={12}>
                     <Popover.Popup className="oyiso-settings-popup oyiso-unsaved-popover" aria-label="未保存的更改">
-                        <div className="oyiso-unsaved-list">
+                        <OverlayScrollBox
+                            className="oyiso-unsaved-list"
+                            viewportClassName="oyiso-unsaved-list-viewport"
+                            contentClassName="oyiso-unsaved-list-content"
+                        >
                             {items.length ? grouped.map(group => (
                                 <div key={group.id} className="oyiso-unsaved-group">
                                     {group.title ? <div className="oyiso-unsaved-group-label">{group.title}</div> : null}
@@ -895,7 +907,7 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
                             )) : (
                                 <div className="oyiso-unsaved-empty">当前存在未保存的表单改动</div>
                             )}
-                        </div>
+                        </OverlayScrollBox>
                         {items.length > 1 ? (
                             <div className="oyiso-unsaved-footer">
                                 <span className="oyiso-unsaved-footer-meta">共 {items.length} 项待保存</span>

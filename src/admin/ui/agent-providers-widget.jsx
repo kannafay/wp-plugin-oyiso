@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
-import { Eye, EyeOff, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
+import { Menu } from '@base-ui/react/menu';
+import { Ellipsis, Eye, EyeOff, FlaskConical, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 
 const PRESET_OPTIONS = [
     { value: 'openai', label: 'OpenAI' },
@@ -543,6 +545,8 @@ export function AgentProvidersWidget({ data }) {
                                                 id={`oyiso-provider-test-model-${row.id}`}
                                                 items={modelItems}
                                                 value={selectedModel}
+                                                searchable={modelItems.length > 10}
+                                                searchPlaceholder="搜索模型…"
                                                 aria-label={`${row.name} 的测试模型`}
                                                 onValueChange={next => setTestModels(prev => ({ ...prev, [row.id]: next ?? '' }))}
                                             />
@@ -556,31 +560,52 @@ export function AgentProvidersWidget({ data }) {
                                     </td>
                                     <td>
                                         <div className="oyiso-agent-provider-actions">
-                                            <div className="oyiso-btn-group oyiso-btn-group--sm" role="group" aria-label="提供商操作">
-                                                <SettingsButton
-                                                    size="sm"
-                                                    disabled={busy || !row.configured || !rowModels.length || isTesting}
-                                                    onClick={() => handleTestConnection(row)}
-                                                >
-                                                    {isTesting ? <LoaderCircle size={12} className="oyiso-settings-spinner" aria-hidden="true" /> : null}
-                                                    测试
-                                                </SettingsButton>
-                                                <SettingsButton
-                                                    size="sm"
+                                            <SettingsButton
+                                                size="sm"
+                                                data-provider-edit=""
+                                                disabled={busy}
+                                                onClick={event => openProviderDialog(row, event.currentTarget)}
+                                            >
+                                                编辑
+                                            </SettingsButton>
+                                            <Menu.Root modal={false}>
+                                                <Menu.Trigger
+                                                    className="oyiso-settings-icon oyiso-provider-more-trigger"
+                                                    data-provider-more=""
+                                                    aria-label={`更多操作：${row.name}`}
+                                                    title="更多操作"
                                                     disabled={busy}
-                                                    onClick={event => openProviderDialog(row, event.currentTarget)}
                                                 >
-                                                    编辑
-                                                </SettingsButton>
-                                                <SettingsButton
-                                                    size="sm"
-                                                    className="oyiso-agent-provider-delete"
-                                                    disabled={busy}
-                                                    onClick={() => handleDeleteProvider(row)}
-                                                >
-                                                    删除
-                                                </SettingsButton>
-                                            </div>
+                                                    {isTesting
+                                                        ? <LoaderCircle size={14} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                        : <Ellipsis size={15} strokeWidth={1.9} aria-hidden="true" />}
+                                                </Menu.Trigger>
+                                                <Menu.Portal>
+                                                    <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={10}>
+                                                        <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu">
+                                                            <Menu.Item
+                                                                className="oyiso-settings-popup-item oyiso-agent-provider-test"
+                                                                data-provider-test=""
+                                                                disabled={busy || !row.configured || !rowModels.length || isTesting}
+                                                                onClick={() => handleTestConnection(row)}
+                                                            >
+                                                                <FlaskConical size={13.5} strokeWidth={1.8} className="oyiso-settings-menu-icon" aria-hidden="true" />
+                                                                {isTesting ? '测试中…' : '测试连接'}
+                                                            </Menu.Item>
+                                                            <Menu.Separator className="oyiso-settings-menu-separator" />
+                                                            <Menu.Item
+                                                                className="oyiso-settings-popup-item oyiso-settings-menu-danger oyiso-agent-provider-delete"
+                                                                data-provider-delete=""
+                                                                disabled={busy}
+                                                                onClick={() => handleDeleteProvider(row)}
+                                                            >
+                                                                <Trash2 size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                                                                删除
+                                                            </Menu.Item>
+                                                        </Menu.Popup>
+                                                    </Menu.Positioner>
+                                                </Menu.Portal>
+                                            </Menu.Root>
                                         </div>
                                     </td>
                                 </tr>
@@ -631,7 +656,11 @@ export function AgentProvidersWidget({ data }) {
                             </button>
                         </div>
 
-                        <div className="oyiso-agent-provider-dialog-body">
+                        <OverlayScrollBox
+                            className="oyiso-agent-provider-dialog-body"
+                            viewportClassName="oyiso-agent-dialog-body-viewport"
+                            contentClassName="oyiso-agent-dialog-body-content"
+                        >
                             <div className="oyiso-agent-provider-fields">
                                 <label>
                                     <span id="oyiso-provider-preset-label">提供商预设</span>
@@ -763,7 +792,11 @@ export function AgentProvidersWidget({ data }) {
                                             </SettingsButton>
                                         </div>
                                     </div>
-                                    <div className="oyiso-agent-selected-models" data-model-selected="">
+                                    <OverlayScrollBox
+                                        className="oyiso-agent-selected-models"
+                                        viewportClassName="oyiso-agent-selected-models-viewport"
+                                        data-model-selected=""
+                                    >
                                         {!models.length ? (
                                             <p className="oyiso-agent-model-empty">暂未添加模型，可先保存，稍后编辑补充。</p>
                                         ) : models.map(id => (
@@ -780,14 +813,14 @@ export function AgentProvidersWidget({ data }) {
                                                 </button>
                                             </div>
                                         ))}
-                                    </div>
+                                    </OverlayScrollBox>
                                     <p className="description">最多选择 30 个模型。用于 Agent 的模型须支持工具调用。</p>
                                 </section>
                             </div>
                             <p className="oyiso-agent-provider-dialog-notice" data-provider-dialog-notice="" role="status" aria-live="polite">
                                 {dialogNotice}
                             </p>
-                        </div>
+                        </OverlayScrollBox>
 
                         <div className="oyiso-agent-provider-dialog-footer">
                             <SettingsButton data-provider-close="" disabled={busy} onClick={closeProviderDialog}>
@@ -844,7 +877,11 @@ export function AgentProvidersWidget({ data }) {
                             </button>
                         </div>
 
-                        <div className="oyiso-agent-provider-dialog-body">
+                        <OverlayScrollBox
+                            className="oyiso-agent-provider-dialog-body"
+                            viewportClassName="oyiso-agent-dialog-body-viewport"
+                            contentClassName="oyiso-agent-dialog-body-content"
+                        >
                             {modelMode === 'catalog' ? (
                                 <div data-model-catalog-view="">
                                     <p className="description">勾选要使用的模型，确认后加入当前提供商。</p>
@@ -861,7 +898,11 @@ export function AgentProvidersWidget({ data }) {
                                     <p className="oyiso-agent-model-status" role="status" aria-live="polite" data-model-status="">
                                         {catalogStatus}
                                     </p>
-                                    <div className="oyiso-agent-model-catalog" data-model-catalog="">
+                                    <OverlayScrollBox
+                                        className={'oyiso-agent-model-catalog' + (catalogLoaded ? ' is-loaded' : '')}
+                                        viewportClassName="oyiso-agent-model-catalog-viewport"
+                                        data-model-catalog=""
+                                    >
                                         {catalogLoaded ? (
                                             !catalogEntries.length ? (
                                                 <p className="oyiso-agent-model-empty">
@@ -897,7 +938,7 @@ export function AgentProvidersWidget({ data }) {
                                                 );
                                             })
                                         ) : null}
-                                    </div>
+                                    </OverlayScrollBox>
                                 </div>
                             ) : (
                                 <div data-model-manual-view="">
@@ -922,7 +963,7 @@ export function AgentProvidersWidget({ data }) {
                             <p className="oyiso-agent-provider-dialog-notice" role="status" aria-live="polite" data-model-notice="">
                                 {modelNotice}
                             </p>
-                        </div>
+                        </OverlayScrollBox>
 
                         <div className="oyiso-agent-provider-dialog-footer">
                             {modelMode === 'catalog' ? (

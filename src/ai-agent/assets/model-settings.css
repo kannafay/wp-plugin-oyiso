@@ -106,24 +106,41 @@
 
 .oyiso-agent-provider-actions {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    min-width: 155px;
 }
 
 .oyiso-agent-provider-actions .button {
     white-space: nowrap;
 }
 
-.oyiso-settings .oyiso-agent-provider-actions .oyiso-agent-provider-delete {
-    color: var(--oyiso-destructive, #dc2626);
+.oyiso-provider-more-trigger {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--oyiso-input, #d4deec);
+    border-radius: var(--oyiso-radius-sm, 6px);
+    background: var(--oyiso-bg, #fff);
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
-.oyiso-settings .oyiso-agent-provider-actions .oyiso-agent-provider-delete:hover {
-    border-color: rgba(220, 38, 38, 0.34);
-    color: var(--oyiso-destructive, #dc2626);
-    box-shadow: inset 0 0 0 999px rgba(254, 242, 242, 0.95), 0 1px 2px rgba(220, 38, 38, 0.08);
+.oyiso-provider-more-trigger:hover:not(:disabled),
+.oyiso-provider-more-trigger[data-popup-open] {
+    border-color: #bdc9de;
+    background: var(--oyiso-sidebar, #f7f9fc);
+    color: var(--oyiso-fg, #141926);
+}
+
+.oyiso-provider-more-trigger:disabled {
+    opacity: 0.45;
+    cursor: default;
 }
 
 .oyiso-agent-provider-table:has(.oyiso-agent-provider-empty) thead {
@@ -159,8 +176,8 @@
 .oyiso-agent-provider-dialog {
     position: fixed;
     width: 600px;
-    max-width: 94vw;
-    max-height: calc(100dvh - 48px);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
     padding: 0;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-xl, 12px);
@@ -168,7 +185,7 @@
     color: var(--oyiso-fg, #141926);
     box-sizing: border-box;
     overflow: hidden;
-    box-shadow: 0 20px 50px rgba(20, 25, 38, 0.18);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 
 .oyiso-agent-provider-dialog[open] {
@@ -220,7 +237,10 @@
     flex: none;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 22px 14px;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+    background: var(--oyiso-bg, #fff);
 }
 
 .oyiso-agent-provider-dialog-heading h2 {
@@ -228,7 +248,7 @@
     font-size: 15.5px;
     font-weight: 600;
     color: var(--oyiso-fg, #141926);
-    line-height: 1.3;
+    line-height: 1.35;
 }
 
 .oyiso-agent-provider-close {
@@ -236,6 +256,7 @@
     place-items: center;
     width: 30px;
     height: 30px;
+    margin: -4px -6px -4px 0;
     padding: 0;
     border: 0;
     border-radius: var(--oyiso-radius-sm, 6px);
@@ -245,6 +266,7 @@
     line-height: 1;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
+    outline: none;
     transition: color 150ms ease, box-shadow 150ms ease;
 }
 
@@ -254,9 +276,17 @@
 }
 
 .oyiso-agent-provider-dialog-body {
+    flex: 1 1 auto;
     min-height: 0;
-    padding: 0 22px 20px;
-    overflow-y: auto;
+    max-height: calc(100dvh - 160px);
+}
+
+.oyiso-agent-dialog-body-viewport {
+    max-height: inherit;
+}
+
+.oyiso-agent-dialog-body-content {
+    padding: 18px 20px;
 }
 
 .oyiso-agent-provider-fields {
@@ -417,9 +447,12 @@
 
 .oyiso-agent-selected-models {
     max-height: 180px;
-    overflow-y: auto;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-md, 8px);
+}
+
+.oyiso-agent-selected-models-viewport {
+    max-height: inherit;
 }
 
 .oyiso-agent-selected-model {
@@ -506,12 +539,19 @@
     display: none;
 }
 
-.oyiso-agent-model-catalog:not(:empty) {
+.oyiso-agent-model-catalog:not(.is-loaded) {
+    display: none;
+}
+
+.oyiso-agent-model-catalog.is-loaded {
     max-height: 340px;
     margin-top: 12px;
-    overflow-y: auto;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-md, 8px);
+}
+
+.oyiso-agent-model-catalog-viewport {
+    max-height: inherit;
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option {
@@ -636,9 +676,16 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    padding: 14px 22px;
+    padding: 12px 20px;
     border-top: 1px solid var(--oyiso-border, #e5ebf4);
-    background: var(--oyiso-bg, #fff);
+    background: #fafbfd;
+}
+
+.oyiso-agent-provider-dialog-footer .button {
+    min-height: 34px;
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
 }
 
 :is(.oyiso-agent-settings, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(button, input, select, textarea):focus-visible {
