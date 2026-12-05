@@ -513,6 +513,11 @@ function GroupField({ field, config }) {
     const rows = field.value && typeof field.value === 'object' ? Object.values(field.value).filter(value => value && typeof value === 'object') : [];
     const sequence = useRef(rows.length);
     const marker = useRef(null);
+    const itemRefs = useRef(new Map());
+    const enteringKeysRef = useRef(new Set());
+    const removingKeysRef = useRef(new Set());
+    const flipRectsRef = useRef(null);
+    const activeAnimsRef = useRef(new Set());
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
     const [enabledMap, setEnabledMap] = useState({});
@@ -522,25 +527,149 @@ function GroupField({ field, config }) {
     const titleField = field.accordion_title_by?.[0];
     const enabledField = field.fields.find(source => source.id === 'enabled' && source.type === 'switcher');
 
+    const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    const trackAnim = anim => {
+        if (!anim) return anim;
+        activeAnimsRef.current.add(anim);
+        const cleanup = () => activeAnimsRef.current.delete(anim);
+        anim.addEventListener?.('finish', cleanup, { once: true });
+        anim.addEventListener?.('cancel', cleanup, { once: true });
+        return anim;
+    };
+
+    useEffect(() => () => {
+        for (const anim of activeAnimsRef.current) anim.cancel?.();
+        activeAnimsRef.current.clear();
+        removingKeysRef.current.clear();
+    }, []);
+
+    useLayoutEffect(() => {
+        const skipMotion = reducedMotion();
+
+        // 1. FLIP glide for reordered items
+        if (flipRectsRef.current) {
+            const before = flipRectsRef.current;
+            flipRectsRef.current = null;
+            if (!skipMotion) {
+                for (const [key, prevTop] of before.entries()) {
+                    const el = itemRefs.current.get(key);
+                    if (!el || typeof el.animate !== 'function') continue;
+                    const deltaY = prevTop - el.getBoundingClientRect().top;
+                    if (Math.abs(deltaY) > 0.5) {
+                        trackAnim(el.animate(
+                            [
+                                { transform: `translate3d(0, ${deltaY}px, 0)` },
+                                { transform: 'translate3d(0, 0, 0)' },
+                            ],
+                            { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                        ));
+                    }
+                }
+            }
+        }
+
+        // 2. Smooth unfold + lift for newly added items
+        if (enteringKeysRef.current.size > 0) {
+            const addedKeys = [...enteringKeysRef.current];
+            enteringKeysRef.current.clear();
+            if (!skipMotion) {
+                for (const key of addedKeys) {
+                    const el = itemRefs.current.get(key);
+                    if (!el || typeof el.animate !== 'function') continue;
+                    const targetHeight = el.getBoundingClientRect().height;
+                    if (targetHeight <= 0) continue;
+                    trackAnim(el.animate(
+                        [
+                            {
+                                height: '0px',
+                                marginBlockEnd: '-8px',
+                                opacity: 0,
+                                transform: 'translate3d(0, -6px, 0) scale(0.985)',
+                                borderColor: 'rgba(56, 88, 233, 0.38)',
+                            },
+                            {
+                                height: `${targetHeight}px`,
+                                marginBlockEnd: '0px',
+                                opacity: 1,
+                                transform: 'translate3d(0, 0, 0) scale(1)',
+                                borderColor: 'var(--oyiso-border)',
+                            },
+                        ],
+                        { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                    ));
+                }
+            }
+        }
+    }, [items]);
+
     function add() {
         if (items.length >= maximum) return;
         const key = sequence.current++;
+        enteringKeysRef.current.add(key);
         setItems(previous => [...previous, { key, value: {}, added: true }]);
-        notifyChange(marker.current);
+        queueMicrotask(() => notifyChange(marker.current));
     }
+
     function remove(key) {
-        setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
-        notifyChange(marker.current);
+        if (removingKeysRef.current.has(key)) return;
+        if (items.length - removingKeysRef.current.size <= minimum) return;
+
+        const el = itemRefs.current.get(key);
+        const startHeight = el ? el.getBoundingClientRect().height : 0;
+        if (!el || startHeight <= 0 || typeof el.animate !== 'function' || reducedMotion()) {
+            setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
+            queueMicrotask(() => notifyChange(marker.current));
+            return;
+        }
+
+        removingKeysRef.current.add(key);
+        el.style.pointerEvents = 'none';
+        const anim = trackAnim(el.animate(
+            [
+                {
+                    height: `${startHeight}px`,
+                    marginBlockEnd: '0px',
+                    opacity: 1,
+                    transform: 'scale(1)',
+                },
+                {
+                    height: '0px',
+                    marginBlockEnd: '-8px',
+                    opacity: 0,
+                    transform: 'scale(0.97)',
+                },
+            ],
+            { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
+        ));
+        anim.addEventListener('finish', () => {
+            removingKeysRef.current.delete(key);
+            setItems(previous => (previous.length > minimum ? previous.filter(item => item.key !== key) : previous));
+            queueMicrotask(() => notifyChange(marker.current));
+        }, { once: true });
+        anim.addEventListener('cancel', () => {
+            removingKeysRef.current.delete(key);
+            el.style.pointerEvents = '';
+        }, { once: true });
     }
+
     function move(index, offset) {
+        const shifted = index + offset;
+        if (shifted < 0 || shifted >= items.length) return;
+        if (!reducedMotion()) {
+            const snapshot = new Map();
+            for (const [key, el] of itemRefs.current.entries()) {
+                snapshot.set(key, el.getBoundingClientRect().top);
+            }
+            flipRectsRef.current = snapshot;
+        }
         setItems(previous => {
-            const shifted = index + offset;
             if (shifted < 0 || shifted >= previous.length) return previous;
             const next = [...previous];
             [next[index], next[shifted]] = [next[shifted], next[index]];
             return next;
         });
-        notifyChange(marker.current);
+        queueMicrotask(() => notifyChange(marker.current));
     }
 
     return (
@@ -553,7 +682,14 @@ function GroupField({ field, config }) {
                     ? (Object.hasOwn(enabledMap, item.key) ? enabledMap[item.key] : checked(item.value.enabled ?? enabledField.default))
                     : null;
                 return (
-                    <div className="oyiso-setting-group-item" key={item.key}>
+                    <div
+                        className="oyiso-setting-group-item"
+                        key={item.key}
+                        ref={node => {
+                            if (node) itemRefs.current.set(item.key, node);
+                            else itemRefs.current.delete(item.key);
+                        }}
+                    >
                         <Collapsible.Root defaultOpen={!!item.added}>
                             <Collapsible.Trigger className="oyiso-setting-group-trigger">
                                 <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />

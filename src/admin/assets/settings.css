@@ -2713,11 +2713,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-setting-group-item {
     position: relative;
+    box-sizing: border-box;
     min-inline-size: 0;
     overflow: hidden;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
+    transform-origin: center top;
 }
 
 .oyiso-setting-group-trigger,
@@ -2984,6 +2986,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-setting-add {
     justify-self: start;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.oyiso-setting-add:active:not(:disabled) {
+    transform: scale(0.98);
 }
 
 /* ==========================================================================
