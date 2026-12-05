@@ -216,11 +216,15 @@ function Toggle({ field, onToggleChange, revertEpoch = 0 }) {
 }
 
 function choicesFor(field) {
-    return Object.entries(field.options || {}).flatMap(([value, label]) =>
-        label && typeof label === 'object'
-            ? Object.entries(label).map(([key, name]) => ({ value: key, label: String(name) }))
-            : [{ value, label: String(label) }]
-    );
+    return Object.entries(field.options || {}).flatMap(([value, label]) => {
+        if (label && typeof label === 'object') {
+            if (Object.hasOwn(label, 'label')) {
+                return [{ value, label: String(label.label), desc: label.desc ? String(label.desc) : '' }];
+            }
+            return Object.entries(label).map(([key, name]) => ({ value: key, label: String(name), desc: '' }));
+        }
+        return [{ value, label: String(label), desc: '' }];
+    });
 }
 
 function SingleSelect({ field, revertEpoch = 0 }) {
@@ -404,10 +408,34 @@ function ChoiceField({ field, revertEpoch = 0 }) {
         setSelected(initialList);
     }
 
-    const className = 'oyiso-choice-list' + (field.inline ? ' is-inline' : '');
+    const options = choicesFor(field);
+    const cardMode = !multiple && options.some(option => option.desc);
+    const className = cardMode
+        ? 'oyiso-radio-cards' + (field.inline ? ' is-inline' : '')
+        : 'oyiso-choice-list' + (field.inline ? ' is-inline' : '');
     const groupLabel = field.key + '-label';
-    const choices = choicesFor(field).map(({ value, label }, index) => {
+    const choices = options.map(({ value, label, desc }, index) => {
         const id = index === 0 ? field.key : field.key + '-option-' + index;
+        const isChecked = multiple ? selected.includes(value) : (selected[0] ?? '') === value;
+        if (cardMode) {
+            return (
+                <label
+                    className="oyiso-radio-card"
+                    data-checked={isChecked ? 'true' : undefined}
+                    data-disabled={disabled ? 'true' : undefined}
+                    key={value}
+                    htmlFor={id}
+                >
+                    <Radio.Root id={id} className="oyiso-choice-radio" value={value} aria-label={label}>
+                        <Radio.Indicator className="oyiso-choice-radio-indicator" />
+                    </Radio.Root>
+                    <span className="oyiso-radio-card-content">
+                        <span className="oyiso-radio-card-title">{label}</span>
+                        {desc ? <span className="oyiso-radio-card-desc">{desc}</span> : null}
+                    </span>
+                </label>
+            );
+        }
         return (
             <label className="oyiso-setting-choice" key={value} htmlFor={id}>
                 {multiple ? (
@@ -415,7 +443,7 @@ function ChoiceField({ field, revertEpoch = 0 }) {
                         id={id}
                         name={field.name + '[]'}
                         value={value}
-                        checked={selected.includes(value)}
+                        checked={isChecked}
                         onCheckedChange={next => {
                             setSelected(prev => (next
                                 ? (prev.includes(value) ? prev : [...prev, value])

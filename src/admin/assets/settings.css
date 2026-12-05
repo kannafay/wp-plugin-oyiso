@@ -2644,6 +2644,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-choice-radio {
     border-radius: 50%;
+    padding: 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .oyiso-choice-checkbox:is([data-checked], [data-indeterminate]) {
@@ -2654,13 +2656,85 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-choice-radio[data-checked] {
     border-color: var(--oyiso-color-primary);
+    background: var(--oyiso-color-primary);
+    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.22);
 }
 
 .oyiso-choice-radio-indicator {
-    inline-size: 7px;
-    block-size: 7px;
+    inline-size: 6px;
+    block-size: 6px;
     border-radius: 50%;
-    background: var(--oyiso-color-primary);
+    background: #fff;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
+}
+
+.oyiso-choice-radio-indicator:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: scale(0.4);
+}
+
+/* shadcn-style Radio Cards for options with descriptions */
+.oyiso-radio-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    max-inline-size: var(--oyiso-field-width);
+}
+
+.oyiso-radio-cards.is-inline {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.oyiso-radio-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 14px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-bg);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-radio-card:hover:not([data-checked="true"], [data-disabled="true"]) {
+    border-color: #c2cfe2;
+    background: #fafbfd;
+}
+
+.oyiso-radio-card[data-checked="true"] {
+    border-color: var(--oyiso-color-primary);
+    background: rgba(56, 88, 233, 0.035);
+    box-shadow: 0 0 0 1px rgba(56, 88, 233, 0.12);
+}
+
+.oyiso-radio-card[data-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.oyiso-radio-card .oyiso-choice-radio {
+    margin-block-start: 2px;
+}
+
+.oyiso-radio-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+}
+
+.oyiso-radio-card-title {
+    color: var(--oyiso-fg);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.oyiso-radio-card-desc {
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    line-height: 1.5;
 }
 
 .oyiso-choice-checkbox svg {
@@ -2852,6 +2926,65 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 /* Dependent multi-level settings collapsible disclosure (collapsed by default) */
+.oyiso-setting.oyiso-setting-has-config {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block: 0;
+}
+
+.oyiso-setting-config-head {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 24px;
+    min-inline-size: 0;
+    padding-block: 22px;
+}
+
+.oyiso-settings-block > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])).oyiso-setting-has-config > .oyiso-setting-config-head {
+    padding-block-start: 4px;
+}
+
+.oyiso-setting-config-head > .oyiso-setting-title {
+    min-block-size: 32px;
+}
+
+.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+    position: sticky;
+    inset-block-start: calc(var(--oyiso-admin-bar) + 60px);
+    z-index: 12;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    padding-block: 16px;
+    border-block-end: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 18px -14px rgba(15, 23, 42, 0);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head[data-stuck="true"] {
+    border-block-end-color: var(--oyiso-border);
+    box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.16);
+}
+
+.oyiso-setting-config-body {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 0 24px;
+    min-inline-size: 0;
+}
+
+.oyiso-setting-config-body > .oyiso-setting-attached-config {
+    grid-column: 2;
+}
+
+.oyiso-setting-has-config .oyiso-dependent-disclosure-panel > .oyiso-settings-collapsible-clip {
+    padding-block-start: 4px;
+    padding-block-end: 22px;
+}
+
 .oyiso-setting-switch-row {
     display: flex;
     align-items: center;
@@ -4071,6 +4204,29 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     .oyiso-setting {
         grid-template-columns: minmax(0, 1fr);
         gap: 10px;
+    }
+
+    .oyiso-setting.oyiso-setting-has-config {
+        gap: 0;
+    }
+
+    .oyiso-setting-config-head {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+        margin-inline: -12px;
+        padding-inline: 12px;
+        padding-block: 12px;
+    }
+
+    .oyiso-setting-config-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oyiso-setting-config-body > .oyiso-setting-attached-config {
+        grid-column: 1;
     }
 
     .oyiso-setting-title {

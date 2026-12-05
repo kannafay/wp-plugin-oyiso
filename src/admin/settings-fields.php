@@ -145,35 +145,49 @@ final class Oyiso_Admin_Settings_Fields
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"
             <?php if ($conditions) echo 'data-setting-when="' . esc_attr(wp_json_encode($conditions)) . '"'; ?>>
-            <?php if ($title !== ''): ?>
-                <div class="oyiso-setting-title"><span id="<?php echo esc_attr($key . '-label'); ?>" class="oyiso-setting-label"><?php echo wp_kses_post($title); ?></span></div>
+            <?php if ($attached !== null): ?>
+                <div class="oyiso-setting-config-head">
+                    <?php if ($title !== ''): ?>
+                        <div class="oyiso-setting-title"><span id="<?php echo esc_attr($key . '-label'); ?>" class="oyiso-setting-label"><?php echo wp_kses_post($title); ?></span></div>
+                    <?php endif; ?>
+                    <div class="oyiso-setting-body">
+                        <?php
+                        if (!empty($field['before'])) echo $field['before'];
+                        echo '<div class="oyiso-setting-switch-row">';
+                        $this->renderControl($field, $key, $name, $value, $adv, $prefix);
+                        printf(
+                            '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s"></div></div>',
+                            esc_attr($attachedKey)
+                        );
+                        if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
+                        if (!empty($field['desc'])) {
+                            printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
+                        }
+                        ?>
+                    </div>
+                </div>
+                <div class="oyiso-setting-config-body">
+                    <?php $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix); ?>
+                </div>
+            <?php else: ?>
+                <?php if ($title !== ''): ?>
+                    <div class="oyiso-setting-title"><span id="<?php echo esc_attr($key . '-label'); ?>" class="oyiso-setting-label"><?php echo wp_kses_post($title); ?></span></div>
+                <?php endif; ?>
+                <div class="oyiso-setting-body">
+                    <?php
+                    if (!empty($field['before'])) echo $field['before'];
+                    if ($collapsible) {
+                        printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
+                    }
+                    $this->renderControl($field, $key, $name, $value, $adv, $prefix);
+                    if ($collapsible) echo '</div>';
+                    if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
+                    if (!empty($field['desc'])) {
+                        printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
+                    }
+                    ?>
+                </div>
             <?php endif; ?>
-            <div class="oyiso-setting-body">
-                <?php
-                if (!empty($field['before'])) echo $field['before'];
-                if ($attached !== null) {
-                    echo '<div class="oyiso-setting-switch-row">';
-                }
-                if ($collapsible) {
-                    printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
-                }
-                $this->renderControl($field, $key, $name, $value, $adv, $prefix);
-                if ($collapsible) echo '</div>';
-                if ($attached !== null) {
-                    printf(
-                        '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s"></div></div>',
-                        esc_attr($attachedKey)
-                    );
-                }
-                if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
-                if (!empty($field['desc'])) {
-                    printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
-                }
-                if ($attached !== null) {
-                    $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix);
-                }
-                ?>
-            </div>
         </div>
         <?php
     }

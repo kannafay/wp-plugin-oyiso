@@ -302,12 +302,66 @@ function AdvancedSettings({ fields }) {
 function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
     const panel = useRef(null);
     const [open, setOpen] = useState(false);
+    const settingRow = attached
+        ? (triggerSlot?.closest?.('.oyiso-setting-has-config') || body?.closest?.('.oyiso-setting-has-config') || null)
+        : null;
+    const headEl = settingRow?.querySelector?.(':scope > .oyiso-setting-config-head') || null;
 
     useLayoutEffect(() => {
         if (panel.current && body) {
             panel.current.append(body);
         }
     }, [body]);
+
+    useLayoutEffect(() => {
+        if (!settingRow) return undefined;
+        if (open) {
+            settingRow.setAttribute('data-config-open', 'true');
+        } else {
+            settingRow.removeAttribute('data-config-open');
+            headEl?.removeAttribute('data-stuck');
+        }
+        return () => {
+            settingRow.removeAttribute('data-config-open');
+            headEl?.removeAttribute('data-stuck');
+        };
+    }, [open, settingRow, headEl]);
+
+    useEffect(() => {
+        if (!attached || !open || !settingRow || !headEl) return undefined;
+        let frame = 0;
+        const syncStuck = () => {
+            frame = 0;
+            const appHeader = document.getElementById('oyiso-settings-app');
+            const headerBottom = appHeader?.getBoundingClientRect?.().bottom ?? 0;
+            const stickyTop = headerBottom > 0 ? headerBottom : 92;
+            const settingRect = settingRow.getBoundingClientRect();
+            const headRect = headEl.getBoundingClientRect();
+            const stuck = settingRect.top < stickyTop - 2 && Math.abs(headRect.top - stickyTop) <= 4;
+            if (stuck) {
+                if (headEl.dataset.stuck !== 'true') headEl.setAttribute('data-stuck', 'true');
+            } else if (headEl.hasAttribute('data-stuck')) {
+                headEl.removeAttribute('data-stuck');
+            }
+        };
+        const schedule = () => {
+            if (frame) return;
+            if (typeof requestAnimationFrame === 'function') {
+                frame = requestAnimationFrame(syncStuck);
+            } else {
+                syncStuck();
+            }
+        };
+        syncStuck();
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule, { passive: true });
+        return () => {
+            if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            headEl.removeAttribute('data-stuck');
+        };
+    }, [attached, open, settingRow, headEl]);
 
     useEffect(() => {
         if (!errors || !Object.keys(errors).length || !body) return;
@@ -342,6 +396,20 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             className={'oyiso-dependent-disclosure' + (attached ? ' is-attached' : '')}
             open={open}
             onOpenChange={nextOpen => {
+                const wasStuck = !nextOpen && headEl?.dataset.stuck === 'true' && settingRow;
+                if (wasStuck) {
+                    const appHeader = document.getElementById('oyiso-settings-app');
+                    const headerBottom = appHeader?.getBoundingClientRect?.().bottom ?? 0;
+                    const stickyTop = headerBottom > 0 ? headerBottom : 92;
+                    const settingTop = settingRow.getBoundingClientRect().top;
+                    if (settingTop < stickyTop) {
+                        const targetY = Math.max(0, Math.round(window.scrollY + settingTop - stickyTop));
+                        window.scrollTo?.({
+                            top: targetY,
+                            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                        });
+                    }
+                }
                 setOpen(nextOpen);
                 panel.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
             }}
@@ -544,8 +612,14 @@ function optionLabelFor(options, rawValue) {
         }
         return key || '空';
     }
-    if (Object.hasOwn(options, key) && typeof options[key] !== 'object') {
-        return String(options[key]);
+    if (Object.hasOwn(options, key)) {
+        const entry = options[key];
+        if (entry && typeof entry === 'object' && Object.hasOwn(entry, 'label')) {
+            return String(entry.label);
+        }
+        if (typeof entry !== 'object') {
+            return String(entry);
+        }
     }
     for (const [groupLabel, children] of Object.entries(options)) {
         if (children && typeof children === 'object' && Object.hasOwn(children, key)) {
@@ -652,7 +726,9 @@ const WIDGET_FALLBACK_TITLES = {
 function resolveFieldTitle(field, host) {
     const title = stripTags(field.title);
     if (title) return title;
-    const domLabel = host?.closest('.oyiso-setting')?.querySelector(':scope > .oyiso-setting-title .oyiso-setting-label')?.textContent?.trim();
+    const domLabel = host?.closest('.oyiso-setting')?.querySelector(
+        ':scope > .oyiso-setting-title .oyiso-setting-label, :scope > .oyiso-setting-config-head > .oyiso-setting-title .oyiso-setting-label'
+    )?.textContent?.trim();
     if (domLabel) return domLabel;
     if (field.widget && WIDGET_FALLBACK_TITLES[field.widget]) return WIDGET_FALLBACK_TITLES[field.widget];
     return field.id || '设置项';
@@ -1804,7 +1880,10 @@ function Settings({ schema, config, form }) {
             ))}
             {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
             {Object.entries(errors).map(([id, message]) => {
-                const body = form.querySelector('[data-setting-id="' + CSS.escape(id) + '"] > .oyiso-setting-body');
+                const escaped = CSS.escape(id);
+                const body = form.querySelector(
+                    `[data-setting-id="${escaped}"] > .oyiso-setting-body, [data-setting-id="${escaped}"] > .oyiso-setting-config-head > .oyiso-setting-body`
+                );
                 return body ? createPortal(<p className="oyiso-setting-error" role="alert">{message}</p>, body, id) : null;
             })}
             <ResetDialog

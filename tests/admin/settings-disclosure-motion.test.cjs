@@ -78,6 +78,19 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                 value: false,
                 default: false,
             },
+            {
+                key: 'oyiso-setting-3',
+                id: 'woo_order_shipped_channel',
+                name: 'oyiso[woo_order_shipped_channel]',
+                type: 'radio',
+                title: '触发方式',
+                value: 'status',
+                default: 'status',
+                options: {
+                    status: { label: '官方（状态变更）', desc: '订单状态变为指定状态时触发，仅一次' },
+                    ast: { label: 'AST（物流追踪）', desc: '每次添加追踪号时触发，支持多次发货' },
+                },
+            },
         ],
         tabs: [],
         overview: {},
@@ -101,11 +114,16 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                                         </div>
                                     </div>
                                     <div class="oyiso-setting oyiso-setting-has-config" data-setting-id="oyiso_wc_checkout_maintenance_enabled">
-                                        <div class="oyiso-setting-body">
-                                            <div class="oyiso-setting-switch-row">
-                                                <div data-setting-control="oyiso-setting-2"></div>
-                                                <div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="oyiso-setting-10"></div>
+                                        <div class="oyiso-setting-config-head">
+                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">启用下单维护</span></div>
+                                            <div class="oyiso-setting-body">
+                                                <div class="oyiso-setting-switch-row">
+                                                    <div data-setting-control="oyiso-setting-2"></div>
+                                                    <div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="oyiso-setting-10"></div>
+                                                </div>
                                             </div>
+                                        </div>
+                                        <div class="oyiso-setting-config-body">
                                             <div class="oyiso-setting-attached-config" data-setting-id="oyiso_wc_checkout_maintenance_options">
                                                 <div class="oyiso-setting-body">
                                                     <div data-setting-collapsible="oyiso-setting-10" data-collapsible-label="配置" data-collapsible-attached="1"></div>
@@ -114,6 +132,12 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                                                     </div>
                                                 </div>
                                             </div>
+                                        </div>
+                                    </div>
+                                    <div class="oyiso-setting oyiso-setting-radio" data-setting-id="woo_order_shipped_channel">
+                                        <div class="oyiso-setting-title"><span id="oyiso-setting-3-label" class="oyiso-setting-label">触发方式</span></div>
+                                        <div class="oyiso-setting-body">
+                                            <div data-setting-control="oyiso-setting-3"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -540,4 +564,64 @@ test('unsaved badge opens pending changes list and supports reverting a single s
         'remaining group setting reverts to baseline'
     );
     assert.equal(f.document.querySelector('.oyiso-settings-unsaved'), null, 'unsaved badge disappears once all items reverted');
+});
+
+test('radio options with descriptions render as shadcn radio cards and sync with unsaved diff', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const cards = [...f.document.querySelectorAll('.oyiso-radio-card')];
+    assert.equal(cards.length, 2);
+    assert.equal(cards[0].dataset.checked, 'true');
+    assert.equal(cards[0].querySelector('.oyiso-radio-card-title')?.textContent, '官方（状态变更）');
+    assert.equal(cards[0].querySelector('.oyiso-radio-card-desc')?.textContent, '订单状态变为指定状态时触发，仅一次');
+
+    cards[1].querySelector('.oyiso-choice-radio').click();
+    await settle();
+
+    assert.equal(cards[1].dataset.checked, 'true');
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger);
+    unsavedTrigger.click();
+    await settle();
+    assert.equal(
+        f.document.querySelector('.oyiso-unsaved-item-summary')?.textContent,
+        '官方（状态变更） → AST（物流追踪）'
+    );
+});
+
+test('expanded attached config marks main bar sticky and restores scroll when collapsed while stuck', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const settingRow = f.document.querySelector('.oyiso-setting-has-config');
+    const headEl = settingRow.querySelector('.oyiso-setting-config-head');
+    const trigger = settingRow.querySelector('.oyiso-dependent-disclosure-trigger');
+    const appHeader = f.document.getElementById('oyiso-settings-app');
+    appHeader.getBoundingClientRect = () => ({ top: 32, bottom: 92, height: 60, left: 0, right: 900, width: 900 });
+
+    let settingTop = 180;
+    let headTop = 180;
+    settingRow.getBoundingClientRect = () => ({ top: settingTop, bottom: settingTop + 800, height: 800, left: 0, right: 900, width: 900 });
+    headEl.getBoundingClientRect = () => ({ top: headTop, bottom: headTop + 64, height: 64, left: 0, right: 900, width: 900 });
+
+    trigger.click();
+    await settle();
+    assert.equal(settingRow.dataset.configOpen, 'true');
+    assert.equal(headEl.dataset.stuck, undefined);
+
+    // Simulate scrolling down so settingRow scrolls above header and headEl pins at stickyTop (92).
+    f.setScrollY(400);
+    settingTop = -120;
+    headTop = 92;
+    f.window.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+    assert.equal(headEl.dataset.stuck, 'true');
+
+    // Collapsing while stuck clears attributes and scrolls back to setting top.
+    trigger.click();
+    await settle();
+    assert.equal(settingRow.dataset.configOpen, undefined);
+    assert.equal(headEl.dataset.stuck, undefined);
+    assert.equal(f.getScrollY(), 188);
 });
