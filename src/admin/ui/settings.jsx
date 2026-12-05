@@ -300,46 +300,13 @@ function AdvancedSettings({ fields }) {
 
 function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
     const panel = useRef(null);
-    const collapsibleRef = useRef(null);
     const [open, setOpen] = useState(false);
-    const [settledOpen, setSettledOpen] = useState(false);
 
     useLayoutEffect(() => {
         if (panel.current && body) {
             panel.current.append(body);
         }
     }, [body]);
-
-    useEffect(() => {
-        if (!open) {
-            setSettledOpen(false);
-            return undefined;
-        }
-        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-            setSettledOpen(true);
-            return undefined;
-        }
-        const node = collapsibleRef.current;
-        let done = false;
-        const markSettled = () => {
-            if (done) return;
-            done = true;
-            setSettledOpen(true);
-        };
-        const onEnd = event => {
-            if (event.target === node && event.propertyName === 'height') {
-                markSettled();
-            }
-        };
-        node?.addEventListener('transitionend', onEnd);
-        node?.addEventListener('transitioncancel', onEnd);
-        const timer = window.setTimeout(markSettled, 320);
-        return () => {
-            window.clearTimeout(timer);
-            node?.removeEventListener('transitionend', onEnd);
-            node?.removeEventListener('transitioncancel', onEnd);
-        };
-    }, [open]);
 
     useEffect(() => {
         if (!errors || !Object.keys(errors).length || !body) return;
@@ -374,18 +341,12 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             className={'oyiso-dependent-disclosure' + (attached ? ' is-attached' : '')}
             open={open}
             onOpenChange={nextOpen => {
-                if (!nextOpen) setSettledOpen(false);
                 setOpen(nextOpen);
                 panel.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
             }}
         >
             {triggerSlot ? createPortal(triggerButton, triggerSlot) : triggerButton}
-            <Collapsible.Panel
-                ref={collapsibleRef}
-                className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel"
-                data-settled-open={settledOpen ? 'true' : undefined}
-                keepMounted
-            >
+            <Collapsible.Panel className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted>
                 <div ref={panel} className="oyiso-settings-collapsible-clip" />
             </Collapsible.Panel>
         </Collapsible.Root>
