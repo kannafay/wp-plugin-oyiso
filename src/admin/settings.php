@@ -329,7 +329,12 @@ final class Oyiso_Admin_Settings
         if (is_wp_error($result)) {
             wp_send_json_error(['error' => $result->get_error_message()], (int) $result->get_error_data()['status']);
         }
-        wp_send_json_success($result + ['overview' => self::overview(self::options())]);
+        $options = self::options();
+        $payload = $result + ['overview' => self::overview($options)];
+        if ($operation !== 'save') {
+            $payload['options'] = $options;
+        }
+        wp_send_json_success($payload);
     }
 
     public static function menu(): void

@@ -69,7 +69,19 @@ export function RichEditor({ field, revertEpoch = 0 }) {
     const hiddenRef = useRef(null);
     const lastCommittedRef = useRef(initialHtml);
     const baselineRef = useRef(initialHtml);
+    const lastRevertRef = useRef(revertEpoch);
     const minHeight = parseEditorHeight(field.height);
+
+    // Keep hidden textarea synced synchronously during render on baseline/revert changes
+    // so parent formSnapshot() reads the exact restored HTML before paint.
+    if (baselineRef.current !== initialHtml || lastRevertRef.current !== revertEpoch) {
+        baselineRef.current = initialHtml;
+        lastRevertRef.current = revertEpoch;
+        if (lastCommittedRef.current !== initialHtml) {
+            lastCommittedRef.current = initialHtml;
+            if (html !== initialHtml) setHtml(initialHtml);
+        }
+    }
 
     const notifyForm = useCallback(() => {
         const node = hiddenRef.current;
@@ -116,30 +128,14 @@ export function RichEditor({ field, revertEpoch = 0 }) {
         },
     });
 
-    // Keep baseline synced after successful save updates field.value.
+    // Sync ProseMirror view whenever baseline value or revertEpoch changes.
     useEffect(() => {
-        const nextBaseline = typeof field.value === 'string' ? field.value : '';
-        if (nextBaseline === baselineRef.current) return;
-        baselineRef.current = nextBaseline;
-        if (nextBaseline === lastCommittedRef.current) return;
-        lastCommittedRef.current = nextBaseline;
-        setHtml(nextBaseline);
-        if (editor && !editor.isDestroyed) {
-            editor.commands.setContent(nextBaseline, { emitUpdate: false });
+        if (!editor || editor.isDestroyed) return;
+        const current = normalizeEditorHtml(editor.getHTML());
+        if (current !== initialHtml) {
+            editor.commands.setContent(initialHtml, { emitUpdate: false });
         }
-    }, [editor, field.value]);
-
-    // Smooth in-place reset on "撤回更改".
-    useEffect(() => {
-        if (revertEpoch === 0) return;
-        const baseline = typeof field.value === 'string' ? field.value : '';
-        baselineRef.current = baseline;
-        lastCommittedRef.current = baseline;
-        setHtml(baseline);
-        if (editor && !editor.isDestroyed) {
-            editor.commands.setContent(baseline, { emitUpdate: false });
-        }
-    }, [editor, field.value, revertEpoch]);
+    }, [editor, initialHtml, revertEpoch]);
 
     function switchMode(nextMode) {
         if (nextMode === mode) return;

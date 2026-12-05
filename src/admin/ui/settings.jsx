@@ -502,7 +502,56 @@ function formSnapshot(form) {
     return JSON.stringify(settings);
 }
 
-const resetToastKey = 'oyiso-settings:reset-notice';
+function applyOptionsToFields(previous, options) {
+    if (!options || typeof options !== 'object') return previous;
+    const savedNamespaces = new Set((Array.isArray(options.agent_mcp_namespaces) ? options.agent_mcp_namespaces : []).filter(Boolean));
+    return previous.map(field => {
+        if (field.widget === 'agent-permissions' && field.widget_data?.plugins) {
+            const writeOptionName = field.widget_data.writeOptionName || 'agent_write_tools';
+            const savedWrites = new Set((Array.isArray(options[writeOptionName]) ? options[writeOptionName] : []).filter(Boolean));
+            return {
+                ...field,
+                value: [...savedNamespaces],
+                widget_data: {
+                    ...field.widget_data,
+                    plugins: field.widget_data.plugins.map(plugin => ({
+                        ...plugin,
+                        enabledMembers: (plugin.members || []).filter(member => savedNamespaces.has(member)),
+                        grantedWrites: (plugin.writes || []).filter(write => savedWrites.has(write)),
+                    })),
+                },
+            };
+        }
+        const nextValue = readByName(options, field.name);
+        if (field.widget === 'checkout-maintenance-template') {
+            const themeName = typeof field.name === 'string'
+                ? field.name.replace(/\[template\]$/, '[theme]')
+                : 'oyiso[oyiso_wc_checkout_maintenance_options][theme]';
+            const accentName = typeof field.name === 'string'
+                ? field.name.replace(/\[template\]$/, '[accent]')
+                : 'oyiso[oyiso_wc_checkout_maintenance_options][accent]';
+            const rawTheme = readByName(options, themeName);
+            const nextTheme = rawTheme === 'dark' || (rawTheme === undefined && nextValue === 'dark') ? 'dark' : 'light';
+            const nextAccent = readByName(options, accentName);
+            const resolvedValue = nextValue !== undefined ? nextValue : (field.default ?? '');
+            return {
+                ...field,
+                value: resolvedValue,
+                widget_data: {
+                    ...(field.widget_data || {}),
+                    theme: nextTheme,
+                    ...(typeof nextAccent === 'string' && nextAccent ? { accent: nextAccent } : {}),
+                },
+            };
+        }
+        if (nextValue === undefined) {
+            return typeof field.name === 'string' && field.name.startsWith('oyiso[') && Object.hasOwn(field, 'default')
+                ? { ...field, value: field.default }
+                : field;
+        }
+        return { ...field, value: nextValue };
+    });
+}
 
 function SettingsToasts() {
     const { toasts } = Toast.useToastManager();
@@ -1032,15 +1081,6 @@ function Settings({ schema, config, form }) {
         return () => document.removeEventListener('oyiso-settings-notice', notice);
     }, [addToast]);
 
-    useEffect(() => {
-        try {
-            const restored = sessionStorage.getItem(resetToastKey);
-            if (!restored) return;
-            sessionStorage.removeItem(resetToastKey);
-            addToast({ id: 'settings-save', title: restored, type: 'success', timeout: 2800 });
-        } catch { /* Storage is optional. */ }
-    }, [addToast]);
-
     async function save(operation) {
         if (pending.current) return;
         pending.current = true;
@@ -1074,27 +1114,12 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
-                const savedNamespaces = new Set((Array.isArray(snapshot.agent_mcp_namespaces) ? snapshot.agent_mcp_namespaces : []).filter(Boolean));
-                setBaselineFields(previous => previous.map(field => {
-                    if (field.widget === 'agent-permissions' && field.widget_data?.plugins) {
-                        const writeOptionName = field.widget_data.writeOptionName || 'agent_write_tools';
-                        const savedWrites = new Set((Array.isArray(snapshot[writeOptionName]) ? snapshot[writeOptionName] : []).filter(Boolean));
-                        return {
-                            ...field,
-                            value: [...savedNamespaces],
-                            widget_data: {
-                                ...field.widget_data,
-                                plugins: field.widget_data.plugins.map(plugin => ({
-                                    ...plugin,
-                                    enabledMembers: (plugin.members || []).filter(member => savedNamespaces.has(member)),
-                                    grantedWrites: (plugin.writes || []).filter(write => savedWrites.has(write)),
-                                })),
-                            },
-                        };
-                    }
-                    const nextValue = readByName(snapshot, field.name);
-                    return nextValue === undefined ? field : { ...field, value: nextValue };
-                }));
+                setBaselineFields(previous => applyOptionsToFields(previous, snapshot));
+            } else if (operation !== 'save') {
+                if (result.data.options && typeof result.data.options === 'object') {
+                    setBaselineFields(previous => applyOptionsToFields(previous, result.data.options));
+                }
+                setRevertEpoch(epoch => epoch + 1);
             }
             const stillDirty = operation === 'save' && (
                 rejected.length > 0
@@ -1108,11 +1133,10 @@ function Settings({ schema, config, form }) {
                 const section = first?.closest('[data-section-id]');
                 if (section) select(section.dataset.sectionId);
             }
-            if (operation === 'save') showSaveResult(rejected.length ? '请检查标记的设置。' : result.data.notice, !!rejected.length);
-            document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: result.data }));
+            showSaveResult(rejected.length ? '请检查标记的设置。' : result.data.notice, !!rejected.length);
+            document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: { ...result.data, operation } }));
             if (operation !== 'save') {
-                try { sessionStorage.setItem(resetToastKey, result.data.notice); } catch { /* Storage is optional. */ }
-                location.reload();
+                document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
             }
         } catch (error) {
             showSaveResult(error.message, true);

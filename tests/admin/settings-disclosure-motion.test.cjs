@@ -283,8 +283,79 @@ test('DependentDisclosure expand/collapse defers sticky viewport flips during he
 
     assert.equal(f.content.getAttribute('data-fits-viewport'), null, 'must not enable sticky while scrollY > 1 after collapse');
 
-    // Scrolling back to top engages sticky cleanly with 0px jump.
+    // Scrolling back to top engages sticky cleanly once scrolled back to top.
     f.setScrollY(0);
     f.window.dispatchEvent(new f.window.Event('scroll'));
     assert.equal(f.content.getAttribute('data-fits-viewport'), 'true', 'sticky re-engages cleanly once scrolled back to top');
+});
+
+test('reset_page and reset_all restore defaults in place without reloading the page', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    let reloads = 0;
+    try {
+        Object.defineProperty(f.window.location, 'reload', {
+            configurable: true,
+            value: () => { reloads++; },
+        });
+    } catch { /* jsdom location may be non-configurable */ }
+
+    const operations = [];
+    f.window.fetch = async (url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        const op = params.get('operation');
+        operations.push(op);
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '已恢复默认设置',
+                        errors: {},
+                        overview: {},
+                        options: {
+                            oyiso_wc_shipping_maintenance_rules: [],
+                            oyiso_wc_checkout_maintenance_enabled: false,
+                        },
+                    },
+                };
+            },
+        };
+    };
+
+    // Modify switcher + add a group rule so page has unsaved changes.
+    const switchBtn = f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch');
+    switchBtn.click();
+    await settle();
+    assert.equal(f.document.querySelector('[name="oyiso[oyiso_wc_checkout_maintenance_enabled]"]').value, '1');
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved'), 'unsaved badge appears after editing');
+
+    for (const [label, expectedOp] of [['恢复此页', 'reset_page'], ['恢复全部', 'reset_all']]) {
+        if (expectedOp === 'reset_all') {
+            switchBtn.click();
+            await settle();
+            assert.equal(f.document.querySelector('[name="oyiso[oyiso_wc_checkout_maintenance_enabled]"]').value, '1');
+        }
+        const moreBtn = f.document.querySelector('.oyiso-settings-more');
+        moreBtn.click();
+        await settle();
+        const menuItem = [...f.document.querySelectorAll('.oyiso-settings-popup-item')].find(el => el.textContent.includes(label));
+        assert.ok(menuItem, `${label} menu item should exist`);
+        menuItem.click();
+        await settle();
+
+        const confirmBtn = f.document.querySelector('.oyiso-settings-dialog-confirm');
+        assert.ok(confirmBtn, 'reset confirmation dialog should open');
+        confirmBtn.click();
+        await settle(40);
+
+        assert.equal(operations[operations.length - 1], expectedOp);
+        assert.equal(reloads, 0, `${expectedOp} must not trigger location.reload()`);
+        assert.equal(f.document.querySelector('[name="oyiso[oyiso_wc_checkout_maintenance_enabled]"]').value, '0', `${expectedOp} restores switcher value in place`);
+        assert.equal(f.document.querySelectorAll('.oyiso-setting-group-slot').length, 0, `${expectedOp} restores group rows in place`);
+        assert.equal(f.document.querySelector('.oyiso-settings-unsaved'), null, `${expectedOp} clears unsaved badge`);
+    }
 });

@@ -139,24 +139,43 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
         },
         [fallback, templates]
     );
-    const [selected, setSelected] = useState(() => resolveTemplate(field.value || fallback));
+    const resolvedTemplate = resolveTemplate(field.value || fallback);
+    const resolvedAccent = normalizeMaintenanceColor(field.widget_data?.accent || DEFAULT_ACCENT);
+    const [selected, setSelected] = useState(() => resolvedTemplate);
     const [theme, setTheme] = useState(() => initialTheme);
-    const [previewAccent, setPreviewAccent] = useState(() => normalizeMaintenanceColor(field.widget_data?.accent || DEFAULT_ACCENT));
+    const [previewAccent, setPreviewAccent] = useState(() => resolvedAccent);
     const inputRef = useRef(null);
     const themeInputRef = useRef(null);
     const savedThemeRef = useRef(initialTheme);
+    const lastRevertRef = useRef(revertEpoch);
+    const lastFieldValueRef = useRef(resolvedTemplate);
+    const lastFieldThemeRef = useRef(initialTheme);
+    const lastFieldAccentRef = useRef(resolvedAccent);
     const themeRef = useRef(theme);
     themeRef.current = theme;
 
-    useEffect(() => {
-        setSelected(resolveTemplate(field.value || fallback));
-    }, [field.value, fallback, resolveTemplate, revertEpoch]);
+    if (lastFieldThemeRef.current !== initialTheme) {
+        lastFieldThemeRef.current = initialTheme;
+        savedThemeRef.current = initialTheme;
+        if (theme !== initialTheme) setTheme(initialTheme);
+    }
+    if (lastFieldValueRef.current !== resolvedTemplate) {
+        lastFieldValueRef.current = resolvedTemplate;
+        if (selected !== resolvedTemplate) setSelected(resolvedTemplate);
+    }
+    if (lastFieldAccentRef.current !== resolvedAccent) {
+        lastFieldAccentRef.current = resolvedAccent;
+        if (previewAccent !== resolvedAccent) setPreviewAccent(resolvedAccent);
+    }
+    if (lastRevertRef.current !== revertEpoch) {
+        lastRevertRef.current = revertEpoch;
+        if (selected !== resolvedTemplate) setSelected(resolvedTemplate);
+        if (theme !== savedThemeRef.current) setTheme(savedThemeRef.current);
+    }
 
     useEffect(() => {
-        if (revertEpoch === 0) return;
-        setTheme(savedThemeRef.current);
-        broadcastTheme(savedThemeRef.current);
-    }, [revertEpoch]);
+        broadcastTheme(theme);
+    }, [theme, revertEpoch]);
 
     useEffect(() => {
         const onAccent = event => {
@@ -164,7 +183,8 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
                 setPreviewAccent(normalizeMaintenanceColor(event.detail, DEFAULT_ACCENT));
             }
         };
-        const onSaved = () => {
+        const onSaved = event => {
+            if (event?.detail?.operation && event.detail.operation !== 'save') return;
             savedThemeRef.current = themeRef.current;
         };
         document.addEventListener('oyiso-maintenance-accent-preview', onAccent);
@@ -267,21 +287,28 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
             : DEFAULT_PRESETS),
         [field.widget_data]
     );
-    const [accent, setAccent] = useState(() => normalizeMaintenanceColor(field.value || fallback, fallback));
-    const [hexText, setHexText] = useState(() => normalizeMaintenanceColor(field.value || fallback, fallback));
-    const [hsv, setHsv] = useState(() => hexToHsv(field.value || fallback));
+    const resolvedAccent = normalizeMaintenanceColor(field.value || fallback, fallback);
+    const [accent, setAccent] = useState(() => resolvedAccent);
+    const [hexText, setHexText] = useState(() => resolvedAccent);
+    const [hsv, setHsv] = useState(() => hexToHsv(resolvedAccent));
     const [pickerOpen, setPickerOpen] = useState(false);
     const colorInputRef = useRef(null);
     const boardRef = useRef(null);
     const hueRef = useRef(null);
+    const lastRevertRef = useRef(revertEpoch);
+    const lastFieldAccentRef = useRef(resolvedAccent);
+
+    if (lastFieldAccentRef.current !== resolvedAccent || lastRevertRef.current !== revertEpoch) {
+        lastFieldAccentRef.current = resolvedAccent;
+        lastRevertRef.current = revertEpoch;
+        if (accent !== resolvedAccent) setAccent(resolvedAccent);
+        if (hexText !== resolvedAccent) setHexText(resolvedAccent);
+        setHsv(hexToHsv(resolvedAccent));
+    }
 
     useEffect(() => {
-        const next = normalizeMaintenanceColor(field.value || fallback, fallback);
-        setAccent(next);
-        setHexText(next);
-        setHsv(hexToHsv(next));
-        broadcastAccent(next);
-    }, [field.value, fallback, revertEpoch]);
+        broadcastAccent(accent);
+    }, [accent, revertEpoch]);
 
     const commitColor = useCallback((rawValue, notify = true) => {
         const next = normalizeMaintenanceColor(rawValue, fallback);
