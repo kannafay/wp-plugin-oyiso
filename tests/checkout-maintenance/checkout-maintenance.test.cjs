@@ -8,10 +8,10 @@ const moduleRoot = path.resolve(__dirname, '../../src/plugin-extensions/woocomme
 const script = fs.readFileSync(path.join(moduleRoot, 'assets/checkout-maintenance.js'), 'utf8');
 const markup = fs.readFileSync(path.join(moduleRoot, 'index.php'), 'utf8').match(/<dialog[\s\S]*?<\/dialog>/)[0].replace(/<\?php[\s\S]*?\?>/g, 'Close');
 const defaults = {
-    template: 'default', accent: '#a36616', title: 'Checkout is under maintenance',
+    template: 'default', theme: 'light', accent: '#18181b', title: 'Checkout is under maintenance',
     message: 'Checkout is currently under maintenance. Please try placing your order again later.', button: 'Got it',
 };
-const templates = ['default', 'minimal', 'soft', 'dark'];
+const templates = ['default', 'minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact'];
 
 function setup(noticeSettings, colorControls = false) {
     const colorMarkup = colorControls ? '<input type="color" name="oyiso[oyiso_wc_checkout_maintenance_options][accent]" value="#a36616" data-oyiso-maintenance-accent><input type="text" value="#a36616" data-oyiso-maintenance-accent-hex><button type="button" data-oyiso-maintenance-color="#2563eb">Blue</button>' : '';

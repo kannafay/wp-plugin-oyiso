@@ -108,15 +108,23 @@ try {
     $check(str_contains($colorMarkup, 'type="color"') && !str_contains($colorMarkup, 'wp-color-picker'), 'The accent field must use the native HTML color input.');
     $check(substr_count($colorMarkup, 'data-oyiso-maintenance-color=') === 6, 'All six presets must remain available beside the native picker.');
     $check(substr_count($colorMarkup, 'name="oyiso[oyiso_wc_checkout_maintenance_options][accent]"') === 1, 'Only one accent value may be saved.');
-    $check(array_keys(Oyiso_WC_Checkout_Maintenance::getTemplateOptions()) === ['default', 'minimal', 'soft', 'dark'], 'All four templates must be available in settings.');
+    $expectedTemplates = ['default', 'minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact'];
+    $check(array_keys(Oyiso_WC_Checkout_Maintenance::getTemplateOptions()) === $expectedTemplates, 'All eight templates must be available in settings.');
     foreach ([[], null, 42, 'missing', '__proto__'] as $invalidTemplate) {
         $check(Oyiso_WC_Checkout_Maintenance::sanitizeSettings(['template' => $invalidTemplate])['template'] === 'default', 'Invalid template values must safely fall back.');
     }
-    foreach (['default', 'minimal', 'soft', 'dark'] as $template) {
+    $legacyDark = Oyiso_WC_Checkout_Maintenance::sanitizeSettings(['template' => 'dark']);
+    $check($legacyDark['template'] === 'default' && $legacyDark['theme'] === 'dark', 'Legacy dark template must migrate cleanly to default template with dark theme.');
+    foreach (['light', 'dark'] as $theme) {
+        $check(Oyiso_WC_Checkout_Maintenance::sanitizeSettings(['theme' => $theme])['theme'] === $theme, 'Valid themes must survive sanitization.');
+    }
+    $check(Oyiso_WC_Checkout_Maintenance::sanitizeSettings(['theme' => 'invalid'])['theme'] === 'light', 'Invalid theme values must fall back to light.');
+    foreach ($expectedTemplates as $template) {
         $options['oyiso_wc_checkout_maintenance_options']['template'] = $template;
+        $options['oyiso_wc_checkout_maintenance_options']['theme'] = 'dark';
         $check(Oyiso_WC_Checkout_Maintenance::getSettings()['template'] === $template, 'A valid template must survive option sanitization.');
         $templateStatus = rest_do_request(new WP_REST_Request('GET', '/oyiso/v1/checkout-maintenance'))->get_data();
-        $check(($templateStatus['settings']['template'] ?? '') === $template, 'The status route must return the selected template.');
+        $check(($templateStatus['settings']['template'] ?? '') === $template && ($templateStatus['settings']['theme'] ?? '') === 'dark', 'The status route must return the selected template and theme.');
         $templateResponse = rest_do_request(new WP_REST_Request('POST', '/wc/store/v1/checkout'));
         $templateBody = $templateResponse->get_data();
         $check($templateResponse->get_status() === 503 && ($templateBody['data']['oyiso_checkout_maintenance']['template'] ?? '') === $template, 'Every template must keep Store API submission blocked.');
@@ -131,6 +139,7 @@ try {
         }
         $check($noticeTemplate === $template, 'The classic rejection notice must carry the selected template.');
     }
+    unset($options['oyiso_wc_checkout_maintenance_options']['theme']);
     $options['oyiso_wc_checkout_maintenance_options']['template'] = 'unknown';
     $status = rest_do_request(new WP_REST_Request('GET', '/oyiso/v1/checkout-maintenance'));
     $check($status->get_data() === ['enabled' => true, 'settings' => $payload], 'The status route must return current PHP settings without submitting an order.');

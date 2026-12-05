@@ -1,7 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
-import { Check, Clock, Eye, LoaderCircle, Pipette, X } from 'lucide-react';
+import { Check, Clock, Eye, LoaderCircle, Moon, Pipette, Sun, X } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
 
 const DEFAULT_ACCENT = '#18181b';
@@ -9,7 +9,11 @@ const DEFAULT_TEMPLATES = [
     { id: 'default', label: '标准卡片' },
     { id: 'minimal', label: '极简纯白' },
     { id: 'soft', label: '居中提示' },
-    { id: 'dark', label: '深色模式' },
+    { id: 'sheet', label: '底栏分隔' },
+    { id: 'editorial', label: '衬线画报' },
+    { id: 'banner', label: '顶部色头' },
+    { id: 'outline', label: '硬边线稿' },
+    { id: 'compact', label: '紧凑轻窗' },
 ];
 const DEFAULT_PRESETS = [
     { color: '#18181b', label: '曜石黑' },
@@ -112,8 +116,16 @@ function broadcastAccent(color) {
     document.dispatchEvent(new CustomEvent('oyiso-maintenance-accent-preview', { detail: color }));
 }
 
+function broadcastTheme(theme) {
+    document.dispatchEvent(new CustomEvent('oyiso-maintenance-theme-preview', { detail: theme }));
+}
+
 export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
     const fallback = field.widget_data?.default || field.default || 'default';
+    const initialTheme = field.widget_data?.theme === 'dark' || field.value === 'dark' ? 'dark' : 'light';
+    const themeName = typeof field.name === 'string'
+        ? field.name.replace(/\[template\]$/, '[theme]')
+        : 'oyiso[oyiso_wc_checkout_maintenance_options][theme]';
     const templates = useMemo(
         () => (Array.isArray(field.widget_data?.templates) && field.widget_data.templates.length
             ? field.widget_data.templates
@@ -121,16 +133,30 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
         [field.widget_data]
     );
     const resolveTemplate = useCallback(
-        value => (templates.some(item => item.id === value) ? value : fallback),
+        value => {
+            if (value === 'dark' && !templates.some(item => item.id === 'dark')) return fallback;
+            return templates.some(item => item.id === value) ? value : fallback;
+        },
         [fallback, templates]
     );
     const [selected, setSelected] = useState(() => resolveTemplate(field.value || fallback));
+    const [theme, setTheme] = useState(() => initialTheme);
     const [previewAccent, setPreviewAccent] = useState(() => normalizeMaintenanceColor(field.widget_data?.accent || DEFAULT_ACCENT));
     const inputRef = useRef(null);
+    const themeInputRef = useRef(null);
+    const savedThemeRef = useRef(initialTheme);
+    const themeRef = useRef(theme);
+    themeRef.current = theme;
 
     useEffect(() => {
         setSelected(resolveTemplate(field.value || fallback));
     }, [field.value, fallback, resolveTemplate, revertEpoch]);
+
+    useEffect(() => {
+        if (revertEpoch === 0) return;
+        setTheme(savedThemeRef.current);
+        broadcastTheme(savedThemeRef.current);
+    }, [revertEpoch]);
 
     useEffect(() => {
         const onAccent = event => {
@@ -138,8 +164,15 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
                 setPreviewAccent(normalizeMaintenanceColor(event.detail, DEFAULT_ACCENT));
             }
         };
+        const onSaved = () => {
+            savedThemeRef.current = themeRef.current;
+        };
         document.addEventListener('oyiso-maintenance-accent-preview', onAccent);
-        return () => document.removeEventListener('oyiso-maintenance-accent-preview', onAccent);
+        document.addEventListener('oyiso-settings-saved', onSaved);
+        return () => {
+            document.removeEventListener('oyiso-maintenance-accent-preview', onAccent);
+            document.removeEventListener('oyiso-settings-saved', onSaved);
+        };
     }, []);
 
     function selectTemplate(id) {
@@ -148,11 +181,46 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
         queueMicrotask(() => notifyFormChange(inputRef.current));
     }
 
+    function selectTheme(nextTheme) {
+        const resolved = nextTheme === 'dark' ? 'dark' : 'light';
+        if (resolved === theme) return;
+        setTheme(resolved);
+        broadcastTheme(resolved);
+        queueMicrotask(() => notifyFormChange(themeInputRef.current));
+    }
+
     const previewVars = useMemo(() => computeColorVars(previewAccent), [previewAccent]);
 
     return (
-        <div className="oyiso-maintenance-template-widget" style={previewVars}>
+        <div className="oyiso-maintenance-template-widget" data-theme={theme} style={previewVars}>
             <input ref={inputRef} type="hidden" id={field.key} name={field.name} value={selected} />
+            <input ref={themeInputRef} type="hidden" name={themeName} value={theme} data-oyiso-maintenance-theme="" />
+            <div className="oyiso-maintenance-theme-bar" role="radiogroup" aria-label="弹窗外观模式">
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === 'light' ? 'true' : 'false'}
+                    className="oyiso-maintenance-theme-btn"
+                    data-theme-option="light"
+                    data-selected={theme === 'light' ? 'true' : undefined}
+                    onClick={() => selectTheme('light')}
+                >
+                    <Sun size={13} strokeWidth={1.9} aria-hidden="true" />
+                    浅色
+                </button>
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === 'dark' ? 'true' : 'false'}
+                    className="oyiso-maintenance-theme-btn"
+                    data-theme-option="dark"
+                    data-selected={theme === 'dark' ? 'true' : undefined}
+                    onClick={() => selectTheme('dark')}
+                >
+                    <Moon size={13} strokeWidth={1.9} aria-hidden="true" />
+                    深色
+                </button>
+            </div>
             <div className="oyiso-maintenance-template-grid" role="radiogroup" aria-labelledby={field.key + '-label'}>
                 {templates.map(item => {
                     const active = selected === item.id;
@@ -167,10 +235,19 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
                             data-selected={active ? 'true' : undefined}
                             onClick={() => selectTemplate(item.id)}
                         >
-                            <span className="oyiso-maintenance-template-stage" data-preview={item.id} aria-hidden="true">
+                            <span
+                                className="oyiso-maintenance-template-stage"
+                                data-preview={item.id}
+                                data-theme={theme}
+                                aria-hidden="true"
+                            >
                                 <span className="oyiso-tpl-mini">
-                                    <span className="oyiso-tpl-mini-type">Aa</span>
-                                    <span className="oyiso-tpl-mini-cta" />
+                                    <span className="oyiso-tpl-mini-head">
+                                        <span className="oyiso-tpl-mini-type">Aa</span>
+                                    </span>
+                                    <span className="oyiso-tpl-mini-foot">
+                                        <span className="oyiso-tpl-mini-cta" />
+                                    </span>
                                 </span>
                             </span>
                             <span className="oyiso-maintenance-template-name">{item.label}</span>
@@ -539,6 +616,7 @@ function renderSafePreviewMessage(raw) {
 export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
     const defaults = useMemo(() => ({
         template: 'default',
+        theme: 'light',
         accent: DEFAULT_ACCENT,
         title: 'Checkout is under maintenance',
         message: 'Checkout is currently under maintenance. Please try placing your order again later.',
@@ -562,7 +640,7 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
 
     const readLiveSettings = useCallback(() => {
         const result = {};
-        for (const fieldName of ['template', 'accent', 'title', 'message', 'button']) {
+        for (const fieldName of ['template', 'theme', 'accent', 'title', 'message', 'button']) {
             const input = document.querySelector(`[name="${settingsRoot}[${fieldName}]"]`);
             const editor = fieldName === 'message' && input && window.tinymce && window.tinymce.get(input.id);
             const raw = editor && !editor.isHidden() ? editor.getContent() : input?.value;
@@ -577,6 +655,7 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         const next = readLiveSettings();
         setLive(prev => (
             prev.template === next.template
+            && prev.theme === next.theme
             && prev.accent === next.accent
             && prev.title === next.title
             && prev.message === next.message
@@ -602,6 +681,10 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
             const accent = normalizeMaintenanceColor(event.detail, defaults.accent);
             setLive(prev => (prev.accent === accent ? prev : { ...prev, accent }));
         };
+        const onThemePreview = event => {
+            if (event.detail !== 'light' && event.detail !== 'dark') return;
+            setLive(prev => (prev.theme === event.detail ? prev : { ...prev, theme: event.detail }));
+        };
         const onRestored = () => {
             if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncLive);
             else syncLive();
@@ -610,12 +693,14 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         form.addEventListener('input', onFieldEvent);
         form.addEventListener('change', onFieldEvent);
         document.addEventListener('oyiso-maintenance-accent-preview', onAccentPreview);
+        document.addEventListener('oyiso-maintenance-theme-preview', onThemePreview);
         document.addEventListener('oyiso-settings-restored', onRestored);
         return () => {
             if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
             form.removeEventListener('input', onFieldEvent);
             form.removeEventListener('change', onFieldEvent);
             document.removeEventListener('oyiso-maintenance-accent-preview', onAccentPreview);
+            document.removeEventListener('oyiso-maintenance-theme-preview', onThemePreview);
             document.removeEventListener('oyiso-settings-restored', onRestored);
         };
     }, [defaults.accent, revertEpoch, settingsRoot, syncLive]);
@@ -648,12 +733,25 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         }
     }
 
-    const liveTemplate = templates.includes(live.template) ? live.template : 'default';
+    const resolvePair = item => {
+        let tpl = item.template;
+        let th = item.theme === 'dark' ? 'dark' : 'light';
+        if (tpl === 'dark' && !templates.includes('dark')) {
+            tpl = 'default';
+            if (!item.theme) th = 'dark';
+        }
+        return {
+            template: templates.includes(tpl) ? tpl : 'default',
+            theme: th,
+        };
+    };
+
+    const livePair = resolvePair(live);
     const liveColorVars = useMemo(() => computeColorVars(live.accent, defaults.accent), [live.accent, defaults.accent]);
     const liveMessage = useMemo(() => renderSafePreviewMessage(live.message || defaults.message), [live.message, defaults.message]);
 
     const activeContent = content || defaults;
-    const resolvedTemplate = templates.includes(activeContent.template) ? activeContent.template : 'default';
+    const modalPair = resolvePair(activeContent);
     const hasHtml = typeof activeContent.messageHtml === 'string' && activeContent.messageHtml.trim() !== '';
     const colorVars = computeColorVars(activeContent.accent, defaults.accent);
 
@@ -661,12 +759,14 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         <div ref={containerRef} className="oyiso-maintenance-preview-widget">
             <div
                 className="oyiso-maintenance-live-stage"
-                data-template={liveTemplate}
+                data-template={livePair.template}
+                data-theme={livePair.theme}
                 data-oyiso-maintenance-live-preview=""
             >
                 <div
                     className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-live-card"
-                    data-template={liveTemplate}
+                    data-template={livePair.template}
+                    data-theme={livePair.theme}
                     style={liveColorVars}
                 >
                     <div className="oyiso-checkout-maintenance-dialog__content">
@@ -728,7 +828,8 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                     <Dialog.Backdrop className="oyiso-checkout-maintenance-backdrop" />
                     <Dialog.Popup
                         className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-preview-popup"
-                        data-template={resolvedTemplate}
+                        data-template={modalPair.template}
+                        data-theme={modalPair.theme}
                         style={colorVars}
                         aria-labelledby="oyiso-checkout-maintenance-preview-title"
                         aria-describedby="oyiso-checkout-maintenance-preview-message"

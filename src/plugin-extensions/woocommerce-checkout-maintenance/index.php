@@ -22,11 +22,12 @@ final class Oyiso_WC_Checkout_Maintenance
         add_action('wp_footer', [self::class, 'renderFrontendDialog']);
     }
 
-    /** @return array{template: string, accent: string, title: string, message: string, button: string} */
+    /** @return array{template: string, theme: string, accent: string, title: string, message: string, button: string} */
     public static function getDefaults(): array
     {
         return [
             'template' => 'default',
+            'theme' => 'light',
             'accent' => '#18181b',
             'title' => 'Checkout is under maintenance',
             'message' => 'Checkout is currently under maintenance. Please try placing your order again later.',
@@ -41,7 +42,11 @@ final class Oyiso_WC_Checkout_Maintenance
             'default' => '标准卡片',
             'minimal' => '极简纯白',
             'soft' => '居中提示',
-            'dark' => '深色模式',
+            'sheet' => '底栏分隔',
+            'editorial' => '衬线画报',
+            'banner' => '顶部色头',
+            'outline' => '硬边线稿',
+            'compact' => '紧凑轻窗',
         ];
     }
 
@@ -51,14 +56,14 @@ final class Oyiso_WC_Checkout_Maintenance
         return is_array($options) && in_array($options[self::OPTION_ENABLED] ?? false, [true, 1, '1', 'true', 'yes'], true);
     }
 
-    /** @return array{template: string, accent: string, title: string, message: string, button: string} */
+    /** @return array{template: string, theme: string, accent: string, title: string, message: string, button: string} */
     public static function getSettings(): array
     {
         $options = get_option('oyiso', []);
         return self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
     }
 
-    /** @return array{template: string, accent: string, title: string, message: string, button: string} */
+    /** @return array{template: string, theme: string, accent: string, title: string, message: string, button: string} */
     public static function sanitizeSettings(mixed $value): array
     {
         $settings = self::getDefaults();
@@ -66,8 +71,20 @@ final class Oyiso_WC_Checkout_Maintenance
             return $settings;
         }
 
-        if (is_string($value['template'] ?? null) && array_key_exists($value['template'], self::getTemplateOptions())) {
-            $settings['template'] = $value['template'];
+        $rawTemplate = is_string($value['template'] ?? null) ? trim($value['template']) : '';
+        $rawTheme = is_string($value['theme'] ?? null) ? trim($value['theme']) : '';
+
+        if ($rawTemplate === 'dark') {
+            $settings['template'] = 'default';
+            if (!in_array($rawTheme, ['light', 'dark'], true)) {
+                $settings['theme'] = 'dark';
+            }
+        } elseif ($rawTemplate !== '' && array_key_exists($rawTemplate, self::getTemplateOptions())) {
+            $settings['template'] = $rawTemplate;
+        }
+
+        if (in_array($rawTheme, ['light', 'dark'], true)) {
+            $settings['theme'] = $rawTheme;
         }
         if (is_string($value['accent'] ?? null)) {
             $accent = sanitize_hex_color(trim($value['accent']));
@@ -207,7 +224,7 @@ final class Oyiso_WC_Checkout_Maintenance
         }
     }
 
-    /** @return array{default: string, accent: string, templates: list<array{id: string, label: string}>} */
+    /** @return array{default: string, theme: string, accent: string, templates: list<array{id: string, label: string}>} */
     public static function templateWidgetData(): array
     {
         $templates = [];
@@ -217,6 +234,7 @@ final class Oyiso_WC_Checkout_Maintenance
         $settings = self::getSettings();
         return [
             'default' => self::getDefaults()['template'],
+            'theme' => $settings['theme'],
             'accent' => $settings['accent'],
             'templates' => $templates,
         ];

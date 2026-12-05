@@ -68,7 +68,14 @@
             message.dataset.format = 'text';
         }
         button.textContent = content.button || config.defaults.button;
-        dialog.dataset.template = templates.includes(content.template) ? content.template : 'default';
+        let resolvedTemplate = content.template;
+        let resolvedTheme = content.theme === 'dark' ? 'dark' : 'light';
+        if (resolvedTemplate === 'dark' && !templates.includes('dark')) {
+            resolvedTemplate = 'default';
+            if (!content.theme) resolvedTheme = 'dark';
+        }
+        dialog.dataset.template = templates.includes(resolvedTemplate) ? resolvedTemplate : 'default';
+        dialog.dataset.theme = resolvedTheme;
         applyColor(content.accent);
         if (dialog.open) return;
 
@@ -172,11 +179,11 @@
 
     function readSettings() {
         const settings = {};
-        ['template', 'accent', 'title', 'message', 'button'].forEach(function (field) {
+        ['template', 'theme', 'accent', 'title', 'message', 'button'].forEach(function (field) {
             const input = document.querySelector('[name="' + config.settingsRoot + '[' + field + ']"]');
             const editor = field === 'message' && input && window.tinymce && window.tinymce.get(input.id);
             const value = editor && !editor.isHidden() ? editor.getContent() : input && input.value;
-            settings[field] = value && value.trim() || config.defaults[field];
+            settings[field] = value && value.trim() || config.defaults[field] || (field === 'theme' ? 'light' : '');
         });
         return settings;
     }

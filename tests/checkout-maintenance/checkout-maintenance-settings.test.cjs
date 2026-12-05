@@ -15,12 +15,13 @@ const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/
 
 const defaults = {
     template: 'default',
+    theme: 'light',
     accent: '#a36616',
     title: 'Checkout is under maintenance',
     message: 'Checkout is currently under maintenance. Please try placing your order again later.',
     button: 'Got it',
 };
-const templates = ['default', 'minimal', 'soft', 'dark'];
+const templates = ['default', 'minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact'];
 
 const settle = async () => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
@@ -183,7 +184,7 @@ test('React preview widget reads active TinyMCE or textarea, posts to PHP, and o
         const payload = JSON.parse(options.body);
         assert.equal(payload.message, hidden ? '<p>Code textarea</p>' : '<p><strong>Visual HTML</strong></p>');
         await new Promise(resolve => { finish = resolve; });
-        return { ok: true, json: async () => ({ ...payload, template: 'dark', accent: '#2563eb', messageHtml: '<p><em>PHP filtered</em></p>' }) };
+        return { ok: true, json: async () => ({ ...payload, template: 'banner', theme: 'dark', accent: '#2563eb', messageHtml: '<p><em>PHP filtered</em></p>' }) };
     });
 
     const textarea = f.$('#oyiso-maintenance-message');
@@ -203,7 +204,8 @@ test('React preview widget reads active TinyMCE or textarea, posts to PHP, and o
         await settle();
         const popup = f.$('.oyiso-checkout-maintenance-preview-popup');
         assert.ok(popup);
-        assert.equal(popup.dataset.template, 'dark');
+        assert.equal(popup.dataset.template, 'banner');
+        assert.equal(popup.dataset.theme, 'dark');
         assert.equal(popup.style.getPropertyValue('--oyiso-maintenance-accent'), '#2563eb');
         assert.equal(popup.querySelector('em').textContent, 'PHP filtered');
         assert.equal(f.$('[data-oyiso-checkout-maintenance-preview]').disabled, false);
@@ -241,7 +243,11 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
                         { id: 'default', label: '标准卡片' },
                         { id: 'minimal', label: '极简纯白' },
                         { id: 'soft', label: '居中提示' },
-                        { id: 'dark', label: '深色模式' },
+                        { id: 'sheet', label: '底栏分隔' },
+                        { id: 'editorial', label: '衬线画报' },
+                        { id: 'banner', label: '顶部色头' },
+                        { id: 'outline', label: '硬边线稿' },
+                        { id: 'compact', label: '紧凑轻窗' },
                     ],
                 },
             },
@@ -329,10 +335,18 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
     assert.ok(liveCard);
     assert.equal(liveCard.dataset.template, 'default');
 
-    flush(() => $('[data-template-option="minimal"]').click());
+    flush(() => $('[data-template-option="editorial"]').click());
     await settle();
-    assert.equal(templateInput.value, 'minimal');
-    assert.equal(liveCard.dataset.template, 'minimal');
+    assert.equal(templateInput.value, 'editorial');
+    assert.equal(liveCard.dataset.template, 'editorial');
+    assert.equal(liveCard.dataset.theme, 'light');
+
+    const themeInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][theme]"]');
+    assert.equal(themeInput.value, 'light');
+    flush(() => $('[data-theme-option="dark"]').click());
+    await settle();
+    assert.equal(themeInput.value, 'dark');
+    assert.equal(liveCard.dataset.theme, 'dark');
 
     flush(() => $('[data-oyiso-maintenance-color="#2563eb"]').click());
     await settle();
@@ -368,8 +382,10 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
 
     flush(() => $('[data-oyiso-checkout-maintenance-preview]').click());
     await settle();
-    assert.equal(lastPreviewPayload.template, 'minimal');
+    assert.equal(lastPreviewPayload.template, 'editorial');
+    assert.equal(lastPreviewPayload.theme, 'dark');
     assert.equal(lastPreviewPayload.accent, '#2563eb');
     assert.equal(lastPreviewPayload.message, '<p><strong>Tiptap HTML</strong></p>');
-    assert.equal($('.oyiso-checkout-maintenance-preview-popup').dataset.template, 'minimal');
+    assert.equal($('.oyiso-checkout-maintenance-preview-popup').dataset.template, 'editorial');
+    assert.equal($('.oyiso-checkout-maintenance-preview-popup').dataset.theme, 'dark');
 });
