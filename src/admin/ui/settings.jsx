@@ -605,6 +605,18 @@ function Settings({ schema, config, form }) {
     ), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
         ? group.pages.map(page => ({ ...page, category: group.title })) : [group])), [schema]);
+    const pageOrder = useMemo(() => {
+        const order = new Map();
+        let index = 0;
+        if (pages.has('overview')) order.set('overview', index++);
+        for (const page of allLinks) {
+            if (!order.has(page.id)) order.set(page.id, index++);
+        }
+        for (const id of pages.keys()) {
+            if (!order.has(id)) order.set(id, index++);
+        }
+        return order;
+    }, [allLinks, pages]);
     const sectionAliases = useMemo(() => ({
         'ai-agent/agent-advanced': 'ai-agent/agent-model',
         'ai-agent/agent-mcp': 'ai-agent/agent-tools',
@@ -714,7 +726,7 @@ function Settings({ schema, config, form }) {
             }
         };
 
-        const finishSwap = (animateEnter, startOpacity = 0) => {
+        const finishSwap = (animateEnter, startOpacity = 0, dir = 1) => {
             for (const [id, page] of pages) {
                 page.hidden = id !== active;
                 page.style.pointerEvents = '';
@@ -725,7 +737,7 @@ function Settings({ schema, config, form }) {
             window.jQuery?.(document).trigger('wp-pin-menu');
 
             if (animateEnter && nextPage && typeof nextPage.animate === 'function') {
-                const startY = startOpacity > 0 ? 4 * (1 - startOpacity) : 8;
+                const startY = startOpacity > 0 ? 0 : dir * 8;
                 const enterAnim = nextPage.animate(
                     [
                         { opacity: startOpacity, transform: `translate3d(0, ${startY}px, 0)` },
@@ -747,7 +759,7 @@ function Settings({ schema, config, form }) {
             if (state.exit && shownPage && canAnimate) {
                 const currentOpacity = readOpacity(shownPage);
                 cancelActiveAnims();
-                finishSwap(true, currentOpacity);
+                finishSwap(true, currentOpacity, 0);
             } else {
                 cancelActiveAnims();
                 finishSwap(false);
@@ -761,6 +773,7 @@ function Settings({ schema, config, form }) {
             return undefined;
         }
 
+        const dir = (pageOrder.get(active) ?? 0) >= (pageOrder.get(shownId) ?? 0) ? 1 : -1;
         const currentOpacity = readOpacity(shownPage);
         cancelActiveAnims();
         for (const [id, page] of pages) {
@@ -768,7 +781,7 @@ function Settings({ schema, config, form }) {
         }
 
         if (currentOpacity <= 0.05) {
-            finishSwap(true, 0);
+            finishSwap(true, 0, dir);
             return undefined;
         }
 
@@ -778,7 +791,7 @@ function Settings({ schema, config, form }) {
         const exitAnim = shownPage.animate(
             [
                 { opacity: currentOpacity, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: 'translate3d(0, -4px, 0)' },
+                { opacity: 0, transform: `translate3d(0, ${-dir * 4}px, 0)` },
             ],
             { duration: exitDuration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
         );
@@ -791,11 +804,11 @@ function Settings({ schema, config, form }) {
             shownPage.style.pointerEvents = '';
             if (state.exitingPage === shownPage) state.exitingPage = null;
             exitAnim.cancel();
-            finishSwap(true, 0);
+            finishSwap(true, 0, dir);
         };
         exitAnim.addEventListener('finish', onExitDone, { once: true });
         return undefined;
-    }, [active, pages]);
+    }, [active, pages, pageOrder]);
 
     useEffect(() => () => {
         const state = pageAnimRef.current;

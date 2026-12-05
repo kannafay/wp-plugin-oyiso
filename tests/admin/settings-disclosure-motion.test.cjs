@@ -22,7 +22,14 @@ const settle = async (ms = 20) => {
 function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}) {
     const schema = {
         version: '2.0.0',
-        menu: [{ id: 'shop', title: '商城', pages: [{ id: 'shop/checkout-shipping', title: '结账与配送' }] }],
+        menu: [{
+            id: 'shop',
+            title: '商城',
+            pages: [
+                { id: 'shop/checkout-shipping', title: '结账与配送' },
+                { id: 'shop/order-notifications', title: '订单通知' },
+            ],
+        }],
         fields: [
             {
                 key: 'oyiso-setting-1',
@@ -110,6 +117,9 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                                         </div>
                                     </div>
                                 </div>
+                            </section>
+                            <section class="oyiso-settings-section" data-section-id="shop/order-notifications" hidden>
+                                <div class="oyiso-settings-block">订单通知内容</div>
                             </section>
                         </div>
                     </div>
@@ -415,4 +425,62 @@ test('cascader displays saved zone/method path and updates value across zones', 
     assert.equal(hidden.value, 'flat_rate:9');
     assert.match(trigger.textContent, /DE.*\/.*DHL.*\(flat_rate:9\)/);
     assert.ok(f.document.querySelector('.oyiso-settings-unsaved'), 'selecting a cascader option marks form unsaved');
+});
+
+test('menu page transition slides upward when moving down and downward when moving up', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const animations = [];
+    const sections = [...f.document.querySelectorAll('[data-section-id]')];
+    for (const section of sections) {
+        section.animate = (keyframes, options) => {
+            const listeners = new Map();
+            const anim = {
+                keyframes,
+                options,
+                sectionId: section.dataset.sectionId,
+                addEventListener(type, fn) {
+                    if (!listeners.has(type)) listeners.set(type, []);
+                    listeners.get(type).push(fn);
+                },
+                finish() {
+                    for (const fn of listeners.get('finish') || []) fn();
+                },
+                cancel() {},
+            };
+            animations.push(anim);
+            return anim;
+        };
+    }
+
+    const downLink = f.document.querySelector('a[data-tab-id="shop/order-notifications"]');
+    const upLink = f.document.querySelector('a[data-tab-id="shop/checkout-shipping"]');
+    assert.ok(downLink && upLink, 'sidebar links should render');
+
+    // Move down in menu (index 0 -> 1): exit upward (-4px), enter from below (+8px -> 0).
+    downLink.click();
+    await settle();
+    assert.equal(animations.length, 1);
+    assert.equal(animations[0].sectionId, 'shop/checkout-shipping');
+    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, -4px, 0)');
+    animations[0].finish();
+    await settle();
+    assert.equal(animations.length, 2);
+    assert.equal(animations[1].sectionId, 'shop/order-notifications');
+    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, 8px, 0)');
+    animations[1].finish();
+
+    // Move up in menu (index 1 -> 0): exit downward (+4px), enter from above (-8px -> 0).
+    animations.length = 0;
+    upLink.click();
+    await settle();
+    assert.equal(animations.length, 1);
+    assert.equal(animations[0].sectionId, 'shop/order-notifications');
+    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, 4px, 0)');
+    animations[0].finish();
+    await settle();
+    assert.equal(animations.length, 2);
+    assert.equal(animations[1].sectionId, 'shop/checkout-shipping');
+    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, -8px, 0)');
 });
