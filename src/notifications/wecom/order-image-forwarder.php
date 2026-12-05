@@ -281,19 +281,10 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
             }
         }
 
-        /** @return array{status: string, label: string, detail: string} */
-        public static function getArchiveNotificationStatus(WC_Order $order, string $imagePath): array {
-            if ('' === $imagePath) {
-                return ['status' => 'not_sent', 'label' => '未通知', 'detail' => '尚无归档截图，未发送截图通知。'];
-            }
-            try {
-                $hash = is_readable($imagePath) ? Oyiso_Private_Files::hash($imagePath) : false;
-            } catch (Throwable $error) {
-                $hash = false;
-            }
-            if (false === $hash) {
-                return ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法读取截图以核对通知回执。'];
-            }
+        /**
+         * @return array{counts: array<string, int>, total: int, details: list<string>}
+         */
+        public static function getArchiveChannelSummary(WC_Order $order, string $imagePath, string $hash): array {
             $sentHashes = self::getSentHashes($order, $hash);
             $stored = $order->get_meta(self::DELIVERY_META_KEY, true);
             $stored = is_array($stored) ? $stored : [];
@@ -331,7 +322,31 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 $error = $matches && is_string($delivery['message'] ?? null) ? $delivery['message'] : '';
                 $details[] = sprintf('企业微信渠道 %d：%s%s', $index + 1, $labels[$state], '' !== $error ? '（' . $error . '）' : '');
             }
-            $total = count($channels);
+            return [
+                'counts'  => $counts,
+                'total'   => count($channels),
+                'details' => $details,
+            ];
+        }
+
+        /** @return array{status: string, label: string, detail: string} */
+        public static function getArchiveNotificationStatus(WC_Order $order, string $imagePath): array {
+            if ('' === $imagePath) {
+                return ['status' => 'not_sent', 'label' => '未通知', 'detail' => '尚无归档截图，未发送截图通知。'];
+            }
+            try {
+                $hash = is_readable($imagePath) ? Oyiso_Private_Files::hash($imagePath) : false;
+            } catch (Throwable $error) {
+                $hash = false;
+            }
+            if (false === $hash) {
+                return ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法读取截图以核对通知回执。'];
+            }
+            $summaryData = self::getArchiveChannelSummary($order, $imagePath, $hash);
+            $counts  = $summaryData['counts'];
+            $details = $summaryData['details'];
+            $total   = $summaryData['total'];
+            $labels  = ['sent' => '已通知', 'failed' => '通知失败', 'queued' => '待通知', 'sending' => '通知中', 'retrying' => '重试中', 'unknown' => '状态未知'];
             $enabled = oyiso_is_wc_order_screenshot_forwarding_enabled();
             if ($total > 0 && $counts['sent'] === $total) {
                 $status = 'sent';

@@ -80,6 +80,38 @@ if (!function_exists('oyiso_sanitize_order_image_forward_options')) {
 
         $sanitized['wecom_webhooks'] = $rows;
 
+        $tgChannels = $value['telegram_channels'] ?? [];
+        $tgRows     = [];
+        if (is_array($tgChannels)) {
+            foreach (array_slice($tgChannels, 0, 20) as $channel) {
+                if (!is_array($channel)) {
+                    continue;
+                }
+
+                $name = $channel['name'] ?? '';
+                $name = is_scalar($name) ? sanitize_text_field((string) $name) : '';
+                $name = '' !== trim($name) ? trim($name) : 'Telegram 群组';
+                $name = function_exists('mb_substr')
+                    ? mb_substr($name, 0, 50)
+                    : substr($name, 0, 150);
+
+                $sendMode = ($channel['send_mode'] ?? 'photo') === 'document' ? 'document' : 'photo';
+
+                $tgRows[] = [
+                    'name'      => $name,
+                    'enabled'   => !empty($channel['enabled']),
+                    'bot_token' => function_exists('oyiso_sanitize_telegram_bot_token')
+                        ? oyiso_sanitize_telegram_bot_token($channel['bot_token'] ?? '')
+                        : (is_scalar($channel['bot_token'] ?? null) ? trim((string) $channel['bot_token']) : ''),
+                    'chat_id'   => function_exists('oyiso_sanitize_telegram_chat_id')
+                        ? oyiso_sanitize_telegram_chat_id($channel['chat_id'] ?? '')
+                        : (is_scalar($channel['chat_id'] ?? null) ? trim((string) $channel['chat_id']) : ''),
+                    'send_mode' => $sendMode,
+                ];
+            }
+        }
+        $sanitized['telegram_channels'] = $tgRows;
+
         if (array_key_exists('wecom_webhook_key', $value)) {
             $sanitized['wecom_webhook_key'] = oyiso_sanitize_wecom_webhook_key(
                 $value['wecom_webhook_key']

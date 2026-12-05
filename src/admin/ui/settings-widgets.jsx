@@ -188,6 +188,62 @@ function WeComTestWidget({ scope }) {
     );
 }
 
+function TelegramScreenshotTestWidget({ scope }) {
+    const config = window.oyisoTelegramScreenshotTest || {};
+    const wrapRef = useRef(null);
+    const [busy, setBusy] = useState(false);
+
+    async function handleTest() {
+        if (busy || !config.ajaxUrl || !config.nonce) return;
+        const item = wrapRef.current?.closest('.oyiso-setting-group-item');
+        const tokenInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[bot_token]')}"]`))
+            || item?.querySelector('input[name$="[bot_token]"]');
+        const chatInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_id]')}"]`))
+            || item?.querySelector('input[name$="[chat_id]"]');
+        const globalTokenInput = document.querySelector('[name="oyiso[bot_token]"]');
+
+        const token = String(tokenInput?.value || globalTokenInput?.value || '').trim();
+        const chatId = String(chatInput?.value || '').trim();
+
+        if (!chatId) {
+            notify('请先填写 Chat ID。', 'error');
+            return;
+        }
+        setBusy(true);
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_test_telegram_screenshot_channel',
+                nonce: config.nonce,
+                token,
+                chat_id: chatId,
+            });
+            if (ok && json?.success) {
+                notify(responseMessage(json, '测试消息已发送到 Telegram。'), 'success');
+                return;
+            }
+            notify(responseMessage(json, '测试发送失败。'), 'error');
+        } catch {
+            notify('测试发送失败。', 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div ref={wrapRef} className="oyiso-render-service-checks">
+            <SettingsButton
+                variant="secondary"
+                className="oyiso-wecom-test-button"
+                disabled={busy}
+                onClick={handleTest}
+            >
+                {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
+                {busy ? '发送中…' : '发送测试消息'}
+            </SettingsButton>
+        </div>
+    );
+}
+
 function OrderEmailHistoryWidget({ data }) {
     const health = data?.health;
     const isError = health?.status === 'error';
@@ -475,5 +531,6 @@ export function SettingWidget({ field, revertEpoch = 0 }) {
 export function SettingAfterWidget({ name, scope }) {
     if (name === 'render-service-check') return <RenderServiceCheckWidget />;
     if (name === 'wecom-test') return <WeComTestWidget scope={scope} />;
+    if (name === 'telegram-screenshot-test') return <TelegramScreenshotTestWidget scope={scope} />;
     return null;
 }

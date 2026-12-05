@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 require_once dirname(__DIR__, 2) . '/private-files.php';
 
 require_once dirname(__DIR__) . '/wecom/index.php';
+require_once dirname(__DIR__) . '/telegram/order-image-forwarder.php';
 
 if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
     function oyiso_is_wc_order_screenshot_forwarding_enabled(): bool {
@@ -16,7 +17,7 @@ if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
             return false;
         }
 
-        return oyiso_has_enabled_wecom_webhook();
+        return oyiso_has_enabled_wecom_webhook() || oyiso_has_enabled_telegram_screenshot_channel();
     }
 }
 
@@ -116,6 +117,78 @@ function oyiso_order_email_html_get_fields(): array
                                             ],
                                             'after_widget' => 'wecom-test',
                                             'desc'         => '只填写 Webhook 地址中 key= 后面的内容。',
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                        [
+                            'title'  => 'Telegram',
+                            'icon'   => 'fab fa-telegram-plane',
+                            'fields' => [
+                                [
+                                    'id'                     => 'telegram_channels',
+                                    'type'                   => 'group',
+                                    'accordion_title_prefix' => 'Telegram 渠道',
+                                    'button_title'           => '添加渠道',
+                                    'accordion_title_number' => true,
+                                    'accordion_title_auto'   => true,
+                                    'accordion_title_by'     => ['name'],
+                                    'min'                    => 0,
+                                    'max'                    => 20,
+                                    'default'                => [],
+                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「启用 Telegram 通知」的机器人 Token。',
+                                    'fields'                 => [
+                                        [
+                                            'id'      => 'enabled',
+                                            'type'    => 'switcher',
+                                            'title'   => '启用',
+                                            'default' => false,
+                                        ],
+                                        [
+                                            'id'         => 'name',
+                                            'type'       => 'text',
+                                            'title'      => '名称',
+                                            'default'    => 'Telegram 群组',
+                                            'attributes' => [
+                                                'maxlength' => 50,
+                                            ],
+                                            'desc'       => '用于区分不同的接收群组或会话。',
+                                        ],
+                                        [
+                                            'id'          => 'bot_token',
+                                            'type'        => 'text',
+                                            'title'       => '机器人 Token',
+                                            'class'       => 'oyiso-secret-field',
+                                            'placeholder' => '留空则复用上方 Telegram 通知的 Token',
+                                            'attributes'  => [
+                                                'type'         => 'password',
+                                                'autocomplete' => 'new-password',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                        ],
+                                        [
+                                            'id'           => 'chat_id',
+                                            'type'         => 'text',
+                                            'title'        => 'Chat ID',
+                                            'placeholder'  => '例如 -1001234567890 或 @channel',
+                                            'attributes'   => [
+                                                'autocomplete' => 'off',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                            'after_widget' => 'telegram-screenshot-test',
+                                            'desc'         => '接收截图的群组、频道或个人 Chat ID。',
+                                        ],
+                                        [
+                                            'id'      => 'send_mode',
+                                            'type'    => 'button_set',
+                                            'title'   => '发送形式',
+                                            'options' => [
+                                                'photo'    => '图片',
+                                                'document' => '原图文件',
+                                            ],
+                                            'default' => 'photo',
+                                            'desc'    => '图片可直接预览；长图超限会自动改发原图文件，或直接选原图文件保持无损清晰度。',
                                         ],
                                     ],
                                 ],

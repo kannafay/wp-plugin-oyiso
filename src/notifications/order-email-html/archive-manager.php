@@ -235,7 +235,12 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                         $imagePath = Oyiso_New_Order_Email_Image_Renderer::handle($path, $order->get_id(), true);
                     } else {
                         $imagePath = $path;
-                        Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
+                            Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        }
+                        if (class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
+                            Oyiso_Telegram_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        }
                     }
                 } finally {
                     fclose($lock);
@@ -247,13 +252,24 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                     ], 'render_busy' === $imagePath->get_error_code() ? 409 : 502);
                 }
 
-                $result = class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)
-                    ? Oyiso_WeCom_Order_Image_Forwarder::getLastResult()
-                    : null;
+                $result = ['sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+                foreach (['Oyiso_WeCom_Order_Image_Forwarder', 'Oyiso_Telegram_Order_Image_Forwarder'] as $forwarder) {
+                    if (!class_exists($forwarder, false)) {
+                        continue;
+                    }
+                    $part = $forwarder::getLastResult();
+                    if (!is_array($part)) {
+                        continue;
+                    }
+                    $result['sent']    += (int) ($part['sent'] ?? 0);
+                    $result['skipped'] += (int) ($part['skipped'] ?? 0);
+                    $result['failed']  += (int) ($part['failed'] ?? 0);
+                    $result['errors']   = array_merge($result['errors'], is_array($part['errors'] ?? null) ? $part['errors'] : []);
+                }
                 $status = 'success';
                 $message = $isHtml ? '截图已重新生成。' : '已使用归档截图。';
 
-                if (null === $result || 0 === $result['sent'] + $result['skipped'] + $result['failed']) {
+                if (0 === $result['sent'] + $result['skipped'] + $result['failed']) {
                     $status = 'warning';
                     $message .= '没有已启用的发送渠道，请检查并保存转发配置。';
                 } else {
@@ -405,22 +421,83 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
             foreach ($records as &$record) {
                 unset($record['sortTime']);
                 $record['notification'] = ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法找到对应订单或读取通知记录。'];
-                if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
-                    $image = $record['images'][0]['filename'] ?? '';
-                    $filename = '' !== $image ? $image : ($record['html']['filename'] ?? '');
-                    try {
-                        $order = self::findArchiveOrder($filename);
-                        $record['notification'] = Oyiso_WeCom_Order_Image_Forwarder::getArchiveNotificationStatus(
-                            $order, '' !== $image ? $realDirectory . DIRECTORY_SEPARATOR . $image : ''
-                        );
-                    } catch (Throwable $exception) {
-                        // A deleted or renamed order must not hide the remaining archives.
-                    }
+                $image = $record['images'][0]['filename'] ?? '';
+                $filename = '' !== $image ? $image : ($record['html']['filename'] ?? '');
+                try {
+                    $order = self::findArchiveOrder($filename);
+                    $record['notification'] = self::getCombinedNotificationStatus(
+                        $order,
+                        '' !== $image ? $realDirectory . DIRECTORY_SEPARATOR . $image : ''
+                    );
+                } catch (Throwable $exception) {
+                    // A deleted or renamed order must not hide the remaining archives.
                 }
             }
             unset($record);
 
             return $records;
+        }
+
+        /** @return array{status: string, label: string, detail: string} */
+        private static function getCombinedNotificationStatus(WC_Order $order, string $imagePath): array {
+            if ('' === $imagePath) {
+                return ['status' => 'not_sent', 'label' => '未通知', 'detail' => '尚无归档截图，未发送截图通知。'];
+            }
+            try {
+                $hash = is_readable($imagePath) ? Oyiso_Private_Files::hash($imagePath) : false;
+            } catch (Throwable $error) {
+                $hash = false;
+            }
+            if (false === $hash) {
+                return ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法读取截图以核对通知回执。'];
+            }
+
+            $counts  = ['sent' => 0, 'failed' => 0, 'queued' => 0, 'sending' => 0, 'retrying' => 0, 'unknown' => 0];
+            $details = [];
+            $total   = 0;
+
+            foreach (['Oyiso_WeCom_Order_Image_Forwarder', 'Oyiso_Telegram_Order_Image_Forwarder'] as $forwarder) {
+                if (!class_exists($forwarder, false) || !method_exists($forwarder, 'getArchiveChannelSummary')) {
+                    continue;
+                }
+                $part = $forwarder::getArchiveChannelSummary($order, $imagePath, $hash);
+                foreach ($counts as $key => $val) {
+                    $counts[$key] += (int) ($part['counts'][$key] ?? 0);
+                }
+                $total  += (int) ($part['total'] ?? 0);
+                $details = array_merge($details, is_array($part['details'] ?? null) ? $part['details'] : []);
+            }
+
+            $labels  = ['sent' => '已通知', 'failed' => '通知失败', 'queued' => '待通知', 'sending' => '通知中', 'retrying' => '重试中', 'unknown' => '状态未知'];
+            $enabled = oyiso_is_wc_order_screenshot_forwarding_enabled();
+            if ($total > 0 && $counts['sent'] === $total) {
+                $status = 'sent';
+            } elseif ($counts['sent'] > 0) {
+                $status = 'partial';
+            } elseif (!$enabled) {
+                $status = 'disabled';
+            } elseif ($counts['sending'] > 0) {
+                $status = 'sending';
+            } elseif ($counts['retrying'] > 0) {
+                $status = 'retrying';
+            } elseif ($counts['queued'] > 0) {
+                $status = 'queued';
+            } elseif ($counts['failed'] > 0) {
+                $status = 'failed';
+            } else {
+                $status = 'unknown';
+            }
+
+            $label   = 'partial' === $status ? sprintf('部分通知 %d/%d', $counts['sent'], $total) : ($labels[$status] ?? '未启用');
+            $summary = $total > 0 ? sprintf('该截图已获 %d/%d 个渠道的成功回执。', $counts['sent'], $total) : '没有已启用的转发渠道。';
+            if ('unknown' === $status) {
+                $summary .= '没有该截图的成功回执，无法确认是否曾通知。';
+            }
+            if (!$enabled) {
+                $summary .= '截图转发当前未启用。';
+            }
+
+            return ['status' => $status, 'label' => $label, 'detail' => $summary . implode('；', $details)];
         }
 
         public static function deleteRecordFiles(
