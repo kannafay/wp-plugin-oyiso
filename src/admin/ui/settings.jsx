@@ -120,13 +120,13 @@ function SettingTabs({ keyId, titles }) {
             }
 
             if (nextPanel && typeof nextPanel.animate === 'function') {
-                const offset = active > prevIndex ? 8 : -8;
+                const offset = active > prevIndex ? 10 : -10;
                 const panelAnim = nextPanel.animate(
                     [
-                        { opacity: 0.45, transform: `translate3d(${offset}px, 0, 0)` },
+                        { opacity: 0, transform: `translate3d(${offset}px, 0, 0)` },
                         { opacity: 1, transform: 'translate3d(0, 0, 0)' },
                     ],
-                    { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                    { duration: 240, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }
                 );
                 panelAnimRef.current = panelAnim;
                 const clearPanel = () => {
