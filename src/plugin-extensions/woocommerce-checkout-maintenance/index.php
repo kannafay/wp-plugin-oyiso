@@ -38,10 +38,10 @@ final class Oyiso_WC_Checkout_Maintenance
     public static function getTemplateOptions(): array
     {
         return [
-            'default' => '商务留白',
-            'minimal' => '社论线条',
-            'soft' => '居中卡片',
-            'dark' => '深灰极夜',
+            'default' => '标准卡片',
+            'minimal' => '极简纯白',
+            'soft' => '居中提示',
+            'dark' => '深色模式',
         ];
     }
 

@@ -2175,34 +2175,32 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 46px;
-    block-size: 36px;
-    padding: 4px;
-    border: 1px solid var(--oyiso-input);
-    border-radius: var(--oyiso-radius-md);
-    background: var(--oyiso-bg);
+    flex: none;
+    inline-size: 20px;
+    block-size: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
     cursor: pointer;
     outline: none;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    transition: transform 140ms ease;
 }
 
 .oyiso-color-swatch-trigger:hover {
-    border-color: #b7c5dd;
+    transform: scale(1.06);
 }
 
-.oyiso-color-swatch-trigger:focus-visible,
-.oyiso-color-swatch-trigger[data-popup-open] {
-    border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
+.oyiso-color-swatch-trigger:focus-visible {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--oyiso-color-primary);
 }
 
 .oyiso-color-swatch-chip {
     display: block;
     inline-size: 100%;
     block-size: 100%;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
 }
 
 .oyiso-color-popover {
@@ -2357,26 +2355,29 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-color-popover-presets .oyiso-maintenance-color-preset {
     box-sizing: border-box;
-    width: 24px;
-    height: 24px;
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
     min-height: 0;
     margin: 0;
     padding: 0;
-    border: 2px solid #fff;
-    border-radius: var(--oyiso-radius-sm);
+    border: 0;
+    border-radius: 999px;
     background: var(--oyiso-preset-color);
-    box-shadow: 0 0 0 1px var(--oyiso-input);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
     cursor: pointer;
+    outline: none;
     transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
 .oyiso-color-popover-presets .oyiso-maintenance-color-preset:hover {
-    transform: scale(1.08);
-    box-shadow: 0 0 0 1.5px #8b9ebe;
+    transform: scale(1.1);
 }
 
 .oyiso-color-popover-presets .oyiso-maintenance-color-preset[aria-pressed="true"] {
-    box-shadow: 0 0 0 2px var(--oyiso-fg);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14), 0 0 0 2px #ffffff, 0 0 0 3.5px var(--oyiso-preset-color);
 }
 
 .oyiso-setting-body .CodeMirror {
