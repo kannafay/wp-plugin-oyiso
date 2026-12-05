@@ -56,7 +56,7 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
                     'class' => 'oyiso-maintenance-message-field',
                     'title' => '客户提示',
                     'default' => $defaults['message'],
-                    'height' => '180px',
+                    'height' => '110px',
                     'desc' => '支持可视化富文本编辑，也可切换至 HTML 输入代码。留空时使用默认提示。',
                 ],
                 [
