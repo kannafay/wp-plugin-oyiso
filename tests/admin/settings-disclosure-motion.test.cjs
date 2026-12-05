@@ -484,3 +484,60 @@ test('menu page transition slides upward when moving down and downward when movi
     assert.equal(animations[1].sectionId, 'shop/checkout-shipping');
     assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, -8px, 0)');
 });
+
+test('unsaved badge opens pending changes list and supports reverting a single setting', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    // Edit 1: toggle switcher on
+    const switchBtn = f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch');
+    switchBtn.click();
+    await settle();
+
+    // Edit 2: change shipping maintenance cascader method from flat_rate:4 to flat_rate:9
+    const cascaderTrigger = f.document.querySelector('.oyiso-cascader-trigger');
+    cascaderTrigger.click();
+    await settle();
+    const zoneButtons = [...f.document.querySelectorAll('.oyiso-cascader-col-parent .oyiso-cascader-option')];
+    zoneButtons[1].click();
+    await settle();
+    f.document.querySelector('.oyiso-cascader-col-child .oyiso-cascader-option').click();
+    await settle();
+
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'clickable unsaved badge should appear');
+    assert.equal(unsavedTrigger.querySelector('.oyiso-unsaved-count')?.textContent, '2');
+
+    unsavedTrigger.click();
+    await settle();
+
+    const items = [...f.document.querySelectorAll('.oyiso-unsaved-item')];
+    assert.equal(items.length, 2);
+    const titles = items.map(el => el.querySelector('.oyiso-unsaved-item-title')?.textContent);
+    assert.deepEqual(titles, ['运输方式维护', '启用下单维护']);
+    assert.equal(items[1].querySelector('.oyiso-unsaved-item-summary')?.textContent, '关 → 开');
+
+    // Revert ONLY 启用下单维护
+    items[1].querySelector('.oyiso-unsaved-item-revert').click();
+    await settle();
+
+    assert.equal(f.document.querySelector('[name="oyiso[oyiso_wc_checkout_maintenance_enabled]"]').value, '0', 'reverted switcher returns to baseline');
+    assert.equal(
+        f.document.querySelector('input[type="hidden"][name="oyiso[oyiso_wc_shipping_maintenance_rules][0][method]"]').value,
+        'flat_rate:9',
+        'other modified setting remains untouched'
+    );
+    assert.equal(f.document.querySelectorAll('.oyiso-unsaved-item').length, 1);
+    assert.equal(f.document.querySelector('.oyiso-unsaved-count')?.textContent, '1');
+
+    // Revert the remaining setting
+    f.document.querySelector('.oyiso-unsaved-item-revert').click();
+    await settle();
+
+    assert.equal(
+        f.document.querySelector('input[type="hidden"][name="oyiso[oyiso_wc_shipping_maintenance_rules][0][method]"]').value,
+        'flat_rate:4',
+        'remaining group setting reverts to baseline'
+    );
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved'), null, 'unsaved badge disappears once all items reverted');
+});

@@ -3,6 +3,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
+import { Popover } from '@base-ui/react/popover';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
@@ -489,7 +490,7 @@ function writeByName(settings, name, value) {
     else field[last] = value;
 }
 
-function formSnapshot(form) {
+function formSnapshotObject(form) {
     const settings = submittedSettings(form);
     if (window.tinymce?.editors?.length) {
         for (const editor of window.tinymce.editors) {
@@ -499,7 +500,289 @@ function formSnapshot(form) {
             }
         }
     }
-    return JSON.stringify(settings);
+    return settings;
+}
+
+function formSnapshot(form) {
+    return JSON.stringify(formSnapshotObject(form));
+}
+
+function stripTags(value) {
+    return typeof value === 'string' ? value.replace(/<[^>]*>/g, '').trim() : '';
+}
+
+function truncateText(value, max = 18) {
+    const str = String(value ?? '').trim().replace(/\s+/g, ' ');
+    if (!str) return '空';
+    return str.length > max ? str.slice(0, max - 1) + '…' : str;
+}
+
+function ownedOptionNames(field) {
+    if (field.widget === 'checkout-maintenance-template' && typeof field.name === 'string') {
+        const themeName = field.name.replace(/\[template\]$/, '[theme]');
+        return themeName !== field.name ? [field.name, themeName] : [field.name];
+    }
+    if (field.widget === 'agent-permissions') {
+        const writeName = field.widget_data?.writeOptionName || 'agent_write_tools';
+        return ['oyiso[agent_mcp_namespaces]', 'oyiso[' + writeName + ']'];
+    }
+    return typeof field.name === 'string' && field.name.startsWith('oyiso[') ? [field.name] : [];
+}
+
+function optionLabelFor(options, rawValue) {
+    const key = String(rawValue ?? '');
+    if (!options || typeof options !== 'object') return key || '空';
+    if (Array.isArray(options)) {
+        for (const group of options) {
+            if (!group || typeof group !== 'object') continue;
+            if (Array.isArray(group.children)) {
+                const match = group.children.find(child => String(child?.value ?? '') === key);
+                if (match) return `${group.label} / ${match.label}`;
+            } else if (String(group.value ?? '') === key) {
+                return String(group.label ?? key);
+            }
+        }
+        return key || '空';
+    }
+    if (Object.hasOwn(options, key) && typeof options[key] !== 'object') {
+        return String(options[key]);
+    }
+    for (const [groupLabel, children] of Object.entries(options)) {
+        if (children && typeof children === 'object' && Object.hasOwn(children, key)) {
+            return `${groupLabel} / ${children[key]}`;
+        }
+    }
+    return key || '空';
+}
+
+function normalizeListValue(value) {
+    if (Array.isArray(value)) return value.map(item => String(item ?? '')).filter(Boolean);
+    if (typeof value === 'string' && value !== '') return [value];
+    return [];
+}
+
+function formatFieldChange(field, beforeValues, afterValues) {
+    const before = beforeValues[0];
+    const after = afterValues[0];
+    if (field.type === 'switcher') {
+        const isOn = val => val === true || val === 1 || val === '1' || val === 'true';
+        return isOn(after) ? '关 → 开' : '开 → 关';
+    }
+    if (field.widget === 'checkout-maintenance-template') {
+        const templates = Array.isArray(field.widget_data?.templates) ? field.widget_data.templates : [];
+        const tplName = id => templates.find(item => item.id === id)?.label || String(id || '默认');
+        const themeName = val => (val === 'dark' ? '深色' : '浅色');
+        const parts = [];
+        if (String(before ?? '') !== String(after ?? '')) {
+            parts.push(`${tplName(before)} → ${tplName(after)}`);
+        }
+        if (beforeValues.length > 1 && String(beforeValues[1] ?? '') !== String(afterValues[1] ?? '')) {
+            parts.push(`${themeName(beforeValues[1])} → ${themeName(afterValues[1])}`);
+        }
+        return parts.join(' · ') || '样式已修改';
+    }
+    if (field.widget === 'checkout-maintenance-accent') {
+        return `${String(before || '默认')} → ${String(after || '默认')}`;
+    }
+    if (field.widget === 'agent-permissions') {
+        return '工具与权限已调整';
+    }
+    if (field.type === 'group') {
+        const prevCount = Array.isArray(before) ? before.length : 0;
+        const nextCount = Array.isArray(after) ? after.length : 0;
+        return prevCount !== nextCount ? `${prevCount} 条 → ${nextCount} 条` : '规则已修改';
+    }
+    if ((field.type === 'select' && field.multiple) || field.type === 'checkbox') {
+        const prevList = normalizeListValue(before);
+        const nextList = normalizeListValue(after);
+        if (nextList.length <= 2 && prevList.length <= 2) {
+            const fmt = list => (list.length ? list.map(v => optionLabelFor(field.options, v)).join('、') : '未选');
+            return `${truncateText(fmt(prevList), 16)} → ${truncateText(fmt(nextList), 16)}`;
+        }
+        return `已选 ${prevList.length} 项 → ${nextList.length} 项`;
+    }
+    if (field.type === 'select' || field.type === 'radio' || field.type === 'button_set' || field.type === 'cascader') {
+        return `${truncateText(optionLabelFor(field.options, before), 16)} → ${truncateText(optionLabelFor(field.options, after), 16)}`;
+    }
+    if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
+        return String(after ?? '').trim() ? '密钥已修改' : '密钥已清空';
+    }
+    if (['wp_editor', 'rich_editor', 'code_editor', 'textarea'].includes(field.type)) {
+        return String(after ?? '').trim() ? '内容已修改' : '内容已清空';
+    }
+    const unit = field.unit ? ` ${field.unit}` : '';
+    const formatScalar = val => {
+        const str = String(val ?? '').trim();
+        return str ? truncateText(str, 16) + unit : '空';
+    };
+    return `${formatScalar(before)} → ${formatScalar(after)}`;
+}
+
+const WIDGET_FALLBACK_TITLES = {
+    'agent-permissions': '工具与写操作权限',
+    'checkout-maintenance-template': '弹窗样式与主题',
+    'checkout-maintenance-accent': '主题强调色',
+};
+
+function resolveFieldTitle(field, host) {
+    const title = stripTags(field.title);
+    if (title) return title;
+    const domLabel = host?.closest('.oyiso-setting')?.querySelector(':scope > .oyiso-setting-title .oyiso-setting-label')?.textContent?.trim();
+    if (domLabel) return domLabel;
+    if (field.widget && WIDGET_FALLBACK_TITLES[field.widget]) return WIDGET_FALLBACK_TITLES[field.widget];
+    return field.id || '设置项';
+}
+
+function computeDirtyItems(currentObj, baselineObj, fields, form, sectionTitles) {
+    if (!currentObj || !baselineObj) return [];
+    const items = [];
+    const coveredNames = new Set();
+
+    for (const field of fields) {
+        const names = ownedOptionNames(field);
+        if (!names.length) continue;
+        for (const name of names) coveredNames.add(name);
+        const beforeValues = names.map(name => readByName(baselineObj, name));
+        const afterValues = names.map(name => readByName(currentObj, name));
+        const changed = names.some((_, index) => JSON.stringify(beforeValues[index] ?? null) !== JSON.stringify(afterValues[index] ?? null));
+        if (!changed) continue;
+
+        const host = form.querySelector('[data-setting-control="' + field.key + '"]');
+        const sectionId = host?.closest('[data-section-id]')?.dataset.sectionId || '';
+        items.push({
+            key: field.key,
+            id: field.id || '',
+            names,
+            title: resolveFieldTitle(field, host),
+            sectionId,
+            sectionTitle: sectionTitles.get(sectionId) || '',
+            summary: formatFieldChange(field, beforeValues, afterValues),
+            isField: true,
+        });
+    }
+
+    // Fallback for any raw oyiso[...] inputs not managed by baselineFields.
+    const allTopKeys = new Set([...Object.keys(baselineObj), ...Object.keys(currentObj)]);
+    for (const topKey of allTopKeys) {
+        const fullName = 'oyiso[' + topKey + ']';
+        let covered = coveredNames.has(fullName);
+        if (!covered) {
+            for (const name of coveredNames) {
+                if (name.startsWith(fullName + '[')) {
+                    covered = true;
+                    break;
+                }
+            }
+        }
+        if (covered) continue;
+        const beforeVal = baselineObj[topKey];
+        const afterVal = currentObj[topKey];
+        if (JSON.stringify(beforeVal ?? null) === JSON.stringify(afterVal ?? null)) continue;
+
+        const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(fullName)
+            : fullName.replace(/["\\]/g, '\\$&');
+        const input = form.querySelector(`[name="${escaped}"], [name^="${escaped}["]`);
+        const settingRow = input?.closest('.oyiso-setting');
+        const sectionId = (settingRow || input)?.closest('[data-section-id]')?.dataset.sectionId || '';
+        const title = settingRow?.querySelector(':scope > .oyiso-setting-title .oyiso-setting-label')?.textContent?.trim() || topKey;
+        items.push({
+            key: 'raw:' + topKey,
+            id: topKey,
+            names: [fullName],
+            title,
+            sectionId,
+            sectionTitle: sectionTitles.get(sectionId) || '',
+            summary: '已修改',
+            isField: false,
+        });
+    }
+
+    return items;
+}
+
+function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRevertItem, onRevertAll }) {
+    const [open, setOpen] = useState(false);
+
+    useEffect(() => {
+        if (!items.length && open) setOpen(false);
+    }, [items.length, open]);
+
+    const showSectionTag = items.some(item => item.sectionId && item.sectionId !== activeSection);
+
+    return (
+        <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+            <Popover.Trigger
+                type="button"
+                className="oyiso-badge oyiso-settings-unsaved oyiso-settings-unsaved-trigger"
+                data-tone="warning"
+                aria-label={`查看 ${items.length || ''} 项未保存的更改`}
+            >
+                <span className="oyiso-badge-dot" aria-hidden="true" />
+                <span>未保存</span>
+                {items.length > 0 ? <span className="oyiso-unsaved-count">{items.length}</span> : null}
+                <ChevronDown size={12} strokeWidth={2.2} className="oyiso-unsaved-chevron" aria-hidden="true" />
+            </Popover.Trigger>
+            <Popover.Portal>
+                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={12}>
+                    <Popover.Popup className="oyiso-settings-popup oyiso-unsaved-popover" aria-label="未保存的更改">
+                        <div className="oyiso-unsaved-header">
+                            <span className="oyiso-unsaved-heading">
+                                未保存的更改
+                                {items.length > 0 ? <span className="oyiso-unsaved-total">{items.length}</span> : null}
+                            </span>
+                            <button
+                                type="button"
+                                className="oyiso-unsaved-revert-all"
+                                disabled={saving}
+                                onClick={() => {
+                                    setOpen(false);
+                                    onRevertAll();
+                                }}
+                            >
+                                全部撤回
+                            </button>
+                        </div>
+                        <div className="oyiso-unsaved-list">
+                            {items.length ? items.map(item => (
+                                <div key={item.key} className="oyiso-unsaved-item">
+                                    <button
+                                        type="button"
+                                        className="oyiso-unsaved-item-jump"
+                                        onClick={() => {
+                                            setOpen(false);
+                                            onLocate(item);
+                                        }}
+                                    >
+                                        <span className="oyiso-unsaved-item-top">
+                                            <span className="oyiso-unsaved-item-title">{item.title}</span>
+                                            {showSectionTag && item.sectionTitle ? (
+                                                <span className="oyiso-unsaved-item-section">{item.sectionTitle}</span>
+                                            ) : null}
+                                        </span>
+                                        <span className="oyiso-unsaved-item-summary">{item.summary}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="oyiso-unsaved-item-revert"
+                                        disabled={saving}
+                                        title={`撤回「${item.title}」`}
+                                        aria-label={`撤回 ${item.title}`}
+                                        onClick={() => onRevertItem(item)}
+                                    >
+                                        <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                        <span>撤回</span>
+                                    </button>
+                                </div>
+                            )) : (
+                                <div className="oyiso-unsaved-empty">当前存在未保存的表单改动</div>
+                            )}
+                        </div>
+                    </Popover.Popup>
+                </Popover.Positioner>
+            </Popover.Portal>
+        </Popover.Root>
+    );
 }
 
 function applyOptionsToFields(previous, options) {
@@ -636,6 +919,9 @@ function Settings({ schema, config, form }) {
     const [overview, setOverview] = useState(schema.overview || {});
     const [baselineFields, setBaselineFields] = useState(schema.fields);
     const [revertEpoch, setRevertEpoch] = useState(0);
+    const [fieldRevertEpochs, setFieldRevertEpochs] = useState({});
+    const [singleRevertTick, setSingleRevertTick] = useState(0);
+    const [dirtyItems, setDirtyItems] = useState([]);
     const displayedPage = useRef(active);
     const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null });
     useBodyScrollbar();
@@ -650,6 +936,18 @@ function Settings({ schema, config, form }) {
     const dirty = useRef(false);
     const revision = useRef(0);
     const baselineSnapshot = useRef(null);
+    const baselineSettingsRef = useRef(null);
+    const baselineFieldsRef = useRef(baselineFields);
+    baselineFieldsRef.current = baselineFields;
+
+    const sectionTitles = useMemo(() => {
+        const map = new Map();
+        if (overviewHost) map.set('overview', '概览');
+        for (const page of allLinks) map.set(page.id, page.title);
+        return map;
+    }, [allLinks, overviewHost]);
+    const sectionTitlesRef = useRef(sectionTitles);
+    sectionTitlesRef.current = sectionTitles;
 
     const searchIndex = useMemo(() => allLinks.map(page => ({
         ...page,
@@ -689,6 +987,68 @@ function Settings({ schema, config, form }) {
     function markUnsaved(value) {
         dirty.current = value;
         setUnsaved(value);
+    }
+
+    function captureBaseline() {
+        const snapshot = formSnapshotObject(form);
+        baselineSettingsRef.current = snapshot;
+        baselineSnapshot.current = JSON.stringify(snapshot);
+        setDirtyItems([]);
+        markUnsaved(false);
+    }
+
+    function syncDirtyState() {
+        if (baselineSnapshot.current === null || baselineSettingsRef.current === null) return;
+        const currentObj = formSnapshotObject(form);
+        const changed = JSON.stringify(currentObj) !== baselineSnapshot.current;
+        if (!changed) {
+            setDirtyItems([]);
+            markUnsaved(false);
+            return;
+        }
+        const items = computeDirtyItems(currentObj, baselineSettingsRef.current, baselineFieldsRef.current, form, sectionTitlesRef.current);
+        setDirtyItems(items);
+        markUnsaved(true);
+    }
+
+    function locateSetting(item) {
+        const highlight = () => {
+            const host = item.isField
+                ? form.querySelector('[data-setting-control="' + item.key + '"]')
+                : form.querySelector(`[name="${item.names?.[0] || ''}"]`);
+            const row = host?.closest('.oyiso-setting') || host;
+            if (!row) return;
+            // Expand hidden tab or collapsed config card if needed.
+            const tabPanel = row.closest('.oyiso-settings-tab-content[hidden]');
+            if (tabPanel?.dataset?.settingsTab) {
+                document.getElementById(`${tabPanel.dataset.settingsTab}-tab-${tabPanel.dataset.tabIndex}`)?.click();
+            }
+            const collapsibleBody = row.closest('[data-setting-collapsible-body]');
+            if (collapsibleBody) {
+                const key = collapsibleBody.dataset.settingCollapsibleBody;
+                const trigger = form.querySelector(`[data-setting-collapsible-trigger="${key}"] .oyiso-settings-disclosure-trigger[aria-expanded="false"], [data-setting-collapsible="${key}"] .oyiso-settings-disclosure-trigger[aria-expanded="false"]`);
+                trigger?.click();
+            }
+            requestAnimationFrame(() => {
+                row.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof row.animate === 'function') {
+                    row.animate(
+                        [
+                            { backgroundColor: 'rgba(245, 158, 11, 0.14)' },
+                            { backgroundColor: 'rgba(245, 158, 11, 0)' },
+                        ],
+                        { duration: 900, easing: 'ease-out' }
+                    );
+                }
+            });
+        };
+
+        if (item.sectionId && item.sectionId !== active) {
+            select(item.sectionId);
+            window.setTimeout(highlight, 180);
+        } else {
+            highlight();
+        }
     }
 
     useLayoutEffect(() => {
@@ -1011,11 +1371,8 @@ function Settings({ schema, config, form }) {
 
     useLayoutEffect(() => {
         refreshDependencies(form);
-        baselineSnapshot.current = formSnapshot(form);
-        const syncDirty = () => {
-            if (baselineSnapshot.current === null) return;
-            markUnsaved(formSnapshot(form) !== baselineSnapshot.current);
-        };
+        captureBaseline();
+        const syncDirty = () => syncDirtyState();
         const change = event => {
             if (!event.target.name?.startsWith('oyiso[') &&
                 !event.target.matches?.('[data-agent-plugin-toggle], [data-agent-write-toggle]')) return;
@@ -1033,8 +1390,7 @@ function Settings({ schema, config, form }) {
             event.returnValue = '';
         };
         const restored = () => {
-            baselineSnapshot.current = formSnapshot(form);
-            markUnsaved(false);
+            captureBaseline();
         };
         const boundEditors = new Map();
         const bindTinyMceEditor = editor => {
@@ -1048,7 +1404,7 @@ function Settings({ schema, config, form }) {
             const onEditorInit = () => {
                 textarea.defaultValue = editor.getContent?.() ?? textarea.value ?? '';
                 if (!dirty.current) {
-                    baselineSnapshot.current = formSnapshot(form);
+                    captureBaseline();
                 }
             };
             editor.on?.('change input keyup Undo Redo SetContent', onEditorChange);
@@ -1129,6 +1485,7 @@ function Settings({ schema, config, form }) {
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
             if (operation === 'save' && rejected.length === 0 && snapshot) {
+                baselineSettingsRef.current = snapshot;
                 baselineSnapshot.current = JSON.stringify(snapshot);
                 if (window.tinymce?.editors?.length) {
                     for (const editor of window.tinymce.editors) {
@@ -1138,18 +1495,29 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
-                setBaselineFields(previous => applyOptionsToFields(previous, snapshot));
+                const nextFields = applyOptionsToFields(baselineFieldsRef.current, snapshot);
+                baselineFieldsRef.current = nextFields;
+                setBaselineFields(nextFields);
+                setFieldRevertEpochs({});
             } else if (operation !== 'save') {
                 if (result.data.options && typeof result.data.options === 'object') {
-                    setBaselineFields(previous => applyOptionsToFields(previous, result.data.options));
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options);
+                    baselineFieldsRef.current = nextFields;
+                    setBaselineFields(nextFields);
                 }
+                setFieldRevertEpochs({});
                 setRevertEpoch(epoch => epoch + 1);
             }
             const stillDirty = operation === 'save' && (
                 rejected.length > 0
                 || (submittedRevision !== revision.current && formSnapshot(form) !== baselineSnapshot.current)
             );
-            markUnsaved(stillDirty);
+            if (stillDirty) {
+                syncDirtyState();
+            } else {
+                setDirtyItems([]);
+                markUnsaved(false);
+            }
             if (result.data.overview) setOverview(result.data.overview);
             setErrors(invalid);
             if (rejected.length) {
@@ -1180,11 +1548,55 @@ function Settings({ schema, config, form }) {
                 }
             }
         }
+        setFieldRevertEpochs({});
         setRevertEpoch(epoch => epoch + 1);
         setErrors({});
+        setDirtyItems([]);
         markUnsaved(false);
         document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
         showSaveResult('已撤回更改');
+    }
+
+    function handleRevertItem(item) {
+        if (saving || pending.current) return;
+        if (item.isField) {
+            const host = form.querySelector('[data-setting-control="' + item.key + '"]');
+            if (host && window.tinymce?.editors?.length) {
+                for (const editor of window.tinymce.editors) {
+                    const textarea = editor.getElement?.();
+                    if (textarea && host.contains(textarea)) {
+                        editor.setContent(textarea.defaultValue || '');
+                    }
+                }
+            }
+            setFieldRevertEpochs(prev => ({ ...prev, [item.key]: (prev[item.key] || 0) + 1 }));
+        } else if (item.names?.length) {
+            for (const name of item.names) {
+                const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                    ? CSS.escape(name)
+                    : name.replace(/["\\]/g, '\\$&');
+                for (const el of form.querySelectorAll(`[name="${escaped}"], [name^="${escaped}["]`)) {
+                    if (el.tagName === 'SELECT') {
+                        for (const option of el.options) option.selected = option.defaultSelected;
+                        el.dispatchEvent(new Event('oyiso-select-sync'));
+                    } else if (el.type === 'checkbox' || el.type === 'radio') {
+                        el.checked = el.defaultChecked;
+                        el.dispatchEvent(new Event('oyiso-checkbox-sync'));
+                    } else if ('defaultValue' in el) {
+                        el.value = el.defaultValue;
+                    }
+                }
+            }
+        }
+        if (item.id) {
+            setErrors(prev => {
+                if (!Object.hasOwn(prev, item.id)) return prev;
+                const next = { ...prev };
+                delete next[item.id];
+                return next;
+            });
+        }
+        setSingleRevertTick(tick => tick + 1);
     }
 
     useLayoutEffect(() => {
@@ -1196,9 +1608,15 @@ function Settings({ schema, config, form }) {
         for (const element of form.querySelectorAll('input[type="checkbox"][data-oyiso-checkbox]')) {
             element.dispatchEvent(new Event('oyiso-checkbox-sync'));
         }
-        baselineSnapshot.current = formSnapshot(form);
-        markUnsaved(false);
+        captureBaseline();
     }, [form, revertEpoch]);
+
+    useLayoutEffect(() => {
+        if (singleRevertTick === 0) return;
+        refreshDependencies(form);
+        syncDirtyState();
+        requestAnimationFrame(() => window.jQuery?.(document).trigger('wp-pin-menu'));
+    }, [form, singleRevertTick]);
 
     useEffect(() => {
         const submit = event => {
@@ -1253,10 +1671,14 @@ function Settings({ schema, config, form }) {
                         ) : null}
                         <h1 className="oyiso-settings-title">{pageTitle}</h1>
                         {unsaved ? (
-                            <span className="oyiso-badge oyiso-settings-unsaved" data-tone="warning">
-                                <span className="oyiso-badge-dot" aria-hidden="true" />
-                                未保存
-                            </span>
+                            <UnsavedChangesPopover
+                                items={dirtyItems}
+                                activeSection={active}
+                                saving={saving}
+                                onLocate={locateSetting}
+                                onRevertItem={handleRevertItem}
+                                onRevertAll={handleRevert}
+                            />
                         ) : null}
                     </div>
                     <HeaderActions
@@ -1297,12 +1719,13 @@ function Settings({ schema, config, form }) {
                     || field.widget === 'checkout-maintenance-template'
                     || field.widget === 'checkout-maintenance-accent'
                 );
+                const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
                 return createPortal(
                     <SettingControl
-                        key={resettable && !inPlaceRevert ? field.key + '-' + revertEpoch : field.key}
+                        key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}
                         field={field}
                         config={config}
-                        revertEpoch={inPlaceRevert || field.widget === 'checkout-maintenance-preview' ? revertEpoch : 0}
+                        revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
                     />,
                     host,
                     field.key
