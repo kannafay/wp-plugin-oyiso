@@ -32,8 +32,31 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}
                 title: '运输方式维护',
                 button_title: '新增维护规则',
                 accordion_title_prefix: '维护规则',
-                value: [{ enabled: true, mode: 'hide', message: 'Maintenance' }],
+                value: [{ method: 'flat_rate:4', enabled: true, mode: 'hide', message: 'Maintenance' }],
                 fields: [
+                    {
+                        id: 'method',
+                        type: 'cascader',
+                        title: '运输方式',
+                        placeholder: '选择配送区域 / 运输方式',
+                        options: [
+                            {
+                                value: 'zone:1',
+                                label: 'PL',
+                                children: [
+                                    { value: 'flat_rate:4', label: 'DPD', meta: 'flat_rate:4' },
+                                    { value: 'inpost_paczkomaty:6', label: 'InPost', meta: 'inpost_paczkomaty:6' },
+                                ],
+                            },
+                            {
+                                value: 'zone:2',
+                                label: 'DE',
+                                children: [
+                                    { value: 'flat_rate:9', label: 'DHL', meta: 'flat_rate:9' },
+                                ],
+                            },
+                        ],
+                    },
                     { id: 'enabled', type: 'switcher', title: '进入维护', label: '关闭后恢复', default: true },
                     { id: 'mode', type: 'button_set', title: '维护时展示', options: { hide: '隐藏', disabled: '置灰' }, default: 'hide' },
                     { id: 'message', type: 'textarea', title: '客户提示', default: 'Maintenance', dependency: ['mode', '==', 'disabled'] },
@@ -358,4 +381,38 @@ test('reset_page and reset_all restore defaults in place without reloading the p
         assert.equal(f.document.querySelectorAll('.oyiso-setting-group-slot').length, 0, `${expectedOp} restores group rows in place`);
         assert.equal(f.document.querySelector('.oyiso-settings-unsaved'), null, `${expectedOp} clears unsaved badge`);
     }
+});
+
+test('cascader displays saved zone/method path and updates value across zones', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const trigger = f.document.querySelector('.oyiso-cascader-trigger');
+    assert.ok(trigger, 'cascader trigger should render');
+    assert.match(trigger.textContent, /PL.*\/.*DPD.*\(flat_rate:4\)/);
+
+    const hidden = f.document.querySelector('input[type="hidden"][name="oyiso[oyiso_wc_shipping_maintenance_rules][0][method]"]');
+    assert.equal(hidden.value, 'flat_rate:4');
+
+    trigger.click();
+    await settle();
+
+    const parentOptions = [...f.document.querySelectorAll('.oyiso-cascader-col-parent .oyiso-cascader-option')];
+    assert.equal(parentOptions.length, 2);
+    assert.equal(parentOptions[0].dataset.active, 'true');
+    assert.equal(parentOptions[0].dataset.selected, 'true');
+
+    // Switch to DE zone on the left column, then pick DHL on the right column.
+    parentOptions[1].click();
+    await settle();
+
+    const childOptions = [...f.document.querySelectorAll('.oyiso-cascader-col-child .oyiso-cascader-option')];
+    assert.equal(childOptions.length, 1);
+    assert.match(childOptions[0].textContent, /DHL/);
+    childOptions[0].click();
+    await settle();
+
+    assert.equal(hidden.value, 'flat_rate:9');
+    assert.match(trigger.textContent, /DE.*\/.*DHL.*\(flat_rate:9\)/);
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved'), 'selecting a cascader option marks form unsaved');
 });

@@ -58,6 +58,52 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
         }
 
         /**
+         * @return list<array{value: string, label: string, children: list<array{value: string, label: string, meta: string}>}>
+         */
+        public static function getMethodGroups(): array
+        {
+            $groups = [];
+            $zones = WC_Shipping_Zones::get_zones();
+            $other_zone = new WC_Shipping_Zone(0);
+            $zones[0] = [
+                'id' => 0,
+                'zone_id' => 0,
+                'zone_name' => $other_zone->get_zone_name(),
+                'shipping_methods' => $other_zone->get_shipping_methods(true),
+            ];
+
+            foreach ($zones as $zone_id => $zone) {
+                $children = [];
+                foreach ($zone['shipping_methods'] as $method) {
+                    if (!$method->is_enabled()) {
+                        continue;
+                    }
+
+                    $key = $method->id . ':' . $method->get_instance_id();
+                    $title = trim(wp_strip_all_tags($method->get_title()));
+                    $children[] = [
+                        'value' => $key,
+                        'label' => $title !== '' ? $title : $key,
+                        'meta' => $key,
+                    ];
+                }
+
+                if ($children === []) {
+                    continue;
+                }
+
+                $resolved_zone_id = (string) ($zone['zone_id'] ?? $zone['id'] ?? $zone_id);
+                $groups[] = [
+                    'value' => 'zone:' . $resolved_zone_id,
+                    'label' => (string) $zone['zone_name'],
+                    'children' => $children,
+                ];
+            }
+
+            return $groups;
+        }
+
+        /**
          * @param array<array-key, mixed>|string|null $value settings group field value.
          * @return list<array{method: string, enabled: bool, mode: 'hide'|'disabled', message: string}>
          */

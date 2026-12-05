@@ -9,7 +9,7 @@ import { Switch } from '@base-ui/react/switch';
 import { Toggle as BaseToggle } from '@base-ui/react/toggle';
 import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
-import { SettingsCheckbox, SettingsSelect } from './form-controls';
+import { SettingsCascader, SettingsCheckbox, SettingsSelect } from './form-controls';
 import { RichEditor } from './rich-editor';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
 
@@ -265,6 +265,74 @@ function SingleSelect({ field, revertEpoch = 0 }) {
     );
 }
 
+function normalizeCascaderGroups(options) {
+    if (!options || typeof options !== 'object') return [];
+    if (Array.isArray(options)) {
+        return options
+            .filter(group => group && typeof group === 'object' && Array.isArray(group.children) && group.children.length > 0)
+            .map(group => ({
+                value: String(group.value ?? group.label ?? ''),
+                label: String(group.label ?? group.value ?? ''),
+                children: group.children
+                    .filter(child => child && typeof child === 'object')
+                    .map(child => ({
+                        value: String(child.value ?? ''),
+                        label: String(child.label ?? child.value ?? ''),
+                        meta: child.meta ? String(child.meta) : '',
+                    })),
+            }))
+            .filter(group => group.children.length > 0);
+    }
+    return Object.entries(options)
+        .filter(([, children]) => children && typeof children === 'object')
+        .map(([groupLabel, children]) => ({
+            value: groupLabel,
+            label: groupLabel,
+            children: Object.entries(children).map(([value, label]) => ({
+                value,
+                label: String(label),
+                meta: '',
+            })),
+        }))
+        .filter(group => group.children.length > 0);
+}
+
+function CascaderField({ field, revertEpoch = 0 }) {
+    const groups = normalizeCascaderGroups(field.options);
+    const props = propsFor(field);
+    const initial = text(field.value);
+    const [value, setValue] = useState(() => initial);
+    const input = useRef(null);
+    const lastRevert = useRef(revertEpoch);
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        if (value !== initial) setValue(initial);
+    }
+
+    return (
+        <>
+            <SettingsCascader
+                id={props.id}
+                groups={groups}
+                value={value}
+                placeholder={field.placeholder || '请选择'}
+                emptyLabel={field.settings?.no_results_text || '暂无可选项'}
+                disabled={props.disabled}
+                aria-labelledby={props['aria-labelledby']}
+                aria-describedby={props['aria-describedby']}
+                onValueChange={next => {
+                    const resolved = next ?? '';
+                    setValue(resolved);
+                    input.current.value = resolved;
+                    notifyChange(input.current);
+                }}
+            />
+            <input ref={input} type="hidden" name={field.name} value={value} disabled={props.disabled} readOnly />
+        </>
+    );
+}
+
 function SegmentedField({ field, revertEpoch = 0 }) {
     const options = choicesFor(field);
     const disabled = propsFor(field).disabled;
@@ -454,7 +522,7 @@ function MultiSelect({ field }) {
             <Combobox.Portal>
                 <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8}>
                     <Combobox.Popup className="oyiso-settings-options">
-                        <Combobox.Empty className="oyiso-settings-empty">没有匹配的选项</Combobox.Empty>
+                        <Combobox.Empty className="oyiso-settings-empty">{field.settings?.no_results_text || '没有匹配的选项'}</Combobox.Empty>
                         <Combobox.List>
                             {item => (
                                 <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
@@ -886,6 +954,8 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
         control = <CodeEditor field={field} config={config} />;
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
+    } else if (field.type === 'cascader') {
+        control = <CascaderField field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'select') {
         control = field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'number') {

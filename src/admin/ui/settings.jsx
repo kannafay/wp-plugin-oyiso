@@ -1280,6 +1280,7 @@ function Settings({ schema, config, form }) {
                     || field.type === 'wp_editor'
                     || field.type === 'rich_editor'
                     || (field.type === 'select' && !field.multiple)
+                    || field.type === 'cascader'
                     || field.widget === 'checkout-maintenance-template'
                     || field.widget === 'checkout-maintenance-accent'
                 );

@@ -34,11 +34,14 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                 'fields' => [
                     [
                         'id' => 'method',
-                        'type' => 'select',
+                        'type' => 'cascader',
                         'title' => '运输方式',
-                        'placeholder' => '选择当前已启用的运输方式',
-                        'options' => 'Oyiso_WC_Shipping_Maintenance::getMethodOptions',
-                        'desc' => '按配送区域区分，同类运输方式可分别维护。',
+                        'placeholder' => '选择配送区域 / 运输方式',
+                        'options' => 'Oyiso_WC_Shipping_Maintenance::getMethodGroups',
+                        'settings' => [
+                            'no_results_text' => '暂无已启用的运输方式',
+                        ],
+                        'desc' => '先选择配送区域，再选择具体运输方式。',
                     ],
                     [
                         'id' => 'enabled',

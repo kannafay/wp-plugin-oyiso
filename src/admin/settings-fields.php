@@ -111,7 +111,9 @@ final class Oyiso_Admin_Settings_Fields
         ]));
         if (isset($field['options'])) {
             $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
-            $result['options'] = (object) (is_array($options) ? $options : []);
+            $result['options'] = is_array($options) && $options !== [] && array_is_list($options)
+                ? $options
+                : (object) (is_array($options) ? $options : []);
         }
         if (isset($field['widget_data'])) {
             $result['widget_data'] = is_callable($field['widget_data']) ? ($field['widget_data'])() : $field['widget_data'];
