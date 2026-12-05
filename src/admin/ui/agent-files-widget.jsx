@@ -128,6 +128,7 @@ export function AgentFilesWidget() {
     const [selectedIds, setSelectedIds] = useState(() => new Set());
     const [search, setSearch] = useState('');
     const [typeFilter, setTypeFilter] = useState('');
+    const [appliedFilter, setAppliedFilter] = useState(false);
 
     // Delete confirm dialog state
     const [deleteDialog, setDeleteDialog] = useState({ open: false, ids: [], error: '', busy: false });
@@ -257,6 +258,7 @@ export function AgentFilesWidget() {
         setLoading(true);
         setSelectedIds(new Set());
         setNotice('');
+        setAppliedFilter(Boolean(String(nextSearch || '').trim() || nextType));
         try {
             const query = new URLSearchParams({
                 page: String(nextPage),
@@ -579,7 +581,7 @@ export function AgentFilesWidget() {
                         {loading && !items.length ? (
                             <tr><td colSpan={7}>正在加载文件…</td></tr>
                         ) : !items.length ? (
-                            <tr><td colSpan={7}>暂无符合条件的附件</td></tr>
+                            <tr><td colSpan={7}>{appliedFilter ? '暂无匹配的附件' : '暂无附件'}</td></tr>
                         ) : items.map(file => {
                             const previewable = canPreviewAgentFile(file);
                             return (

@@ -9,6 +9,7 @@ final class Oyiso_Login_Protection
     private const PREFIX = '_oyiso_login_limit_';
     private const CLEANUP_HOOK = 'oyiso_cleanup_login_limits';
     private const UNLOCK_ACTION = 'oyiso_unlock_login_limits';
+    private const LIST_ACTION = 'oyiso_list_login_limits';
 
     private readonly int $maxAttempts;
     private readonly int $windowSeconds;
@@ -29,6 +30,7 @@ final class Oyiso_Login_Protection
         $protection = new self($wpdb, $options);
         add_action(self::CLEANUP_HOOK, [$protection, 'cleanup']);
         add_action('wp_ajax_' . self::UNLOCK_ACTION, [$protection, 'unlock']);
+        add_action('wp_ajax_' . self::LIST_ACTION, [$protection, 'listRecords']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAssets'], 25);
 
         if (!empty($options['opt-limit-login'])) {
@@ -57,7 +59,8 @@ final class Oyiso_Login_Protection
         return is_numeric($value) ? max($min, min($max, (int) $value)) : $default;
     }
 
-    private function clientKey(): ?string
+    /** @return array{key: string, ip: string}|null */
+    private function clientIdentity(): ?array
     {
         // API credentials use separate authentication. Never trust arbitrary proxy headers.
         if ((defined('REST_REQUEST') && REST_REQUEST) || (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST)) {
@@ -75,7 +78,16 @@ final class Oyiso_Login_Protection
         if (strlen($packed) === 16 && substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
             $packed = substr($packed, 12);
         }
-        return self::PREFIX . hash_hmac('sha256', $packed, wp_salt('auth'));
+        $normalizedIp = inet_ntop($packed);
+        return [
+            'key' => self::PREFIX . hash_hmac('sha256', $packed, wp_salt('auth')),
+            'ip' => is_string($normalizedIp) ? $normalizedIp : $ip,
+        ];
+    }
+
+    private function clientKey(): ?string
+    {
+        return $this->clientIdentity()['key'] ?? null;
     }
 
     private function read(string $key): ?string
@@ -99,13 +111,41 @@ final class Oyiso_Login_Protection
     /** @return array{int, int, int} Expiry, failure count, locked-until timestamp. */
     private function state(?string $value, int $now): array
     {
-        if ($value !== null && preg_match('/^(\d+):(\d+):(\d+)$/D', $value)) {
-            [$expires, $count, $lockedUntil] = array_map('intval', explode(':', $value));
-            if ($expires > $now) {
-                return [$expires, $count, $lockedUntil];
+        if ($value !== null) {
+            $core = explode('|', $value, 2)[0];
+            if (preg_match('/^(\d+):(\d+):(\d+)$/D', $core)) {
+                [$expires, $count, $lockedUntil] = array_map('intval', explode(':', $core));
+                if ($expires > $now) {
+                    return [$expires, $count, $lockedUntil];
+                }
             }
         }
         return [$now + $this->windowSeconds, 0, 0];
+    }
+
+    /** @return array{expires: int, count: int, locked_until: int, last_attempt: int, ip: string, username: string}|null */
+    private function parseRecord(string $value, int $now): ?array
+    {
+        $parts = explode('|', $value, 4);
+        $core = $parts[0] ?? '';
+        if (!preg_match('/^(\d+):(\d+):(\d+)$/D', $core)) {
+            return null;
+        }
+        [$expires, $count, $lockedUntil] = array_map('intval', explode(':', $core));
+        if ($expires <= $now) {
+            return null;
+        }
+        $lastAttempt = isset($parts[1]) && ctype_digit($parts[1]) ? (int) $parts[1] : 0;
+        $ip = isset($parts[2]) ? trim($parts[2]) : '';
+        $username = isset($parts[3]) ? trim(rawurldecode($parts[3])) : '';
+        return [
+            'expires' => $expires,
+            'count' => $count,
+            'locked_until' => $lockedUntil,
+            'last_attempt' => $lastAttempt,
+            'ip' => $ip !== '' ? $ip : '历史加密记录',
+            'username' => $username,
+        ];
     }
 
     private function limitedError(): WP_Error
@@ -130,10 +170,14 @@ final class Oyiso_Login_Protection
         string $username,
         #[SensitiveParameter] string $password
     ): WP_User|WP_Error|null|false {
-        $key = $this->clientKey();
+        $identity = $this->clientIdentity();
+        $key = $identity['key'] ?? null;
         if ($key === null || $username === '' || $password === '') {
             return $user;
         }
+        $clientIp = $identity['ip'];
+        $safeUser = sanitize_text_field($username);
+        $safeUser = function_exists('mb_substr') ? mb_substr($safeUser, 0, 64) : substr($safeUser, 0, 64);
         $failed = $user instanceof WP_Error && array_intersect(
             ['invalid_username', 'invalid_email', 'incorrect_password'],
             $user->get_error_codes()
@@ -169,7 +213,7 @@ final class Oyiso_Login_Protection
             if ($count >= $this->maxAttempts) {
                 $expires = $lockedUntil = $now + $this->lockSeconds;
             }
-            $next = "$expires:$count:$lockedUntil";
+            $next = "$expires:$count:$lockedUntil|$now|$clientIp|" . rawurlencode($safeUser);
             $updated = $previous === null
                 ? $this->execute(
                     "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
@@ -220,12 +264,94 @@ final class Oyiso_Login_Protection
         }
     }
 
+    public function listRecords(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => '无权查看登录拦截详情。'], 403);
+        }
+        check_ajax_referer(self::UNLOCK_ACTION, 'nonce');
+
+        $now = time();
+        $pattern = $this->db->esc_like(self::PREFIX) . '%';
+        $rows = $this->db->get_results($this->db->prepare(
+            'SELECT option_name, option_value FROM %i WHERE option_name LIKE %s LIMIT 200',
+            $this->db->options,
+            $pattern
+        ), ARRAY_A);
+
+        if (!is_array($rows)) {
+            wp_send_json_error(['message' => '读取拦截记录失败，请稍后重试。'], 500);
+        }
+
+        $items = [];
+        $lockedCount = 0;
+        $trackingCount = 0;
+        foreach ($rows as $row) {
+            $name = is_string($row['option_name'] ?? null) ? $row['option_name'] : '';
+            $value = is_string($row['option_value'] ?? null) ? $row['option_value'] : '';
+            if (!preg_match('/^' . preg_quote(self::PREFIX, '/') . '[a-f0-9]{64}$/D', $name)) {
+                continue;
+            }
+            $parsed = $this->parseRecord($value, $now);
+            if ($parsed === null) {
+                continue;
+            }
+            $locked = $parsed['locked_until'] > $now;
+            if ($locked) {
+                $lockedCount++;
+            } else {
+                $trackingCount++;
+            }
+            $remaining = $locked ? max(0, $parsed['locked_until'] - $now) : max(0, $parsed['expires'] - $now);
+            $items[] = [
+                'key' => $name,
+                'ip' => $parsed['ip'],
+                'username' => $parsed['username'],
+                'attempts' => $parsed['count'],
+                'max_attempts' => $this->maxAttempts,
+                'locked' => $locked,
+                'remaining_seconds' => $remaining,
+                'last_attempt_ts' => $parsed['last_attempt'],
+                'last_attempt' => $parsed['last_attempt'] > 0 ? wp_date('Y-m-d H:i:s', $parsed['last_attempt']) : '',
+            ];
+        }
+
+        usort($items, static function (array $a, array $b): int {
+            if ($a['locked'] !== $b['locked']) {
+                return $a['locked'] ? -1 : 1;
+            }
+            return $b['last_attempt_ts'] <=> $a['last_attempt_ts'];
+        });
+
+        wp_send_json_success([
+            'items' => $items,
+            'locked_count' => $lockedCount,
+            'tracking_count' => $trackingCount,
+        ]);
+    }
+
     public function unlock(): void
     {
         if (!current_user_can('manage_options')) {
             wp_send_json_error(['message' => '无权解除登录限制。'], 403);
         }
         check_ajax_referer(self::UNLOCK_ACTION, 'nonce');
+        $rawKey = $_POST['key'] ?? '';
+        $singleKey = is_string($rawKey) ? trim(wp_unslash($rawKey)) : '';
+        if ($singleKey !== '') {
+            if (!preg_match('/^' . preg_quote(self::PREFIX, '/') . '[a-f0-9]{64}$/D', $singleKey)) {
+                wp_send_json_error(['message' => '无效的记录标识。'], 400);
+            }
+            $deleted = $this->execute(
+                'DELETE FROM %i WHERE option_name = %s',
+                $this->db->options,
+                $singleKey
+            );
+            if ($deleted === false) {
+                wp_send_json_error(['message' => '解除失败，请稍后重试。'], 500);
+            }
+            wp_send_json_success(['message' => '已解除该 IP 的登录限制。']);
+        }
         $deleted = $this->execute(
             'DELETE FROM %i WHERE option_name LIKE %s',
             $this->db->options,

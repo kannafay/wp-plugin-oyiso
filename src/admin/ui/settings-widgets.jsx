@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
 import {
     Check,
@@ -7,11 +8,14 @@ import {
     CircleX,
     Copy,
     ExternalLink,
+    Eye,
     FolderOpen,
     LoaderCircle,
+    RefreshCw,
     Send,
     ShieldCheck,
     TriangleAlert,
+    X,
 } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
 
@@ -370,21 +374,80 @@ function TelegramTestWidget() {
     );
 }
 
+function formatRemaining(seconds) {
+    const s = Math.max(0, Number(seconds) || 0);
+    if (s < 60) return `${s} 秒`;
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    if (mins < 60) return secs ? `${mins} 分 ${secs} 秒` : `${mins} 分钟`;
+    const hours = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return remMins ? `${hours} 小时 ${remMins} 分` : `${hours} 小时`;
+}
+
 function LoginUnlockWidget() {
     const config = window.oyisoLoginProtection || {};
     const [busy, setBusy] = useState(false);
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+    const [items, setItems] = useState([]);
+    const [counts, setCounts] = useState({ locked: 0, tracking: 0 });
+    const [unlockingKey, setUnlockingKey] = useState('');
     const notify = useNotifyToast();
 
-    async function handleUnlock() {
-        if (!config.ajaxUrl || busy) return;
-        setBusy(true);
+    const loadRecords = useCallback(async () => {
+        if (!config.ajaxUrl || !config.nonce) return;
+        setLoading(true);
+        setError('');
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_list_login_limits',
+                nonce: config.nonce,
+            }, 15000);
+            if (ok && json?.success && json.data) {
+                setItems(Array.isArray(json.data.items) ? json.data.items : []);
+                setCounts({
+                    locked: Number(json.data.locked_count) || 0,
+                    tracking: Number(json.data.tracking_count) || 0,
+                });
+                return;
+            }
+            setError(responseMessage(json, '读取拦截记录失败。'));
+        } catch {
+            setError('读取拦截记录失败，请稍后重试。');
+        } finally {
+            setLoading(false);
+        }
+    }, [config.ajaxUrl, config.nonce]);
+
+    async function handleUnlock(singleKey = '') {
+        if (!config.ajaxUrl || busy || unlockingKey) return;
+        if (singleKey) setUnlockingKey(singleKey);
+        else setBusy(true);
         try {
             const { ok, json } = await postAjax(config.ajaxUrl, {
                 action: 'oyiso_unlock_login_limits',
                 nonce: config.nonce,
+                ...(singleKey ? { key: singleKey } : {}),
             }, 15000);
             if (ok && json?.success) {
-                notify(responseMessage(json, '已解除全部登录限制。'), 'success');
+                notify(responseMessage(json, singleKey ? '已解除该 IP 的登录限制。' : '已解除全部登录限制。'), 'success');
+                if (dialogOpen) {
+                    if (singleKey) {
+                        setItems(prev => {
+                            const next = prev.filter(item => item.key !== singleKey);
+                            setCounts({
+                                locked: next.filter(item => item.locked).length,
+                                tracking: next.filter(item => !item.locked).length,
+                            });
+                            return next;
+                        });
+                    } else {
+                        setItems([]);
+                        setCounts({ locked: 0, tracking: 0 });
+                    }
+                }
                 return;
             }
             notify(responseMessage(json, '解除失败，请稍后重试。'), 'error');
@@ -392,7 +455,13 @@ function LoginUnlockWidget() {
             notify('解除失败，请刷新页面后重试。', 'error');
         } finally {
             setBusy(false);
+            setUnlockingKey('');
         }
+    }
+
+    function openDetails() {
+        setDialogOpen(true);
+        loadRecords();
     }
 
     return (
@@ -400,15 +469,100 @@ function LoginUnlockWidget() {
             <div className="oyiso-render-service-checks">
                 <SettingsButton
                     variant="secondary"
+                    id="oyiso-view-login-limits"
+                    disabled={busy}
+                    onClick={openDetails}
+                >
+                    <Eye size={14} strokeWidth={1.8} aria-hidden="true" />
+                    查看拦截详情
+                </SettingsButton>
+                <SettingsButton
+                    variant="secondary"
                     id="oyiso-unlock-logins"
                     disabled={busy}
-                    onClick={handleUnlock}
+                    onClick={() => handleUnlock()}
                 >
                     {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <ShieldCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
                     {busy ? '正在解除…' : '解除全部登录限制'}
                 </SettingsButton>
             </div>
-            <p className="oyiso-setting-description">立即解除本站所有 IP 的限制，并重置失败次数。已登录用户可在此操作。</p>
+            <p className="oyiso-setting-description">查看当前被限制或记录失败的 IP，支持单条解除或一键清空。已登录用户可在此操作。</p>
+
+            <Dialog.Root open={dialogOpen} onOpenChange={setDialogOpen}>
+                <Dialog.Portal>
+                    <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
+                    <Dialog.Popup className="oyiso-settings-dialog oyiso-login-details-dialog">
+                        <div className="oyiso-login-details-head">
+                            <Dialog.Title>登录拦截详情</Dialog.Title>
+                            <Dialog.Close className="oyiso-settings-icon" aria-label="关闭">
+                                <X size={16} strokeWidth={2} aria-hidden="true" />
+                            </Dialog.Close>
+                        </div>
+                        <div className="oyiso-login-details-toolbar">
+                            <span className="oyiso-login-details-summary">
+                                拦截中 <strong>{counts.locked}</strong> 个 · 失败观察中 <strong>{counts.tracking}</strong> 个
+                            </span>
+                            <div className="oyiso-login-details-actions">
+                                <SettingsButton size="sm" variant="secondary" disabled={loading || busy} onClick={loadRecords}>
+                                    <RefreshCw size={12} strokeWidth={2} className={loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                                    刷新
+                                </SettingsButton>
+                                <SettingsButton size="sm" variant="secondary" disabled={!items.length || busy || loading} onClick={() => handleUnlock()}>
+                                    <ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
+                                    解除全部
+                                </SettingsButton>
+                            </div>
+                        </div>
+                        {error ? <p className="oyiso-login-details-error" role="alert">{error}</p> : null}
+                        <div className="oyiso-login-details-table-wrap">
+                            <table className="oyiso-login-details-table">
+                                <thead>
+                                    <tr>
+                                        <th>IP 地址</th>
+                                        <th>尝试账号</th>
+                                        <th>状态</th>
+                                        <th>失败次数</th>
+                                        <th>剩余时间</th>
+                                        <th>最近尝试</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {loading && !items.length ? (
+                                        <tr><td colSpan={7} className="oyiso-login-details-empty">正在读取拦截记录…</td></tr>
+                                    ) : !items.length ? (
+                                        <tr><td colSpan={7} className="oyiso-login-details-empty">当前没有被拦截或记录失败的 IP</td></tr>
+                                    ) : items.map(item => (
+                                        <tr key={item.key}>
+                                            <td className="oyiso-login-details-ip">{item.ip}</td>
+                                            <td>{item.username || '—'}</td>
+                                            <td>
+                                                <span className="oyiso-badge" data-tone={item.locked ? 'danger' : 'warning'}>
+                                                    <span className="oyiso-badge-dot" aria-hidden="true" />
+                                                    {item.locked ? '已拦截' : '观察中'}
+                                                </span>
+                                            </td>
+                                            <td className="oyiso-login-details-num">{item.attempts} / {item.max_attempts}</td>
+                                            <td className="oyiso-login-details-num">{formatRemaining(item.remaining_seconds)}</td>
+                                            <td className="oyiso-login-details-num">{item.last_attempt || '—'}</td>
+                                            <td className="oyiso-login-details-op">
+                                                <SettingsButton
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    disabled={busy || unlockingKey === item.key}
+                                                    onClick={() => handleUnlock(item.key)}
+                                                >
+                                                    {unlockingKey === item.key ? '解除中…' : '解除'}
+                                                </SettingsButton>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
         </div>
     );
 }

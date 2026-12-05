@@ -576,7 +576,11 @@ function CodeEditor({ field, config }) {
         if (!codeEditor || !window.wp?.codeEditor || !textarea) return;
         const editor = window.wp.codeEditor.initialize(textarea, {
             ...codeEditor,
-            codemirror: { ...codeEditor.codemirror, ...fieldSettings },
+            codemirror: {
+                ...codeEditor.codemirror,
+                lineWrapping: true,
+                ...fieldSettings,
+            },
         }).codemirror;
         function update() {
             editor.save();
