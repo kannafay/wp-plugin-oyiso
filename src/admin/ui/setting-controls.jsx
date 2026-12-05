@@ -641,6 +641,52 @@ function GroupField({ field, config }) {
     );
 }
 
+function VariableChips({ variables, targetId, disabled = false }) {
+    const entries = variables && typeof variables === 'object' ? Object.entries(variables) : [];
+    if (!entries.length) return null;
+
+    function insert(token) {
+        if (disabled) return;
+        const input = document.getElementById(targetId);
+        if (!input || input.disabled || input.readOnly) return;
+        const value = input.value ?? '';
+        const start = typeof input.selectionStart === 'number' ? input.selectionStart : value.length;
+        const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : value.length;
+        const next = value.slice(0, start) + token + value.slice(end);
+        const proto = input.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement?.prototype : window.HTMLInputElement?.prototype;
+        const setter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
+        if (setter) setter.call(input, next);
+        else input.value = next;
+        const caret = start + token.length;
+        input.focus();
+        if (typeof input.setSelectionRange === 'function') {
+            input.setSelectionRange(caret, caret);
+        }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        notifyChange(input);
+    }
+
+    return (
+        <div className="oyiso-var-chips" role="group" aria-label="可用变量">
+            <span className="oyiso-var-chips-label">可用变量：</span>
+            {entries.map(([token, label]) => (
+                <button
+                    key={token}
+                    type="button"
+                    className="oyiso-var-chip"
+                    disabled={disabled}
+                    title={`点击插入 ${token}`}
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => insert(token)}
+                >
+                    <code>{token}</code>
+                    {label ? <span>{label}</span> : null}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0 }) {
     const props = propsFor(field);
     let control;
@@ -673,13 +719,17 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
         );
     }
 
-    if (!field.after_widget) return control;
+    const hasVariables = field.variables && typeof field.variables === 'object' && Object.keys(field.variables).length > 0;
+    if (!field.after_widget && !hasVariables) return control;
     return (
         <>
             {control}
-            <div className="oyiso-setting-after">
-                <SettingAfterWidget name={field.after_widget} scope={scope} />
-            </div>
+            {hasVariables ? <VariableChips variables={field.variables} targetId={field.key} disabled={props.disabled} /> : null}
+            {field.after_widget ? (
+                <div className="oyiso-setting-after">
+                    <SettingAfterWidget name={field.after_widget} scope={scope} />
+                </div>
+            ) : null}
         </>
     );
 }

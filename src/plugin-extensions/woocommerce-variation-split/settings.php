@@ -27,7 +27,12 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
                                 'id' => 'naming_rule',
                                 'type' => 'text',
                                 'title' => '命名规则',
-                                'desc' => '支持占位符：<code>{parent}</code> 父产品名、<code>{attr}</code> 属性值、<code>{sku}</code> 变体SKU、<code>{id}</code> 变体ID',
+                                'variables' => [
+                                    '{parent}' => '父产品名',
+                                    '{attr}' => '属性值',
+                                    '{sku}' => '变体SKU',
+                                    '{id}' => '变体ID',
+                                ],
                                 'default' => '{parent} {attr}',
                                 'placeholder' => '{parent} {attr}',
                             ],
