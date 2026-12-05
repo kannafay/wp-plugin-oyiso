@@ -112,7 +112,7 @@ function SettingTabs({ keyId, titles }) {
             }
         };
 
-        const finishSwap = (animateEnter, startOpacity = 0, measuredFromHeight = null) => {
+        const finishSwap = (animateEnter, startOpacity = 0, measuredFromHeight = null, dir = 1) => {
             const fromHeight = animateEnter && panelsWrap
                 ? (measuredFromHeight ?? panelsWrap.getBoundingClientRect().height)
                 : 0;
@@ -148,10 +148,10 @@ function SettingTabs({ keyId, titles }) {
             }
 
             if (animateEnter && nextPanel && typeof nextPanel.animate === 'function') {
-                const startY = startOpacity > 0 ? 4 * (1 - startOpacity) : 8;
+                const startX = startOpacity > 0 ? 0 : dir * 12;
                 const enterAnim = nextPanel.animate(
                     [
-                        { opacity: startOpacity, transform: `translate3d(0, ${startY}px, 0)` },
+                        { opacity: startOpacity, transform: `translate3d(${startX}px, 0, 0)` },
                         { opacity: 1, transform: 'translate3d(0, 0, 0)' },
                     ],
                     { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
@@ -169,7 +169,7 @@ function SettingTabs({ keyId, titles }) {
             if (state.exit && shownPanel && canAnimate) {
                 const currentOpacity = readOpacity(shownPanel);
                 cancelPanelAnims();
-                finishSwap(true, currentOpacity);
+                finishSwap(true, currentOpacity, null, 0);
             } else {
                 cancelPanelAnims();
                 finishSwap(false);
@@ -183,6 +183,7 @@ function SettingTabs({ keyId, titles }) {
             return undefined;
         }
 
+        const dir = active > shownIndex ? 1 : -1;
         const currentOpacity = readOpacity(shownPanel);
         cancelPanelAnims();
         for (const panel of panels) {
@@ -190,7 +191,7 @@ function SettingTabs({ keyId, titles }) {
         }
 
         if (currentOpacity <= 0.05) {
-            finishSwap(true, 0);
+            finishSwap(true, 0, null, dir);
             return undefined;
         }
 
@@ -200,7 +201,7 @@ function SettingTabs({ keyId, titles }) {
         const exitAnim = shownPanel.animate(
             [
                 { opacity: currentOpacity, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: 'translate3d(0, -4px, 0)' },
+                { opacity: 0, transform: `translate3d(${-dir * 8}px, 0, 0)` },
             ],
             { duration: exitDuration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
         );
@@ -214,7 +215,7 @@ function SettingTabs({ keyId, titles }) {
             shownPanel.style.pointerEvents = '';
             if (state.exitingPanel === shownPanel) state.exitingPanel = null;
             exitAnim.cancel();
-            finishSwap(true, 0, fromHeight);
+            finishSwap(true, 0, fromHeight, dir);
         };
         exitAnim.addEventListener('finish', onExitDone, { once: true });
         return undefined;
