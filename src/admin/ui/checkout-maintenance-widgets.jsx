@@ -4,7 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Check, Clock, Eye, LoaderCircle, Moon, Pipette, Sun, X } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
 
-const DEFAULT_ACCENT = '#18181b';
+const DEFAULT_ACCENT = '#a36616';
 const DEFAULT_TEMPLATES = [
     { id: 'default', label: '标准卡片' },
     { id: 'minimal', label: '极简纯白' },
@@ -16,10 +16,10 @@ const DEFAULT_TEMPLATES = [
     { id: 'compact', label: '紧凑轻窗' },
 ];
 const DEFAULT_PRESETS = [
+    { color: '#a36616', label: '默认琥珀' },
     { color: '#18181b', label: '曜石黑' },
     { color: '#3858e9', label: '钴蓝' },
     { color: '#0f766e', label: '深青' },
-    { color: '#c2410c', label: '琥珀橙' },
     { color: '#e11d48', label: '绯红' },
     { color: '#4f46e5', label: '靛蓝' },
 ];

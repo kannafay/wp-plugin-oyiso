@@ -2818,7 +2818,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     align-items: center;
 }
 
+.oyiso-setting.oyiso-setting-has-config {
+    row-gap: 0;
+}
+
 .oyiso-setting-attached-config {
+    grid-column: 2;
     min-inline-size: 0;
 }
 
@@ -2969,6 +2974,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     transition:
         height 260ms var(--oyiso-settings-easing),
         opacity 200ms ease;
+}
+
+.oyiso-dependent-disclosure-panel[data-settled-open="true"] {
+    overflow: visible;
 }
 
 .oyiso-ui-accordion-panel {
@@ -3692,6 +3701,18 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     .oyiso-setting {
         grid-template-columns: minmax(0, 1fr);
         gap: 10px;
+    }
+
+    .oyiso-setting.oyiso-setting-has-config {
+        row-gap: 0;
+    }
+
+    .oyiso-setting.oyiso-setting-has-config > .oyiso-setting-title {
+        margin-block-end: 10px;
+    }
+
+    .oyiso-setting-attached-config {
+        grid-column: 1;
     }
 
     .oyiso-setting-title {

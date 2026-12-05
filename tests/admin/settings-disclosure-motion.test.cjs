@@ -261,12 +261,14 @@ test('DependentDisclosure expand/collapse defers sticky viewport flips during he
     await settle(40);
 
     assert.equal(f.content.getAttribute('data-fits-viewport'), null, 'expanded tall page should clear data-fits-viewport after transition');
+    assert.equal(panel.getAttribute('data-settled-open'), 'true', 'panel marks data-settled-open after expand so sticky preview works');
     assert.equal(f.getScrollY(), 0, 'removing sticky while scrolled should reset scrollY to prevent upward jump');
 
     // 2. Collapse while scrolled down: must NOT snap sticky back on until scrollY returns to top.
     f.setScrollY(260);
     trigger.click();
     await settle(15);
+    assert.equal(panel.getAttribute('data-settled-open'), null, 'panel clears data-settled-open immediately when closing');
 
     const closeStart = new f.window.Event('transitionstart', { bubbles: true });
     Object.defineProperty(closeStart, 'propertyName', { value: 'height' });

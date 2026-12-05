@@ -8,7 +8,7 @@ const moduleRoot = path.resolve(__dirname, '../../src/plugin-extensions/woocomme
 const script = fs.readFileSync(path.join(moduleRoot, 'assets/checkout-maintenance.js'), 'utf8');
 const markup = fs.readFileSync(path.join(moduleRoot, 'index.php'), 'utf8').match(/<dialog[\s\S]*?<\/dialog>/)[0].replace(/<\?php[\s\S]*?\?>/g, 'Close');
 const defaults = {
-    template: 'default', theme: 'light', accent: '#18181b', title: 'Checkout is under maintenance',
+    template: 'default', theme: 'light', accent: '#a36616', title: 'Checkout is under maintenance',
     message: 'Checkout is currently under maintenance. Please try placing your order again later.', button: 'Got it',
 };
 const templates = ['default', 'minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact'];

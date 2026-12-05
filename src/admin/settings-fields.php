@@ -167,11 +167,13 @@ final class Oyiso_Admin_Settings_Fields
                 if (!empty($field['desc'])) {
                     printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
                 }
-                if ($attached !== null) {
-                    $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix);
-                }
                 ?>
             </div>
+            <?php
+            if ($attached !== null) {
+                $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix);
+            }
+            ?>
         </div>
         <?php
     }
