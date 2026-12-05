@@ -1122,7 +1122,7 @@ function Settings({ schema, config, form }) {
                         key={resettable && !inPlaceRevert ? field.key + '-' + revertEpoch : field.key}
                         field={field}
                         config={config}
-                        revertEpoch={inPlaceRevert ? revertEpoch : 0}
+                        revertEpoch={inPlaceRevert || field.widget === 'checkout-maintenance-preview' ? revertEpoch : 0}
                     />,
                     host,
                     field.key

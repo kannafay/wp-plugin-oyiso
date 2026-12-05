@@ -618,6 +618,55 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 /* ==========================================================================
+   Admin Live Inline Preview Stage
+   ========================================================================== */
+
+.oyiso-maintenance-preview-widget {
+    max-inline-size: var(--oyiso-field-width, 560px);
+}
+
+.oyiso-maintenance-live-stage {
+    display: grid;
+    place-items: center;
+    padding: 28px 20px;
+    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border-radius: var(--oyiso-radius-lg, 10px);
+    background-color: #eef2f7;
+    background-image: radial-gradient(rgb(15 23 42 / 7%) 1px, transparent 1px);
+    background-size: 16px 16px;
+    transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.oyiso-maintenance-live-stage[data-template="dark"] {
+    border-color: #27272a;
+    background-color: #22262f;
+    background-image: radial-gradient(rgb(255 255 255 / 7%) 1px, transparent 1px);
+}
+
+.oyiso-checkout-maintenance-dialog.oyiso-checkout-maintenance-live-card {
+    position: static;
+    width: 100%;
+    max-width: 440px;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    font-family: var(--oyiso-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif);
+    transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, border-radius 180ms ease;
+}
+
+.oyiso-checkout-maintenance-live-card .oyiso-checkout-maintenance-dialog__close,
+.oyiso-checkout-maintenance-live-card .oyiso-checkout-maintenance-dialog__button {
+    pointer-events: none;
+}
+
+.oyiso-maintenance-preview-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+/* ==========================================================================
    Admin Accent Picker Controls
    ========================================================================== */
 

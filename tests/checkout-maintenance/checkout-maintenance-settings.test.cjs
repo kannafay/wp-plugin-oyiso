@@ -325,13 +325,19 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
 
     const templateInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][template]"]');
     assert.equal(templateInput.value, 'default');
+    const liveCard = $('.oyiso-checkout-maintenance-live-card');
+    assert.ok(liveCard);
+    assert.equal(liveCard.dataset.template, 'default');
+
     flush(() => $('[data-template-option="minimal"]').click());
     await settle();
     assert.equal(templateInput.value, 'minimal');
+    assert.equal(liveCard.dataset.template, 'minimal');
 
     flush(() => $('[data-oyiso-maintenance-color="#2563eb"]').click());
     await settle();
     assert.equal($('.oyiso-maintenance-template-widget').style.getPropertyValue('--oyiso-maintenance-accent'), '#2563eb');
+    assert.equal(liveCard.style.getPropertyValue('--oyiso-maintenance-accent'), '#2563eb');
 
     const messageInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][message]"]');
     assert.equal(messageInput.value, '<p>Initial notice</p>');
@@ -341,6 +347,18 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
     await settle();
     const sourceArea = $('.oyiso-rich-editor-source');
     assert.ok(sourceArea);
+    flush(() => {
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(
+            sourceArea,
+            '<p><strong>Tiptap HTML</strong><script>alert(1)</script><a href="javascript:alert(1)">bad</a></p>'
+        );
+        sourceArea.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await settle();
+    assert.equal(liveCard.querySelector('[data-oyiso-live-message] strong').textContent, 'Tiptap HTML');
+    assert.equal(liveCard.querySelector('[data-oyiso-live-message] script'), null);
+    assert.equal(liveCard.querySelector('[data-oyiso-live-message] a'), null);
+
     flush(() => {
         Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(sourceArea, '<p><strong>Tiptap HTML</strong></p>');
         sourceArea.dispatchEvent(new window.Event('input', { bubbles: true }));

@@ -468,7 +468,7 @@ export function SettingWidget({ field, revertEpoch = 0 }) {
     if (field.widget === 'agent-providers') return <AgentProvidersWidget data={field.widget_data} />;
     if (field.widget === 'checkout-maintenance-template') return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;
     if (field.widget === 'checkout-maintenance-accent') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
-    if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} />;
+    if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     return null;
 }
 

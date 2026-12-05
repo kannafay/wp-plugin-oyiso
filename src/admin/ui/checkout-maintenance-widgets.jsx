@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
 import { Check, Clock, Eye, LoaderCircle, Pipette, X } from 'lucide-react';
@@ -471,7 +471,69 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
     );
 }
 
-export function CheckoutMaintenancePreviewWidget({ data }) {
+const PREVIEW_SAFE_TAGS = new Set([
+    'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'del',
+    'ul', 'ol', 'li', 'blockquote', 'code', 'span', 'a',
+]);
+const PREVIEW_DROP_SUBTREE_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'noscript', 'template',
+]);
+const PREVIEW_SAFE_HREF = /^(?:https?:|mailto:|tel:|\/(?!\/)|#)/i;
+
+function convertSafeNode(node, key) {
+    if (!node) return null;
+    if (node.nodeType === 3) {
+        return node.textContent;
+    }
+    if (node.nodeType !== 1) return null;
+    const tag = node.tagName.toLowerCase();
+    if (PREVIEW_DROP_SUBTREE_TAGS.has(tag)) return null;
+    const children = [];
+    let index = 0;
+    for (const child of node.childNodes) {
+        const converted = convertSafeNode(child, `${key}-${index++}`);
+        if (converted !== null && converted !== '') children.push(converted);
+    }
+    if (!PREVIEW_SAFE_TAGS.has(tag)) {
+        return children.length ? children : null;
+    }
+    if (tag === 'br') {
+        return createElement('br', { key });
+    }
+    if (tag === 'a') {
+        const href = String(node.getAttribute('href') || '').trim();
+        if (!href || !PREVIEW_SAFE_HREF.test(href)) {
+            return children.length ? createElement('span', { key }, children) : null;
+        }
+        return createElement('a', {
+            key,
+            href,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+        }, children);
+    }
+    return createElement(tag, { key }, children);
+}
+
+function renderSafePreviewMessage(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) {
+        return { isHtml: false, content: '' };
+    }
+    if (!/[<>]/.test(raw)) {
+        return { isHtml: false, content: raw };
+    }
+    const template = document.createElement('template');
+    template.innerHTML = raw;
+    const nodes = [];
+    let index = 0;
+    for (const child of template.content.childNodes) {
+        const converted = convertSafeNode(child, `n${index++}`);
+        if (converted !== null && converted !== '') nodes.push(converted);
+    }
+    return { isHtml: true, content: nodes };
+}
+
+export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
     const defaults = useMemo(() => ({
         template: 'default',
         accent: DEFAULT_ACCENT,
@@ -493,8 +555,9 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
     const [open, setOpen] = useState(false);
     const [content, setContent] = useState(null);
     const busyRef = useRef(false);
+    const containerRef = useRef(null);
 
-    function readLiveSettings() {
+    const readLiveSettings = useCallback(() => {
         const result = {};
         for (const fieldName of ['template', 'accent', 'title', 'message', 'button']) {
             const input = document.querySelector(`[name="${settingsRoot}[${fieldName}]"]`);
@@ -503,7 +566,56 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
             result[fieldName] = (typeof raw === 'string' && raw.trim()) ? raw.trim() : defaults[fieldName];
         }
         return result;
-    }
+    }, [defaults, settingsRoot]);
+
+    const [live, setLive] = useState(() => defaults);
+
+    const syncLive = useCallback(() => {
+        const next = readLiveSettings();
+        setLive(prev => (
+            prev.template === next.template
+            && prev.accent === next.accent
+            && prev.title === next.title
+            && prev.message === next.message
+            && prev.button === next.button
+                ? prev
+                : next
+        ));
+    }, [readLiveSettings]);
+
+    useEffect(() => {
+        syncLive();
+        const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncLive) : 0;
+        const form = containerRef.current?.closest('form') || document;
+        const prefix = `${settingsRoot}[`;
+        const onFieldEvent = event => {
+            const name = event.target?.name;
+            if (typeof name === 'string' && name.startsWith(prefix)) {
+                syncLive();
+            }
+        };
+        const onAccentPreview = event => {
+            if (typeof event.detail !== 'string') return;
+            const accent = normalizeMaintenanceColor(event.detail, defaults.accent);
+            setLive(prev => (prev.accent === accent ? prev : { ...prev, accent }));
+        };
+        const onRestored = () => {
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncLive);
+            else syncLive();
+        };
+
+        form.addEventListener('input', onFieldEvent);
+        form.addEventListener('change', onFieldEvent);
+        document.addEventListener('oyiso-maintenance-accent-preview', onAccentPreview);
+        document.addEventListener('oyiso-settings-restored', onRestored);
+        return () => {
+            if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            form.removeEventListener('input', onFieldEvent);
+            form.removeEventListener('change', onFieldEvent);
+            document.removeEventListener('oyiso-maintenance-accent-preview', onAccentPreview);
+            document.removeEventListener('oyiso-settings-restored', onRestored);
+        };
+    }, [defaults.accent, revertEpoch, settingsRoot, syncLive]);
 
     async function handlePreview() {
         if (busyRef.current || !previewUrl) return;
@@ -533,26 +645,77 @@ export function CheckoutMaintenancePreviewWidget({ data }) {
         }
     }
 
+    const liveTemplate = templates.includes(live.template) ? live.template : 'default';
+    const liveColorVars = useMemo(() => computeColorVars(live.accent, defaults.accent), [live.accent, defaults.accent]);
+    const liveMessage = useMemo(() => renderSafePreviewMessage(live.message || defaults.message), [live.message, defaults.message]);
+
     const activeContent = content || defaults;
     const resolvedTemplate = templates.includes(activeContent.template) ? activeContent.template : 'default';
     const hasHtml = typeof activeContent.messageHtml === 'string' && activeContent.messageHtml.trim() !== '';
     const colorVars = computeColorVars(activeContent.accent, defaults.accent);
 
     return (
-        <div className="oyiso-maintenance-preview-widget">
-            <SettingsButton
-                variant="secondary"
-                data-oyiso-checkout-maintenance-preview=""
-                disabled={busy}
-                aria-busy={busy ? 'true' : undefined}
-                onClick={handlePreview}
+        <div ref={containerRef} className="oyiso-maintenance-preview-widget">
+            <div
+                className="oyiso-maintenance-live-stage"
+                data-template={liveTemplate}
+                data-oyiso-maintenance-live-preview=""
             >
-                {busy
-                    ? <LoaderCircle size={14} strokeWidth={1.9} className="oyiso-settings-spinner" aria-hidden="true" />
-                    : <Eye size={14} strokeWidth={1.8} aria-hidden="true" />}
-                预览弹窗
-            </SettingsButton>
-            <p className="oyiso-setting-description">预览当前填写的内容，无需保存或开启维护。</p>
+                <div
+                    className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-live-card"
+                    data-template={liveTemplate}
+                    style={liveColorVars}
+                >
+                    <div className="oyiso-checkout-maintenance-dialog__content">
+                        <button
+                            type="button"
+                            className="oyiso-checkout-maintenance-dialog__close"
+                            tabIndex={-1}
+                            aria-hidden="true"
+                        >
+                            <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                        </button>
+                        <div className="oyiso-checkout-maintenance-dialog__header">
+                            <div className="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
+                                <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
+                            </div>
+                            <h3 className="oyiso-checkout-maintenance-dialog__title" data-oyiso-live-title="">
+                                {live.title || defaults.title}
+                            </h3>
+                        </div>
+                        <div
+                            className="oyiso-checkout-maintenance-dialog__message"
+                            data-format={liveMessage.isHtml ? 'html' : 'text'}
+                            data-oyiso-live-message=""
+                        >
+                            {liveMessage.content}
+                        </div>
+                        <button
+                            type="button"
+                            className="oyiso-checkout-maintenance-dialog__button"
+                            tabIndex={-1}
+                            data-oyiso-live-button=""
+                        >
+                            {live.button || defaults.button}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div className="oyiso-maintenance-preview-actions">
+                <SettingsButton
+                    variant="secondary"
+                    data-oyiso-checkout-maintenance-preview=""
+                    disabled={busy}
+                    aria-busy={busy ? 'true' : undefined}
+                    onClick={handlePreview}
+                >
+                    {busy
+                        ? <LoaderCircle size={14} strokeWidth={1.9} className="oyiso-settings-spinner" aria-hidden="true" />
+                        : <Eye size={14} strokeWidth={1.8} aria-hidden="true" />}
+                    弹窗预览
+                </SettingsButton>
+            </div>
             <p className="oyiso-setting-error" role="alert" data-oyiso-maintenance-preview-error="" hidden={!failed}>
                 预览失败，请刷新页面后重试。
             </p>
