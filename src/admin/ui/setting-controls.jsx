@@ -24,40 +24,84 @@ const WARNING_SWITCH_IDS = new Set([
 ]);
 
 export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
-    const mountedRef = useRef(false);
+    const measuredRef = useRef({ ready: false, left: 0, width: 0 });
+    const armFramesRef = useRef({ first: 0, second: 0 });
     const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false, animate: false });
+
+    const cancelArm = useCallback(() => {
+        if (armFramesRef.current.first) {
+            cancelAnimationFrame(armFramesRef.current.first);
+            armFramesRef.current.first = 0;
+        }
+        if (armFramesRef.current.second) {
+            cancelAnimationFrame(armFramesRef.current.second);
+            armFramesRef.current.second = 0;
+        }
+    }, []);
+
+    const armTransition = useCallback(() => {
+        cancelArm();
+        if (typeof requestAnimationFrame !== 'function') {
+            setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
+            return;
+        }
+        armFramesRef.current.first = requestAnimationFrame(() => {
+            armFramesRef.current.first = 0;
+            armFramesRef.current.second = requestAnimationFrame(() => {
+                armFramesRef.current.second = 0;
+                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
+            });
+        });
+    }, [cancelArm]);
 
     const syncThumb = useCallback(allowAnimate => {
         const root = rootRef.current;
         if (!root) return;
         const active = root.querySelector(activeSelector);
         if (!active) {
-            setThumb(prev => (prev.ready ? { ...prev, ready: false } : prev));
+            measuredRef.current = { ready: false, left: 0, width: 0 };
+            cancelArm();
+            setThumb(prev => (prev.ready ? { ...prev, ready: false, animate: false } : prev));
             return;
         }
         const left = active.offsetLeft;
         const width = active.offsetWidth;
         if (width <= 0) return;
-        setThumb(prev => {
-            if (prev.ready && prev.left === left && prev.width === width && prev.animate === allowAnimate) {
-                return prev;
+
+        const last = measuredRef.current;
+        const unchanged = last.ready && last.left === left && last.width === width;
+        const shouldAnimate = allowAnimate && last.ready;
+        measuredRef.current = { ready: true, left, width };
+
+        if (unchanged) {
+            if (shouldAnimate) {
+                cancelArm();
+                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
             }
-            return { left, width, ready: true, animate: allowAnimate };
-        });
-    }, [rootRef, activeSelector]);
+            return;
+        }
+
+        setThumb({ left, width, ready: true, animate: shouldAnimate });
+        if (shouldAnimate) {
+            cancelArm();
+        } else {
+            armTransition();
+        }
+    }, [rootRef, activeSelector, armTransition, cancelArm]);
 
     useLayoutEffect(() => {
-        syncThumb(mountedRef.current);
-        mountedRef.current = true;
+        syncThumb(true);
     }, [dependencyKey, syncThumb]);
 
     useEffect(() => {
         const root = rootRef.current;
-        if (!root || typeof ResizeObserver === 'undefined') return;
+        if (!root || typeof ResizeObserver === 'undefined') return undefined;
         const observer = new ResizeObserver(() => syncThumb(false));
         observer.observe(root);
         return () => observer.disconnect();
     }, [rootRef, syncThumb]);
+
+    useEffect(() => cancelArm, [cancelArm]);
 
     return thumb;
 }
@@ -227,13 +271,10 @@ function SegmentedField({ field, revertEpoch = 0 }) {
                 {thumb.ready ? (
                     <span
                         aria-hidden="true"
-                        className="oyiso-segmented-slider"
+                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
                         style={{
                             width: `${thumb.width}px`,
                             transform: `translate3d(${thumb.left}px, 0, 0)`,
-                            transition: thumb.animate
-                                ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), width 260ms cubic-bezier(0.32, 0.72, 0, 1)'
-                                : 'none',
                         }}
                     />
                 ) : null}

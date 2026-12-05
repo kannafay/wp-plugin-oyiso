@@ -65,53 +65,77 @@ function SettingTabs({ keyId, titles }) {
     const previous = useRef(active);
     const listRef = useRef(null);
     const heightAnimRef = useRef(null);
+    const panelAnimRef = useRef(null);
     const panelsWrapRef = useRef(null);
     const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
 
     useLayoutEffect(() => {
         const panelsWrap = document.querySelector('[data-settings-tab-panels="' + keyId + '"]');
         panelsWrapRef.current = panelsWrap;
-        const switched = previous.current !== active;
+        const prevIndex = previous.current;
+        const switched = prevIndex !== active;
         const fromHeight = switched && panelsWrap ? panelsWrap.getBoundingClientRect().height : 0;
 
         if (heightAnimRef.current) {
             heightAnimRef.current.cancel();
             heightAnimRef.current = null;
         }
+        if (panelAnimRef.current) {
+            panelAnimRef.current.cancel();
+            panelAnimRef.current = null;
+        }
         if (panelsWrap) {
             panelsWrap.style.overflow = '';
         }
 
+        let nextPanel = null;
         for (const panel of document.querySelectorAll('[data-settings-tab="' + keyId + '"]')) {
             panel.hidden = Number(panel.dataset.tabIndex) !== active;
+            if (!panel.hidden) nextPanel = panel;
         }
 
-        if (
-            switched &&
-            panelsWrap &&
-            fromHeight > 0 &&
-            typeof panelsWrap.animate === 'function' &&
-            !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ) {
-            const toHeight = panelsWrap.getBoundingClientRect().height;
-            if (toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
-                panelsWrap.style.overflow = 'hidden';
-                const anim = panelsWrap.animate(
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (switched && !reducedMotion) {
+            if (panelsWrap && fromHeight > 0 && typeof panelsWrap.animate === 'function') {
+                const toHeight = panelsWrap.getBoundingClientRect().height;
+                if (toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
+                    panelsWrap.style.overflow = 'hidden';
+                    const anim = panelsWrap.animate(
+                        [
+                            { height: `${fromHeight}px` },
+                            { height: `${toHeight}px` },
+                        ],
+                        { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+                    );
+                    heightAnimRef.current = anim;
+                    const clear = () => {
+                        if (heightAnimRef.current === anim) {
+                            heightAnimRef.current = null;
+                            panelsWrap.style.overflow = '';
+                        }
+                    };
+                    anim.addEventListener('finish', clear, { once: true });
+                    anim.addEventListener('cancel', clear, { once: true });
+                }
+            }
+
+            if (nextPanel && typeof nextPanel.animate === 'function') {
+                const offset = active > prevIndex ? 8 : -8;
+                const panelAnim = nextPanel.animate(
                     [
-                        { height: `${fromHeight}px` },
-                        { height: `${toHeight}px` },
+                        { opacity: 0.45, transform: `translate3d(${offset}px, 0, 0)` },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
                     ],
-                    { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+                    { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
                 );
-                heightAnimRef.current = anim;
-                const clear = () => {
-                    if (heightAnimRef.current === anim) {
-                        heightAnimRef.current = null;
-                        panelsWrap.style.overflow = '';
+                panelAnimRef.current = panelAnim;
+                const clearPanel = () => {
+                    if (panelAnimRef.current === panelAnim) {
+                        panelAnimRef.current = null;
                     }
                 };
-                anim.addEventListener('finish', clear, { once: true });
-                anim.addEventListener('cancel', clear, { once: true });
+                panelAnim.addEventListener('finish', clearPanel, { once: true });
+                panelAnim.addEventListener('cancel', clearPanel, { once: true });
             }
         }
 
@@ -122,6 +146,10 @@ function SettingTabs({ keyId, titles }) {
         if (heightAnimRef.current) {
             heightAnimRef.current.cancel();
             heightAnimRef.current = null;
+        }
+        if (panelAnimRef.current) {
+            panelAnimRef.current.cancel();
+            panelAnimRef.current = null;
         }
         if (panelsWrapRef.current) {
             panelsWrapRef.current.style.overflow = '';
@@ -134,13 +162,10 @@ function SettingTabs({ keyId, titles }) {
                 {thumb.ready ? (
                     <span
                         aria-hidden="true"
-                        className="oyiso-segmented-slider"
+                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
                         style={{
                             width: `${thumb.width}px`,
                             transform: `translate3d(${thumb.left}px, 0, 0)`,
-                            transition: thumb.animate
-                                ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1), width 260ms cubic-bezier(0.32, 0.72, 0, 1)'
-                                : 'none',
                         }}
                     />
                 ) : null}
