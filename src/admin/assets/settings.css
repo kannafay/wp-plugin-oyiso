@@ -551,13 +551,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     margin: 0;
 }
 
-.oyiso-settings-sidebar-pages .oyiso-settings-sidebar-divider {
-    block-size: 1px;
-    margin-block: 5px;
-    margin-inline: 10px 4px;
-    background: var(--oyiso-border);
-}
-
 .oyiso-settings-sidebar-pages a {
     position: relative;
     z-index: 1;
