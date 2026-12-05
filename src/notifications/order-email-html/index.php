@@ -20,144 +20,142 @@ if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
     }
 }
 
-if (class_exists(Oyiso_Admin_Settings::class)) {
-    Oyiso_Admin_Settings::register([
-        'parent'   => 'notifications',
-        'id'       => 'order-email-html',
-        'title'    => 'WC订单截图转发',
-        'icon'     => 'fas fa-camera',
-        'priority' => 20,
-        'fields'   => [
-            [
-                'type'    => 'heading',
-                'content' => 'WC订单截图转发',
-            ],
-            [
-                'id'      => 'woo_new_order_email_html_archive',
-                'type'    => 'switcher',
-                'title'   => '启用订单截图转发',
-                'label'   => '新订单生成后，自动生成截图并转发到已启用的渠道',
-                'default' => false,
-            ],
-            [
-                'id'           => 'woo_new_order_email_render_api_key',
-                'type'         => 'text',
-                'title'        => '渲染服务 Key',
-                'class'        => 'oyiso-secret-field',
-                'attributes'   => [
-                    'type'         => 'password',
-                    'autocomplete' => 'new-password',
-                    'spellcheck'   => 'false',
+/**
+ * 订单截图转发配置字段
+ *
+ * @return list<array<string, mixed>>
+ */
+function oyiso_order_email_html_get_fields(): array
+{
+    return [
+        [
+            'id'      => 'woo_new_order_email_html_archive',
+            'type'    => 'switcher',
+            'title'   => '启用订单截图转发',
+            'label'   => '新订单生成后，自动生成截图并转发到已启用的渠道。',
+            'default' => false,
+        ],
+        [
+            'type'       => 'fieldset',
+            'title'      => '订单截图转发配置',
+            'dependency' => ['woo_new_order_email_html_archive', '==', true],
+            'fields'     => [
+                [
+                    'id'           => 'woo_new_order_email_render_api_key',
+                    'type'         => 'text',
+                    'title'        => '渲染服务 Key',
+                    'class'        => 'oyiso-secret-field',
+                    'attributes'   => [
+                        'type'         => 'password',
+                        'autocomplete' => 'new-password',
+                        'spellcheck'   => 'false',
+                    ],
+                    'after_widget' => 'render-service-check',
                 ],
-                'after_widget' => 'render-service-check',
-                'dependency'   => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'id'         => 'woo_new_order_email_image_format',
-                'type'       => 'select',
-                'title'      => '图片格式',
-                'options'    => [
-                    'png'  => 'PNG',
-                    'jpeg' => 'JPEG',
+                [
+                    'id'         => 'woo_new_order_email_image_format',
+                    'type'       => 'select',
+                    'title'      => '图片格式',
+                    'options'    => [
+                        'png'  => 'PNG',
+                        'jpeg' => 'JPEG',
+                    ],
+                    'attributes' => [
+                        'style' => 'min-width:120px;',
+                    ],
+                    'default'    => 'png',
                 ],
-                'attributes' => [
-                    'style' => 'min-width:120px;',
-                ],
-                'default'    => 'png',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'id'         => 'woo_new_order_email_forward_options',
-                'type'       => 'tabbed',
-                'title'      => '转发渠道',
-                'sanitize'   => 'oyiso_sanitize_order_image_forward_options',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-                'tabs'       => [
-                    [
-                        'title'  => '企业微信',
-                        'icon'   => 'fab fa-weixin',
-                        'fields' => [
-                            [
-                                'id'                     => 'wecom_webhooks',
-                                'type'                   => 'group',
-                                'accordion_title_prefix' => 'Webhook 配置',
-                                'button_title'           => '添加 Key',
-                                'accordion_title_number' => true,
-                                'accordion_title_auto'   => true,
-                                'accordion_title_by'     => ['name'],
-                                'min'                    => 0,
-                                'max'                    => 20,
-                                'default'                => oyiso_get_wecom_webhook_group_default(),
-                                'desc'                   => '每个 Key 对应一个企业微信群，只有启用的配置才会接收订单截图。',
-                                'fields'                 => [
-                                    [
-                                        'id'      => 'enabled',
-                                        'type'    => 'switcher',
-                                        'title'   => '启用',
-                                        'default' => false,
-                                    ],
-                                    [
-                                        'id'         => 'name',
-                                        'type'       => 'text',
-                                        'title'      => '名称',
-                                        'default'    => '企业微信群',
-                                        'attributes' => [
-                                            'maxlength' => 50,
+                [
+                    'id'       => 'woo_new_order_email_forward_options',
+                    'type'     => 'tabbed',
+                    'title'    => '转发渠道',
+                    'sanitize' => 'oyiso_sanitize_order_image_forward_options',
+                    'tabs'     => [
+                        [
+                            'title'  => '企业微信',
+                            'icon'   => 'fab fa-weixin',
+                            'fields' => [
+                                [
+                                    'id'                     => 'wecom_webhooks',
+                                    'type'                   => 'group',
+                                    'accordion_title_prefix' => 'Webhook 配置',
+                                    'button_title'           => '添加 Key',
+                                    'accordion_title_number' => true,
+                                    'accordion_title_auto'   => true,
+                                    'accordion_title_by'     => ['name'],
+                                    'min'                    => 0,
+                                    'max'                    => 20,
+                                    'default'                => oyiso_get_wecom_webhook_group_default(),
+                                    'desc'                   => '每个 Key 对应一个企业微信群，只有启用的配置才会接收订单截图。',
+                                    'fields'                 => [
+                                        [
+                                            'id'      => 'enabled',
+                                            'type'    => 'switcher',
+                                            'title'   => '启用',
+                                            'default' => false,
                                         ],
-                                        'desc'       => '用于区分不同的接收群。',
-                                    ],
-                                    [
-                                        'id'           => 'wecom_webhook_key',
-                                        'type'         => 'text',
-                                        'title'        => 'Webhook Key',
-                                        'class'        => 'oyiso-secret-field',
-                                        'attributes'   => [
-                                            'type'         => 'password',
-                                            'autocomplete' => 'new-password',
-                                            'spellcheck'   => 'false',
+                                        [
+                                            'id'         => 'name',
+                                            'type'       => 'text',
+                                            'title'      => '名称',
+                                            'default'    => '企业微信群',
+                                            'attributes' => [
+                                                'maxlength' => 50,
+                                            ],
+                                            'desc'       => '用于区分不同的接收群。',
                                         ],
-                                        'after_widget' => 'wecom-test',
-                                        'desc'         => '只填写 Webhook 地址中 key= 后面的内容。',
+                                        [
+                                            'id'           => 'wecom_webhook_key',
+                                            'type'         => 'text',
+                                            'title'        => 'Webhook Key',
+                                            'class'        => 'oyiso-secret-field',
+                                            'attributes'   => [
+                                                'type'         => 'password',
+                                                'autocomplete' => 'new-password',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                            'after_widget' => 'wecom-test',
+                                            'desc'         => '只填写 Webhook 地址中 key= 后面的内容。',
+                                        ],
                                     ],
                                 ],
                             ],
                         ],
                     ],
                 ],
-            ],
-            [
-                'id'         => 'woo_new_order_email_file_retention',
-                'type'       => 'select',
-                'title'      => '文件保留时间',
-                'class'      => 'oyiso-order-email-retention-field',
-                'options'    => [
-                    '24'  => '24小时',
-                    '72'  => '3天',
-                    '168' => '7天',
-                    '720' => '30天',
-                    '0'   => '永久保留',
+                [
+                    'id'         => 'woo_new_order_email_file_retention',
+                    'type'       => 'select',
+                    'title'      => '文件保留时间',
+                    'class'      => 'oyiso-order-email-retention-field',
+                    'options'    => [
+                        '24'  => '24小时',
+                        '72'  => '3天',
+                        '168' => '7天',
+                        '720' => '30天',
+                        '0'   => '永久保留',
+                    ],
+                    'attributes' => [
+                        'style' => 'min-width:120px;',
+                    ],
+                    'desc'       => 'WP-Cron 每小时清理；若超过 2 小时未执行，将在站点请求或新订单归档后补清理。',
+                    'default'    => '24',
                 ],
-                'attributes' => [
-                    'style' => 'min-width:120px;',
+                [
+                    'type'        => 'widget',
+                    'widget'      => 'order-email-history',
+                    'title'       => '历史文件',
+                    'widget_data' => static function (): array {
+                        return [
+                            'health' => class_exists('Oyiso_New_Order_Email_File_Cleaner', false)
+                                ? Oyiso_New_Order_Email_File_Cleaner::getHealthStatus()
+                                : ['status' => '', 'message' => ''],
+                        ];
+                    },
                 ],
-                'desc'       => 'WP-Cron每小时清理；若超过2小时未执行，将在站点请求或新订单归档后补清理。',
-                'default'    => '24',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'type'        => 'widget',
-                'widget'      => 'order-email-history',
-                'title'       => '历史文件',
-                'widget_data' => static function (): array {
-                    return [
-                        'health' => class_exists('Oyiso_New_Order_Email_File_Cleaner', false)
-                            ? Oyiso_New_Order_Email_File_Cleaner::getHealthStatus()
-                            : ['status' => '', 'message' => ''],
-                    ];
-                },
             ],
         ],
-    ]);
+    ];
 }
 
 require_once __DIR__ . '/renderer.php';

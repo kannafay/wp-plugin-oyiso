@@ -605,9 +605,18 @@ function Settings({ schema, config, form }) {
     ), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
         ? group.pages.map(page => ({ ...page, category: group.title })) : [group])), [schema]);
+    const sectionAliases = useMemo(() => ({
+        'ai-agent/agent-advanced': 'ai-agent/agent-model',
+        'ai-agent/agent-mcp': 'ai-agent/agent-tools',
+        'notifications/telegram-bot': 'shop/order-notifications',
+        'notifications/order-email-html': 'shop/order-notifications',
+        'plugin-extensions/elementor-widgets': 'content/third-party',
+        'plugin-extensions/seopress': 'content/third-party',
+    }), []);
+    const resolveSection = target => sectionAliases[target] || target;
     const sectionFromUrl = () => {
-        const target = new URLSearchParams(location.hash.slice(1)).get('tab');
-        if (target === 'ai-agent/agent-advanced') return 'ai-agent/agent-model';
+        const raw = new URLSearchParams(location.hash.slice(1)).get('tab');
+        const target = resolveSection(raw);
         return pages.has(target) ? target : pages.keys().next().value;
     };
     const [active, setActive] = useState(sectionFromUrl);
@@ -656,10 +665,11 @@ function Settings({ schema, config, form }) {
     }
 
     function select(id) {
-        if (!pages.has(id)) return false;
-        const samePage = id === active;
-        setActive(id);
-        history.replaceState(null, '', '#tab=' + id);
+        const resolved = resolveSection(id);
+        if (!pages.has(resolved)) return false;
+        const samePage = resolved === active;
+        setActive(resolved);
+        history.replaceState(null, '', '#tab=' + resolved);
         if (samePage) resetScroll();
         return true;
     }
@@ -670,8 +680,9 @@ function Settings({ schema, config, form }) {
     }
 
     useLayoutEffect(() => {
-        if (location.hash === '#tab=ai-agent/agent-advanced') {
-            history.replaceState(null, '', '#tab=ai-agent/agent-model');
+        const rawHash = new URLSearchParams(location.hash.slice(1)).get('tab');
+        if (rawHash && sectionAliases[rawHash]) {
+            history.replaceState(null, '', '#tab=' + sectionAliases[rawHash]);
         }
         const state = pageAnimRef.current;
         const shownId = displayedPage.current;

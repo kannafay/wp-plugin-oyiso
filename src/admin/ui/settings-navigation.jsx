@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
@@ -6,6 +6,7 @@ import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles
 import { OverlayScrollBox } from './scrollbar';
 
 const SUB_ITEM_STRIDE = 35; // 33px item + 2px gap
+const SUB_DIVIDER_STRIDE = 13; // 1px line + 10px vertical margin + 2px gap
 
 export const categoryIcons = {
     shop: Store,
@@ -82,6 +83,9 @@ function SettingsSearch({ items, select, container, inputRef }) {
 
 function SubMenu({ pages, active, follow }) {
     const activeIndex = pages.findIndex(page => page.id === active);
+    const hasConfig = pages.some(page => page.editable !== false);
+    const dividerIndex = hasConfig ? pages.findIndex(page => page.editable === false) : -1;
+    const sliderY = activeIndex * SUB_ITEM_STRIDE + (dividerIndex > 0 && activeIndex >= dividerIndex ? SUB_DIVIDER_STRIDE : 0);
 
     return (
         <div className="oyiso-settings-submenu-wrap">
@@ -90,20 +94,25 @@ function SubMenu({ pages, active, follow }) {
                     <li
                         className="oyiso-settings-slider"
                         aria-hidden="true"
-                        style={{ transform: `translate3d(0, ${activeIndex * SUB_ITEM_STRIDE}px, 0)` }}
+                        style={{ transform: `translate3d(0, ${sliderY}px, 0)` }}
                     />
                 ) : null}
-                {pages.map(page => (
-                    <li key={page.id}>
-                        <a
-                            href={'#tab=' + page.id}
-                            data-tab-id={page.id}
-                            aria-current={page.id === active ? 'page' : undefined}
-                            onClick={event => follow(event, page.id)}
-                        >
-                            {page.title}
-                        </a>
-                    </li>
+                {pages.map((page, index) => (
+                    <Fragment key={page.id}>
+                        {index === dividerIndex && dividerIndex > 0 ? (
+                            <li className="oyiso-settings-sidebar-divider" aria-hidden="true" />
+                        ) : null}
+                        <li>
+                            <a
+                                href={'#tab=' + page.id}
+                                data-tab-id={page.id}
+                                aria-current={page.id === active ? 'page' : undefined}
+                                onClick={event => follow(event, page.id)}
+                            >
+                                {page.title}
+                            </a>
+                        </li>
+                    </Fragment>
                 ))}
             </ul>
         </div>

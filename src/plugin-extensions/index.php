@@ -16,6 +16,25 @@ require_once __DIR__ . '/elementor-widgets/index.php';
 require_once __DIR__ . '/seopress/index.php';
 require_once __DIR__ . '/seopress/settings.php';
 
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    $third_party_fields = [];
+    if (function_exists('oyiso_elementor_widgets_get_fields')) {
+        $third_party_fields = array_merge($third_party_fields, oyiso_elementor_widgets_get_fields());
+    }
+    if (function_exists('oyiso_seopress_get_fields')) {
+        $third_party_fields = array_merge($third_party_fields, oyiso_seopress_get_fields());
+    }
+    Oyiso_Admin_Settings::register([
+        'parent'   => 'plugin-extensions',
+        'id'       => 'third-party',
+        'tab_id'   => 'content/third-party',
+        'title'    => '插件扩展',
+        'icon'     => 'fas fa-puzzle-piece',
+        'priority' => 20,
+        'fields'   => $third_party_fields,
+    ]);
+}
+
 // WooCommerce 插件扩展
 add_action('plugins_loaded', function () {
     if (!class_exists('WooCommerce')) {

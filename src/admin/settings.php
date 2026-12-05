@@ -17,14 +17,12 @@ final class Oyiso_Admin_Settings
         'shop' => ['店铺管理', [
             'plugin-extensions/woocommerce-product-table' => '商品工具',
             'shop/checkout-shipping' => '结账与配送',
-            'notifications/telegram-bot' => 'Telegram 通知',
-            'notifications/order-email-html' => '订单截图与归档',
+            'shop/order-notifications' => '订单通知',
         ]],
-        'content' => ['内容运营', [
+        'content' => ['内容与扩展', [
             'wp-optimize/gutenberg-editor' => '编辑器与评论',
-            'plugin-extensions/elementor-widgets' => 'Elementor 小部件',
-            'plugin-extensions/seopress' => 'SEOPress',
             'code-analytics/content-view-metrics' => '浏览量统计',
+            'content/third-party' => '插件扩展',
         ]],
         'ai-agent' => ['AI 助手', [
             'ai-agent/agent-model' => '模型配置',
@@ -34,8 +32,8 @@ final class Oyiso_Admin_Settings
             'ai-agent/agent-files' => '附件管理',
         ]],
         'site' => ['站点维护', [
-            'wp-optimize/wp-update' => '自动更新控制',
             'wp-optimize/security' => '安全防护',
+            'wp-optimize/wp-update' => '自动更新控制',
             'code-analytics/custom-code' => '自定义代码',
         ]],
         'plugin' => ['插件管理', [
@@ -77,7 +75,7 @@ final class Oyiso_Admin_Settings
             $links = [];
             foreach ($items as $slug => $label) {
                 if (!isset($pages[$slug])) continue;
-                $links[] = ['id' => $slug, 'title' => $label, 'editable' => (bool) array_column($pages[$slug]['fields'], 'id')];
+                $links[] = ['id' => $slug, 'title' => $label, 'editable' => (bool) array_column(self::flattenFields($pages[$slug]['fields']), 'id')];
                 $assigned[$slug] = true;
             }
             if ($links) $groups[$id] = ['id' => $id, 'title' => $title, 'pages' => $links];
@@ -108,16 +106,18 @@ final class Oyiso_Admin_Settings
         };
 
         foreach ([
-            'notifications/telegram-bot' => 'woo_notify',
-            'notifications/order-email-html' => 'woo_new_order_email_html_archive',
-            'plugin-extensions/elementor-widgets' => 'opt-elementor-widgets',
-            'plugin-extensions/seopress' => 'oyiso_seopress_remove_archive_links',
             'ai-agent/agent-model' => 'agent_enabled',
             'rest-api' => 'oyiso_rest_api_enabled',
         ] as $page => $field) {
             $enabled = $on($field);
             $setBadge($page, $enabled ? '已启用' : '未启用', $enabled ? 'success' : 'neutral');
         }
+
+        $notify_count = (int) $on('woo_notify') + (int) $on('woo_new_order_email_html_archive');
+        $setBadge('shop/order-notifications', $notify_count > 0 ? $notify_count . '/2 已启用' : '未启用', $notify_count > 0 ? 'success' : 'neutral');
+
+        $third_party_count = (int) $on('opt-elementor-widgets') + (int) $on('oyiso_seopress_remove_archive_links');
+        $setBadge('content/third-party', $third_party_count > 0 ? $third_party_count . '/2 已启用' : '未启用', $third_party_count > 0 ? 'success' : 'neutral');
 
         $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
             'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
@@ -144,8 +144,8 @@ final class Oyiso_Admin_Settings
         $update_blocked = (int) $on('opt-ban-wp-core-auto-update') + (int) $on('opt-ban-wp-plugin-auto-update') + (int) $on('opt-ban-wp-theme-auto-update');
         $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', 'neutral');
 
-        $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login');
-        $setBadge('wp-optimize/security', $security_on . '/4 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
+        $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection');
+        $setBadge('wp-optimize/security', $security_on . '/5 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
 
         $has_custom_code = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer');
         $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');
@@ -172,11 +172,28 @@ final class Oyiso_Admin_Settings
         return ['labels' => $labels, 'badges' => $badges, 'alerts' => $alerts, 'productUrl' => $product_url];
     }
 
+    private static function flattenFields(array $fields): array
+    {
+        $flat = [];
+        foreach ($fields as $field) {
+            if (!is_array($field)) continue;
+            $id = (string) ($field['id'] ?? '');
+            if ($id === '' && ($field['type'] ?? '') === 'fieldset' && !empty($field['fields']) && is_array($field['fields'])) {
+                foreach (self::flattenFields($field['fields']) as $child) {
+                    $flat[] = $child;
+                }
+                continue;
+            }
+            $flat[] = $field;
+        }
+        return $flat;
+    }
+
     private static function fields(): array
     {
         $fields = [];
         foreach (self::$sections as $section) {
-            foreach ($section['fields'] ?? [] as $field) {
+            foreach (self::flattenFields($section['fields'] ?? []) as $field) {
                 if (!empty($field['id'])) $fields[$field['id']] = $field;
             }
         }
@@ -208,7 +225,7 @@ final class Oyiso_Admin_Settings
     private static function defaults(array $fields): array
     {
         $defaults = [];
-        foreach ($fields as $field) {
+        foreach (self::flattenFields($fields) as $field) {
             if (!empty($field['id'])) $defaults[$field['id']] = self::defaultValue($field);
         }
         return $defaults;

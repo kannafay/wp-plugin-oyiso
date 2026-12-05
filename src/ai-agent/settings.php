@@ -20,7 +20,7 @@ Oyiso_Admin_Settings::register([
             'name' => 'oyiso_launcher_preference',
             'title' => '显示悬浮球',
             'class' => 'oyiso-agent-model-field oyiso-config-standalone',
-            'label' => '仅在当前账号和浏览器生效。',
+            'label' => '仅当前浏览器生效，切换后立即应用，无需保存。',
             'value' => '1',
             'dependency' => ['agent_enabled', '==', 'true'],
             // The browser owns this preference. Keep its input out of the settings form submission.

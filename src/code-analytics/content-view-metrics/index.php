@@ -46,7 +46,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时刷新开关',
                                 'label'      => '每轮请求完成 5 秒后，通过 AJAX 刷新后台文章列表中的浏览量。',
                                 'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_post_show_column', '==', true],
+                                'dependency' => ['oyiso_content_view_metrics_post_enabled|oyiso_content_view_metrics_post_show_column', '==|==', 'true|true'],
                             ],
                         ],
                     ],
@@ -74,7 +74,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时刷新开关',
                                 'label'      => '每轮请求完成 5 秒后，通过 AJAX 刷新后台产品列表中的浏览量。',
                                 'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_product_show_column', '==', true],
+                                'dependency' => ['oyiso_content_view_metrics_product_enabled|oyiso_content_view_metrics_product_show_column', '==|==', 'true|true'],
                             ],
                         ],
                     ],
@@ -102,7 +102,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时刷新开关',
                                 'label'      => '每轮请求完成 5 秒后，通过 AJAX 刷新后台页面列表中的浏览量。',
                                 'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_page_show_column', '==', true],
+                                'dependency' => ['oyiso_content_view_metrics_page_enabled|oyiso_content_view_metrics_page_show_column', '==|==', 'true|true'],
                             ],
                         ],
                     ],
@@ -148,7 +148,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 add_action('template_redirect', [self::class, 'trackView']);
             }
 
-            $polling_post_types = self::getEnabledPostTypes('polling');
+            $polling_post_types = array_values(array_intersect($tracked_post_types, self::getEnabledPostTypes('polling')));
             if ($polling_post_types !== []) {
                 add_action('wp_ajax_' . self::POLLING_ACTION, [self::class, 'pollMetrics']);
             }

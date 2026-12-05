@@ -104,15 +104,6 @@ if (function_exists('oyiso_wc_checkout_form_get_fields')) {
     $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_form_get_fields());
 }
 
-$checkout_fields[] = [
-    'id' => 'opt-checkout-input-protection',
-    'type' => 'switcher',
-    'title' => '结账恶意输入拦截',
-    'label' => '拦截结账字段中的目录穿越、HTML 与脚本注入、空字符和异常超长输入',
-    'desc' => '适用于 WooCommerce 传统结账及区块结账；姓名、地址和备注仅接受纯文本，不允许 HTML 标签、事件属性或脚本链接。',
-    'default' => false,
-];
-
 if (function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
     $checkout_fields = array_merge($checkout_fields, oyiso_wc_shipping_maintenance_get_fields());
 }

@@ -66,7 +66,7 @@ final class SettingsTest extends TestCase
         $renderer = new Oyiso_Admin_Settings_Fields();
         $pages = Oyiso_Admin_Settings::layout()[1];
         ob_start();
-        $renderer->renderList($pages['notifications/order-email-html']['fields'], get_option('oyiso'), 'oyiso');
+        $renderer->renderList($pages['shop/order-notifications']['fields'], get_option('oyiso'), 'oyiso');
         ob_end_clean();
         $groups = array_values(array_filter($renderer->controls(), static fn(array $control): bool => $control['type'] === 'group'));
         self::assertSame('oyiso[' . $rules . '][wecom_webhooks]', $groups[0]['name']);

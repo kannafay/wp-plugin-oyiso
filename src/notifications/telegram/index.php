@@ -42,155 +42,153 @@ if (!function_exists('oyiso_summarize_tg_test_results')) {
 }
 
 /**
- * Telegram Bot通知设置
+ * Telegram Bot 订单通知配置字段
+ *
+ * @return list<array<string, mixed>>
  */
-if (class_exists(Oyiso_Admin_Settings::class)) {
-Oyiso_Admin_Settings::register([
-    'parent'   => 'notifications',
-    'id'       => 'telegram-bot',
-    'title'    => 'Telegram Bot',
-    'icon'     => 'fab fa-telegram-plane',
-    'priority' => 10,
-    'fields' => [
-        [
-            'type' => 'heading',
-            'content' => 'Telegram Bot',
-        ],
-        [
-            'id'         => 'bot_token',
-            'type'       => 'text',
-            'title'      => '机器人Token',
-            'class'      => 'oyiso-secret-field',
-            'attributes' => [
-                'type'         => 'password',
-                'autocomplete' => 'new-password',
-                'spellcheck'   => 'false',
-            ],
-            'desc'       => '填写从BotFather获取的Telegram机器人Token <a href="https://core.telegram.org/bots#6-botfather" target="_blank">点击获取</a>',
-        ],
-        [
-            'id' => 'tg_chatids',
-            'type' => 'textarea',
-            'title' => '接收者Chat ID',
-            'desc' => '填写接收者Chat ID，一行一个 <a href="https://telegram.me/chatIDrobot" target="_blank">点击获取</a>',
-        ],
-        [
-            'type' => 'widget',
-            'widget' => 'telegram-test',
-            'title' => '测试通知',
-            'desc' => '保存当前 Token 和 Chat ID 后，可发送一条测试消息验证连通性。',
-        ],
+function oyiso_telegram_notify_get_fields(): array
+{
+    return [
         [
             'id' => 'woo_notify',
             'type' => 'switcher',
-            'title' => 'WooCommerce通知',
-            'label' => '开启后可在有新订单时通过Telegram Bot发送通知',
+            'title' => '启用 Telegram 通知',
+            'label' => '开启后可通过 Telegram Bot 推送订单与购物车事件通知。',
             'default' => false,
         ],
         [
-            'id' => 'woo_notify_options',
-            'type' => 'tabbed',
-            'title' => 'WooCommerce通知设置',
+            'type' => 'fieldset',
+            'title' => 'Telegram 通知配置',
             'dependency' => ['woo_notify', '==', true],
-            'tabs' => [
+            'fields' => [
                 [
-                    'title' => '订单',
-                    'icon' => 'fa fa-bell',
-                    'fields' => [
+                    'id'         => 'bot_token',
+                    'type'       => 'text',
+                    'title'      => '机器人 Token',
+                    'class'      => 'oyiso-secret-field',
+                    'attributes' => [
+                        'type'         => 'password',
+                        'autocomplete' => 'new-password',
+                        'spellcheck'   => 'false',
+                    ],
+                    'desc'       => '填写从 BotFather 获取的 Telegram 机器人 Token <a href="https://core.telegram.org/bots#6-botfather" target="_blank">点击获取</a>',
+                ],
+                [
+                    'id' => 'tg_chatids',
+                    'type' => 'textarea',
+                    'title' => '接收者 Chat ID',
+                    'desc' => '填写接收者 Chat ID，一行一个 <a href="https://telegram.me/chatIDrobot" target="_blank">点击获取</a>',
+                ],
+                [
+                    'type' => 'widget',
+                    'widget' => 'telegram-test',
+                    'title' => '测试通知',
+                    'desc' => '保存当前 Token 和 Chat ID 后，可发送一条测试消息验证连通性。',
+                ],
+                [
+                    'id' => 'woo_notify_options',
+                    'type' => 'tabbed',
+                    'title' => '通知事件',
+                    'tabs' => [
                         [
-                            'id' => 'woo_new_order',
-                            'type' => 'switcher',
-                            'title' => '新订单通知',
-                            'label' => '开启后可在有新订单时通过Telegram Bot发送通知',
-                            'default' => true,
-                        ],
-                        [
-                            'id' => 'woo_order_shipped',
-                            'type' => 'switcher',
-                            'title' => '发货通知',
-                            'label' => '开启后可通过Telegram Bot发送发货通知',
-                            'default' => false,
-                        ],
-                        [
-                            'id' => 'woo_order_shipped_channel',
-                            'type' => 'radio',
-                            'title' => '触发方式',
-                            'options' => [
-                                'status' => '官方（状态变更） - 订单状态变为指定状态时触发，仅一次',
-                                'ast' => 'AST（物流追踪） - 每次添加追踪号时触发，支持多次发货',
+                            'title' => '订单',
+                            'icon' => 'fa fa-bell',
+                            'fields' => [
+                                [
+                                    'id' => 'woo_new_order',
+                                    'type' => 'switcher',
+                                    'title' => '新订单通知',
+                                    'label' => '开启后可在有新订单时通过 Telegram Bot 发送通知',
+                                    'default' => true,
+                                ],
+                                [
+                                    'id' => 'woo_order_shipped',
+                                    'type' => 'switcher',
+                                    'title' => '发货通知',
+                                    'label' => '开启后可通过 Telegram Bot 发送发货通知',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id' => 'woo_order_shipped_channel',
+                                    'type' => 'radio',
+                                    'title' => '触发方式',
+                                    'options' => [
+                                        'status' => '官方（状态变更） - 订单状态变为指定状态时触发，仅一次',
+                                        'ast' => 'AST（物流追踪） - 每次添加追踪号时触发，支持多次发货',
+                                    ],
+                                    'desc' => (!class_exists('AST_Pro_Actions') && !function_exists('wc_advanced_shipment_tracking') ? '<span style="color:#d63638;font-weight:bold;">⚠ 未检测到 AST 插件，选择 AST 方式发货通知将不会生效</span>' : ''),
+                                    'default' => 'status',
+                                    'dependency' => ['woo_order_shipped', '==', true],
+                                ],
+                                [
+                                    'id' => 'woo_order_shipped_status',
+                                    'type' => 'select',
+                                    'title' => '发货状态',
+                                    'multiple' => true,
+                                    'chosen' => true,
+                                    'desc' => '选择触发发货通知的订单状态，可多选（如发货、部分发货等）',
+                                    'options' => function_exists('wc_get_order_statuses') ? (function () {
+                                        $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
+                                        $statuses = [];
+                                        foreach (wc_get_order_statuses() as $key => $label) {
+                                            $slug = str_replace('wc-', '', $key);
+                                            if (!in_array($slug, $exclude, true)) {
+                                                $statuses[$slug] = $slug;
+                                            }
+                                        }
+                                        return $statuses;
+                                    })() : ['completed' => 'completed'],
+                                    'default' => ['completed'],
+                                    'dependency' => [['woo_order_shipped', '==', true], ['woo_order_shipped_channel', '==', 'status']],
+                                ],
+                                [
+                                    'id' => 'woo_order_status_change',
+                                    'type' => 'switcher',
+                                    'title' => '订单状态变更通知',
+                                    'label' => '开启后可在订单状态变更时通过 Telegram Bot 发送通知',
+                                    'default' => false,
+                                ],
                             ],
-                            'desc' => (!class_exists('AST_Pro_Actions') && !function_exists('wc_advanced_shipment_tracking') ? '<span style="color:#d63638;font-weight:bold;">⚠ 未检测到 AST 插件，选择 AST 方式发货通知将不会生效</span>' : ''),
-                            'default' => 'status',
-                            'dependency' => ['woo_order_shipped', '==', true],
                         ],
                         [
-                            'id' => 'woo_order_shipped_status',
-                            'type' => 'select',
-                            'title' => '发货状态',
-                            'multiple' => true,
-                            'chosen' => true,
-                            'desc' => '选择触发发货通知的订单状态，可多选（如发货、部分发货等）',
-                            'options' => function_exists('wc_get_order_statuses') ? (function () {
-                                $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
-                                $statuses = [];
-                                foreach (wc_get_order_statuses() as $key => $label) {
-                                    $slug = str_replace('wc-', '', $key);
-                                    if (!in_array($slug, $exclude, true)) {
-                                        $statuses[$slug] = $slug;
-                                    }
-                                }
-                                return $statuses;
-                            })() : ['completed' => 'completed'],
-                            'default' => ['completed'],
-                            'dependency' => [['woo_order_shipped', '==', true], ['woo_order_shipped_channel', '==', 'status']],
+                            'title' => '购物车',
+                            'icon' => 'fa fa-shopping-cart',
+                            'fields' => [
+                                [
+                                    'id' => 'woo_add_to_cart',
+                                    'type' => 'switcher',
+                                    'title' => '加入购物车通知',
+                                    'label' => '开启后可在有用户将商品加入购物车时通过 Telegram Bot 发送通知',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id' => 'woo_remove_from_cart',
+                                    'type' => 'switcher',
+                                    'title' => '移出购物车通知',
+                                    'label' => '开启后可在有用户将商品从购物车移出时通过 Telegram Bot 发送通知',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id' => 'woo_cart_quantity_increase',
+                                    'type' => 'switcher',
+                                    'title' => '购物车加量通知',
+                                    'label' => '开启后可在用户增加购物车商品数量时通过 Telegram Bot 发送通知',
+                                    'default' => false,
+                                ],
+                                [
+                                    'id' => 'woo_cart_quantity_decrease',
+                                    'type' => 'switcher',
+                                    'title' => '购物车减量通知',
+                                    'label' => '开启后可在用户减少购物车商品数量时通过 Telegram Bot 发送通知',
+                                    'default' => false,
+                                ],
+                            ],
                         ],
-                        [
-                            'id' => 'woo_order_status_change',
-                            'type' => 'switcher',
-                            'title' => '订单状态变更通知',
-                            'label' => '开启后可在订单状态变更时通过Telegram Bot发送通知',
-                            'default' => false,
-                        ]
-                    ]
+                    ],
                 ],
-                [
-                    'title' => '购物车',
-                    'icon' => 'fa fa-shopping-cart',
-                    'fields' => [
-                        [
-                            'id' => 'woo_add_to_cart',
-                            'type' => 'switcher',
-                            'title' => '加入购物车通知',
-                            'label' => '开启后可在有用户将商品加入购物车时通过Telegram Bot发送通知',
-                            'default' => false,
-                        ],
-                        [
-                            'id' => 'woo_remove_from_cart',
-                            'type' => 'switcher',
-                            'title' => '移出购物车通知',
-                            'label' => '开启后可在有用户将商品从购物车移出时通过Telegram Bot发送通知',
-                            'default' => false,
-                        ],
-                        [
-                            'id' => 'woo_cart_quantity_increase',
-                            'type' => 'switcher',
-                            'title' => '购物车加量通知',
-                            'label' => '开启后可在用户增加购物车商品数量时通过Telegram Bot发送通知',
-                            'default' => false,
-                        ],
-                        [
-                            'id' => 'woo_cart_quantity_decrease',
-                            'type' => 'switcher',
-                            'title' => '购物车减量通知',
-                            'label' => '开启后可在用户减少购物车商品数量时通过Telegram Bot发送通知',
-                            'default' => false,
-                        ]
-                    ]
-                ],
-            ]
+            ],
         ],
-    ]
-]);
+    ];
 }
 
 add_action('admin_enqueue_scripts', function ($hook) {
