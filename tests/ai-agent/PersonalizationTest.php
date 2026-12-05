@@ -145,9 +145,9 @@ final class PersonalizationTest extends TestCase
         self::assertStringNotContainsString('管理员助手偏好：', Oyiso_Agent_Model::instructions());
     }
 
-    public function testReplySettingsValidateChoicesAndDefaultToAutomaticLanguageAndBriefReplies(): void
+    public function testReplySettingsValidateChoicesAndDefaultToAutomaticLanguageAndStandardReplies(): void
     {
-        self::assertSame('brief', Oyiso_Agent_Personalization::replyDetail());
+        self::assertSame('standard', Oyiso_Agent_Personalization::replyDetail());
         self::assertNull(Oyiso_Agent_Personalization::validateReplyLanguage(''));
         self::assertNull(Oyiso_Agent_Personalization::validateReplyLanguage('zh_CN'));
         self::assertNotNull(Oyiso_Agent_Personalization::validateReplyLanguage('site-default'));
@@ -157,11 +157,11 @@ final class PersonalizationTest extends TestCase
         self::assertNull(Oyiso_Agent_Personalization::validateReplyDetail('standard'));
         self::assertNotNull(Oyiso_Agent_Personalization::validateReplyDetail('unknown'));
         self::assertNotNull(Oyiso_Agent_Personalization::validateReplyDetail(['brief']));
-        update_option('oyiso', ['agent_language' => 'pl_PL', 'agent_reply_language' => 'zh_CN', 'agent_reply_detail' => 'standard'], false);
-        self::assertSame('standard', Oyiso_Agent_Personalization::replyDetail());
-        self::assertStringContainsString('回复详略：标准。', Oyiso_Agent_Model::instructions());
-        update_option('oyiso', ['agent_reply_detail' => 'unknown'], false);
+        update_option('oyiso', ['agent_language' => 'pl_PL', 'agent_reply_language' => 'zh_CN', 'agent_reply_detail' => 'brief'], false);
         self::assertSame('brief', Oyiso_Agent_Personalization::replyDetail());
+        self::assertStringContainsString('回复详略：简洁。', Oyiso_Agent_Model::instructions());
+        update_option('oyiso', ['agent_reply_detail' => 'unknown'], false);
+        self::assertSame('standard', Oyiso_Agent_Personalization::replyDetail());
     }
 
     public function testModelReceivesMergedPreferencesAndKeepsContentAndReplyLanguagesSeparate(): void
@@ -172,7 +172,7 @@ final class PersonalizationTest extends TestCase
         self::assertStringNotContainsString('默认内容语言：', $instructions);
         self::assertStringContainsString("管理员助手偏好：\n保留商品参数。\n\n先给结论，使用简短列表。", $instructions);
         self::assertStringContainsString('聊天回复语言：默认跟随用户当前提问的语言。', $instructions);
-        self::assertStringContainsString('回复详略：简洁。', $instructions);
+        self::assertStringContainsString('回复详略：标准。', $instructions);
         self::assertStringContainsString('商品文案通过 prepare-product-update 准备修改', $instructions);
         self::assertStringContainsString('模型默认只读', $instructions);
         self::assertStringContainsString('当前未授权任何写入工具，保持只读', $instructions);

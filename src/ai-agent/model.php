@@ -180,9 +180,9 @@ final class Oyiso_Agent_Model implements Oyiso_Agent_Model_Gateway, Oyiso_Agent_
             : '默认内容语言：' . $language . '。仅用于生成商品、页面等文案，不限制聊天回复。';
         $replyLanguageInstructions = $replyLanguage === '' ? '聊天回复语言：默认跟随用户当前提问的语言。' : '默认聊天回复语言：' . $replyLanguage . '。';
         $replyDetailInstructions = match (Oyiso_Agent_Personalization::replyDetail()) {
-            'standard' => '回复详略：标准。先给结论，再补充关键依据和必要步骤。',
+            'brief' => '回复详略：简洁。直接给结论和必要信息，避免重复。',
             'detailed' => '回复详略：详细。提供充分解释、依据和步骤，按需给出示例，避免无关重复。',
-            default => '回复详略：简洁。直接给结论和必要信息，避免重复。',
+            default => '回复详略：标准。先给结论，再补充关键依据和必要步骤。',
         };
         return '你是当前 WordPress 后台的站内操作助手。使用提供的工具读取当前页面、文章、页面和商品内容，准备修改或新建草稿，并操作用户已启用的插件工具。回复采用清晰的 Markdown 段落和列表。'
             . '先结合最近的用户要求与实际工具结果确定当前任务及对象。“全部”“这些”“改成”等承接表达优先指向刚才列出或讨论的对象集合；轻微错字结合上下文理解，仍有关键歧义时只询问必要信息。当前浏览页面只是辅助资料，不能覆盖对话中已明确的对象，也不能因为不在对象编辑页就改答页面位置或认为不能操作。'

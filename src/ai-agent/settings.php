@@ -14,17 +14,23 @@ Oyiso_Admin_Settings::register([
     'fields' => [
         ['type' => 'heading', 'content' => '模型配置'],
         ['id' => 'agent_enabled', 'type' => 'switcher', 'title' => '启用 AI Agent', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员通过对话查询站内数据。', 'default' => false, 'desc' => '默认只读。写入权限需在工具权限中开启并保存，执行时仍需在对话中确认。启用后保存配置并刷新页面，即可加载助手。'],
-        ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台使用', 'class' => 'oyiso-agent-model-field oyiso-config-standalone', 'label' => '允许管理员在前台页面打开 AI 助手。', 'default' => false, 'dependency' => ['agent_enabled', '==', 'true'], 'desc' => '默认仅后台使用；开启后前台也可使用。仅对管理员开放，保存并刷新页面后生效。'],
         [
-            'type' => 'switcher',
-            'name' => 'oyiso_launcher_preference',
-            'title' => '显示悬浮球',
-            'class' => 'oyiso-agent-model-field oyiso-config-standalone',
-            'label' => '仅当前浏览器生效，切换后立即应用，无需保存。',
-            'value' => '1',
+            'type' => 'fieldset',
+            'title' => 'AI Agent 配置',
             'dependency' => ['agent_enabled', '==', 'true'],
-            // The browser owns this preference. Keep its input out of the settings form submission.
-            'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
+            'fields' => [
+                ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台使用', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员在前台页面打开 AI 助手。', 'default' => false, 'desc' => '默认仅后台使用；开启后前台也可使用。仅对管理员开放，保存并刷新页面后生效。'],
+                [
+                    'type' => 'switcher',
+                    'name' => 'oyiso_launcher_preference',
+                    'title' => '显示悬浮球',
+                    'class' => 'oyiso-agent-model-field',
+                    'label' => '仅当前浏览器生效，切换后立即应用，无需保存。',
+                    'value' => '1',
+                    // The browser owns this preference. Keep its input out of the settings form submission.
+                    'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
+                ],
+            ],
         ],
         ['type' => 'widget', 'widget' => 'agent-providers', 'class' => 'oyiso-agent-model-providers', 'widget_data' => [Oyiso_Agent_Model_Settings::class, 'widgetData']],
         ['id' => 'agent_advanced', 'type' => 'fieldset', 'class' => 'oyiso-agent-model-advanced', 'default' => ['max_steps' => Oyiso_Agent_Config::text('max_steps', '8'), 'model' => Oyiso_Agent_Config::text('model')], 'fields' => [
@@ -39,7 +45,7 @@ Oyiso_Admin_Settings::register([
         ['type' => 'heading', 'content' => '个性化'],
         ['id' => 'agent_language', 'type' => 'select', 'title' => '内容语言', 'class' => 'oyiso-agent-model-field', 'default' => '', 'options' => Oyiso_Agent_Personalization::class . '::languageOptions', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'validate' => [Oyiso_Agent_Personalization::class, 'validateLanguage'], 'desc' => '用于生成商品、页面等文案。可自动判断、跟随站点或指定语言；当前对话的明确要求优先。'],
         ['id' => 'agent_reply_language', 'type' => 'select', 'title' => '回复语言', 'class' => 'oyiso-agent-model-field', 'default' => '', 'options' => Oyiso_Agent_Personalization::class . '::replyLanguageOptions', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'validate' => [Oyiso_Agent_Personalization::class, 'validateReplyLanguage'], 'desc' => '用于聊天回复，默认跟随提问语言。可用中文沟通，同时生成其他语言的文案。'],
-        ['id' => 'agent_reply_detail', 'type' => 'select', 'title' => '回复详略', 'class' => 'oyiso-agent-model-field', 'default' => 'brief', 'options' => Oyiso_Agent_Personalization::class . '::replyDetailOptions', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'validate' => [Oyiso_Agent_Personalization::class, 'validateReplyDetail'], 'desc' => '控制聊天说明的详细程度，默认简洁；所需文案、代码等内容仍完整提供。'],
+        ['id' => 'agent_reply_detail', 'type' => 'select', 'title' => '回复详略', 'class' => 'oyiso-agent-model-field', 'default' => 'standard', 'options' => Oyiso_Agent_Personalization::class . '::replyDetailOptions', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'validate' => [Oyiso_Agent_Personalization::class, 'validateReplyDetail'], 'desc' => '控制聊天说明的详细程度，默认标准；所需文案、代码等内容仍完整提供。'],
         ['id' => 'agent_instructions', 'type' => 'textarea', 'title' => '助手偏好', 'class' => 'oyiso-agent-model-field', 'default' => '', 'attributes' => ['rows' => '8', 'maxlength' => '12000', 'placeholder' => '例如：保留商品参数和有用链接；先给结论，使用简短列表。'], 'desc' => '品牌语气、内容结构、回复方式和输出格式等长期偏好。对本站所有管理员生效，当前对话的明确要求优先。'],
         // Accept old settings forms and imports; saveOptions merges and removes this retired value.
         ['id' => 'agent_custom_instructions', 'type' => 'callback', 'class' => 'hidden', 'default' => ''],

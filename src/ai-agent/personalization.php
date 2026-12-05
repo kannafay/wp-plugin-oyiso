@@ -79,7 +79,7 @@ final class Oyiso_Agent_Personalization
     public static function replyDetail(): string
     {
         $value = Oyiso_Agent_Config::text('reply_detail');
-        return isset(self::replyDetailOptions()[$value]) ? $value : 'brief';
+        return isset(self::replyDetailOptions()[$value]) ? $value : 'standard';
     }
 
     public static function validateLanguage(mixed $value): ?string

@@ -195,21 +195,23 @@ final class FrontendTest extends TestCase
         self::assertSame('', Oyiso_Agent_Page_Context::url('//example.invalid/shop/'));
         self::assertSame('', Oyiso_Agent_Page_Context::url('javascript:alert(1)'));
         $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model'];
-        $field = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['id'] ?? '') === 'agent_frontend'))[0];
+        $group = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['type'] ?? '') === 'fieldset' && !isset($field['id'])))[0];
+        $field = array_values(array_filter($group['fields'], static fn(array $field): bool => ($field['id'] ?? '') === 'agent_frontend'))[0];
         self::assertSame('switcher', $field['type']); self::assertFalse($field['default']);
     }
 
     public function testModelConfigurationRendersTheBrowserLauncherPreferenceAfterFrontendAccess(): void
     {
         $section = Oyiso_Admin_Settings::layout()[1]['ai-agent/agent-model'];
-        $fields = $section['fields'];
+        $group = array_values(array_filter($section['fields'], static fn(array $field): bool => ($field['type'] ?? '') === 'fieldset' && !isset($field['id'])))[0];
+        self::assertSame(['agent_enabled', '==', 'true'], $group['dependency']);
+        $fields = $group['fields'];
         $frontend = array_search('agent_frontend', array_map(static fn(array $field): ?string => $field['id'] ?? null, $fields), true);
         self::assertIsInt($frontend);
         $launcher = $fields[$frontend + 1];
         self::assertSame('显示悬浮球', $launcher['title']);
         self::assertSame('switcher', $launcher['type']);
         self::assertArrayNotHasKey('id', $launcher);
-        self::assertSame(['agent_enabled', '==', 'true'], $launcher['dependency']);
         $renderer = new Oyiso_Admin_Settings_Fields();
         ob_start(); $renderer->renderList([$launcher], [], 'oyiso'); $html = ob_get_clean();
         $control = $renderer->controls()[0];
@@ -218,6 +220,6 @@ final class FrontendTest extends TestCase
         self::assertSame('oyiso_launcher_preference', $control['name']);
         self::assertArrayHasKey('data-agent-launcher-preference', $control['attributes']);
         self::assertArrayHasKey('disabled', $control['attributes']);
-        self::assertSame('仅在当前账号和浏览器生效。', $control['label']);
+        self::assertSame('仅当前浏览器生效，切换后立即应用，无需保存。', $control['label']);
     }
 }
