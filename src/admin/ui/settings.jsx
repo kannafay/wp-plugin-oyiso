@@ -561,61 +561,86 @@ function normalizeListValue(value) {
     return [];
 }
 
+function diffPair(before, after, extras = {}) {
+    const prev = String(before ?? '空');
+    const next = String(after ?? '空');
+    return { before: prev, after: next, text: `${prev} → ${next}`, ...extras };
+}
+
+function diffNote(text) {
+    return { text };
+}
+
+function isHexColor(value) {
+    return typeof value === 'string' && /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim());
+}
+
 function formatFieldChange(field, beforeValues, afterValues) {
     const before = beforeValues[0];
     const after = afterValues[0];
     if (field.type === 'switcher') {
         const isOn = val => val === true || val === 1 || val === '1' || val === 'true';
-        return isOn(after) ? '关 → 开' : '开 → 关';
+        return isOn(after) ? diffPair('关', '开') : diffPair('开', '关');
     }
     if (field.widget === 'checkout-maintenance-template') {
         const templates = Array.isArray(field.widget_data?.templates) ? field.widget_data.templates : [];
         const tplName = id => templates.find(item => item.id === id)?.label || String(id || '默认');
         const themeName = val => (val === 'dark' ? '深色' : '浅色');
-        const parts = [];
-        if (String(before ?? '') !== String(after ?? '')) {
-            parts.push(`${tplName(before)} → ${tplName(after)}`);
+        const tplChanged = String(before ?? '') !== String(after ?? '');
+        const themeChanged = beforeValues.length > 1 && String(beforeValues[1] ?? '') !== String(afterValues[1] ?? '');
+        if (tplChanged && !themeChanged) return diffPair(tplName(before), tplName(after));
+        if (!tplChanged && themeChanged) return diffPair(themeName(beforeValues[1]), themeName(afterValues[1]));
+        if (tplChanged && themeChanged) {
+            return diffPair(
+                `${tplName(before)} · ${themeName(beforeValues[1])}`,
+                `${tplName(after)} · ${themeName(afterValues[1])}`
+            );
         }
-        if (beforeValues.length > 1 && String(beforeValues[1] ?? '') !== String(afterValues[1] ?? '')) {
-            parts.push(`${themeName(beforeValues[1])} → ${themeName(afterValues[1])}`);
-        }
-        return parts.join(' · ') || '样式已修改';
+        return diffNote('样式已修改');
     }
     if (field.widget === 'checkout-maintenance-accent') {
-        return `${String(before || '默认')} → ${String(after || '默认')}`;
+        const prev = String(before || '默认');
+        const next = String(after || '默认');
+        return diffPair(prev, next, {
+            beforeColor: isHexColor(prev) ? prev : '',
+            afterColor: isHexColor(next) ? next : '',
+        });
     }
     if (field.widget === 'agent-permissions') {
-        return '工具与权限已调整';
+        return diffNote('工具与权限已调整');
     }
     if (field.type === 'group') {
         const prevCount = Array.isArray(before) ? before.length : 0;
         const nextCount = Array.isArray(after) ? after.length : 0;
-        return prevCount !== nextCount ? `${prevCount} 条 → ${nextCount} 条` : '规则已修改';
+        return prevCount !== nextCount ? diffPair(`${prevCount} 条`, `${nextCount} 条`) : diffNote('规则已修改');
     }
     if ((field.type === 'select' && field.multiple) || field.type === 'checkbox') {
         const prevList = normalizeListValue(before);
         const nextList = normalizeListValue(after);
         if (nextList.length <= 2 && prevList.length <= 2) {
             const fmt = list => (list.length ? list.map(v => optionLabelFor(field.options, v)).join('、') : '未选');
-            return `${truncateText(fmt(prevList), 16)} → ${truncateText(fmt(nextList), 16)}`;
+            return diffPair(truncateText(fmt(prevList), 16), truncateText(fmt(nextList), 16));
         }
-        return `已选 ${prevList.length} 项 → ${nextList.length} 项`;
+        return diffPair(`${prevList.length} 项`, `${nextList.length} 项`);
     }
     if (field.type === 'select' || field.type === 'radio' || field.type === 'button_set' || field.type === 'cascader') {
-        return `${truncateText(optionLabelFor(field.options, before), 16)} → ${truncateText(optionLabelFor(field.options, after), 16)}`;
+        return diffPair(
+            truncateText(optionLabelFor(field.options, before), 16),
+            truncateText(optionLabelFor(field.options, after), 16)
+        );
     }
     if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
-        return String(after ?? '').trim() ? '密钥已修改' : '密钥已清空';
+        return diffNote(String(after ?? '').trim() ? '密钥已修改' : '密钥已清空');
     }
     if (['wp_editor', 'rich_editor', 'code_editor', 'textarea'].includes(field.type)) {
-        return String(after ?? '').trim() ? '内容已修改' : '内容已清空';
+        return diffNote(String(after ?? '').trim() ? '内容已修改' : '内容已清空');
     }
     const unit = field.unit ? ` ${field.unit}` : '';
     const formatScalar = val => {
         const str = String(val ?? '').trim();
         return str ? truncateText(str, 16) + unit : '空';
     };
-    return `${formatScalar(before)} → ${formatScalar(after)}`;
+    return diffPair(formatScalar(before), formatScalar(after));
 }
 
 const WIDGET_FALLBACK_TITLES = {
@@ -649,6 +674,7 @@ function computeDirtyItems(currentObj, baselineObj, fields, form, sectionTitles)
 
         const host = form.querySelector('[data-setting-control="' + field.key + '"]');
         const sectionId = host?.closest('[data-section-id]')?.dataset.sectionId || '';
+        const diff = formatFieldChange(field, beforeValues, afterValues);
         items.push({
             key: field.key,
             id: field.id || '',
@@ -656,7 +682,8 @@ function computeDirtyItems(currentObj, baselineObj, fields, form, sectionTitles)
             title: resolveFieldTitle(field, host),
             sectionId,
             sectionTitle: sectionTitles.get(sectionId) || '',
-            summary: formatFieldChange(field, beforeValues, afterValues),
+            diff,
+            summary: diff.text,
             isField: true,
         });
     }
@@ -693,6 +720,7 @@ function computeDirtyItems(currentObj, baselineObj, fields, form, sectionTitles)
             title,
             sectionId,
             sectionTitle: sectionTitles.get(sectionId) || '',
+            diff: diffNote('已修改'),
             summary: '已修改',
             isField: false,
         });
@@ -708,7 +736,19 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
         if (!items.length && open) setOpen(false);
     }, [items.length, open]);
 
-    const showSectionTag = items.some(item => item.sectionId && item.sectionId !== activeSection);
+    const showSectionGroups = items.some(item => item.sectionId && item.sectionId !== activeSection);
+    const grouped = useMemo(() => {
+        if (!showSectionGroups) return [{ id: activeSection || '__all__', title: '', items }];
+        const buckets = new Map();
+        for (const item of items) {
+            const key = item.sectionId || '__other__';
+            if (!buckets.has(key)) {
+                buckets.set(key, { id: key, title: item.sectionTitle || '其他设置', items: [] });
+            }
+            buckets.get(key).items.push(item);
+        }
+        return [...buckets.values()];
+    }, [items, showSectionGroups, activeSection]);
 
     return (
         <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
@@ -726,58 +766,76 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
             <Popover.Portal>
                 <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={12}>
                     <Popover.Popup className="oyiso-settings-popup oyiso-unsaved-popover" aria-label="未保存的更改">
-                        <div className="oyiso-unsaved-header">
-                            <span className="oyiso-unsaved-heading">
-                                未保存的更改
-                                {items.length > 0 ? <span className="oyiso-unsaved-total">{items.length}</span> : null}
-                            </span>
-                            <button
-                                type="button"
-                                className="oyiso-unsaved-revert-all"
-                                disabled={saving}
-                                onClick={() => {
-                                    setOpen(false);
-                                    onRevertAll();
-                                }}
-                            >
-                                全部撤回
-                            </button>
-                        </div>
                         <div className="oyiso-unsaved-list">
-                            {items.length ? items.map(item => (
-                                <div key={item.key} className="oyiso-unsaved-item">
-                                    <button
-                                        type="button"
-                                        className="oyiso-unsaved-item-jump"
-                                        onClick={() => {
-                                            setOpen(false);
-                                            onLocate(item);
-                                        }}
-                                    >
-                                        <span className="oyiso-unsaved-item-top">
-                                            <span className="oyiso-unsaved-item-title">{item.title}</span>
-                                            {showSectionTag && item.sectionTitle ? (
-                                                <span className="oyiso-unsaved-item-section">{item.sectionTitle}</span>
-                                            ) : null}
-                                        </span>
-                                        <span className="oyiso-unsaved-item-summary">{item.summary}</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="oyiso-unsaved-item-revert"
-                                        disabled={saving}
-                                        title={`撤回「${item.title}」`}
-                                        aria-label={`撤回 ${item.title}`}
-                                        onClick={() => onRevertItem(item)}
-                                    >
-                                        <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-                                        <span>撤回</span>
-                                    </button>
+                            {items.length ? grouped.map(group => (
+                                <div key={group.id} className="oyiso-unsaved-group">
+                                    {group.title ? <div className="oyiso-unsaved-group-label">{group.title}</div> : null}
+                                    {group.items.map(item => {
+                                        const diff = item.diff;
+                                        const isPair = diff && diff.before !== undefined && diff.after !== undefined;
+                                        return (
+                                            <div key={item.key} className="oyiso-unsaved-item">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-unsaved-item-jump"
+                                                    title={`定位到「${item.title}」`}
+                                                    onClick={() => {
+                                                        setOpen(false);
+                                                        onLocate(item);
+                                                    }}
+                                                >
+                                                    <span className="oyiso-unsaved-item-title">{item.title}</span>
+                                                    <span className="oyiso-unsaved-item-summary">
+                                                        {isPair ? (
+                                                            <>
+                                                                <span className="oyiso-unsaved-val-before">
+                                                                    {diff.beforeColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.beforeColor }} aria-hidden="true" /> : null}
+                                                                    {diff.before}
+                                                                </span>
+                                                                <span className="oyiso-unsaved-arrow" aria-hidden="true">{' → '}</span>
+                                                                <span className="oyiso-unsaved-val-after">
+                                                                    {diff.afterColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.afterColor }} aria-hidden="true" /> : null}
+                                                                    {diff.after}
+                                                                </span>
+                                                            </>
+                                                        ) : item.summary}
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-unsaved-item-revert"
+                                                    disabled={saving}
+                                                    title={`撤回「${item.title}」`}
+                                                    aria-label={`撤回 ${item.title}`}
+                                                    onClick={() => onRevertItem(item)}
+                                                >
+                                                    <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                                    <span>撤回</span>
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             )) : (
                                 <div className="oyiso-unsaved-empty">当前存在未保存的表单改动</div>
                             )}
                         </div>
+                        {items.length > 1 ? (
+                            <div className="oyiso-unsaved-footer">
+                                <span className="oyiso-unsaved-footer-meta">共 {items.length} 项待保存</span>
+                                <button
+                                    type="button"
+                                    className="oyiso-unsaved-revert-all"
+                                    disabled={saving}
+                                    onClick={() => {
+                                        setOpen(false);
+                                        onRevertAll();
+                                    }}
+                                >
+                                    全部撤回
+                                </button>
+                            </div>
+                        ) : null}
                     </Popover.Popup>
                 </Popover.Positioner>
             </Popover.Portal>
@@ -1597,6 +1655,7 @@ function Settings({ schema, config, form }) {
             });
         }
         setSingleRevertTick(tick => tick + 1);
+        showSaveResult(`已撤回「${item.title}」`);
     }
 
     useLayoutEffect(() => {
