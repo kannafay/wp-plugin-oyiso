@@ -569,7 +569,8 @@ function Settings({ schema, config, form }) {
     const [overview, setOverview] = useState(schema.overview || {});
     const [baselineFields, setBaselineFields] = useState(schema.fields);
     const [revertEpoch, setRevertEpoch] = useState(0);
-    const previousPage = useRef(active);
+    const displayedPage = useRef(active);
+    const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null });
     useBodyScrollbar();
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
@@ -602,13 +603,18 @@ function Settings({ schema, config, form }) {
         searchInputRef,
     };
 
-    function select(id) {
-        if (!pages.has(id)) return false;
-        setActive(id);
-        history.replaceState(null, '', '#tab=' + id);
+    function resetScroll() {
         const workspace = form.querySelector('.oyiso-settings-workspace');
         if (workspace && workspace.scrollTop > 0) workspace.scrollTop = 0;
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function select(id) {
+        if (!pages.has(id)) return false;
+        const samePage = id === active;
+        setActive(id);
+        history.replaceState(null, '', '#tab=' + id);
+        if (samePage) resetScroll();
         return true;
     }
 
@@ -621,13 +627,134 @@ function Settings({ schema, config, form }) {
         if (location.hash === '#tab=ai-agent/agent-advanced') {
             history.replaceState(null, '', '#tab=ai-agent/agent-model');
         }
-        for (const [id, page] of pages) page.hidden = id !== active;
-        document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
-        window.jQuery?.(document).trigger('wp-pin-menu');
-        const animation = previousPage.current !== active ? revealSetting(pages.get(active)) : undefined;
-        previousPage.current = active;
-        return () => animation?.cancel();
+        const state = pageAnimRef.current;
+        const shownId = displayedPage.current;
+        const shownPage = pages.get(shownId);
+        const nextPage = pages.get(active);
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const canAnimate = !reducedMotion && typeof nextPage?.animate === 'function' && typeof shownPage?.animate === 'function';
+
+        const readOpacity = element => {
+            if (!element) return 1;
+            const value = Number.parseFloat(window.getComputedStyle?.(element)?.opacity ?? '1');
+            return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
+        };
+
+        const cancelActiveAnims = () => {
+            if (state.exit) {
+                const anim = state.exit;
+                state.exit = null;
+                anim.cancel();
+            }
+            if (state.enter) {
+                const anim = state.enter;
+                state.enter = null;
+                anim.cancel();
+            }
+            if (state.exitingPage) {
+                state.exitingPage.style.pointerEvents = '';
+                state.exitingPage = null;
+            }
+        };
+
+        const finishSwap = (animateEnter, startOpacity = 0) => {
+            for (const [id, page] of pages) {
+                page.hidden = id !== active;
+                page.style.pointerEvents = '';
+            }
+            displayedPage.current = active;
+            if (shownId !== active) resetScroll();
+            document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
+            window.jQuery?.(document).trigger('wp-pin-menu');
+
+            if (animateEnter && nextPage && typeof nextPage.animate === 'function') {
+                const startY = startOpacity > 0 ? 4 * (1 - startOpacity) : 8;
+                const enterAnim = nextPage.animate(
+                    [
+                        { opacity: startOpacity, transform: `translate3d(0, ${startY}px, 0)` },
+                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                    ],
+                    { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                );
+                state.enter = enterAnim;
+                const clearEnter = () => {
+                    if (state.enter === enterAnim) state.enter = null;
+                };
+                enterAnim.addEventListener('finish', clearEnter, { once: true });
+                enterAnim.addEventListener('cancel', clearEnter, { once: true });
+            }
+        };
+
+        // Re-selecting the currently visible page while it was fading out: smoothly bring it back.
+        if (shownId === active) {
+            if (state.exit && shownPage && canAnimate) {
+                const currentOpacity = readOpacity(shownPage);
+                cancelActiveAnims();
+                finishSwap(true, currentOpacity);
+            } else {
+                cancelActiveAnims();
+                finishSwap(false);
+            }
+            return undefined;
+        }
+
+        if (!canAnimate) {
+            cancelActiveAnims();
+            finishSwap(false);
+            return undefined;
+        }
+
+        const currentOpacity = readOpacity(shownPage);
+        cancelActiveAnims();
+        for (const [id, page] of pages) {
+            page.hidden = id !== shownId;
+        }
+
+        if (currentOpacity <= 0.05) {
+            finishSwap(true, 0);
+            return undefined;
+        }
+
+        shownPage.style.pointerEvents = 'none';
+        state.exitingPage = shownPage;
+        const exitDuration = Math.max(60, Math.round(130 * currentOpacity));
+        const exitAnim = shownPage.animate(
+            [
+                { opacity: currentOpacity, transform: 'translate3d(0, 0, 0)' },
+                { opacity: 0, transform: 'translate3d(0, -4px, 0)' },
+            ],
+            { duration: exitDuration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
+        );
+        state.exit = exitAnim;
+
+        const onExitDone = () => {
+            if (state.exit !== exitAnim) return;
+            state.exit = null;
+            shownPage.hidden = true;
+            shownPage.style.pointerEvents = '';
+            if (state.exitingPage === shownPage) state.exitingPage = null;
+            exitAnim.cancel();
+            finishSwap(true, 0);
+        };
+        exitAnim.addEventListener('finish', onExitDone, { once: true });
+        return undefined;
     }, [active, pages]);
+
+    useEffect(() => () => {
+        const state = pageAnimRef.current;
+        if (state.exit) {
+            state.exit.cancel();
+            state.exit = null;
+        }
+        if (state.enter) {
+            state.enter.cancel();
+            state.enter = null;
+        }
+        if (state.exitingPage) {
+            state.exitingPage.style.pointerEvents = '';
+            state.exitingPage = null;
+        }
+    }, []);
 
     useLayoutEffect(() => {
         const root = form.closest('.oyiso-settings');
@@ -655,6 +782,7 @@ function Settings({ schema, config, form }) {
 
         syncLayoutMetrics();
         window.addEventListener('resize', syncLayoutMetrics);
+        document.addEventListener('oyiso-settings-section', syncLayoutMetrics);
         let observer;
         if (typeof ResizeObserver !== 'undefined') {
             observer = new ResizeObserver(syncLayoutMetrics);
@@ -663,11 +791,12 @@ function Settings({ schema, config, form }) {
         }
         return () => {
             window.removeEventListener('resize', syncLayoutMetrics);
+            document.removeEventListener('oyiso-settings-section', syncLayoutMetrics);
             observer?.disconnect();
             root.style.removeProperty('--oyiso-admin-menu-height');
             content?.removeAttribute('data-fits-viewport');
         };
-    }, [form, active]);
+    }, [form]);
 
     useLayoutEffect(() => {
         refreshDependencies(form);
