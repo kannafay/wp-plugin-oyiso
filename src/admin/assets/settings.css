@@ -500,22 +500,21 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-accordion-panel {
-    display: grid;
-    grid-template-rows: 1fr;
+    height: var(--accordion-panel-height);
+    overflow: hidden;
     opacity: 1;
     transition:
-        grid-template-rows 280ms var(--oyiso-settings-easing),
-        opacity 280ms var(--oyiso-settings-easing);
+        height 260ms var(--oyiso-settings-easing),
+        opacity 220ms var(--oyiso-settings-easing);
 }
 
 .oyiso-settings-accordion-panel:is([data-starting-style], [data-ending-style]) {
-    grid-template-rows: 0fr;
+    height: 0;
     opacity: 0;
 }
 
 .oyiso-settings-accordion-clip {
     min-block-size: 0;
-    overflow: hidden;
 }
 
 .oyiso-settings-accordion-inner {
@@ -2752,8 +2751,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     opacity: 1;
 }
 
+.oyiso-dependent-disclosure-panel > .oyiso-settings-collapsible-clip {
+    padding-block-start: 14px;
+}
+
 .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] {
-    margin-block-start: 14px;
+    margin: 0;
     padding: 14px 16px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
@@ -2812,25 +2815,32 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     transform: rotate(90deg);
 }
 
-.oyiso-settings-collapsible,
-.oyiso-ui-accordion-panel {
-    display: grid;
-    grid-template-rows: 1fr;
+.oyiso-settings-collapsible {
+    height: var(--collapsible-panel-height);
+    overflow: hidden;
     opacity: 1;
     transition:
-        grid-template-rows 240ms var(--oyiso-settings-easing),
+        height 260ms var(--oyiso-settings-easing),
+        opacity 200ms ease;
+}
+
+.oyiso-ui-accordion-panel {
+    height: var(--accordion-panel-height);
+    overflow: hidden;
+    opacity: 1;
+    transition:
+        height 260ms var(--oyiso-settings-easing),
         opacity 200ms ease;
 }
 
 .oyiso-settings-collapsible:is([data-starting-style], [data-ending-style]),
 .oyiso-ui-accordion-panel:is([data-starting-style], [data-ending-style]) {
-    grid-template-rows: 0fr;
+    height: 0;
     opacity: 0;
 }
 
 .oyiso-settings-collapsible-clip {
     min-block-size: 0;
-    overflow: hidden;
 }
 
 .oyiso-ui-accordion-header {
