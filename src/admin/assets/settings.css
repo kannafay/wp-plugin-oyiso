@@ -2717,6 +2717,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-sizing: border-box;
     min-inline-size: 0;
     overflow: hidden;
+    overflow-anchor: none;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
@@ -2916,6 +2917,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-collapsible {
     height: var(--collapsible-panel-height);
     overflow: hidden;
+    overflow-anchor: none;
     opacity: 1;
     transition:
         height 260ms var(--oyiso-settings-easing),
@@ -2925,6 +2927,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-ui-accordion-panel {
     height: var(--accordion-panel-height);
     overflow: hidden;
+    overflow-anchor: none;
     opacity: 1;
     transition:
         height 260ms var(--oyiso-settings-easing),

@@ -1,0 +1,276 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
+const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
+const settle = async (ms = 20) => {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, ms));
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+};
+
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860 } = {}) {
+    const schema = {
+        version: '2.0.0',
+        menu: [{ id: 'shop', title: '商城', pages: [{ id: 'shop/checkout-shipping', title: '结账与配送' }] }],
+        fields: [
+            {
+                key: 'oyiso-setting-1',
+                id: 'oyiso_wc_shipping_maintenance_rules',
+                name: 'oyiso[oyiso_wc_shipping_maintenance_rules]',
+                type: 'group',
+                title: '运输方式维护',
+                button_title: '新增维护规则',
+                accordion_title_prefix: '维护规则',
+                value: [{ enabled: true, mode: 'hide', message: 'Maintenance' }],
+                fields: [
+                    { id: 'enabled', type: 'switcher', title: '进入维护', label: '关闭后恢复', default: true },
+                    { id: 'mode', type: 'button_set', title: '维护时展示', options: { hide: '隐藏', disabled: '置灰' }, default: 'hide' },
+                    { id: 'message', type: 'textarea', title: '客户提示', default: 'Maintenance', dependency: ['mode', '==', 'disabled'] },
+                ],
+            },
+            {
+                key: 'oyiso-setting-2',
+                id: 'oyiso_wc_checkout_maintenance_enabled',
+                name: 'oyiso[oyiso_wc_checkout_maintenance_enabled]',
+                type: 'switcher',
+                title: '启用下单维护',
+                value: false,
+                default: false,
+            },
+        ],
+        tabs: [],
+        overview: {},
+    };
+
+    const html = `<!doctype html><html><body>
+        <div id="wpadminbar"></div>
+        <div id="adminmenuwrap"></div>
+        <div class="oyiso-settings">
+            <form id="oyiso-settings-form">
+                <div class="oyiso-settings-layout">
+                    <div id="oyiso-settings-nav"></div>
+                    <div class="oyiso-settings-workspace">
+                        <div id="oyiso-settings-app"></div>
+                        <div class="oyiso-settings-content">
+                            <section class="oyiso-settings-section" data-section-id="shop/checkout-shipping">
+                                <div class="oyiso-settings-block">
+                                    <div class="oyiso-setting" data-setting-id="oyiso_wc_shipping_maintenance_rules">
+                                        <div class="oyiso-setting-body">
+                                            <div data-setting-control="oyiso-setting-1"></div>
+                                        </div>
+                                    </div>
+                                    <div class="oyiso-setting oyiso-setting-has-config" data-setting-id="oyiso_wc_checkout_maintenance_enabled">
+                                        <div class="oyiso-setting-body">
+                                            <div class="oyiso-setting-switch-row">
+                                                <div data-setting-control="oyiso-setting-2"></div>
+                                                <div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="oyiso-setting-10"></div>
+                                            </div>
+                                            <div class="oyiso-setting-attached-config" data-setting-id="oyiso_wc_checkout_maintenance_options">
+                                                <div class="oyiso-setting-body">
+                                                    <div data-setting-collapsible="oyiso-setting-10" data-collapsible-label="配置" data-collapsible-attached="1"></div>
+                                                    <div data-setting-collapsible-body="oyiso-setting-10">
+                                                        <div class="oyiso-setting">下单维护配置内容</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <script id="oyiso-settings-schema" type="application/json">${JSON.stringify(schema)}</script>
+    </body></html>`;
+
+    const dom = new JSDOM(html, {
+        url: 'http://vape.local/wp-admin/admin.php?page=oyiso#tab=shop/checkout-shipping',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+
+    let contentHeight = initialContentHeight;
+    let scrollY = 0;
+    const scrollCalls = [];
+    const pinCalls = [];
+    const resizeCalls = [];
+    const roCallbacks = [];
+
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: innerHeight });
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+    window.scrollTo = options => {
+        scrollCalls.push(options);
+        if (options && typeof options.top === 'number') scrollY = options.top;
+    };
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    window.oyisoSettings = { endpoint: '/wp-admin/admin-ajax.php', action: 'oyiso_save', nonce: 'test' };
+    window.jQuery = () => ({
+        trigger(name) {
+            if (name === 'wp-pin-menu') pinCalls.push(Date.now());
+        },
+    });
+    window.ResizeObserver = class ResizeObserver {
+        constructor(callback) {
+            this.callback = callback;
+            this.targets = new Set();
+            roCallbacks.push(this);
+        }
+        observe(el) { this.targets.add(el); }
+        unobserve(el) { this.targets.delete(el); }
+        disconnect() { this.targets.clear(); }
+    };
+
+    const wpAdminBar = window.document.getElementById('wpadminbar');
+    const adminMenu = window.document.getElementById('adminmenuwrap');
+    const content = window.document.querySelector('.oyiso-settings-content');
+    Object.defineProperty(wpAdminBar, 'offsetHeight', { configurable: true, get: () => 32 });
+    Object.defineProperty(adminMenu, 'offsetHeight', { configurable: true, get: () => 960 });
+    Object.defineProperty(content, 'offsetHeight', { configurable: true, get: () => contentHeight });
+
+    window.addEventListener('resize', () => resizeCalls.push(Date.now()));
+
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+
+    return {
+        window,
+        document: window.document,
+        content,
+        setContentHeight(next) {
+            contentHeight = next;
+            for (const ro of roCallbacks) {
+                if (ro.targets.has(content)) {
+                    ro.callback([{ target: content }]);
+                }
+            }
+        },
+        setScrollY(next) { scrollY = next; },
+        getScrollY: () => scrollY,
+        scrollCalls,
+        pinCalls,
+        resizeCalls,
+    };
+}
+
+test('GroupField hides conditional child rows before measuring height for add animation', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const animateCalls = [];
+    const origGetRect = f.window.HTMLElement.prototype.getBoundingClientRect;
+    f.window.HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.classList?.contains('oyiso-setting-group-item')) {
+            const msgRow = this.querySelector('[data-setting-when]');
+            const hidden = !!msgRow?.classList.contains('oyiso-setting-dependent-hidden');
+            // Simulate layout height: 320px without hidden message row, 470px if message row were still visible.
+            return { top: 0, left: 0, right: 500, width: 500, height: hidden ? 320 : 470, bottom: hidden ? 320 : 470 };
+        }
+        return origGetRect.call(this);
+    };
+    f.window.HTMLElement.prototype.animate = function (keyframes, options) {
+        if (this.classList?.contains('oyiso-setting-group-item')) {
+            animateCalls.push({ keyframes, options });
+        }
+        return {
+            cancel() {},
+            addEventListener() {},
+        };
+    };
+
+    const addBtn = f.document.querySelector('.oyiso-setting-add');
+    assert.ok(addBtn, 'add button should exist');
+    addBtn.click();
+    await settle();
+
+    assert.equal(animateCalls.length, 1, 'newly added group item should play enter unfold animation');
+    assert.equal(animateCalls[0].keyframes[0].height, '0px');
+    assert.equal(animateCalls[0].keyframes[1].height, '320px', 'measured target height must exclude hidden conditional message row');
+
+    const items = f.document.querySelectorAll('.oyiso-setting-group-item');
+    assert.equal(items.length, 2);
+    const secondMessageRow = items[1].querySelector('[data-setting-when]');
+    assert.ok(secondMessageRow.classList.contains('oyiso-setting-dependent-hidden'), 'conditional row on newly added item must be hidden immediately');
+});
+
+test('DependentDisclosure expand/collapse defers sticky viewport flips during height transition and prevents scroll jump', async t => {
+    const f = createFixture(t, { initialContentHeight: 220, innerHeight: 860 });
+    await settle();
+
+    // Initially short page fits viewport -> sticky enabled.
+    assert.equal(f.content.getAttribute('data-fits-viewport'), 'true');
+    const pinCountBefore = f.pinCalls.length;
+    const resizeCountBefore = f.resizeCalls.length;
+
+    const trigger = f.document.querySelector('.oyiso-dependent-disclosure-trigger');
+    const panel = f.document.querySelector('.oyiso-dependent-disclosure-panel');
+    assert.ok(trigger && panel);
+
+    // 1. Expand: click trigger while scrolled down slightly on sticky short page.
+    f.setScrollY(140);
+    trigger.click();
+    await settle(15);
+
+    // No spurious global resize event dispatched by DependentDisclosure.
+    assert.equal(f.resizeCalls.length, resizeCountBefore, 'expand must not dispatch synthetic window resize');
+
+    // Simulate height transition running and crossing viewport threshold mid-animation.
+    const startEv = new f.window.Event('transitionstart', { bubbles: true });
+    Object.defineProperty(startEv, 'propertyName', { value: 'height' });
+    panel.dispatchEvent(startEv);
+
+    f.setContentHeight(920);
+    f.setContentHeight(1300);
+
+    // Mid-transition: data-fits-viewport MUST NOT flip yet, and wp-pin-menu MUST NOT be spammed.
+    assert.equal(f.content.getAttribute('data-fits-viewport'), 'true', 'must not toggle data-fits-viewport mid-expand');
+    assert.equal(f.pinCalls.length, pinCountBefore, 'must not trigger wp-pin-menu mid-expand');
+
+    // Finish expand height transition -> removes sticky and resets scrollY to keep content visually pinned.
+    const endEv = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(endEv, 'propertyName', { value: 'height' });
+    panel.dispatchEvent(endEv);
+    await settle(40);
+
+    assert.equal(f.content.getAttribute('data-fits-viewport'), null, 'expanded tall page should clear data-fits-viewport after transition');
+    assert.equal(f.getScrollY(), 0, 'removing sticky while scrolled should reset scrollY to prevent upward jump');
+
+    // 2. Collapse while scrolled down: must NOT snap sticky back on until scrollY returns to top.
+    f.setScrollY(260);
+    trigger.click();
+    await settle(15);
+
+    const closeStart = new f.window.Event('transitionstart', { bubbles: true });
+    Object.defineProperty(closeStart, 'propertyName', { value: 'height' });
+    panel.dispatchEvent(closeStart);
+
+    f.setContentHeight(600);
+    f.setContentHeight(220);
+    assert.equal(f.content.getAttribute('data-fits-viewport'), null, 'must not toggle data-fits-viewport mid-collapse');
+
+    const closeEnd = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(closeEnd, 'propertyName', { value: 'height' });
+    panel.dispatchEvent(closeEnd);
+    await settle(40);
+
+    assert.equal(f.content.getAttribute('data-fits-viewport'), null, 'must not enable sticky while scrollY > 1 after collapse');
+
+    // Scrolling back to top engages sticky cleanly with 0px jump.
+    f.setScrollY(0);
+    f.window.dispatchEvent(new f.window.Event('scroll'));
+    assert.equal(f.content.getAttribute('data-fits-viewport'), 'true', 'sticky re-engages cleanly once scrolled back to top');
+});

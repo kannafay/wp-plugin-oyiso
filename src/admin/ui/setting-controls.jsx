@@ -17,6 +17,35 @@ const text = value => value === true ? '1' : typeof value === 'string' || typeof
 const checked = value => value === true || value === 'true' || value === '1' || value === 1;
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
 
+function readDependencyValue(form, name) {
+    if (!form || !name) return '';
+    if (form.elements && typeof form.elements.namedItem === 'function') {
+        const item = form.elements.namedItem(name);
+        if (item && 'value' in item) return item.value ?? '';
+    }
+    const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(name)
+        : name.replace(/["\\]/g, '\\$&');
+    return form.querySelector?.(`[name="${escaped}"]`)?.value ?? '';
+}
+
+export function syncSettingDependencies(scope, form = scope?.closest?.('form') || scope, onReveal = null) {
+    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+    for (const row of scope.querySelectorAll('[data-setting-when]')) {
+        const rules = JSON.parse(row.dataset.settingWhen);
+        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden');
+        const visible = rules.every(([name, operator, expected]) => {
+            const value = readDependencyValue(form, name);
+            let equal = String(value) === String(expected);
+            if (expected === true || expected === 'true') equal = ['true', '1'].includes(String(value));
+            if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
+            return operator === '!=' ? !equal : equal;
+        });
+        row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
+        if (onReveal && visible && wasHidden) onReveal(row);
+    }
+}
+
 const WARNING_SWITCH_IDS = new Set([
     'oyiso_wc_checkout_maintenance_enabled',
     'oyiso_wc_shipping_maintenance_enabled',
@@ -518,6 +547,7 @@ function GroupField({ field, config }) {
     const removingKeysRef = useRef(new Set());
     const flipRectsRef = useRef(null);
     const activeAnimsRef = useRef(new Set());
+    const enterAnimsRef = useRef(new Map());
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
     const [enabledMap, setEnabledMap] = useState({});
@@ -541,6 +571,7 @@ function GroupField({ field, config }) {
     useEffect(() => () => {
         for (const anim of activeAnimsRef.current) anim.cancel?.();
         activeAnimsRef.current.clear();
+        enterAnimsRef.current.clear();
         removingKeysRef.current.clear();
     }, []);
 
@@ -573,31 +604,43 @@ function GroupField({ field, config }) {
         if (enteringKeysRef.current.size > 0) {
             const addedKeys = [...enteringKeysRef.current];
             enteringKeysRef.current.clear();
-            if (!skipMotion) {
-                for (const key of addedKeys) {
-                    const el = itemRefs.current.get(key);
-                    if (!el || typeof el.animate !== 'function') continue;
-                    const targetHeight = el.getBoundingClientRect().height;
-                    if (targetHeight <= 0) continue;
-                    trackAnim(el.animate(
-                        [
-                            {
-                                height: '0px',
-                                marginBlockEnd: '-8px',
-                                opacity: 0,
-                                transform: 'translate3d(0, -6px, 0) scale(0.985)',
-                                borderColor: 'rgba(56, 88, 233, 0.38)',
-                            },
-                            {
-                                height: `${targetHeight}px`,
-                                marginBlockEnd: '0px',
-                                opacity: 1,
-                                transform: 'translate3d(0, 0, 0) scale(1)',
-                                borderColor: 'var(--oyiso-border)',
-                            },
-                        ],
-                        { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-                    ));
+            const ownerForm = marker.current?.closest?.('form') || null;
+            for (const key of addedKeys) {
+                const el = itemRefs.current.get(key);
+                if (!el) continue;
+                syncSettingDependencies(el, ownerForm || el);
+                if (skipMotion || typeof el.animate !== 'function') continue;
+                const targetHeight = el.getBoundingClientRect().height;
+                if (targetHeight <= 0) continue;
+                ownerForm?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                const anim = trackAnim(el.animate(
+                    [
+                        {
+                            height: '0px',
+                            marginBlockEnd: '-8px',
+                            opacity: 0,
+                            transform: 'translate3d(0, -6px, 0) scale(0.985)',
+                            borderColor: 'rgba(56, 88, 233, 0.38)',
+                        },
+                        {
+                            height: `${targetHeight}px`,
+                            marginBlockEnd: '0px',
+                            opacity: 1,
+                            transform: 'translate3d(0, 0, 0) scale(1)',
+                            borderColor: 'var(--oyiso-border)',
+                        },
+                    ],
+                    { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                ));
+                if (anim) {
+                    enterAnimsRef.current.set(key, anim);
+                    const clearEnter = () => {
+                        if (enterAnimsRef.current.get(key) === anim) {
+                            enterAnimsRef.current.delete(key);
+                        }
+                    };
+                    anim.addEventListener?.('finish', clearEnter, { once: true });
+                    anim.addEventListener?.('cancel', clearEnter, { once: true });
                 }
             }
         }
@@ -625,6 +668,7 @@ function GroupField({ field, config }) {
 
         removingKeysRef.current.add(key);
         el.style.pointerEvents = 'none';
+        marker.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
         const anim = trackAnim(el.animate(
             [
                 {
@@ -690,7 +734,13 @@ function GroupField({ field, config }) {
                             else itemRefs.current.delete(item.key);
                         }}
                     >
-                        <Collapsible.Root defaultOpen={!!item.added}>
+                        <Collapsible.Root
+                            defaultOpen={!!item.added}
+                            onOpenChange={() => {
+                                enterAnimsRef.current.get(item.key)?.cancel?.();
+                                marker.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                            }}
+                        >
                             <Collapsible.Trigger className="oyiso-setting-group-trigger">
                                 <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
                                 {enabledField ? (
@@ -717,6 +767,7 @@ function GroupField({ field, config }) {
                                             }
                                         }}
                                         onChange={event => {
+                                            enterAnimsRef.current.get(item.key)?.cancel?.();
                                             if (enabledField && event.target.name === scope + '[enabled]') {
                                                 const next = checked(event.target.value);
                                                 setEnabledMap(previous => ({ ...previous, [item.key]: next }));

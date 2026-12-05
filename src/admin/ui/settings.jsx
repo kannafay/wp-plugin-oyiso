@@ -6,7 +6,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
-import { SettingControl, useSlidingThumb } from './setting-controls';
+import { SettingControl, syncSettingDependencies, useSlidingThumb } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
@@ -283,6 +283,9 @@ function AdvancedSettings({ fields }) {
         <Collapsible.Root
             className="oyiso-agent-advanced-options"
             defaultOpen={location.hash === '#tab=ai-agent/agent-advanced'}
+            onOpenChange={() => {
+                panel.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+            }}
         >
             <Collapsible.Trigger className="oyiso-agent-advanced-trigger">
                 <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
@@ -339,9 +342,7 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             open={open}
             onOpenChange={nextOpen => {
                 setOpen(nextOpen);
-                if (nextOpen) {
-                    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-                }
+                panel.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
             }}
         >
             {triggerSlot ? createPortal(triggerButton, triggerSlot) : triggerButton}
@@ -440,19 +441,7 @@ function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
 }
 
 function refreshDependencies(form, animate = false) {
-    for (const row of form.querySelectorAll('[data-setting-when]')) {
-        const rules = JSON.parse(row.dataset.settingWhen);
-        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden');
-        const visible = rules.every(([name, operator, expected]) => {
-            const value = form.elements.namedItem(name)?.value ?? '';
-            let equal = String(value) === String(expected);
-            if (expected === true || expected === 'true') equal = ['true', '1'].includes(String(value));
-            if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
-            return operator === '!=' ? !equal : equal;
-        });
-        row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
-        if (animate && visible && wasHidden) revealSetting(row);
-    }
+    syncSettingDependencies(form, form, animate ? revealSetting : null);
 }
 
 function submittedSettings(form) {
@@ -770,36 +759,172 @@ function Settings({ schema, config, form }) {
         const adminMenu = document.getElementById('adminmenuwrap');
         if (!root) return;
 
-        function syncLayoutMetrics() {
-            if (adminMenu) {
-                const height = Math.ceil(adminMenu.offsetHeight);
-                const value = height > 0 ? `${height}px` : '0px';
-                if (root.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
-                    root.style.setProperty('--oyiso-admin-menu-height', value);
-                }
+        let activeHeightTransitions = 0;
+        let transitionGuardUntil = 0;
+        let settleTimer = 0;
+        let settleFrame = 0;
+        let pinFrame = 0;
+
+        const schedulePinMenu = () => {
+            if (pinFrame || typeof window.jQuery !== 'function') return;
+            if (typeof requestAnimationFrame !== 'function') {
+                window.jQuery(document).trigger('wp-pin-menu');
+                return;
             }
+            pinFrame = requestAnimationFrame(() => {
+                pinFrame = 0;
+                window.jQuery?.(document).trigger('wp-pin-menu');
+            });
+        };
+
+        const isHeightAnimating = () => {
+            if (activeHeightTransitions > 0 || Date.now() < transitionGuardUntil) return true;
+            if (!content) return false;
+            return !!content.querySelector(
+                '.oyiso-settings-collapsible:is([data-starting-style], [data-ending-style]), ' +
+                '.oyiso-ui-accordion-panel:is([data-starting-style], [data-ending-style])'
+            );
+        };
+
+        function syncAdminMenuHeight() {
+            if (!adminMenu) return;
+            const height = Math.ceil(adminMenu.offsetHeight);
+            const value = height > 0 ? `${height}px` : '0px';
+            if (root.style.getPropertyValue('--oyiso-admin-menu-height') !== value) {
+                root.style.setProperty('--oyiso-admin-menu-height', value);
+            }
+        }
+
+        function syncViewportFit({ pinMenu = true, force = false } = {}) {
             if (content) {
+                if (!force && isHeightAnimating()) {
+                    scheduleSettledSync();
+                    return;
+                }
                 const adminBar = document.getElementById('wpadminbar')?.offsetHeight ?? 32;
                 const available = window.innerHeight - adminBar - 60;
+                const hadFits = content.getAttribute('data-fits-viewport') === 'true';
                 const fits = content.offsetHeight > 0 && content.offsetHeight <= available;
-                if (fits) content.setAttribute('data-fits-viewport', 'true');
-                else content.removeAttribute('data-fits-viewport');
+                if (fits) {
+                    if (hadFits || window.scrollY <= 1) {
+                        content.setAttribute('data-fits-viewport', 'true');
+                    }
+                } else if (hadFits) {
+                    const wasScrolled = window.scrollY > 1;
+                    content.removeAttribute('data-fits-viewport');
+                    if (wasScrolled) {
+                        window.scrollTo({ top: 0, behavior: 'instant' });
+                    }
+                }
             }
-            window.jQuery?.(document).trigger('wp-pin-menu');
+            if (pinMenu) schedulePinMenu();
+        }
+
+        function scheduleSettledSync(delay = 340) {
+            if (settleTimer) clearTimeout(settleTimer);
+            settleTimer = window.setTimeout(() => {
+                settleTimer = 0;
+                transitionGuardUntil = 0;
+                activeHeightTransitions = 0;
+                syncViewportFit({ pinMenu: true, force: true });
+            }, delay);
+        }
+
+        function syncLayoutMetrics() {
+            syncAdminMenuHeight();
+            syncViewportFit({ pinMenu: true });
+        }
+
+        function onSectionChange() {
+            activeHeightTransitions = 0;
+            transitionGuardUntil = 0;
+            if (settleTimer) {
+                clearTimeout(settleTimer);
+                settleTimer = 0;
+            }
+            syncAdminMenuHeight();
+            syncViewportFit({ pinMenu: true, force: true });
+        }
+
+        function onLayoutTransition() {
+            transitionGuardUntil = Date.now() + 340;
+            scheduleSettledSync(360);
+        }
+
+        function isTrackedHeightTransition(event) {
+            return event.propertyName === 'height'
+                && event.target instanceof Element
+                && event.target.matches('.oyiso-settings-collapsible, .oyiso-ui-accordion-panel');
+        }
+
+        function onTransitionStart(event) {
+            if (!isTrackedHeightTransition(event)) return;
+            activeHeightTransitions++;
+            scheduleSettledSync(420);
+        }
+
+        function onTransitionFinish(event) {
+            if (!isTrackedHeightTransition(event)) return;
+            activeHeightTransitions = Math.max(0, activeHeightTransitions - 1);
+            if (activeHeightTransitions === 0) {
+                transitionGuardUntil = 0;
+                if (settleTimer) {
+                    clearTimeout(settleTimer);
+                    settleTimer = 0;
+                }
+                if (typeof requestAnimationFrame === 'function') {
+                    if (settleFrame) cancelAnimationFrame(settleFrame);
+                    settleFrame = requestAnimationFrame(() => {
+                        settleFrame = 0;
+                        syncViewportFit({ pinMenu: true, force: true });
+                    });
+                } else {
+                    syncViewportFit({ pinMenu: true, force: true });
+                }
+            }
+        }
+
+        function onScroll() {
+            if (!content || window.scrollY > 1 || isHeightAnimating()) return;
+            if (content.getAttribute('data-fits-viewport') === 'true') return;
+            syncViewportFit({ pinMenu: false });
         }
 
         syncLayoutMetrics();
         window.addEventListener('resize', syncLayoutMetrics);
-        document.addEventListener('oyiso-settings-section', syncLayoutMetrics);
+        window.addEventListener('scroll', onScroll, { passive: true });
+        document.addEventListener('oyiso-settings-section', onSectionChange);
+        form.addEventListener('oyiso-layout-transition', onLayoutTransition);
+        content?.addEventListener('transitionstart', onTransitionStart);
+        content?.addEventListener('transitionend', onTransitionFinish);
+        content?.addEventListener('transitioncancel', onTransitionFinish);
         let observer;
         if (typeof ResizeObserver !== 'undefined') {
-            observer = new ResizeObserver(syncLayoutMetrics);
+            observer = new ResizeObserver(entries => {
+                let menuChanged = false;
+                let contentChanged = false;
+                for (const entry of entries) {
+                    if (entry.target === adminMenu) menuChanged = true;
+                    if (entry.target === content) contentChanged = true;
+                }
+                if (menuChanged) syncAdminMenuHeight();
+                if (contentChanged) syncViewportFit({ pinMenu: true });
+                else if (menuChanged) schedulePinMenu();
+            });
             if (adminMenu) observer.observe(adminMenu);
             if (content) observer.observe(content);
         }
         return () => {
+            if (settleTimer) clearTimeout(settleTimer);
+            if (settleFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(settleFrame);
+            if (pinFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pinFrame);
             window.removeEventListener('resize', syncLayoutMetrics);
-            document.removeEventListener('oyiso-settings-section', syncLayoutMetrics);
+            window.removeEventListener('scroll', onScroll);
+            document.removeEventListener('oyiso-settings-section', onSectionChange);
+            form.removeEventListener('oyiso-layout-transition', onLayoutTransition);
+            content?.removeEventListener('transitionstart', onTransitionStart);
+            content?.removeEventListener('transitionend', onTransitionFinish);
+            content?.removeEventListener('transitioncancel', onTransitionFinish);
             observer?.disconnect();
             root.style.removeProperty('--oyiso-admin-menu-height');
             content?.removeAttribute('data-fits-viewport');
