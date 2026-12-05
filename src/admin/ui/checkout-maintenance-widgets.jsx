@@ -4,7 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Check, Clock, Eye, LoaderCircle, Pipette, X } from 'lucide-react';
 import { SettingsButton, SettingsInput } from './form-controls';
 
-const DEFAULT_ACCENT = '#a36616';
+const DEFAULT_ACCENT = '#18181b';
 const DEFAULT_TEMPLATES = [
     { id: 'default', label: '商务留白' },
     { id: 'minimal', label: '社论线条' },
@@ -12,12 +12,12 @@ const DEFAULT_TEMPLATES = [
     { id: 'dark', label: '深灰极夜' },
 ];
 const DEFAULT_PRESETS = [
-    { color: '#a36616', label: '默认琥珀' },
-    { color: '#2563eb', label: '蓝色' },
-    { color: '#15803d', label: '绿色' },
-    { color: '#7c3aed', label: '紫色' },
-    { color: '#be123c', label: '玫红' },
-    { color: '#334155', label: '石板灰' },
+    { color: '#18181b', label: '曜石黑' },
+    { color: '#3858e9', label: '钴蓝' },
+    { color: '#0f766e', label: '深青' },
+    { color: '#c2410c', label: '琥珀橙' },
+    { color: '#e11d48', label: '绯红' },
+    { color: '#4f46e5', label: '靛蓝' },
 ];
 
 export function normalizeMaintenanceColor(value, fallback = DEFAULT_ACCENT) {
@@ -67,25 +67,40 @@ function hsvToHex(h, s, v) {
     return '#' + [r + m, g + m, b + m].map(ch => Math.round(ch * 255).toString(16).padStart(2, '0')).join('');
 }
 
-function contrastingText(hex) {
+function colorLuminance(hex) {
     const channels = hex.slice(1).match(/../g).map(channel => {
         const value = parseInt(channel, 16) / 255;
         return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
     });
-    const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+}
+
+function contrastingText(hex) {
+    const luminance = colorLuminance(hex);
     return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
 }
 
 function computeColorVars(value, fallback = DEFAULT_ACCENT) {
     const accent = normalizeMaintenanceColor(value, fallback);
-    const hover = '#' + accent.slice(1).match(/../g).map(channel => (
-        Math.round(parseInt(channel, 16) * 0.9).toString(16).padStart(2, '0')
-    )).join('');
+    const lum = colorLuminance(accent);
+    const hover = lum < 0.04
+        ? '#' + accent.slice(1).match(/../g).map(channel => (
+            Math.min(255, parseInt(channel, 16) + 22).toString(16).padStart(2, '0')
+        )).join('')
+        : '#' + accent.slice(1).match(/../g).map(channel => (
+            Math.round(parseInt(channel, 16) * 0.9).toString(16).padStart(2, '0')
+        )).join('');
+    const darkSurfaceAccent = lum < 0.06 ? '#f4f4f5' : accent;
+    const darkSurfaceHover = lum < 0.06 ? '#ffffff' : hover;
     return {
         '--oyiso-maintenance-accent': accent,
         '--oyiso-maintenance-on-accent': contrastingText(accent),
         '--oyiso-maintenance-accent-hover': hover,
         '--oyiso-maintenance-on-accent-hover': contrastingText(hover),
+        '--oyiso-maintenance-dark-accent': darkSurfaceAccent,
+        '--oyiso-maintenance-on-dark-accent': contrastingText(darkSurfaceAccent),
+        '--oyiso-maintenance-dark-accent-hover': darkSurfaceHover,
+        '--oyiso-maintenance-on-dark-accent-hover': contrastingText(darkSurfaceHover),
     };
 }
 

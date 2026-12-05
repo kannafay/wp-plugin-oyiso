@@ -18,10 +18,14 @@ html.oyiso-checkout-maintenance-open {
    ========================================================================== */
 
 .oyiso-checkout-maintenance-dialog {
-    --oyiso-maintenance-accent: #a36616;
+    --oyiso-maintenance-accent: #18181b;
     --oyiso-maintenance-on-accent: #ffffff;
-    --oyiso-maintenance-accent-hover: #935c14;
+    --oyiso-maintenance-accent-hover: #2e2e31;
     --oyiso-maintenance-on-accent-hover: #ffffff;
+    --oyiso-maintenance-dark-accent: #f4f4f5;
+    --oyiso-maintenance-on-dark-accent: #000000;
+    --oyiso-maintenance-dark-accent-hover: #ffffff;
+    --oyiso-maintenance-on-dark-accent-hover: #000000;
     --oyiso-maintenance-ink: #111827;
     --oyiso-maintenance-body: #4b5563;
     --oyiso-maintenance-hairline: #e5e7eb;
@@ -313,10 +317,10 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__icon {
     width: 36px;
     height: 36px;
-    border: 1px solid color-mix(in srgb, var(--oyiso-maintenance-accent) 32%, rgb(255 255 255 / 10%));
+    border: 1px solid color-mix(in srgb, var(--oyiso-maintenance-dark-accent) 32%, rgb(255 255 255 / 12%));
     border-radius: 9px;
-    background: color-mix(in srgb, var(--oyiso-maintenance-accent) 16%, transparent);
-    color: color-mix(in srgb, var(--oyiso-maintenance-accent) 65%, #ffffff);
+    background: color-mix(in srgb, var(--oyiso-maintenance-dark-accent) 14%, transparent);
+    color: color-mix(in srgb, var(--oyiso-maintenance-dark-accent) 72%, #ffffff);
 }
 
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__title {
@@ -339,7 +343,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__message :where(a) {
-    color: color-mix(in srgb, var(--oyiso-maintenance-accent) 65%, #ffffff);
+    color: color-mix(in srgb, var(--oyiso-maintenance-dark-accent) 72%, #ffffff);
 }
 
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__close {
@@ -353,13 +357,13 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__button {
     border-radius: 9px;
-    background: var(--oyiso-maintenance-accent);
-    color: var(--oyiso-maintenance-on-accent);
+    background: var(--oyiso-maintenance-dark-accent);
+    color: var(--oyiso-maintenance-on-dark-accent);
 }
 
 .oyiso-checkout-maintenance-dialog[data-template="dark"] .oyiso-checkout-maintenance-dialog__button:hover {
-    background: var(--oyiso-maintenance-accent-hover);
-    color: var(--oyiso-maintenance-on-accent-hover);
+    background: var(--oyiso-maintenance-dark-accent-hover);
+    color: var(--oyiso-maintenance-on-dark-accent-hover);
 }
 
 /* ==========================================================================
@@ -559,7 +563,11 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 
 .oyiso-maintenance-template-stage[data-preview="dark"] .oyiso-tpl-mini-dot {
     border-radius: 2.5px;
-    background: color-mix(in srgb, var(--oyiso-maintenance-accent) 70%, #ffffff);
+    background: color-mix(in srgb, var(--oyiso-maintenance-dark-accent, var(--oyiso-maintenance-accent)) 75%, #ffffff);
+}
+
+.oyiso-maintenance-template-stage[data-preview="dark"] .oyiso-tpl-mini-cta {
+    background: var(--oyiso-maintenance-dark-accent, var(--oyiso-maintenance-accent));
 }
 
 .oyiso-maintenance-template-stage[data-preview="dark"] .oyiso-tpl-mini-title {

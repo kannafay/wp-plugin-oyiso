@@ -27,7 +27,7 @@ final class Oyiso_WC_Checkout_Maintenance
     {
         return [
             'template' => 'default',
-            'accent' => '#a36616',
+            'accent' => '#18181b',
             'title' => 'Checkout is under maintenance',
             'message' => 'Checkout is currently under maintenance. Please try placing your order again later.',
             'button' => 'Got it',
@@ -228,12 +228,12 @@ final class Oyiso_WC_Checkout_Maintenance
         return [
             'default' => self::getDefaults()['accent'],
             'presets' => [
-                ['color' => '#a36616', 'label' => '默认琥珀'],
-                ['color' => '#2563eb', 'label' => '蓝色'],
-                ['color' => '#15803d', 'label' => '绿色'],
-                ['color' => '#7c3aed', 'label' => '紫色'],
-                ['color' => '#be123c', 'label' => '玫红'],
-                ['color' => '#334155', 'label' => '石板灰'],
+                ['color' => '#18181b', 'label' => '曜石黑'],
+                ['color' => '#3858e9', 'label' => '钴蓝'],
+                ['color' => '#0f766e', 'label' => '深青'],
+                ['color' => '#c2410c', 'label' => '琥珀橙'],
+                ['color' => '#e11d48', 'label' => '绯红'],
+                ['color' => '#4f46e5', 'label' => '靛蓝'],
             ],
         ];
     }
@@ -272,7 +272,7 @@ final class Oyiso_WC_Checkout_Maintenance
     public static function renderAccentField(): void
     {
         $accent = self::getSettings()['accent'];
-        $colors = ['#a36616' => '默认琥珀', '#2563eb' => '蓝色', '#15803d' => '绿色', '#7c3aed' => '紫色', '#be123c' => '玫红', '#334155' => '石板灰'];
+        $colors = ['#18181b' => '曜石黑', '#3858e9' => '钴蓝', '#0f766e' => '深青', '#c2410c' => '琥珀橙', '#e11d48' => '绯红', '#4f46e5' => '靛蓝'];
         echo '<div class="oyiso-maintenance-accent-control">';
         echo '<input type="color" name="oyiso[' . self::OPTION_SETTINGS . '][accent]" value="' . esc_attr($accent) . '" aria-label="选择强调色" data-oyiso-maintenance-accent>';
         echo '<input type="text" value="' . esc_attr($accent) . '" maxlength="7" pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?" aria-label="强调色色值" data-oyiso-maintenance-accent-hex>';

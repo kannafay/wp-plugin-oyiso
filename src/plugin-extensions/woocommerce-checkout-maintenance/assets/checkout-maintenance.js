@@ -19,24 +19,39 @@
         return hex.length === 4 ? '#' + hex.slice(1).split('').map(function (digit) { return digit + digit; }).join('') : hex;
     }
 
-    function contrastingText(hex) {
+    function colorLuminance(hex) {
         const channels = hex.slice(1).match(/../g).map(function (channel) {
             const value = parseInt(channel, 16) / 255;
             return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
         });
-        const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    }
+
+    function contrastingText(hex) {
+        const luminance = colorLuminance(hex);
         return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
     }
 
     function applyColor(value) {
         const accent = normalizeColor(value);
-        const hover = '#' + accent.slice(1).match(/../g).map(function (channel) {
-            return Math.round(parseInt(channel, 16) * 0.9).toString(16).padStart(2, '0');
-        }).join('');
+        const lum = colorLuminance(accent);
+        const hover = lum < 0.04
+            ? '#' + accent.slice(1).match(/../g).map(function (channel) {
+                return Math.min(255, parseInt(channel, 16) + 22).toString(16).padStart(2, '0');
+            }).join('')
+            : '#' + accent.slice(1).match(/../g).map(function (channel) {
+                return Math.round(parseInt(channel, 16) * 0.9).toString(16).padStart(2, '0');
+            }).join('');
+        const darkAccent = lum < 0.06 ? '#f4f4f5' : accent;
+        const darkHover = lum < 0.06 ? '#ffffff' : hover;
         dialog.style.setProperty('--oyiso-maintenance-accent', accent);
         dialog.style.setProperty('--oyiso-maintenance-on-accent', contrastingText(accent));
         dialog.style.setProperty('--oyiso-maintenance-accent-hover', hover);
         dialog.style.setProperty('--oyiso-maintenance-on-accent-hover', contrastingText(hover));
+        dialog.style.setProperty('--oyiso-maintenance-dark-accent', darkAccent);
+        dialog.style.setProperty('--oyiso-maintenance-on-dark-accent', contrastingText(darkAccent));
+        dialog.style.setProperty('--oyiso-maintenance-dark-accent-hover', darkHover);
+        dialog.style.setProperty('--oyiso-maintenance-on-dark-accent-hover', contrastingText(darkHover));
     }
 
     function openDialog(settings, focusOrigin) {
