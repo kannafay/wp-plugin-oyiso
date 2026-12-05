@@ -1001,6 +1001,55 @@ function SettingsToasts() {
     );
 }
 
+function syncAdminBarMenu(adminBar) {
+    if (!adminBar || typeof adminBar !== 'object') return;
+    const list = document.getElementById('wp-admin-bar-oyiso-default');
+
+    if (adminBar.productTable && typeof adminBar.productTable === 'object') {
+        const { enabled, url } = adminBar.productTable;
+        let ptItem = document.getElementById('wp-admin-bar-oyiso-product-table');
+        if (enabled && url) {
+            if (!ptItem && list) {
+                ptItem = document.createElement('li');
+                ptItem.id = 'wp-admin-bar-oyiso-product-table';
+                const link = document.createElement('a');
+                link.className = 'ab-item';
+                link.href = url;
+                link.target = '_blank';
+                link.textContent = '产品信息表';
+                ptItem.appendChild(link);
+                const checkItem = document.getElementById('wp-admin-bar-oyiso-check-update');
+                if (checkItem && checkItem.parentNode === list) {
+                    list.insertBefore(ptItem, checkItem);
+                } else {
+                    list.prepend(ptItem);
+                }
+            } else if (ptItem) {
+                ptItem.hidden = false;
+                ptItem.style.display = '';
+                const link = ptItem.querySelector('a');
+                if (link) link.href = url;
+            }
+        } else if (ptItem) {
+            ptItem.hidden = true;
+            ptItem.style.display = 'none';
+        }
+    }
+
+    if (typeof adminBar.agentEnabled === 'boolean') {
+        const agentItem = document.getElementById('wp-admin-bar-oyiso-agent');
+        if (agentItem) {
+            agentItem.hidden = !adminBar.agentEnabled;
+            agentItem.style.display = adminBar.agentEnabled ? '' : 'none';
+        }
+        const launcherWrap = document.getElementById('oyiso-agent-launcher-wrap');
+        if (launcherWrap) {
+            launcherWrap.hidden = !adminBar.agentEnabled;
+            launcherWrap.style.display = adminBar.agentEnabled ? '' : 'none';
+        }
+    }
+}
+
 function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
     const advancedHost = form.querySelector('#oyiso-agent-advanced');
@@ -1652,7 +1701,10 @@ function Settings({ schema, config, form }) {
                 setDirtyItems([]);
                 markUnsaved(false);
             }
-            if (result.data.overview) setOverview(result.data.overview);
+            if (result.data.overview) {
+                setOverview(result.data.overview);
+                syncAdminBarMenu(result.data.overview.adminBar);
+            }
             setErrors(invalid);
             if (rejected.length) {
                 const first = form.querySelector('[data-setting-id="' + CSS.escape(rejected[0]) + '"]');

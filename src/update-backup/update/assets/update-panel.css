@@ -542,6 +542,79 @@
     font-size: 13px;
 }
 
+.oyiso-update-history-title-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-update-history-loading-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--oyiso-sidebar, #f7f9fc);
+    color: var(--oyiso-muted-fg, #76829a);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+#oyiso-plugin-update-history {
+    transition: opacity 180ms ease;
+}
+
+#oyiso-plugin-update-history.is-loading {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+@keyframes oyiso-update-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.oyiso-update-history-skeleton {
+    display: flex;
+    flex-direction: column;
+}
+
+.oyiso-update-skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 18px;
+    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+}
+
+.oyiso-update-skeleton-row:first-child {
+    border-top: 0;
+}
+
+.oyiso-update-skeleton-bar {
+    display: inline-block;
+    height: 14px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #eef2f8 25%, #f7f9fc 50%, #eef2f8 75%);
+    background-size: 200% 100%;
+    animation: oyiso-update-shimmer 1.4s ease-in-out infinite;
+}
+
+.oyiso-update-skeleton-ver {
+    width: 68px;
+}
+
+.oyiso-update-skeleton-tag {
+    width: 40px;
+    height: 18px;
+    border-radius: 999px;
+}
+
+.oyiso-update-skeleton-date {
+    width: 78px;
+    margin-inline-start: auto;
+}
+
 .oyiso-update-history-error {
     background: #fff1f2;
     color: #be123c;
@@ -570,7 +643,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .oyiso-update-overview-wrap.has-update,
-    .oyiso-update-glow-flow {
+    .oyiso-update-glow-flow,
+    .oyiso-update-skeleton-bar {
         animation: none;
     }
 }

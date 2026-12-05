@@ -400,6 +400,7 @@ export function PluginUpdateWidget({ data }) {
     }
 
     const releases = Array.isArray(historyState?.releases) ? historyState.releases : null;
+    const isHistoryLoading = checking || historyBusy;
 
     return (
         <div className="oyiso-plugin-update-panel">
@@ -503,7 +504,15 @@ export function PluginUpdateWidget({ data }) {
 
             <div className="oyiso-update-history-heading">
                 <div>
-                    <h3>更新记录</h3>
+                    <div className="oyiso-update-history-title-row">
+                        <h3>更新记录</h3>
+                        {isHistoryLoading ? (
+                            <span className="oyiso-update-history-loading-pill" role="status" aria-live="polite">
+                                <LoaderCircle size={12} className="oyiso-settings-spinner" aria-hidden="true" />
+                                加载中…
+                            </span>
+                        ) : null}
+                    </div>
                     <p>来自 GitHub Releases，显示最近的 10 个正式版本</p>
                 </div>
                 <a
@@ -516,7 +525,11 @@ export function PluginUpdateWidget({ data }) {
                 </a>
             </div>
 
-            <div id="oyiso-plugin-update-history" aria-busy={historyBusy ? 'true' : 'false'}>
+            <div
+                id="oyiso-plugin-update-history"
+                className={isHistoryLoading && releases ? 'is-loading' : undefined}
+                aria-busy={isHistoryLoading ? 'true' : 'false'}
+            >
                 {historyState?.error ? (
                     <p className="oyiso-update-history-error" role="status">
                         {historyState.error}{' '}
@@ -533,7 +546,15 @@ export function PluginUpdateWidget({ data }) {
 
                 {releases === null ? (
                     !historyState?.error ? (
-                        <p className="oyiso-update-history-empty">正在获取更新记录…</p>
+                        <div className="oyiso-update-history-skeleton" role="status" aria-label="正在获取更新记录">
+                            {[0, 1, 2, 3].map(index => (
+                                <div key={index} className="oyiso-update-skeleton-row">
+                                    <span className="oyiso-update-skeleton-bar oyiso-update-skeleton-ver" />
+                                    {index === 0 ? <span className="oyiso-update-skeleton-bar oyiso-update-skeleton-tag" /> : null}
+                                    <span className="oyiso-update-skeleton-bar oyiso-update-skeleton-date" />
+                                </div>
+                            ))}
+                        </div>
                     ) : null
                 ) : releases.length === 0 ? (
                     <p className="oyiso-update-history-empty">仓库暂无正式版本的更新记录。</p>

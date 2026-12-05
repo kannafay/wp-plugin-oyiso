@@ -625,3 +625,76 @@ test('expanded attached config marks main bar sticky and restores scroll when co
     assert.equal(headEl.dataset.stuck, undefined);
     assert.equal(f.getScrollY(), 188);
 });
+
+test('no-reload save syncs WordPress admin bar submenu visibility for product table and AI agent', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const adminBar = f.document.getElementById('wpadminbar');
+    adminBar.innerHTML = `
+        <ul id="wp-admin-bar-oyiso-default">
+            <li id="wp-admin-bar-oyiso-product-table"><a class="ab-item" href="/old-table">产品信息表</a></li>
+            <li id="wp-admin-bar-oyiso-check-update"><a class="ab-item" href="#check">检查更新</a></li>
+            <li id="wp-admin-bar-oyiso-agent"><a class="ab-item" href="#agent">AI 助手</a></li>
+        </ul>
+    `;
+
+    f.window.fetch = async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                success: true,
+                data: {
+                    notice: '设置已保存。',
+                    errors: {},
+                    overview: {
+                        adminBar: {
+                            productTable: { enabled: false, url: '' },
+                            agentEnabled: false,
+                        },
+                    },
+                },
+            };
+        },
+    });
+
+    f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch').click();
+    await settle();
+    f.document.querySelector('.oyiso-settings-save').click();
+    await settle(40);
+
+    assert.equal(f.document.getElementById('wp-admin-bar-oyiso-product-table').hidden, true);
+    assert.equal(f.document.getElementById('wp-admin-bar-oyiso-agent').hidden, true);
+
+    // Re-enabling updates URL and restores visibility without reload.
+    f.window.fetch = async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                success: true,
+                data: {
+                    notice: '设置已保存。',
+                    errors: {},
+                    overview: {
+                        adminBar: {
+                            productTable: { enabled: true, url: 'http://vape.local/products-table/' },
+                            agentEnabled: true,
+                        },
+                    },
+                },
+            };
+        },
+    });
+
+    f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch').click();
+    await settle();
+    f.document.querySelector('.oyiso-settings-save').click();
+    await settle(40);
+
+    const ptItem = f.document.getElementById('wp-admin-bar-oyiso-product-table');
+    assert.equal(ptItem.hidden, false);
+    assert.equal(ptItem.querySelector('a').getAttribute('href'), 'http://vape.local/products-table/');
+    assert.equal(f.document.getElementById('wp-admin-bar-oyiso-agent').hidden, false);
+});

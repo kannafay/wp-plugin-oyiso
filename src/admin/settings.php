@@ -164,12 +164,23 @@ final class Oyiso_Admin_Settings
 
         $write = $on('agent_enabled') && $on('agent_write_tools');
         $setBadge('ai-agent/agent-tools', $write ? '读写授权' : ($on('agent_enabled') ? '仅查询' : '未启用'), $write ? 'warning' : ($on('agent_enabled') ? 'default' : 'neutral'));
-        if ($write) $alerts[] = ['page' => 'ai-agent/agent-tools', 'message' => 'AI 助手写入授权已开放'];
 
         $labels = array_map(static fn(array $item): string => $item['label'], $badges);
-        $product_url = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class)
-            ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
-        return ['labels' => $labels, 'badges' => $badges, 'alerts' => $alerts, 'productUrl' => $product_url];
+        $product_enabled = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
+        $product_url = $product_enabled ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
+        return [
+            'labels' => $labels,
+            'badges' => $badges,
+            'alerts' => $alerts,
+            'productUrl' => $product_url,
+            'adminBar' => [
+                'productTable' => [
+                    'enabled' => $product_enabled,
+                    'url' => $product_url,
+                ],
+                'agentEnabled' => $on('agent_enabled'),
+            ],
+        ];
     }
 
     private static function flattenFields(array $fields): array
