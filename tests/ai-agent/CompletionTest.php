@@ -271,6 +271,7 @@ final class CompletionTest extends TestCase
             self::assertSame('continue', $irrelevant->state);
         }
         self::assertInstanceOf(Oyiso_Agent_Completion::class, Oyiso_Agent_Completion::parse($this->turn("```json\n{\"relevant\":true,\"state\":\"complete\",\"reason\":\"done\"}\n```")));
+        self::assertInstanceOf(Oyiso_Agent_Completion::class, Oyiso_Agent_Completion::parse($this->turn("<think>brief reasoning</think>\n{\"relevant\":true,\"state\":\"complete\",\"reason\":\"done\"}")));
         foreach (['looks done', '{bad json', '{"relevant":true,"state":"anything","reason":"ok"}', '{"state":"complete","reason":"missing relevance"}', '{"relevant":"false","state":"complete","reason":"bad relevance type"}', '{"relevant":true,"state":"complete"}', '{"relevant":true,"state":"complete","reason":123}', wp_json_encode(['relevant' => true, 'state' => 'complete', 'reason' => str_repeat('x', 501)])] as $bad) {
             $result = Oyiso_Agent_Completion::parse($this->turn($bad)); self::assertWPError($result); self::assertSame(40, $result->get_error_data()['tokens']);
         }

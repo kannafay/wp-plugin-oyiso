@@ -1152,7 +1152,7 @@ final class AgentTest extends TestCase
         $summary = $adapter->summarize('{"history":"untrusted original material"}');
         self::assertInstanceOf(Oyiso_Agent_Turn::class, $summary); self::assertSame(2200, $summary->tokens);
         self::assertStringContainsString('记录整理器', $settings['using_system_instruction'][0]);
-        self::assertSame([2048], $settings['using_max_tokens']);
+        self::assertSame([4096], $settings['using_max_tokens']);
         self::assertCount(1, $captured); self::assertSame('{"history":"untrusted original material"}', $captured[0]->getParts()[0]->getText());
     }
 
@@ -1170,7 +1170,7 @@ final class AgentTest extends TestCase
         $review = $adapter->review('{"candidate":"untrusted answer"}');
         self::assertInstanceOf(Oyiso_Agent_Completion::class, $review); self::assertSame('continue', $review->state); self::assertSame(120, $review->tokens);
         self::assertStringContainsString('任务完成状态检查器', $settings['using_system_instruction'][0]);
-        self::assertSame([1024], $settings['using_max_tokens']);
+        self::assertSame([4096], $settings['using_max_tokens']);
         self::assertSame('{"candidate":"untrusted answer"}', $captured[0]->getParts()[0]->getText());
     }
 

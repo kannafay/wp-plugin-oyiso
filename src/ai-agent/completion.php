@@ -25,6 +25,7 @@ final readonly class Oyiso_Agent_Completion
             if ($part->getFunctionCall() !== null) return self::invalid($turn->tokens);
             if ($part->getChannel()->isContent()) $text .= $part->getText() ?? '';
         }
+        $text = preg_replace('/<think>.*?<\/think>/is', '', trim($text)) ?? '';
         $text = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text)) ?? '';
         $data = json_decode($text, true);
         if (!is_array($data) || !is_bool($data['relevant'] ?? null) || !in_array($data['state'] ?? null, ['complete', 'continue', 'needs_input', 'blocked'], true) || !is_string($data['reason'] ?? null) || mb_strlen($data['reason']) > 500) return self::invalid($turn->tokens);
