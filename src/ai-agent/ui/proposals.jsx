@@ -157,7 +157,7 @@ function ContentActions({ change, view, commands }) {
             {inEditor && fillable && !draft ? <p className="description">{changed ? '当前内容已更新，可以按原要求重新生成预览。' : '填入后请检查内容，再使用 WordPress 的保存按钮。'}</p> : null}
             <div className="oyiso-agent-content-actions">
                 {options.map(([action, label]) => (
-                    <ProposalButton key={action} primary={action === 'apply'} disabled={busy(view, change.id) || (action !== 'dismiss' && !permitted)}
+                    <ProposalButton key={action} primary={action === 'apply'} disabled={busy(view, change.id, action !== 'revert') || (action !== 'dismiss' && !permitted)}
                         data-agent-regenerate={action === 'regenerate' ? change.id : undefined} onClick={event => act(action, event.currentTarget)}>
                         {label}
                     </ProposalButton>

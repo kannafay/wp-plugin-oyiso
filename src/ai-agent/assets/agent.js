@@ -54,6 +54,26 @@
     let loading = false;
     let pollRevision = 0;
     let pollController;
+    const streamControllers = new Map();
+    let savedScroll = null;
+    function trackStream(id, controller) {
+        if (!id) return;
+        let set = streamControllers.get(id);
+        if (!set) { set = new Set(); streamControllers.set(id, set); }
+        set.add(controller);
+    }
+    function untrackStream(id, controller) {
+        const set = streamControllers.get(id);
+        if (!set) return;
+        set.delete(controller);
+        if (!set.size) streamControllers.delete(id);
+    }
+    function abortStreams(id) {
+        const set = streamControllers.get(id);
+        if (!set) return;
+        streamControllers.delete(id);
+        set.forEach(controller => controller.abort());
+    }
     let version = '';
     let conversationVersion = '';
     let panelOpen = false;
@@ -280,6 +300,9 @@
     function setPanel(open, focus = true, animate = true) {
         if (open && !config.enabled) return;
         const wasOpen = panelOpen;
+        if (!open && wasOpen && !panel.hidden) {
+            savedScroll = { id: runId, top: scroll.scrollTop, pinned: scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90 };
+        }
         const moving = animate && open !== panelOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         finishHistoryMotion();
         if (cancelFullscreenMotion) finishFullscreenMotion(false);
@@ -316,7 +339,10 @@
             if (runId > 0 && (!run || run.id !== runId)) {
                 const cached = liveRuns.get(runId) || loadCachedRun(runId);
                 if (cached) render(cached);
+            } else if (!wasOpen && savedScroll && savedScroll.id === runId) {
+                scroll.scrollTop = savedScroll.pinned ? scroll.scrollHeight : savedScroll.top;
             }
+            savedScroll = null;
             poll();
             if (!wasOpen && !panelHistory.hidden) history?.reloadPanel();
         } else {
@@ -601,12 +627,14 @@
     });
 
     function showNotice(text, error = false, retry = null) {
+        const pinned = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90;
         const failed = run?.status === 'failed' && failedRequest(run) ? run : null;
         if (failed) {
             if (!text) { text = failed.error || '执行失败，原消息已保留。'; error = true; }
             retry ||= () => retryFailedMessage(failed);
         }
         shell.sync({ notice: { text: text || '', error: !!error, retry: text ? retry : null } });
+        if (pinned) scroll.scrollTop = scroll.scrollHeight;
     }
 
     function failedRequest(next) {
@@ -801,10 +829,12 @@
         let accepted = false;
         const accept = next => {
             if (accepted || id !== runId) return;
-            accepted = true; closeMessageEditor(false); run = null; version = ''; parkProgress();
+            accepted = true; closeMessageEditor(false); run = null; version = '';
             forgetModel(id); remember(id);
+            sending = false; controls();
         };
         const receiver = liveReceiver(accept), controller = new AbortController();
+        trackStream(id, controller);
         const timeout = setTimeout(() => controller.abort(), 180000);
         clearTimeout(timer); pollController?.abort(); ++pollRevision;
         sending = true; controls(); renderChanges(run.changes);
@@ -813,11 +843,11 @@
             const body = JSON.stringify({ action, revision: pending.revision, selection: selectedModel, ...(action === 'edit' ? { message: text } : {}), ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
             const next = await api(`runs/${id}/messages/${pending.index}`, { method: 'POST', body, signal: controller.signal, live: receiver.event });
             accept(next);
-            if (id === runId && sequence === sendSequence) render(next, true);
+            if (id === runId && sequence === sendSequence && run?.status !== 'cancelled') render(next, true);
         } catch (error) {
-            if (id === runId) showNotice(error.name === 'AbortError' ? '回复连接超时，请刷新查看对话进度。' : error.message, true);
+            if (id === runId && run?.status !== 'cancelled') showNotice(error.name === 'AbortError' ? '回复连接超时，请刷新查看对话进度。' : error.message, true);
         } finally {
-            clearTimeout(timeout); receiver.close();
+            clearTimeout(timeout); untrackStream(id, controller); receiver.close();
             if (sequence === sendSequence) { sending = false; controls(); if (run) renderChanges(run.changes); }
             if (accepted) { loadLists(); if (id === runId && (!receiver.received || ['queued', 'running'].includes(run?.status))) poll(); }
         }
@@ -954,7 +984,8 @@
 
     function render(next, animate = false) {
         if (next.id !== runId) return;
-        const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90;
+        const switching = !run || run.id !== next.id;
+        const nearBottom = switching || (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
         const active = ['queued', 'running'].includes(next.status);
         // Unsent choices belong to the conversation; active tasks use the server's model.
         if (active && (!run || !['queued', 'running'].includes(run.status))) forgetModel(next.id);
@@ -964,7 +995,7 @@
         }
         run = next;
         cacheRun(next);
-        if (next.status === 'cancelled') liveRuns.delete(next.id);
+        if (next.status === 'cancelled') { liveRuns.delete(next.id); abortStreams(next.id); }
         if (next.status === 'failed') restoreFailedDraft(next);
         const executionData = buildExecutions(next);
         const signature = JSON.stringify([next.conversation, next.status, next.events, next.executions, next.changes, next.content_changes, next.mcp_actions]);
@@ -1000,16 +1031,17 @@
         const receiver = liveReceiver();
         const revision = pollRevision;
         const controller = new AbortController();
+        trackStream(id, controller);
         const timeout = setTimeout(() => controller.abort(), 180000);
         api(`runs/${id}/step`, { method: 'POST', body: '{}', signal: controller.signal, live: receiver.event })
-            .then(data => { if (id === runId && revision === pollRevision && panelOpen) render(data, true); })
+            .then(data => { if (id === runId && revision === pollRevision && panelOpen && run?.status !== 'cancelled') render(data, true); })
             .catch(error => {
-                if (id !== runId || revision !== pollRevision || !panelOpen || error.name === 'AbortError') return;
+                if (id !== runId || revision !== pollRevision || !panelOpen || error.name === 'AbortError' || run?.status === 'cancelled') return;
                 if (error.status === 404 && error.code === 'agent_task_missing') unavailableRun(id);
                 else showNotice(error.message, true);
             })
             .finally(() => {
-                clearTimeout(timeout); receiver.close(); stepping.delete(id);
+                clearTimeout(timeout); untrackStream(id, controller); receiver.close(); stepping.delete(id);
                 if (id === runId && panelOpen && (['queued', 'running'].includes(run?.status) || awaitingEditorSave(run))) { clearTimeout(timer); timer = setTimeout(poll, 700); }
             });
     }
@@ -1075,9 +1107,12 @@
             { index: 'pending', status: 'queued', stateLabel: '发送中', usage: '', events: [], hideEmpty: true }
         );
         let accepted = false, sentId = 0;
+        const controller = new AbortController();
+        trackStream(source, controller);
         const accept = next => {
             if (accepted) return;
             accepted = true; sentId = next.id;
+            if (sentId !== source) { untrackStream(source, controller); trackStream(sentId, controller); }
             sendingDraft = undefined;
             if (!keepDraft) forgetDraft(source);
             runId = next.id; run = null; version = '';
@@ -1086,7 +1121,6 @@
             sending = false; controls(); scroll.scrollTop = scroll.scrollHeight;
         };
         const receiver = liveReceiver(accept);
-        const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 180000);
         sending = true;
         if (!keepDraft) {
@@ -1105,10 +1139,10 @@
             } else body = JSON.stringify({ message, run_id: runId, selection: selectedModel, ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
             const next = await api('runs', { method: 'POST', body, signal: controller.signal, live: receiver.event });
             if (!accepted) accept(next);
-            if (sentId === runId && sequence === sendSequence && panelOpen) render(next, true);
-        } catch (error) { if (!sentId || sentId === runId) showNotice(error.name === 'AbortError' ? '回复连接超时，正在重新读取对话进度。' : error.message, true); }
+            if (sentId === runId && sequence === sendSequence && panelOpen && run?.status !== 'cancelled') render(next, true);
+        } catch (error) { if ((!sentId || sentId === runId) && run?.status !== 'cancelled') showNotice(error.name === 'AbortError' ? '回复连接超时，正在重新读取对话进度。' : error.message, true); }
         finally {
-            clearTimeout(timeout); receiver.close();
+            clearTimeout(timeout); untrackStream(source, controller); untrackStream(sentId, controller); receiver.close();
             if (sequence === sendSequence) {
                 const draft = sendingDraft; sendingDraft = undefined;
                 if (!accepted && draft?.id === runId) { prompt.value ||= draft.text; composer?.resize(); rememberDraft(); }
@@ -1203,9 +1237,7 @@
         prompt.value = draftFor(id);
         composer?.switchTo(id);
         rememberDraft();
-        if (cached) {
-            render(cached);
-        } else {
+        if (!cached) {
             showConversationLoading();
             $('[data-agent-changes]').replaceChildren();
             initialNotice();
@@ -1392,7 +1424,7 @@
         if (cancelling.has(runId) || !run || !['queued', 'running'].includes(run.status)) return;
         const id = runId;
         cancelling.add(id); controls();
-        try { const data = await api(`runs/${id}/cancel`, { method: 'POST', body: '{}' }); if (id === runId) render(data); loadLists(); }
+        try { const data = await api(`runs/${id}/cancel`, { method: 'POST', body: '{}' }); abortStreams(id); if (id === runId) render(data); loadLists(); }
         catch (error) {
             if (error.status === 404 && error.code === 'agent_task_missing') unavailableRun(id);
             else { if (id === runId) showNotice(error.message, true); loadLists(); }

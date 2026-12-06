@@ -30,7 +30,7 @@ final class Oyiso_Agent_Live
         $abort = ignore_user_abort(true);
         if (PHP_SAPI !== 'cli') {
             @ini_set('zlib.output_compression', '0');
-            while (ob_get_level() > 0) { if (!@ob_end_flush()) break; }
+            while (ob_get_level() > 0) { if (!@ob_end_clean()) break; }
         }
         $emit = static function (string $event, array $payload): void {
             if (connection_aborted()) return;
@@ -39,20 +39,23 @@ final class Oyiso_Agent_Live
         };
         try {
             $run = Oyiso_Agent_Store::get($id);
-            if (is_wp_error($run)) return true;
+            if (is_wp_error($run)) { $emit('error', ['message' => '对话已不可用，请重新打开对话。']); return true; }
             $emit('state', Oyiso_Agent_Store::view($run));
             $deadline = microtime(true) + 80;
             $runner = new Oyiso_Agent_Runner(new Oyiso_Agent_Model());
             do {
                 if (!in_array($run['status'], ['queued', 'running'], true) && !Oyiso_Agent_Proposal_Workflow::editorSaveReady($run)) break;
-                $step = $run['step'];
+                $progress = [$run['step'], (int) ($run['context_memory']['count'] ?? 0)];
                 $runner->step($id, static function (string $delta, int $step, string $model) use ($emit, $id): void { $emit('text', ['id' => $id, 'step' => $step, 'model' => $model, 'delta' => $delta]); }, static function (array $state) use ($emit): void { $emit('state', $state); });
                 $run = Oyiso_Agent_Store::get($id);
                 if (is_wp_error($run)) { $emit('error', ['message' => '对话已不可用，请重新打开对话。']); return true; }
                 $emit('state', Oyiso_Agent_Store::view($run));
-            } while ($run['status'] === 'queued' && $run['step'] !== $step && microtime(true) < $deadline);
+                $nextProgress = [$run['step'], (int) ($run['context_memory']['count'] ?? 0)];
+            } while ($run['status'] === 'queued' && $nextProgress !== $progress && microtime(true) < $deadline);
             if ($run['status'] === 'queued') Oyiso_Agent_Runner::enqueue($id);
             $emit('done', Oyiso_Agent_Store::view($run));
+        } catch (Throwable $error) {
+            $emit('error', ['message' => Oyiso_Agent_Config::error($error->getMessage())]);
         } finally {
             ignore_user_abort($abort !== 0);
         }

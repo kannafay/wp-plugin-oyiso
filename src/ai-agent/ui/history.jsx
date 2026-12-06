@@ -491,6 +491,10 @@ export function createAgentHistory({ api, openRun, current, updated, removed, un
             if (requestId !== list.requestId) return;
             list.pages = Number.isSafeInteger(data.pages) ? Math.max(1, data.pages) : 1;
             list.items = (Array.isArray(data.items) ? data.items : []).filter(item => !unavailableIds.has(item.id));
+            const visibleIds = new Set(list.items.map(item => item.id));
+            for (const selectedId of [...list.selected]) {
+                if (!visibleIds.has(selectedId)) list.selected.delete(selectedId);
+            }
             list.loaded = true;
             list.notice = '';
         } catch (error) {

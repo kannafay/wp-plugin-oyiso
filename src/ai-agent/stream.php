@@ -45,12 +45,24 @@ final class Oyiso_Agent_Stream_Decoder
     {
         if (trim($this->buffer) !== '') $this->frame($this->buffer);
         $this->buffer = '';
+        if ($this->protocol === 'openai_chat' && !$this->complete && is_string($this->data['finish_reason'] ?? null) && $this->data['finish_reason'] !== '') {
+            $this->complete = true;
+        }
         if (!$this->complete) throw new RuntimeException('模型连接中断，回复尚未完成。请刷新查看状态，或重新发送。');
         if ($this->protocol === 'openai_chat') {
-            if ($this->parts !== [] && ($this->data['finish_reason'] ?? '') !== 'tool_calls') throw new RuntimeException('模型的工具调用响应未完整结束。');
+            if ($this->parts !== [] && !in_array($this->data['finish_reason'] ?? '', ['tool_calls', 'stop'], true)) throw new RuntimeException('模型的工具调用响应未完整结束。');
             ksort($this->parts);
             $message = self::object($this->data['message'] ?? []);
-            if ($this->parts !== []) $message['tool_calls'] = array_values($this->parts);
+            if ($this->parts !== []) {
+                $toolCalls = [];
+                foreach ($this->parts as $part) {
+                    $fn = self::object($part['function'] ?? []);
+                    if (!isset($fn['arguments']) || trim(self::text($fn['arguments'])) === '') $fn['arguments'] = '{}';
+                    $part['function'] = $fn;
+                    $toolCalls[] = $part;
+                }
+                $message['tool_calls'] = $toolCalls;
+            }
             return ['id' => $this->data['id'] ?? '', 'choices' => [['message' => $message, 'finish_reason' => $this->data['finish_reason'] ?? 'stop']], 'usage' => $this->data['usage'] ?? []];
         }
         if ($this->protocol === 'anthropic_messages') {
@@ -68,15 +80,17 @@ final class Oyiso_Agent_Stream_Decoder
             if (str_starts_with($line, 'data:')) $lines[] = ltrim(substr($line, 5), ' ');
         }
         if ($lines === []) return;
-        $json = implode("\n", $lines);
+        $json = trim(implode("\n", $lines));
+        if ($json === '') return;
         if ($json === '[DONE]') {
-            if ($this->protocol === 'openai_chat' && isset($this->data['finish_reason'])) $this->complete = true;
+            if ($this->protocol === 'openai_chat' && is_string($this->data['finish_reason'] ?? null) && $this->data['finish_reason'] !== '') $this->complete = true;
             return;
         }
         $event = self::object(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
         if (!empty($event['error']) || ($event['type'] ?? '') === 'error') {
             $error = self::object($event['error'] ?? []);
-            throw new RuntimeException('模型流式请求失败：' . self::text($error['message'] ?? '请检查连接或稍后重试。'));
+            $msg = is_string($event['error'] ?? null) ? $event['error'] : ($error['message'] ?? $event['message'] ?? null);
+            throw new RuntimeException('模型流式请求失败：' . (is_string($msg) && $msg !== '' ? $msg : '请检查连接或稍后重试。'));
         }
         match ($this->protocol) {
             'openai_responses' => $this->responses($event),
@@ -119,12 +133,12 @@ final class Oyiso_Agent_Stream_Decoder
         foreach (self::object($delta['tool_calls'] ?? []) as $raw) {
             $call = self::object($raw); $index = self::index($call['index'] ?? 0);
             $part = $this->parts[$index] ?? ['type' => 'function'];
-            foreach (['id', 'type', 'extra_content'] as $key) if (isset($call[$key])) $part[$key] = $call[$key];
+            foreach (['id', 'type', 'extra_content'] as $key) if (isset($call[$key]) && $call[$key] !== '' && $call[$key] !== []) $part[$key] = $call[$key];
             $function = self::object($part['function'] ?? []);
             foreach (self::object($call['function'] ?? []) as $key => $value) $function[$key] = self::text($function[$key] ?? '') . self::text($value);
             $part['function'] = $function; $this->parts[$index] = $part;
         }
-        if (is_string($choice['finish_reason'] ?? null)) $this->data['finish_reason'] = $choice['finish_reason'];
+        if (is_string($choice['finish_reason'] ?? null) && $choice['finish_reason'] !== '') $this->data['finish_reason'] = $choice['finish_reason'];
     }
 
     /** @param array<string, mixed> $event */
@@ -172,7 +186,7 @@ final class Oyiso_Agent_Stream_Decoder
         $candidate = array_replace($old, $candidate);
         $candidate['content'] = ['role' => 'model', 'parts' => $this->parts];
         $this->data = array_replace($this->data, $event, ['candidates' => [$candidate]]);
-        if (is_string($candidate['finishReason'] ?? null)) $this->complete = true;
+        if (is_string($candidate['finishReason'] ?? null) && $candidate['finishReason'] !== '') $this->complete = true;
     }
 
     /** @return array<array-key, mixed> */
@@ -207,7 +221,7 @@ final readonly class Oyiso_Agent_Stream_Transport implements HttpTransporterInte
             curl_setopt($handle, CURLOPT_WRITEFUNCTION, static function (CurlHandle $curl, string $chunk) use ($decoder, &$raw, &$received): int {
                 $received = true; $raw .= $chunk;
                 if (strlen($raw) > 2097152) throw new RuntimeException('模型流式响应过大，请缩小任务范围。');
-                if ((int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE) < 300 && !str_starts_with(ltrim($raw), '{')) $decoder->feed($chunk);
+                if ((int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE) < 300 && !in_array(ltrim($raw)[0] ?? '', ['{', '['], true)) $decoder->feed($chunk);
                 return strlen($chunk);
             });
         };
@@ -215,7 +229,7 @@ final readonly class Oyiso_Agent_Stream_Transport implements HttpTransporterInte
         try { $response = $this->transport->send($request, $options); }
         finally { remove_action('http_api_curl', $hook, PHP_INT_MAX); }
         $body = $received ? $raw : ($response->getBody() ?? '');
-        if ($response->getStatusCode() >= 300 || str_starts_with(ltrim($body), '{')) return new Response($response->getStatusCode(), $response->getHeaders(), $body);
+        if ($response->getStatusCode() >= 300 || in_array(ltrim($body)[0] ?? '', ['{', '['], true)) return new Response($response->getStatusCode(), $response->getHeaders(), $body);
         if (!$received) $decoder->feed($body);
         return new Response($response->getStatusCode(), ['Content-Type' => 'application/json'], json_encode($decoder->finish(), JSON_THROW_ON_ERROR));
     }

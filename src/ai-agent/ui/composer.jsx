@@ -237,9 +237,9 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         });
     }
 
-    function resize() {
+    function resize(forcePinned = false) {
         const scroll = panel.querySelector('.oyiso-agent-scroll');
-        const pinned = scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90;
+        const pinned = forcePinned || (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
         prompt.style.height = '0px';
         const style = getComputedStyle(prompt);
         const min = parseFloat(style.minHeight) || 21;
@@ -247,7 +247,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         const height = Math.max(min, Math.min(prompt.scrollHeight + 2, max));
         prompt.style.height = `${height}px`;
         prompt.style.overflowY = prompt.scrollHeight + 2 > max ? 'auto' : 'hidden';
-        if (pinned) scroll.scrollTop = scroll.scrollHeight;
+        if (pinned && scroll) scroll.scrollTop = scroll.scrollHeight;
     }
 
     function getDraftUrl(file) {
@@ -277,6 +277,8 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
     }
 
     function render() {
+        const scroll = panel.querySelector('.oyiso-agent-scroll');
+        const pinned = !!(scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
         const items = files();
         pruneDraftUrls(items);
         previews.hidden = !items.length;
@@ -290,7 +292,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
                 />
             );
         });
-        resize();
+        resize(pinned);
     }
 
     function setDisabled(nextDisabled) {
@@ -401,7 +403,9 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
                     const bytes = Uint8Array.from(atob(data.data), char => char.charCodeAt(0));
                     entry.blob = new Blob([bytes], { type: data.mime });
                     entry.url = URL.createObjectURL(entry.blob);
-                } catch { /* Keep the file label and preview action when the thumbnail cannot load. */ }
+                } catch {
+                    if (!entry.controller.signal.aborted && thumbnails.get(file.id) === entry) thumbnails.delete(file.id);
+                }
             })();
         }
         entry.promise.then(() => {

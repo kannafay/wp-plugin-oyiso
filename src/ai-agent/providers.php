@@ -171,6 +171,17 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
         return new Request($method, $connection->url . '/' . ltrim($path, '/'), $headers, $data, $options);
     }
 
+    protected function prepareGenerateTextParams(array $prompt): array
+    {
+        $params = parent::prepareGenerateTextParams($prompt);
+        $modelId = strtolower($this->metadata()->getId());
+        if (isset($params['max_tokens']) && preg_match('/^(?:o[134](?:[-.]|$)|gpt-5(?:[-.]|$))/', $modelId) === 1) {
+            $params['max_completion_tokens'] = $params['max_tokens'];
+            unset($params['max_tokens']);
+        }
+        return $params;
+    }
+
     /** @param list<FunctionDeclaration> $functionDeclarations
      * @return list<array<string, mixed>>
      */
@@ -214,7 +225,23 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
             }
         }
         unset($message);
-        return $prepared;
+        // Merge consecutive user text messages for providers (e.g. DeepSeek reasoning) that reject adjacent user turns.
+        $merged = [];
+        foreach ($prepared as $item) {
+            $last = array_key_last($merged);
+            if (
+                $last !== null
+                && ($merged[$last]['role'] ?? '') === 'user'
+                && ($item['role'] ?? '') === 'user'
+                && is_string($merged[$last]['content'] ?? null)
+                && is_string($item['content'] ?? null)
+            ) {
+                $merged[$last]['content'] .= "\n\n" . $item['content'];
+                continue;
+            }
+            $merged[] = $item;
+        }
+        return $merged;
     }
 
     protected function getMessagePartContentData(MessagePart $part): ?array
@@ -237,6 +264,12 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
     /** @param CompatibleToolCallData $toolCallData */
     protected function parseResponseChoiceMessageToolCallPart(array $toolCallData): ?MessagePart
     {
+        if (isset($toolCallData['function']) && is_array($toolCallData['function'])) {
+            $args = $toolCallData['function']['arguments'] ?? null;
+            if (!is_string($args) || trim($args) === '') {
+                $toolCallData['function']['arguments'] = '{}';
+            }
+        }
         $part = parent::parseResponseChoiceMessageToolCallPart($toolCallData);
         $extra = $toolCallData['extra_content'] ?? null;
         $google = is_array($extra) ? ($extra['google'] ?? null) : null;

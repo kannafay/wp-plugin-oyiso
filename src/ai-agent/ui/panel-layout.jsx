@@ -135,7 +135,7 @@ function ContextMeter({ context }) {
             onMouseEnter={() => { if (dismissed) syncUpdate(() => setDismissed(false)); }}
             onFocus={() => { if (dismissed) syncUpdate(() => setDismissed(false)); }}
             onKeyDown={event => {
-                if (event.key !== 'Escape') return;
+                if (event.key !== 'Escape' || dismissed) return;
                 event.preventDefault();
                 event.stopPropagation();
                 syncUpdate(() => setDismissed(true));

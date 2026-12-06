@@ -143,7 +143,8 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
                 case 'function_call':
                     $id = self::text($item['call_id'] ?? null);
                     $name = self::text($item['name'] ?? null);
-                    $args = self::object(json_decode(self::text($item['arguments'] ?? null), true, 512, JSON_THROW_ON_ERROR));
+                    $rawArgs = trim(self::text($item['arguments'] ?? null));
+                    $args = $rawArgs === '' ? [] : self::object(json_decode($rawArgs, true, 512, JSON_THROW_ON_ERROR));
                     if ($id === '' || $name === '' || isset($calls[$id])) {
                         throw new RuntimeException('模型返回的工具调用缺少 ID 或名称。');
                     }
@@ -279,8 +280,13 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
     private function result(array $data, bool $anthropic): GenerativeAiResult
     {
         $candidate = $anthropic ? $data : (self::objects($data['candidates'] ?? null)[0] ?? []);
-        $content = $anthropic ? $candidate : self::object($candidate['content'] ?? null);
-        $rawParts = self::objects($content[$anthropic ? 'content' : 'parts'] ?? null);
+        $reason = $candidate[$anthropic ? 'stop_reason' : 'finishReason'] ?? '';
+        $content = $anthropic ? $candidate : self::object($candidate['content'] ?? []);
+        $rawList = $content[$anthropic ? 'content' : 'parts'] ?? null;
+        if ($rawList === null && !$anthropic && in_array($reason, ['MAX_TOKENS', 'SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'RECITATION'], true)) {
+            throw new RuntimeException($reason === 'MAX_TOKENS' ? '模型输出达到上限，未生成正文内容，请重试或缩小任务范围。' : '模型回复被内容安全策略拦截，请调整指令后重试。');
+        }
+        $rawParts = self::objects($rawList);
         $parts = [];
         $hasCalls = false;
         foreach ($rawParts as $rawPart) {
@@ -291,7 +297,6 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         if ($parts === []) {
             throw new RuntimeException('模型未返回可用文本或工具调用，请检查接口协议和模型。');
         }
-        $reason = $candidate[$anthropic ? 'stop_reason' : 'finishReason'] ?? '';
         $finish = match ($reason) {
             'max_tokens', 'MAX_TOKENS' => FinishReasonEnum::length(),
             'refusal', 'SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'RECITATION' => FinishReasonEnum::contentFilter(),
@@ -317,8 +322,8 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         if ($anthropic && $type === 'redacted_thinking') {
             return new MessagePart('', MessagePartChannelEnum::thought(), self::REDACTED_THOUGHT . self::text($data['data'] ?? null));
         }
-        if (($anthropic && in_array($type, ['text', 'thinking'], true)) || (!$anthropic && isset($data['text']))) {
-            $thought = $anthropic ? $type === 'thinking' : !empty($data['thought']);
+        if (($anthropic && in_array($type, ['text', 'thinking'], true)) || (!$anthropic && (isset($data['text']) || ($signature !== null && !isset($data['functionCall']))))) {
+            $thought = $anthropic ? $type === 'thinking' : (!empty($data['thought']) || !isset($data['text']));
             return new MessagePart(self::text($data[$thought && $anthropic ? 'thinking' : 'text'] ?? null), $thought ? MessagePartChannelEnum::thought() : MessagePartChannelEnum::content(), $signature);
         }
         if (($anthropic && $type === 'tool_use') || (!$anthropic && isset($data['functionCall']))) {

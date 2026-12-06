@@ -506,6 +506,7 @@ test('filled proposals can be restored to classic and block editors after a relo
         f.$('[data-agent-refill-cancel]').click();
         assert.equal(f.$('[data-agent-refill-dialog]'), null); assert.equal(f.window.document.activeElement, button);
         assert.equal(f.calls.some(call => call.route.includes('/content/')), false);
+        await settle();
         button.click();
         const refillConfirm = f.$('[data-agent-refill-confirm]'); refillConfirm.click(); refillConfirm.click(); await settle();
         assert.equal(editor === 'gutenberg' ? values.content : f.$('#content').value, after[field]);
@@ -1274,6 +1275,7 @@ test('product trash cards require modal confirmation and support restore without
     assert.equal(f.calls.some(call => call.route.includes('/changes/')), false);
     f.$('[data-agent-product-cancel]').click(); assert.equal(f.$('[data-agent-product-dialog]'), null);
     assert.equal(f.window.document.activeElement, apply);
+    await settle();
     apply.click();
     const productConfirm = f.$('[data-agent-product-confirm]'); productConfirm.click(); productConfirm.click(); await settle();
     const requests = f.calls.filter(call => call.route.includes('/changes/'));

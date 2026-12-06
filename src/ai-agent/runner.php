@@ -88,10 +88,6 @@ final class Oyiso_Agent_Runner
                 $this->fail($run, 'Agent 未启用、运行环境不支持或任务发起人已无权限。');
                 return;
             }
-            if ($run['step'] >= Oyiso_Agent_Config::maxSteps()) {
-                $this->fail($run, '本次任务已达到执行轮次上限。请缩小任务范围后重试。');
-                return;
-            }
             $allowed = Oyiso_Agent_Abilities::allowed();
             if (isset($run['proposal_resume'])) $allowed = array_values(array_intersect($allowed, ['oyiso/get-product', 'oyiso/search-products', 'oyiso/get-post', 'oyiso/search-posts']));
             $plan = Oyiso_Agent_Compaction::plan($run, $allowed, ($run['context_retry'] ?? '') === 'pending');
@@ -99,6 +95,10 @@ final class Oyiso_Agent_Runner
             if ($plan !== null) {
                 $this->compact($run, $plan, $allowed, $onState);
                 if ($onText === null && $run['status'] === 'queued' && !Oyiso_Agent_Store::cancelled($id)) self::enqueue($id);
+                return;
+            }
+            if ($run['step'] >= Oyiso_Agent_Config::maxSteps()) {
+                $this->fail($run, '本次任务已达到执行轮次上限。请缩小任务范围后重试。');
                 return;
             }
             $run['status'] = 'running';

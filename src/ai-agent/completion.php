@@ -28,6 +28,13 @@ final readonly class Oyiso_Agent_Completion
         $text = preg_replace('/<think>.*?<\/think>/is', '', trim($text)) ?? '';
         $text = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text)) ?? '';
         $data = json_decode($text, true);
+        if (!is_array($data)) {
+            if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/is', $text, $match) === 1) {
+                $data = json_decode($match[1], true);
+            } elseif (($start = strpos($text, '{')) !== false && ($end = strrpos($text, '}')) !== false && $end > $start) {
+                $data = json_decode(substr($text, $start, $end - $start + 1), true);
+            }
+        }
         if (!is_array($data) || !is_bool($data['relevant'] ?? null) || !in_array($data['state'] ?? null, ['complete', 'continue', 'needs_input', 'blocked'], true) || !is_string($data['reason'] ?? null) || mb_strlen($data['reason']) > 500) return self::invalid($turn->tokens);
         return new self($data['relevant'] ? $data['state'] : 'continue', $data['reason'], max(0, $turn->tokens));
     }

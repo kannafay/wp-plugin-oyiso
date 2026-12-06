@@ -42,7 +42,10 @@ function handleProgressToggle(event, isLatest) {
     if (!scroll) return;
     const adjust = () => {
         if (!details.isConnected || !details.open) return;
-        if (isLatest) {
+        const message = details.closest('.oyiso-agent-message');
+        const content = message?.querySelector('.oyiso-agent-message-content');
+        const hasBodyBelow = !!(content && content.textContent.trim()) || !!message?.querySelector('[data-agent-proposal-mount] > *');
+        if (isLatest && !hasBodyBelow) {
             scroll.scrollTop = scroll.scrollHeight;
             return;
         }
