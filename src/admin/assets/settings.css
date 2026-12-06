@@ -798,27 +798,35 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-unsaved {
-    margin-inline-start: 4px;
+    margin-inline-start: 6px;
 }
 
-.oyiso-settings-unsaved-trigger {
-    gap: 5px;
+.oyiso-badge.oyiso-settings-unsaved-trigger {
+    block-size: 28px;
+    gap: 6px;
     border: 0;
-    padding: 3px 8px;
+    padding: 0 9px;
+    border-radius: var(--oyiso-radius-sm);
     font: inherit;
     font-size: 12px;
     font-weight: 500;
+    line-height: 1;
     cursor: pointer;
     outline: none;
     transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-settings-unsaved-trigger:hover {
+.oyiso-badge.oyiso-settings-unsaved-trigger .oyiso-badge-dot {
+    inline-size: 6px;
+    block-size: 6px;
+}
+
+.oyiso-badge.oyiso-settings-unsaved-trigger:hover {
     background: #fef3c7;
     box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.28);
 }
 
-.oyiso-settings-unsaved-trigger:is(:focus-visible, [data-popup-open]) {
+.oyiso-badge.oyiso-settings-unsaved-trigger:is(:focus-visible, [data-popup-open]) {
     background: #fef3c7;
     box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.36), 0 0 0 3px rgba(245, 158, 11, 0.16);
 }
@@ -827,9 +835,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-inline-size: 16px;
-    block-size: 16px;
-    padding: 0 4px;
+    min-inline-size: 18px;
+    block-size: 18px;
+    padding: 0 5px;
     border-radius: var(--oyiso-radius-pill);
     background: rgba(217, 119, 6, 0.14);
     font-size: 11px;
