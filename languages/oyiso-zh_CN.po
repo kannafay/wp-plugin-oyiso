@@ -14,77 +14,17 @@ msgstr "%1$d / %2$d"
 msgid "%1$s - Offer Details"
 msgstr "%1$s - 优惠详情"
 
-msgid "1 Column Grid"
-msgstr "1 列网格"
-
-msgid "2 Column Grid"
-msgstr "2 列网格"
-
-msgid "3 Column Grid"
-msgstr "3 列网格"
-
-msgid "Accent Color"
-msgstr "强调色"
-
 msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
 msgstr "请先在小部件设置中添加优惠券分组，并选择 WooCommerce 优惠券。"
 
 msgid "All"
 msgstr "全部"
 
-msgid "Amount Size"
-msgstr "金额大小"
-
 msgid "Apply this code at checkout to claim the offer."
 msgstr "结算时使用此代码即可享受优惠。"
 
-msgid "Background Type"
-msgstr "背景类型"
-
-msgid "Banner"
-msgstr "横幅"
-
-msgid "Banner Background"
-msgstr "横幅背景"
-
-msgid "Body Text Size"
-msgstr "正文字号"
-
-msgid "Border Color"
-msgstr "边框颜色"
-
-msgid "Bottom"
-msgstr "底部"
-
-msgid "Bottom Spacing"
-msgstr "底部间距"
-
-msgid "Button Height"
-msgstr "按钮高度"
-
-msgid "Button Radius"
-msgstr "按钮圆角"
-
-msgid "Card Background"
-msgstr "卡片背景"
-
-msgid "Card Gap"
-msgstr "卡片间距"
-
-msgid "Card Radius"
-msgstr "卡片圆角"
-
-msgid "Card Shadow"
-msgstr "卡片阴影"
-
-msgid "Center"
-msgstr "居中"
-
 msgid "Close"
 msgstr "关闭"
-
-msgid "Content Padding"
-msgstr "内容内边距"
 
 msgid "Copied"
 msgstr "已复制"
@@ -95,50 +35,11 @@ msgstr "复制"
 msgid "Copy Code"
 msgstr "复制优惠码"
 
-msgid "Corner Radius"
-msgstr "圆角"
-
-msgid "Cosmic Rewards"
-msgstr "星穹礼遇"
-
-msgid "Coupon Cards"
-msgstr "优惠券卡片"
-
-msgid "Coupon Groups"
-msgstr "优惠券分组"
-
 msgid "Offer"
 msgstr "优惠"
 
-msgid "Custom Background"
-msgstr "自定义背景"
-
-msgid "Custom Image"
-msgstr "自定义图片"
-
-msgid "Description"
-msgstr "描述"
-
-msgid "Description Size"
-msgstr "描述字号"
-
-msgid "Theme"
-msgstr "主题"
-
-msgid "Light Theme"
-msgstr "浅色主题"
-
-msgid "Dark Theme"
-msgstr "深色主题"
-
 msgid "Details"
 msgstr "详情"
-
-msgid "Diamond Vault"
-msgstr "钻石宝库"
-
-msgid "Dot Accent"
-msgstr "圆点强调"
 
 msgid "Applies to Categories"
 msgstr "适用分类"
@@ -164,50 +65,11 @@ msgstr "不可使用分类"
 msgid "Excluded Brands"
 msgstr "不可使用品牌"
 
-msgid "General"
-msgstr "常规"
-
 msgid "Group %d"
 msgstr "分组 %d"
 
-msgid "Group Color"
-msgstr "分组颜色"
-
-msgid "Group Icon"
-msgstr "分组图标"
-
-msgid "Group List"
-msgstr "分组列表"
-
-msgid "Group Name"
-msgstr "分组名称"
-
-msgid "Height"
-msgstr "高度"
-
-msgid "Horizontal Alignment"
-msgstr "水平对齐"
-
-msgid "Image"
-msgstr "图片"
-
-msgid "Inner Padding"
-msgstr "内边距"
-
 msgid "Individual Use Only"
 msgstr "仅限单独使用"
-
-msgid "Intro Label"
-msgstr "引导标签"
-
-msgid "Layout"
-msgstr "布局"
-
-msgid "Left"
-msgstr "左侧"
-
-msgid "Mall Parade"
-msgstr "商城巡游"
 
 msgid "Maximum Spend"
 msgstr "最高消费"
@@ -218,20 +80,11 @@ msgstr "最低消费"
 msgid "Item Quantity Limit"
 msgstr "可优惠商品数量"
 
-msgid "No"
-msgstr "否"
-
 msgid "No Expiry Date"
 msgstr "无到期日"
 
 msgid "No Expiry"
 msgstr "长期有效"
-
-msgid "None"
-msgstr "无"
-
-msgid "Ocean Treasure"
-msgstr "海洋宝藏"
 
 msgid "Offer Details"
 msgstr "优惠详情"
@@ -251,35 +104,17 @@ msgstr "订单优惠"
 msgid "Exclude Sale Items"
 msgstr "不含促销商品"
 
-msgid "Oyiso"
-msgstr "Oyiso"
-
 msgid "Percentage Discount"
 msgstr "百分比优惠"
 
-msgid "Pill Tabs"
-msgstr "胶囊标签"
-
 msgid "Enable WooCommerce before using the Coupons widget."
 msgstr "使用优惠券小部件前，请先启用 WooCommerce。"
-
-msgid "Primary Text Color"
-msgstr "主文字颜色"
 
 msgid "Product Discount"
 msgstr "商品优惠"
 
 msgid "Remaining Quantity"
 msgstr "剩余数量"
-
-msgid "Right"
-msgstr "右侧"
-
-msgid "Section Spacing"
-msgstr "模块间距"
-
-msgid "Segmented Tabs"
-msgstr "分段标签"
 
 msgid "Total Usage Limit"
 msgstr "总使用次数"
@@ -299,74 +134,17 @@ msgstr "单张优惠券总使用次数"
 msgid "Per-Coupon Per-Customer Limit"
 msgstr "单张优惠券每位顾客限用次数"
 
-msgid "Select Coupons"
-msgstr "选择优惠券"
-
 msgid "Show Less"
 msgstr "收起"
 
 msgid "Show More"
 msgstr "展开"
 
-msgid "Style Preset"
-msgstr "样式预设"
-
-msgid "Tab Gap"
-msgstr "标签间距"
-
-msgid "Tabs"
-msgstr "标签"
-
-msgid "Text Only"
-msgstr "纯文本"
-
-msgid "Text Size"
-msgstr "文字大小"
-
-msgid "The frontend adds an \"All\" tab automatically. If a coupon appears in multiple groups, it will show only in the first matching group."
-msgstr "前台会自动添加“全部”标签；如果同一优惠券出现在多个分组中，只会显示在第一个匹配分组中。"
-
-msgid "Title"
-msgstr "标题"
-
-msgid "Title Size"
-msgstr "标题字号"
-
-msgid "Top"
-msgstr "顶部"
-
-msgid "Underline"
-msgstr "下划线"
-
 msgid "Unlimited"
 msgstr "无限量"
 
-msgid "Used for the \"All\" tab, dialog links, and as the fallback when a group has no custom color. Group colors override this setting."
-msgstr "用于“全部”标签、弹窗链接，以及分组未设置颜色时的默认色；分组颜色优先。"
-
-msgid "Vertical Alignment"
-msgstr "垂直对齐"
-
-msgid "Wrap"
-msgstr "自动换行"
-
 msgid "Yes"
 msgstr "是"
-
-msgid "Oyiso Info Card"
-msgstr "Oyiso 信息卡片"
-
-msgid "Enter a title"
-msgstr "请输入标题"
-
-msgid "Enter a description"
-msgstr "请输入描述"
-
-msgid "Oyiso Coupon Lottery"
-msgstr "Oyiso 优惠券抽奖"
-
-msgid "Oyiso Coupon Display"
-msgstr "Oyiso 优惠券展示"
 
 msgid "Draw Now"
 msgstr "立即抽奖"
@@ -382,12 +160,6 @@ msgstr "抽奖规则"
 
 msgid "Thanks for participating"
 msgstr "谢谢参与"
-
-msgid "This lottery is only available to logged-in users."
-msgstr "该抽奖活动仅允许登录用户参与。"
-
-msgid "All winning tiers share the same WooCommerce coupon settings. The coupon is generated only after the winner clicks claim."
-msgstr "所有中奖档位共用同一套 WooCommerce 优惠券参数；中奖后点击领取才会生成优惠券。"
 
 msgid "Please enable WooCommerce first."
 msgstr "请先启用 WooCommerce。"
@@ -530,9 +302,6 @@ msgstr "每人每日抽奖次数"
 msgid "Per-Person Total Wins"
 msgstr "每人总中奖次数"
 
-msgid "Enter 0 for no limit."
-msgstr "填 0 表示不限制。"
-
 msgid "Prize Pool"
 msgstr "奖池"
 
@@ -559,9 +328,6 @@ msgstr "奖项设置"
 
 msgid "Prize Rules"
 msgstr "奖项规则"
-
-msgid "Probability"
-msgstr "概率"
 
 msgid "You have reached the participation limit."
 msgstr "已达到可参与次数上限。"
@@ -641,218 +407,8 @@ msgstr "中奖后 %s 天内有效"
 msgid "Draw Again"
 msgstr "再抽一次"
 
-msgid "Content"
-msgstr "内容"
-
-msgid "Link"
-msgstr "链接"
-
-msgid "Button Text"
-msgstr "按钮文字"
-
-msgid "Content Alignment"
-msgstr "内容对齐"
-
-msgid "Card"
-msgstr "卡片"
-
-msgid "Background Color"
-msgstr "背景颜色"
-
-msgid "Padding"
-msgstr "内边距"
-
-msgid "Text Color"
-msgstr "文字颜色"
-
-msgid "Title Typography"
-msgstr "标题排版"
-
-msgid "Description Typography"
-msgstr "描述排版"
-
-msgid "Button"
-msgstr "按钮"
-
-msgid "Button Typography"
-msgstr "按钮排版"
-
-msgid "Normal"
-msgstr "正常"
-
-msgid "Hover"
-msgstr "悬停"
-
-msgid "Top Spacing"
-msgstr "顶部间距"
-
-msgid "Lottery Description"
-msgstr "抽奖描述"
-
-msgid "Lottery Settings"
-msgstr "抽奖设置"
-
-msgid "Set a probability for each rule. When \"Thanks for Participating\" is enabled, any remaining probability will automatically go to it. When disabled, the system will proportionally fill all winning rules up to 100%."
-msgstr "每条规则填写一个概率。开启“谢谢参与”后，剩余概率会自动归入“谢谢参与”；关闭时，系统会把所有中奖规则按比例补足到 100%。"
-
-msgid "Limited"
-msgstr "限量"
-
-msgid "Total Prize Pool Quantity"
-msgstr "奖池总张数"
-
-msgid "It decreases by the number of wins. Once exhausted, the draw will stop, but users who have already won can still claim and use their coupon before it expires."
-msgstr "按中奖次数扣减。抽完后将停止抽奖，但已中奖用户仍可在到期前正常领取和使用。"
-
-msgid "Discount Type"
-msgstr "优惠类型"
-
 msgid "Fixed Amount"
 msgstr "固定金额"
-
-msgid "Rule Type"
-msgstr "规则类型"
-
-msgid "Range"
-msgstr "区间"
-
-msgid "Single Value"
-msgstr "单个值"
-
-msgid "Start Value"
-msgstr "起始值"
-
-msgid "The start of the range. For percentage discounts, enter the discount percentage. For example, 10 means 10% off."
-msgstr "区间起点。百分比填减免百分比，例如 10 表示减 10%。"
-
-msgid "End Value"
-msgstr "结束值"
-
-msgid "The end of the range. The system will automatically generate all prize values within this range."
-msgstr "区间终点。系统会自动生成这个范围内的所有奖项。"
-
-msgid "Discount Value"
-msgstr "折扣值"
-
-msgid "The value of a single prize. For percentage discounts, enter the discount percentage. For example, 25 means 25% off."
-msgstr "单个奖项的值。百分比填减免百分比，例如 25 表示减 25%。"
-
-msgid "Probability (%)"
-msgstr "概率（%）"
-
-msgid "This is the total probability occupied by this rule. Range rules will distribute this probability evenly across all prizes in the range."
-msgstr "这条规则占用的总概率。区间规则会把这部分概率平均分给区间内每个奖项。"
-
-msgid "You can mix ranges and single values. For example, set 10-30 to 30%, and 31-50 to 10%."
-msgstr "可以混合配置区间和单个值。例如 10-30 填 30%，31-50 填 10%。"
-
-msgid "The start of the range. In fixed amount mode, enter the discount amount directly."
-msgstr "区间起点。固定金额模式下直接填写优惠金额。"
-
-msgid "The value of a single prize. In fixed amount mode, enter the discount amount directly, for example 20."
-msgstr "单个奖项的值。固定金额模式下直接填写优惠金额，例如 20。"
-
-msgid "You can mix ranges and single values. For example, set 10-30 to 30%, and 50 to 10%."
-msgstr "可以混合配置区间和单个值。例如 10-30 填 30%，50 填 10%。"
-
-msgid "Thanks for Participating"
-msgstr "谢谢参与"
-
-msgid "Enable \"Thanks for Participating\""
-msgstr "启用“谢谢参与”"
-
-msgid "When enabled, any remaining probability will automatically go to \"Thanks for Participating\"."
-msgstr "启用后，剩余概率会自动归入“谢谢参与”。"
-
-msgid "Records Per Tab"
-msgstr "记录数量"
-
-msgid "Coupon Settings"
-msgstr "优惠券参数"
-
-msgid "Coupon Prefix"
-msgstr "优惠券前缀"
-
-msgid "Leave empty to hide coupon details"
-msgstr "留空则不展示优惠券详情"
-
-msgid "It will be shown in the draw result dialog and written into the generated coupon."
-msgstr "会显示在抽奖结果弹窗中，并写入生成的优惠券。"
-
-msgid "Valid Days"
-msgstr "有效天数"
-
-msgid "Maximum Discount Amount"
-msgstr "最高折扣金额"
-
-msgid "Only applies to percentage coupons."
-msgstr "仅百分比优惠券生效。"
-
-msgid "Allow Free Shipping"
-msgstr "允许免运费"
-
-msgid "Products"
-msgstr "指定商品"
-
-msgid "Categories"
-msgstr "指定分类"
-
-msgid "Base Surface"
-msgstr "基础底色"
-
-msgid "Soft Surface"
-msgstr "浅色底色"
-
-msgid "Panel"
-msgstr "面板"
-
-msgid "Title and Text"
-msgstr "标题与文字"
-
-msgid "Title Color"
-msgstr "标题颜色"
-
-msgid "Description Color"
-msgstr "说明颜色"
-
-msgid "Body Text Color"
-msgstr "正文颜色"
-
-msgid "Muted Text Color"
-msgstr "辅助文字颜色"
-
-msgid "Status Notice"
-msgstr "状态提示"
-
-msgid "Notice Background"
-msgstr "提示背景"
-
-msgid "Notice Text"
-msgstr "提示文字"
-
-msgid "Buttons"
-msgstr "按钮"
-
-msgid "Primary Button Background"
-msgstr "主按钮背景"
-
-msgid "Primary Button Text"
-msgstr "主按钮文字"
-
-msgid "Secondary Button Background"
-msgstr "次按钮背景"
-
-msgid "Secondary Button Text"
-msgstr "次按钮文字"
-
-msgid "Records and Dialogs"
-msgstr "记录与弹窗"
-
-msgid "Record Card Background"
-msgstr "记录卡背景"
-
-msgid "Record Card Border"
-msgstr "记录卡边框"
 
 msgid "Browse current offers and quickly find the best savings for your order."
 msgstr "浏览当前优惠，快速找到最适合你订单的优惠力度。"
@@ -915,4 +471,3 @@ msgstr "我知道了"
 #: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
 msgid "Please check your contact details, address and order notes, then try again."
 msgstr "请检查您的联系方式、收货地址和订单备注后重试。"
-

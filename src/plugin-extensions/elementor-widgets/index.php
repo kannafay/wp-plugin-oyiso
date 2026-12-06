@@ -718,7 +718,7 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
         public static function registerCategory($elements_manager): void
         {
             $elements_manager->add_category('oyiso', [
-                'title' => oyiso_editor_t('Oyiso'),
+                'title' => 'Oyiso',
                 'icon'  => 'fa fa-plug',
             ]);
         }

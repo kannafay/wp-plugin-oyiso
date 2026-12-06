@@ -20,7 +20,7 @@ class Coupons extends Widget_Base
 
     public function get_title()
     {
-        return oyiso_editor_t('Oyiso Coupon Display');
+        return 'Oyiso 优惠券展示';
     }
 
     public function get_icon()
@@ -46,12 +46,12 @@ class Coupons extends Widget_Base
     protected function register_controls()
     {
         $this->start_controls_section('banner_section', [
-            'label' => oyiso_editor_t('Banner'),
+            'label' => '横幅',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('banner_background', [
-            'label'   => oyiso_editor_t('Banner Background'),
+            'label'   => '横幅背景',
             'type'    => Controls_Manager::SELECT,
             'default' => 'none',
             'options' => $this->get_banner_background_options(),
@@ -59,7 +59,7 @@ class Coupons extends Widget_Base
 
         $this->add_group_control(Group_Control_Background::get_type(), [
             'name'           => 'banner_custom_background',
-            'label'          => oyiso_editor_t('Custom Background'),
+            'label'          => '自定义背景',
             'types'          => ['classic', 'gradient'],
             'selector'       => '{{WRAPPER}} .oyiso-coupons__banner',
             'condition'      => [
@@ -67,11 +67,11 @@ class Coupons extends Widget_Base
             ],
             'fields_options' => [
                 'background' => [
-                    'label'   => oyiso_editor_t('Background Type'),
+                    'label'   => '背景类型',
                     'default' => 'classic',
                 ],
                 'image'      => [
-                    'label' => oyiso_editor_t('Image'),
+                    'label' => '图片',
                 ],
                 'position'   => [
                     'default' => 'center center',
@@ -96,19 +96,19 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_control('banner_kicker', [
-            'label'   => oyiso_editor_t('Intro Label'),
+            'label'   => '引导标签',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Featured Offers'),
         ]);
 
         $this->add_control('banner_title', [
-            'label'   => oyiso_editor_t('Title'),
+            'label'   => '标题',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Limited-Time Offers'),
         ]);
 
         $this->add_control('banner_description', [
-            'label'   => oyiso_editor_t('Description'),
+            'label'   => '描述',
             'type'    => Controls_Manager::TEXTAREA,
             'default' => oyiso_t('Browse current offers and quickly find the best savings for your order.'),
         ]);
@@ -116,21 +116,21 @@ class Coupons extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('coupons_section', [
-            'label' => oyiso_editor_t('Coupon Groups'),
+            'label' => '优惠券分组',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $repeater = new Repeater();
 
         $repeater->add_control('group_name', [
-            'label'       => oyiso_editor_t('Group Name'),
+            'label'       => '分组名称',
             'type'        => Controls_Manager::TEXT,
             'default'     => oyiso_t('Featured Offers'),
             'placeholder' => oyiso_t('e.g. Featured Offers'),
         ]);
 
         $repeater->add_control('coupon_ids', [
-            'label'       => oyiso_editor_t('Select Coupons'),
+            'label'       => '选择优惠券',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -138,13 +138,13 @@ class Coupons extends Widget_Base
         ]);
 
         $repeater->add_control('group_color', [
-            'label'   => oyiso_editor_t('Group Color'),
+            'label'   => '分组颜色',
             'type'    => Controls_Manager::COLOR,
             'default' => '',
         ]);
 
         $repeater->add_control('group_icon', [
-            'label'   => oyiso_editor_t('Group Icon'),
+            'label'   => '分组图标',
             'type'    => Controls_Manager::ICONS,
             'default' => [
                 'value'   => 'fas fa-ticket-alt',
@@ -153,7 +153,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_control('coupon_groups', [
-            'label'       => oyiso_editor_t('Group List'),
+            'label'       => '分组列表',
             'type'        => Controls_Manager::REPEATER,
             'fields'      => $repeater->get_controls(),
             'title_field' => '{{{ group_name }}}',
@@ -168,40 +168,40 @@ class Coupons extends Widget_Base
 
         $this->add_control('coupon_group_notice', [
             'type'            => Controls_Manager::RAW_HTML,
-            'raw'             => oyiso_editor_t('The frontend adds an "All" tab automatically. If a coupon appears in multiple groups, it will show only in the first matching group.'),
+            'raw'             => '前台会自动添加“全部”标签；如果同一优惠券出现在多个分组中，只会显示在第一个匹配分组中。',
             'content_classes' => 'elementor-panel-alert elementor-panel-alert-info',
         ]);
 
         $this->end_controls_section();
 
         $this->start_controls_section('style_basic_section', [
-            'label' => oyiso_editor_t('General'),
+            'label' => '常规',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('theme_mode', [
-            'label'        => oyiso_editor_t('Theme'),
+            'label'        => '主题',
             'type'         => Controls_Manager::SELECT,
             'default'      => 'light',
             'options'      => [
-                'light' => oyiso_editor_t('Light Theme'),
-                'dark'  => oyiso_editor_t('Dark Theme'),
+                'light' => '浅色主题',
+                'dark'  => '深色主题',
             ],
             'prefix_class' => 'oyiso-coupons-theme-',
         ]);
 
         $this->add_control('accent_color', [
-            'label'       => oyiso_editor_t('Accent Color'),
+            'label'       => '强调色',
             'type'        => Controls_Manager::COLOR,
             'default'     => '#e5702a',
-            'description' => oyiso_editor_t('Used for the "All" tab, dialog links, and as the fallback when a group has no custom color. Group colors override this setting.'),
+            'description' => '用于“全部”标签、弹窗链接，以及分组未设置颜色时的默认色；分组颜色优先。',
             'selectors'   => [
                 '{{WRAPPER}} .oyiso-coupons' => '--oyiso-coupon-accent: {{VALUE}};',
             ],
         ]);
 
         $this->add_control('dark_color', [
-            'label'     => oyiso_editor_t('Primary Text Color'),
+            'label'     => '主文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupons' => '--oyiso-coupon-dark: {{VALUE}};',
@@ -209,7 +209,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_control('line_color', [
-            'label'     => oyiso_editor_t('Border Color'),
+            'label'     => '边框颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupons' => '--oyiso-coupon-line: {{VALUE}};',
@@ -217,7 +217,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('section_gap', [
-            'label'      => oyiso_editor_t('Section Spacing'),
+            'label'      => '模块间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -234,12 +234,12 @@ class Coupons extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_banner_section', [
-            'label' => oyiso_editor_t('Banner'),
+            'label' => '横幅',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_responsive_control('banner_min_height', [
-            'label'          => oyiso_editor_t('Height'),
+            'label'          => '高度',
             'type'           => Controls_Manager::SLIDER,
             'size_units'     => ['px'],
             'range'          => [
@@ -254,7 +254,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_padding', [
-            'label'          => oyiso_editor_t('Inner Padding'),
+            'label'          => '内边距',
             'type'           => Controls_Manager::SLIDER,
             'size_units'     => ['px'],
             'range'          => [
@@ -269,20 +269,20 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_horizontal_align', [
-            'label'                => oyiso_editor_t('Horizontal Alignment'),
+            'label'                => '水平对齐',
             'type'                 => Controls_Manager::CHOOSE,
             'default'              => 'left',
             'options'              => [
                 'left'   => [
-                    'title' => oyiso_editor_t('Left'),
+                    'title' => '左侧',
                     'icon'  => 'eicon-text-align-left',
                 ],
                 'center' => [
-                    'title' => oyiso_editor_t('Center'),
+                    'title' => '居中',
                     'icon'  => 'eicon-text-align-center',
                 ],
                 'right'  => [
-                    'title' => oyiso_editor_t('Right'),
+                    'title' => '右侧',
                     'icon'  => 'eicon-text-align-right',
                 ],
             ],
@@ -298,20 +298,20 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_vertical_align', [
-            'label'                => oyiso_editor_t('Vertical Alignment'),
+            'label'                => '垂直对齐',
             'type'                 => Controls_Manager::CHOOSE,
             'default'              => 'bottom',
             'options'              => [
                 'top'    => [
-                    'title' => oyiso_editor_t('Top'),
+                    'title' => '顶部',
                     'icon'  => 'eicon-v-align-top',
                 ],
                 'middle' => [
-                    'title' => oyiso_editor_t('Center'),
+                    'title' => '居中',
                     'icon'  => 'eicon-v-align-middle',
                 ],
                 'bottom' => [
-                    'title' => oyiso_editor_t('Bottom'),
+                    'title' => '底部',
                     'icon'  => 'eicon-v-align-bottom',
                 ],
             ],
@@ -327,7 +327,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_radius', [
-            'label'      => oyiso_editor_t('Corner Radius'),
+            'label'      => '圆角',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -342,7 +342,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_title_size', [
-            'label'          => oyiso_editor_t('Title Size'),
+            'label'          => '标题字号',
             'type'           => Controls_Manager::SLIDER,
             'size_units'     => ['px'],
             'range'          => [
@@ -357,7 +357,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('banner_description_size', [
-            'label'      => oyiso_editor_t('Description Size'),
+            'label'      => '描述字号',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -374,20 +374,20 @@ class Coupons extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_tabs_section', [
-            'label' => oyiso_editor_t('Tabs'),
+            'label' => '标签',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('tabs_style_preset', [
-            'label'                => oyiso_editor_t('Style Preset'),
+            'label'                => '样式预设',
             'type'                 => Controls_Manager::SELECT,
             'default'              => 'default',
             'options'              => [
-                'default'   => oyiso_editor_t('Dot Accent'),
-                'pills'     => oyiso_editor_t('Pill Tabs'),
-                'segmented' => oyiso_editor_t('Segmented Tabs'),
-                'underline' => oyiso_editor_t('Underline'),
-                'minimal'   => oyiso_editor_t('Text Only'),
+                'default'   => '圆点强调',
+                'pills'     => '胶囊标签',
+                'segmented' => '分段标签',
+                'underline' => '下划线',
+                'minimal'   => '纯文本',
             ],
             'prefix_class'         => 'oyiso-coupons-tabs-style-',
             'selectors_dictionary' => [
@@ -403,16 +403,16 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tabs_layout', [
-            'label'                => oyiso_editor_t('Layout'),
+            'label'                => '布局',
             'type'                 => Controls_Manager::SELECT,
             'default'              => 'wrap',
             'tablet_default'       => 'wrap',
             'mobile_default'       => 'grid_2',
             'options'              => [
-                'wrap'   => oyiso_editor_t('Wrap'),
-                'grid_1' => oyiso_editor_t('1 Column Grid'),
-                'grid_2' => oyiso_editor_t('2 Column Grid'),
-                'grid_3' => oyiso_editor_t('3 Column Grid'),
+                'wrap'   => '自动换行',
+                'grid_1' => '1 列网格',
+                'grid_2' => '2 列网格',
+                'grid_3' => '3 列网格',
             ],
             'selectors_dictionary' => [
                 'wrap'   => '--oyiso-tabs-display: flex; --oyiso-tabs-columns: none; --oyiso-tabs-wrap: wrap; --oyiso-tabs-segmented-width: fit-content;',
@@ -426,7 +426,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tabs_gap', [
-            'label'      => oyiso_editor_t('Tab Gap'),
+            'label'      => '标签间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -441,7 +441,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tabs_bottom_spacing', [
-            'label'      => oyiso_editor_t('Bottom Spacing'),
+            'label'      => '底部间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -456,7 +456,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tab_min_height', [
-            'label'      => oyiso_editor_t('Button Height'),
+            'label'      => '按钮高度',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -471,7 +471,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tab_radius', [
-            'label'      => oyiso_editor_t('Button Radius'),
+            'label'      => '按钮圆角',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -486,7 +486,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tab_font_size', [
-            'label'      => oyiso_editor_t('Text Size'),
+            'label'      => '文字大小',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -503,12 +503,12 @@ class Coupons extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_coupon_section', [
-            'label' => oyiso_editor_t('Coupon Cards'),
+            'label' => '优惠券卡片',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('card_background_color', [
-            'label'     => oyiso_editor_t('Card Background'),
+            'label'     => '卡片背景',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupons' => '--oyiso-card-bg: {{VALUE}};',
@@ -516,7 +516,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('coupon_grid_gap', [
-            'label'      => oyiso_editor_t('Card Gap'),
+            'label'      => '卡片间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -531,7 +531,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_radius', [
-            'label'      => oyiso_editor_t('Card Radius'),
+            'label'      => '卡片圆角',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -547,12 +547,12 @@ class Coupons extends Widget_Base
 
         $this->add_group_control(Group_Control_Box_Shadow::get_type(), [
             'name'           => 'card_box_shadow',
-            'label'          => oyiso_editor_t('Card Shadow'),
+            'label'          => '卡片阴影',
             'selector'       => '{{WRAPPER}} .oyiso-coupon-card',
         ]);
 
         $this->add_responsive_control('card_content_padding', [
-            'label'      => oyiso_editor_t('Content Padding'),
+            'label'      => '内容内边距',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px'],
             'selectors'  => [
@@ -561,7 +561,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_discount_size', [
-            'label'      => oyiso_editor_t('Amount Size'),
+            'label'      => '金额大小',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -576,7 +576,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_text_size', [
-            'label'      => oyiso_editor_t('Body Text Size'),
+            'label'      => '正文字号',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -596,8 +596,8 @@ class Coupons extends Widget_Base
     private function get_banner_background_options()
     {
         $options = [
-            'none' => oyiso_editor_t('None'),
-            'auto' => oyiso_editor_t('Custom Image'),
+            'none' => '无',
+            'auto' => '自定义图片',
         ];
 
         foreach ($this->get_banner_background_presets() as $key => $preset) {
@@ -611,16 +611,16 @@ class Coupons extends Widget_Base
     {
         return [
             'cosmic_sale' => [
-                'label' => oyiso_editor_t('Cosmic Rewards'),
+                'label' => '星穹礼遇',
             ],
             'ocean_treasure' => [
-                'label' => oyiso_editor_t('Ocean Treasure'),
+                'label' => '海洋宝藏',
             ],
             'diamond_vault' => [
-                'label' => oyiso_editor_t('Diamond Vault'),
+                'label' => '钻石宝库',
             ],
             'mall_parade' => [
-                'label' => oyiso_editor_t('Mall Parade'),
+                'label' => '商城巡游',
             ],
         ];
     }

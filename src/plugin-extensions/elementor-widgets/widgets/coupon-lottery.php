@@ -20,7 +20,7 @@ class Coupon_Lottery extends Widget_Base
 
     public function get_title()
     {
-        return oyiso_editor_t('Oyiso Coupon Lottery');
+        return 'Oyiso 优惠券抽奖';
     }
 
     public function get_icon()
@@ -45,21 +45,21 @@ class Coupon_Lottery extends Widget_Base
 
     protected function register_controls()
     {
-        $probability_title = esc_js(oyiso_editor_t('Probability'));
+        $probability_title = esc_js('概率');
 
         $this->start_controls_section('content_section', [
-            'label' => oyiso_editor_t('Content'),
+            'label' => '内容',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('title', [
-            'label'   => oyiso_editor_t('Title'),
+            'label'   => '标题',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Coupon Lottery'),
         ]);
 
         $this->add_control('description', [
-            'label'   => oyiso_editor_t('Lottery Description'),
+            'label'   => '抽奖描述',
             'type'    => Controls_Manager::TEXTAREA,
             'default' => oyiso_t('Enter the draw now to unlock this event\'s exclusive offer. If you win, you can claim it right away.'),
         ]);
@@ -72,60 +72,60 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('lottery_section', [
-            'label' => oyiso_editor_t('Lottery Settings'),
+            'label' => '抽奖设置',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('lottery_intro', [
             'type'            => Controls_Manager::RAW_HTML,
-            'raw'             => esc_html(oyiso_editor_t('Set a probability for each rule. When "Thanks for Participating" is enabled, any remaining probability will automatically go to it. When disabled, the system will proportionally fill all winning rules up to 100%.')),
+            'raw'             => esc_html('每条规则填写一个概率。开启“谢谢参与”后，剩余概率会自动归入“谢谢参与”；关闭时，系统会把所有中奖规则按比例补足到 100%。'),
             'content_classes' => 'elementor-descriptor',
         ]);
 
         $this->add_control('prize_pool_mode', [
-            'label'   => oyiso_editor_t('Prize Pool'),
+            'label'   => '奖池',
             'type'    => Controls_Manager::SELECT,
             'default' => 'unlimited',
             'options' => [
-                'unlimited' => oyiso_editor_t('Unlimited'),
-                'limited'   => oyiso_editor_t('Limited'),
+                'unlimited' => '无限量',
+                'limited'   => '限量',
             ],
         ]);
 
         $this->add_control('prize_pool_limit', [
-            'label'       => oyiso_editor_t('Total Prize Pool Quantity'),
+            'label'       => '奖池总张数',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 100,
             'min'         => 1,
-            'description' => oyiso_editor_t('It decreases by the number of wins. Once exhausted, the draw will stop, but users who have already won can still claim and use their coupon before it expires.'),
+            'description' => '按中奖次数扣减。抽完后将停止抽奖，但已中奖用户仍可在到期前正常领取和使用。',
             'condition'   => [
                 'prize_pool_mode' => 'limited',
             ],
         ]);
 
         $this->add_control('range_type', [
-            'label'   => oyiso_editor_t('Discount Type'),
+            'label'   => '优惠类型',
             'type'    => Controls_Manager::SELECT,
             'default' => 'percent',
             'options' => [
-                'percent' => oyiso_editor_t('Percentage Discount'),
-                'amount'  => oyiso_editor_t('Fixed Amount'),
+                'percent' => '百分比折扣',
+                'amount'  => '固定金额',
             ],
         ]);
 
         $percent_rule_repeater = new Repeater();
         $percent_rule_repeater->add_control('mode', [
-            'label'   => oyiso_editor_t('Rule Type'),
+            'label'   => '规则类型',
             'type'    => Controls_Manager::SELECT,
             'default' => 'range',
             'options' => [
-                'range'  => oyiso_editor_t('Range'),
-                'single' => oyiso_editor_t('Single Value'),
+                'range'  => '区间',
+                'single' => '单个值',
             ],
         ]);
 
         $percent_rule_repeater->add_control('start_percent', [
-            'label'       => oyiso_editor_t('Start Value'),
+            'label'       => '起始值',
             'type'        => Controls_Manager::SLIDER,
             'size_units'  => ['%'],
             'default'     => [
@@ -139,14 +139,14 @@ class Coupon_Lottery extends Widget_Base
                     'step' => 1,
                 ],
             ],
-            'description' => oyiso_editor_t('The start of the range. For percentage discounts, enter the discount percentage. For example, 10 means 10% off.'),
+            'description' => '区间起点。百分比填减免百分比，例如 10 表示减 10%。',
             'condition' => [
                 'mode' => 'range',
             ],
         ]);
 
         $percent_rule_repeater->add_control('end_percent', [
-            'label'       => oyiso_editor_t('End Value'),
+            'label'       => '结束值',
             'type'        => Controls_Manager::SLIDER,
             'size_units'  => ['%'],
             'default'     => [
@@ -160,14 +160,14 @@ class Coupon_Lottery extends Widget_Base
                     'step' => 1,
                 ],
             ],
-            'description' => oyiso_editor_t('The end of the range. The system will automatically generate all prize values within this range.'),
+            'description' => '区间终点。系统会自动生成这个范围内的所有奖项。',
             'condition' => [
                 'mode' => 'range',
             ],
         ]);
 
         $percent_rule_repeater->add_control('value_percent', [
-            'label'       => oyiso_editor_t('Discount Value'),
+            'label'       => '折扣值',
             'type'        => Controls_Manager::SLIDER,
             'size_units'  => ['%'],
             'default'     => [
@@ -181,14 +181,14 @@ class Coupon_Lottery extends Widget_Base
                     'step' => 1,
                 ],
             ],
-            'description' => oyiso_editor_t('The value of a single prize. For percentage discounts, enter the discount percentage. For example, 25 means 25% off.'),
+            'description' => '单个奖项的值。百分比填减免百分比，例如 25 表示减 25%。',
             'condition'   => [
                 'mode' => 'single',
             ],
         ]);
 
         $percent_rule_repeater->add_control('probability', [
-            'label'       => oyiso_editor_t('Probability (%)'),
+            'label'       => '概率（%）',
             'type'        => Controls_Manager::SLIDER,
             'size_units'  => ['%'],
             'default'     => [
@@ -202,11 +202,11 @@ class Coupon_Lottery extends Widget_Base
                     'step' => 1,
                 ],
             ],
-            'description' => oyiso_editor_t('This is the total probability occupied by this rule. Range rules will distribute this probability evenly across all prizes in the range.'),
+            'description' => '这条规则占用的总概率。区间规则会把这部分概率平均分给区间内每个奖项。',
         ]);
 
         $this->add_control('percent_rules', [
-            'label'       => oyiso_editor_t('Prize Rules'),
+            'label'       => '奖项规则',
             'type'        => Controls_Manager::REPEATER,
             'fields'      => $percent_rule_repeater->get_controls(),
             'title_field' => '{{{ mode === "range" ? start_percent.size + "% - " + end_percent.size + "%" : value_percent.size + "%" }}} · ' . $probability_title . ' {{{ probability.size }}}%',
@@ -227,7 +227,7 @@ class Coupon_Lottery extends Widget_Base
                     ],
                 ],
             ],
-            'description' => oyiso_editor_t('You can mix ranges and single values. For example, set 10-30 to 30%, and 31-50 to 10%.'),
+            'description' => '可以混合配置区间和单个值。例如 10-30 填 30%，31-50 填 10%。',
             'condition'   => [
                 'range_type' => 'percent',
             ],
@@ -235,53 +235,53 @@ class Coupon_Lottery extends Widget_Base
 
         $amount_rule_repeater = new Repeater();
         $amount_rule_repeater->add_control('mode', [
-            'label'   => oyiso_editor_t('Rule Type'),
+            'label'   => '规则类型',
             'type'    => Controls_Manager::SELECT,
             'default' => 'range',
             'options' => [
-                'range'  => oyiso_editor_t('Range'),
-                'single' => oyiso_editor_t('Single Value'),
+                'range'  => '区间',
+                'single' => '单个值',
             ],
         ]);
 
         $amount_rule_repeater->add_control('start_amount', [
-            'label'       => oyiso_editor_t('Start Value'),
+            'label'       => '起始值',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 10,
             'step'        => 0.1,
             'min'         => 0.1,
-            'description' => oyiso_editor_t('The start of the range. In fixed amount mode, enter the discount amount directly.'),
+            'description' => '区间起点。固定金额模式下直接填写优惠金额。',
             'condition'   => [
                 'mode' => 'range',
             ],
         ]);
 
         $amount_rule_repeater->add_control('end_amount', [
-            'label'       => oyiso_editor_t('End Value'),
+            'label'       => '结束值',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 50,
             'step'        => 0.1,
             'min'         => 0.1,
-            'description' => oyiso_editor_t('The end of the range. The system will automatically generate all prize values within this range.'),
+            'description' => '区间终点。系统会自动生成这个范围内的所有奖项。',
             'condition'   => [
                 'mode' => 'range',
             ],
         ]);
 
         $amount_rule_repeater->add_control('value_amount', [
-            'label'       => oyiso_editor_t('Discount Value'),
+            'label'       => '折扣值',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 20,
             'step'        => 0.1,
             'min'         => 0.1,
-            'description' => oyiso_editor_t('The value of a single prize. In fixed amount mode, enter the discount amount directly, for example 20.'),
+            'description' => '单个奖项的值。固定金额模式下直接填写优惠金额，例如 20。',
             'condition'   => [
                 'mode' => 'single',
             ],
         ]);
 
         $amount_rule_repeater->add_control('probability', [
-            'label'       => oyiso_editor_t('Probability (%)'),
+            'label'       => '概率（%）',
             'type'        => Controls_Manager::SLIDER,
             'size_units'  => ['%'],
             'default'     => [
@@ -295,11 +295,11 @@ class Coupon_Lottery extends Widget_Base
                     'step' => 1,
                 ],
             ],
-            'description' => oyiso_editor_t('This is the total probability occupied by this rule. Range rules will distribute this probability evenly across all prizes in the range.'),
+            'description' => '这条规则占用的总概率。区间规则会把这部分概率平均分给区间内每个奖项。',
         ]);
 
         $this->add_control('amount_rules', [
-            'label'       => oyiso_editor_t('Prize Rules'),
+            'label'       => '奖项规则',
             'type'        => Controls_Manager::REPEATER,
             'fields'      => $amount_rule_repeater->get_controls(),
             'title_field' => '{{{ mode === "range" ? start_amount + " - " + end_amount : value_amount }}} · ' . $probability_title . ' {{{ probability.size }}}%',
@@ -314,85 +314,85 @@ class Coupon_Lottery extends Widget_Base
                     ],
                 ],
             ],
-            'description' => oyiso_editor_t('You can mix ranges and single values. For example, set 10-30 to 30%, and 50 to 10%.'),
+            'description' => '可以混合配置区间和单个值。例如 10-30 填 30%，50 填 10%。',
             'condition'   => [
                 'range_type' => 'amount',
             ],
         ]);
 
         $this->add_control('thanks_heading', [
-            'label'     => oyiso_editor_t('Thanks for Participating'),
+            'label'     => '谢谢参与',
             'type'      => Controls_Manager::HEADING,
             'separator' => 'before',
         ]);
 
         $this->add_control('enable_thanks', [
-            'label'        => oyiso_editor_t('Enable "Thanks for Participating"'),
+            'label'        => '启用“谢谢参与”',
             'type'         => Controls_Manager::SWITCHER,
-            'label_on'     => oyiso_editor_t('Yes'),
-            'label_off'    => oyiso_editor_t('No'),
+            'label_on'     => '是',
+            'label_off'    => '否',
             'return_value' => 'yes',
             'default'      => 'yes',
-            'description'  => oyiso_editor_t('When enabled, any remaining probability will automatically go to "Thanks for Participating".'),
+            'description'  => '启用后，剩余概率会自动归入“谢谢参与”。',
         ]);
 
         $this->end_controls_section();
 
         $this->start_controls_section('rules_section', [
-            'label' => oyiso_editor_t('Participation Rules'),
+            'label' => '参与规则',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('rules_notice', [
             'type'            => Controls_Manager::RAW_HTML,
-            'raw'             => esc_html(oyiso_editor_t('This lottery is only available to logged-in users.')),
+            'raw'             => esc_html('该抽奖活动仅允许登录用户参与。'),
             'content_classes' => 'elementor-descriptor',
         ]);
 
         $this->add_control('total_limit', [
-            'label'       => oyiso_editor_t('Per-Person Total Draws'),
+            'label'       => '每人总抽奖次数',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 0,
             'min'         => 0,
-            'description' => oyiso_editor_t('Enter 0 for no limit.'),
+            'description' => '填 0 表示不限制。',
         ]);
 
         $this->add_control('win_limit', [
-            'label'       => oyiso_editor_t('Per-Person Total Wins'),
+            'label'       => '每人总中奖次数',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 1,
             'min'         => 0,
-            'description' => oyiso_editor_t('Enter 0 for no limit.'),
+            'description' => '填 0 表示不限制。',
         ]);
 
         $this->add_control('daily_limit', [
-            'label'       => oyiso_editor_t('Per-Person Daily Draws'),
+            'label'       => '每人每日抽奖次数',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 0,
             'min'         => 0,
-            'description' => oyiso_editor_t('Enter 0 for no limit.'),
+            'description' => '填 0 表示不限制。',
         ]);
 
         $this->add_control('daily_win_limit', [
-            'label'       => oyiso_editor_t('Per-Person Daily Wins'),
+            'label'       => '每人每日中奖次数',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 0,
             'min'         => 0,
-            'description' => oyiso_editor_t('Enter 0 for no limit.'),
+            'description' => '填 0 表示不限制。',
         ]);
 
         $this->add_control('start_at', [
-            'label' => oyiso_editor_t('Start Time'),
+            'label' => '开始时间',
             'type'  => Controls_Manager::DATE_TIME,
         ]);
 
         $this->add_control('end_at', [
-            'label' => oyiso_editor_t('End Time'),
+            'label' => '结束时间',
             'type'  => Controls_Manager::DATE_TIME,
         ]);
 
         $this->add_control('records_per_tab', [
-            'label'   => oyiso_editor_t('Records Per Tab'),
+            'label'   => '记录数量',
             'type'    => Controls_Manager::NUMBER,
             'default' => 20,
             'min'     => 1,
@@ -402,84 +402,84 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('coupon_section', [
-            'label' => oyiso_editor_t('Coupon Settings'),
+            'label' => '优惠券参数',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('coupon_template_notice', [
             'type'            => Controls_Manager::RAW_HTML,
-            'raw'             => esc_html(oyiso_editor_t('All winning tiers share the same WooCommerce coupon settings. The coupon is generated only after the winner clicks claim.')),
+            'raw'             => esc_html('所有中奖档位共用同一套 WooCommerce 优惠券参数；中奖后点击领取才会生成优惠券。'),
             'content_classes' => 'elementor-descriptor',
         ]);
 
         $this->add_control('coupon_prefix', [
-            'label'   => oyiso_editor_t('Coupon Prefix'),
+            'label'   => '优惠券前缀',
             'type'    => Controls_Manager::TEXT,
             'default' => 'OYL',
         ]);
 
         $this->add_control('coupon_description', [
-            'label'       => oyiso_editor_t('Coupon Details'),
+            'label'       => '优惠券详情',
             'type'        => Controls_Manager::TEXTAREA,
-            'placeholder' => oyiso_editor_t('Leave empty to hide coupon details'),
-            'description' => oyiso_editor_t('It will be shown in the draw result dialog and written into the generated coupon.'),
+            'placeholder' => '留空则不展示优惠券详情',
+            'description' => '会显示在抽奖结果弹窗中，并写入生成的优惠券。',
         ]);
 
         $this->add_control('expiry_days', [
-            'label'   => oyiso_editor_t('Valid Days'),
+            'label'   => '有效天数',
             'type'    => Controls_Manager::NUMBER,
             'default' => 7,
             'min'     => 0,
         ]);
 
         $this->add_control('minimum_amount', [
-            'label' => oyiso_editor_t('Minimum Spend'),
+            'label' => '最低消费',
             'type'  => Controls_Manager::NUMBER,
             'step'  => 0.01,
             'min'   => 0,
         ]);
 
         $this->add_control('maximum_amount', [
-            'label' => oyiso_editor_t('Maximum Spend'),
+            'label' => '最高消费',
             'type'  => Controls_Manager::NUMBER,
             'step'  => 0.01,
             'min'   => 0,
         ]);
 
         $this->add_control('maximum_discount', [
-            'label'       => oyiso_editor_t('Maximum Discount Amount'),
+            'label'       => '最高折扣金额',
             'type'        => Controls_Manager::NUMBER,
             'step'        => 0.01,
             'min'         => 0,
-            'description' => oyiso_editor_t('Only applies to percentage coupons.'),
+            'description' => '仅百分比优惠券生效。',
             'condition'   => [
                 'range_type' => 'percent',
             ],
         ]);
 
         $this->add_control('individual_use', [
-            'label'        => oyiso_editor_t('Individual Use Only'),
+            'label'        => '仅限单独使用',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => 'yes',
         ]);
 
         $this->add_control('exclude_sale_items', [
-            'label'        => oyiso_editor_t('Exclude Sale Items'),
+            'label'        => '不含促销商品',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => '',
         ]);
 
         $this->add_control('free_shipping', [
-            'label'        => oyiso_editor_t('Allow Free Shipping'),
+            'label'        => '允许免运费',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => '',
         ]);
 
         $this->add_control('product_ids', [
-            'label'       => oyiso_editor_t('Products'),
+            'label'       => '指定商品',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -487,7 +487,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('excluded_product_ids', [
-            'label'       => oyiso_editor_t('Excluded Products'),
+            'label'       => '不可使用商品',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -495,7 +495,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('category_ids', [
-            'label'       => oyiso_editor_t('Categories'),
+            'label'       => '指定分类',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -503,7 +503,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('excluded_category_ids', [
-            'label'       => oyiso_editor_t('Excluded Categories'),
+            'label'       => '不可使用分类',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -513,12 +513,12 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_panel_section', [
-            'label' => oyiso_editor_t('Panel'),
+            'label' => '面板',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('accent_color', [
-            'label'     => oyiso_editor_t('Accent Color'),
+            'label'     => '强调色',
             'type'      => Controls_Manager::COLOR,
             'default'   => '#e5702a',
             'selectors' => [
@@ -527,7 +527,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('panel_background', [
-            'label'     => oyiso_editor_t('Background Color'),
+            'label'     => '背景颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-panel-bg: {{VALUE}};',
@@ -535,7 +535,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('surface_color', [
-            'label'     => oyiso_editor_t('Base Surface'),
+            'label'     => '基础底色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-surface: {{VALUE}};',
@@ -543,7 +543,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('surface_soft_color', [
-            'label'     => oyiso_editor_t('Soft Surface'),
+            'label'     => '浅色底色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-surface-soft: {{VALUE}};',
@@ -551,7 +551,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('line_color', [
-            'label'     => oyiso_editor_t('Border Color'),
+            'label'     => '边框颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-line: {{VALUE}};',
@@ -564,7 +564,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_responsive_control('panel_radius', [
-            'label'      => oyiso_editor_t('Corner Radius'),
+            'label'      => '圆角',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', '%', 'em', 'rem'],
             'selectors'  => [
@@ -573,7 +573,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_responsive_control('panel_padding', [
-            'label'      => oyiso_editor_t('Padding'),
+            'label'      => '内边距',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', '%', 'em', 'rem'],
             'selectors'  => [
@@ -589,12 +589,12 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_text_section', [
-            'label' => oyiso_editor_t('Title and Text'),
+            'label' => '标题与文字',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('title_color', [
-            'label'     => oyiso_editor_t('Title Color'),
+            'label'     => '标题颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-title-color: {{VALUE}};',
@@ -607,7 +607,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('description_color', [
-            'label'     => oyiso_editor_t('Description Color'),
+            'label'     => '说明颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-description-color: {{VALUE}};',
@@ -620,7 +620,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('text_color', [
-            'label'     => oyiso_editor_t('Body Text Color'),
+            'label'     => '正文颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-text-strong: {{VALUE}};',
@@ -628,7 +628,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('muted_text_color', [
-            'label'     => oyiso_editor_t('Muted Text Color'),
+            'label'     => '辅助文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-text-muted: {{VALUE}};',
@@ -638,12 +638,12 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_status_section', [
-            'label' => oyiso_editor_t('Status Notice'),
+            'label' => '状态提示',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('status_background_color', [
-            'label'     => oyiso_editor_t('Notice Background'),
+            'label'     => '提示背景',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-status-bg: {{VALUE}};',
@@ -651,7 +651,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('status_text_color', [
-            'label'     => oyiso_editor_t('Notice Text'),
+            'label'     => '提示文字',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-status-color: {{VALUE}};',
@@ -661,12 +661,12 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_button_section', [
-            'label' => oyiso_editor_t('Buttons'),
+            'label' => '按钮',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('primary_button_background', [
-            'label'     => oyiso_editor_t('Primary Button Background'),
+            'label'     => '主按钮背景',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-primary-bg: {{VALUE}}; --oyiso-lottery-primary-border: {{VALUE}};',
@@ -674,7 +674,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('primary_button_text', [
-            'label'     => oyiso_editor_t('Primary Button Text'),
+            'label'     => '主按钮文字',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-primary-text: {{VALUE}};',
@@ -682,7 +682,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('secondary_button_background', [
-            'label'     => oyiso_editor_t('Secondary Button Background'),
+            'label'     => '次按钮背景',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-secondary-bg: {{VALUE}};',
@@ -690,7 +690,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('secondary_button_text', [
-            'label'     => oyiso_editor_t('Secondary Button Text'),
+            'label'     => '次按钮文字',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-secondary-text: {{VALUE}};',
@@ -700,12 +700,12 @@ class Coupon_Lottery extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('style_record_section', [
-            'label' => oyiso_editor_t('Records and Dialogs'),
+            'label' => '记录与弹窗',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('record_background_color', [
-            'label'     => oyiso_editor_t('Record Card Background'),
+            'label'     => '记录卡背景',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-record-bg: {{VALUE}};',
@@ -713,7 +713,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('record_border_color', [
-            'label'     => oyiso_editor_t('Record Card Border'),
+            'label'     => '记录卡边框',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-record-border: {{VALUE}};',

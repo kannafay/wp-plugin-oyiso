@@ -19,7 +19,7 @@ class Info_Card extends Widget_Base
 
     public function get_title()
     {
-        return oyiso_editor_t('Oyiso Info Card');
+        return 'Oyiso 信息卡片';
     }
 
     public function get_icon()
@@ -40,50 +40,50 @@ class Info_Card extends Widget_Base
     protected function register_controls()
     {
         $this->start_controls_section('content_section', [
-            'label' => oyiso_editor_t('Content'),
+            'label' => '内容',
             'tab'   => Controls_Manager::TAB_CONTENT,
         ]);
 
         $this->add_control('title', [
-            'label'       => oyiso_editor_t('Title'),
+            'label'       => '标题',
             'type'        => Controls_Manager::TEXT,
             'default'     => oyiso_t('Your Card Title'),
-            'placeholder' => oyiso_editor_t('Enter a title'),
+            'placeholder' => '请输入标题',
         ]);
 
         $this->add_control('description', [
-            'label'       => oyiso_editor_t('Description'),
+            'label'       => '描述',
             'type'        => Controls_Manager::TEXTAREA,
             'default'     => oyiso_t('This is a description you can edit in Elementor.'),
-            'placeholder' => oyiso_editor_t('Enter a description'),
+            'placeholder' => '请输入描述',
         ]);
 
         $this->add_control('link', [
-            'label'       => oyiso_editor_t('Link'),
+            'label'       => '链接',
             'type'        => Controls_Manager::URL,
             'placeholder' => 'https://example.com',
         ]);
 
         $this->add_control('button_text', [
-            'label'   => oyiso_editor_t('Button Text'),
+            'label'   => '按钮文字',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Learn More'),
         ]);
 
         $this->add_responsive_control('content_alignment', [
-            'label'     => oyiso_editor_t('Content Alignment'),
+            'label'     => '内容对齐',
             'type'      => Controls_Manager::CHOOSE,
             'options'   => [
                 'left'   => [
-                    'title' => oyiso_editor_t('Left'),
+                    'title' => '左侧',
                     'icon'  => 'eicon-text-align-left',
                 ],
                 'center' => [
-                    'title' => oyiso_editor_t('Center'),
+                    'title' => '居中',
                     'icon'  => 'eicon-text-align-center',
                 ],
                 'right'  => [
-                    'title' => oyiso_editor_t('Right'),
+                    'title' => '右侧',
                     'icon'  => 'eicon-text-align-right',
                 ],
             ],
@@ -96,12 +96,12 @@ class Info_Card extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('card_style_section', [
-            'label' => oyiso_editor_t('Card'),
+            'label' => '卡片',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('accent_color', [
-            'label'     => oyiso_editor_t('Accent Color'),
+            'label'     => '强调色',
             'type'      => Controls_Manager::COLOR,
             'default'   => '#e5702a',
             'selectors' => [
@@ -110,7 +110,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_control('card_background_color', [
-            'label'     => oyiso_editor_t('Background Color'),
+            'label'     => '背景颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card' => 'background: {{VALUE}};',
@@ -118,7 +118,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_control('card_border_color', [
-            'label'     => oyiso_editor_t('Border Color'),
+            'label'     => '边框颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card' => 'border-color: {{VALUE}};',
@@ -131,7 +131,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_border_radius', [
-            'label'      => oyiso_editor_t('Corner Radius'),
+            'label'      => '圆角',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', '%', 'em', 'rem'],
             'selectors'  => [
@@ -140,7 +140,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_padding', [
-            'label'      => oyiso_editor_t('Padding'),
+            'label'      => '内边距',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', '%', 'em', 'rem'],
             'selectors'  => [
@@ -156,12 +156,12 @@ class Info_Card extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('title_style_section', [
-            'label' => oyiso_editor_t('Title'),
+            'label' => '标题',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('title_color', [
-            'label'     => oyiso_editor_t('Text Color'),
+            'label'     => '文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__title' => 'color: {{VALUE}};',
@@ -170,12 +170,12 @@ class Info_Card extends Widget_Base
 
         $this->add_group_control(Group_Control_Typography::get_type(), [
             'name'     => 'title_typography',
-            'label'    => oyiso_editor_t('Title Typography'),
+            'label'    => '标题排版',
             'selector' => '{{WRAPPER}} .oyiso-info-card__title',
         ]);
 
         $this->add_responsive_control('title_spacing', [
-            'label'      => oyiso_editor_t('Bottom Spacing'),
+            'label'      => '底部间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px', 'em', 'rem'],
             'selectors'  => [
@@ -186,12 +186,12 @@ class Info_Card extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('description_style_section', [
-            'label' => oyiso_editor_t('Description'),
+            'label' => '描述',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_control('description_color', [
-            'label'     => oyiso_editor_t('Text Color'),
+            'label'     => '文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__description' => 'color: {{VALUE}};',
@@ -200,12 +200,12 @@ class Info_Card extends Widget_Base
 
         $this->add_group_control(Group_Control_Typography::get_type(), [
             'name'     => 'description_typography',
-            'label'    => oyiso_editor_t('Description Typography'),
+            'label'    => '描述排版',
             'selector' => '{{WRAPPER}} .oyiso-info-card__description',
         ]);
 
         $this->add_responsive_control('description_spacing', [
-            'label'      => oyiso_editor_t('Bottom Spacing'),
+            'label'      => '底部间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px', 'em', 'rem'],
             'selectors'  => [
@@ -216,24 +216,24 @@ class Info_Card extends Widget_Base
         $this->end_controls_section();
 
         $this->start_controls_section('button_style_section', [
-            'label' => oyiso_editor_t('Button'),
+            'label' => '按钮',
             'tab'   => Controls_Manager::TAB_STYLE,
         ]);
 
         $this->add_group_control(Group_Control_Typography::get_type(), [
             'name'     => 'button_typography',
-            'label'    => oyiso_editor_t('Button Typography'),
+            'label'    => '按钮排版',
             'selector' => '{{WRAPPER}} .oyiso-info-card__button',
         ]);
 
         $this->start_controls_tabs('button_style_tabs');
 
         $this->start_controls_tab('button_style_normal', [
-            'label' => oyiso_editor_t('Normal'),
+            'label' => '正常',
         ]);
 
         $this->add_control('button_text_color', [
-            'label'     => oyiso_editor_t('Text Color'),
+            'label'     => '文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__button' => 'color: {{VALUE}};',
@@ -241,7 +241,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_control('button_background_color', [
-            'label'     => oyiso_editor_t('Background Color'),
+            'label'     => '背景颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__button' => 'background: {{VALUE}};',
@@ -251,11 +251,11 @@ class Info_Card extends Widget_Base
         $this->end_controls_tab();
 
         $this->start_controls_tab('button_style_hover', [
-            'label' => oyiso_editor_t('Hover'),
+            'label' => '悬停',
         ]);
 
         $this->add_control('button_hover_text_color', [
-            'label'     => oyiso_editor_t('Text Color'),
+            'label'     => '文字颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__button:hover, {{WRAPPER}} .oyiso-info-card__button:focus' => 'color: {{VALUE}};',
@@ -263,7 +263,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_control('button_hover_background_color', [
-            'label'     => oyiso_editor_t('Background Color'),
+            'label'     => '背景颜色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-info-card__button:hover, {{WRAPPER}} .oyiso-info-card__button:focus' => 'background: {{VALUE}};',
@@ -275,7 +275,7 @@ class Info_Card extends Widget_Base
         $this->end_controls_tabs();
 
         $this->add_responsive_control('button_border_radius', [
-            'label'      => oyiso_editor_t('Corner Radius'),
+            'label'      => '圆角',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', '%', 'em', 'rem'],
             'selectors'  => [
@@ -284,7 +284,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_responsive_control('button_padding', [
-            'label'      => oyiso_editor_t('Padding'),
+            'label'      => '内边距',
             'type'       => Controls_Manager::DIMENSIONS,
             'size_units' => ['px', 'em', 'rem'],
             'selectors'  => [
@@ -293,7 +293,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_responsive_control('button_spacing', [
-            'label'      => oyiso_editor_t('Top Spacing'),
+            'label'      => '顶部间距',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px', 'em', 'rem'],
             'selectors'  => [

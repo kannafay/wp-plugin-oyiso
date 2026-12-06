@@ -68,17 +68,3 @@ if (!function_exists('oyiso_t_sprintf')) {
         return sprintf(oyiso_t($text), ...$args);
     }
 }
-
-if (!function_exists('oyiso_get_editor_locale')) {
-    function oyiso_get_editor_locale(): string
-    {
-        return 'en_US';
-    }
-}
-
-if (!function_exists('oyiso_editor_t')) {
-    function oyiso_editor_t(string $english): string
-    {
-        return oyiso_translate_for_locale($english, oyiso_get_editor_locale());
-    }
-}
