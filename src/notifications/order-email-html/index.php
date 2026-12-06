@@ -32,8 +32,8 @@ function oyiso_order_email_html_get_fields(): array
         [
             'id'      => 'woo_new_order_email_html_archive',
             'type'    => 'switcher',
-            'title'   => '启用订单截图转发',
-            'label'   => '新订单生成后，自动生成截图并转发到已启用的渠道。',
+            'title'   => '订单截图转发',
+            'label'   => '新订单生成后自动渲染邮件截图并转发至已启用的渠道。',
             'default' => false,
         ],
         [
@@ -137,7 +137,7 @@ function oyiso_order_email_html_get_fields(): array
                                     'min'                    => 0,
                                     'max'                    => 20,
                                     'default'                => [],
-                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「启用 Telegram 通知」的机器人 Token。',
+                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「Telegram 通知」的 Bot Token。',
                                     'fields'                 => [
                                         [
                                             'id'      => 'enabled',

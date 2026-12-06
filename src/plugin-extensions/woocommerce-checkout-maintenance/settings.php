@@ -17,7 +17,7 @@ function oyiso_wc_checkout_maintenance_get_fields(): array
         [
             'id' => 'oyiso_wc_checkout_maintenance_enabled',
             'type' => 'switcher',
-            'title' => '启用下单维护',
+            'title' => '下单维护',
             'label' => '暂停接收新订单，访客提交订单时拦截并展示维护弹窗（兼容经典与区块结账）。',
             'default' => false,
         ],

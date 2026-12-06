@@ -209,7 +209,7 @@ final class FrontendTest extends TestCase
         $frontend = array_search('agent_frontend', array_map(static fn(array $field): ?string => $field['id'] ?? null, $fields), true);
         self::assertIsInt($frontend);
         $launcher = $fields[$frontend + 1];
-        self::assertSame('显示悬浮球', $launcher['title']);
+        self::assertSame('悬浮球', $launcher['title']);
         self::assertSame('switcher', $launcher['type']);
         self::assertArrayNotHasKey('id', $launcher);
         $renderer = new Oyiso_Admin_Settings_Fields();

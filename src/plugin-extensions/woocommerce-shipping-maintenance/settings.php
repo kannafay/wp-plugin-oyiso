@@ -16,7 +16,7 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
             [
                 'id' => 'oyiso_wc_shipping_maintenance_enabled',
                 'type' => 'switcher',
-                'title' => '启用运输方式维护',
+                'title' => '运输方式维护',
                 'label' => '对 WooCommerce 已启用的运输方式配置临时维护状态。',
                 'default' => false,
             ],

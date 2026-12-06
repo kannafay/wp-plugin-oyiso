@@ -14,8 +14,8 @@ $wc_section_fields = [
     [
         'id' => 'oyiso_wc_product_table_enabled',
         'type' => 'switcher',
-        'title' => '启用产品信息表',
-        'label' => '开启后生成可直接访问的产品信息表页面，用于统一查看、复制或导出当前站点商品数据。',
+        'title' => '商品信息表',
+        'label' => '生成可直接访问的商品信息表页面，用于统一查看、复制或导出当前站点商品数据。',
         'default' => false,
     ],
     [

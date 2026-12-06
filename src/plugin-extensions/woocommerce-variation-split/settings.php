@@ -9,8 +9,8 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
             [
                 'id' => 'oyiso_wc_variation_split_enabled',
                 'type' => 'switcher',
-                'title' => '启用变体拆分',
-                'label' => '开启后可在商品列表页批量选择可变商品，将其各变体拆分为独立的简单商品。',
+                'title' => '变体拆分',
+                'label' => '在商品列表页批量选择可变商品，将其各变体拆分为独立的简单商品。',
                 'default' => false,
             ],
             [

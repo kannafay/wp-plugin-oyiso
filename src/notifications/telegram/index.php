@@ -52,8 +52,8 @@ function oyiso_telegram_notify_get_fields(): array
         [
             'id' => 'woo_notify',
             'type' => 'switcher',
-            'title' => '启用 Telegram 通知',
-            'label' => '开启后可通过 Telegram Bot 推送订单与购物车事件通知。',
+            'title' => 'Telegram 通知',
+            'label' => '通过 Telegram Bot 推送订单与购物车事件通知。',
             'default' => false,
         ],
         [

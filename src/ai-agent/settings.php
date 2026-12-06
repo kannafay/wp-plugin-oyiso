@@ -13,7 +13,7 @@ Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-model', 'title' => '模型配置', 'icon' => 'fas fa-sliders-h', 'priority' => 20,
     'fields' => [
         ['type' => 'heading', 'content' => '模型配置'],
-        ['id' => 'agent_enabled', 'type' => 'switcher', 'title' => '启用 AI 助手', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员通过对话查询站内数据并辅助运营操作。', 'default' => false, 'desc' => '默认仅开放只读权限；写操作需在「工具权限」中授权并保存，且执行前仍须人工确认。保存并刷新页面后生效。'],
+        ['id' => 'agent_enabled', 'type' => 'switcher', 'title' => 'AI 助手', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员通过对话查询站内数据并辅助运营操作。', 'default' => false, 'desc' => '默认仅开放只读权限；写操作需在「工具权限」中授权并保存，且执行前仍须人工确认。保存并刷新页面后生效。'],
         [
             'type' => 'fieldset',
             'title' => 'AI 助手配置',
@@ -23,7 +23,7 @@ Oyiso_Admin_Settings::register([
                 [
                     'type' => 'switcher',
                     'name' => 'oyiso_launcher_preference',
-                    'title' => '显示悬浮球',
+                    'title' => '悬浮球',
                     'class' => 'oyiso-agent-model-field',
                     'label' => '仅当前浏览器生效，切换后立即应用，无需保存。',
                     'value' => '1',

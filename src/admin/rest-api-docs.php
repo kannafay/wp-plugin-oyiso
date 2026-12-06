@@ -33,8 +33,8 @@ Oyiso_Admin_Settings::register([
         [
             'id' => 'oyiso_rest_api_enabled',
             'type' => 'switcher',
-            'title' => '启用 REST API',
-            'label' => '开启后可通过 /wp-json/oyiso/v1/settings 查询或更新开放的插件设置。',
+            'title' => 'REST API 接口',
+            'label' => '开放 /wp-json/oyiso/v1/settings 端点，支持查询或更新已开放的插件设置。',
             'default' => false,
         ],
         ['type' => 'widget', 'widget' => 'rest-api-docs', 'widget_data' => 'oyiso_rest_api_docs_widget_data'],
