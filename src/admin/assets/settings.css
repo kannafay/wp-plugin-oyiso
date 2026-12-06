@@ -462,6 +462,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-fg);
 }
 
+.oyiso-settings-nav-group[data-current] .oyiso-settings-category,
+.oyiso-settings-nav-group[data-current] .oyiso-settings-category:hover,
+.oyiso-settings-nav-group[data-current] .oyiso-settings-category[data-panel-open] {
+    color: var(--oyiso-color-primary);
+}
+
 .oyiso-settings-overview-link[aria-current="page"] svg,
 .oyiso-settings-nav-group[data-current] .oyiso-settings-category > svg:first-child,
 .oyiso-settings-nav-group[data-current] .oyiso-settings-category:hover > svg:first-child {
