@@ -103,24 +103,22 @@ function ParkedProgress({ parked, statusLabel, statusCode, waiting, responseLabe
     return (
         <div data-agent-progress-parking hidden>
             {parked ? (
-                <>
-                    <details className="oyiso-agent-progress" data-status={statusCode || 'idle'} hidden>
-                        <summary>
-                            <span className="oyiso-agent-progress-title">执行过程</span>
-                            <span className="oyiso-agent-progress-state" data-agent-status hidden={waiting}>
-                                {statusLabel || '尚未开始'}
-                            </span>
-                        </summary>
-                        <div className="oyiso-agent-progress-body">
-                            <p className="description oyiso-agent-progress-usage" data-agent-usage />
-                            <ol className="oyiso-agent-progress-events" data-agent-events />
-                        </div>
-                    </details>
-                    <span className="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden={!waiting}>
-                        <span className="oyiso-agent-response-dot" aria-hidden="true" />
-                        <span data-agent-response-label>{responseLabel || '正在准备回复…'}</span>
-                    </span>
-                </>
+                <details className="oyiso-agent-progress" data-status={statusCode || 'idle'} data-waiting={waiting ? '' : undefined} hidden>
+                    <summary>
+                        <span className="oyiso-agent-progress-title" hidden={waiting}>执行过程</span>
+                        <span className="oyiso-agent-progress-state" data-agent-status hidden={waiting}>
+                            {statusLabel || '尚未开始'}
+                        </span>
+                        <span className="oyiso-agent-response-status" data-agent-response-status role="status" aria-live="polite" hidden={!waiting}>
+                            <span className="oyiso-agent-response-dot" aria-hidden="true" />
+                            <span data-agent-response-label>{responseLabel || '正在准备回复…'}</span>
+                        </span>
+                    </summary>
+                    <div className="oyiso-agent-progress-body">
+                        <p className="description oyiso-agent-progress-usage" data-agent-usage />
+                        <ol className="oyiso-agent-progress-events" data-agent-events />
+                    </div>
+                </details>
             ) : null}
         </div>
     );

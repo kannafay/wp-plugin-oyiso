@@ -43,54 +43,53 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
     const events = record.events || [];
     const showEmpty = !events.length && !record.hideEmpty;
     return (
-        <>
-            <details
-                className="oyiso-agent-progress"
-                data-execution-index={record.index !== undefined ? String(record.index) : undefined}
-                data-status={statusCode}
-                hidden={!!record.hidden}
-            >
-                <summary>
-                    <span className="oyiso-agent-progress-title">执行过程</span>
-                    <span
-                        className="oyiso-agent-progress-state"
-                        data-agent-status={isLatest ? '' : undefined}
-                        hidden={waiting}
-                    >
-                        {stateLabel}
-                    </span>
-                </summary>
-                <div className="oyiso-agent-progress-body">
-                    <p className="description oyiso-agent-progress-usage" data-agent-usage={isLatest ? '' : undefined}>
-                        {record.usage || ''}
-                    </p>
-                    <ol className="oyiso-agent-progress-events" data-agent-events={isLatest ? '' : undefined}>
-                        {events.length ? events.map((event, index) => (
-                            <li key={index} className={`is-${event.type || 'info'}`}>
-                                <span>{event.label || ''}</span>
-                                {event.detail ? <small><LinkedText text={event.detail} /></small> : null}
-                            </li>
-                        )) : showEmpty ? (
-                            <li className="description">
-                                {['queued', 'running'].includes(statusCode) ? '等待模型响应…' : '本轮没有额外执行事件。'}
-                            </li>
-                        ) : null}
-                    </ol>
-                </div>
-            </details>
-            {isLatest ? (
+        <details
+            className="oyiso-agent-progress"
+            data-execution-index={record.index !== undefined ? String(record.index) : undefined}
+            data-status={statusCode}
+            data-waiting={waiting ? '' : undefined}
+            hidden={!!record.hidden}
+        >
+            <summary>
+                <span className="oyiso-agent-progress-title" hidden={waiting}>执行过程</span>
                 <span
-                    className="oyiso-agent-response-status"
-                    data-agent-response-status=""
-                    role="status"
-                    aria-live="polite"
-                    hidden={!waiting}
+                    className="oyiso-agent-progress-state"
+                    data-agent-status={isLatest ? '' : undefined}
+                    hidden={waiting}
                 >
-                    <span className="oyiso-agent-response-dot" aria-hidden="true" />
-                    <span data-agent-response-label="">{liveStatus?.responseLabel || '正在准备回复…'}</span>
+                    {stateLabel}
                 </span>
-            ) : null}
-        </>
+                {isLatest ? (
+                    <span
+                        className="oyiso-agent-response-status"
+                        data-agent-response-status=""
+                        role="status"
+                        aria-live="polite"
+                        hidden={!waiting}
+                    >
+                        <span className="oyiso-agent-response-dot" aria-hidden="true" />
+                        <span data-agent-response-label="">{liveStatus?.responseLabel || '正在准备回复…'}</span>
+                    </span>
+                ) : null}
+            </summary>
+            <div className="oyiso-agent-progress-body">
+                <p className="description oyiso-agent-progress-usage" data-agent-usage={isLatest ? '' : undefined}>
+                    {record.usage || ''}
+                </p>
+                <ol className="oyiso-agent-progress-events" data-agent-events={isLatest ? '' : undefined}>
+                    {events.length ? events.map((event, index) => (
+                        <li key={index} className={`is-${event.type || 'info'}`}>
+                            <span>{event.label || ''}</span>
+                            {event.detail ? <small><LinkedText text={event.detail} /></small> : null}
+                        </li>
+                    )) : showEmpty ? (
+                        <li className="description">
+                            {['queued', 'running'].includes(statusCode) ? '等待模型响应…' : '本轮没有额外执行事件。'}
+                        </li>
+                    ) : null}
+                </ol>
+            </div>
+        </details>
     );
 }
 

@@ -808,18 +808,19 @@ test('waiting for a proposal confirmation exposes send and the card actions with
     assert.match(f.$('[data-agent-changes]').textContent, /应用修改/);
 });
 
-test('live status has its own row below the execution disclosure and stays with the current reply', async t => {
+test('live status merges into the execution disclosure summary and stays with the current reply', async t => {
     let current = task({ status: 'queued', step: 2, conversation: [{ role: 'user', text: '启用测试插件' }], executions: [{ index: 0, status: 'queued', step: 2, tokens: 42, events: [] }] });
     const f = fixture(t, route => route === 'runs/12' ? current : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle(); const progress = f.$('.oyiso-agent-progress');
-    assert.equal(progress.querySelector('.oyiso-agent-progress-title').hidden, false);
+    assert.equal(progress.querySelector('.oyiso-agent-progress-title').hidden, true);
     assert.equal(progress.querySelector('.oyiso-agent-progress-state').hidden, true);
     const status = f.$('[data-agent-response-status]');
-    assert.equal(progress.querySelector('[data-agent-response-status]'), null);
-    assert.ok(progress.nextElementSibling === status);
+    assert.ok(progress.querySelector('summary').contains(status));
     assert.equal(status.hidden, false);
     assert.equal(status.querySelector('[data-agent-response-label]').textContent, '正在继续处理…');
     assert.ok(progress.closest('.oyiso-agent-message'));
+    status.click();
+    assert.equal(progress.open, true);
     current = task({ conversation: [...current.conversation, { role: 'assistant', text: '第一轮完成' }, { role: 'user', text: '下一轮' }, { role: 'assistant', text: '第二轮完成' }], executions: [{ index: 0, status: 'completed', step: 2, tokens: 42, events: [] }, { index: 2, status: 'completed', step: 1, tokens: 10, events: [] }] });
     f.$('[data-agent-refresh]').click(); await settle();
     const rows = [...f.window.document.querySelectorAll('.oyiso-agent-scroll .oyiso-agent-progress')];
@@ -829,8 +830,8 @@ test('live status has its own row below the execution disclosure and stays with 
         assert.equal(row.querySelector('.oyiso-agent-progress-state').hidden, false);
     }
     assert.equal(f.$('[data-agent-response-status]').hidden, true);
-    assert.equal(f.$('[data-agent-response-status]').parentElement, rows[1].parentElement);
-    assert.equal(rows[0].parentElement.querySelector('[data-agent-response-status]'), null);
+    assert.ok(rows[1].querySelector('summary').contains(f.$('[data-agent-response-status]')));
+    assert.equal(rows[0].querySelector('[data-agent-response-status]'), null);
 });
 
 test('a pending submission preserves the original draft across navigation and restores it after rejection', async t => {
@@ -1101,7 +1102,7 @@ test('execution records stay before their own replies, survive refresh and retai
     assert.ok(f.$('[data-agent-message-index="0"]').nextElementSibling === first.closest('.oyiso-agent-message'));
     assert.equal(first.parentElement.previousElementSibling.className, 'oyiso-agent-message-role');
     assert.ok(f.$('[data-agent-message-index="2"]').nextElementSibling === current.closest('.oyiso-agent-message'));
-    assert.ok(current.nextElementSibling === f.$('[data-agent-response-status]'));
+    assert.ok(current.querySelector('summary').contains(f.$('[data-agent-response-status]')));
     assert.equal(current.parentElement.nextElementSibling.className, 'oyiso-agent-message-content');
     assert.match(first.textContent, /First turn tool/); assert.doesNotMatch(first.textContent, /Second turn tool/);
     assert.match(current.textContent, /Second turn tool/); assert.doesNotMatch(current.textContent, /First turn tool/);

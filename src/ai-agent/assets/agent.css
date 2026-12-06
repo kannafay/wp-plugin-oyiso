@@ -784,7 +784,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-message-content tbody tr:last-child td { border-bottom: 0; }
 .oyiso-agent-message-content th { background: var(--oyiso-sidebar); color: var(--oyiso-sidebar-fg); font-weight: 600; white-space: nowrap; }
 .oyiso-agent-message-content hr { margin: 14px 0; border: 0; border-top: 1px solid var(--oyiso-border); }
-.oyiso-agent-response-status { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--oyiso-muted-fg); font-size: 12.5px; }
+.oyiso-agent-response-status { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: inherit; font-size: inherit; font-weight: 500; }
 .oyiso-agent-response-dot {
     flex: none;
     width: 7px;
@@ -1045,7 +1045,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     transition: color 150ms ease;
 }
 .oyiso-agent-progress > summary:hover { color: var(--oyiso-fg); }
-.oyiso-agent-message > .oyiso-agent-progress { width: 100%; margin: 0; box-sizing: border-box; }
+.oyiso-agent-message > .oyiso-agent-progress,
+.oyiso-agent-message [data-agent-execution-mount] > .oyiso-agent-progress { width: 100%; margin: 0; box-sizing: border-box; }
 .oyiso-agent-progress summary::-webkit-details-marker { display: none; }
 .oyiso-agent-progress summary::before {
     content: '';
