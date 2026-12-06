@@ -50,13 +50,12 @@ function handleDialogKeyDown(event, onClose, busy = false) {
 
 function createDialogStore() {
     let state = {
-        delete: { open: false, epoch: 0, description: '', error: '', busy: false, onConfirm: null, onClose: null },
-        answer: { open: false, epoch: 0, onConfirm: null, onClose: null },
-        product: { open: false, epoch: 0, description: '', onConfirm: null, onClose: null },
-        refill: { open: false, epoch: 0, description: '', onConfirm: null, onClose: null },
+        delete: { open: false, description: '', error: '', busy: false, onConfirm: null, onClose: null },
+        answer: { open: false, onConfirm: null, onClose: null },
+        product: { open: false, description: '', onConfirm: null, onClose: null },
+        refill: { open: false, description: '', onConfirm: null, onClose: null },
         preview: {
             open: false,
-            epoch: 0,
             title: '',
             meta: '',
             status: '',
@@ -202,7 +201,6 @@ function createDialogStore() {
             previewCurrent = { file, api, trigger, blob };
             setSection('preview', {
                 open: true,
-                epoch: state.preview.open ? state.preview.epoch : state.preview.epoch + 1,
                 title: file.name,
                 fileName: file.name,
                 meta: formatSize(file.size),
@@ -235,7 +233,7 @@ function createDialogStore() {
         isOpen: key => !!state[key]?.open,
         anyOpen: () => state.delete.open || state.answer.open || state.product.open || state.refill.open || state.preview.open,
         openDelete({ description, onConfirm, onClose }) {
-            setSection('delete', { open: true, epoch: state.delete.open ? state.delete.epoch : state.delete.epoch + 1, description: description || '', error: '', busy: false, onConfirm, onClose });
+            setSection('delete', { open: true, description: description || '', error: '', busy: false, onConfirm, onClose });
         },
         setDeleteBusy(busy) {
             setSection('delete', { busy: !!busy });
@@ -247,19 +245,19 @@ function createDialogStore() {
             closeConfirm('delete');
         },
         openAnswer({ onConfirm, onClose }) {
-            setSection('answer', { open: true, epoch: state.answer.open ? state.answer.epoch : state.answer.epoch + 1, onConfirm, onClose });
+            setSection('answer', { open: true, onConfirm, onClose });
         },
         closeAnswer() {
             closeConfirm('answer');
         },
         openProduct({ description, onConfirm, onClose }) {
-            setSection('product', { open: true, epoch: state.product.open ? state.product.epoch : state.product.epoch + 1, description: description || '', onConfirm, onClose });
+            setSection('product', { open: true, description: description || '', onConfirm, onClose });
         },
         closeProduct() {
             closeConfirm('product');
         },
         openRefill({ description, onConfirm, onClose }) {
-            setSection('refill', { open: true, epoch: state.refill.open ? state.refill.epoch : state.refill.epoch + 1, description: description || '', onConfirm, onClose });
+            setSection('refill', { open: true, description: description || '', onConfirm, onClose });
         },
         closeRefill() {
             closeConfirm('refill');
@@ -291,16 +289,15 @@ function createDialogStore() {
     };
 }
 
-function AutoFocusOnMount({ targetRef }) {
+function AutoFocusOnMount({ open, targetRef }) {
     useLayoutEffect(() => {
-        targetRef.current?.focus({ preventScroll: true });
-    }, [targetRef]);
+        if (open) targetRef.current?.focus({ preventScroll: true });
+    }, [open, targetRef]);
     return null;
 }
 
 function ConfirmModal({
     open,
-    epoch,
     busy = false,
     title,
     titleId,
@@ -334,7 +331,7 @@ function ConfirmModal({
     const errProps = errorAttr ? { [errorAttr]: '' } : {};
 
     return (
-        <AlertDialog.Root key={epoch} open={open} onOpenChange={nextOpen => { if (!nextOpen && !busy) onClose(); }}>
+        <AlertDialog.Root open={open} onOpenChange={nextOpen => { if (!nextOpen && !busy) onClose(); }}>
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-confirm-backdrop" />
                 <AlertDialog.Popup
@@ -390,7 +387,7 @@ function ConfirmModal({
                             {confirmLabel}
                         </button>
                     </div>
-                    <AutoFocusOnMount targetRef={cancelRef} />
+                    <AutoFocusOnMount open={open} targetRef={cancelRef} />
                 </AlertDialog.Popup>
             </AlertDialog.Portal>
         </AlertDialog.Root>
@@ -419,7 +416,6 @@ export function createAgentDialogs() {
             <>
                 <ConfirmModal
                     open={view.delete.open}
-                    epoch={view.delete.epoch}
                     busy={view.delete.busy}
                     title="删除对话"
                     titleId="oyiso-agent-delete-title"
@@ -440,7 +436,6 @@ export function createAgentDialogs() {
 
                 <ConfirmModal
                     open={view.answer.open}
-                    epoch={view.answer.epoch}
                     title="重新回答"
                     titleId="oyiso-agent-answer-title"
                     description="将重新生成本轮回答，并移除后续消息。已执行的站点修改会保留。"
@@ -457,7 +452,6 @@ export function createAgentDialogs() {
 
                 <ConfirmModal
                     open={view.product.open}
-                    epoch={view.product.epoch}
                     title="商品移入回收站"
                     titleId="oyiso-agent-product-title"
                     description={view.product.description}
@@ -476,7 +470,6 @@ export function createAgentDialogs() {
 
                 <ConfirmModal
                     open={view.refill.open}
-                    epoch={view.refill.epoch}
                     title="重新填入编辑器"
                     titleId="oyiso-agent-refill-title"
                     description={view.refill.description}
@@ -493,7 +486,7 @@ export function createAgentDialogs() {
                     onConfirm={() => view.refill.onConfirm?.()}
                 />
 
-                <Dialog.Root key={view.preview.epoch} open={view.preview.open} onOpenChange={nextOpen => { if (!nextOpen) store.closePreview(); }}>
+                <Dialog.Root open={view.preview.open} onOpenChange={nextOpen => { if (!nextOpen) store.closePreview(); }}>
                     <Dialog.Portal>
                         <Dialog.Backdrop className="oyiso-confirm-backdrop" />
                         <Dialog.Popup
@@ -578,7 +571,7 @@ export function createAgentDialogs() {
                                     下载
                                 </button>
                             </div>
-                            <AutoFocusOnMount targetRef={previewCloseRef} />
+                            <AutoFocusOnMount open={view.preview.open} targetRef={previewCloseRef} />
                         </Dialog.Popup>
                     </Dialog.Portal>
                 </Dialog.Root>

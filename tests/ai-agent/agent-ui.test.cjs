@@ -1321,6 +1321,7 @@ test('product confirmation Escape keeps the assistant open and a rejected deleti
     dialog.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     assert.equal(f.$('[data-agent-product-dialog]'), null); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     assert.ok(f.$('#oyiso-agent-panel').hasAttribute('data-agent-fullscreen'));
+    await settle();
     productButton(f, '移入回收站').click(); f.$('[data-agent-product-confirm]').click(); await settle();
     assert.match(f.$('[data-agent-notice]').textContent, /商品已发生变化/);
     assert.equal(productButton(f, '移入回收站').disabled, false);
@@ -1526,11 +1527,16 @@ test('single deletion needs a modal confirmation and safely clears the active co
     await settle();
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
     assert.ok(f.$('[data-agent-delete-dialog]')); assert.match(f.$('[data-agent-delete-dialog]').textContent, /确定删除这条对话/);
+    assert.equal(f.$('[data-agent-delete-dialog]').hasAttribute('data-starting-style'), true);
+    assert.equal(f.$('.oyiso-confirm-backdrop').hasAttribute('data-starting-style'), true);
     assert.equal(f.calls.some(call => call.options.method === 'DELETE'), false);
     f.$('[data-agent-delete-cancel]').click(); assert.equal(f.$('[data-agent-delete-dialog]'), null);
+    await settle();
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
+    assert.equal(f.$('[data-agent-delete-dialog]').hasAttribute('data-starting-style'), true);
     f.$('[data-agent-delete-close]').click(); assert.equal(f.$('[data-agent-delete-dialog]'), null);
     assert.equal(f.window.document.activeElement, f.$('#oyiso-agent-history [data-agent-history-remove="12"]'));
+    await settle();
     f.$('#oyiso-agent-history [data-agent-history-remove="12"]').click();
     const deleteConfirm = f.$('[data-agent-delete-confirm]'); deleteConfirm.click(); deleteConfirm.click(); await settle();
     assert.equal(f.calls.filter(call => call.options.method === 'DELETE').length, 1);
@@ -1575,10 +1581,12 @@ test('conversation delete dismissals close via close button, cancel, and Escape 
     ]) {
         trigger.click();
         assert.ok(f.$('[data-agent-delete-dialog]'));
+        assert.equal(f.$('[data-agent-delete-dialog]').hasAttribute('data-starting-style'), true);
         dismiss();
         assert.equal(f.$('[data-agent-delete-dialog]'), null);
         assert.equal(f.calls.some(call => call.options.method === 'DELETE'), false);
         assert.equal(f.window.document.activeElement, trigger);
+        await settle();
     }
 });
 
