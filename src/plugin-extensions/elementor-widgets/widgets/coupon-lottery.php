@@ -55,13 +55,13 @@ class Coupon_Lottery extends Widget_Base
         $this->add_control('title', [
             'label'   => '标题',
             'type'    => Controls_Manager::TEXT,
-            'default' => oyiso_t('Coupon Lottery'),
+            'default' => oyiso_t('Lucky Draw'),
         ]);
 
         $this->add_control('description', [
             'label'   => '抽奖描述',
             'type'    => Controls_Manager::TEXTAREA,
-            'default' => oyiso_t('Enter the draw now to unlock this event\'s exclusive offer. If you win, you can claim it right away.'),
+            'default' => oyiso_t('Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly.'),
         ]);
 
         $this->add_control('config_revision', [
@@ -794,7 +794,7 @@ class Coupon_Lottery extends Widget_Base
             <div class="oyiso-coupon-lottery__grain" aria-hidden="true"></div>
             <?php if ($availability['prize_pool_remaining'] !== null) : ?>
                 <div class="oyiso-coupon-lottery__badge" data-lottery-status-featured>
-                    <?php echo esc_html(oyiso_t_sprintf('Prize pool remaining: %d', (int) $availability['prize_pool_remaining'])); ?>
+                    <?php echo esc_html(oyiso_t_sprintf('Prizes remaining: %d', (int) $availability['prize_pool_remaining'])); ?>
                 </div>
             <?php else : ?>
                 <div class="oyiso-coupon-lottery__badge" data-lottery-status-featured hidden></div>
@@ -815,11 +815,11 @@ class Coupon_Lottery extends Widget_Base
 
                     if ($is_logged_in && $availability['allowed']) {
                         if ($availability['total_remaining'] !== null) {
-                            $status_parts[] = oyiso_t_sprintf('Total left: %d', (int) $availability['total_remaining']);
+                            $status_parts[] = oyiso_t_sprintf('Total remaining: %d', (int) $availability['total_remaining']);
                         }
 
                         if ($availability['daily_remaining'] !== null) {
-                            $status_parts[] = oyiso_t_sprintf('Today left: %d', (int) $availability['daily_remaining']);
+                            $status_parts[] = oyiso_t_sprintf('Remaining today: %d', (int) $availability['daily_remaining']);
                         }
 
                         if ($status_parts) {
@@ -830,7 +830,7 @@ class Coupon_Lottery extends Widget_Base
                     <div class="<?php echo esc_attr(implode(' ', $status_classes)); ?>" data-lottery-status>
                         <?php
                         if (!$is_logged_in) {
-                            echo esc_html(oyiso_t('Please log in before joining the draw.'));
+                            echo esc_html(oyiso_t('Please sign in to enter the draw.'));
                         } elseif (!$availability['allowed']) {
                             echo esc_html($availability['reason']);
                         } else {
@@ -843,7 +843,7 @@ class Coupon_Lottery extends Widget_Base
 
                                 echo '</span>';
                             } else {
-                                echo esc_html(oyiso_t('You can join the draw now.'));
+                                echo esc_html(oyiso_t('You are eligible to enter the draw.'));
                             }
                         }
                         ?>
@@ -873,9 +873,9 @@ class Coupon_Lottery extends Widget_Base
                                 type="button"
                                 class="oyiso-coupon-lottery__text-action"
                                 data-coupon-scope="<?php echo esc_attr($lottery_rules_html); ?>"
-                                data-coupon-scope-title="<?php echo esc_attr(oyiso_t('Lottery Rules')); ?>"
+                                data-coupon-scope-title="<?php echo esc_attr(oyiso_t('Draw Rules')); ?>"
                             >
-                                <span class="oyiso-coupon-lottery__text-action-label"><?php echo esc_html(oyiso_t('Lottery Rules')); ?></span>
+                                <span class="oyiso-coupon-lottery__text-action-label"><?php echo esc_html(oyiso_t('Draw Rules')); ?></span>
                             </button>
                         <?php endif; ?>
 
@@ -892,7 +892,7 @@ class Coupon_Lottery extends Widget_Base
 
                         <?php if ($is_logged_in) : ?>
                             <button type="button" class="oyiso-coupon-lottery__text-action" data-lottery-records>
-                                <span class="oyiso-coupon-lottery__text-action-label"><?php echo esc_html(oyiso_t('Draw Records')); ?></span>
+                                <span class="oyiso-coupon-lottery__text-action-label"><?php echo esc_html(oyiso_t('Draw History')); ?></span>
                             </button>
                         <?php endif; ?>
                     </div>
@@ -935,7 +935,7 @@ class Coupon_Lottery extends Widget_Base
                                 </svg>
                             </div>
                             <div class="oyiso-coupon-lottery__result-copy">
-                                <div class="oyiso-coupon-lottery__result-summary-label oyiso-scope-dialog__summary-label"><?php echo esc_html(oyiso_t('This Result')); ?></div>
+                                <div class="oyiso-coupon-lottery__result-summary-label oyiso-scope-dialog__summary-label"><?php echo esc_html(oyiso_t('Current Result')); ?></div>
                                 <div class="oyiso-coupon-lottery__result-label oyiso-scope-dialog__summary-code" data-lottery-result-label></div>
                                 <p class="oyiso-coupon-lottery__result-message" data-lottery-result-message></p>
                             </div>
@@ -949,7 +949,7 @@ class Coupon_Lottery extends Widget_Base
                             </div>
                         </section>
                         <div class="oyiso-coupon-lottery__claim-success oyiso-scope-dialog__summary" data-lottery-claim-success hidden>
-                            <div class="oyiso-scope-dialog__summary-label"><?php echo esc_html(oyiso_t('Coupon Code')); ?></div>
+                            <div class="oyiso-scope-dialog__summary-label"><?php echo esc_html(oyiso_t('Promo Code')); ?></div>
                             <div class="oyiso-coupon-lottery__claim-code oyiso-scope-dialog__summary-code" data-lottery-coupon-code></div>
                         </div>
                         <div class="oyiso-coupon-lottery__modal-actions">
@@ -957,7 +957,7 @@ class Coupon_Lottery extends Widget_Base
                                 <?php echo esc_html(oyiso_t('Claim Coupon')); ?>
                             </button>
                             <button type="button" class="oyiso-coupon-lottery__button oyiso-coupon-lottery__button--primary" data-lottery-claim-copy hidden>
-                                <?php echo esc_html(oyiso_t('Copy Coupon Code')); ?>
+                                <?php echo esc_html(oyiso_t('Copy Promo Code')); ?>
                             </button>
                             <button type="button" class="oyiso-coupon-lottery__button oyiso-coupon-lottery__button--primary" data-lottery-draw-again hidden>
                                 <?php echo esc_html(oyiso_t('Draw Again')); ?>
@@ -971,7 +971,7 @@ class Coupon_Lottery extends Widget_Base
                 <div class="oyiso-coupon-lottery__modal-backdrop oyiso-scope-dialog__backdrop" data-lottery-records-close></div>
                 <div class="oyiso-coupon-lottery__modal-panel oyiso-coupon-lottery__modal-panel--wide oyiso-scope-dialog__panel" role="dialog" aria-modal="true">
                     <div class="oyiso-coupon-lottery__modal-header oyiso-scope-dialog__header">
-                        <h4 class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw Records')); ?></h4>
+                        <h4 class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw History')); ?></h4>
                         <button type="button" class="oyiso-coupon-lottery__modal-close oyiso-scope-dialog__close" data-lottery-records-close aria-label="<?php echo esc_attr(oyiso_t('Close')); ?>"></button>
                     </div>
                     <div class="oyiso-coupon-lottery__modal-content oyiso-coupon-lottery__modal-content--records oyiso-scope-dialog__content">

@@ -1,473 +1,611 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"PO-Revision-Date: 2026-04-25 06:28+0000\n"
+"PO-Revision-Date: 2026-12-06 11:55+0000\n"
 "Language: zh_CN\n"
+"Language-Team: Chinese (China)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: Codex\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Domain: oyiso\n"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1874
 msgid "%1$d / %2$d"
 msgstr "%1$d / %2$d"
 
+#: src/plugin-extensions/elementor-widgets/index.php:644
 msgid "%1$s - Offer Details"
-msgstr "%1$s - 优惠详情"
+msgstr "%1$s · 优惠详情"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1781 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1822
+msgid "%d more"
+msgstr "其余 %d 项"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1190
+msgid "%s%% off"
+msgstr "立减 %s%%"
+
+#: src/plugin-extensions/elementor-widgets/index.php:661
+msgid "Action failed. Please try again later."
+msgstr "操作未能完成，请稍后重试。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1254
 msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
-msgstr "请先在小部件设置中添加优惠券分组，并选择 WooCommerce 优惠券。"
+msgstr "请先在小部件设置中添加优惠券分组并关联 WooCommerce 优惠券。"
 
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "请在 Elementor 中填写此卡片的简介文案。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1440 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1532
 msgid "All"
 msgstr "全部"
 
-msgid "Apply this code at checkout to claim the offer."
-msgstr "结算时使用此代码即可享受优惠。"
+#: src/plugin-extensions/elementor-widgets/index.php:669
+msgid "All Entries"
+msgstr "全部记录"
 
-msgid "Close"
-msgstr "关闭"
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "奖池已全部领完，本期抽奖活动已结束。"
 
-msgid "Copied"
-msgstr "已复制"
-
-msgid "Copy"
-msgstr "复制"
-
-msgid "Copy Code"
-msgstr "复制优惠码"
-
-msgid "Offer"
-msgstr "优惠"
-
-msgid "Details"
-msgstr "详情"
-
-msgid "Applies to Categories"
-msgstr "适用分类"
-
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
 msgid "Applies to Brands"
 msgstr "适用品牌"
 
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1605
+msgid "Applies to Categories"
+msgstr "适用类目"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1598
 msgid "Applies to Products"
 msgstr "适用商品"
 
-msgid "Valid Until"
-msgstr "过期时间"
-
-msgid "Free Shipping"
-msgstr "免运费"
-
-msgid "Excluded Products"
-msgstr "不可使用商品"
-
-msgid "Excluded Categories"
-msgstr "不可使用分类"
-
-msgid "Excluded Brands"
-msgstr "不可使用品牌"
-
-msgid "Group %d"
-msgstr "分组 %d"
-
-msgid "Individual Use Only"
-msgstr "仅限单独使用"
-
-msgid "Maximum Spend"
-msgstr "最高消费"
-
-msgid "Minimum Spend"
-msgstr "最低消费"
-
-msgid "Item Quantity Limit"
-msgstr "可优惠商品数量"
-
-msgid "No Expiry Date"
-msgstr "无到期日"
-
-msgid "No Expiry"
-msgstr "长期有效"
-
-msgid "Offer Details"
-msgstr "优惠详情"
-
-msgid "Coupon Code"
-msgstr "优惠码"
-
-msgid "Eligibility"
-msgstr "适用范围"
-
-msgid "Conditions"
-msgstr "使用条件"
-
-msgid "Order Discount"
-msgstr "订单优惠"
-
-msgid "Exclude Sale Items"
-msgstr "不含促销商品"
-
-msgid "Percentage Discount"
-msgstr "百分比优惠"
-
-msgid "Enable WooCommerce before using the Coupons widget."
-msgstr "使用优惠券小部件前，请先启用 WooCommerce。"
-
-msgid "Product Discount"
-msgstr "商品优惠"
-
-msgid "Remaining Quantity"
-msgstr "剩余数量"
-
-msgid "Total Usage Limit"
-msgstr "总使用次数"
-
-msgid "Per-Customer Limit"
-msgstr "每位顾客限用次数"
-
-msgid "Usage Limits"
-msgstr "使用次数限制"
-
-msgid "Coupon Usage Limits"
-msgstr "优惠券使用限制"
-
-msgid "Per-Coupon Total Usage Limit"
-msgstr "单张优惠券总使用次数"
-
-msgid "Per-Coupon Per-Customer Limit"
-msgstr "单张优惠券每位顾客限用次数"
-
-msgid "Show Less"
-msgstr "收起"
-
-msgid "Show More"
-msgstr "展开"
-
-msgid "Unlimited"
-msgstr "无限量"
-
-msgid "Yes"
-msgstr "是"
-
-msgid "Draw Now"
-msgstr "立即抽奖"
-
-msgid "Claim Coupon"
-msgstr "领取优惠券"
-
-msgid "Draw Records"
-msgstr "抽奖记录"
-
-msgid "Lottery Rules"
-msgstr "抽奖规则"
-
-msgid "Thanks for participating"
-msgstr "谢谢参与"
-
-msgid "Please enable WooCommerce first."
-msgstr "请先启用 WooCommerce。"
-
-msgid "Please log in before joining the draw."
-msgstr "请先登录后再参与抽奖。"
-
-msgid "Today left: %d"
-msgstr "今日剩余：%d"
-
-msgid "Total left: %d"
-msgstr "总剩余次数：%d"
-
-msgid "Prize pool remaining: %d"
-msgstr "奖池剩余：%d"
-
-msgid "You can join the draw now."
-msgstr "当前可参与抽奖。"
-
-msgid "Draw Result"
-msgstr "抽奖结果"
-
-msgid "This Result"
-msgstr "本次结果"
-
-msgid "Copy Coupon Code"
-msgstr "复制优惠码"
-
-msgid "Processing, please wait..."
-msgstr "处理中，请稍候..."
-
-msgid "Drawing..."
-msgstr "抽奖中..."
-
-msgid "Action failed. Please try again later."
-msgstr "操作失败，请稍后重试。"
-
-msgid "My Records"
-msgstr "我的记录"
-
-msgid "All Records"
-msgstr "全部记录"
-
-msgid "No records yet."
-msgstr "暂无记录。"
-
-msgid "Edit"
-msgstr "编辑"
-
-msgid "User"
-msgstr "用户"
-
-msgid "Time"
-msgstr "时间"
-
-msgid "Status"
-msgstr "状态"
-
-msgid "Result"
-msgstr "结果"
-
-msgid "No available lottery prizes are configured right now."
-msgstr "当前未配置可用的抽奖奖项。"
-
-msgid "Failed to save the draw record. Please try again later."
-msgstr "抽奖记录写入失败，请稍后重试。"
-
-msgid "Congratulations. Claim to generate your coupon."
-msgstr "恭喜中奖，点击领取即可生成优惠券。"
-
-msgid "Thanks for participating. Better luck next time."
-msgstr "谢谢参与，祝你下次好运。"
-
-msgid "Please log in before claiming the coupon."
-msgstr "请先登录后再领取优惠券。"
-
-msgid "Invalid claim parameters."
-msgstr "领取参数无效。"
-
-msgid "The draw record does not exist."
-msgstr "抽奖记录不存在。"
-
-msgid "You are not allowed to claim this coupon."
-msgstr "无权领取该优惠券。"
-
-msgid "This record did not win, so the coupon cannot be claimed."
-msgstr "该记录未中奖，无法领取优惠券。"
-
-msgid "The coupon has already been claimed and can be copied directly."
-msgstr "优惠券已领取，可直接复制使用。"
-
-msgid "Claim successful. Your coupon has been generated."
-msgstr "领取成功，优惠券已生成。"
-
-msgid "Please log in before viewing draw records."
-msgstr "请先登录后再查看抽奖记录。"
-
-msgid "Invalid lottery identifier."
-msgstr "抽奖活动标识无效。"
-
-msgid "Lottery configuration is missing. Refresh the page and try again."
-msgstr "抽奖配置缺失，请刷新页面后重试。"
-
-msgid "Failed to parse the lottery configuration."
-msgstr "抽奖配置解析失败。"
-
-msgid "Lottery configuration validation failed. Refresh the page and try again."
-msgstr "抽奖配置校验失败，请刷新页面后重试。"
-
-msgid "The lottery configuration format is invalid."
-msgstr "抽奖配置格式无效。"
-
-msgid "The event has not started yet."
-msgstr "活动尚未开始。"
-
-msgid "The event has ended."
-msgstr "活动已结束。"
-
-msgid "The prize pool has been exhausted. The draw has ended."
-msgstr "奖池已抽完，抽奖已结束。"
-
-msgid "Participation Rules"
-msgstr "参与规则"
-
-msgid "Participants"
-msgstr "参与对象"
-
-msgid "Logged-in users only"
-msgstr "仅限登录用户"
-
-msgid "Lottery Claim - %1$s %2$s"
-msgstr "抽奖领取 - %1$s %2$s"
-
-msgid "Per-Person Total Draws"
-msgstr "每人总抽奖次数"
-
-msgid "Per-Person Daily Draws"
-msgstr "每人每日抽奖次数"
-
-msgid "Per-Person Total Wins"
-msgstr "每人总中奖次数"
-
-msgid "Prize Pool"
-msgstr "奖池"
-
-msgid "Start Time"
-msgstr "开始时间"
-
-msgid "End Time"
-msgstr "结束时间"
-
-msgid "Coupon Type"
-msgstr "优惠类型"
-
-msgid "Percentage Discount"
-msgstr "百分比折扣"
-
-msgid "Fixed Amount Discount"
-msgstr "固定金额优惠"
-
-msgid "Validity Period"
-msgstr "有效期"
-
-msgid "Prize Settings"
-msgstr "奖项设置"
-
-msgid "Prize Rules"
-msgstr "奖项规则"
-
-msgid "You have reached the participation limit."
-msgstr "已达到可参与次数上限。"
-
-msgid "You have reached the winning limit for this draw."
-msgstr "已达到该抽奖的中奖次数上限。"
-
-msgid "Your draw chances for today have been used up."
-msgstr "今日抽奖次数已用完。"
-
-msgid "%s%% off"
-msgstr "减%s%%"
-
-msgid "The current user information is invalid, so the coupon could not be generated."
-msgstr "当前用户信息无效，无法生成优惠券。"
-
-msgid "The current prize amount is invalid, so the coupon could not be generated."
-msgstr "当前奖项金额无效，无法生成优惠券。"
-
-msgid "The draw record is invalid, so the coupon could not be generated."
-msgstr "抽奖记录无效，无法生成优惠券。"
-
-msgid "Failed to generate the coupon. Please try again later."
-msgstr "优惠券生成失败，请稍后重试。"
-
-msgid "The draw is busy right now. Please try again in a moment."
-msgstr "当前抽奖请求较多，请稍后再试。"
-
-msgid "The draw did not complete successfully. Please try again."
-msgstr "抽奖未成功完成，请重试。"
-
-msgid "This draw record does not belong to the current lottery."
-msgstr "该抽奖记录不属于当前抽奖活动。"
-
-msgid "The coupon is being claimed right now. Please try again in a moment."
-msgstr "该优惠券正在领取中，请稍后再试。"
-
-msgid "The coupon claim did not complete successfully. Please try again."
-msgstr "优惠券领取未成功完成，请重试。"
-
-msgid "Won"
-msgstr "中奖"
-
-msgid "Not Won"
-msgstr "未中奖"
-
-msgid "Claimed"
-msgstr "已领取"
-
-msgid "Pending Claim"
-msgstr "待领取"
-
-msgid "Completed"
-msgstr "已完成"
-
-msgid "Invalid record tab."
-msgstr "记录标签无效。"
-
-msgid "Load More"
-msgstr "加载更多"
-
-msgid "Loading..."
-msgstr "加载中..."
-
-msgid "Expired"
-msgstr "已过期"
-
-msgid "This coupon claim has expired and can no longer be generated."
-msgstr "该优惠券领取已过期，无法再生成。"
-
-msgid "Coupon Details"
-msgstr "优惠券详情"
-
-msgid "%s days after winning"
-msgstr "中奖后 %s 天内有效"
-
-msgid "Draw Again"
-msgstr "再抽一次"
-
-msgid "Fixed Amount"
-msgstr "固定金额"
-
-msgid "Browse current offers and quickly find the best savings for your order."
-msgstr "浏览当前优惠，快速找到最适合你订单的优惠力度。"
-
-msgid "Coupon Lottery"
-msgstr "优惠券抽奖"
-
-msgid "Enter the draw now to unlock this event's exclusive offer. If you win, you can claim it right away."
-msgstr "立即参与抽奖，解锁本次活动专属优惠，中奖后可马上领取。"
-
-msgid "Featured Offers"
-msgstr "精选优惠"
-
-msgid "Learn More"
-msgstr "了解更多"
-
-msgid "Limited-Time Offers"
-msgstr "限时优惠"
-
-msgid "This is a description you can edit in Elementor."
-msgstr "这里是一段可在 Elementor 中编辑的描述内容。"
-
-msgid "Your Card Title"
-msgstr "你的卡片标题"
-
-msgid "e.g. Featured Offers"
-msgstr "例如：精选优惠"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1245
-msgid "No active coupons are available right now."
-msgstr "当前没有可用的优惠券。"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1713 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:377
-msgid "Per-Person Daily Wins"
-msgstr "每人每日中奖次数"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:867
-msgid "You have reached today's winning limit."
-msgstr "你今天的中奖次数已达上限。"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1771 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1812
-msgid "%d more"
-msgstr "另有 %d 个"
-
-msgid "Login temporarily restricted. Please try again later."
-msgstr "登录暂时受限，请稍后重试。"
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1665
+msgid "Cannot Be Combined"
+msgstr "不可叠加使用"
 
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
 msgid "Checkout is currently under maintenance. Please try placing your order again later."
-msgstr "当前结账功能正在维护中，请稍后再尝试下单。"
+msgstr "结账系统正在维护中，暂不支持下单，请稍后再试。"
 
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
 msgid "Checkout is under maintenance"
 msgstr "结账维护中"
 
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:673 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+msgid "Claim Coupon"
+msgstr "立即领券"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1524 src/plugin-extensions/elementor-widgets/index.php:684
+msgid "Claimed"
+msgstr "已领取"
+
+#: src/plugin-extensions/elementor-widgets/index.php:645 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975
+msgid "Close"
+msgstr "关闭"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1527
+msgid "Completed"
+msgstr "已完成"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1729 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1702
+msgid "Conditions"
+msgstr "使用门槛"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "恭喜中奖！点击领券即可生成您的专属优惠码。"
+
+#: src/plugin-extensions/elementor-widgets/index.php:641 src/plugin-extensions/elementor-widgets/index.php:667 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1955 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2029
+msgid "Copied"
+msgstr "已复制"
+
+#: src/plugin-extensions/elementor-widgets/index.php:677
+msgid "Copy"
+msgstr "复制"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1957 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+msgid "Copy Code"
+msgstr "复制优惠码"
+
+#: src/plugin-extensions/elementor-widgets/index.php:666 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
+msgid "Copy Promo Code"
+msgstr "复制优惠码"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "本次抽奖未能完成，请重新尝试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "优惠券领取未完成，请重试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1354
+msgid "Could not issue your coupon. Please try again later."
+msgstr "优惠券发放失败，请稍后重试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:511
+msgid "Could not load the draw configuration."
+msgstr "活动配置加载失败。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "抽奖记录保存失败，请稍后重试。"
+
+#: src/plugin-extensions/elementor-widgets/index.php:675 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+msgid "Coupon Details"
+msgstr "优惠券说明"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+msgid "Coupon Type"
+msgstr "折扣类型"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "领取成功，专属优惠码已生成。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
+msgid "Current Result"
+msgstr "本次中奖结果"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753
+msgid "Daily Draws per Member"
+msgstr "每人每日可抽次数"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1757
+msgid "Daily Wins per Member"
+msgstr "每人每日中奖上限"
+
+#: src/plugin-extensions/elementor-widgets/index.php:676 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1971 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2020
+msgid "Details"
+msgstr "使用说明"
+
+#: src/plugin-extensions/elementor-widgets/index.php:678 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
+msgid "Draw Again"
+msgstr "再抽一次"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:974
+msgid "Draw History"
+msgstr "抽奖记录"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
+msgid "Draw Now"
+msgstr "立即抽奖"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:922
+msgid "Draw Result"
+msgstr "抽奖结果"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "活动规则"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:519 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:638 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:650
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "活动配置校验未通过，请刷新页面后重试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:503
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "暂未获取到活动配置，请刷新页面后重试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "未找到对应的抽奖记录。"
+
+#: src/plugin-extensions/elementor-widgets/index.php:660
+msgid "Drawing..."
+msgstr "抽奖中..."
+
+#: src/plugin-extensions/elementor-widgets/index.php:674
+msgid "Edit"
+msgstr "编辑"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1701
+msgid "Eligibility"
+msgstr "适用范围"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1244
+msgid "Enable WooCommerce before using the Coupons widget."
+msgstr "使用优惠券展示小部件前，请先启用 WooCommerce。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1779
+msgid "End Time"
+msgstr "结束时间"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
+msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
+msgstr "立即参与抽奖，解锁活动专属礼遇，中奖后可即时领券。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "结账时输入此优惠码即可抵扣。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1672
+msgid "Exclude Sale Items"
+msgstr "特价商品不适用"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634
+msgid "Excluded Brands"
+msgstr "不适用品牌"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1612
+msgid "Excluded Categories"
+msgstr "不适用类目"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1619
+msgid "Excluded Products"
+msgstr "不适用商品"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Expired"
+msgstr "已过期"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "浏览门店当前优惠，挑选最适合您订单的折扣方案。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
+msgid "Featured Offers"
+msgstr "精选优惠"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1375
+msgid "Fixed Amount"
+msgstr "立减金额"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787
+msgid "Fixed Amount Discount"
+msgstr "固定金额立减"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1658
+msgid "Free Shipping"
+msgstr "免运费"
+
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
 msgid "Got it"
 msgstr "我知道了"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1395
+msgid "Group %d"
+msgstr "分组 %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "当前参与人数较多，请稍后再试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1292
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "当前账号信息异常，无法发放优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "领券请求参数无效。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:527
+msgid "Invalid draw configuration format."
+msgstr "活动配置格式无效。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1275
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "抽奖记录无效，无法发放优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:438
+msgid "Invalid draw identifier."
+msgstr "活动标识无效。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:471
+msgid "Invalid history tab."
+msgstr "记录分类无效。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1301
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "奖项面额配置异常，无法发放优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "了解详情"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1688
+msgid "Limit per Customer"
+msgstr "每人限用次数"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "限时特惠"
+
+#: src/plugin-extensions/elementor-widgets/index.php:671
+msgid "Load More"
+msgstr "加载更多"
+
+#: src/plugin-extensions/elementor-widgets/index.php:672
+msgid "Loading..."
+msgstr "加载中..."
+
+#: src/wp-optimize/security/login-protection.php:153
+msgid "Login temporarily restricted. Please try again later."
+msgstr "登录尝试过于频繁，请稍后重试。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "幸运抽奖"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1377
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "抽奖礼遇 · %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1695
+msgid "Max Eligible Items"
+msgstr "单笔限享件数"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1679 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1651
+msgid "Maximum Spend"
+msgstr "最高订单金额"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1672 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1644
+msgid "Minimum Spend"
+msgstr "最低消费门槛"
+
+#: src/plugin-extensions/elementor-widgets/index.php:668
+msgid "My Entries"
+msgstr "我的记录"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1886
+msgid "No Expiry"
+msgstr "长期有效"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1794
+msgid "No Expiry Date"
+msgstr "永久有效"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "No Win"
+msgstr "未中奖"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1253
+msgid "No active coupons are available right now."
+msgstr "当前暂无可用优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/index.php:670
+msgid "No draw history yet."
+msgstr "暂无抽奖记录。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "当前活动暂无可抽取的奖项。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Offer"
+msgstr "专属优惠"
+
+#: src/plugin-extensions/elementor-widgets/index.php:643 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
+msgid "Offer Details"
+msgstr "优惠详情"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1564
+msgid "Order Discount"
+msgstr "整单立减"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1741
+msgid "Participants"
+msgstr "参与资格"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1827
+msgid "Participation Rules"
+msgstr "参与规则"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1374 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1560
+msgid "Percentage Discount"
+msgstr "百分比折扣"
+
 #: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
 msgid "Please check your contact details, address and order notes, then try again."
-msgstr "请检查您的联系方式、收货地址和订单备注后重试。"
+msgstr "请核对您的联系方式、收货地址及订单备注后再试。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "请先启用 WooCommerce 插件。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "请先登录后再领取优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "请先登录后再参与抽奖。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429
+msgid "Please sign in to view draw history."
+msgstr "请先登录后查看抽奖记录。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1761
+msgid "Prize Pool"
+msgstr "奖池总量"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1829
+msgid "Prize Rules"
+msgstr "奖项说明"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1828
+msgid "Prize Settings"
+msgstr "奖项设置"
+
+#: src/plugin-extensions/elementor-widgets/index.php:665 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "奖池余量：%d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:659
+msgid "Processing, please wait..."
+msgstr "正在处理，请稍候..."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1568
+msgid "Product Discount"
+msgstr "单品立减"
+
+#: src/plugin-extensions/elementor-widgets/index.php:642 src/plugin-extensions/elementor-widgets/index.php:681 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
+msgid "Promo Code"
+msgstr "优惠码"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1703
+msgid "Redemption Limits"
+msgstr "使用限制"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+msgid "Registered members only"
+msgstr "仅限登录会员"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1873
+msgid "Remaining"
+msgstr "剩余名额"
+
+#: src/plugin-extensions/elementor-widgets/index.php:664 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "今日剩余：%d 次"
+
+#: src/plugin-extensions/elementor-widgets/index.php:683
+msgid "Result"
+msgstr "结果"
+
+#: src/plugin-extensions/elementor-widgets/index.php:640 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1992
+msgid "Show Less"
+msgstr "收起"
+
+#: src/plugin-extensions/elementor-widgets/index.php:639 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1991 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1996
+msgid "Show More"
+msgstr "展开更多"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772
+msgid "Start Time"
+msgstr "开始时间"
+
+#: src/plugin-extensions/elementor-widgets/index.php:682
+msgid "Status"
+msgstr "状态"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1088 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1103 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1118 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1130 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1186 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1208 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1553 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1821
+msgid "Thanks for participating"
+msgstr "谢谢参与"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "感谢参与，祝您下次好运。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "该优惠券已过领取有效期，无法再发放。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:864
+msgid "The event has ended."
+msgstr "本期活动已结束。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:854
+msgid "The event has not started yet."
+msgstr "活动尚未开始，敬请期待。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1286 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "您已领取该优惠券，直接复制下方优惠码即可使用。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "该记录不属于当前抽奖活动。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "该记录未中奖，无法领取优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/index.php:680
+msgid "Time"
+msgstr "时间"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745
+msgid "Total Draws per Member"
+msgstr "每人累计可抽次数"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1681
+msgid "Total Redemptions"
+msgstr "总可用次数"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718
+msgid "Total Uses per Coupon"
+msgstr "单券总可用次数"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
+msgid "Total Wins per Member"
+msgstr "每人累计中奖上限"
+
+#: src/plugin-extensions/elementor-widgets/index.php:663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "累计剩余：%d 次"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Unclaimed"
+msgstr "待领取"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1951 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1865
+msgid "Unlimited"
+msgstr "不限"
+
+#: src/plugin-extensions/elementor-widgets/index.php:679
+msgid "User"
+msgstr "会员"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1722
+msgid "Uses per Customer"
+msgstr "单券每人限用次数"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1899
+msgid "Valid Until"
+msgstr "有效期至"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Valid for %s days after winning"
+msgstr "中奖后 %s 天内有效"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1790
+msgid "Validity Period"
+msgstr "有效期"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "Won"
+msgstr "已中奖"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1694 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1659 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1673
+msgid "Yes"
+msgstr "是"
+
+#: src/plugin-extensions/elementor-widgets/index.php:662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "当前符合条件，可立即参与抽奖。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "您无权领取此优惠券。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:921
+msgid "You have reached the entry limit for this event."
+msgstr "您已达到本期活动的参与次数上限。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:901
+msgid "You have reached the win limit for this event."
+msgstr "您已达到本期活动的中奖次数上限。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:911
+msgid "You have reached today's win limit."
+msgstr "您今日的中奖次数已达上限。"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:931
+msgid "You have used all your draws for today."
+msgstr "您今日的抽奖次数已用完。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "卡片标题"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "优惠券正在发放中，请稍候再试。"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "例如：精选优惠"

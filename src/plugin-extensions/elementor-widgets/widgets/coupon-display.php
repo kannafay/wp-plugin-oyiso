@@ -110,7 +110,7 @@ class Coupons extends Widget_Base
         $this->add_control('banner_description', [
             'label'   => '描述',
             'type'    => Controls_Manager::TEXTAREA,
-            'default' => oyiso_t('Browse current offers and quickly find the best savings for your order.'),
+            'default' => oyiso_t('Explore active offers and find the best savings for your order.'),
         ]);
 
         $this->end_controls_section();
@@ -1489,7 +1489,7 @@ class Coupons extends Widget_Base
             'code'           => $code,
             'discount'       => $this->format_coupon_discount($coupon),
             'discount_label' => $this->format_coupon_type_label($coupon),
-            'description'    => $description ?: oyiso_t('Apply this code at checkout to claim the offer.'),
+            'description'    => $description ?: oyiso_t('Enter this promo code at checkout to apply the discount.'),
             'scope'          => $this->format_coupon_scope($coupon),
             'remaining'      => $this->get_coupon_remaining_data($coupon),
             'validity'       => $this->get_coupon_validity_data($coupon),
@@ -1662,7 +1662,7 @@ class Coupons extends Widget_Base
 
         if ($coupon->get_individual_use()) {
             $conditions_rows[] = $this->format_coupon_scope_row(
-                oyiso_t('Individual Use Only'),
+                oyiso_t('Cannot Be Combined'),
                 esc_html(oyiso_t('Yes'))
             );
         }
@@ -1678,21 +1678,21 @@ class Coupons extends Widget_Base
 
         if ($usage_limit > 0) {
             $limit_rows[] = $this->format_coupon_scope_row(
-                oyiso_t('Total Usage Limit'),
+                oyiso_t('Total Redemptions'),
                 esc_html((string) $usage_limit)
             );
         }
 
         if ($usage_limit_per_user > 0) {
             $limit_rows[] = $this->format_coupon_scope_row(
-                oyiso_t('Per-Customer Limit'),
+                oyiso_t('Limit per Customer'),
                 esc_html((string) $usage_limit_per_user)
             );
         }
 
         if ($item_limit > 0) {
             $limit_rows[] = $this->format_coupon_scope_row(
-                oyiso_t('Item Quantity Limit'),
+                oyiso_t('Max Eligible Items'),
                 esc_html((string) $item_limit)
             );
         }
@@ -1700,7 +1700,7 @@ class Coupons extends Widget_Base
         return implode('', [
             $this->format_coupon_scope_section(oyiso_t('Eligibility'), $eligibility_rows),
             $this->format_coupon_scope_section(oyiso_t('Conditions'), $conditions_rows),
-            $this->format_coupon_scope_section(oyiso_t('Usage Limits'), $limit_rows),
+            $this->format_coupon_scope_section(oyiso_t('Redemption Limits'), $limit_rows),
         ]);
     }
 
@@ -1861,7 +1861,7 @@ class Coupons extends Widget_Base
 
         if ($usage_limit <= 0) {
             return [
-                'label' => oyiso_t('Remaining Quantity'),
+                'label' => oyiso_t('Remaining'),
                 'value' => oyiso_t('Unlimited'),
                 'percent' => 100,
             ];
@@ -1870,7 +1870,7 @@ class Coupons extends Widget_Base
         $remaining = max(0, $usage_limit - $usage_count);
 
         return [
-            'label' => oyiso_t('Remaining Quantity'),
+            'label' => oyiso_t('Remaining'),
             'value' => oyiso_t_sprintf('%1$d / %2$d', $remaining, $usage_limit),
             'percent' => max(0, min(100, ($remaining / $usage_limit) * 100)),
         ];

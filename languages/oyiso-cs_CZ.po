@@ -1,614 +1,611 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"PO-Revision-Date: 2026-07-14 14:43+0800\n"
+"PO-Revision-Date: 2026-12-06 11:55+0000\n"
 "Language: cs_CZ\n"
-"Language-Team: Czech\n"
+"Language-Team: Czech (Czech Republic)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
-"X-Generator: Codex\n"
+"X-Domain: oyiso\n"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1874
 msgid "%1$d / %2$d"
 msgstr "%1$d / %2$d"
 
-#: src/plugin-extensions/elementor-widgets/index.php:739
+#: src/plugin-extensions/elementor-widgets/index.php:644
 msgid "%1$s - Offer Details"
-msgstr "%1$s – Podrobnosti nabídky"
+msgstr "%1$s – Podrobnosti akce"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1771 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1812
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1781 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1822
 msgid "%d more"
 msgstr "dalších %d"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1667 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
-msgid "%s days after winning"
-msgstr "Počet dní od výhry: %s"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1146
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1190
 msgid "%s%% off"
-msgstr "sleva %s%%"
+msgstr "-%s%%"
 
-#: src/plugin-extensions/elementor-widgets/index.php:756
+#: src/plugin-extensions/elementor-widgets/index.php:661
 msgid "Action failed. Please try again later."
-msgstr "Akce se nezdařila. Zkuste to prosím později."
+msgstr "Akci se nepodařilo dokončit. Zkuste to prosím později."
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1246
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1254
 msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
 msgstr "Nejprve přidejte skupinu kupónů a v nastavení widgetu vyberte kupóny WooCommerce."
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1430 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1522
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "Doplňte krátký popis této karty v Elementoru."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1440 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1532
 msgid "All"
 msgstr "Vše"
 
-#: src/plugin-extensions/elementor-widgets/index.php:764
-msgid "All Records"
-msgstr "Všechny záznamy"
+#: src/plugin-extensions/elementor-widgets/index.php:669
+msgid "All Entries"
+msgstr "Všechna losování"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1617
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "Fond výher byl vyčerpán. Losování bylo ukončeno."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
 msgid "Applies to Brands"
 msgstr "Platí pro značky"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1605 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1595
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1605
 msgid "Applies to Categories"
 msgstr "Platí pro kategorie"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1598 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1588
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1598
 msgid "Applies to Products"
 msgstr "Platí pro produkty"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1482
-msgid "Apply this code at checkout to claim the offer."
-msgstr "Chcete-li nabídku využít, zadejte tento kód v pokladně."
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1665
+msgid "Cannot Be Combined"
+msgstr "Nelze kombinovat s jinými slevami"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
-msgid "Browse current offers and quickly find the best savings for your order."
-msgstr "Projděte si aktuální nabídky a rychle najděte nejlepší slevu pro svou objednávku."
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Pokladna je momentálně nedostupná z důvodu technické údržby. Zkuste prosím dokončit objednávku později."
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:189 src/plugin-extensions/elementor-widgets/index.php:768 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "Technická údržba pokladny"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:673 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
 msgid "Claim Coupon"
 msgstr "Vyzvednout kupón"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:356
-msgid "Claim successful. Your coupon has been generated."
-msgstr "Vyzvednutí proběhlo úspěšně. Váš kupón byl vytvořen."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1480 src/plugin-extensions/elementor-widgets/index.php:779
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1524 src/plugin-extensions/elementor-widgets/index.php:684
 msgid "Claimed"
 msgstr "Vyzvednuto"
 
-#: src/plugin-extensions/elementor-widgets/index.php:740 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975
+#: src/plugin-extensions/elementor-widgets/index.php:645 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975
 msgid "Close"
 msgstr "Zavřít"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1483
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1527
 msgid "Completed"
 msgstr "Dokončeno"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1685 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1692
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1729 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1702
 msgid "Conditions"
-msgstr "Podmínky"
+msgstr "Podmínky uplatnění"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:185
-msgid "Congratulations. Claim to generate your coupon."
-msgstr "Gratulujeme! Vyzvedněte si výhru a získejte svůj kupón."
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "Gratulujeme! Vyzvedněte si výhru a vygenerujte svůj slevový kód."
 
-#: src/plugin-extensions/elementor-widgets/index.php:736 src/plugin-extensions/elementor-widgets/index.php:762 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1945 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2019
+#: src/plugin-extensions/elementor-widgets/index.php:641 src/plugin-extensions/elementor-widgets/index.php:667 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1955 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2029
 msgid "Copied"
 msgstr "Zkopírováno"
 
-#: src/plugin-extensions/elementor-widgets/index.php:772
+#: src/plugin-extensions/elementor-widgets/index.php:677
 msgid "Copy"
 msgstr "Kopírovat"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1947 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2021
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1957 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
 msgid "Copy Code"
 msgstr "Kopírovat kód"
 
-#: src/plugin-extensions/elementor-widgets/index.php:761 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
-msgid "Copy Coupon Code"
-msgstr "Kopírovat kód kupónu"
+#: src/plugin-extensions/elementor-widgets/index.php:666 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
+msgid "Copy Promo Code"
+msgstr "Kopírovat slevový kód"
 
-#: src/plugin-extensions/elementor-widgets/index.php:737 src/plugin-extensions/elementor-widgets/index.php:776 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
-msgid "Coupon Code"
-msgstr "Kód kupónu"
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "Losování se nepodařilo dokončit. Zkuste to prosím znovu."
 
-#: src/plugin-extensions/elementor-widgets/index.php:770 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:422 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "Vyzvednutí kupónu se nepodařilo dokončit. Zkuste to prosím znovu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1354
+msgid "Could not issue your coupon. Please try again later."
+msgstr "Slevový kupón se nepodařilo vystavit. Zkuste to prosím později."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:511
+msgid "Could not load the draw configuration."
+msgstr "Nastavení losování se nepodařilo načíst."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "Účast v losování se nepodařilo uložit. Zkuste to prosím později."
+
+#: src/plugin-extensions/elementor-widgets/index.php:675 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
 msgid "Coupon Details"
-msgstr "Podrobnosti kupónu"
+msgstr "Podmínky kupónu"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
-msgid "Coupon Lottery"
-msgstr "Losování kupónů"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
 msgid "Coupon Type"
-msgstr "Typ kupónu"
+msgstr "Typ slevy"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686
-msgid "Coupon Usage Limits"
-msgstr "Limity použití kupónu"
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "Kupón byl vyzvednut. Váš slevový kód je připraven k použití."
 
-#: src/plugin-extensions/elementor-widgets/index.php:771 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1961 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2010
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
+msgid "Current Result"
+msgstr "Aktuální výsledek"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753
+msgid "Daily Draws per Member"
+msgstr "Denní limit losování / účet"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1757
+msgid "Daily Wins per Member"
+msgstr "Denní limit výher / účet"
+
+#: src/plugin-extensions/elementor-widgets/index.php:676 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1971 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2020
 msgid "Details"
 msgstr "Podrobnosti"
 
-#: src/plugin-extensions/elementor-widgets/index.php:773 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
+#: src/plugin-extensions/elementor-widgets/index.php:678 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
 msgid "Draw Again"
 msgstr "Losovat znovu"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:974
+msgid "Draw History"
+msgstr "Historie losování"
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
 msgid "Draw Now"
 msgstr "Losovat nyní"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:974
-msgid "Draw Records"
-msgstr "Záznamy losování"
-
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:922
 msgid "Draw Result"
 msgstr "Výsledek losování"
 
-#: src/plugin-extensions/elementor-widgets/index.php:755
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "Pravidla losování"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:519 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:638 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:650
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "Ověření nastavení losování se nezdařilo. Obnovte stránku a zkuste to znovu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:503
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "Nastavení losování není dostupné. Obnovte stránku a zkuste to znovu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "Záznam losování nebyl nalezen."
+
+#: src/plugin-extensions/elementor-widgets/index.php:660
 msgid "Drawing..."
 msgstr "Probíhá losování..."
 
-#: src/plugin-extensions/elementor-widgets/index.php:769
+#: src/plugin-extensions/elementor-widgets/index.php:674
 msgid "Edit"
 msgstr "Upravit"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1684 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1691
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1701
 msgid "Eligibility"
-msgstr "Podmínky účasti"
+msgstr "Rozsah platnosti"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1237
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1244
 msgid "Enable WooCommerce before using the Coupons widget."
-msgstr "Před použitím widgetu Kupóny povolte WooCommerce."
+msgstr "Před použitím widgetu Kupóny aktivujte WooCommerce."
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1735 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:390
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1779
 msgid "End Time"
-msgstr "Čas ukončení"
+msgstr "Ukončení akce"
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
-msgid "Enter the draw now to unlock this event's exclusive offer. If you win, you can claim it right away."
-msgstr "Zapojte se nyní do losování a odemkněte exkluzivní nabídku této akce. Pokud vyhrajete, můžete si ji ihned vyzvednout."
+msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
+msgstr "Zapojte se do losování a získejte exkluzivní slevu – výherci si mohou kód vyzvednout ihned."
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:468
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "Zadejte tento slevový kód v košíku pro uplatnění slevy."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1672
 msgid "Exclude Sale Items"
-msgstr "Vyloučit zlevněné položky"
+msgstr "Neplatí na zlevněné zboží"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1624
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634
 msgid "Excluded Brands"
 msgstr "Vyloučené značky"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1612 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1602 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:506
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1612
 msgid "Excluded Categories"
 msgstr "Vyloučené kategorie"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1619 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1609 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:490
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1619
 msgid "Excluded Products"
 msgstr "Vyloučené produkty"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1482
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
 msgid "Expired"
 msgstr "Platnost vypršela"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1310
-msgid "Failed to generate the coupon. Please try again later."
-msgstr "Kupón se nepodařilo vytvořit. Zkuste to prosím později."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:467
-msgid "Failed to parse the lottery configuration."
-msgstr "Nastavení losování se nepodařilo zpracovat."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:171
-msgid "Failed to save the draw record. Please try again later."
-msgstr "Záznam losování se nepodařilo uložit. Zkuste to prosím později."
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "Prohlédněte si aktuální akce a vyberte nejvýhodnější slevu pro svou objednávku."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
 msgid "Featured Offers"
 msgstr "Doporučené nabídky"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1331 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:112
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1375
 msgid "Fixed Amount"
 msgstr "Pevná částka"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1743
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787
 msgid "Fixed Amount Discount"
-msgstr "Sleva pevnou částkou"
+msgstr "Fixní sleva"
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1648
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1658
 msgid "Free Shipping"
 msgstr "Doprava zdarma"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1385
-msgid "Group %d"
-msgstr "Skupina %d"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1655 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:461
-msgid "Individual Use Only"
-msgstr "Pouze pro samostatné použití"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233
-msgid "Invalid claim parameters."
-msgstr "Neplatné parametry pro vyzvednutí."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:123 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:394
-msgid "Invalid lottery identifier."
-msgstr "Neplatný identifikátor losování."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:427
-msgid "Invalid record tab."
-msgstr "Neplatná záložka záznamů."
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1685
-msgid "Item Quantity Limit"
-msgstr "Limit počtu položek"
-
-#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
-msgid "Learn More"
-msgstr "Zjistit více"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
-msgid "Limited-Time Offers"
-msgstr "Časově omezené nabídky"
-
-#: src/plugin-extensions/elementor-widgets/index.php:766
-msgid "Load More"
-msgstr "Načíst další"
-
-#: src/plugin-extensions/elementor-widgets/index.php:767
-msgid "Loading..."
-msgstr "Načítání..."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1698
-msgid "Logged-in users only"
-msgstr "Pouze přihlášení uživatelé"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1333
-msgid "Lottery Claim - %1$s %2$s"
-msgstr "Výhra z losování – %1$s %2$s"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
-msgid "Lottery Rules"
-msgstr "Pravidla losování"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:459
-msgid "Lottery configuration is missing. Refresh the page and try again."
-msgstr "Nastavení losování chybí. Obnovte stránku a zkuste to znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:475 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:594 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:606
-msgid "Lottery configuration validation failed. Refresh the page and try again."
-msgstr "Ověření nastavení losování se nezdařilo. Obnovte stránku a zkuste to znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1635 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1641 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:443
-msgid "Maximum Spend"
-msgstr "Maximální útrata"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1628 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:436
-msgid "Minimum Spend"
-msgstr "Minimální útrata"
-
-#: src/plugin-extensions/elementor-widgets/index.php:763
-msgid "My Records"
-msgstr "Moje záznamy"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1876
-msgid "No Expiry"
-msgstr "Bez omezení platnosti"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1750
-msgid "No Expiry Date"
-msgstr "Bez data vypršení platnosti"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1245
-msgid "No active coupons are available right now."
-msgstr "V tuto chvíli nejsou k dispozici žádné aktivní kupóny."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:159
-msgid "No available lottery prizes are configured right now."
-msgstr "V tuto chvíli nejsou nastaveny žádné dostupné výhry."
-
-#: src/plugin-extensions/elementor-widgets/index.php:765
-msgid "No records yet."
-msgstr "Zatím žádné záznamy."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1477
-msgid "Not Won"
-msgstr "Bez výhry"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1561
-msgid "Offer"
-msgstr "Nabídka"
-
-#: src/plugin-extensions/elementor-widgets/index.php:738 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
-msgid "Offer Details"
-msgstr "Podrobnosti nabídky"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1554
-msgid "Order Discount"
-msgstr "Sleva na objednávku"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1697
-msgid "Participants"
-msgstr "Účastníci"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1783 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:342
-msgid "Participation Rules"
-msgstr "Pravidla účasti"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1482
-msgid "Pending Claim"
-msgstr "Čeká na vyzvednutí"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1678
-msgid "Per-Coupon Per-Customer Limit"
-msgstr "Limit na kupón a zákazníka"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1674
-msgid "Per-Coupon Total Usage Limit"
-msgstr "Celkový limit použití jednoho kupónu"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1678
-msgid "Per-Customer Limit"
-msgstr "Limit na zákazníka"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1709 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:369
-msgid "Per-Person Daily Draws"
-msgstr "Počet losování za den na osobu"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1713 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:377
-msgid "Per-Person Daily Wins"
-msgstr "Počet výher za den na osobu"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:353
-msgid "Per-Person Total Draws"
-msgstr "Celkový počet losování na osobu"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1705 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:361
-msgid "Per-Person Total Wins"
-msgstr "Celkový počet výher na osobu"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1330 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1743 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1550 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:111
-msgid "Percentage Discount"
-msgstr "Procentní sleva"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:224 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
-msgid "Please enable WooCommerce first."
-msgstr "Nejprve povolte WooCommerce."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:218
-msgid "Please log in before claiming the coupon."
-msgstr "Pro vyzvednutí kupónu se nejprve přihlaste."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:113 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:84 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
-msgid "Please log in before joining the draw."
-msgstr "Pro účast v losování se nejprve přihlaste."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:385
-msgid "Please log in before viewing draw records."
-msgstr "Pro zobrazení záznamů losování se nejprve přihlaste."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1717 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:86
-msgid "Prize Pool"
-msgstr "Fond výher"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1785 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:209 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:302
-msgid "Prize Rules"
-msgstr "Pravidla výher"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1784
-msgid "Prize Settings"
-msgstr "Nastavení výher"
-
-#: src/plugin-extensions/elementor-widgets/index.php:760 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
-msgid "Prize pool remaining: %d"
-msgstr "Zbývá ve fondu výher: %d"
-
-#: src/plugin-extensions/elementor-widgets/index.php:754
-msgid "Processing, please wait..."
-msgstr "Probíhá zpracování, chvíli strpení..."
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1558
-msgid "Product Discount"
-msgstr "Sleva na produkt"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1854 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1863
-msgid "Remaining Quantity"
-msgstr "Zbývající množství"
-
-#: src/plugin-extensions/elementor-widgets/index.php:778
-msgid "Result"
-msgstr "Výsledek"
-
-#: src/plugin-extensions/elementor-widgets/index.php:735 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1982
-msgid "Show Less"
-msgstr "Zobrazit méně"
-
-#: src/plugin-extensions/elementor-widgets/index.php:734 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1981 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1986
-msgid "Show More"
-msgstr "Zobrazit více"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:385
-msgid "Start Time"
-msgstr "Čas zahájení"
-
-#: src/plugin-extensions/elementor-widgets/index.php:777
-msgid "Status"
-msgstr "Stav"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1044 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1059 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1074 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1086 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1142 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1164 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1184 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1509 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1777
-msgid "Thanks for participating"
-msgstr "Děkujeme za účast"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:186
-msgid "Thanks for participating. Better luck next time."
-msgstr "Děkujeme za účast. Příště přejeme více štěstí."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:369
-msgid "The coupon claim did not complete successfully. Please try again."
-msgstr "Vyzvednutí kupónu se nezdařilo. Zkuste to znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1242 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:326
-msgid "The coupon has already been claimed and can be copied directly."
-msgstr "Kupón již byl vyzvednut a můžete jej rovnou zkopírovat."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:284
-msgid "The coupon is being claimed right now. Please try again in a moment."
-msgstr "Kupón se právě vyzvedává. Zkuste to za chvíli znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1257
-msgid "The current prize amount is invalid, so the coupon could not be generated."
-msgstr "Aktuální hodnota výhry není platná, proto kupón nelze vytvořit."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1248
-msgid "The current user information is invalid, so the coupon could not be generated."
-msgstr "Údaje aktuálního uživatele nejsou platné, proto kupón nelze vytvořit."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:202
-msgid "The draw did not complete successfully. Please try again."
-msgstr "Losování nebylo úspěšně dokončeno. Zkuste to znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:133
-msgid "The draw is busy right now. Please try again in a moment."
-msgstr "Losování nyní nelze spustit. Zkuste to za chvíli znovu."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:241 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:298
-msgid "The draw record does not exist."
-msgstr "Záznam losování neexistuje."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1231
-msgid "The draw record is invalid, so the coupon could not be generated."
-msgstr "Záznam losování není platný, proto kupón nelze vytvořit."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:820
-msgid "The event has ended."
-msgstr "Akce skončila."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:810
-msgid "The event has not started yet."
-msgstr "Akce ještě nezačala."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:483
-msgid "The lottery configuration format is invalid."
-msgstr "Formát nastavení losování není platný."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:847
-msgid "The prize pool has been exhausted. The draw has ended."
-msgstr "Fond výher byl vyčerpán. Losování skončilo."
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
-msgid "This Result"
-msgstr "Tento výsledek"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:334
-msgid "This coupon claim has expired and can no longer be generated."
-msgstr "Lhůta pro vyzvednutí kupónu vypršela a kupón již nelze vytvořit."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:276
-msgid "This draw record does not belong to the current lottery."
-msgstr "Tento záznam nepatří k aktuálnímu losování."
-
-#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
-msgid "This is a description you can edit in Elementor."
-msgstr "Tento popis můžete upravit v Elementoru."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:253 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:314
-msgid "This record did not win, so the coupon cannot be claimed."
-msgstr "Tento záznam není výherní, proto kupón nelze vyzvednout."
-
-#: src/plugin-extensions/elementor-widgets/index.php:775
-msgid "Time"
-msgstr "Čas"
-
-#: src/plugin-extensions/elementor-widgets/index.php:759 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
-msgid "Today left: %d"
-msgstr "Dnes zbývá: %d"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1671
-msgid "Total Usage Limit"
-msgstr "Celkový limit použití"
-
-#: src/plugin-extensions/elementor-widgets/index.php:758 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
-msgid "Total left: %d"
-msgstr "Celkem zbývá: %d"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1721 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1907 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1855 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:90
-msgid "Unlimited"
-msgstr "Neomezeno"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1693
-msgid "Usage Limits"
-msgstr "Limity použití"
-
-#: src/plugin-extensions/elementor-widgets/index.php:774
-msgid "User"
-msgstr "Uživatel"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1875 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1889
-msgid "Valid Until"
-msgstr "Platí do"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1746
-msgid "Validity Period"
-msgstr "Doba platnosti"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1477
-msgid "Won"
-msgstr "Výhra"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1643 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1650 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1657 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:332
-msgid "Yes"
-msgstr "Ano"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:247 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:306
-msgid "You are not allowed to claim this coupon."
-msgstr "K vyzvednutí tohoto kupónu nemáte oprávnění."
-
-#: src/plugin-extensions/elementor-widgets/index.php:757 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
-msgid "You can join the draw now."
-msgstr "Nyní se můžete zapojit do losování."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:877
-msgid "You have reached the participation limit."
-msgstr "Dosáhli jste limitu účasti."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:857
-msgid "You have reached the winning limit for this draw."
-msgstr "Dosáhli jste limitu výher v tomto losování."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:867
-msgid "You have reached today's winning limit."
-msgstr "Dosáhli jste dnešního limitu výher."
-
-#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
-msgid "Your Card Title"
-msgstr "Nadpis vaší karty"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:887
-msgid "Your draw chances for today have been used up."
-msgstr "Vyčerpali jste všechny dnešní možnosti losování."
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
-msgid "e.g. Featured Offers"
-msgstr "např. Doporučené nabídky"
-
-msgid "Login temporarily restricted. Please try again later."
-msgstr "Přihlašování je dočasně omezeno. Zkuste to prosím znovu později."
-
-#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
-msgid "Checkout is currently under maintenance. Please try placing your order again later."
-msgstr "Pokladna je momentálně v údržbě. Zkuste prosím dokončit objednávku později."
-
-#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
-msgid "Checkout is under maintenance"
-msgstr "Údržba pokladny"
 
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
 msgid "Got it"
 msgstr "Rozumím"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1395
+msgid "Group %d"
+msgstr "Skupina %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "Systém je momentálně vytížený. Zkuste to prosím za okamžik znovu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1292
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "Neplatné údaje účtu. Slevový kupón nelze vystavit."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "Neplatné parametry požadavku."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:527
+msgid "Invalid draw configuration format."
+msgstr "Neplatný formát nastavení losování."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1275
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "Neplatný záznam losování. Slevový kupón nelze vystavit."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:438
+msgid "Invalid draw identifier."
+msgstr "Neplatný identifikátor losování."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:471
+msgid "Invalid history tab."
+msgstr "Neplatná záložka historie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1301
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "Neplatná hodnota výhry. Slevový kupón nelze vystavit."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "Zjistit více"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1688
+msgid "Limit per Customer"
+msgstr "Limit na zákazníka"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "Časově omezené nabídky"
+
+#: src/plugin-extensions/elementor-widgets/index.php:671
+msgid "Load More"
+msgstr "Načíst další"
+
+#: src/plugin-extensions/elementor-widgets/index.php:672
+msgid "Loading..."
+msgstr "Načítání..."
+
+#: src/wp-optimize/security/login-protection.php:153
+msgid "Login temporarily restricted. Please try again later."
+msgstr "Přihlašování je dočasně omezeno. Zkuste to prosím později."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "Slevové losování"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1377
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "Výhra z losování – %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1695
+msgid "Max Eligible Items"
+msgstr "Max. počet zlevněných položek"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1679 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1651
+msgid "Maximum Spend"
+msgstr "Maximální hodnota objednávky"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1672 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1644
+msgid "Minimum Spend"
+msgstr "Minimální hodnota objednávky"
+
+#: src/plugin-extensions/elementor-widgets/index.php:668
+msgid "My Entries"
+msgstr "Moje losování"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1886
+msgid "No Expiry"
+msgstr "Bez omezení platnosti"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1794
+msgid "No Expiry Date"
+msgstr "Bez data expirace"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "No Win"
+msgstr "Bez výhry"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1253
+msgid "No active coupons are available right now."
+msgstr "Momentálně nejsou k dispozici žádné aktivní slevové kupóny."
+
+#: src/plugin-extensions/elementor-widgets/index.php:670
+msgid "No draw history yet."
+msgstr "Zatím bez historie losování."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "Pro toto losování momentálně nejsou dostupné žádné výhry."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Offer"
+msgstr "Akce"
+
+#: src/plugin-extensions/elementor-widgets/index.php:643 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
+msgid "Offer Details"
+msgstr "Podrobnosti akce"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1564
+msgid "Order Discount"
+msgstr "Sleva na objednávku"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1741
+msgid "Participants"
+msgstr "Účastníci"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1827
+msgid "Participation Rules"
+msgstr "Podmínky účasti"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1374 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1560
+msgid "Percentage Discount"
+msgstr "Procentuální sleva"
+
 #: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
 msgid "Please check your contact details, address and order notes, then try again."
-msgstr "Zkontrolujte prosím své kontaktní údaje, adresu a poznámku k objednávce a zkuste to znovu."
+msgstr "Zkontrolujte prosím své kontaktní údaje, doručovací adresu a poznámku k objednávce a zkuste to znovu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "Nejprve prosím aktivujte WooCommerce."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "Pro vyzvednutí kupónu se prosím nejprve přihlaste."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "Pro účast v losování se prosím nejprve přihlaste."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429
+msgid "Please sign in to view draw history."
+msgstr "Pro zobrazení historie losování se prosím nejprve přihlaste."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1761
+msgid "Prize Pool"
+msgstr "Fond výher"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1829
+msgid "Prize Rules"
+msgstr "Pravidla výher"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1828
+msgid "Prize Settings"
+msgstr "Přehled výher"
+
+#: src/plugin-extensions/elementor-widgets/index.php:665 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "Zbývá výher: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:659
+msgid "Processing, please wait..."
+msgstr "Zpracováváme, chvíli strpení..."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1568
+msgid "Product Discount"
+msgstr "Sleva na produkt"
+
+#: src/plugin-extensions/elementor-widgets/index.php:642 src/plugin-extensions/elementor-widgets/index.php:681 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
+msgid "Promo Code"
+msgstr "Slevový kód"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1703
+msgid "Redemption Limits"
+msgstr "Limity uplatnění"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+msgid "Registered members only"
+msgstr "Pouze pro přihlášené zákazníky"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1873
+msgid "Remaining"
+msgstr "Zbývá"
+
+#: src/plugin-extensions/elementor-widgets/index.php:664 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "Dnes zbývá: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:683
+msgid "Result"
+msgstr "Výsledek"
+
+#: src/plugin-extensions/elementor-widgets/index.php:640 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1992
+msgid "Show Less"
+msgstr "Zobrazit méně"
+
+#: src/plugin-extensions/elementor-widgets/index.php:639 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1991 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1996
+msgid "Show More"
+msgstr "Zobrazit více"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772
+msgid "Start Time"
+msgstr "Zahájení akce"
+
+#: src/plugin-extensions/elementor-widgets/index.php:682
+msgid "Status"
+msgstr "Stav"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1088 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1103 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1118 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1130 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1186 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1208 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1553 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1821
+msgid "Thanks for participating"
+msgstr "Děkujeme za účast"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "Děkujeme za účast! Příště přejeme více štěstí."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "Lhůta pro vyzvednutí vypršela a kupón již nelze vystavit."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:864
+msgid "The event has ended."
+msgstr "Akce byla ukončena."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:854
+msgid "The event has not started yet."
+msgstr "Akce ještě nezačala."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1286 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "Tento kupón byl již vyzvednut. Pro uplatnění zkopírujte kód níže."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "Tento záznam nepatří k aktuálnímu losování."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "Tento záznam není výherní, kupón proto nelze vyzvednout."
+
+#: src/plugin-extensions/elementor-widgets/index.php:680
+msgid "Time"
+msgstr "Datum a čas"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745
+msgid "Total Draws per Member"
+msgstr "Celkový limit losování / účet"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1681
+msgid "Total Redemptions"
+msgstr "Celkový limit uplatnění"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718
+msgid "Total Uses per Coupon"
+msgstr "Celkový limit na kupón"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
+msgid "Total Wins per Member"
+msgstr "Celkový limit výher / účet"
+
+#: src/plugin-extensions/elementor-widgets/index.php:663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "Celkem zbývá: %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Unclaimed"
+msgstr "K vyzvednutí"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1951 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1865
+msgid "Unlimited"
+msgstr "Neomezeno"
+
+#: src/plugin-extensions/elementor-widgets/index.php:679
+msgid "User"
+msgstr "Uživatel"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1722
+msgid "Uses per Customer"
+msgstr "Limit na zákazníka / kupón"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1899
+msgid "Valid Until"
+msgstr "Platí do"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Valid for %s days after winning"
+msgstr "Platnost %s dnů od výhry"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1790
+msgid "Validity Period"
+msgstr "Doba platnosti"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "Won"
+msgstr "Výhra"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1694 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1659 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1673
+msgid "Yes"
+msgstr "Ano"
+
+#: src/plugin-extensions/elementor-widgets/index.php:662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "Nyní se můžete zapojit do losování."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "K vyzvednutí tohoto kupónu nemáte oprávnění."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:921
+msgid "You have reached the entry limit for this event."
+msgstr "Dosáhli jste limitu účastí pro tuto akci."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:901
+msgid "You have reached the win limit for this event."
+msgstr "Dosáhli jste limitu výher pro tuto akci."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:911
+msgid "You have reached today's win limit."
+msgstr "Dosáhli jste dnešního limitu výher."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:931
+msgid "You have used all your draws for today."
+msgstr "Vyčerpali jste všechny dnešní pokusy o losování."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "Název karty"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "Váš kupón se právě vystavuje. Zkuste to prosím za okamžik znovu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "např. Doporučené nabídky"

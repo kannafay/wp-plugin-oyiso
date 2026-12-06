@@ -1,0 +1,611 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Oyiso\n"
+"PO-Revision-Date: 2026-12-06 11:55+0000\n"
+"Language: ro_RO\n"
+"Language-Team: Romanian (Romania)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
+"X-Domain: oyiso\n"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1874
+msgid "%1$d / %2$d"
+msgstr "%1$d / %2$d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:644
+msgid "%1$s - Offer Details"
+msgstr "%1$s – Detaliile ofertei"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1781 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1822
+msgid "%d more"
+msgstr "încă %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1190
+msgid "%s%% off"
+msgstr "-%s%%"
+
+#: src/plugin-extensions/elementor-widgets/index.php:661
+msgid "Action failed. Please try again later."
+msgstr "Operațiunea a eșuat. Vă rugăm să încercați din nou mai târziu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1254
+msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
+msgstr "Adăugați mai întâi un grup de cupoane și selectați cupoanele WooCommerce din setările widgetului."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "Adăugați o scurtă descriere pentru acest card în Elementor."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1440 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1532
+msgid "All"
+msgstr "Toate"
+
+#: src/plugin-extensions/elementor-widgets/index.php:669
+msgid "All Entries"
+msgstr "Toate participările"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "Fondul de premii a fost epuizat. Extragerea s-a încheiat."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
+msgid "Applies to Brands"
+msgstr "Valabil pentru branduri"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1605
+msgid "Applies to Categories"
+msgstr "Valabil pentru categorii"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1598
+msgid "Applies to Products"
+msgstr "Valabil pentru produse"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1665
+msgid "Cannot Be Combined"
+msgstr "Nu se cumulează cu alte promoții"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Finalizarea comenzii este temporar indisponibilă din cauza lucrărilor de mentenanță. Vă rugăm să încercați din nou mai târziu."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "Finalizarea comenzii în mentenanță"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:673 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+msgid "Claim Coupon"
+msgstr "Revendică cuponul"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1524 src/plugin-extensions/elementor-widgets/index.php:684
+msgid "Claimed"
+msgstr "Revendicat"
+
+#: src/plugin-extensions/elementor-widgets/index.php:645 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975
+msgid "Close"
+msgstr "Închide"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1527
+msgid "Completed"
+msgstr "Finalizat"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1729 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1702
+msgid "Conditions"
+msgstr "Condiții de utilizare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "Felicitări! Revendicați premiul pentru a genera codul promoțional."
+
+#: src/plugin-extensions/elementor-widgets/index.php:641 src/plugin-extensions/elementor-widgets/index.php:667 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1955 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2029
+msgid "Copied"
+msgstr "Copiat"
+
+#: src/plugin-extensions/elementor-widgets/index.php:677
+msgid "Copy"
+msgstr "Copiază"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1957 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+msgid "Copy Code"
+msgstr "Copiază codul"
+
+#: src/plugin-extensions/elementor-widgets/index.php:666 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
+msgid "Copy Promo Code"
+msgstr "Copiază codul promoțional"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "Extragerea nu a putut fi finalizată. Vă rugăm să încercați din nou."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "Revendicarea nu a putut fi finalizată. Vă rugăm să încercați din nou."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1354
+msgid "Could not issue your coupon. Please try again later."
+msgstr "Cuponul nu a putut fi emis. Vă rugăm să încercați din nou mai târziu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:511
+msgid "Could not load the draw configuration."
+msgstr "Configurația extragerii nu a putut fi încărcată."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "Participarea nu a putut fi înregistrată. Vă rugăm să încercați din nou mai târziu."
+
+#: src/plugin-extensions/elementor-widgets/index.php:675 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+msgid "Coupon Details"
+msgstr "Detalii cupon"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+msgid "Coupon Type"
+msgstr "Tip reducere"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "Cupon revendicat cu succes. Codul promoțional este gata de utilizare."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
+msgid "Current Result"
+msgstr "Rezultatul curent"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753
+msgid "Daily Draws per Member"
+msgstr "Extrageri zilnice / cont"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1757
+msgid "Daily Wins per Member"
+msgstr "Câștiguri zilnice / cont"
+
+#: src/plugin-extensions/elementor-widgets/index.php:676 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1971 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2020
+msgid "Details"
+msgstr "Detalii"
+
+#: src/plugin-extensions/elementor-widgets/index.php:678 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
+msgid "Draw Again"
+msgstr "Extrage din nou"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:974
+msgid "Draw History"
+msgstr "Istoric extrageri"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
+msgid "Draw Now"
+msgstr "Extrage acum"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:922
+msgid "Draw Result"
+msgstr "Rezultatul extragerii"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "Regulament"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:519 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:638 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:650
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "Verificarea configurației a eșuat. Reîmprospătați pagina și încercați din nou."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:503
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "Configurația extragerii nu este disponibilă. Reîmprospătați pagina și încercați din nou."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "Participarea nu a fost găsită."
+
+#: src/plugin-extensions/elementor-widgets/index.php:660
+msgid "Drawing..."
+msgstr "Se extrage..."
+
+#: src/plugin-extensions/elementor-widgets/index.php:674
+msgid "Edit"
+msgstr "Editează"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1701
+msgid "Eligibility"
+msgstr "Eligibilitate"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1244
+msgid "Enable WooCommerce before using the Coupons widget."
+msgstr "Activați WooCommerce înainte de a folosi widgetul de cupoane."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1779
+msgid "End Time"
+msgstr "Data încheierii"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
+msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
+msgstr "Participați acum pentru șansa de a debloca o ofertă exclusivă — câștigătorii își pot revendica codul imediat."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "Introduceți acest cod promoțional la finalizarea comenzii pentru a aplica reducerea."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1672
+msgid "Exclude Sale Items"
+msgstr "Exclude produsele aflate deja la reducere"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634
+msgid "Excluded Brands"
+msgstr "Branduri excluse"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1612
+msgid "Excluded Categories"
+msgstr "Categorii excluse"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1619
+msgid "Excluded Products"
+msgstr "Produse excluse"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Expired"
+msgstr "Expirat"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "Descoperiți ofertele active și alegeți reducerea potrivită pentru comanda dumneavoastră."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
+msgid "Featured Offers"
+msgstr "Oferte recomandate"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1375
+msgid "Fixed Amount"
+msgstr "Sumă fixă"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787
+msgid "Fixed Amount Discount"
+msgstr "Reducere în sumă fixă"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1658
+msgid "Free Shipping"
+msgstr "Livrare gratuită"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+msgid "Got it"
+msgstr "Am înțeles"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1395
+msgid "Group %d"
+msgstr "Grupul %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "Solicitare ridicată în acest moment. Vă rugăm să încercați din nou în câteva clipe."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1292
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "Datele contului nu sunt valide. Cuponul nu a putut fi emis."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "Parametri de revendicare nevalizi."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:527
+msgid "Invalid draw configuration format."
+msgstr "Formatul configurației extragerii este nevalid."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1275
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "Participare nevalidă. Cuponul nu a putut fi emis."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:438
+msgid "Invalid draw identifier."
+msgstr "Identificator de campanie nevalid."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:471
+msgid "Invalid history tab."
+msgstr "Secțiune de istoric nevalidă."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1301
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "Valoarea premiului este nevalidă. Cuponul nu a putut fi emis."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "Află mai multe"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1688
+msgid "Limit per Customer"
+msgstr "Limită / client"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "Oferte pe termen limitat"
+
+#: src/plugin-extensions/elementor-widgets/index.php:671
+msgid "Load More"
+msgstr "Încarcă mai multe"
+
+#: src/plugin-extensions/elementor-widgets/index.php:672
+msgid "Loading..."
+msgstr "Se încarcă..."
+
+#: src/wp-optimize/security/login-protection.php:153
+msgid "Login temporarily restricted. Please try again later."
+msgstr "Autentificarea este temporar restricționată. Vă rugăm să încercați din nou mai târziu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "Tombolă cu premii"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1377
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "Premiu tombolă – %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1695
+msgid "Max Eligible Items"
+msgstr "Număr maxim de articole"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1679 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1651
+msgid "Maximum Spend"
+msgstr "Valoare maximă comandă"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1672 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1644
+msgid "Minimum Spend"
+msgstr "Valoare minimă comandă"
+
+#: src/plugin-extensions/elementor-widgets/index.php:668
+msgid "My Entries"
+msgstr "Participările mele"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1886
+msgid "No Expiry"
+msgstr "Fără expirare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1794
+msgid "No Expiry Date"
+msgstr "Fără dată de expirare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "No Win"
+msgstr "Necâștigător"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1253
+msgid "No active coupons are available right now."
+msgstr "Momentan nu sunt disponibile cupoane active."
+
+#: src/plugin-extensions/elementor-widgets/index.php:670
+msgid "No draw history yet."
+msgstr "Nu există încă participări înregistrate."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "Momentan nu există premii disponibile pentru această extragere."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Offer"
+msgstr "Ofertă"
+
+#: src/plugin-extensions/elementor-widgets/index.php:643 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
+msgid "Offer Details"
+msgstr "Detaliile ofertei"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1564
+msgid "Order Discount"
+msgstr "Reducere la comandă"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1741
+msgid "Participants"
+msgstr "Participanți"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1827
+msgid "Participation Rules"
+msgstr "Condiții de participare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1374 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1560
+msgid "Percentage Discount"
+msgstr "Reducere procentuală"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Vă rugăm să verificați datele de contact, adresa de livrare și observațiile comenzii, apoi încercați din nou."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "Vă rugăm să activați mai întâi WooCommerce."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "Vă rugăm să vă autentificați pentru a revendica cuponul."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "Vă rugăm să vă autentificați pentru a participa la extragere."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429
+msgid "Please sign in to view draw history."
+msgstr "Vă rugăm să vă autentificați pentru a vedea istoricul extragerilor."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1761
+msgid "Prize Pool"
+msgstr "Fond de premii"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1829
+msgid "Prize Rules"
+msgstr "Regulile premiilor"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1828
+msgid "Prize Settings"
+msgstr "Detalii premii"
+
+#: src/plugin-extensions/elementor-widgets/index.php:665 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "Premii rămase: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:659
+msgid "Processing, please wait..."
+msgstr "Se procesează, vă rugăm așteptați..."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1568
+msgid "Product Discount"
+msgstr "Reducere la produs"
+
+#: src/plugin-extensions/elementor-widgets/index.php:642 src/plugin-extensions/elementor-widgets/index.php:681 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
+msgid "Promo Code"
+msgstr "Cod promoțional"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1703
+msgid "Redemption Limits"
+msgstr "Limite de utilizare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+msgid "Registered members only"
+msgstr "Doar pentru utilizatori autentificați"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1873
+msgid "Remaining"
+msgstr "Disponibile"
+
+#: src/plugin-extensions/elementor-widgets/index.php:664 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "Rămase astăzi: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:683
+msgid "Result"
+msgstr "Rezultat"
+
+#: src/plugin-extensions/elementor-widgets/index.php:640 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1992
+msgid "Show Less"
+msgstr "Afișează mai puțin"
+
+#: src/plugin-extensions/elementor-widgets/index.php:639 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1991 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1996
+msgid "Show More"
+msgstr "Afișează mai mult"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772
+msgid "Start Time"
+msgstr "Data începerii"
+
+#: src/plugin-extensions/elementor-widgets/index.php:682
+msgid "Status"
+msgstr "Status"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1088 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1103 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1118 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1130 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1186 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1208 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1553 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1821
+msgid "Thanks for participating"
+msgstr "Vă mulțumim pentru participare"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "Vă mulțumim pentru participare! Mai mult noroc data viitoare."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "Termenul de revendicare a expirat, iar acest cupon nu mai poate fi emis."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:864
+msgid "The event has ended."
+msgstr "Campania s-a încheiat."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:854
+msgid "The event has not started yet."
+msgstr "Campania nu a început încă."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1286 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "Acest cupon a fost deja revendicat. Copiați codul de mai jos pentru a-l folosi."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "Această participare nu aparține campaniei curente."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "Această participare nu este câștigătoare și nu poate fi revendicată."
+
+#: src/plugin-extensions/elementor-widgets/index.php:680
+msgid "Time"
+msgstr "Dată și oră"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745
+msgid "Total Draws per Member"
+msgstr "Total extrageri / cont"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1681
+msgid "Total Redemptions"
+msgstr "Limită totală utilizări"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718
+msgid "Total Uses per Coupon"
+msgstr "Utilizări totale / cupon"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
+msgid "Total Wins per Member"
+msgstr "Total câștiguri / cont"
+
+#: src/plugin-extensions/elementor-widgets/index.php:663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "Total rămase: %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Unclaimed"
+msgstr "Nerevendicat"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1951 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1865
+msgid "Unlimited"
+msgstr "Nelimitat"
+
+#: src/plugin-extensions/elementor-widgets/index.php:679
+msgid "User"
+msgstr "Utilizator"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1722
+msgid "Uses per Customer"
+msgstr "Utilizări / client"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1899
+msgid "Valid Until"
+msgstr "Valabil până la"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Valid for %s days after winning"
+msgstr "Valabil %s zile de la câștig"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1790
+msgid "Validity Period"
+msgstr "Perioadă de valabilitate"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "Won"
+msgstr "Câștigat"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1694 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1659 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1673
+msgid "Yes"
+msgstr "Da"
+
+#: src/plugin-extensions/elementor-widgets/index.php:662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "Sunteți eligibil pentru a participa la extragere."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "Nu aveți permisiunea de a revendica acest cupon."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:921
+msgid "You have reached the entry limit for this event."
+msgstr "Ați atins limita de participări pentru această campanie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:901
+msgid "You have reached the win limit for this event."
+msgstr "Ați atins limita de câștiguri pentru această campanie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:911
+msgid "You have reached today's win limit."
+msgstr "Ați atins limita de câștiguri pentru astăzi."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:931
+msgid "You have used all your draws for today."
+msgstr "Ați epuizat toate încercările disponibile pentru astăzi."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "Titlul cardului"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "Cuponul dumneavoastră este în curs de emitere. Vă rugăm să încercați din nou în câteva clipe."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "ex. Oferte recomandate"

@@ -1,473 +1,611 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"PO-Revision-Date: 2026-04-25 06:28+0000\n"
+"PO-Revision-Date: 2026-12-06 11:55+0000\n"
 "Language: pl_PL\n"
+"Language-Team: Polish (Poland)\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: Codex\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+"X-Domain: oyiso\n"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1874
 msgid "%1$d / %2$d"
 msgstr "%1$d / %2$d"
 
+#: src/plugin-extensions/elementor-widgets/index.php:644
 msgid "%1$s - Offer Details"
-msgstr "%1$s - Szczegóły oferty"
+msgstr "%1$s – Szczegóły promocji"
 
-msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
-msgstr "Najpierw dodaj grupę kuponów i wybierz kupony WooCommerce w ustawieniach widgetu."
-
-msgid "All"
-msgstr "Wszystkie"
-
-msgid "Apply this code at checkout to claim the offer."
-msgstr "Użyj tego kodu przy kasie, aby skorzystać z oferty."
-
-msgid "Close"
-msgstr "Zamknij"
-
-msgid "Copied"
-msgstr "Skopiowano"
-
-msgid "Copy"
-msgstr "Kopiuj"
-
-msgid "Copy Code"
-msgstr "Kopiuj kod"
-
-msgid "Offer"
-msgstr "Oferta"
-
-msgid "Details"
-msgstr "Szczegóły"
-
-msgid "Applies to Categories"
-msgstr "Dotyczy kategorii"
-
-msgid "Applies to Brands"
-msgstr "Dotyczy marek"
-
-msgid "Applies to Products"
-msgstr "Dotyczy produktów"
-
-msgid "Free Shipping"
-msgstr "Darmowa dostawa"
-
-msgid "Excluded Products"
-msgstr "Wykluczone produkty"
-
-msgid "Excluded Categories"
-msgstr "Wykluczone kategorie"
-
-msgid "Excluded Brands"
-msgstr "Wykluczone marki"
-
-msgid "Group %d"
-msgstr "Grupa %d"
-
-msgid "Individual Use Only"
-msgstr "Tylko do pojedynczego użycia"
-
-msgid "Maximum Spend"
-msgstr "Maksymalna kwota zamówienia"
-
-msgid "Minimum Spend"
-msgstr "Minimalna kwota zamówienia"
-
-msgid "Item Quantity Limit"
-msgstr "Limit liczby produktów"
-
-msgid "No Expiry Date"
-msgstr "Brak daty ważności"
-
-msgid "No Expiry"
-msgstr "Bezterminowo"
-
-msgid "Offer Details"
-msgstr "Szczegóły oferty"
-
-msgid "Coupon Code"
-msgstr "Kod rabatowy"
-
-msgid "Eligibility"
-msgstr "Zakres zastosowania"
-
-msgid "Conditions"
-msgstr "Warunki użycia"
-
-msgid "Order Discount"
-msgstr "Zniżka na zamówienie"
-
-msgid "Exclude Sale Items"
-msgstr "Bez produktów promocyjnych"
-
-msgid "Percentage Discount"
-msgstr "Zniżka procentowa"
-
-msgid "Enable WooCommerce before using the Coupons widget."
-msgstr "Włącz WooCommerce przed użyciem widgetu kuponów."
-
-msgid "Product Discount"
-msgstr "Zniżka na produkt"
-
-msgid "Remaining Quantity"
-msgstr "Pozostało"
-
-msgid "Total Usage Limit"
-msgstr "Łączny limit użyć"
-
-msgid "Per-Customer Limit"
-msgstr "Limit na klienta"
-
-msgid "Usage Limits"
-msgstr "Limity użycia"
-
-msgid "Coupon Usage Limits"
-msgstr "Limity użycia kuponu"
-
-msgid "Per-Coupon Total Usage Limit"
-msgstr "Łączna liczba użyć jednego kuponu"
-
-msgid "Per-Coupon Per-Customer Limit"
-msgstr "Liczba użyć jednego kuponu na klienta"
-
-msgid "Show Less"
-msgstr "Pokaż mniej"
-
-msgid "Show More"
-msgstr "Pokaż więcej"
-
-msgid "Unlimited"
-msgstr "Bez limitu"
-
-msgid "Valid Until"
-msgstr "Ważny do"
-
-msgid "Yes"
-msgstr "Tak"
-
-msgid "Draw Now"
-msgstr "Losuj teraz"
-
-msgid "Claim Coupon"
-msgstr "Odbierz kupon"
-
-msgid "Draw Records"
-msgstr "Historia losowań"
-
-msgid "Lottery Rules"
-msgstr "Zasady losowania"
-
-msgid "Thanks for participating"
-msgstr "Dziękujemy za udział"
-
-msgid "Please enable WooCommerce first."
-msgstr "Najpierw włącz WooCommerce."
-
-msgid "Please log in before joining the draw."
-msgstr "Zaloguj się, aby wziąć udział w losowaniu."
-
-msgid "Today left: %d"
-msgstr "Dziś pozostało: %d"
-
-msgid "Total left: %d"
-msgstr "Łącznie pozostało: %d"
-
-msgid "Prize pool remaining: %d"
-msgstr "Pozostało w puli nagród: %d"
-
-msgid "You can join the draw now."
-msgstr "Możesz teraz wziąć udział w losowaniu."
-
-msgid "Draw Result"
-msgstr "Wynik losowania"
-
-msgid "This Result"
-msgstr "Wynik tej próby"
-
-msgid "Copy Coupon Code"
-msgstr "Kopiuj kod kuponu"
-
-msgid "Processing, please wait..."
-msgstr "Trwa przetwarzanie, poczekaj..."
-
-msgid "Drawing..."
-msgstr "Losowanie..."
-
-msgid "Action failed. Please try again later."
-msgstr "Operacja nie powiodła się. Spróbuj ponownie później."
-
-msgid "My Records"
-msgstr "Moje rekordy"
-
-msgid "All Records"
-msgstr "Wszystkie rekordy"
-
-msgid "No records yet."
-msgstr "Brak rekordów."
-
-msgid "Edit"
-msgstr "Edytuj"
-
-msgid "User"
-msgstr "Użytkownik"
-
-msgid "Time"
-msgstr "Czas"
-
-msgid "Status"
-msgstr "Status"
-
-msgid "Result"
-msgstr "Wynik"
-
-msgid "No available lottery prizes are configured right now."
-msgstr "Brak dostępnych nagród w tej loterii."
-
-msgid "Failed to save the draw record. Please try again later."
-msgstr "Nie udało się zapisać rekordu losowania. Spróbuj ponownie później."
-
-msgid "Congratulations. Claim to generate your coupon."
-msgstr "Gratulacje! Odbierz, aby wygenerować swój kupon."
-
-msgid "Thanks for participating. Better luck next time."
-msgstr "Dziękujemy za udział, powodzenia następnym razem."
-
-msgid "Please log in before claiming the coupon."
-msgstr "Zaloguj się, aby odebrać kupon."
-
-msgid "Invalid claim parameters."
-msgstr "Nieprawidłowe parametry odbioru."
-
-msgid "The draw record does not exist."
-msgstr "Rekord losowania nie istnieje."
-
-msgid "You are not allowed to claim this coupon."
-msgstr "Nie masz uprawnień do odebrania tego kuponu."
-
-msgid "This record did not win, so the coupon cannot be claimed."
-msgstr "Ten rekord nie wygrał, nie można odebrać kuponu."
-
-msgid "The coupon has already been claimed and can be copied directly."
-msgstr "Kupon został już odebrany. Możesz go skopiować i użyć."
-
-msgid "Claim successful. Your coupon has been generated."
-msgstr "Odbiór zakończony sukcesem, kupon został utworzony."
-
-msgid "Please log in before viewing draw records."
-msgstr "Zaloguj się, aby zobaczyć historię losowań."
-
-msgid "Invalid lottery identifier."
-msgstr "Nieprawidłowy identyfikator loterii."
-
-msgid "Lottery configuration is missing. Refresh the page and try again."
-msgstr "Brakuje konfiguracji loterii. Odśwież stronę i spróbuj ponownie."
-
-msgid "Failed to parse the lottery configuration."
-msgstr "Nie udało się odczytać konfiguracji loterii."
-
-msgid "Lottery configuration validation failed. Refresh the page and try again."
-msgstr "Weryfikacja konfiguracji loterii nie powiodła się. Odśwież stronę i spróbuj ponownie."
-
-msgid "The lottery configuration format is invalid."
-msgstr "Nieprawidłowy format konfiguracji loterii."
-
-msgid "The event has not started yet."
-msgstr "Akcja jeszcze się nie rozpoczęła."
-
-msgid "The event has ended."
-msgstr "Akcja została zakończona."
-
-msgid "The prize pool has been exhausted. The draw has ended."
-msgstr "Pula nagród została wyczerpana. Losowanie zostało zakończone."
-
-msgid "Participation Rules"
-msgstr "Zasady udziału"
-
-msgid "Participants"
-msgstr "Uczestnicy"
-
-msgid "Logged-in users only"
-msgstr "Tylko dla zalogowanych użytkowników"
-
-msgid "Lottery Claim - %1$s %2$s"
-msgstr "Odbiór losowania - %1$s %2$s"
-
-msgid "Per-Person Total Draws"
-msgstr "Łączna liczba losowań na osobę"
-
-msgid "Per-Person Daily Draws"
-msgstr "Dzienna liczba losowań na osobę"
-
-msgid "Per-Person Total Wins"
-msgstr "Łączna liczba wygranych na osobę"
-
-msgid "Prize Pool"
-msgstr "Pula nagród"
-
-msgid "Start Time"
-msgstr "Czas rozpoczęcia"
-
-msgid "End Time"
-msgstr "Czas zakończenia"
-
-msgid "Coupon Type"
-msgstr "Typ kuponu"
-
-msgid "Percentage Discount"
-msgstr "Rabat procentowy"
-
-msgid "Fixed Amount Discount"
-msgstr "Rabat kwotowy"
-
-msgid "Validity Period"
-msgstr "Okres ważności"
-
-msgid "Prize Settings"
-msgstr "Ustawienia nagród"
-
-msgid "Prize Rules"
-msgstr "Zasady nagród"
-
-msgid "You have reached the participation limit."
-msgstr "Osiągnięto limit udziałów."
-
-msgid "You have reached the winning limit for this draw."
-msgstr "Osiągnięto limit wygranych dla tego losowania."
-
-msgid "Your draw chances for today have been used up."
-msgstr "Dzisiejszy limit losowań został wykorzystany."
-
-msgid "%s%% off"
-msgstr "%s%% zniżki"
-
-msgid "The current user information is invalid, so the coupon could not be generated."
-msgstr "Dane bieżącego użytkownika są nieprawidłowe, nie można utworzyć kuponu."
-
-msgid "The current prize amount is invalid, so the coupon could not be generated."
-msgstr "Wartość nagrody jest nieprawidłowa, nie można utworzyć kuponu."
-
-msgid "The draw record is invalid, so the coupon could not be generated."
-msgstr "Rekord losowania jest nieprawidłowy, nie można utworzyć kuponu."
-
-msgid "Failed to generate the coupon. Please try again later."
-msgstr "Nie udało się utworzyć kuponu. Spróbuj ponownie później."
-
-msgid "The draw is busy right now. Please try again in a moment."
-msgstr "Losowanie jest teraz zajęte. Spróbuj ponownie za chwilę."
-
-msgid "The draw did not complete successfully. Please try again."
-msgstr "Losowanie nie zostało pomyślnie zakończone. Spróbuj ponownie."
-
-msgid "This draw record does not belong to the current lottery."
-msgstr "Ten rekord losowania nie należy do tej loterii."
-
-msgid "The coupon is being claimed right now. Please try again in a moment."
-msgstr "Trwa odbieranie tego kuponu. Spróbuj ponownie za chwilę."
-
-msgid "The coupon claim did not complete successfully. Please try again."
-msgstr "Nie udało się pomyślnie zakończyć odbioru kuponu. Spróbuj ponownie."
-
-msgid "Won"
-msgstr "Wygrana"
-
-msgid "Not Won"
-msgstr "Bez wygranej"
-
-msgid "Claimed"
-msgstr "Odebrano"
-
-msgid "Pending Claim"
-msgstr "Oczekuje na odbiór"
-
-msgid "Completed"
-msgstr "Zakończono"
-
-msgid "Invalid record tab."
-msgstr "Nieprawidłowa karta rekordów."
-
-msgid "Load More"
-msgstr "Załaduj więcej"
-
-msgid "Loading..."
-msgstr "Ładowanie..."
-
-msgid "Expired"
-msgstr "Wygasło"
-
-msgid "This coupon claim has expired and can no longer be generated."
-msgstr "Okres odbioru tego kuponu wygasł i nie można go już wygenerować."
-
-msgid "Coupon Details"
-msgstr "Szczegóły kuponu"
-
-msgid "%s days after winning"
-msgstr "Ważne przez %s dni od wygranej"
-
-msgid "Draw Again"
-msgstr "Losuj ponownie"
-
-msgid "Fixed Amount"
-msgstr "Stała kwota"
-
-msgid "Browse current offers and quickly find the best savings for your order."
-msgstr "Przeglądaj aktualne oferty i szybko znajdź najlepszą zniżkę do swojego zamówienia."
-
-msgid "Coupon Lottery"
-msgstr "Loteria kuponów"
-
-msgid "Enter the draw now to unlock this event's exclusive offer. If you win, you can claim it right away."
-msgstr "Weź udział w losowaniu już teraz i odblokuj ekskluzywną ofertę tej akcji. Jeśli wygrasz, możesz odebrać ją od razu."
-
-msgid "Featured Offers"
-msgstr "Polecane oferty"
-
-msgid "Learn More"
-msgstr "Dowiedz się więcej"
-
-msgid "Limited-Time Offers"
-msgstr "Oferty ograniczone czasowo"
-
-msgid "This is a description you can edit in Elementor."
-msgstr "To jest przykładowy opis, który możesz edytować w Elementorze."
-
-msgid "Your Card Title"
-msgstr "Tytuł karty"
-
-msgid "e.g. Featured Offers"
-msgstr "np. Polecane oferty"
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1245
-msgid "No active coupons are available right now."
-msgstr "Brak aktywnych kuponów w tej chwili."
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1713 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:377
-msgid "Per-Person Daily Wins"
-msgstr "Dzienne wygrane na osobę"
-
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:867
-msgid "You have reached today's winning limit."
-msgstr "Dzisiejszy limit wygranych został osiągnięty."
-
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1771 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1812
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1781 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1822
 msgid "%d more"
 msgstr "jeszcze %d"
 
-msgid "Login temporarily restricted. Please try again later."
-msgstr "Logowanie jest tymczasowo ograniczone. Spróbuj ponownie później."
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1190
+msgid "%s%% off"
+msgstr "-%s%%"
+
+#: src/plugin-extensions/elementor-widgets/index.php:661
+msgid "Action failed. Please try again later."
+msgstr "Operacja nie powiodła się. Spróbuj ponownie później."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1254
+msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
+msgstr "Najpierw dodaj grupę kuponów i wybierz kupony WooCommerce w ustawieniach widżetu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "Dodaj krótki opis tej karty w Elementorze."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1440 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1532
+msgid "All"
+msgstr "Wszystkie"
+
+#: src/plugin-extensions/elementor-widgets/index.php:669
+msgid "All Entries"
+msgstr "Wszystkie losowania"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "Pula nagród została wyczerpana. Losowanie dobiegło końca."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
+msgid "Applies to Brands"
+msgstr "Dotyczy marek"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1605
+msgid "Applies to Categories"
+msgstr "Dotyczy kategorii"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1598
+msgid "Applies to Products"
+msgstr "Dotyczy produktów"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1665
+msgid "Cannot Be Combined"
+msgstr "Nie łączy się z innymi promocjami"
 
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
 msgid "Checkout is currently under maintenance. Please try placing your order again later."
-msgstr "Realizacja zamówienia jest obecnie w trakcie konserwacji. Spróbuj złożyć zamówienie później."
+msgstr "Realizacja zamówień jest chwilowo niedostępna z powodu prac technicznych. Spróbuj złożyć zamówienie później."
 
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
 msgid "Checkout is under maintenance"
 msgstr "Przerwa techniczna w realizacji zamówień"
 
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:673 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+msgid "Claim Coupon"
+msgstr "Odbierz kupon"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1524 src/plugin-extensions/elementor-widgets/index.php:684
+msgid "Claimed"
+msgstr "Odebrano"
+
+#: src/plugin-extensions/elementor-widgets/index.php:645 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975
+msgid "Close"
+msgstr "Zamknij"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1527
+msgid "Completed"
+msgstr "Zakończono"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1729 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1702
+msgid "Conditions"
+msgstr "Warunki promocji"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "Gratulacje! Odbierz nagrodę, aby wygenerować swój kod rabatowy."
+
+#: src/plugin-extensions/elementor-widgets/index.php:641 src/plugin-extensions/elementor-widgets/index.php:667 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1955 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2029
+msgid "Copied"
+msgstr "Skopiowano"
+
+#: src/plugin-extensions/elementor-widgets/index.php:677
+msgid "Copy"
+msgstr "Kopiuj"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1957 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+msgid "Copy Code"
+msgstr "Kopiuj kod"
+
+#: src/plugin-extensions/elementor-widgets/index.php:666 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
+msgid "Copy Promo Code"
+msgstr "Kopiuj kod rabatowy"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "Nie udało się zakończyć losowania. Spróbuj ponownie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "Nie udało się dokończyć odbioru nagrody. Spróbuj ponownie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1354
+msgid "Could not issue your coupon. Please try again later."
+msgstr "Nie udało się wygenerować kuponu. Spróbuj ponownie później."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:511
+msgid "Could not load the draw configuration."
+msgstr "Nie udało się wczytać konfiguracji losowania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "Nie udało się zapisać udziału w losowaniu. Spróbuj ponownie później."
+
+#: src/plugin-extensions/elementor-widgets/index.php:675 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+msgid "Coupon Details"
+msgstr "Warunki kuponu"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+msgid "Coupon Type"
+msgstr "Rodzaj rabatu"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "Kupon odebrany! Twój kod rabatowy jest gotowy do użycia."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
+msgid "Current Result"
+msgstr "Wynik losowania"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753
+msgid "Daily Draws per Member"
+msgstr "Dzienny limit losowań / konto"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1757
+msgid "Daily Wins per Member"
+msgstr "Dzienny limit wygranych / konto"
+
+#: src/plugin-extensions/elementor-widgets/index.php:676 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1971 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2020
+msgid "Details"
+msgstr "Szczegóły"
+
+#: src/plugin-extensions/elementor-widgets/index.php:678 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
+msgid "Draw Again"
+msgstr "Losuj ponownie"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:974
+msgid "Draw History"
+msgstr "Historia losowań"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
+msgid "Draw Now"
+msgstr "Losuj teraz"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:922
+msgid "Draw Result"
+msgstr "Wynik losowania"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "Regulamin losowania"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:519 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:638 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:650
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "Weryfikacja konfiguracji losowania nie powiodła się. Odśwież stronę i spróbuj ponownie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:503
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "Konfiguracja losowania jest niedostępna. Odśwież stronę i spróbuj ponownie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "Nie znaleziono wpisu z losowania."
+
+#: src/plugin-extensions/elementor-widgets/index.php:660
+msgid "Drawing..."
+msgstr "Trwa losowanie..."
+
+#: src/plugin-extensions/elementor-widgets/index.php:674
+msgid "Edit"
+msgstr "Edytuj"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1701
+msgid "Eligibility"
+msgstr "Zakres obowiązywania"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1244
+msgid "Enable WooCommerce before using the Coupons widget."
+msgstr "Włącz WooCommerce przed użyciem widżetu kuponów."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1779
+msgid "End Time"
+msgstr "Data zakończenia"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
+msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
+msgstr "Weź udział w losowaniu i zdobądź ekskluzywny rabat — wygrany kod odbierzesz od razu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "Wpisz ten kod rabatowy w koszyku, aby naliczyć zniżkę."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1672
+msgid "Exclude Sale Items"
+msgstr "Nie dotyczy produktów w promocji"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634
+msgid "Excluded Brands"
+msgstr "Wykluczone marki"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1612
+msgid "Excluded Categories"
+msgstr "Wykluczone kategorie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1619
+msgid "Excluded Products"
+msgstr "Wykluczone produkty"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Expired"
+msgstr "Wygasł"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "Sprawdź aktualne promocje i wybierz najlepszy rabat dla swojego zamówienia."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
+msgid "Featured Offers"
+msgstr "Polecane promocje"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1375
+msgid "Fixed Amount"
+msgstr "Kwota stała"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787
+msgid "Fixed Amount Discount"
+msgstr "Rabat kwotowy"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1658
+msgid "Free Shipping"
+msgstr "Darmowa dostawa"
+
 #: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
 msgid "Got it"
 msgstr "Rozumiem"
 
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1395
+msgid "Group %d"
+msgstr "Grupa %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "Duże obciążenie systemu. Spróbuj ponownie za chwilę."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1292
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "Nieprawidłowe dane konta. Nie można wystawić kuponu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "Nieprawidłowe parametry odbioru."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:527
+msgid "Invalid draw configuration format."
+msgstr "Nieprawidłowy format konfiguracji losowania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1275
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "Nieprawidłowy wpis losowania. Nie można wystawić kuponu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:438
+msgid "Invalid draw identifier."
+msgstr "Nieprawidłowy identyfikator losowania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:471
+msgid "Invalid history tab."
+msgstr "Nieprawidłowa zakładka historii."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1301
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "Nieprawidłowa wartość nagrody. Nie można wystawić kuponu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "Dowiedz się więcej"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1688
+msgid "Limit per Customer"
+msgstr "Limit na klienta"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "Oferty limitowane czasowo"
+
+#: src/plugin-extensions/elementor-widgets/index.php:671
+msgid "Load More"
+msgstr "Wczytaj więcej"
+
+#: src/plugin-extensions/elementor-widgets/index.php:672
+msgid "Loading..."
+msgstr "Wczytywanie..."
+
+#: src/wp-optimize/security/login-protection.php:153
+msgid "Login temporarily restricted. Please try again later."
+msgstr "Logowanie zostało tymczasowo ograniczone. Spróbuj ponownie później."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "Loteria rabatowa"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1377
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "Nagroda z loterii – %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1695
+msgid "Max Eligible Items"
+msgstr "Maks. liczba sztuk w promocji"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1679 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1651
+msgid "Maximum Spend"
+msgstr "Maksymalna wartość zamówienia"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1672 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1644
+msgid "Minimum Spend"
+msgstr "Minimalna wartość zamówienia"
+
+#: src/plugin-extensions/elementor-widgets/index.php:668
+msgid "My Entries"
+msgstr "Moje losowania"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1886
+msgid "No Expiry"
+msgstr "Bezterminowo"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1794
+msgid "No Expiry Date"
+msgstr "Brak daty wygaśnięcia"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "No Win"
+msgstr "Bez wygranej"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1253
+msgid "No active coupons are available right now."
+msgstr "Obecnie brak aktywnych kodów rabatowych."
+
+#: src/plugin-extensions/elementor-widgets/index.php:670
+msgid "No draw history yet."
+msgstr "Brak historii losowań."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "Obecnie brak dostępnych nagród w tym losowaniu."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Offer"
+msgstr "Promocja"
+
+#: src/plugin-extensions/elementor-widgets/index.php:643 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
+msgid "Offer Details"
+msgstr "Szczegóły promocji"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1564
+msgid "Order Discount"
+msgstr "Rabat na koszyk"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1741
+msgid "Participants"
+msgstr "Uczestnicy"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1827
+msgid "Participation Rules"
+msgstr "Zasady udziału"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1374 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1560
+msgid "Percentage Discount"
+msgstr "Rabat procentowy"
+
 #: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
 msgid "Please check your contact details, address and order notes, then try again."
-msgstr "Sprawdź swoje dane kontaktowe, adres i uwagi do zamówienia, a następnie spróbuj ponownie."
+msgstr "Sprawdź dane kontaktowe, adres dostawy i uwagi do zamówienia, a następnie spróbuj ponownie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "Najpierw włącz WooCommerce."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "Zaloguj się, aby odebrać kupon."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "Zaloguj się, aby wziąć udział w losowaniu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429
+msgid "Please sign in to view draw history."
+msgstr "Zaloguj się, aby zobaczyć historię losowań."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1761
+msgid "Prize Pool"
+msgstr "Pula nagród"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1829
+msgid "Prize Rules"
+msgstr "Zasady nagród"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1828
+msgid "Prize Settings"
+msgstr "Szczegóły nagród"
+
+#: src/plugin-extensions/elementor-widgets/index.php:665 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "Pozostało nagród: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:659
+msgid "Processing, please wait..."
+msgstr "Przetwarzanie, proszę czekać..."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1568
+msgid "Product Discount"
+msgstr "Rabat na produkt"
+
+#: src/plugin-extensions/elementor-widgets/index.php:642 src/plugin-extensions/elementor-widgets/index.php:681 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
+msgid "Promo Code"
+msgstr "Kod rabatowy"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1703
+msgid "Redemption Limits"
+msgstr "Limity realizacji"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+msgid "Registered members only"
+msgstr "Tylko dla zalogowanych klientów"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1873
+msgid "Remaining"
+msgstr "Pozostało"
+
+#: src/plugin-extensions/elementor-widgets/index.php:664 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "Dziś pozostało: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:683
+msgid "Result"
+msgstr "Wynik"
+
+#: src/plugin-extensions/elementor-widgets/index.php:640 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1992
+msgid "Show Less"
+msgstr "Pokaż mniej"
+
+#: src/plugin-extensions/elementor-widgets/index.php:639 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1991 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1996
+msgid "Show More"
+msgstr "Pokaż więcej"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772
+msgid "Start Time"
+msgstr "Data rozpoczęcia"
+
+#: src/plugin-extensions/elementor-widgets/index.php:682
+msgid "Status"
+msgstr "Status"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1088 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1103 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1118 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1130 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1186 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1208 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1553 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1821
+msgid "Thanks for participating"
+msgstr "Dziękujemy za udział"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "Dziękujemy za udział! Powodzenia następnym razem."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "Czas na odbiór nagrody minął i kupon nie może już zostać wystawiony."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:864
+msgid "The event has ended."
+msgstr "Promocja została zakończona."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:854
+msgid "The event has not started yet."
+msgstr "Promocja jeszcze się nie rozpoczęła."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1286 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "Ten kupon został już odebrany. Skopiuj poniższy kod, aby go użyć."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "Ten wpis nie należy do bieżącego losowania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "Ten udział nie jest wygrany i nie uprawnia do odbioru kuponu."
+
+#: src/plugin-extensions/elementor-widgets/index.php:680
+msgid "Time"
+msgstr "Data i czas"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745
+msgid "Total Draws per Member"
+msgstr "Łączny limit losowań / konto"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1681
+msgid "Total Redemptions"
+msgstr "Łączny limit użyć"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718
+msgid "Total Uses per Coupon"
+msgstr "Limit użyć kuponu"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
+msgid "Total Wins per Member"
+msgstr "Łączny limit wygranych / konto"
+
+#: src/plugin-extensions/elementor-widgets/index.php:663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "Łącznie pozostało: %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+msgid "Unclaimed"
+msgstr "Do odbioru"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1951 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1865
+msgid "Unlimited"
+msgstr "Bez limitu"
+
+#: src/plugin-extensions/elementor-widgets/index.php:679
+msgid "User"
+msgstr "Użytkownik"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1722
+msgid "Uses per Customer"
+msgstr "Limit na klienta / kupon"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1899
+msgid "Valid Until"
+msgstr "Ważny do"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Valid for %s days after winning"
+msgstr "Ważny przez %s dni od wygranej"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1790
+msgid "Validity Period"
+msgstr "Okres ważności"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+msgid "Won"
+msgstr "Wygrana"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1694 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1659 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1673
+msgid "Yes"
+msgstr "Tak"
+
+#: src/plugin-extensions/elementor-widgets/index.php:662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "Możesz wziąć udział w losowaniu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "Nie masz uprawnień do odbioru tego kuponu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:921
+msgid "You have reached the entry limit for this event."
+msgstr "Osiągnięto limit udziałów w tej promocji."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:901
+msgid "You have reached the win limit for this event."
+msgstr "Osiągnięto limit wygranych w tej promocji."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:911
+msgid "You have reached today's win limit."
+msgstr "Dzisiejszy limit wygranych został osiągnięty."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:931
+msgid "You have used all your draws for today."
+msgstr "Wykorzystano wszystkie dzisiejsze losowania."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "Tytuł karty"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "Twój kupon jest właśnie generowany. Spróbuj ponownie za chwilę."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "np. Polecane promocje"

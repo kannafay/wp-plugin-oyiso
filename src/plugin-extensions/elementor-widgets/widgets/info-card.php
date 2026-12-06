@@ -54,7 +54,7 @@ class Info_Card extends Widget_Base
         $this->add_control('description', [
             'label'       => '描述',
             'type'        => Controls_Manager::TEXTAREA,
-            'default'     => oyiso_t('This is a description you can edit in Elementor.'),
+            'default'     => oyiso_t('Add a short description for this card in Elementor.'),
             'placeholder' => '请输入描述',
         ]);
 

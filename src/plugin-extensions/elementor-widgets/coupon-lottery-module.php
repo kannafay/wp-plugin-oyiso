@@ -125,7 +125,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('Please log in before joining the draw.'),
+                    'reason'          => oyiso_t('Please sign in to enter the draw.'),
                     'total_remaining' => null,
                     'daily_remaining' => null,
                     'prize_pool_remaining' => $guest_availability['prize_pool_remaining'] ?? null,
@@ -154,7 +154,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_user_logged_in()) {
                 wp_send_json_error([
-                    'message' => oyiso_t('Please log in before joining the draw.'),
+                    'message' => oyiso_t('Please sign in to enter the draw.'),
                 ], 403);
             }
 
@@ -164,7 +164,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if ($widget_key === '') {
                 wp_send_json_error([
-                    'message' => oyiso_t('Invalid lottery identifier.'),
+                    'message' => oyiso_t('Invalid draw identifier.'),
                 ], 400);
             }
 
@@ -174,7 +174,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!self::acquireAdvisoryLock($lock_name)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The draw is busy right now. Please try again in a moment.'),
+                    'message' => oyiso_t('High demand right now. Please try again in a moment.'),
                 ], 409);
             }
 
@@ -200,7 +200,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                         $response = [
                             'success' => false,
                             'data'    => [
-                                'message' => oyiso_t('No available lottery prizes are configured right now.'),
+                                'message' => oyiso_t('No rewards are currently available for this draw.'),
                             ],
                         ];
                         $status_code = 400;
@@ -212,7 +212,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                             $response = [
                                 'success' => false,
                                 'data'    => [
-                                    'message' => oyiso_t('Failed to save the draw record. Please try again later.'),
+                                    'message' => oyiso_t('Could not save your draw entry. Please try again later.'),
                                 ],
                             ];
                             $status_code = 500;
@@ -226,7 +226,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                                     'resultType'        => $is_win ? 'win' : 'lose',
                                     'prizeLabel'        => $selected['label'],
                                     'message'           => $is_win
-                                        ? oyiso_t('Congratulations. Claim to generate your coupon.')
+                                        ? oyiso_t('Congratulations! Claim your reward to generate your promo code.')
                                         : oyiso_t('Thanks for participating. Better luck next time.'),
                                     'couponDescription' => $is_win ? trim((string) ($payload['coupon_description'] ?? '')) : '',
                                     'claimable'         => $is_win,
@@ -243,7 +243,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_array($response)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The draw did not complete successfully. Please try again.'),
+                    'message' => oyiso_t('Could not complete the draw. Please try again.'),
                 ], 500);
             }
 
@@ -259,7 +259,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_user_logged_in()) {
                 wp_send_json_error([
-                    'message' => oyiso_t('Please log in before claiming the coupon.'),
+                    'message' => oyiso_t('Please sign in to claim your coupon.'),
                 ], 403);
             }
 
@@ -282,7 +282,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!$record || (int) $record['blog_id'] !== (int) get_current_blog_id()) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The draw record does not exist.'),
+                    'message' => oyiso_t('Draw entry not found.'),
                 ], 404);
             }
 
@@ -294,7 +294,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (($record['result_type'] ?? '') !== 'win') {
                 wp_send_json_error([
-                    'message' => oyiso_t('This record did not win, so the coupon cannot be claimed.'),
+                    'message' => oyiso_t('This entry is not a winning draw and cannot be claimed.'),
                 ], 400);
             }
 
@@ -317,7 +317,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 || ($record_post_id > 0 && $current_post_id > 0 && $current_post_id !== $record_post_id)
             ) {
                 wp_send_json_error([
-                    'message' => oyiso_t('This draw record does not belong to the current lottery.'),
+                    'message' => oyiso_t('This entry does not belong to the current draw.'),
                 ], 400);
             }
 
@@ -325,7 +325,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!self::acquireAdvisoryLock($lock_name)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The coupon is being claimed right now. Please try again in a moment.'),
+                    'message' => oyiso_t('Your coupon is being issued. Please try again in a moment.'),
                 ], 409);
             }
 
@@ -339,7 +339,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                     $response = [
                         'success' => false,
                         'data'    => [
-                            'message' => oyiso_t('The draw record does not exist.'),
+                            'message' => oyiso_t('Draw entry not found.'),
                         ],
                     ];
                     $status_code = 404;
@@ -355,7 +355,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                     $response = [
                         'success' => false,
                         'data'    => [
-                            'message' => oyiso_t('This record did not win, so the coupon cannot be claimed.'),
+                            'message' => oyiso_t('This entry is not a winning draw and cannot be claimed.'),
                         ],
                     ];
                     $status_code = 400;
@@ -367,7 +367,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                             'data'    => [
                                 'couponId'   => (int) $record['coupon_id'],
                                 'couponCode' => (string) $record['coupon_code'],
-                                'message'    => oyiso_t('The coupon has already been claimed and can be copied directly.'),
+                                'message'    => oyiso_t('This coupon has already been claimed. Copy the code below to use it.'),
                                 'record'     => $latest_record ? self::formatRecordRow($latest_record) : null,
                             ],
                         ];
@@ -375,7 +375,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                         $response = [
                             'success' => false,
                             'data'    => [
-                                'message' => oyiso_t('This coupon claim has expired and can no longer be generated.'),
+                                'message' => oyiso_t('The claim window has expired and this coupon can no longer be issued.'),
                             ],
                         ];
                         $status_code = 400;
@@ -397,7 +397,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                                 'data'    => [
                                     'couponId'   => (int) $coupon['coupon_id'],
                                     'couponCode' => (string) $coupon['coupon_code'],
-                                    'message'    => oyiso_t('Claim successful. Your coupon has been generated.'),
+                                    'message'    => oyiso_t('Coupon claimed. Your promo code is ready.'),
                                     'record'     => $latest_record ? self::formatRecordRow($latest_record) : null,
                                 ],
                             ];
@@ -410,7 +410,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_array($response)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The coupon claim did not complete successfully. Please try again.'),
+                    'message' => oyiso_t('Could not complete your claim. Please try again.'),
                 ], 500);
             }
 
@@ -426,7 +426,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_user_logged_in()) {
                 wp_send_json_error([
-                    'message' => oyiso_t('Please log in before viewing draw records.'),
+                    'message' => oyiso_t('Please sign in to view draw history.'),
                 ], 403);
             }
 
@@ -435,7 +435,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if ($widget_key === '') {
                 wp_send_json_error([
-                    'message' => oyiso_t('Invalid lottery identifier.'),
+                    'message' => oyiso_t('Invalid draw identifier.'),
                 ], 400);
             }
 
@@ -468,7 +468,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 }
 
                 wp_send_json_error([
-                    'message' => oyiso_t('Invalid record tab.'),
+                    'message' => oyiso_t('Invalid history tab.'),
                 ], 400);
             }
 
@@ -500,7 +500,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if ($posted_payload === '' || $posted_signature === '') {
                 wp_send_json_error([
-                    'message' => oyiso_t('Lottery configuration is missing. Refresh the page and try again.'),
+                    'message' => oyiso_t('Draw configuration is unavailable. Please refresh the page and try again.'),
                 ], 400);
             }
 
@@ -508,7 +508,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_string($decoded) || $decoded === '') {
                 wp_send_json_error([
-                    'message' => oyiso_t('Failed to parse the lottery configuration.'),
+                    'message' => oyiso_t('Could not load the draw configuration.'),
                 ], 400);
             }
 
@@ -516,7 +516,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!hash_equals($expected_signature, $posted_signature)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('Lottery configuration validation failed. Refresh the page and try again.'),
+                    'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
                 ], 400);
             }
 
@@ -524,7 +524,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!is_array($payload)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('The lottery configuration format is invalid.'),
+                    'message' => oyiso_t('Invalid draw configuration format.'),
                 ], 400);
             }
 
@@ -635,7 +635,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if ($post_id <= 0 || $widget_id === '') {
                 wp_send_json_error([
-                    'message' => oyiso_t('Lottery configuration validation failed. Refresh the page and try again.'),
+                    'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
                 ], 409);
             }
 
@@ -647,7 +647,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if ($posted_revision === '' || !hash_equals($current_revision, $posted_revision)) {
                 wp_send_json_error([
-                    'message' => oyiso_t('Lottery configuration validation failed. Refresh the page and try again.'),
+                    'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
                 ], 409);
             }
         }
@@ -888,7 +888,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             if ($prize_pool_limit > 0 && $prize_pool_count >= $prize_pool_limit) {
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('The prize pool has been exhausted. The draw has ended.'),
+                    'reason'          => oyiso_t('All prizes have been claimed. This draw has ended.'),
                     'total_remaining' => $total_remaining,
                     'daily_remaining' => $daily_remaining,
                     'prize_pool_remaining' => $prize_pool_remaining,
@@ -898,7 +898,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             if ($win_limit > 0 && $winning_count >= $win_limit) {
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('You have reached the winning limit for this draw.'),
+                    'reason'          => oyiso_t('You have reached the win limit for this event.'),
                     'total_remaining' => $total_remaining,
                     'daily_remaining' => $daily_remaining,
                     'prize_pool_remaining' => $prize_pool_remaining,
@@ -908,7 +908,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             if ($daily_win_limit > 0 && $daily_winning_count >= $daily_win_limit) {
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('You have reached today\'s winning limit.'),
+                    'reason'          => oyiso_t('You have reached today\'s win limit.'),
                     'total_remaining' => $total_remaining,
                     'daily_remaining' => $daily_remaining,
                     'prize_pool_remaining' => $prize_pool_remaining,
@@ -918,7 +918,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             if ($total_limit > 0 && $total_count >= $total_limit) {
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('You have reached the participation limit.'),
+                    'reason'          => oyiso_t('You have reached the entry limit for this event.'),
                     'total_remaining' => $total_remaining,
                     'daily_remaining' => $daily_remaining,
                     'prize_pool_remaining' => $prize_pool_remaining,
@@ -928,7 +928,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             if ($daily_limit > 0 && $daily_count >= $daily_limit) {
                 return [
                     'allowed'         => false,
-                    'reason'          => oyiso_t('Your draw chances for today have been used up.'),
+                    'reason'          => oyiso_t('You have used all your draws for today.'),
                     'total_remaining' => $total_remaining,
                     'daily_remaining' => $daily_remaining,
                     'prize_pool_remaining' => $prize_pool_remaining,
@@ -1272,7 +1272,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             $record_id = (int) ($record['id'] ?? 0);
 
             if ($record_id <= 0) {
-                return new WP_Error('oyiso_coupon_lottery_record_invalid', oyiso_t('The draw record is invalid, so the coupon could not be generated.'));
+                return new WP_Error('oyiso_coupon_lottery_record_invalid', oyiso_t('Invalid draw entry. Unable to issue the coupon.'));
             }
 
             $existing_coupon = self::findExistingCouponForRecord($record_id);
@@ -1283,13 +1283,13 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             }
 
             if (($record['status'] ?? '') === 'claimed') {
-                return new WP_Error('oyiso_coupon_lottery_already_claimed', oyiso_t('The coupon has already been claimed and can be copied directly.'));
+                return new WP_Error('oyiso_coupon_lottery_already_claimed', oyiso_t('This coupon has already been claimed. Copy the code below to use it.'));
             }
 
             $user = get_userdata((int) $record['user_id']);
 
             if (!$user || empty($user->user_email)) {
-                return new WP_Error('oyiso_coupon_lottery_user_invalid', oyiso_t('The current user information is invalid, so the coupon could not be generated.'));
+                return new WP_Error('oyiso_coupon_lottery_user_invalid', oyiso_t('Invalid account details. Unable to issue the coupon.'));
             }
 
             $prize_value = isset($record['prize_value']) ? (float) $record['prize_value'] : 0.0;
@@ -1298,7 +1298,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 : round($prize_value, 2);
 
             if ($coupon_amount <= 0) {
-                return new WP_Error('oyiso_coupon_lottery_amount_invalid', oyiso_t('The current prize amount is invalid, so the coupon could not be generated.'));
+                return new WP_Error('oyiso_coupon_lottery_amount_invalid', oyiso_t('Invalid reward value. Unable to issue the coupon.'));
             }
 
             $coupon = new WC_Coupon();
@@ -1351,7 +1351,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             $coupon_id = $coupon->save();
 
             if (!$coupon_id) {
-                return new WP_Error('oyiso_coupon_lottery_coupon_create_failed', oyiso_t('Failed to generate the coupon. Please try again later.'));
+                return new WP_Error('oyiso_coupon_lottery_coupon_create_failed', oyiso_t('Could not issue your coupon. Please try again later.'));
             }
 
             if ($payload['range_type'] === 'percent' && $payload['maximum_discount'] !== '') {
@@ -1374,7 +1374,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 ? oyiso_t('Percentage Discount')
                 : oyiso_t('Fixed Amount');
 
-            return oyiso_t_sprintf('Lottery Claim - %1$s %2$s', $type_label, self::formatInternalCouponAmount($range_type, $coupon_amount));
+            return oyiso_t_sprintf('Lucky Draw Reward - %1$s %2$s', $type_label, self::formatInternalCouponAmount($range_type, $coupon_amount));
         }
 
         private static function formatInternalCouponAmount(string $range_type, float $coupon_amount): string {
@@ -1518,12 +1518,12 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             return [
                 'id'           => (int) $row['id'],
                 'resultType'   => (string) $row['result_type'],
-                'resultLabel'  => $row['result_type'] === 'win' ? oyiso_t('Won') : oyiso_t('Not Won'),
+                'resultLabel'  => $row['result_type'] === 'win' ? oyiso_t('Won') : oyiso_t('No Win'),
                 'status'       => (string) $row['status'],
                 'statusLabel'  => $row['status'] === 'claimed'
                     ? oyiso_t('Claimed')
                     : ($row['result_type'] === 'win'
-                        ? ($is_claim_expired ? oyiso_t('Expired') : oyiso_t('Pending Claim'))
+                        ? ($is_claim_expired ? oyiso_t('Expired') : oyiso_t('Unclaimed'))
                         : oyiso_t('Completed')),
                 'prizeLabel'   => self::resolveRecordPrizeLabel($row),
                 'couponId'     => (int) $row['coupon_id'],
@@ -1690,7 +1690,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!empty($payload['individual_use'])) {
                 $conditions_rows[] = self::formatScopeRow(
-                    oyiso_t('Individual Use Only'),
+                    oyiso_t('Cannot Be Combined'),
                     esc_html(oyiso_t('Yes'))
                 );
             }
@@ -1708,18 +1708,18 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                     esc_html(
                         $record_expires_at instanceof WC_DateTime
                             ? wp_date('Y-m-d H:i:s', $record_expires_at->getTimestamp(), wp_timezone())
-                            : oyiso_t_sprintf('%s days after winning', (string) $expiry_days)
+                            : oyiso_t_sprintf('Valid for %s days after winning', (string) $expiry_days)
                     )
                 );
             }
 
             $limit_rows = [
                 self::formatScopeRow(
-                    oyiso_t('Per-Coupon Total Usage Limit'),
+                    oyiso_t('Total Uses per Coupon'),
                     esc_html('1')
                 ),
                 self::formatScopeRow(
-                    oyiso_t('Per-Coupon Per-Customer Limit'),
+                    oyiso_t('Uses per Customer'),
                     esc_html('1')
                 ),
             ];
@@ -1727,7 +1727,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             return implode('', [
                 self::formatScopeSection(oyiso_t('Eligibility'), $eligibility_rows),
                 self::formatScopeSection(oyiso_t('Conditions'), $conditions_rows),
-                self::formatScopeSection(oyiso_t('Coupon Usage Limits'), $limit_rows),
+                self::formatScopeSection(oyiso_t('Redemption Limits'), $limit_rows),
             ]);
         }
 
@@ -1739,22 +1739,22 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
             $participation_rows = [
                 self::formatScopeRow(
                     oyiso_t('Participants'),
-                    esc_html(oyiso_t('Logged-in users only'))
+                    esc_html(oyiso_t('Registered members only'))
                 ),
                 self::formatScopeRow(
-                    oyiso_t('Per-Person Total Draws'),
+                    oyiso_t('Total Draws per Member'),
                     esc_html(self::formatLotteryLimitValue((int) ($payload['total_limit'] ?? 0)))
                 ),
                 self::formatScopeRow(
-                    oyiso_t('Per-Person Total Wins'),
+                    oyiso_t('Total Wins per Member'),
                     esc_html(self::formatLotteryLimitValue((int) ($payload['win_limit'] ?? 0)))
                 ),
                 self::formatScopeRow(
-                    oyiso_t('Per-Person Daily Draws'),
+                    oyiso_t('Daily Draws per Member'),
                     esc_html(self::formatLotteryLimitValue((int) ($payload['daily_limit'] ?? 0)))
                 ),
                 self::formatScopeRow(
-                    oyiso_t('Per-Person Daily Wins'),
+                    oyiso_t('Daily Wins per Member'),
                     esc_html(self::formatLotteryLimitValue((int) ($payload['daily_win_limit'] ?? 0)))
                 ),
                 self::formatScopeRow(
@@ -1790,7 +1790,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                     oyiso_t('Validity Period'),
                     esc_html(
                         (int) ($payload['expiry_days'] ?? 0) > 0
-                            ? oyiso_t_sprintf('%s days after winning', (string) (int) $payload['expiry_days'])
+                            ? oyiso_t_sprintf('Valid for %s days after winning', (string) (int) $payload['expiry_days'])
                             : oyiso_t('No Expiry Date')
                     )
                 ),
