@@ -68,7 +68,7 @@ function oyiso_wc_checkout_form_get_fields(): array
             'search_contains' => true,
             'no_results_text' => '没有匹配的国家',
         ],
-        'desc' => '选择国家以启用定制，客户结账时选择对应国家即生效。未选择的国家沿用 WooCommerce 默认表单，支持经典及 Blocks 结账。',
+        'desc' => '按国家启用结账表单定制，结账页选择对应国家时生效；未选国家沿用 WooCommerce 默认字段（兼容经典与区块结账）。',
         'default' => [],
         'sanitize' => 'oyiso_wc_checkout_form_sanitize_countries',
     ]];

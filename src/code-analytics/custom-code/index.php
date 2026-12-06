@@ -51,7 +51,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'id' => 'oyiso_custom_code_head',
                 'type' => 'code_editor',
                 'title' => '头部代码（Head）',
-                'desc' => '输出到 &lt;head&gt; 标签内，适合放置 meta 标签、CSS、统计代码等。修改需具备脚本编辑权限。',
+                'desc' => '注入至 &lt;head&gt; 标签内，适用于 Meta 验证、全局样式与统计脚本（需具备 unfiltered_html 权限）。',
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',
@@ -62,7 +62,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'id' => 'oyiso_custom_code_footer',
                 'type' => 'code_editor',
                 'title' => '底部代码（Footer）',
-                'desc' => '输出到 &lt;/body&gt; 标签前，适合放置 JavaScript 脚本等。修改需具备脚本编辑权限。',
+                'desc' => '注入至 &lt;/body&gt; 标签前，适用于延迟加载的第三方 JavaScript 脚本（需具备 unfiltered_html 权限）。',
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',

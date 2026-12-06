@@ -83,7 +83,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('prize_pool_mode', [
-            'label'   => '奖池',
+            'label'   => '奖池策略',
             'type'    => Controls_Manager::SELECT,
             'default' => 'unlimited',
             'options' => [
@@ -93,18 +93,18 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('prize_pool_limit', [
-            'label'       => '奖池总张数',
+            'label'       => '奖池总量',
             'type'        => Controls_Manager::NUMBER,
             'default'     => 100,
             'min'         => 1,
-            'description' => '按中奖次数扣减。抽完后将停止抽奖，但已中奖用户仍可在到期前正常领取和使用。',
+            'description' => '按中奖次数实时扣减；奖池耗尽后停止抽奖，已中奖用户仍可在有效期内领取使用。',
             'condition'   => [
                 'prize_pool_mode' => 'limited',
             ],
         ]);
 
         $this->add_control('range_type', [
-            'label'   => '优惠类型',
+            'label'   => '折扣类型',
             'type'    => Controls_Manager::SELECT,
             'default' => 'percent',
             'options' => [
@@ -392,7 +392,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('records_per_tab', [
-            'label'   => '记录数量',
+            'label'   => '记录展示条数',
             'type'    => Controls_Manager::NUMBER,
             'default' => 20,
             'min'     => 1,
@@ -433,14 +433,14 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('minimum_amount', [
-            'label' => '最低消费',
+            'label' => '最低消费门槛',
             'type'  => Controls_Manager::NUMBER,
             'step'  => 0.01,
             'min'   => 0,
         ]);
 
         $this->add_control('maximum_amount', [
-            'label' => '最高消费',
+            'label' => '最高订单金额',
             'type'  => Controls_Manager::NUMBER,
             'step'  => 0.01,
             'min'   => 0,
@@ -458,21 +458,21 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('individual_use', [
-            'label'        => '仅限单独使用',
+            'label'        => '不可叠加使用',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => 'yes',
         ]);
 
         $this->add_control('exclude_sale_items', [
-            'label'        => '不含促销商品',
+            'label'        => '特价商品不适用',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => '',
         ]);
 
         $this->add_control('free_shipping', [
-            'label'        => '允许免运费',
+            'label'        => '支持免运费',
             'type'         => Controls_Manager::SWITCHER,
             'return_value' => 'yes',
             'default'      => '',
@@ -487,7 +487,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('excluded_product_ids', [
-            'label'       => '不可使用商品',
+            'label'       => '排除商品',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -503,7 +503,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('excluded_category_ids', [
-            'label'       => '不可使用分类',
+            'label'       => '排除分类',
             'type'        => Controls_Manager::SELECT2,
             'multiple'    => true,
             'label_block' => true,
@@ -535,7 +535,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('surface_color', [
-            'label'     => '基础底色',
+            'label'     => '主容器底色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-surface: {{VALUE}};',
@@ -543,7 +543,7 @@ class Coupon_Lottery extends Widget_Base
         ]);
 
         $this->add_control('surface_soft_color', [
-            'label'     => '浅色底色',
+            'label'     => '次级底色',
             'type'      => Controls_Manager::COLOR,
             'selectors' => [
                 '{{WRAPPER}} .oyiso-coupon-lottery' => '--oyiso-lottery-surface-soft: {{VALUE}};',

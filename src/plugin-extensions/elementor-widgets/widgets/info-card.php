@@ -65,7 +65,7 @@ class Info_Card extends Widget_Base
         ]);
 
         $this->add_control('button_text', [
-            'label'   => '按钮文字',
+            'label'   => '按钮文案',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Learn More'),
         ]);
@@ -229,7 +229,7 @@ class Info_Card extends Widget_Base
         $this->start_controls_tabs('button_style_tabs');
 
         $this->start_controls_tab('button_style_normal', [
-            'label' => '正常',
+            'label' => '默认状态',
         ]);
 
         $this->add_control('button_text_color', [
@@ -251,7 +251,7 @@ class Info_Card extends Widget_Base
         $this->end_controls_tab();
 
         $this->start_controls_tab('button_style_hover', [
-            'label' => '悬停',
+            'label' => '悬停状态',
         ]);
 
         $this->add_control('button_hover_text_color', [

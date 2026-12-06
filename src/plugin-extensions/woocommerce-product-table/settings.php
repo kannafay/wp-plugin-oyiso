@@ -15,7 +15,7 @@ $wc_section_fields = [
         'id' => 'oyiso_wc_product_table_enabled',
         'type' => 'switcher',
         'title' => '启用产品信息表',
-        'label' => '开启后会生成一个可直接访问的产品信息表页面，用于查看、复制或导出当前站点商品数据。',
+        'label' => '开启后生成可直接访问的产品信息表页面，用于统一查看、复制或导出当前站点商品数据。',
         'default' => false,
     ],
     [
@@ -31,8 +31,8 @@ $wc_section_fields = [
                     [
                         'id' => 'slug',
                         'type' => 'text',
-                        'title' => '页面 slug',
-                        'desc' => '默认是 product-table。保存后会自动刷新路由。',
+                        'title' => '页面路径（Slug）',
+                        'desc' => '默认为 product-table，保存后自动刷新固定链接规则。',
                         'default' => 'product-table',
                         'sanitize' => 'oyiso_wc_product_table_sanitize_slug',
                     ],
@@ -58,7 +58,7 @@ $wc_section_fields = [
                         'id' => 'extra_fields',
                         'type' => 'checkbox',
                         'title' => '显示字段',
-                        'desc' => '以下字段可自由显示或隐藏。产品名称会固定保留。',
+                        'desc' => '勾选需展示的扩展数据列；商品名称列默认固定显示。',
                         'options' => Oyiso_WC_Product_Table::getOptionalFieldOptions(),
                         'default' => [
                             'cover',

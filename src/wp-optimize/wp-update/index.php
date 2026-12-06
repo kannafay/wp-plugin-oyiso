@@ -15,27 +15,27 @@ Oyiso_Admin_Settings::register([
     'fields' => [
         [
             'type' => 'heading',
-            'content' => '后台自动更新屏蔽',
+            'content' => '自动更新控制',
         ],
         [
             'id' => 'opt-ban-wp-core-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress核心自动更新',
-            'label' => '开启后将屏蔽WordPress核心自动更新及相关更新通知',
+            'title' => '禁用 WordPress 核心自动更新',
+            'label' => '禁用 WordPress 核心自动更新并隐藏后台更新提示。',
             'default' => false
         ],
         [
             'id' => 'opt-ban-wp-plugin-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress插件自动更新',
-            'label' => '开启后将屏蔽WordPress插件自动更新及相关更新通知',
+            'title' => '禁用插件自动更新',
+            'label' => '禁用第三方插件自动更新并隐藏更新提示（不影响橘子猫头自身更新检查）。',
             'default' => false
         ],
         [
             'id' => 'opt-ban-wp-theme-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress主题自动更新',
-            'label' => '开启后将屏蔽WordPress主题自动更新及相关更新通知',
+            'title' => '禁用主题自动更新',
+            'label' => '禁用主题自动更新并隐藏更新提示。',
             'default' => false
         ],
     ]

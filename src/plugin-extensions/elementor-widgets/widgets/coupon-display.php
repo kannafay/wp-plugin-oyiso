@@ -96,7 +96,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_control('banner_kicker', [
-            'label'   => '引导标签',
+            'label'   => '角标文案',
             'type'    => Controls_Manager::TEXT,
             'default' => oyiso_t('Featured Offers'),
         ]);
@@ -486,7 +486,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('tab_font_size', [
-            'label'      => '文字大小',
+            'label'      => '标签字号',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [
@@ -561,7 +561,7 @@ class Coupons extends Widget_Base
         ]);
 
         $this->add_responsive_control('card_discount_size', [
-            'label'      => '金额大小',
+            'label'      => '面额字号',
             'type'       => Controls_Manager::SLIDER,
             'size_units' => ['px'],
             'range'      => [

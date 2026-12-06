@@ -44,7 +44,7 @@ function oyiso_order_email_html_get_fields(): array
                 [
                     'id'           => 'woo_new_order_email_render_api_key',
                     'type'         => 'text',
-                    'title'        => '渲染服务 Key',
+                    'title'        => '渲染服务 API Key',
                     'class'        => 'oyiso-secret-field',
                     'attributes'   => [
                         'type'         => 'password',
@@ -87,7 +87,7 @@ function oyiso_order_email_html_get_fields(): array
                                     'min'                    => 0,
                                     'max'                    => 20,
                                     'default'                => oyiso_get_wecom_webhook_group_default(),
-                                    'desc'                   => '每个 Key 对应一个企业微信群，只有启用的配置才会接收订单截图。',
+                                    'desc'                   => '每个 Webhook Key 对应一个企业微信群，仅已启用的渠道会接收订单截图。',
                                     'fields'                 => [
                                         [
                                             'id'      => 'enabled',
@@ -116,7 +116,7 @@ function oyiso_order_email_html_get_fields(): array
                                                 'spellcheck'   => 'false',
                                             ],
                                             'after_widget' => 'wecom-test',
-                                            'desc'         => '只填写 Webhook 地址中 key= 后面的内容。',
+                                            'desc'         => '仅填写 Webhook 地址中 key= 之后的参数值。',
                                         ],
                                     ],
                                 ],
@@ -158,9 +158,9 @@ function oyiso_order_email_html_get_fields(): array
                                         [
                                             'id'          => 'bot_token',
                                             'type'        => 'text',
-                                            'title'       => '机器人 Token',
+                                            'title'       => 'Bot Token',
                                             'class'       => 'oyiso-secret-field',
-                                            'placeholder' => '留空则复用上方 Telegram 通知的 Token',
+                                            'placeholder' => '留空则复用上方 Telegram 通知的 Bot Token',
                                             'attributes'  => [
                                                 'type'         => 'password',
                                                 'autocomplete' => 'new-password',
@@ -202,10 +202,10 @@ function oyiso_order_email_html_get_fields(): array
                     'title'      => '文件保留时间',
                     'class'      => 'oyiso-order-email-retention-field',
                     'options'    => [
-                        '24'  => '24小时',
-                        '72'  => '3天',
-                        '168' => '7天',
-                        '720' => '30天',
+                        '24'  => '24 小时',
+                        '72'  => '3 天',
+                        '168' => '7 天',
+                        '720' => '30 天',
                         '0'   => '永久保留',
                     ],
                     'attributes' => [

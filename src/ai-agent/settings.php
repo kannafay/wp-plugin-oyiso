@@ -13,13 +13,13 @@ Oyiso_Admin_Settings::register([
     'parent' => 'ai-agent', 'id' => 'agent-model', 'title' => '模型配置', 'icon' => 'fas fa-sliders-h', 'priority' => 20,
     'fields' => [
         ['type' => 'heading', 'content' => '模型配置'],
-        ['id' => 'agent_enabled', 'type' => 'switcher', 'title' => '启用 AI Agent', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员通过对话查询站内数据。', 'default' => false, 'desc' => '默认只读。写入权限需在工具权限中开启并保存，执行时仍需在对话中确认。启用后保存配置并刷新页面，即可加载助手。'],
+        ['id' => 'agent_enabled', 'type' => 'switcher', 'title' => '启用 AI 助手', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员通过对话查询站内数据并辅助运营操作。', 'default' => false, 'desc' => '默认仅开放只读权限；写操作需在「工具权限」中授权并保存，且执行前仍须人工确认。保存并刷新页面后生效。'],
         [
             'type' => 'fieldset',
-            'title' => 'AI Agent 配置',
+            'title' => 'AI 助手配置',
             'dependency' => ['agent_enabled', '==', 'true'],
             'fields' => [
-                ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台使用', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员在前台页面打开 AI 助手。', 'default' => false, 'desc' => '默认仅后台使用；开启后前台也可使用。仅对管理员开放，保存并刷新页面后生效。'],
+                ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台入口', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员在前台页面唤起 AI 助手。', 'default' => false, 'desc' => '默认仅在后台加载；开启后前台页面同样可见（仅限管理员），保存并刷新页面后生效。'],
                 [
                     'type' => 'switcher',
                     'name' => 'oyiso_launcher_preference',
@@ -34,7 +34,7 @@ Oyiso_Admin_Settings::register([
         ],
         ['type' => 'widget', 'widget' => 'agent-providers', 'class' => 'oyiso-agent-model-providers', 'widget_data' => [Oyiso_Agent_Model_Settings::class, 'widgetData']],
         ['id' => 'agent_advanced', 'type' => 'fieldset', 'class' => 'oyiso-agent-model-advanced', 'default' => ['max_steps' => Oyiso_Agent_Config::text('max_steps', '8'), 'model' => Oyiso_Agent_Config::text('model')], 'fields' => [
-            ['id' => 'max_steps', 'type' => 'number', 'title' => '每次任务最多轮次', 'default' => '8', 'attributes' => ['min' => '2', 'max' => '15', 'step' => '1'], 'desc' => '范围 2–15。一次模型响应计为一轮，每轮最多调用 4 个工具。'],
+            ['id' => 'max_steps', 'type' => 'number', 'title' => '单次任务最大步数', 'default' => '8', 'attributes' => ['min' => '2', 'max' => '15', 'step' => '1'], 'desc' => '范围 2–15；每次模型响应计为一步，单步最多并行调用 4 个工具。'],
             ['id' => 'model', 'type' => 'text', 'title' => 'WordPress 模型 ID', 'desc' => 'WordPress 连接器的模型偏好；使用已添加的模型时不生效。'],
         ]],
     ],
@@ -68,9 +68,9 @@ Oyiso_Admin_Settings::register([
     ],
 ]);
 Oyiso_Admin_Settings::register([
-    'parent' => 'ai-agent', 'id' => 'agent-files', 'title' => '文件管理', 'icon' => 'fas fa-folder-open', 'priority' => 41,
+    'parent' => 'ai-agent', 'id' => 'agent-files', 'title' => '附件管理', 'icon' => 'fas fa-folder-open', 'priority' => 41,
     'fields' => [
-        ['type' => 'heading', 'content' => '文件管理'],
+        ['type' => 'heading', 'content' => '附件管理'],
         ['type' => 'widget', 'widget' => 'agent-files', 'class' => 'oyiso-agent-panel'],
     ],
 ]);
