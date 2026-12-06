@@ -41,12 +41,11 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'default' => false,
                             ],
                             [
-                                'id'         => 'oyiso_content_view_metrics_post_polling',
-                                'type'       => 'switcher',
-                                'title'      => '实时轮询刷新',
-                                'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
-                                'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_post_enabled|oyiso_content_view_metrics_post_show_column', '==|==', 'true|true'],
+                                'id'      => 'oyiso_content_view_metrics_post_polling',
+                                'type'    => 'switcher',
+                                'title'   => '实时轮询刷新',
+                                'label'   => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量（需同时开启记录浏览量与列表展示）。',
+                                'default' => false,
                             ],
                         ],
                     ],
@@ -69,12 +68,11 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'default' => false,
                             ],
                             [
-                                'id'         => 'oyiso_content_view_metrics_product_polling',
-                                'type'       => 'switcher',
-                                'title'      => '实时轮询刷新',
-                                'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
-                                'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_product_enabled|oyiso_content_view_metrics_product_show_column', '==|==', 'true|true'],
+                                'id'      => 'oyiso_content_view_metrics_product_polling',
+                                'type'    => 'switcher',
+                                'title'   => '实时轮询刷新',
+                                'label'   => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量（需同时开启记录浏览量与列表展示）。',
+                                'default' => false,
                             ],
                         ],
                     ],
@@ -97,12 +95,11 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'default' => false,
                             ],
                             [
-                                'id'         => 'oyiso_content_view_metrics_page_polling',
-                                'type'       => 'switcher',
-                                'title'      => '实时轮询刷新',
-                                'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
-                                'default'    => false,
-                                'dependency' => ['oyiso_content_view_metrics_page_enabled|oyiso_content_view_metrics_page_show_column', '==|==', 'true|true'],
+                                'id'      => 'oyiso_content_view_metrics_page_polling',
+                                'type'    => 'switcher',
+                                'title'   => '实时轮询刷新',
+                                'label'   => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量（需同时开启记录浏览量与列表展示）。',
+                                'default' => false,
                             ],
                         ],
                     ],
@@ -148,8 +145,8 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 add_action('template_redirect', [self::class, 'trackView']);
             }
 
-            $polling_post_types = array_values(array_intersect($tracked_post_types, self::getEnabledPostTypes('polling')));
-            if ($polling_post_types !== []) {
+            $active_polling_post_types = self::getActivePollingPostTypes();
+            if ($active_polling_post_types !== []) {
                 add_action('wp_ajax_' . self::POLLING_ACTION, [self::class, 'pollMetrics']);
             }
 
@@ -158,7 +155,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 return;
             }
 
-            if (array_intersect($visible_post_types, $polling_post_types) !== []) {
+            if ($active_polling_post_types !== []) {
                 add_action('admin_enqueue_scripts', [self::class, 'enqueuePollingAssets']);
             }
 
@@ -266,11 +263,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
 
             $screen = get_current_screen();
-            if (!$screen || !in_array($screen->post_type, self::getEnabledPostTypes('polling'), true)) {
-                return;
-            }
-
-            if (!in_array($screen->post_type, self::getEnabledPostTypes('column'), true)) {
+            if (!$screen || !in_array($screen->post_type, self::getActivePollingPostTypes(), true)) {
                 return;
             }
 
@@ -307,8 +300,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
 
             if (
                 !isset(self::POST_TYPE_OPTIONS[$post_type])
-                || !in_array($post_type, self::getEnabledPostTypes('column'), true)
-                || !in_array($post_type, self::getEnabledPostTypes('polling'), true)
+                || !in_array($post_type, self::getActivePollingPostTypes(), true)
             ) {
                 wp_send_json_error(['message' => '当前内容类型未启用浏览量实时刷新。'], 400);
             }
@@ -521,6 +513,14 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
             </style>
             <?php
+        }
+
+        private static function getActivePollingPostTypes(): array {
+            return array_values(array_intersect(
+                self::getEnabledPostTypes('tracking'),
+                self::getEnabledPostTypes('column'),
+                self::getEnabledPostTypes('polling')
+            ));
         }
 
         private static function getEnabledPostTypes(string $setting): array {
