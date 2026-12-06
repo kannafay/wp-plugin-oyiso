@@ -34,7 +34,7 @@ Oyiso_Admin_Settings::register([
         ],
         ['type' => 'widget', 'widget' => 'agent-providers', 'class' => 'oyiso-agent-model-providers', 'widget_data' => [Oyiso_Agent_Model_Settings::class, 'widgetData']],
         ['id' => 'agent_advanced', 'type' => 'fieldset', 'class' => 'oyiso-agent-model-advanced', 'default' => ['max_steps' => Oyiso_Agent_Config::text('max_steps', '8'), 'model' => Oyiso_Agent_Config::text('model')], 'fields' => [
-            ['id' => 'max_steps', 'type' => 'number', 'title' => '单次任务最大步数', 'default' => '8', 'attributes' => ['min' => '2', 'max' => '15', 'step' => '1'], 'desc' => '范围 2–15；每次模型响应计为一步，单步最多并行调用 4 个工具。'],
+            ['id' => 'max_steps', 'type' => 'number', 'title' => '单次任务最大步数', 'default' => '8', 'attributes' => ['min' => '2', 'max' => '15', 'step' => '1'], 'desc' => '范围 2–15；每次模型响应计为一步，单步最多并行调用 24 个工具。'],
             ['id' => 'model', 'type' => 'text', 'title' => 'WordPress 模型 ID', 'desc' => 'WordPress 连接器的模型偏好；使用已添加的模型时不生效。'],
         ]],
     ],

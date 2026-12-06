@@ -1320,7 +1320,7 @@ final class AgentTest extends TestCase
         (new Oyiso_Agent_Runner(new OyisoAgentScriptedModel([$this->turn()])))->step($run['id']);
         self::assertSame('failed', Oyiso_Agent_Store::get($run['id'])['status']);
         $run = $this->task(); Oyiso_Agent_Runner::message($run, 'Too many tools');
-        (new Oyiso_Agent_Runner(new OyisoAgentScriptedModel([$this->turn('', array_fill(0, 5, ['get-product', ['product_id' => 1]]))])))->step($run['id']);
+        (new Oyiso_Agent_Runner(new OyisoAgentScriptedModel([$this->turn('', array_fill(0, Oyiso_Agent_Runner::MAX_TOOL_CALLS + 1, ['get-product', ['product_id' => 1]]))])))->step($run['id']);
         self::assertSame('failed', Oyiso_Agent_Store::get($run['id'])['status']);
     }
 

@@ -16,6 +16,7 @@ use WordPress\AiClient\Tools\DTO\FunctionResponse;
 final class Oyiso_Agent_Runner
 {
     public const HOOK = 'oyiso_agent_run_step';
+    public const MAX_TOOL_CALLS = 24;
 
     public function __construct(private readonly Oyiso_Agent_Model_Gateway $model)
     {
@@ -149,8 +150,8 @@ final class Oyiso_Agent_Runner
                     $calls[] = $functionCall;
                 }
             }
-            if (count($calls) > 4) {
-                $this->fail($run, '单轮工具请求超过上限，请缩小任务范围后重试。');
+            if (count($calls) > self::MAX_TOOL_CALLS) {
+                $this->fail($run, '单轮工具请求超过上限（最多 ' . self::MAX_TOOL_CALLS . ' 个），请缩小任务范围后重试。');
                 return;
             }
             $run['tokens'] += $turn->tokens;

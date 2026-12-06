@@ -35,6 +35,29 @@ function LinkedText({ text }) {
     return parts;
 }
 
+function handleProgressToggle(event, isLatest) {
+    const details = event.currentTarget;
+    if (!details.open) return;
+    const scroll = details.closest('.oyiso-agent-scroll');
+    if (!scroll) return;
+    const adjust = () => {
+        if (!details.isConnected || !details.open) return;
+        if (isLatest) {
+            scroll.scrollTop = scroll.scrollHeight;
+            return;
+        }
+        const scrollRect = scroll.getBoundingClientRect();
+        const detailsRect = details.getBoundingClientRect();
+        const overflow = detailsRect.bottom - scrollRect.bottom + 16;
+        if (overflow > 0) {
+            const maxShift = Math.max(0, detailsRect.top - scrollRect.top - 12);
+            scroll.scrollTop += Math.min(overflow, maxShift);
+        }
+    };
+    adjust();
+    requestAnimationFrame(adjust);
+}
+
 function ExecutionProgress({ record, isLatest, liveStatus }) {
     if (!record) return null;
     const waiting = isLatest && !!liveStatus?.waiting;
@@ -49,6 +72,7 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
             data-status={statusCode}
             data-waiting={waiting ? '' : undefined}
             hidden={!!record.hidden}
+            onToggle={event => handleProgressToggle(event, isLatest)}
         >
             <summary>
                 <span className="oyiso-agent-progress-title" hidden={waiting}>执行过程</span>

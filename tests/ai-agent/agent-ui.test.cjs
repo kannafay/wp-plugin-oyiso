@@ -819,8 +819,13 @@ test('live status merges into the execution disclosure summary and stays with th
     assert.equal(status.hidden, false);
     assert.equal(status.querySelector('[data-agent-response-label]').textContent, '正在继续处理…');
     assert.ok(progress.closest('.oyiso-agent-message'));
+    const scroll = f.$('.oyiso-agent-scroll');
+    Object.defineProperties(scroll, { scrollHeight: { get: () => progress.open ? 640 : 400, configurable: true }, clientHeight: { value: 400, configurable: true } });
+    scroll.scrollTop = 0;
     status.click();
     assert.equal(progress.open, true);
+    progress.dispatchEvent(new f.window.Event('toggle'));
+    assert.equal(scroll.scrollTop, 640);
     current = task({ conversation: [...current.conversation, { role: 'assistant', text: '第一轮完成' }, { role: 'user', text: '下一轮' }, { role: 'assistant', text: '第二轮完成' }], executions: [{ index: 0, status: 'completed', step: 2, tokens: 42, events: [] }, { index: 2, status: 'completed', step: 1, tokens: 10, events: [] }] });
     f.$('[data-agent-refresh]').click(); await settle();
     const rows = [...f.window.document.querySelectorAll('.oyiso-agent-scroll .oyiso-agent-progress')];
