@@ -1863,7 +1863,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-setting-description {
-    max-inline-size: var(--oyiso-field-width);
     margin: 6px 0 0;
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;
@@ -2660,7 +2659,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: flex;
     align-items: center;
     gap: 10px;
-    max-inline-size: var(--oyiso-field-width);
     min-block-size: 32px;
 }
 
@@ -3127,7 +3125,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
     min-inline-size: 0;
     min-block-size: 32px;
 }
