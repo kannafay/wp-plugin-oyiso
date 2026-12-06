@@ -167,7 +167,7 @@ final class Oyiso_WC_Checkout_Protection
 
     private static function message(): string
     {
-        return __('Please check your contact details, address and order notes, then try again.', 'oyiso');
+        return oyiso_t('Please check your contact details, address and order notes, then try again.');
     }
 
     private static function error(): WP_Error

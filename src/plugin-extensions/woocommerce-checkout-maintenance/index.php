@@ -29,9 +29,9 @@ final class Oyiso_WC_Checkout_Maintenance
             'template' => 'default',
             'theme' => 'light',
             'accent' => '#a36616',
-            'title' => 'Checkout is under maintenance',
-            'message' => 'Checkout is currently under maintenance. Please try placing your order again later.',
-            'button' => 'Got it',
+            'title' => oyiso_t('Checkout is under maintenance'),
+            'message' => oyiso_t('Checkout is currently under maintenance. Please try placing your order again later.'),
+            'button' => oyiso_t('Got it'),
         ];
     }
 

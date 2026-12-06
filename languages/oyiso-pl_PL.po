@@ -899,3 +899,20 @@ msgstr "jeszcze %d"
 
 msgid "Login temporarily restricted. Please try again later."
 msgstr "Logowanie jest tymczasowo ograniczone. Spróbuj ponownie później."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Realizacja zamówienia jest obecnie w trakcie konserwacji. Spróbuj złożyć zamówienie później."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "Przerwa techniczna w realizacji zamówień"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+msgid "Got it"
+msgstr "Rozumiem"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Sprawdź swoje dane kontaktowe, adres i uwagi do zamówienia, a następnie spróbuj ponownie."
+

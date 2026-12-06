@@ -1188,3 +1188,20 @@ msgstr "pl. Kiemelt ajánlatok"
 
 msgid "Login temporarily restricted. Please try again later."
 msgstr "A bejelentkezés átmenetileg korlátozott. Kérjük, próbálja újra később."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "A pénztár jelenleg karbantartás alatt áll. Kérjük, próbálja meg később leadni a rendelését."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "A pénztár karbantartás alatt áll"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+msgid "Got it"
+msgstr "Értem"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Kérjük, ellenőrizze elérhetőségeit, címét és a rendelési megjegyzést, majd próbálja újra."
+

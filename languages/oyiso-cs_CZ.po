@@ -1188,3 +1188,20 @@ msgstr "např. Doporučené nabídky"
 
 msgid "Login temporarily restricted. Please try again later."
 msgstr "Přihlašování je dočasně omezeno. Zkuste to prosím znovu později."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Pokladna je momentálně v údržbě. Zkuste prosím dokončit objednávku později."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "Údržba pokladny"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+msgid "Got it"
+msgstr "Rozumím"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Zkontrolujte prosím své kontaktní údaje, adresu a poznámku k objednávce a zkuste to znovu."
+

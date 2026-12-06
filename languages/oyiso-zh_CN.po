@@ -899,3 +899,20 @@ msgstr "另有 %d 个"
 
 msgid "Login temporarily restricted. Please try again later."
 msgstr "登录暂时受限，请稍后重试。"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "当前结账功能正在维护中，请稍后再尝试下单。"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+msgid "Checkout is under maintenance"
+msgstr "结账维护中"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+msgid "Got it"
+msgstr "我知道了"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:170
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "请检查您的联系方式、收货地址和订单备注后重试。"
+
