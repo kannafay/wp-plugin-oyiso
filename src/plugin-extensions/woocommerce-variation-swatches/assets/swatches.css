@@ -79,6 +79,15 @@ form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.
     color: var(--oyiso-swatch-text);
 }
 
+/* Suppress theme-injected colons (e.g. WoodMart label::after) so selected value never gets a trailing ":" */
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label::before,
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label::after,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label::before,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label::after {
+    content: none !important;
+    display: none !important;
+}
+
 form.variations_form table.variations.oyiso-variations-table td.value,
 form.variations_form table.variations:has(.oyiso-swatch-field) td.value {
     display: block;
@@ -140,7 +149,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     margin: 0;
 }
 
-/* Base swatch button — defensive cross-theme reset + crisp tactile states */
+/* Base swatch button — defensive cross-theme reset + unified ring & media motion */
 .oyiso-swatches .oyiso-swatch {
     position: relative;
     display: inline-flex;
@@ -149,8 +158,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     flex: none;
     margin: 0 !important;
     padding: 0 !important;
-    min-height: 0;
-    min-width: 0;
+    min-height: 0 !important;
+    min-width: 0 !important;
     font-family: var(--oyiso-swatch-font) !important;
     font-size: 13px !important;
     font-weight: 500 !important;
@@ -162,7 +171,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-bg) !important;
     border: 1px solid var(--oyiso-swatch-border) !important;
     border-radius: var(--oyiso-swatch-radius) !important;
-    box-shadow: 0 0 0 0 rgba(15, 23, 42, 0), 0 0 0 0 rgba(15, 23, 42, 0) !important;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0) !important;
     outline: none;
     cursor: pointer;
     user-select: none;
@@ -170,51 +179,40 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     -webkit-appearance: none;
     appearance: none;
     transition:
-        transform 160ms var(--oyiso-swatch-ease),
-        border-color 200ms var(--oyiso-swatch-ease),
-        box-shadow 220ms var(--oyiso-swatch-ease),
-        background-color 200ms var(--oyiso-swatch-ease),
-        color 200ms var(--oyiso-swatch-ease),
-        opacity 200ms ease;
+        transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Always mount inner sheen pseudo-element so hover fade-in & fade-out transition smoothly */
-.oyiso-swatches .oyiso-swatch--auto-image::before,
-.oyiso-swatches .oyiso-swatch--color::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-    opacity: 0;
-    transition: opacity 200ms var(--oyiso-swatch-ease);
-}
-
-/* Unselected hover: soft elevation shadow + subtle surface/media clarify (no scale/shift) */
+/* Unselected hover: soft accent preview ring + inner media micro-zoom (outer tile stays rock-steady) */
 .oyiso-swatches .oyiso-swatch:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
-    border-color: rgba(15, 23, 42, 0.34) !important;
-    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 42%, var(--oyiso-swatch-border)) !important;
-    background: #f3f5f8 !important;
-    color: var(--oyiso-swatch-text) !important;
-    box-shadow: 0 0 0 0 rgba(15, 23, 42, 0), 0 2px 7px -1px rgba(15, 23, 42, 0.16) !important;
+    border-color: rgba(37, 99, 235, 0.55) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 55%, var(--oyiso-swatch-border)) !important;
+    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.1) !important;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 11%, transparent) !important;
     transform: none !important;
 }
 
-.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch--label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable),
+.oyiso-swatches .oyiso-swatch--image-label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 6%, #ffffff) !important;
+    color: var(--oyiso-swatch-accent) !important;
+}
+
+.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__media img,
+.oyiso-swatches .oyiso-swatch--image-label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__thumb img {
+    transform: scale(1.08);
+}
+
 .oyiso-swatches .oyiso-swatch--color:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__color {
-    filter: brightness(1.05) contrast(1.02);
+    filter: saturate(1.1) brightness(1.03);
 }
 
-.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable)::before,
-.oyiso-swatches .oyiso-swatch--color:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable)::before {
-    opacity: 1;
-}
-
-.oyiso-swatches .oyiso-swatch:active:not(:disabled):not(.is-oos):not(.is-unavailable) {
-    transform: scale(0.96);
-    transition-duration: 80ms;
+.oyiso-swatches .oyiso-swatch:active:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
+    transform: scale(0.95) !important;
+    transition-duration: 90ms;
 }
 
 .oyiso-swatches .oyiso-swatch:focus-visible {
@@ -222,20 +220,20 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     outline-offset: 2px;
 }
 
-/* Selected state: matches quantity stepper focus ring (1px accent border + soft outer halo), immutable on hover */
+/* Selected state: locks the soft preview ring into crisp 1px accent border + outer halo; completely calm on hover */
 .oyiso-swatches .oyiso-swatch.is-selected,
 .oyiso-swatches .oyiso-swatch.is-selected:hover,
 .oyiso-swatches .oyiso-swatch.is-selected:focus {
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12), 0 0 0 0 rgba(15, 23, 42, 0) !important;
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent), 0 0 0 0 rgba(15, 23, 42, 0) !important;
+    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2) !important;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
     transform: none !important;
 }
 
 .oyiso-swatches .oyiso-swatch--image-label.is-selected,
 .oyiso-swatches .oyiso-swatch--image-label.is-selected:hover,
 .oyiso-swatches .oyiso-swatch--image-label.is-selected:focus {
-    background: var(--oyiso-swatch-bg) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 5%, #ffffff) !important;
     color: var(--oyiso-swatch-text) !important;
 }
 
@@ -277,6 +275,9 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     border-radius: 0 !important;
     object-fit: cover !important;
     box-shadow: none !important;
+    transform: scale(1);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
 }
 
 /* 2. Image + label swatch */
@@ -345,8 +346,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: block;
     width: 100%;
     height: 100%;
-    filter: brightness(1) contrast(1);
-    transition: filter 200ms var(--oyiso-swatch-ease), opacity 200ms ease;
+    filter: saturate(1) brightness(1);
+    transition: filter 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
 
 /* 4. Text label pill */
@@ -372,8 +373,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-accent) !important;
     color: var(--oyiso-swatch-on-accent) !important;
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12), 0 0 0 0 rgba(15, 23, 42, 0) !important;
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent), 0 0 0 0 rgba(15, 23, 42, 0) !important;
+    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2) !important;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
 }
 
 .oyiso-swatches--card .oyiso-swatch--label,
@@ -733,11 +734,18 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     color: var(--oyiso-swatch-text);
 }
 
-.oyiso-swatch-modal__price del {
+.oyiso-swatch-modal__price,
+.oyiso-swatch-modal__price .woocommerce-Price-amount,
+.oyiso-swatch-modal__price ins .woocommerce-Price-amount {
+    color: var(--oyiso-swatch-text) !important;
+}
+
+.oyiso-swatch-modal__price del,
+.oyiso-swatch-modal__price del .woocommerce-Price-amount {
     margin-right: 4px;
     font-size: 13px;
     font-weight: 400;
-    color: #94a3b8;
+    color: #94a3b8 !important;
     opacity: 1;
 }
 
@@ -785,8 +793,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatch-modal__close {
     flex-shrink: 0;
-    width: 30px !important;
-    height: 30px !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+    aspect-ratio: 1 / 1;
     margin: -4px -6px 0 0 !important;
     padding: 0 !important;
     display: inline-flex !important;
@@ -796,6 +809,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     border-radius: 6px !important;
     background: transparent !important;
     color: var(--oyiso-swatch-muted) !important;
+    line-height: 1 !important;
     box-shadow: none !important;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
@@ -898,13 +912,15 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatch-qty:focus-within {
     border-color: var(--oyiso-swatch-accent);
-    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12);
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent);
+    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2);
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
 }
 
 .oyiso-swatch-qty__btn {
     width: 30px !important;
     height: 32px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     display: inline-flex !important;
@@ -941,6 +957,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     width: 40px !important;
     min-width: 0 !important;
     height: 32px !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 2px !important;
     border: 0 !important;
@@ -968,6 +985,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 .oyiso-swatch-modal__submit {
     flex: 1;
     height: 40px !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 18px !important;
     display: inline-flex !important;

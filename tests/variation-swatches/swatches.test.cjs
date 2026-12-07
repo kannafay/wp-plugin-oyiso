@@ -368,3 +368,45 @@ test('single-attribute card swatch switches Select options CTA to Add to cart an
     blueBtn.click();
     assert.equal(cta.textContent.trim(), 'Select options');
 });
+
+test('opening modal directly without card preselect does not auto-select first variation', async () => {
+    const modalProduct = {
+        product_id: 1269,
+        title: 'Airmez Lux 60000 Puffs',
+        permalink: 'http://vape.local/product/airmez-lux/',
+        price_html: '89,00 zł',
+        sku: 'AIRMEZ-LUX',
+        image: 'http://vape.local/default.jpg',
+        attributes: [{
+            name: 'pa_flavor',
+            key: 'attribute_pa_flavor',
+            label: 'Flavor',
+            style: 'auto_image',
+            radius: 6,
+            default: '',
+            terms: [
+                { slug: 'bingo-crush', label: 'Bingo Crush', image: 'http://vape.local/1.jpg', color: '', color_secondary: '' },
+                { slug: 'cherry-cola', label: 'Cherry Cola', image: 'http://vape.local/2.jpg', color: '', color_secondary: '' },
+            ],
+        }],
+        variations: [
+            { variation_id: 6001, attributes: { attribute_pa_flavor: 'bingo-crush' }, price_html: '89,00 zł', sku: 'BC', image: 'http://vape.local/1.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+            { variation_id: 6002, attributes: { attribute_pa_flavor: 'cherry-cola' }, price_html: '89,00 zł', sku: 'CC', image: 'http://vape.local/2.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+        ],
+    };
+
+    const { document } = bootDom(`
+        <li class="product">
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="1269" data-oyiso-swatch-mode="modal">Select options</a>
+        </li>
+    `, {
+        onFetch: async () => ({ ok: true, json: async () => modalProduct }),
+    });
+
+    document.querySelector('.add_to_cart_button').click();
+    await new Promise(r => setTimeout(r, 10));
+
+    const modal = document.getElementById('oyiso-swatch-modal');
+    assert.equal(modal.querySelectorAll('.oyiso-swatch.is-selected').length, 0);
+    assert.equal(modal.querySelector('[data-oyiso-modal-submit]').disabled, true);
+});

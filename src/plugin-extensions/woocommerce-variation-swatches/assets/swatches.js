@@ -1112,7 +1112,7 @@
 
         if (!modalState.open) return;
 
-        // Seed initial selection: card preselection -> WC attribute default -> first available single-option
+        // Seed initial selection only from explicit card preselection or explicit WC default attribute (never auto-select first term)
         const initial = {};
         if (preselect && preselect.attr && preselect.val) {
             initial[preselect.attr] = preselect.val;
@@ -1124,12 +1124,6 @@
                 }
             }
         });
-        // If only 1 attribute and nothing selected yet, auto-select the first available term for frictionless add-to-cart
-        if ((product.attributes || []).length === 1 && !initial[product.attributes[0].key]) {
-            const attr = product.attributes[0];
-            const firstAvail = (attr.terms || []).find(t => isTermAvailable(product.variations || [], attr.key, t.slug, initial));
-            if (firstAvail) initial[attr.key] = firstAvail.slug;
-        }
 
         modalState.loading = false;
         modalState.product = product;
