@@ -738,6 +738,12 @@
     border-radius: 6px;
     background: #ffffff;
     flex-shrink: 0;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-swatch-qty:focus-within {
+    border-color: var(--oyiso-swatch-accent);
+    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
 }
 
 .oyiso-swatch-qty__btn {
@@ -775,13 +781,32 @@
     cursor: not-allowed;
 }
 
-.oyiso-swatch-qty__val {
-    min-width: 32px;
-    text-align: center;
-    font-size: 13.5px;
-    font-weight: 600;
+.oyiso-swatch-modal .oyiso-swatch-qty__val {
+    width: 40px !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    text-align: center !important;
+    font-family: var(--oyiso-swatch-font) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 32px !important;
     font-variant-numeric: tabular-nums;
-    color: var(--oyiso-swatch-text);
+    color: var(--oyiso-swatch-text) !important;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.oyiso-swatch-modal .oyiso-swatch-qty__val::-webkit-outer-spin-button,
+.oyiso-swatch-modal .oyiso-swatch-qty__val::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 .oyiso-swatch-modal__submit {

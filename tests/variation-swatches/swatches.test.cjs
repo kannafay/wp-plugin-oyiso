@@ -174,9 +174,14 @@ test('hybrid card swaps image on swatch click and preselects value when opening 
     const modalGrape = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="grape-ice"]');
     assert.ok(modalGrape.classList.contains('is-selected'));
 
-    // Increment qty to 2 & submit Add to Cart
+    // Increment qty to 2 & direct edit to 5, then submit Add to Cart
+    const qtyInput = modal.querySelector('.oyiso-swatch-qty__val');
     modal.querySelector('[data-oyiso-modal-qty="1"]').click();
-    assert.equal(modal.querySelector('.oyiso-swatch-qty__val').textContent, '2');
+    assert.equal(qtyInput.value, '2');
+
+    qtyInput.value = '5';
+    qtyInput.dispatchEvent(new modal.ownerDocument.defaultView.Event('input', { bubbles: true }));
+    assert.equal(qtyInput.value, '5');
 
     modal.querySelector('[data-oyiso-modal-submit]').click();
     await new Promise(r => setTimeout(r, 10));
@@ -185,7 +190,7 @@ test('hybrid card swaps image on swatch click and preselects value when opening 
     const ajaxCall = fetchCalls.find(c => c.url.includes('admin-ajax.php'));
     assert.ok(ajaxCall);
     assert.equal(ajaxCall.opts.body.get('variation_id'), '2002');
-    assert.equal(ajaxCall.opts.body.get('quantity'), '2');
+    assert.equal(ajaxCall.opts.body.get('quantity'), '5');
     assert.ok(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'));
 
     // Reopen modal -> should reuse cache (no second REST request)

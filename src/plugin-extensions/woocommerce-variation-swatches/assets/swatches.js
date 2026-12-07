@@ -641,7 +641,7 @@
             <div class="oyiso-swatch-modal__footer">
                 <div class="oyiso-swatch-qty" aria-label="${escHtml(i18n.quantity || 'Quantity')}">
                     <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="-1">&minus;</button>
-                    <span class="oyiso-swatch-qty__val" data-oyiso-modal-qty-val>1</span>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" class="oyiso-swatch-qty__val" data-oyiso-modal-qty-val value="1" aria-label="${escHtml(i18n.quantity || 'Quantity')}" />
                     <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="1">+</button>
                 </div>
                 <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit></button>
@@ -730,7 +730,13 @@
         if (modalState.qty > maxQty) modalState.qty = maxQty;
 
         const qtyValEl = dialog.querySelector('[data-oyiso-modal-qty-val]');
-        if (qtyValEl) qtyValEl.textContent = String(modalState.qty);
+        if (qtyValEl) {
+            qtyValEl.dataset.min = String(minQty);
+            qtyValEl.dataset.max = String(maxQty);
+            if (document.activeElement !== qtyValEl) {
+                qtyValEl.value = String(modalState.qty);
+            }
+        }
         const decBtn = dialog.querySelector('[data-oyiso-modal-qty="-1"]');
         if (decBtn) decBtn.disabled = modalState.qty <= minQty;
         const incBtn = dialog.querySelector('[data-oyiso-modal-qty="1"]');
@@ -972,7 +978,61 @@
         openModalForProduct(productId, preselect, trigger);
     });
 
+    // Direct numeric editing on modal quantity input
+    function commitModalQtyInput(input, clampEmpty) {
+        const minQty = parseInt(input.dataset.min || '1', 10) || 1;
+        const maxQty = parseInt(input.dataset.max || '999', 10) || 999;
+        const digits = String(input.value || '').replace(/[^\d]/g, '');
+        if (digits === '') {
+            if (clampEmpty) {
+                modalState.qty = minQty;
+                input.value = String(minQty);
+                const root = document.getElementById('oyiso-swatch-modal');
+                const dialog = root && root.querySelector('.oyiso-swatch-modal__dialog');
+                if (dialog) syncModalInPlace(dialog);
+            }
+            return;
+        }
+        const parsed = Math.max(minQty, Math.min(maxQty, parseInt(digits, 10) || minQty));
+        modalState.qty = parsed;
+        if (clampEmpty || input.value !== String(parsed)) {
+            input.value = String(parsed);
+        }
+        const root = document.getElementById('oyiso-swatch-modal');
+        const dialog = root && root.querySelector('.oyiso-swatch-modal__dialog');
+        if (dialog) syncModalInPlace(dialog);
+    }
+
+    document.addEventListener('input', e => {
+        const input = e.target.closest('[data-oyiso-modal-qty-val]');
+        if (!input) return;
+        commitModalQtyInput(input, false);
+    });
+
+    document.addEventListener('blur', e => {
+        const input = e.target.closest('[data-oyiso-modal-qty-val]');
+        if (!input) return;
+        commitModalQtyInput(input, true);
+    }, true);
+
     document.addEventListener('keydown', e => {
+        const input = e.target.closest && e.target.closest('[data-oyiso-modal-qty-val]');
+        if (input) {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const delta = e.key === 'ArrowUp' ? 1 : -1;
+                modalState.qty = Math.max(1, modalState.qty + delta);
+                renderModal();
+                input.value = String(modalState.qty);
+                return;
+            }
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                commitModalQtyInput(input, true);
+                input.blur();
+                return;
+            }
+        }
         if (e.key === 'Escape' && modalState.open) {
             closeModal();
         }
