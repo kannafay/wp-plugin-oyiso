@@ -199,6 +199,17 @@ final class Oyiso_Agent_Stream_Decoder
     }
 }
 
+/** Enforces DNS pinning (IPv4+IPv6 public-IP check) and response size cap on all model HTTP calls. */
+final readonly class Oyiso_Agent_Safe_Transport implements HttpTransporterInterface
+{
+    public function __construct(private HttpTransporterInterface $transport, private int $maxBytes = 4194304) {}
+
+    public function send(Request $request, ?RequestOptions $options = null): Response
+    {
+        return Oyiso_Agent_Connectors::withSafeHttp($request->getUri(), fn(): Response => $this->transport->send($request, $options), $this->maxBytes);
+    }
+}
+
 /** Keeps WordPress HTTPS validation/authentication and existing adapter parsing intact. */
 final readonly class Oyiso_Agent_Stream_Transport implements HttpTransporterInterface
 {

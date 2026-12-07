@@ -65,7 +65,7 @@ final class Oyiso_Agent_Native_Model extends AbstractApiBasedModel implements Te
         $options->setTimeout($options->getTimeout() ?? 45.0);
         $options->setMaxRedirects(0);
         $body = $responses ? $this->responsesParameters($prompt, $connection->model) : $this->parameters($prompt, $connection->model, $anthropic);
-        $transport = $this->getHttpTransporter();
+        $transport = new Oyiso_Agent_Safe_Transport($this->getHttpTransporter());
         if ($this->onText !== null) $transport = new Oyiso_Agent_Stream_Transport($transport, $connection->protocol, $this->onText);
         $response = $transport->send(new Request(HttpMethodEnum::POST(), $base . $path, $headers, $body, $options));
         ResponseUtil::throwIfNotSuccessful($response);

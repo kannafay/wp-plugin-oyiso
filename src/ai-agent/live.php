@@ -51,7 +51,7 @@ final class Oyiso_Agent_Live
                 if (is_wp_error($run)) { $emit('error', ['message' => '对话已不可用，请重新打开对话。']); return true; }
                 $emit('state', Oyiso_Agent_Store::view($run));
                 $nextProgress = [$run['step'], (int) ($run['context_memory']['count'] ?? 0)];
-            } while ($run['status'] === 'queued' && $nextProgress !== $progress && microtime(true) < $deadline);
+            } while ($run['status'] === 'queued' && $nextProgress !== $progress && microtime(true) < $deadline && !connection_aborted());
             if ($run['status'] === 'queued') Oyiso_Agent_Runner::enqueue($id);
             $emit('done', Oyiso_Agent_Store::view($run));
         } catch (Throwable $error) {

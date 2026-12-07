@@ -109,14 +109,120 @@ final class Oyiso_Agent_Connectors
             return null;
         }
         $parts = wp_parse_url(trim($value));
-        $host = is_array($parts) && is_string($parts['host'] ?? null) ? strtolower($parts['host']) : '';
-        if (strlen($value) > 1000 || !is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || $host === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || (isset($parts['port']) && $parts['port'] !== 443)
+        $host = is_array($parts) && is_string($parts['host'] ?? null) ? strtolower(trim($parts['host'], '[]')) : '';
+        $trimmedHost = rtrim($host, '.');
+        $siteHosts = [];
+        foreach ([home_url(), site_url()] as $siteUrl) {
+            $siteHost = wp_parse_url($siteUrl, PHP_URL_HOST);
+            if (is_string($siteHost) && $siteHost !== '') {
+                $siteHosts[] = rtrim(strtolower(trim($siteHost, '[]')), '.');
+            }
+        }
+        if (strlen($value) > 1000 || !is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || $trimmedHost === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || (isset($parts['port']) && $parts['port'] !== 443)
             || preg_match('/[\x00-\x20\x7f\\\\]/', $value) || !filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
-            || $host === 'localhost' || !str_contains($host, '.') || preg_match('/\.(?:local|localhost|internal|test)\.?$/', $host)
-            || (filter_var($host, FILTER_VALIDATE_IP) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE))) {
+            || $trimmedHost === 'localhost' || in_array($trimmedHost, $siteHosts, true) || !str_contains($trimmedHost, '.') || preg_match('/\.(?:local|localhost|internal|test)$/', $trimmedHost)
+            || (filter_var($trimmedHost, FILTER_VALIDATE_IP) !== false && !self::isPublicIp($trimmedHost))) {
             return 'API 地址须为公开 HTTPS 地址，且不含账号、查询参数或片段。';
         }
         return null;
+    }
+
+    public static function isPublicIp(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return false;
+        }
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return false;
+        }
+        if (strlen($packed) === 4) {
+            $first = ord($packed[0]);
+            $second = ord($packed[1]);
+            // Reject RFC 6598 CGNAT (100.64.0.0/10).
+            if ($first === 100 && $second >= 64 && $second <= 127) {
+                return false;
+            }
+            return true;
+        }
+        // Reject IPv4-mapped IPv6 addresses pointing to non-public IPv4 targets.
+        if (str_starts_with($packed, str_repeat("\x00", 10) . "\xff\xff")) {
+            $mapped = @inet_ntop(substr($packed, 12, 4));
+            return is_string($mapped) && self::isPublicIp($mapped);
+        }
+        return true;
+    }
+
+    public static function guardCurl(CurlHandle $handle, string $url): void
+    {
+        $parts = wp_parse_url($url);
+        $scheme = is_array($parts) ? strtolower((string) ($parts['scheme'] ?? '')) : '';
+        $host = is_array($parts) && is_string($parts['host'] ?? null) ? rtrim(strtolower(trim($parts['host'], '[]')), '.') : '';
+        $port = is_array($parts) && isset($parts['port']) ? (int) $parts['port'] : 443;
+        if ($scheme !== 'https' || $host === '' || $port !== 443) {
+            throw new RuntimeException('仅允许向公开 HTTPS (443) 地址发起模型请求。');
+        }
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            if (!self::isPublicIp($host)) {
+                throw new RuntimeException('目标地址解析为非公网 IP，已拒绝连接。');
+            }
+            return;
+        }
+        $ips = [];
+        $recordsA = @dns_get_record($host, DNS_A);
+        if (is_array($recordsA)) {
+            foreach ($recordsA as $record) {
+                if (is_string($record['ip'] ?? null)) $ips[] = $record['ip'];
+            }
+        }
+        $recordsAAAA = @dns_get_record($host, DNS_AAAA);
+        if (is_array($recordsAAAA)) {
+            foreach ($recordsAAAA as $record) {
+                if (is_string($record['ipv6'] ?? null)) $ips[] = $record['ipv6'];
+            }
+        }
+        if ($ips === []) {
+            $fallback = @gethostbynamel($host);
+            if (is_array($fallback)) $ips = $fallback;
+        }
+        if ($ips === []) {
+            throw new RuntimeException('无法解析目标域名，请检查 API 地址。');
+        }
+        foreach ($ips as $ip) {
+            if (!self::isPublicIp($ip)) {
+                throw new RuntimeException('目标域名解析包含非公网 IP，已拒绝连接。');
+            }
+        }
+        $pinned = $ips[0];
+        $resolve = str_contains($pinned, ':') ? "{$host}:443:[{$pinned}]" : "{$host}:443:{$pinned}";
+        curl_setopt($handle, CURLOPT_RESOLVE, [$resolve]);
+    }
+
+    /** @template T
+     * @param callable():T $callback
+     * @return T
+     */
+    public static function withSafeHttp(string $targetUrl, callable $callback, int $maxBytes = 4194304): mixed
+    {
+        $argsFilter = static function (array $args, string $url) use ($targetUrl, $maxBytes): array {
+            if ($url !== $targetUrl) return $args;
+            $args['redirection'] = 0;
+            $current = isset($args['limit_response_size']) && is_int($args['limit_response_size']) && $args['limit_response_size'] > 0 ? $args['limit_response_size'] : $maxBytes;
+            $args['limit_response_size'] = min($current, $maxBytes);
+            return $args;
+        };
+        $curlHook = static function (CurlHandle $handle, array $args, string $url) use ($targetUrl): void {
+            if ($url !== $targetUrl) return;
+            self::guardCurl($handle, $url);
+        };
+        add_filter('http_request_args', $argsFilter, PHP_INT_MAX, 2);
+        add_action('http_api_curl', $curlHook, PHP_INT_MAX - 1, 3);
+        try {
+            return $callback();
+        } finally {
+            remove_filter('http_request_args', $argsFilter, PHP_INT_MAX);
+            remove_action('http_api_curl', $curlHook, PHP_INT_MAX - 1);
+        }
     }
 
     public static function validateKey(mixed $value): ?string

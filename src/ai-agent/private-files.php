@@ -28,9 +28,22 @@ final class Oyiso_Agent_Private_Files
             '.htaccess' => "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n",
             'web.config' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration><system.webServer><authorization><deny users=\"*\" /></authorization></system.webServer></configuration>\n",
         ];
-        foreach ($guards as $name => $content) {
-            $guard = $resolved . '/' . $name;
-            if (is_link($guard) || ((!is_file($guard) || file_get_contents($guard) !== $content) && file_put_contents($guard, $content, LOCK_EX) !== strlen($content))) return self::error();
+        $guardDirs = [$resolved];
+        if (self::inside($resolved, $resolvedRoot)) {
+            $cursor = dirname($resolved);
+            while ($cursor !== '' && $cursor !== dirname($cursor) && self::inside($cursor, $resolvedRoot)) {
+                $guardDirs[] = $cursor;
+                if (strtolower(untrailingslashit(wp_normalize_path($cursor))) === strtolower(untrailingslashit(wp_normalize_path($resolvedRoot)))) {
+                    break;
+                }
+                $cursor = dirname($cursor);
+            }
+        }
+        foreach ($guardDirs as $dir) {
+            foreach ($guards as $name => $content) {
+                $guard = $dir . '/' . $name;
+                if (is_link($guard) || ((!is_file($guard) || file_get_contents($guard) !== $content) && file_put_contents($guard, $content, LOCK_EX) !== strlen($content))) return self::error();
+            }
         }
         return wp_normalize_path($resolved);
     }

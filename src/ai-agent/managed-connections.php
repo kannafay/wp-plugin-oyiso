@@ -182,6 +182,16 @@ final class Oyiso_Agent_Connections
             }
             $models = array_values(array_unique($clean));
             $previous = $index !== false ? $rows[$index] : null;
+            $id = $id !== '' ? $id : wp_generate_uuid4();
+            if (
+                $previous !== null
+                && rtrim($previous['url'], '/') !== $url
+                && $key === ''
+                && empty($input['clear_key'])
+                && Oyiso_Agent_Config::hasSecret(self::secretName($id))
+            ) {
+                return new WP_Error('agent_connection_key_required', 'Base URL 已变更，请重新填写 API Key 或勾选清除已保存的密钥后再保存。', ['status' => 400]);
+            }
             $contextWindows = array_key_exists('context_windows', $input) ? $input['context_windows'] : ($previous !== null && $previous['url'] === $url && $previous['protocol'] === $protocol && $previous['preset'] === $preset ? array_intersect_key($previous['context_windows'] ?? [], array_flip($models)) : []);
             if (!is_array($contextWindows) || count($contextWindows) > 30) return new WP_Error('agent_context_windows', '模型上下文容量无效，请重新获取模型列表。', ['status' => 400]);
             $validContexts = [];
@@ -189,7 +199,6 @@ final class Oyiso_Agent_Connections
                 if (!is_string($model) || !in_array($model, $models, true) || !Oyiso_Agent_Context::validLimit($limit)) return new WP_Error('agent_context_windows', '模型上下文容量无效，请重新获取模型列表。', ['status' => 400]);
                 $validContexts[$model] = $limit;
             }
-            $id = $id !== '' ? $id : wp_generate_uuid4();
             if (($key !== '' || !empty($input['clear_key'])) && !Oyiso_Agent_Config::setSecret(self::secretName($id), !empty($input['clear_key']) ? '' : $key)) {
                 return new WP_Error('agent_connection_encrypt', 'API Key 加密保存失败，请重试。', ['status' => 500]);
             }

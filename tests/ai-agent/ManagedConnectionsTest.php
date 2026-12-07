@@ -90,6 +90,9 @@ final class ManagedConnectionsTest extends TestCase
         }
         $updated = Oyiso_Agent_Connections::save($this->input(['name' => 'Renamed', 'models' => ['fixture-model']]), $row['id']);
         self::assertIsArray($updated); self::assertSame(['fixture-model' => 8192], $updated['context_windows']);
+        $blocked = Oyiso_Agent_Connections::save($this->input(['url' => 'https://other.example.com/v1', 'key' => '', 'models' => ['fixture-model']]), $row['id']);
+        self::assertInstanceOf(WP_Error::class, $blocked);
+        self::assertSame('agent_connection_key_required', $blocked->get_error_code());
         $updated = Oyiso_Agent_Connections::save($this->input(['url' => 'https://other.example.com/v1', 'models' => ['fixture-model']]), $row['id']);
         self::assertIsArray($updated); self::assertArrayNotHasKey('context_windows', $updated);
         self::assertSame([], Oyiso_Agent_Connections::view()[0]['context_limits']);

@@ -34,6 +34,8 @@ final class Oyiso_Agent_Model_Settings
             ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => [self::class, 'save']],
         ]);
         register_rest_route('oyiso-agent/v1', '/providers/models', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => static function (WP_REST_Request $request): WP_REST_Response|WP_Error {
+            $limited = self::rateLimit('models', 20, 60);
+            if ($limited !== null) return $limited;
             $input = json_decode($request->get_body(), true);
             if (!is_array($input)) return new WP_Error('agent_connection_input', '请提交有效的连接配置。', ['status' => 400]);
             $payload = [];
@@ -50,10 +52,26 @@ final class Oyiso_Agent_Model_Settings
             }],
         ]);
         register_rest_route('oyiso-agent/v1', '/providers/(?P<id>[a-z0-9-]{1,50})/test', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => static function (WP_REST_Request $request): WP_REST_Response|WP_Error {
+            $limited = self::rateLimit('test', 20, 60);
+            if ($limited !== null) return $limited;
             $id = $request->get_url_params()['id'] ?? '';
             $result = Oyiso_Agent_Connectors::test(is_string($id) ? $id : '', (string) $request->get_param('model'));
             return is_wp_error($result) ? $result : new WP_REST_Response($result);
         }, 'args' => ['model' => ['type' => 'string', 'required' => true, 'minLength' => 1, 'maxLength' => 200]]]);
+    }
+
+    private static function rateLimit(string $bucket, int $limit, int $window): ?WP_Error
+    {
+        $key = 'oyiso_agent_rl_' . $bucket . '_' . get_current_user_id();
+        $now = time();
+        $state = get_transient($key);
+        $count = is_array($state) && ($state['reset'] ?? 0) > $now ? (int) ($state['count'] ?? 0) : 0;
+        $reset = is_array($state) && ($state['reset'] ?? 0) > $now ? (int) $state['reset'] : $now + $window;
+        if ($count >= $limit) {
+            return new WP_Error('agent_rate_limited', '请求过于频繁，请稍后再试。', ['status' => 429]);
+        }
+        set_transient($key, ['count' => $count + 1, 'reset' => $reset], max(1, $reset - $now));
+        return null;
     }
 
     /** @param WP_REST_Request<array<string, mixed>> $request */

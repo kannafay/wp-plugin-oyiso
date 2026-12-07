@@ -186,10 +186,10 @@ final class Oyiso_Agent_Config
         foreach (self::secretNames() as $name) {
             $secret = self::secret($name);
             if ($secret !== '') {
-                $message = str_replace($secret, '[已隐藏]', $message);
+                $message = str_replace([$secret, rawurlencode($secret)], '[已隐藏]', $message);
             }
         }
-        $message = (string) preg_replace('/Bearer\s+\S+|(?:api[_-]?key|token|password)=\S+/i', '[已隐藏]', $message);
+        $message = (string) preg_replace('/(?:authorization\s*:\s*(?:(?:Bearer|Basic)\s+)?|Bearer\s+|(?:x-api-key|x-goog-api-key)\s*:\s*|(?:api[_-]?key|token|password)=)\S+/i', '[已隐藏]', $message);
         return mb_substr(wp_strip_all_tags($message), 0, 500);
     }
 

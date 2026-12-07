@@ -52,7 +52,11 @@ final class Oyiso_Agent_Model_Catalog
             $query = $gemini ? ['pageSize' => 1000] : ($anthropic ? ['limit' => 1000] : []);
             if ($cursor !== '') $query[$gemini ? 'pageToken' : 'after_id'] = $cursor;
             $endpoint = $url . '/models' . ($query !== [] ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
-            $response = wp_safe_remote_get($endpoint, ['headers' => $headers, 'timeout' => min(10.0, $remaining), 'redirection' => 0, 'limit_response_size' => 2097152]);
+            $response = Oyiso_Agent_Connectors::withSafeHttp(
+                $endpoint,
+                static fn() => wp_safe_remote_get($endpoint, ['headers' => $headers, 'timeout' => min(10.0, $remaining), 'redirection' => 0, 'limit_response_size' => 2097152]),
+                2097152
+            );
             // Upstream bodies and transport errors may contain the unsaved or stored key.
             if (is_wp_error($response)) return self::error('无法获取模型列表，请检查地址和网络连接，或手动添加模型。');
             $status = wp_remote_retrieve_response_code($response);

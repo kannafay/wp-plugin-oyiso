@@ -151,7 +151,7 @@ final class Oyiso_Agent_Compatible_Model extends AbstractOpenAiCompatibleTextGen
 
     public function getHttpTransporter(): \WordPress\AiClient\Providers\Http\Contracts\HttpTransporterInterface
     {
-        $transport = parent::getHttpTransporter();
+        $transport = new Oyiso_Agent_Safe_Transport(parent::getHttpTransporter());
         return $this->onText !== null ? new Oyiso_Agent_Stream_Transport($transport, 'openai_chat', $this->onText) : $transport;
     }
 

@@ -206,6 +206,7 @@ final class Oyiso_Agent_Runner
             $proposalsBefore = count($run['changes']) + count($run['content_changes'] ?? []);
             $mcpBefore = count($run['mcp_actions'] ?? []);
             $proposalStarts = ['changes' => count($run['changes']), 'content_changes' => count($run['content_changes'] ?? []), 'mcp_actions' => $mcpBefore];
+            $toolsDeadline = microtime(true) + 60.0;
             foreach ($calls as $call) {
                 if (Oyiso_Agent_Store::cancelled($id)) {
                     break;
@@ -214,6 +215,12 @@ final class Oyiso_Agent_Runner
                 $ability = in_array($name, $allowed, true) ? wp_get_ability($name) : null;
                 $args = $call->getArgs();
                 $args = is_object($args) ? (array) $args : $args;
+                if (microtime(true) > $toolsDeadline) {
+                    $timeoutError = new WP_Error('agent_tool_budget', '本轮工具执行总耗时已达上限，请分批或缩小范围后继续。');
+                    Oyiso_Agent_Store::event($run, 'error', $ability?->get_label() ?? '工具调用跳过', $timeoutError->get_error_message());
+                    $responses[] = new MessagePart(new FunctionResponse($call->getId(), $call->getName(), Oyiso_Agent_Tool_Feedback::result($timeoutError, $name, $allowed)));
+                    continue;
+                }
                 Oyiso_Agent_Store::event($run, 'info', '调用工具', $ability?->get_label() ?? $name);
                 // A killed worker must leave a complete model conversation to retry.
                 $checkpoint['events'] = $run['events'];
