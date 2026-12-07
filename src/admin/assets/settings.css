@@ -2,6 +2,52 @@
    Oyiso Settings — WordPress 7.0 Clean Editorial Shell (Prototype Spec)
    ========================================================================== */
 
+/* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent so CJK text centers vertically */
+@font-face {
+    font-family: "Oyiso Sans";
+    src: local("Segoe UI");
+    font-weight: 400;
+    ascent-override: 90%;
+    descent-override: 19%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Oyiso Sans";
+    src: local("Segoe UI Semibold"), local("Segoe UI");
+    font-weight: 500 600;
+    ascent-override: 90%;
+    descent-override: 19%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Oyiso Sans";
+    src: local("Segoe UI Bold");
+    font-weight: 700;
+    ascent-override: 90%;
+    descent-override: 19%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Oyiso YaHei";
+    src: local("Microsoft YaHei UI"), local("Microsoft YaHei");
+    font-weight: 400 500;
+    ascent-override: 90%;
+    descent-override: 19%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: "Oyiso YaHei";
+    src: local("Microsoft YaHei UI Bold"), local("Microsoft YaHei Bold");
+    font-weight: 600 700;
+    ascent-override: 90%;
+    descent-override: 19%;
+    line-gap-override: 0%;
+}
+
 body:has(.oyiso-settings) #wpcontent {
     padding-inline-start: 0;
 }
@@ -88,7 +134,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --oyiso-settings-motion: 200ms;
     --oyiso-settings-easing: cubic-bezier(0.32, 0.72, 0, 1);
 
-    --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Oyiso Sans", "Oyiso YaHei", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
     --oyiso-content-max: 1120px;
     --oyiso-field-width: 680px;
