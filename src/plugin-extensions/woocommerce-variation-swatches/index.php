@@ -88,9 +88,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'oos_behavior' => 'cross',
                 'show_tooltip' => true,
                 'default_style' => 'auto_image',
-                'border_radius' => 4,
-                'swatch_size' => 36,
-                'card_swatch_size' => 28,
+                'border_radius' => 6,
+                'swatch_size' => 44,
+                'card_swatch_size' => 34,
                 'accent_color' => '#111827',
             ];
         }
@@ -184,11 +184,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             if (isset($value['swatch_size']) && is_numeric($value['swatch_size'])) {
-                $out['swatch_size'] = max(20, min(64, (int) $value['swatch_size']));
+                $out['swatch_size'] = max(20, min(72, (int) $value['swatch_size']));
             }
 
             if (isset($value['card_swatch_size']) && is_numeric($value['card_swatch_size'])) {
-                $out['card_swatch_size'] = max(18, min(44, (int) $value['card_swatch_size']));
+                $out['card_swatch_size'] = max(18, min(56, (int) $value['card_swatch_size']));
             }
 
             if (is_string($value['accent_color'] ?? null)) {

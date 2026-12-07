@@ -1,7 +1,7 @@
 :root {
-    --oyiso-swatch-radius: 4px;
-    --oyiso-swatch-size: 36px;
-    --oyiso-card-swatch-size: 28px;
+    --oyiso-swatch-radius: 6px;
+    --oyiso-swatch-size: 44px;
+    --oyiso-card-swatch-size: 34px;
     --oyiso-swatch-accent: #111827;
     --oyiso-swatch-on-accent: #ffffff;
     --oyiso-swatch-bg: #ffffff;
@@ -609,8 +609,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 }
 
 .oyiso-swatch-modal__thumb {
-    width: 72px;
-    height: 72px;
+    width: 84px;
+    height: 84px;
     flex-shrink: 0;
     border-radius: 6px;
     border: 1px solid rgba(15, 23, 42, 0.08);
