@@ -1790,15 +1790,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-setting {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: 10px 24px;
     min-inline-size: 0;
     padding-block: 22px;
     border-block-start: 1px solid var(--oyiso-row-border);
-}
-
-.oyiso-setting:is(.oyiso-setting-textarea, .oyiso-setting-wp_editor, .oyiso-setting-rich_editor, .oyiso-setting-code_editor, .oyiso-setting-group, .oyiso-setting-tabbed, .oyiso-setting-fieldset, .oyiso-setting-widget) {
-    align-items: start;
 }
 
 .oyiso-settings-block > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
@@ -1865,7 +1861,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-setting-switcher > .oyiso-setting-title {
-    min-block-size: 32px;
+    min-block-size: 22px;
 }
 
 .oyiso-setting:is(.oyiso-setting-checkbox, .oyiso-setting-radio) > .oyiso-setting-title {
@@ -3087,7 +3083,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-setting-config-head {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: 10px 24px;
     min-inline-size: 0;
     margin-inline: -16px;
