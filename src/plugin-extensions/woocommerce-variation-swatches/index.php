@@ -493,18 +493,18 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return;
             }
             $settings = self::getSettings();
-            if ($settings['card_mode'] === 'off' && !$settings['show_tooltip']) {
+            if ($settings['card_mode'] === 'off' && !$settings['show_tooltip'] && !$settings['single_enabled']) {
                 return;
             }
             self::$modalRendered = true;
             ?>
             <div id="oyiso-swatch-tooltip" class="oyiso-swatch-tooltip" role="tooltip" aria-hidden="true"></div>
+            <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite"></div>
             <?php if ($settings['card_mode'] !== 'off'): ?>
                 <div id="oyiso-swatch-modal" class="oyiso-swatch-modal" aria-hidden="true" data-oos-behavior="<?php echo esc_attr($settings['oos_behavior']); ?>">
                     <div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>
                     <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title"></div>
                 </div>
-                <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite"></div>
                 <?php
                 if (self::$modalPreloadIds !== []) {
                     $preloaded = [];

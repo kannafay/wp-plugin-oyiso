@@ -1609,6 +1609,60 @@
         endSheetDrag();
     });
 
+    // Intercept single-product variable form submit so it obeys after_add_to_cart (stay toast / cart drawer / redirect) cleanly across themes
+    document.addEventListener('submit', async e => {
+        const form = e.target;
+        if (!form || !form.matches || !form.matches('form.variations_form')) return;
+        if (!form.querySelector('.oyiso-swatch-field')) return;
+        if (e.submitter && e.submitter.classList && e.submitter.classList.contains('wd-buy-now-btn')) return;
+
+        const submitBtn = form.querySelector('.single_add_to_cart_button');
+        if (submitBtn && (submitBtn.disabled || submitBtn.classList.contains('disabled') || submitBtn.classList.contains('wc-variation-selection-needed') || submitBtn.classList.contains('wc-variation-is-unavailable'))) {
+            return;
+        }
+
+        const varInput = form.querySelector('input[name="variation_id"]');
+        const variationId = varInput ? parseInt(varInput.value || '0', 10) : 0;
+        const prodInput = form.querySelector('input[name="product_id"], input[name="add-to-cart"]');
+        const productId = (prodInput ? parseInt(prodInput.value || '0', 10) : 0)
+            || parseInt(form.getAttribute('data-product_id') || '0', 10);
+        if (!productId || !variationId) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+
+        if (form.dataset.oyisoBusy === '1') return;
+        form.dataset.oyisoBusy = '1';
+
+        const qtyInput = form.querySelector('input[name="quantity"]');
+        const qty = Math.max(1, parseInt((qtyInput && qtyInput.value) || '1', 10) || 1);
+        const attrs = {};
+        form.querySelectorAll('select[name^="attribute_"]').forEach(sel => {
+            if (sel.name && sel.value) attrs[sel.name] = sel.value;
+        });
+
+        if (submitBtn) {
+            submitBtn.classList.add('loading');
+            setCardButtonLabel(submitBtn, i18n.adding || 'Adding…');
+        }
+
+        try {
+            await ajaxAddToCart(productId, variationId, attrs, qty, submitBtn);
+            if ((settings.afterAddToCart || 'stay') === 'stay') {
+                showToast(i18n.added || 'Added to cart', true);
+            }
+        } catch (err) {
+            showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
+        } finally {
+            form.dataset.oyisoBusy = '0';
+            if (submitBtn) {
+                submitBtn.classList.remove('loading');
+                restoreCardButtonLabel(submitBtn);
+            }
+        }
+    }, true);
+
     // Boot single product forms immediately & again on DOMContentLoaded for late-parsed forms
     initSingleProductForms();
     if (document.readyState === 'loading') {

@@ -88,7 +88,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                     'redirect' => '跳转购物车',
                                 ],
                                 'default' => $defaults['after_add_to_cart'],
-                                'desc' => '控制弹窗或卡片直出加购成功后的行为；选「打开侧边购物车」时自动唤起主题迷你购物车边栏（兼容 WoodMart、区块迷你购物车等）。',
+                                'desc' => '控制商品详情页、选规格弹窗及卡片加购成功后的行为；选「打开侧边购物车」时自动唤起主题迷你购物车边栏（兼容 WoodMart、区块迷你购物车等）。',
                             ],
                         ],
                     ],
