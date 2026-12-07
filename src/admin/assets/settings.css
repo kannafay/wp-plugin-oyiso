@@ -2959,6 +2959,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-tab-panels {
+    position: relative;
     min-inline-size: 0;
 }
 
