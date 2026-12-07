@@ -87,11 +87,43 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'oos_behavior' => 'cross',
                 'show_tooltip' => true,
                 'default_style' => 'auto_image',
-                'border_radius' => 8,
+                'border_radius' => 4,
                 'swatch_size' => 36,
-                'card_swatch_size' => 26,
+                'card_swatch_size' => 28,
                 'accent_color' => '#111827',
             ];
+        }
+
+        /** @return array{default: string, presets: list<array{color: string, label: string}>} */
+        public static function accentWidgetData(): array
+        {
+            return [
+                'default' => self::getDefaults()['accent_color'],
+                'presets' => [
+                    ['color' => '#111827', 'label' => '曜石黑'],
+                    ['color' => '#2563eb', 'label' => '科技蓝'],
+                    ['color' => '#0f766e', 'label' => '深青'],
+                    ['color' => '#e11d48', 'label' => '绯红'],
+                    ['color' => '#7c3aed', 'label' => '暮紫'],
+                    ['color' => '#c2410c', 'label' => '焦糖橙'],
+                ],
+            ];
+        }
+
+        private static function contrastingText(string $hex): string
+        {
+            $clean = ltrim($hex, '#');
+            if (strlen($clean) === 3) {
+                $clean = $clean[0] . $clean[0] . $clean[1] . $clean[1] . $clean[2] . $clean[2];
+            }
+            if (strlen($clean) !== 6) {
+                return '#ffffff';
+            }
+            $r = hexdec(substr($clean, 0, 2)) / 255;
+            $g = hexdec(substr($clean, 2, 2)) / 255;
+            $b = hexdec(substr($clean, 4, 2)) / 255;
+            $lum = 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
+            return $lum > 0.62 ? '#111827' : '#ffffff';
         }
 
         /** @return array<string, mixed> */
@@ -336,12 +368,15 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 is_file($cssPath) ? (string) filemtime($cssPath) : null
             );
 
+            $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#111827';
+            $onAccent = self::contrastingText($accent);
             $inlineCss = sprintf(
-                ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;%s}',
+                ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;--oyiso-swatch-accent:%s;--oyiso-swatch-on-accent:%s;}',
                 $settings['border_radius'],
                 $settings['swatch_size'],
                 $settings['card_swatch_size'],
-                $settings['accent_color'] !== '' ? '--oyiso-swatch-accent:' . $settings['accent_color'] . ';' : ''
+                $accent,
+                $onAccent
             );
             wp_add_inline_style(self::ASSET_HANDLE, $inlineCss);
 
@@ -487,6 +522,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return $html;
             }
 
+            // Never hijack "Read more" buttons on out-of-stock or unpurchasable variable products.
+            if (!$product->is_purchasable() || !$product->is_in_stock() || !Oyiso_WC_Variation_Swatches_Data::hasPurchasableVariations($product)) {
+                return $html;
+            }
+
             $productId = (int) $product->get_id();
             return self::injectTriggerAttributes($html, $productId, $mode);
         }
@@ -522,6 +562,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return $blockContent;
             }
 
+            // Never hijack "Read more" buttons on out-of-stock or unpurchasable variable products.
+            if (!$productObj->is_purchasable() || !$productObj->is_in_stock() || !Oyiso_WC_Variation_Swatches_Data::hasPurchasableVariations($productObj)) {
+                return $blockContent;
+            }
+
             $updatedButton = self::injectTriggerAttributes($blockContent, $postId, $mode);
             $swatchesMarkup = '';
             if (empty(self::$renderedInLoop[$postId])) {
@@ -550,6 +595,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
         /** @param array<string, mixed> $settings */
         public static function buildCardSwatchesMarkup(WC_Product_Variable $product, array $settings): string
         {
+            if (!$product->is_purchasable() || !$product->is_in_stock() || !Oyiso_WC_Variation_Swatches_Data::hasPurchasableVariations($product)) {
+                return '';
+            }
+
             $cardData = Oyiso_WC_Variation_Swatches_Data::buildCardData($product, $settings);
             if ($cardData === null) {
                 return '';

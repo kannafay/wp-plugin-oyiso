@@ -312,6 +312,17 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             return isset($keys[0]) ? (string) $keys[0] : '';
         }
 
+        /** Whether a variable product has at least one published, purchasable, in-stock variation. */
+        public static function hasPurchasableVariations(WC_Product_Variable $product): bool
+        {
+            foreach (self::getVariations($product) as $v) {
+                if ($v['in_stock'] && $v['is_purchasable']) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /**
          * Build lightweight payload for product card (`hybrid` or `inline`).
          *

@@ -604,6 +604,147 @@
         return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
     }
 
+    const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+
+    function mountModalProduct(dialog, p) {
+        const groupsHtml = (p.attributes || []).map(attr => {
+            const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
+            const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key)).join('');
+            return `<div class="oyiso-swatch-modal__group" data-oyiso-modal-group="${escHtml(attr.key)}">
+                <div class="oyiso-swatch-modal__group-head">
+                    <span class="oyiso-swatch-modal__group-label">${escHtml(attr.label)}</span>
+                    <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val></span>
+                </div>
+                <div class="oyiso-swatches oyiso-swatches--modal" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
+            </div>`;
+        }).join('');
+
+        const initImg = p.image || p.thumb || '';
+        dialog.dataset.oyisoMountedProduct = String(p.product_id);
+        dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
+            <div class="oyiso-swatch-modal__header">
+                ${initImg ? `<div class="oyiso-swatch-modal__thumb"><img src="${escHtml(initImg)}" alt="${escHtml(p.title)}" data-oyiso-modal-img /></div>` : ''}
+                <div class="oyiso-swatch-modal__meta">
+                    <h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title"><a href="${escHtml(p.permalink)}">${escHtml(p.title)}</a></h3>
+                    <div class="oyiso-swatch-modal__price-row">
+                        <span class="oyiso-swatch-modal__price" data-oyiso-modal-price>${p.price_html || ''}</span>
+                        <span class="oyiso-swatch-modal__stock" data-oyiso-modal-stock></span>
+                    </div>
+                    <span class="oyiso-swatch-modal__sku" data-oyiso-modal-sku></span>
+                </div>
+                <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
+            </div>
+            <div class="oyiso-swatch-modal__body">
+                <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
+                ${groupsHtml}
+            </div>
+            <div class="oyiso-swatch-modal__footer">
+                <div class="oyiso-swatch-qty" aria-label="${escHtml(i18n.quantity || 'Quantity')}">
+                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="-1">&minus;</button>
+                    <span class="oyiso-swatch-qty__val" data-oyiso-modal-qty-val>1</span>
+                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="1">+</button>
+                </div>
+                <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit></button>
+            </div>`;
+    }
+
+    function syncModalInPlace(dialog) {
+        const p = modalState.product;
+        if (!p) return;
+
+        const matched = findExactVariation(p.variations || [], p.attributes || [], modalState.selected);
+
+        // Pick best preview image: matched variation -> selected primary term -> product default
+        let previewImg = matched && matched.image ? matched.image : '';
+        if (!previewImg && p.attributes && p.attributes.length) {
+            for (let i = 0; i < p.attributes.length; i++) {
+                const attr = p.attributes[i];
+                const chosenSlug = modalState.selected[attr.key];
+                if (!chosenSlug) continue;
+                const term = (attr.terms || []).find(t => t.slug === chosenSlug);
+                if (term && (term.catalog_image || term.image)) {
+                    previewImg = term.catalog_image || term.image;
+                    break;
+                }
+            }
+        }
+        if (!previewImg) previewImg = p.image || p.thumb || '';
+
+        const imgEl = dialog.querySelector('[data-oyiso-modal-img]');
+        if (imgEl && previewImg && imgEl.getAttribute('src') !== previewImg) {
+            imgEl.classList.add('is-swapping');
+            imgEl.setAttribute('src', previewImg);
+            requestAnimationFrame(() => imgEl.classList.remove('is-swapping'));
+        }
+
+        const priceEl = dialog.querySelector('[data-oyiso-modal-price]');
+        if (priceEl) {
+            const nextPrice = (matched && matched.price_html) ? matched.price_html : (p.price_html || '');
+            if (priceEl.innerHTML !== nextPrice) priceEl.innerHTML = nextPrice;
+        }
+
+        const ready = Boolean(matched && matched.in_stock && matched.is_purchasable);
+        const stockEl = dialog.querySelector('[data-oyiso-modal-stock]');
+        if (stockEl) {
+            stockEl.textContent = matched
+                ? (matched.availability_html || (ready ? (i18n.inStock || 'In stock') : (i18n.outOfStock || 'Out of stock')))
+                : '';
+            stockEl.classList.toggle('is-oos', Boolean(matched && !ready));
+        }
+
+        const skuEl = dialog.querySelector('[data-oyiso-modal-sku]');
+        if (skuEl) {
+            const sku = (matched && matched.sku) ? matched.sku : (p.sku || '');
+            const skuText = settings.modalShowSku && sku ? `${i18n.sku || 'SKU'}: ${sku}` : '';
+            skuEl.textContent = skuText;
+            if (skuText) skuEl.setAttribute('title', skuText);
+            else skuEl.removeAttribute('title');
+        }
+
+        const errEl = dialog.querySelector('[data-oyiso-modal-error]');
+        if (errEl) errEl.textContent = modalState.error || '';
+
+        // Update swatches in place without rebuilding DOM (preserves scroll, focus, and smooth CSS transitions)
+        (p.attributes || []).forEach(attr => {
+            const group = dialog.querySelector(`[data-oyiso-modal-group="${escapeSelector(attr.key)}"]`);
+            if (!group) return;
+            const chosenSlug = modalState.selected[attr.key] || '';
+            const chosenTerm = (attr.terms || []).find(t => t.slug === chosenSlug);
+            const valEl = group.querySelector('[data-oyiso-modal-group-val]');
+            if (valEl) valEl.textContent = chosenTerm ? chosenTerm.label : '';
+
+            group.querySelectorAll('[data-oyiso-modal-swatch]').forEach(btn => {
+                const slug = btn.getAttribute('data-value') || '';
+                const isSel = chosenSlug !== '' && slug === chosenSlug;
+                const avail = isTermAvailable(p.variations || [], attr.key, slug, modalState.selected);
+                btn.classList.toggle('is-selected', isSel);
+                btn.classList.toggle('is-unavailable', !avail);
+                btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+                btn.disabled = !avail;
+            });
+        });
+
+        const minQty = matched && matched.min_qty > 0 ? matched.min_qty : 1;
+        const maxQty = matched && matched.max_qty > 0 ? matched.max_qty : 999;
+        if (modalState.qty < minQty) modalState.qty = minQty;
+        if (modalState.qty > maxQty) modalState.qty = maxQty;
+
+        const qtyValEl = dialog.querySelector('[data-oyiso-modal-qty-val]');
+        if (qtyValEl) qtyValEl.textContent = String(modalState.qty);
+        const decBtn = dialog.querySelector('[data-oyiso-modal-qty="-1"]');
+        if (decBtn) decBtn.disabled = modalState.qty <= minQty;
+        const incBtn = dialog.querySelector('[data-oyiso-modal-qty="1"]');
+        if (incBtn) incBtn.disabled = modalState.qty >= maxQty;
+
+        const submitEl = dialog.querySelector('[data-oyiso-modal-submit]');
+        if (submitEl) {
+            submitEl.disabled = !ready || modalState.submitting;
+            submitEl.textContent = modalState.submitting
+                ? (i18n.adding || 'Adding…')
+                : (ready ? (i18n.addToCart || 'Add to cart') : (i18n.chooseOptions || 'Please select options'));
+        }
+    }
+
     function renderModal() {
         const root = getModalRoot();
         const dialog = root.querySelector('.oyiso-swatch-modal__dialog');
@@ -617,99 +758,26 @@
         }
 
         if (modalState.loading) {
+            delete dialog.dataset.oyisoMountedProduct;
             dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
                 <div class="oyiso-swatch-modal__header">
                     <div class="oyiso-swatch-modal__meta"><h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title">${escHtml(i18n.selectOptions || 'Select options')}</h3></div>
-                    <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">&times;</button>
+                    <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
                 </div>
                 <div class="oyiso-swatch-modal__loading">${escHtml(i18n.loading || 'Loading options…')}</div>`;
-        } else if (modalState.error || !modalState.product) {
+        } else if (!modalState.product) {
+            delete dialog.dataset.oyisoMountedProduct;
             dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
                 <div class="oyiso-swatch-modal__header">
                     <div class="oyiso-swatch-modal__meta"><h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title">${escHtml(i18n.selectOptions || 'Select options')}</h3></div>
-                    <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">&times;</button>
+                    <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
                 </div>
                 <div class="oyiso-swatch-modal__body"><div class="oyiso-swatch-modal__error">${escHtml(modalState.error || i18n.loadError || 'Unable to load product options.')}</div></div>`;
         } else {
-            const p = modalState.product;
-            const matched = findExactVariation(p.variations || [], p.attributes || [], modalState.selected);
-
-            // Pick best preview image: matched variation -> selected primary term -> product default
-            let previewImg = matched && matched.image ? matched.image : '';
-            if (!previewImg && p.attributes && p.attributes.length) {
-                for (let i = 0; i < p.attributes.length; i++) {
-                    const attr = p.attributes[i];
-                    const chosenSlug = modalState.selected[attr.key];
-                    if (!chosenSlug) continue;
-                    const term = (attr.terms || []).find(t => t.slug === chosenSlug);
-                    if (term && (term.catalog_image || term.image)) {
-                        previewImg = term.catalog_image || term.image;
-                        break;
-                    }
-                }
+            if (dialog.dataset.oyisoMountedProduct !== String(modalState.product.product_id)) {
+                mountModalProduct(dialog, modalState.product);
             }
-            if (!previewImg) previewImg = p.image || p.thumb || '';
-
-            const priceHtml = (matched && matched.price_html) ? matched.price_html : (p.price_html || '');
-            const sku = (matched && matched.sku) ? matched.sku : (p.sku || '');
-            const ready = Boolean(matched && matched.in_stock && matched.is_purchasable);
-            const minQty = matched && matched.min_qty > 0 ? matched.min_qty : 1;
-            const maxQty = matched && matched.max_qty > 0 ? matched.max_qty : 999;
-            if (modalState.qty < minQty) modalState.qty = minQty;
-            if (modalState.qty > maxQty) modalState.qty = maxQty;
-
-            const stockHtml = matched
-                ? `<span class="oyiso-swatch-modal__stock${ready ? '' : ' is-oos'}">${escHtml(matched.availability_html || (ready ? (i18n.inStock || 'In stock') : (i18n.outOfStock || 'Out of stock')))}</span>`
-                : '';
-            const skuHtml = settings.modalShowSku && sku
-                ? `<span class="oyiso-swatch-modal__sku">${escHtml(i18n.sku || 'SKU')}: ${escHtml(sku)}</span>`
-                : '';
-
-            const groupsHtml = (p.attributes || []).map(attr => {
-                const chosenSlug = modalState.selected[attr.key] || '';
-                const chosenTerm = (attr.terms || []).find(t => t.slug === chosenSlug);
-                const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
-                const buttons = (attr.terms || []).map(term => {
-                    const isSel = chosenSlug !== '' && term.slug === chosenSlug;
-                    const avail = isTermAvailable(p.variations || [], attr.key, term.slug, modalState.selected);
-                    return renderModalSwatchButton(term, attr.style, isSel, !avail, attr.key);
-                }).join('');
-
-                return `<div class="oyiso-swatch-modal__group">
-                    <div class="oyiso-swatch-modal__group-head">
-                        <span class="oyiso-swatch-modal__group-label">${escHtml(attr.label)}</span>
-                        <span class="oyiso-swatch-modal__group-val">${escHtml(chosenTerm ? chosenTerm.label : '')}</span>
-                    </div>
-                    <div class="oyiso-swatches oyiso-swatches--modal" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
-                </div>`;
-            }).join('');
-
-            const errBanner = modalState.error
-                ? `<div class="oyiso-swatch-modal__error">${escHtml(modalState.error)}</div>`
-                : '';
-
-            const submitText = modalState.submitting
-                ? (i18n.adding || 'Adding…')
-                : (ready ? (i18n.addToCart || 'Add to cart') : (i18n.chooseOptions || 'Please select options'));
-
-            dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
-                <div class="oyiso-swatch-modal__header">
-                    ${previewImg ? `<div class="oyiso-swatch-modal__thumb"><img src="${escHtml(previewImg)}" alt="${escHtml(p.title)}" /></div>` : ''}
-                    <div class="oyiso-swatch-modal__meta">
-                        <h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title"><a href="${escHtml(p.permalink)}">${escHtml(p.title)}</a></h3>
-                        <div class="oyiso-swatch-modal__price-row">${priceHtml}${stockHtml}${skuHtml}</div>
-                    </div>
-                    <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">&times;</button>
-                </div>
-                <div class="oyiso-swatch-modal__body">${errBanner}${groupsHtml}</div>
-                <div class="oyiso-swatch-modal__footer">
-                    <div class="oyiso-swatch-qty" aria-label="${escHtml(i18n.quantity || 'Quantity')}">
-                        <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="-1" ${modalState.qty <= minQty ? 'disabled' : ''}>&minus;</button>
-                        <span class="oyiso-swatch-qty__val">${modalState.qty}</span>
-                        <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="1" ${modalState.qty >= maxQty ? 'disabled' : ''}>+</button>
-                    </div>
-                    <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit ${ready && !modalState.submitting ? '' : 'disabled'}>${escHtml(submitText)}</button>
-                </div>`;
+            syncModalInPlace(dialog);
         }
 
         document.body.classList.add('oyiso-swatch-modal-open');

@@ -279,7 +279,7 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
     );
 }
 
-export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
+export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadcast = true }) {
     const fallback = field.widget_data?.default || field.default || DEFAULT_ACCENT;
     const presets = useMemo(
         () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
@@ -307,19 +307,19 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
     }
 
     useEffect(() => {
-        broadcastAccent(accent);
-    }, [accent, revertEpoch]);
+        if (broadcast) broadcastAccent(accent);
+    }, [accent, revertEpoch, broadcast]);
 
     const commitColor = useCallback((rawValue, notify = true) => {
         const next = normalizeMaintenanceColor(rawValue, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        broadcastAccent(next);
+        if (broadcast) broadcastAccent(next);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, [fallback]);
+    }, [fallback, broadcast]);
 
     const commitHsv = useCallback((nextHsv, notify = true) => {
         const clamped = {
@@ -331,18 +331,18 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
         setHsv(clamped);
         setAccent(next);
         setHexText(next);
-        broadcastAccent(next);
+        if (broadcast) broadcastAccent(next);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, []);
+    }, [broadcast]);
 
     function handleNativeChange(event) {
         const next = normalizeMaintenanceColor(event.target.value, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        broadcastAccent(next);
+        if (broadcast) broadcastAccent(next);
     }
 
     function handleHexInput(event) {
@@ -352,7 +352,7 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0 }) {
             const next = normalizeMaintenanceColor(raw, fallback);
             setAccent(next);
             setHsv(hexToHsv(next));
-            broadcastAccent(next);
+            if (broadcast) broadcastAccent(next);
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
     }
