@@ -241,10 +241,11 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     color: var(--oyiso-swatch-accent) !important;
 }
 
-/* 1. Auto variation image swatch — FULL BLEED, ZERO WHITE BORDER */
+/* 1. Auto variation image swatch — strict 1:1 FULL BLEED, ZERO WHITE BORDER */
 .oyiso-swatches .oyiso-swatch--auto-image {
-    width: var(--oyiso-swatch-size);
-    height: var(--oyiso-swatch-size);
+    width: var(--oyiso-swatch-size) !important;
+    height: var(--oyiso-swatch-size) !important;
+    aspect-ratio: 1 / 1;
     padding: 0 !important;
     overflow: hidden;
     border-color: rgba(15, 23, 42, 0.12) !important;
@@ -253,8 +254,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatches--card .oyiso-swatch--auto-image,
 .oyiso-swatches--card-inline .oyiso-swatch--auto-image {
-    width: var(--oyiso-card-swatch-size);
-    height: var(--oyiso-card-swatch-size);
+    width: var(--oyiso-card-swatch-size) !important;
+    height: var(--oyiso-card-swatch-size) !important;
 }
 
 .oyiso-swatch__media {
@@ -297,6 +298,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: block;
     width: calc(var(--oyiso-swatch-size) - 8px);
     height: calc(var(--oyiso-swatch-size) - 8px);
+    aspect-ratio: 1 / 1;
     flex-shrink: 0;
     overflow: hidden;
     border-radius: max(0px, calc(var(--oyiso-swatch-radius) - 2px));
@@ -328,10 +330,11 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     height: calc(var(--oyiso-card-swatch-size) - 6px);
 }
 
-/* 3. Color swatch (single or dual split) — full bleed */
+/* 3. Color swatch (single or dual split) — strict 1:1 full bleed */
 .oyiso-swatches .oyiso-swatch--color {
-    width: calc(var(--oyiso-swatch-size) - 4px);
-    height: calc(var(--oyiso-swatch-size) - 4px);
+    width: calc(var(--oyiso-swatch-size) - 4px) !important;
+    height: calc(var(--oyiso-swatch-size) - 4px) !important;
+    aspect-ratio: 1 / 1;
     padding: 0 !important;
     overflow: hidden;
     border-color: rgba(15, 23, 42, 0.14) !important;
@@ -339,8 +342,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatches--card .oyiso-swatch--color,
 .oyiso-swatches--card-inline .oyiso-swatch--color {
-    width: calc(var(--oyiso-card-swatch-size) - 2px);
-    height: calc(var(--oyiso-card-swatch-size) - 2px);
+    width: calc(var(--oyiso-card-swatch-size) - 2px) !important;
+    height: calc(var(--oyiso-card-swatch-size) - 2px) !important;
 }
 
 .oyiso-swatch__color {
@@ -398,9 +401,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 /* Overflow +N button */
 .oyiso-swatches .oyiso-swatch--more {
-    min-width: var(--oyiso-card-swatch-size);
-    height: var(--oyiso-card-swatch-size);
-    padding: 0 7px !important;
+    min-width: calc(var(--oyiso-card-swatch-size) + 10px) !important;
+    height: var(--oyiso-card-swatch-size) !important;
+    padding: 0 10px !important;
+    white-space: nowrap !important;
     font-size: 12px !important;
     color: var(--oyiso-swatch-muted) !important;
     background: var(--oyiso-swatch-surface) !important;
