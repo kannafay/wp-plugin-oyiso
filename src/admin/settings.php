@@ -369,6 +369,18 @@ final class Oyiso_Admin_Settings
         wp_send_json_success($payload);
     }
 
+    public static function suppressThirdPartyNotices(): void
+    {
+        $hook = is_string($GLOBALS['hook_suffix'] ?? null) ? $GLOBALS['hook_suffix'] : '';
+        if ($hook === '' || !oyiso_is_settings_page_hook($hook)) {
+            return;
+        }
+        remove_all_actions('admin_notices');
+        remove_all_actions('all_admin_notices');
+        remove_all_actions('user_admin_notices');
+        remove_all_actions('network_admin_notices');
+    }
+
     public static function menu(): void
     {
         add_submenu_page('plugins.php', '橘子猫头', '橘子猫头', 'manage_options', 'oyiso', [self::class, 'render']);
@@ -433,5 +445,6 @@ final class Oyiso_Admin_Settings
 
 add_action('admin_menu', [Oyiso_Admin_Settings::class, 'menu']);
 add_action('admin_init', [Oyiso_Admin_Settings::class, 'initialize']);
+add_action('in_admin_header', [Oyiso_Admin_Settings::class, 'suppressThirdPartyNotices'], PHP_INT_MAX);
 add_action('admin_enqueue_scripts', [Oyiso_Admin_Settings::class, 'assets'], 20);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::SAVE_ACTION, [Oyiso_Admin_Settings::class, 'ajaxSave']);
