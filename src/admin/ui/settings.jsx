@@ -115,7 +115,7 @@ function SettingTabs({ keyId, titles }) {
                     { height: `${fromHeight}px` },
                     { height: `${toHeight}px` },
                 ],
-                { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
             );
             state.height = heightAnim;
             const clearHeight = () => {
@@ -207,7 +207,7 @@ function SettingTabs({ keyId, titles }) {
 
         const exitDuration = Math.max(60, Math.round(130 * currentOpacity));
         panelsWrap?.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-        startHeightTransition(fromHeight, toHeight, exitDuration + 200);
+        startHeightTransition(fromHeight, toHeight, exitDuration + 240);
 
         shownPanel.style.pointerEvents = 'none';
         state.exitingPanel = shownPanel;
