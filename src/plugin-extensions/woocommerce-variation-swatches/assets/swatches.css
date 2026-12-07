@@ -119,11 +119,11 @@
     border-color: var(--oyiso-swatch-border-hover) !important;
     background: var(--oyiso-swatch-bg) !important;
     color: var(--oyiso-swatch-text) !important;
-    transform: translateY(-1px);
+    transform: none !important;
 }
 
 .oyiso-swatches .oyiso-swatch:active:not(:disabled):not(.is-oos):not(.is-unavailable) {
-    transform: scale(0.95);
+    transform: scale(0.96);
     transition-duration: 80ms;
 }
 
@@ -649,6 +649,7 @@
 .oyiso-swatch-modal__close:hover {
     background: #f1f5f9 !important;
     color: var(--oyiso-swatch-text) !important;
+    transform: none !important;
 }
 
 .oyiso-swatch-modal__close:active {
@@ -762,6 +763,7 @@
 
 .oyiso-swatch-qty__btn:hover:not(:disabled) {
     background: #f1f5f9 !important;
+    transform: none !important;
 }
 
 .oyiso-swatch-qty__btn:active:not(:disabled) {
@@ -807,6 +809,7 @@
 
 .oyiso-swatch-modal__submit:hover:not(:disabled) {
     filter: brightness(0.92);
+    transform: none !important;
 }
 
 .oyiso-swatch-modal__submit:active:not(:disabled) {
