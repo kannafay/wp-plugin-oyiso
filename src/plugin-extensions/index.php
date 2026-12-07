@@ -49,6 +49,8 @@ add_action('plugins_loaded', function () {
     require_once __DIR__ . '/woocommerce-variation-split/index.php';
     require_once __DIR__ . '/woocommerce-variation-inline/settings.php';
     require_once __DIR__ . '/woocommerce-variation-inline/index.php';
+    require_once __DIR__ . '/woocommerce-variation-swatches/index.php';
+    require_once __DIR__ . '/woocommerce-variation-swatches/settings.php';
     require_once __DIR__ . '/woocommerce-shipping-maintenance/index.php';
     require_once __DIR__ . '/woocommerce-shipping-maintenance/settings.php';
     require_once __DIR__ . '/woocommerce-checkout-maintenance/index.php';

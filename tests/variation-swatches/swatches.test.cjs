@@ -1,0 +1,260 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const scriptSource = fs.readFileSync(
+    path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.js'),
+    'utf8'
+);
+
+function bootDom(html, overrides = {}) {
+    const fetchCalls = [];
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+
+    const { window } = dom;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'test-nonce',
+        cartUrl: 'http://vape.local/cart/',
+        settings: Object.assign({
+            cardMode: 'hybrid',
+            cardMaxSwatches: 5,
+            cardUpdateImage: true,
+            modalShowSku: true,
+            singleShowSelected: true,
+            oosBehavior: 'cross',
+            showTooltip: true,
+        }, overrides.settings || {}),
+        i18n: {
+            selectOptions: 'Select options',
+            addToCart: 'Add to cart',
+            adding: 'Adding…',
+            added: 'Added to cart',
+            viewCart: 'View cart',
+            outOfStock: 'Out of stock',
+            inStock: 'In stock',
+            chooseOptions: 'Please select options',
+            loading: 'Loading options…',
+            close: 'Close',
+            less: 'Less',
+        },
+    };
+
+    window.fetch = async (url, opts = {}) => {
+        fetchCalls.push({ url: String(url), opts });
+        if (overrides.onFetch) {
+            return overrides.onFetch(String(url), opts);
+        }
+        return {
+            ok: true,
+            json: async () => ({ success: true, data: { cart_hash: 'h1', cart_count: 1, fragments: {} } }),
+        };
+    };
+
+    window.eval(scriptSource);
+    return { dom, window, document: window.document, fetchCalls };
+}
+
+test('single product page swatches sync native select, disabled options, and label badge', () => {
+    const { document } = bootDom(`
+        <form class="variations_form">
+            <table class="variations">
+                <tr>
+                    <th class="label"><label for="pa_flavor">Flavor</label></th>
+                    <td class="value">
+                        <div class="oyiso-swatch-field" data-oyiso-swatch-field="attribute_pa_flavor">
+                            <select id="pa_flavor" name="attribute_pa_flavor" class="oyiso-swatch-native-select">
+                                <option value="">Choose an option</option>
+                                <option value="mint-ice">Mint Ice</option>
+                                <option value="cola-lime" disabled>Cola Lime</option>
+                            </select>
+                            <div class="oyiso-swatches oyiso-swatches--single" role="radiogroup" data-oyiso-attr="attribute_pa_flavor">
+                                <button type="button" class="oyiso-swatch" data-value="mint-ice" data-label="Mint Ice">Mint Ice</button>
+                                <button type="button" class="oyiso-swatch" data-value="cola-lime" data-label="Cola Lime">Cola Lime</button>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </form>
+    `);
+
+    const select = document.getElementById('pa_flavor');
+    const mintBtn = document.querySelector('[data-value="mint-ice"]');
+    const colaBtn = document.querySelector('[data-value="cola-lime"]');
+
+    assert.equal(colaBtn.disabled, true);
+    assert.ok(colaBtn.classList.contains('is-unavailable'));
+
+    let changeEvents = 0;
+    select.addEventListener('change', () => { changeEvents++; });
+
+    mintBtn.click();
+    assert.equal(select.value, 'mint-ice');
+    assert.equal(changeEvents, 1);
+    assert.ok(mintBtn.classList.contains('is-selected'));
+    assert.equal(document.querySelector('.oyiso-swatch-selected-label').textContent, 'Mint Ice');
+
+    // Clicking selected swatch toggles off
+    mintBtn.click();
+    assert.equal(select.value, '');
+    assert.equal(mintBtn.classList.contains('is-selected'), false);
+    assert.equal(document.querySelector('.oyiso-swatch-selected-label').textContent, '');
+});
+
+test('hybrid card swaps image on swatch click and preselects value when opening modal + caches REST fetch', async () => {
+    const modalProduct = {
+        product_id: 1876,
+        title: 'Airmez Fox 4in1',
+        permalink: 'http://vape.local/product/airmez/',
+        price_html: '$38.00',
+        sku: 'FOX-01',
+        image: 'http://vape.local/default.jpg',
+        attributes: [{
+            name: 'pa_flavor',
+            key: 'attribute_pa_flavor',
+            label: 'Flavor',
+            style: 'label',
+            radius: 10,
+            default: '',
+            terms: [
+                { slug: 'mint-ice', label: 'Mint Ice', image: '', color: '', color_secondary: '' },
+                { slug: 'grape-ice', label: 'Grape Ice', image: '', color: '', color_secondary: '' },
+            ],
+        }],
+        variations: [
+            { variation_id: 2001, attributes: { attribute_pa_flavor: 'mint-ice' }, price_html: '$38.00', sku: 'FOX-MNT', image: 'http://vape.local/mint.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+            { variation_id: 2002, attributes: { attribute_pa_flavor: 'grape-ice' }, price_html: '$39.00', sku: 'FOX-GRP', image: 'http://vape.local/grape.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+        ],
+    };
+
+    const { document, fetchCalls } = bootDom(`
+        <li class="product">
+            <img class="wp-post-image" src="http://vape.local/default.jpg" />
+            <span class="price">$38.00</span>
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1876" data-oyiso-mode="hybrid">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch" data-value="grape-ice" data-label="Grape Ice" data-image="http://vape.local/grape.jpg" data-price-html="$39.00">Grape</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="1876" data-oyiso-swatch-mode="modal">+5</button>
+                </div>
+            </div>
+            <a href="http://vape.local/product/airmez/" class="button add_to_cart_button" data-oyiso-swatch-trigger="1876" data-oyiso-swatch-mode="hybrid">Select options</a>
+        </li>
+    `, {
+        onFetch: async (url) => {
+            if (url.includes('/variation-swatches/product/1876')) {
+                return { ok: true, json: async () => modalProduct };
+            }
+            return { ok: true, json: async () => ({ success: true, data: { cart_hash: 'abc', cart_count: 2, fragments: {} } }) };
+        },
+    });
+
+    const img = document.querySelector('.wp-post-image');
+    const grapeSwatch = document.querySelector('[data-value="grape-ice"]');
+    grapeSwatch.click();
+    assert.equal(img.getAttribute('src'), 'http://vape.local/grape.jpg');
+    assert.equal(document.querySelector('.price').innerHTML, '$39.00');
+
+    // Open modal via CTA button -> preselects grape-ice
+    document.querySelector('.add_to_cart_button').click();
+    await new Promise(r => setTimeout(r, 10));
+
+    const modal = document.getElementById('oyiso-swatch-modal');
+    assert.ok(modal.classList.contains('is-open'));
+    assert.equal(fetchCalls.filter(c => c.url.includes('/product/1876')).length, 1);
+
+    const modalGrape = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="grape-ice"]');
+    assert.ok(modalGrape.classList.contains('is-selected'));
+
+    // Increment qty to 2 & submit Add to Cart
+    modal.querySelector('[data-oyiso-modal-qty="1"]').click();
+    assert.equal(modal.querySelector('.oyiso-swatch-qty__val').textContent, '2');
+
+    modal.querySelector('[data-oyiso-modal-submit]').click();
+    await new Promise(r => setTimeout(r, 10));
+
+    assert.equal(modal.classList.contains('is-open'), false);
+    const ajaxCall = fetchCalls.find(c => c.url.includes('admin-ajax.php'));
+    assert.ok(ajaxCall);
+    assert.equal(ajaxCall.opts.body.get('variation_id'), '2002');
+    assert.equal(ajaxCall.opts.body.get('quantity'), '2');
+    assert.ok(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'));
+
+    // Reopen modal -> should reuse cache (no second REST request)
+    document.querySelector('.oyiso-swatch--more').click();
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(fetchCalls.filter(c => c.url.includes('/product/1876')).length, 1);
+});
+
+test('inline card matches variation, switches CTA to Add to cart, expands collapsed items, and adds directly', async () => {
+    const variations = [
+        { id: 3001, attrs: { attribute_pa_flavor: 'mint-ice' }, price_html: '$24.00', image: 'http://vape.local/mint.jpg', srcset: '', sizes: '', in_stock: true, purchasable: true },
+        { id: 3002, attrs: { attribute_pa_flavor: 'peach' }, price_html: '$25.00', image: 'http://vape.local/peach.jpg', srcset: '', sizes: '', in_stock: false, purchasable: true },
+    ];
+
+    const { document, fetchCalls } = bootDom(`
+        <li class="product">
+            <img class="wp-post-image" src="http://vape.local/base.jpg" />
+            <span class="price">$24.00 – $25.00</span>
+            <div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="1441" data-oyiso-mode="inline" data-oyiso-variations='${JSON.stringify(variations)}'>
+                <div class="oyiso-card-swatches__row" data-oyiso-inline-attr="attribute_pa_flavor">
+                    <div class="oyiso-card-swatches__head"><span class="oyiso-card-swatches__label">Flavor</span><span data-oyiso-selected-label></span></div>
+                    <div class="oyiso-swatches oyiso-swatches--card-inline" data-oyiso-attr="attribute_pa_flavor">
+                        <button type="button" class="oyiso-swatch" data-value="mint-ice" data-label="Mint Ice" data-image="http://vape.local/mint.jpg">Mint</button>
+                        <button type="button" class="oyiso-swatch is-collapsed" data-oyiso-collapsed="1" data-value="peach" data-label="Peach">Peach</button>
+                        <button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-inline-expand aria-expanded="false">+1</button>
+                    </div>
+                </div>
+            </div>
+            <a href="http://vape.local/product/merry/" class="button add_to_cart_button" data-oyiso-swatch-trigger="1441" data-oyiso-swatch-mode="inline">Select options</a>
+        </li>
+    `, { settings: { cardMode: 'inline' } });
+
+    const cta = document.querySelector('.add_to_cart_button');
+    const mintBtn = document.querySelector('[data-value="mint-ice"]');
+    const peachBtn = document.querySelector('[data-value="peach"]');
+    const expandBtn = document.querySelector('[data-oyiso-inline-expand]');
+
+    assert.equal(peachBtn.disabled, true);
+    assert.ok(peachBtn.classList.contains('is-collapsed'));
+    expandBtn.click();
+    assert.equal(peachBtn.classList.contains('is-collapsed'), false);
+
+    mintBtn.click();
+    assert.equal(cta.textContent, 'Add to cart');
+    assert.equal(document.querySelector('[data-oyiso-selected-label]').textContent, 'Mint Ice');
+
+    cta.click();
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].opts.body.get('variation_id'), '3001');
+});
+
+test('floating tooltip attaches to body and clamps within viewport', () => {
+    const { window, document } = bootDom(`
+        <button id="edge-swatch" type="button" class="oyiso-swatch" data-oyiso-tooltip="Arctic Mint Ice">M</button>
+    `);
+
+    const btn = document.getElementById('edge-swatch');
+    btn.getBoundingClientRect = () => ({ left: 2, top: 60, width: 26, height: 26, right: 28, bottom: 86 });
+    const tip = document.getElementById('oyiso-swatch-tooltip') || (() => {
+        btn.dispatchEvent(new window.Event('focusin', { bubbles: true }));
+        return document.getElementById('oyiso-swatch-tooltip');
+    })();
+
+    tip.getBoundingClientRect = () => ({ width: 120, height: 24, left: 0, top: 0, right: 120, bottom: 24 });
+    btn.dispatchEvent(new window.Event('focusin', { bubbles: true }));
+
+    assert.equal(tip.parentElement, document.body);
+    assert.ok(tip.classList.contains('is-visible'));
+    assert.equal(tip.textContent, 'Arctic Mint Ice');
+    assert.ok(parseInt(tip.style.left, 10) >= 8);
+});

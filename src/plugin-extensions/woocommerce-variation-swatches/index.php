@@ -1,0 +1,816 @@
+<?php
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+require_once dirname(__DIR__, 2) . '/i18n.php';
+require_once __DIR__ . '/term-meta.php';
+require_once __DIR__ . '/data.php';
+
+if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
+    final class Oyiso_WC_Variation_Swatches
+    {
+        private const OPTION_ENABLED = 'oyiso_wc_variation_swatches_enabled';
+        private const OPTION_SETTINGS = 'oyiso_wc_variation_swatches_options';
+        private const ASSET_HANDLE = 'oyiso-wc-variation-swatches';
+        private const AJAX_ACTION = 'oyiso_swatch_add_to_cart';
+
+        private static bool $modalRendered = false;
+
+        /** @var array<int, bool> */
+        private static array $renderedInLoop = [];
+
+        public static function init(): void
+        {
+            Oyiso_WC_Variation_Swatches_Term_Meta::init();
+
+            add_action('rest_api_init', [self::class, 'registerRestRoutes']);
+            add_action('wp_ajax_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);
+            add_action('wp_ajax_nopriv_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);
+
+            if (!self::isEnabled()) {
+                return;
+            }
+
+            add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets'], 25);
+            add_action('wp_footer', [self::class, 'renderModalShell'], 30);
+
+            $settings = self::getSettings();
+
+            // Single product page swatches (replaces native dropdown visually while preserving WC native events)
+            if ($settings['single_enabled']) {
+                add_filter('woocommerce_dropdown_variation_attribute_options_html', [self::class, 'filterDropdownHtml'], 20, 2);
+            }
+
+            // Product cards (Classic WC Loop + Elementor + WoodMart + WC Block Themes)
+            if ($settings['card_mode'] !== 'off') {
+                add_action('woocommerce_after_shop_loop_item_title', [self::class, 'renderClassicCardSwatches'], 15);
+                add_filter('woocommerce_loop_add_to_cart_link', [self::class, 'filterClassicLoopButton'], 20, 3);
+                add_filter('render_block_woocommerce/product-button', [self::class, 'filterBlockProductButton'], 20, 3);
+            }
+        }
+
+        public static function isEnabled(): bool
+        {
+            $options = get_option('oyiso', []);
+            return is_array($options) && in_array($options[self::OPTION_ENABLED] ?? false, [true, 1, '1', 'true', 'yes'], true);
+        }
+
+        /** @return array{
+         *   card_mode: string,
+         *   card_max_swatches: int,
+         *   card_primary_attribute: string,
+         *   card_update_image: bool,
+         *   modal_show_sku: bool,
+         *   single_enabled: bool,
+         *   single_show_selected: bool,
+         *   oos_behavior: string,
+         *   show_tooltip: bool,
+         *   default_style: string,
+         *   border_radius: int,
+         *   swatch_size: int,
+         *   card_swatch_size: int,
+         *   accent_color: string
+         * }
+         */
+        public static function getDefaults(): array
+        {
+            return [
+                'card_mode' => 'hybrid',
+                'card_max_swatches' => 5,
+                'card_primary_attribute' => '',
+                'card_update_image' => true,
+                'modal_show_sku' => true,
+                'single_enabled' => true,
+                'single_show_selected' => true,
+                'oos_behavior' => 'cross',
+                'show_tooltip' => true,
+                'default_style' => 'auto_image',
+                'border_radius' => 8,
+                'swatch_size' => 36,
+                'card_swatch_size' => 26,
+                'accent_color' => '#111827',
+            ];
+        }
+
+        /** @return array<string, mixed> */
+        public static function getSettings(): array
+        {
+            $options = get_option('oyiso', []);
+            return self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+        }
+
+        /** @return array<string, mixed> */
+        public static function sanitizeSettings(mixed $value): array
+        {
+            $defaults = self::getDefaults();
+            if (!is_array($value)) {
+                return $defaults;
+            }
+
+            $out = $defaults;
+
+            $cardMode = is_string($value['card_mode'] ?? null) ? trim($value['card_mode']) : '';
+            if (in_array($cardMode, ['hybrid', 'modal', 'inline', 'off'], true)) {
+                $out['card_mode'] = $cardMode;
+            }
+
+            if (isset($value['card_max_swatches']) && is_numeric($value['card_max_swatches'])) {
+                $out['card_max_swatches'] = max(2, min(12, (int) $value['card_max_swatches']));
+            }
+
+            if (is_string($value['card_primary_attribute'] ?? null)) {
+                $attr = sanitize_key($value['card_primary_attribute']);
+                $out['card_primary_attribute'] = $attr === '' || str_starts_with($attr, 'pa_') ? $attr : '';
+            }
+
+            foreach (['card_update_image', 'modal_show_sku', 'single_enabled', 'single_show_selected', 'show_tooltip'] as $boolKey) {
+                if (array_key_exists($boolKey, $value)) {
+                    $out[$boolKey] = in_array($value[$boolKey], [true, 1, '1', 'true', 'yes'], true);
+                }
+            }
+
+            $oos = is_string($value['oos_behavior'] ?? null) ? trim($value['oos_behavior']) : '';
+            if (in_array($oos, ['cross', 'blur', 'hide'], true)) {
+                $out['oos_behavior'] = $oos;
+            }
+
+            $style = is_string($value['default_style'] ?? null) ? trim($value['default_style']) : '';
+            if (in_array($style, ['auto_image', 'image_label', 'color', 'label'], true)) {
+                $out['default_style'] = $style;
+            }
+
+            if (isset($value['border_radius']) && is_numeric($value['border_radius'])) {
+                $out['border_radius'] = max(0, min(999, (int) $value['border_radius']));
+            }
+
+            if (isset($value['swatch_size']) && is_numeric($value['swatch_size'])) {
+                $out['swatch_size'] = max(20, min(64, (int) $value['swatch_size']));
+            }
+
+            if (isset($value['card_swatch_size']) && is_numeric($value['card_swatch_size'])) {
+                $out['card_swatch_size'] = max(18, min(44, (int) $value['card_swatch_size']));
+            }
+
+            if (is_string($value['accent_color'] ?? null)) {
+                $rawAccent = trim($value['accent_color']);
+                if ($rawAccent === '') {
+                    $out['accent_color'] = '';
+                } else {
+                    $hex = sanitize_hex_color($rawAccent);
+                    if ($hex) {
+                        $out['accent_color'] = strtolower($hex);
+                    }
+                }
+            }
+
+            return $out;
+        }
+
+        /** @return array<string, string> */
+        public static function getAttributeSelectOptions(): array
+        {
+            $options = ['' => '自动选择首个可变属性'];
+            if (!function_exists('wc_get_attribute_taxonomies')) {
+                return $options;
+            }
+
+            foreach (wc_get_attribute_taxonomies() as $tax) {
+                $slug = wc_attribute_taxonomy_name($tax->attribute_name);
+                $label = trim((string) ($tax->attribute_label ?: $tax->attribute_name));
+                $options[$slug] = $label . ' (' . $slug . ')';
+            }
+
+            return $options;
+        }
+
+        public static function registerRestRoutes(): void
+        {
+            register_rest_route('oyiso/v1', '/variation-swatches/product/(?P<id>\d+)', [
+                'methods' => WP_REST_Server::READABLE,
+                'permission_callback' => '__return_true',
+                'callback' => [self::class, 'restGetProduct'],
+                'args' => [
+                    'id' => [
+                        'type' => 'integer',
+                        'minimum' => 1,
+                        'required' => true,
+                    ],
+                ],
+            ]);
+        }
+
+        /** @param WP_REST_Request<array<string, mixed>> $request */
+        public static function restGetProduct(WP_REST_Request $request): WP_REST_Response|WP_Error
+        {
+            if (!self::isEnabled()) {
+                return new WP_Error('oyiso_swatches_disabled', oyiso_t('Variation swatches are disabled.'), ['status' => 404]);
+            }
+
+            $productId = absint($request->get_param('id'));
+            $payload = Oyiso_WC_Variation_Swatches_Data::buildModalPayload($productId, self::getSettings());
+            if (is_wp_error($payload)) {
+                return $payload;
+            }
+
+            return new WP_REST_Response($payload, 200, ['Cache-Control' => 'public, max-age=60']);
+        }
+
+        public static function handleAjaxAddToCart(): void
+        {
+            if (!self::isEnabled()) {
+                wp_send_json_error(['message' => oyiso_t('Variation swatches are disabled.')], 403);
+            }
+
+            $nonce = isset($_POST['nonce']) && is_string($_POST['nonce']) ? wp_unslash($_POST['nonce']) : '';
+            if (!wp_verify_nonce($nonce, self::AJAX_ACTION)) {
+                wp_send_json_error(['message' => oyiso_t('Security check failed. Please refresh and try again.')], 403);
+            }
+
+            $productId = isset($_POST['product_id']) ? absint($_POST['product_id']) : 0;
+            $variationId = isset($_POST['variation_id']) ? absint($_POST['variation_id']) : 0;
+            $quantity = isset($_POST['quantity']) ? max(1, min(999, absint($_POST['quantity']))) : 1;
+            $rawVariation = isset($_POST['variation']) && is_array($_POST['variation']) ? wp_unslash($_POST['variation']) : [];
+
+            $variation = [];
+            foreach ($rawVariation as $key => $val) {
+                if (!is_string($key) || !str_starts_with($key, 'attribute_') || !is_scalar($val)) {
+                    continue;
+                }
+                $cleanKey = 'attribute_' . sanitize_title(substr($key, 10));
+                $variation[$cleanKey] = wc_clean((string) $val);
+            }
+
+            $product = wc_get_product($productId);
+            if (!$product instanceof WC_Product_Variable || !$product->exists() || $product->get_status() !== 'publish') {
+                wp_send_json_error(['message' => oyiso_t('Product not found or unavailable.')], 404);
+            }
+
+            if ($variationId <= 0) {
+                $dataStore = WC_Data_Store::load('product');
+                if (method_exists($dataStore, 'find_matching_product_variation')) {
+                    $variationId = (int) $dataStore->find_matching_product_variation($product, $variation);
+                }
+            }
+
+            $variationObj = $variationId > 0 ? wc_get_product($variationId) : null;
+            if (!$variationObj instanceof WC_Product_Variation || (int) $variationObj->get_parent_id() !== $productId) {
+                wp_send_json_error(['message' => oyiso_t('Please select valid product options.')], 400);
+            }
+
+            if (!$variationObj->is_purchasable() || !$variationObj->is_in_stock()) {
+                wp_send_json_error(['message' => oyiso_t('This variation is currently out of stock.')], 400);
+            }
+
+            $passed = apply_filters('woocommerce_add_to_cart_validation', true, $productId, $quantity, $variationId, $variation);
+            if (!$passed) {
+                $msg = self::pullWooErrorNotice(oyiso_t('Could not add this item to cart.'));
+                wp_send_json_error(['message' => $msg], 400);
+            }
+
+            if (!WC()->cart) {
+                wc_load_cart();
+            }
+
+            $cartItemKey = WC()->cart ? WC()->cart->add_to_cart($productId, $quantity, $variationId, $variation) : false;
+            if (!$cartItemKey) {
+                $msg = self::pullWooErrorNotice(oyiso_t('Could not add this item to cart.'));
+                wp_send_json_error(['message' => $msg], 400);
+            }
+
+            do_action('woocommerce_ajax_added_to_cart', $productId);
+
+            // Capture WooCommerce refreshed fragments cleanly for classic & theme mini-carts
+            ob_start();
+            woocommerce_mini_cart();
+            $miniCart = (string) ob_get_clean();
+
+            $fragments = apply_filters('woocommerce_add_to_cart_fragments', [
+                'div.widget_shopping_cart_content' => '<div class="widget_shopping_cart_content">' . $miniCart . '</div>',
+            ]);
+
+            $cartHash = WC()->cart ? WC()->cart->get_cart_hash() : '';
+            $cartCount = WC()->cart ? (int) WC()->cart->get_cart_contents_count() : 0;
+
+            wp_send_json_success([
+                'cart_item_key' => $cartItemKey,
+                'cart_hash' => $cartHash,
+                'cart_count' => $cartCount,
+                'fragments' => $fragments,
+                'cart_url' => wc_get_cart_url(),
+                'message' => oyiso_t('Added to cart'),
+            ]);
+        }
+
+        private static function pullWooErrorNotice(string $fallback): string
+        {
+            if (!function_exists('wc_get_notices')) {
+                return $fallback;
+            }
+            $notices = wc_get_notices('error');
+            wc_clear_notices();
+            if (!is_array($notices) || $notices === []) {
+                return $fallback;
+            }
+            $first = $notices[0];
+            $text = is_array($first) ? ($first['notice'] ?? '') : (is_string($first) ? $first : '');
+            $clean = trim(wp_strip_all_tags((string) $text));
+            return $clean !== '' ? $clean : $fallback;
+        }
+
+        public static function enqueueFrontendAssets(): void
+        {
+            if (is_admin()) {
+                return;
+            }
+
+            $settings = self::getSettings();
+            $cssPath = __DIR__ . '/assets/swatches.css';
+            $jsPath = __DIR__ . '/assets/swatches.js';
+
+            wp_enqueue_style(
+                self::ASSET_HANDLE,
+                plugins_url('assets/swatches.css', __FILE__),
+                [],
+                is_file($cssPath) ? (string) filemtime($cssPath) : null
+            );
+
+            $inlineCss = sprintf(
+                ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;%s}',
+                $settings['border_radius'],
+                $settings['swatch_size'],
+                $settings['card_swatch_size'],
+                $settings['accent_color'] !== '' ? '--oyiso-swatch-accent:' . $settings['accent_color'] . ';' : ''
+            );
+            wp_add_inline_style(self::ASSET_HANDLE, $inlineCss);
+
+            wp_enqueue_script(
+                self::ASSET_HANDLE,
+                plugins_url('assets/swatches.js', __FILE__),
+                [],
+                is_file($jsPath) ? (string) filemtime($jsPath) : null,
+                true
+            );
+
+            wp_localize_script(self::ASSET_HANDLE, 'oyisoVariationSwatches', [
+                'restUrl' => esc_url_raw(rest_url('oyiso/v1/variation-swatches/product/')),
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'ajaxAction' => self::AJAX_ACTION,
+                'nonce' => wp_create_nonce(self::AJAX_ACTION),
+                'cartUrl' => function_exists('wc_get_cart_url') ? wc_get_cart_url() : '',
+                'settings' => [
+                    'cardMode' => $settings['card_mode'],
+                    'cardMaxSwatches' => $settings['card_max_swatches'],
+                    'cardUpdateImage' => $settings['card_update_image'],
+                    'modalShowSku' => $settings['modal_show_sku'],
+                    'singleShowSelected' => $settings['single_show_selected'],
+                    'oosBehavior' => $settings['oos_behavior'],
+                    'showTooltip' => $settings['show_tooltip'],
+                ],
+                'i18n' => [
+                    'selectOptions' => oyiso_t('Select options'),
+                    'addToCart' => oyiso_t('Add to cart'),
+                    'adding' => oyiso_t('Adding…'),
+                    'added' => oyiso_t('Added to cart'),
+                    'viewCart' => oyiso_t('View cart'),
+                    'viewProduct' => oyiso_t('View details'),
+                    'outOfStock' => oyiso_t('Out of stock'),
+                    'inStock' => oyiso_t('In stock'),
+                    'unavailable' => oyiso_t('Unavailable'),
+                    'chooseOptions' => oyiso_t('Please select options'),
+                    'loading' => oyiso_t('Loading options…'),
+                    'loadError' => oyiso_t('Unable to load product options. Please try again.'),
+                    'close' => oyiso_t('Close'),
+                    'quantity' => oyiso_t('Quantity'),
+                    'sku' => oyiso_t('SKU'),
+                    'more' => oyiso_t('More'),
+                    'less' => oyiso_t('Less'),
+                ],
+            ]);
+        }
+
+        public static function renderModalShell(): void
+        {
+            if (is_admin() || self::$modalRendered) {
+                return;
+            }
+            $settings = self::getSettings();
+            if ($settings['card_mode'] === 'off' && !$settings['show_tooltip']) {
+                return;
+            }
+            self::$modalRendered = true;
+            ?>
+            <div id="oyiso-swatch-tooltip" class="oyiso-swatch-tooltip" role="tooltip" aria-hidden="true"></div>
+            <?php if ($settings['card_mode'] !== 'off'): ?>
+                <div id="oyiso-swatch-modal" class="oyiso-swatch-modal" aria-hidden="true" data-oos-behavior="<?php echo esc_attr($settings['oos_behavior']); ?>">
+                    <div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>
+                    <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title"></div>
+                </div>
+                <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite"></div>
+            <?php endif;
+        }
+
+        /**
+         * Single product page: preserve original <select> (visually hidden) and render swatches right after it.
+         *
+         * @param array<string, mixed> $args
+         */
+        public static function filterDropdownHtml(string $html, array $args): string
+        {
+            $product = $args['product'] ?? null;
+            $attribute = is_string($args['attribute'] ?? null) ? $args['attribute'] : '';
+            $options = is_array($args['options'] ?? null) ? $args['options'] : [];
+
+            if (!$product instanceof WC_Product_Variable || $attribute === '' || $options === []) {
+                return $html;
+            }
+
+            $settings = self::getSettings();
+            $descriptor = Oyiso_WC_Variation_Swatches_Data::buildAttributeDescriptor($product, $attribute, $options, $settings);
+            if ($descriptor['terms'] === []) {
+                return $html;
+            }
+
+            $selected = isset($args['selected']) && is_scalar($args['selected']) ? (string) $args['selected'] : '';
+            $attrName = isset($args['name']) && is_string($args['name']) && $args['name'] !== ''
+                ? $args['name']
+                : 'attribute_' . sanitize_title($attribute);
+
+            $swatchesHtml = self::renderSwatchGroupHtml($descriptor, [
+                'selected' => $selected,
+                'context' => 'single',
+                'oos_behavior' => $settings['oos_behavior'],
+                'show_tooltip' => $settings['show_tooltip'],
+                'attr_name' => $attrName,
+            ]);
+
+            $hiddenSelect = preg_replace('/<select\b/i', '<select class="oyiso-swatch-native-select" tabindex="-1" aria-hidden="true"', $html, 1);
+            if (!is_string($hiddenSelect)) {
+                $hiddenSelect = $html;
+            }
+
+            return '<div class="oyiso-swatch-field" data-oyiso-swatch-field="' . esc_attr($attrName) . '" data-oyiso-attr-label="' . esc_attr($descriptor['label']) . '">'
+                . $hiddenSelect
+                . $swatchesHtml
+                . '</div>';
+        }
+
+        public static function renderClassicCardSwatches(): void
+        {
+            global $product;
+            if (!$product instanceof WC_Product_Variable) {
+                return;
+            }
+
+            $productId = (int) $product->get_id();
+            $settings = self::getSettings();
+            $markup = self::buildCardSwatchesMarkup($product, $settings);
+            if ($markup === '') {
+                return;
+            }
+
+            self::$renderedInLoop[$productId] = true;
+            echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        }
+
+        /** @param array<string, mixed> $args */
+        public static function filterClassicLoopButton(string $html, WC_Product $product, array $args): string
+        {
+            if (!$product instanceof WC_Product_Variable) {
+                return $html;
+            }
+
+            $settings = self::getSettings();
+            $mode = $settings['card_mode'];
+            if ($mode === 'off') {
+                return $html;
+            }
+
+            $productId = (int) $product->get_id();
+            return self::injectTriggerAttributes($html, $productId, $mode);
+        }
+
+        /**
+         * WooCommerce Block Theme compatibility (Product Collection / Query Loop / Twenty Twenty-Five).
+         *
+         * @param array<string, mixed> $parsedBlock
+         */
+        public static function filterBlockProductButton(string $blockContent, array $parsedBlock, WP_Block $block): string
+        {
+            if ($blockContent === '') {
+                return $blockContent;
+            }
+
+            $settings = self::getSettings();
+            $mode = $settings['card_mode'];
+            if ($mode === 'off') {
+                return $blockContent;
+            }
+
+            $postId = isset($block->context['postId']) ? absint($block->context['postId']) : 0;
+            if ($postId <= 0) {
+                global $product;
+                $postId = $product instanceof WC_Product ? (int) $product->get_id() : 0;
+            }
+            if ($postId <= 0) {
+                return $blockContent;
+            }
+
+            $productObj = wc_get_product($postId);
+            if (!$productObj instanceof WC_Product_Variable) {
+                return $blockContent;
+            }
+
+            $updatedButton = self::injectTriggerAttributes($blockContent, $postId, $mode);
+            $swatchesMarkup = '';
+            if (empty(self::$renderedInLoop[$postId])) {
+                $swatchesMarkup = self::buildCardSwatchesMarkup($productObj, $settings);
+            }
+
+            return $swatchesMarkup . $updatedButton;
+        }
+
+        private static function injectTriggerAttributes(string $html, int $productId, string $mode): string
+        {
+            if (str_contains($html, 'data-oyiso-swatch-trigger=')) {
+                return $html;
+            }
+
+            $attrs = sprintf(
+                ' data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="%s"',
+                $productId,
+                esc_attr($mode)
+            );
+
+            $replaced = preg_replace('/<(a|button)\b/i', '<$1' . $attrs, $html, 1);
+            return is_string($replaced) ? $replaced : $html;
+        }
+
+        /** @param array<string, mixed> $settings */
+        public static function buildCardSwatchesMarkup(WC_Product_Variable $product, array $settings): string
+        {
+            $cardData = Oyiso_WC_Variation_Swatches_Data::buildCardData($product, $settings);
+            if ($cardData === null) {
+                return '';
+            }
+
+            $productId = (int) $product->get_id();
+            $mode = (string) $cardData['mode'];
+            $maxSwatches = (int) $settings['card_max_swatches'];
+            $oosBehavior = (string) $settings['oos_behavior'];
+            $showTooltip = (bool) $settings['show_tooltip'];
+
+            if ($mode === 'hybrid') {
+                $primary = $cardData['primary'];
+                $terms = self::filterVisibleTerms($primary['terms'], $oosBehavior);
+                if ($terms === []) {
+                    return '';
+                }
+
+                $shown = array_slice($terms, 0, $maxSwatches);
+                $overflow = count($terms) - count($shown);
+                $descriptor = $primary;
+                $descriptor['terms'] = $shown;
+
+                $extraButton = $overflow > 0
+                    ? sprintf(
+                        '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s">+%d</button>',
+                        $productId,
+                        esc_attr(oyiso_t('Select options')),
+                        $overflow
+                    )
+                    : '';
+
+                $groupHtml = self::renderSwatchGroupHtml($descriptor, [
+                    'selected' => '',
+                    'context' => 'card',
+                    'oos_behavior' => $oosBehavior,
+                    'show_tooltip' => $showTooltip,
+                    'attr_name' => $primary['key'],
+                    'extra_html' => $extraButton,
+                ]);
+
+                return sprintf(
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s</div>',
+                    $productId,
+                    esc_attr($oosBehavior),
+                    $groupHtml
+                );
+            }
+
+            // Inline mode
+            $attributes = $cardData['attributes'];
+            $rows = '';
+            foreach ($attributes as $index => $attr) {
+                $terms = self::filterVisibleTerms($attr['terms'], $oosBehavior);
+                if ($terms === []) {
+                    continue;
+                }
+
+                $isPrimary = $index === 0;
+                $overflow = $isPrimary ? max(0, count($terms) - $maxSwatches) : 0;
+                $attrCopy = $attr;
+                $attrCopy['terms'] = $terms;
+
+                $groupHtml = self::renderSwatchGroupHtml($attrCopy, [
+                    'selected' => $attr['default'],
+                    'context' => 'card-inline',
+                    'oos_behavior' => $oosBehavior,
+                    'show_tooltip' => $showTooltip,
+                    'attr_name' => $attr['key'],
+                    'collapse_after' => $overflow > 0 ? $maxSwatches : 0,
+                ]);
+
+                $rows .= '<div class="oyiso-card-swatches__row" data-oyiso-inline-attr="' . esc_attr($attr['key']) . '">'
+                    . '<div class="oyiso-card-swatches__head"><span class="oyiso-card-swatches__label">' . esc_html($attr['label']) . '</span><span class="oyiso-card-swatches__selected" data-oyiso-selected-label></span></div>'
+                    . $groupHtml
+                    . '</div>';
+            }
+
+            if ($rows === '') {
+                return '';
+            }
+
+            $variationsJson = wp_json_encode($cardData['variations']);
+            return sprintf(
+                '<div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="%d" data-oyiso-mode="inline" data-oos-behavior="%s" data-oyiso-variations="%s">%s</div>',
+                $productId,
+                esc_attr($oosBehavior),
+                esc_attr(is_string($variationsJson) ? $variationsJson : '[]'),
+                $rows
+            );
+        }
+
+        /**
+         * @param list<array<string, mixed>> $terms
+         * @return list<array<string, mixed>>
+         */
+        private static function filterVisibleTerms(array $terms, string $oosBehavior): array
+        {
+            if ($oosBehavior !== 'hide') {
+                return $terms;
+            }
+            return array_values(array_filter($terms, static fn(array $t): bool => !empty($t['in_stock'])));
+        }
+
+        /**
+         * @param array<string, mixed> $descriptor
+         * @param array<string, mixed> $opts
+         */
+        public static function renderSwatchGroupHtml(array $descriptor, array $opts): string
+        {
+            $style = (string) ($descriptor['style'] ?? 'auto_image');
+            $radius = $descriptor['radius'] ?? null;
+            $terms = is_array($descriptor['terms'] ?? null) ? $descriptor['terms'] : [];
+            $selected = (string) ($opts['selected'] ?? '');
+            $context = (string) ($opts['context'] ?? 'single');
+            $oosBehavior = (string) ($opts['oos_behavior'] ?? 'cross');
+            $showTooltip = (bool) ($opts['show_tooltip'] ?? true);
+            $attrName = (string) ($opts['attr_name'] ?? '');
+            $extraHtml = (string) ($opts['extra_html'] ?? '');
+            $collapseAfter = (int) ($opts['collapse_after'] ?? 0);
+
+            $styleAttr = is_int($radius) ? ' style="--oyiso-swatch-radius:' . $radius . 'px;"' : '';
+            $buttons = '';
+            $hiddenCount = 0;
+
+            foreach ($terms as $idx => $term) {
+                $slug = (string) ($term['slug'] ?? '');
+                $label = (string) ($term['label'] ?? $slug);
+                $inStock = !array_key_exists('in_stock', $term) || !empty($term['in_stock']);
+                $isOos = !$inStock;
+
+                if ($isOos && $oosBehavior === 'hide' && $context !== 'single') {
+                    continue;
+                }
+
+                $isCollapsed = $collapseAfter > 0 && $idx >= $collapseAfter;
+                if ($isCollapsed) {
+                    $hiddenCount++;
+                }
+
+                $buttons .= self::renderSingleSwatchButton($term, $style, [
+                    'selected' => $selected !== '' && $selected === $slug,
+                    'oos' => $isOos,
+                    'context' => $context,
+                    'show_tooltip' => $showTooltip,
+                    'attr_name' => $attrName,
+                    'collapsed' => $isCollapsed,
+                ]);
+            }
+
+            if ($hiddenCount > 0) {
+                $buttons .= sprintf(
+                    '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-inline-expand aria-expanded="false">+%d</button>',
+                    $hiddenCount
+                );
+            }
+
+            return sprintf(
+                '<div class="oyiso-swatches oyiso-swatches--%s" role="radiogroup" aria-label="%s" data-oyiso-attr="%s" data-oos-behavior="%s"%s>%s%s</div>',
+                esc_attr($context),
+                esc_attr((string) ($descriptor['label'] ?? '')),
+                esc_attr($attrName),
+                esc_attr($oosBehavior),
+                $styleAttr,
+                $buttons,
+                $extraHtml
+            );
+        }
+
+        /**
+         * @param array<string, mixed> $term
+         * @param array<string, mixed> $opts
+         */
+        private static function renderSingleSwatchButton(array $term, string $style, array $opts): string
+        {
+            $slug = (string) ($term['slug'] ?? '');
+            $label = (string) ($term['label'] ?? $slug);
+            $image = (string) ($term['image'] ?? '');
+            $catalogImage = (string) ($term['catalog_image'] ?? $image);
+            $catalogSrcset = (string) ($term['catalog_srcset'] ?? '');
+            $catalogSizes = (string) ($term['catalog_sizes'] ?? '');
+            $color = (string) ($term['color'] ?? '');
+            $colorSecondary = (string) ($term['color_secondary'] ?? '');
+            $priceHtml = (string) ($term['price_html'] ?? '');
+
+            $selected = !empty($opts['selected']);
+            $oos = !empty($opts['oos']);
+            $showTooltip = !empty($opts['show_tooltip']);
+            $collapsed = !empty($opts['collapsed']);
+
+            // Resolve actual visual variant with clean fallback when image/color is missing
+            $resolvedStyle = $style;
+            if ($resolvedStyle === 'auto_image' && $image === '') {
+                $resolvedStyle = 'label';
+            } elseif ($resolvedStyle === 'image_label' && $image === '') {
+                $resolvedStyle = 'label';
+            } elseif ($resolvedStyle === 'color' && $color === '') {
+                $resolvedStyle = 'label';
+            }
+
+            $classes = ['oyiso-swatch', 'oyiso-swatch--' . str_replace('_', '-', $resolvedStyle)];
+            if ($selected) {
+                $classes[] = 'is-selected';
+            }
+            if ($oos) {
+                $classes[] = 'is-oos';
+            }
+            if ($collapsed) {
+                $classes[] = 'is-collapsed';
+            }
+
+            $context = (string) ($opts['context'] ?? 'single');
+            $needsTooltip = $showTooltip && (in_array($resolvedStyle, ['auto_image', 'color'], true) || ($context === 'card' && $resolvedStyle === 'label'));
+            $tooltipText = $oos ? ($label . ' (' . oyiso_t('Out of stock') . ')') : $label;
+
+            $attrs = [
+                'type="button"',
+                'class="' . esc_attr(implode(' ', $classes)) . '"',
+                'role="radio"',
+                'aria-checked="' . ($selected ? 'true' : 'false') . '"',
+                'aria-label="' . esc_attr($label) . '"',
+                'data-value="' . esc_attr($slug) . '"',
+                'data-label="' . esc_attr($label) . '"',
+            ];
+
+            if ($needsTooltip) {
+                $attrs[] = 'data-oyiso-tooltip="' . esc_attr($tooltipText) . '"';
+            }
+            if ($catalogImage !== '') {
+                $attrs[] = 'data-image="' . esc_url($catalogImage) . '"';
+            }
+            if ($catalogSrcset !== '') {
+                $attrs[] = 'data-srcset="' . esc_attr($catalogSrcset) . '"';
+            }
+            if ($catalogSizes !== '') {
+                $attrs[] = 'data-sizes="' . esc_attr($catalogSizes) . '"';
+            }
+            if ($priceHtml !== '') {
+                $attrs[] = 'data-price-html="' . esc_attr($priceHtml) . '"';
+            }
+            if ($collapsed) {
+                $attrs[] = 'data-oyiso-collapsed="1"';
+            }
+
+            if ($resolvedStyle === 'auto_image') {
+                $inner = '<span class="oyiso-swatch__media"><img src="' . esc_url($image) . '" alt="' . esc_attr($label) . '" loading="lazy" decoding="async" /></span>';
+            } elseif ($resolvedStyle === 'image_label') {
+                $inner = '<span class="oyiso-swatch__thumb"><img src="' . esc_url($image) . '" alt="" loading="lazy" decoding="async" /></span>'
+                    . '<span class="oyiso-swatch__text">' . esc_html($label) . '</span>';
+            } elseif ($resolvedStyle === 'color') {
+                $bg = $colorSecondary !== ''
+                    ? sprintf('linear-gradient(135deg, %s 50%%, %s 50%%)', $color, $colorSecondary)
+                    : $color;
+                $inner = '<span class="oyiso-swatch__color" style="background:' . esc_attr($bg) . ';"></span>';
+            } else {
+                $inner = '<span class="oyiso-swatch__text">' . esc_html($label) . '</span>';
+            }
+
+            return '<button ' . implode(' ', $attrs) . '>' . $inner . '</button>';
+        }
+    }
+
+    Oyiso_WC_Variation_Swatches::init();
+}

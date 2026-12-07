@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+if (!class_exists(Oyiso_Admin_Settings::class)) {
+    return;
+}
+
+if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
+    /** @return list<array<string, mixed>> */
+    function oyiso_wc_variation_swatches_get_fields(): array
+    {
+        $defaults = Oyiso_WC_Variation_Swatches::getDefaults();
+
+        return [
+            [
+                'id' => 'oyiso_wc_variation_swatches_enabled',
+                'type' => 'switcher',
+                'title' => '变体色块与选规格',
+                'label' => '将商品详情页下拉框替换为色块/图片/胶囊选择器，并在商品卡片提供单行预览、选规格弹窗或卡片直出加购。',
+                'default' => false,
+            ],
+            [
+                'id' => 'oyiso_wc_variation_swatches_options',
+                'type' => 'tabbed',
+                'title' => '变体色块设置',
+                'dependency' => ['oyiso_wc_variation_swatches_enabled', '==', true],
+                'sanitize' => [Oyiso_WC_Variation_Swatches::class, 'sanitizeSettings'],
+                'tabs' => [
+                    [
+                        'title' => '产品卡片',
+                        'icon' => 'fas fa-th-large',
+                        'fields' => [
+                            [
+                                'id' => 'card_mode',
+                                'type' => 'button_set',
+                                'title' => '卡片展示模式',
+                                'options' => [
+                                    'hybrid' => '单行预览 + 弹窗',
+                                    'modal' => '仅弹窗',
+                                    'inline' => '卡片直出',
+                                    'off' => '关闭',
+                                ],
+                                'default' => $defaults['card_mode'],
+                                'desc' => '「单行预览 + 弹窗」兼顾网格整齐与口味预览；「仅弹窗」首屏最轻；「卡片直出」适合变体较少的商品直接加购。',
+                            ],
+                            [
+                                'id' => 'card_max_swatches',
+                                'type' => 'number',
+                                'title' => '卡片单行最多显示',
+                                'min' => 2,
+                                'max' => 12,
+                                'step' => 1,
+                                'unit' => '个',
+                                'default' => $defaults['card_max_swatches'],
+                                'desc' => '超出部分显示「+N」按钮，点击打开选规格弹窗或展开。',
+                            ],
+                            [
+                                'id' => 'card_primary_attribute',
+                                'type' => 'select',
+                                'title' => '卡片主属性',
+                                'options' => [Oyiso_WC_Variation_Swatches::class, 'getAttributeSelectOptions'],
+                                'default' => $defaults['card_primary_attribute'],
+                                'desc' => '单行预览模式优先展示该属性；选「自动」时取商品第一个可变属性。',
+                            ],
+                            [
+                                'id' => 'card_update_image',
+                                'type' => 'switcher',
+                                'title' => '点选切换卡片封面',
+                                'label' => '点击卡片上的色块/图块时，即时替换为对应变体的商品图。',
+                                'default' => $defaults['card_update_image'],
+                            ],
+                            [
+                                'id' => 'modal_show_sku',
+                                'type' => 'switcher',
+                                'title' => '弹窗显示 SKU 与库存',
+                                'label' => '在选规格弹窗顶部展示当前匹配变体的 SKU 和库存状态。',
+                                'default' => $defaults['modal_show_sku'],
+                            ],
+                        ],
+                    ],
+                    [
+                        'title' => '商品详情页',
+                        'icon' => 'fas fa-box-open',
+                        'fields' => [
+                            [
+                                'id' => 'single_enabled',
+                                'type' => 'switcher',
+                                'title' => '替换详情页选择器',
+                                'label' => '在商品详情页直接渲染色块/图块/胶囊替代原生下拉框（无弹窗），保留 WooCommerce 原生变体联动。',
+                                'default' => $defaults['single_enabled'],
+                            ],
+                            [
+                                'id' => 'single_show_selected',
+                                'type' => 'switcher',
+                                'title' => '显示当前已选名称',
+                                'label' => '在属性名称旁实时显示当前选中的变体值名称。',
+                                'default' => $defaults['single_show_selected'],
+                            ],
+                            [
+                                'id' => 'oos_behavior',
+                                'type' => 'button_set',
+                                'title' => '缺货 / 不可用样式',
+                                'options' => [
+                                    'cross' => '置灰斜线',
+                                    'blur' => '仅置灰',
+                                    'hide' => '隐藏',
+                                ],
+                                'default' => $defaults['oos_behavior'],
+                            ],
+                            [
+                                'id' => 'show_tooltip',
+                                'type' => 'switcher',
+                                'title' => '悬停名称浮层',
+                                'label' => '鼠标悬停在图片块或颜色块上时，在页面顶层显示完整名称（自动防卡片裁切）。',
+                                'default' => $defaults['show_tooltip'],
+                            ],
+                        ],
+                    ],
+                    [
+                        'title' => '样式与尺寸',
+                        'icon' => 'fas fa-palette',
+                        'fields' => [
+                            [
+                                'id' => 'default_style',
+                                'type' => 'button_set',
+                                'title' => '默认属性样式',
+                                'options' => [
+                                    'auto_image' => '自动变体图',
+                                    'image_label' => '图 + 文字',
+                                    'color' => '颜色块',
+                                    'label' => '文字胶囊',
+                                ],
+                                'default' => $defaults['default_style'],
+                                'desc' => '「自动变体图」直接读取各变体封面图，免手动配图；也可在 WooCommerce → 商品 → 属性中按属性单独覆盖。',
+                            ],
+                            [
+                                'id' => 'border_radius',
+                                'type' => 'number',
+                                'title' => '色块圆角',
+                                'min' => 0,
+                                'max' => 999,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['border_radius'],
+                                'desc' => '可填具体像素值：0 为直角方形，6–12 为圆角，999 为正圆/胶囊；内层缩略图自动同心缩进 2px。',
+                            ],
+                            [
+                                'id' => 'swatch_size',
+                                'type' => 'number',
+                                'title' => '详情页 / 弹窗图块尺寸',
+                                'min' => 20,
+                                'max' => 64,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['swatch_size'],
+                            ],
+                            [
+                                'id' => 'card_swatch_size',
+                                'type' => 'number',
+                                'title' => '产品卡片图块尺寸',
+                                'min' => 18,
+                                'max' => 44,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['card_swatch_size'],
+                            ],
+                            [
+                                'id' => 'accent_color',
+                                'type' => 'text',
+                                'title' => '选中态高亮色',
+                                'placeholder' => '#111827',
+                                'default' => $defaults['accent_color'],
+                                'desc' => '十六进制颜色值（如 #111827、#2563eb），用于选中描边与弹窗主按钮。',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+}

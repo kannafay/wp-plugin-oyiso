@@ -5,7 +5,7 @@ msgstr ""
 "Language: pl_PL\n"
 "Language-Team: Polish (Poland)\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 "X-Domain: oyiso\n"
@@ -609,3 +609,99 @@ msgstr "Twój kupon jest właśnie generowany. Spróbuj ponownie za chwilę."
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "np. Polecane promocje"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:373
+msgid "Add to cart"
+msgstr "Dodaj do koszyka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:302 src/plugin-extensions/woocommerce-variation-swatches/index.php:375
+msgid "Added to cart"
+msgstr "Dodano do koszyka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:374
+msgid "Adding…"
+msgstr "Dodawanie…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:268 src/plugin-extensions/woocommerce-variation-swatches/index.php:278
+msgid "Could not add this item to cart."
+msgstr "Nie udało się dodać tego produktu do koszyka."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:379
+msgid "In stock"
+msgstr "Dostępny"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:388
+msgid "Less"
+msgstr "Mniej"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:382
+msgid "Loading options…"
+msgstr "Ładowanie opcji…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:387
+msgid "More"
+msgstr "Więcej"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:378 src/plugin-extensions/woocommerce-variation-swatches/index.php:765
+msgid "Out of stock"
+msgstr "Brak w magazynie"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:381
+msgid "Please select options"
+msgstr "Wybierz opcje"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:259
+msgid "Please select valid product options."
+msgstr "Wybierz prawidłowe opcje produktu."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:390
+msgid "Product is unavailable."
+msgstr "Produkt jest niedostępny."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:386
+msgid "Product not found or not variable."
+msgstr "Nie znaleziono produktu lub produkt nie ma wariantów."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:247
+msgid "Product not found or unavailable."
+msgstr "Nie znaleziono produktu lub jest niedostępny."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+msgid "Quantity"
+msgstr "Ilość"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:386
+msgid "SKU"
+msgstr "SKU"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:228
+msgid "Security check failed. Please refresh and try again."
+msgstr "Weryfikacja bezpieczeństwa nie powiodła się. Odśwież stronę i spróbuj ponownie."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:372 src/plugin-extensions/woocommerce-variation-swatches/index.php:580
+msgid "Select options"
+msgstr "Wybierz opcje"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:263
+msgid "This variation is currently out of stock."
+msgstr "Ten wariant jest obecnie niedostępny."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:383
+msgid "Unable to load product options. Please try again."
+msgstr "Nie można załadować opcji produktu. Spróbuj ponownie."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:208 src/plugin-extensions/woocommerce-variation-swatches/index.php:223
+msgid "Variation swatches are disabled."
+msgstr "Próbki wariantów są wyłączone."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:376
+msgid "View cart"
+msgstr "Zobacz koszyk"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
+msgid "View details"
+msgstr "Zobacz szczegóły"

@@ -14,7 +14,8 @@
     "test:checkout-maintenance": "node --test tests/checkout-maintenance/*.test.cjs",
     "test:checkout-maintenance:php": "php tests/checkout-maintenance/checkout-maintenance.test.php",
     "test:backup": "node --test tests/backup/*.test.cjs",
-    "test:quick-attributes": "node --test tests/quick-attributes/*.test.cjs"
+    "test:quick-attributes": "node --test tests/quick-attributes/*.test.cjs",
+    "test:variation-swatches": "node --test tests/variation-swatches/*.test.cjs"
   },
   "devDependencies": {
     "@base-ui/react": "1.9.0",

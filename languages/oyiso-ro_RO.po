@@ -5,7 +5,7 @@ msgstr ""
 "Language: ro_RO\n"
 "Language-Team: Romanian (Romania)\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : (n==0 || (n%100 > 0 && n%100 < 20)) ? 1 : 2);\n"
 "X-Domain: oyiso\n"
@@ -609,3 +609,99 @@ msgstr "Cuponul dumneavoastră este în curs de emitere. Vă rugăm să încerca
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
 msgid "e.g. Featured Offers"
 msgstr "ex. Oferte recomandate"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:373
+msgid "Add to cart"
+msgstr "Adaugă în coș"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:302 src/plugin-extensions/woocommerce-variation-swatches/index.php:375
+msgid "Added to cart"
+msgstr "Adăugat în coș"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:374
+msgid "Adding…"
+msgstr "Se adaugă…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:268 src/plugin-extensions/woocommerce-variation-swatches/index.php:278
+msgid "Could not add this item to cart."
+msgstr "Nu s-a putut adăuga acest produs în coș."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:379
+msgid "In stock"
+msgstr "În stoc"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:388
+msgid "Less"
+msgstr "Mai puțin"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:382
+msgid "Loading options…"
+msgstr "Se încarcă opțiunile…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:387
+msgid "More"
+msgstr "Mai mult"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:378 src/plugin-extensions/woocommerce-variation-swatches/index.php:765
+msgid "Out of stock"
+msgstr "Stoc epuizat"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:381
+msgid "Please select options"
+msgstr "Selectează opțiunile"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:259
+msgid "Please select valid product options."
+msgstr "Te rugăm să selectezi opțiuni valide ale produsului."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:390
+msgid "Product is unavailable."
+msgstr "Produsul nu este disponibil."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:386
+msgid "Product not found or not variable."
+msgstr "Produsul nu a fost găsit sau nu este variabil."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:247
+msgid "Product not found or unavailable."
+msgstr "Produsul nu a fost găsit sau nu este disponibil."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+msgid "Quantity"
+msgstr "Cantitate"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:386
+msgid "SKU"
+msgstr "SKU"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:228
+msgid "Security check failed. Please refresh and try again."
+msgstr "Verificarea de securitate a eșuat. Reîncarcă pagina și încearcă din nou."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:372 src/plugin-extensions/woocommerce-variation-swatches/index.php:580
+msgid "Select options"
+msgstr "Selectează opțiunile"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:263
+msgid "This variation is currently out of stock."
+msgstr "Această variație nu este momentan în stoc."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:383
+msgid "Unable to load product options. Please try again."
+msgstr "Nu s-au putut încărca opțiunile produsului. Încearcă din nou."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+msgid "Unavailable"
+msgstr "Indisponibil"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:208 src/plugin-extensions/woocommerce-variation-swatches/index.php:223
+msgid "Variation swatches are disabled."
+msgstr "Mostrele de variații sunt dezactivate."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:376
+msgid "View cart"
+msgstr "Vezi coșul"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
+msgid "View details"
+msgstr "Vezi detalii"

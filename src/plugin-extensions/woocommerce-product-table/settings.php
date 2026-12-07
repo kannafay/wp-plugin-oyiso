@@ -90,6 +90,10 @@ if (function_exists('oyiso_wc_variation_inline_get_fields')) {
     $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_inline_get_fields());
 }
 
+if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
+    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_swatches_get_fields());
+}
+
 Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'woocommerce-product-table',
