@@ -549,19 +549,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 }
 
 /* ==========================================================================
-   Body-level Floating Tooltip (theme-isolated, full enter/glide/exit motion)
+   Body-level Floating Tooltip (global fluid morph: position + width/height + text cross-fade)
    ========================================================================== */
-.oyiso-swatch-tooltip {
-    --oyiso-tip-x: 0px;
-    --oyiso-tip-y: 0px;
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 100020;
-    padding: 6px 10px;
-    border-radius: 5px;
-    background: #111827;
-    color: #ffffff;
+.oyiso-swatch-tooltip,
+.oyiso-swatch-tooltip-sizer {
     font-family: var(--oyiso-swatch-font);
     font-size: var(--oyiso-swatch-tooltip-size);
     font-weight: 500;
@@ -570,9 +561,33 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     text-transform: none;
     text-align: center;
     white-space: normal;
+    overflow-wrap: break-word;
+    box-sizing: border-box;
+}
+
+.oyiso-swatch-tooltip-sizer {
+    position: fixed;
+    top: -9999px;
+    left: -9999px;
+    visibility: hidden;
+    pointer-events: none;
+    padding: 6px 10px;
     width: max-content;
     max-width: min(260px, calc(100vw - 16px));
-    overflow-wrap: break-word;
+}
+
+.oyiso-swatch-tooltip {
+    --oyiso-tip-x: 0px;
+    --oyiso-tip-y: 0px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100020;
+    padding: 0;
+    border-radius: 6px;
+    background: #111827;
+    color: #ffffff;
+    overflow: hidden;
     pointer-events: none;
     visibility: hidden;
     opacity: 0;
@@ -580,12 +595,41 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
     transition:
         opacity 150ms ease,
-        transform 180ms var(--oyiso-swatch-ease),
+        transform 220ms var(--oyiso-swatch-ease),
+        width 220ms var(--oyiso-swatch-ease),
+        height 220ms var(--oyiso-swatch-ease),
         visibility 0ms linear 180ms;
-    will-change: transform, opacity;
+    will-change: transform, width, height, opacity;
 }
 
-.oyiso-swatch-tooltip.is-instant {
+.oyiso-swatch-tooltip__text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    transform: translate3d(-50%, -50%, 0);
+    opacity: 1;
+    filter: blur(0px);
+    transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms,
+        filter 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms;
+    will-change: opacity, filter;
+}
+
+.oyiso-swatch-tooltip__text.is-entering {
+    opacity: 0;
+    filter: blur(2px);
+}
+
+.oyiso-swatch-tooltip__text.is-leaving {
+    opacity: 0;
+    filter: blur(2px);
+    transition: opacity 105ms ease-out, filter 105ms ease-out;
+}
+
+.oyiso-swatch-tooltip.is-instant,
+.oyiso-swatch-tooltip.is-instant .oyiso-swatch-tooltip__text {
     transition: none !important;
 }
 
@@ -595,7 +639,9 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     transform: translate3d(var(--oyiso-tip-x), var(--oyiso-tip-y), 0) scale(1);
     transition:
         opacity 150ms ease,
-        transform 180ms var(--oyiso-swatch-ease),
+        transform 220ms var(--oyiso-swatch-ease),
+        width 220ms var(--oyiso-swatch-ease),
+        height 220ms var(--oyiso-swatch-ease),
         visibility 0ms;
 }
 
@@ -1151,6 +1197,7 @@ html.oyiso-swatch-scroll-lock-no-bar {
 @media (prefers-reduced-motion: reduce) {
     .oyiso-swatches .oyiso-swatch,
     .oyiso-swatch-tooltip,
+    .oyiso-swatch-tooltip__text,
     .oyiso-swatch-modal,
     .oyiso-swatch-modal__backdrop,
     .oyiso-swatch-modal__dialog,

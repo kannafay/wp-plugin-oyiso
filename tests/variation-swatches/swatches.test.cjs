@@ -275,6 +275,38 @@ test('floating tooltip attaches to body, clamps within viewport via CSS vars, an
     assert.ok(parseInt(tip.style.getPropertyValue('--oyiso-tip-x'), 10) >= 8);
 });
 
+test('switching tooltip target morphs pill width/height and cross-fades outgoing/incoming text', async () => {
+    const { window, document } = bootDom(`
+        <button id="sw-a" type="button" class="oyiso-swatch" data-oyiso-tooltip="Cola">A</button>
+        <button id="sw-b" type="button" class="oyiso-swatch" data-oyiso-tooltip="Strawberry Watermelon Bubblegum">B</button>
+    `);
+
+    const a = document.getElementById('sw-a');
+    const b = document.getElementById('sw-b');
+    a.getBoundingClientRect = () => ({ left: 40, top: 100, width: 34, height: 34, right: 74, bottom: 134 });
+    b.getBoundingClientRect = () => ({ left: 100, top: 100, width: 34, height: 34, right: 134, bottom: 134 });
+
+    a.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    const tip = document.getElementById('oyiso-swatch-tooltip');
+    const sizer = document.getElementById('oyiso-swatch-tooltip-sizer');
+    sizer.getBoundingClientRect = () => (sizer.textContent === 'Cola'
+        ? { width: 48, height: 28, left: 0, top: 0, right: 48, bottom: 28 }
+        : { width: 210, height: 46, left: 0, top: 0, right: 210, bottom: 46 });
+
+    a.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(tip.style.width, '49px');
+    assert.equal(tip.style.height, '28px');
+
+    b.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    assert.equal(tip.style.width, '211px');
+    assert.equal(tip.style.height, '46px');
+    assert.equal(tip.querySelectorAll('.oyiso-swatch-tooltip__text.is-leaving').length, 1);
+
+    await new Promise(r => setTimeout(r, 170));
+    assert.equal(tip.querySelectorAll('.oyiso-swatch-tooltip__text.is-leaving').length, 0);
+    assert.equal(tip.textContent, 'Strawberry Watermelon Bubblegum');
+});
+
 test('desktop click on hovered swatch keeps tooltip visible until pointer leaves', () => {
     const { window, document } = bootDom(`
         <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1263">

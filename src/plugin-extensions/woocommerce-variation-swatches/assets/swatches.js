@@ -159,10 +159,39 @@
         return el;
     }
 
-    function computeTooltipPosition(target, tip) {
+    function getTooltipSizer() {
+        let sizer = document.getElementById('oyiso-swatch-tooltip-sizer');
+        if (!sizer) {
+            sizer = document.createElement('div');
+            sizer.id = 'oyiso-swatch-tooltip-sizer';
+            sizer.className = 'oyiso-swatch-tooltip-sizer';
+            sizer.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(sizer);
+        }
+        return sizer;
+    }
+
+    function measureTooltipSize(text, tip) {
+        const sizer = getTooltipSizer();
+        sizer.textContent = text;
+        const sRect = sizer.getBoundingClientRect();
+        let w = Math.ceil(sRect.width || sizer.offsetWidth || 0);
+        let h = Math.ceil(sRect.height || sizer.offsetHeight || 0);
+        if (w > 0) {
+            w += 1; // Prevent subpixel wrapping at fractional DPI scales
+        } else {
+            // Fallback for headless/test environments without layout engine
+            const tRect = tip.getBoundingClientRect();
+            w = Math.ceil(tRect.width || tip.offsetWidth || 0);
+            h = Math.ceil(tRect.height || tip.offsetHeight || 0);
+        }
+        return { width: w, height: h };
+    }
+
+    function computeTooltipPosition(target, size) {
         const rect = target.getBoundingClientRect();
-        const tipWidth = tip.offsetWidth || tip.getBoundingClientRect().width;
-        const tipHeight = tip.offsetHeight || tip.getBoundingClientRect().height;
+        const tipWidth = size.width;
+        const tipHeight = size.height;
         const pad = 8;
         let left = rect.left + rect.width / 2 - tipWidth / 2;
         left = Math.max(pad, Math.min(window.innerWidth - tipWidth - pad, left));
@@ -171,6 +200,16 @@
             top = rect.bottom + 8;
         }
         return { x: Math.round(left), y: Math.round(top) };
+    }
+
+    function createTooltipTextNode(text, widthPx, entering) {
+        const span = document.createElement('span');
+        span.className = entering ? 'oyiso-swatch-tooltip__text is-entering' : 'oyiso-swatch-tooltip__text';
+        if (widthPx > 0) {
+            span.style.width = `${widthPx}px`;
+        }
+        span.textContent = text;
+        return span;
     }
 
     function showTooltip(target, autoHideMs = 0) {
@@ -185,23 +224,50 @@
 
         const tip = getTooltipEl();
         const wasVisible = tip.classList.contains('is-visible');
-        const switchedTarget = tipActiveEl && tipActiveEl !== target;
+        const prevText = tip.dataset.oyisoTipText || '';
+        const textChanged = prevText !== text;
         tipActiveEl = target;
+        tip.dataset.oyisoTipText = text;
 
-        if (!wasVisible || switchedTarget) {
-            // Fresh crisp entrance above the target so width/text changes never flash mid-flight
+        const size = measureTooltipSize(text, tip);
+        const pos = computeTooltipPosition(target, size);
+
+        if (!wasVisible) {
+            // Initial enter: snap size & position immediately, then fade + rise in cleanly
             tip.classList.add('is-instant');
-            tip.classList.remove('is-visible');
-            tip.textContent = text;
-            const pos = computeTooltipPosition(target, tip);
+            tip.innerHTML = '';
+            tip.appendChild(createTooltipTextNode(text, size.width, false));
+            if (size.width > 0) tip.style.width = `${size.width}px`;
+            if (size.height > 0) tip.style.height = `${size.height}px`;
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
             void tip.offsetWidth;
             tip.classList.remove('is-instant');
             tip.classList.add('is-visible');
         } else {
-            if (tip.textContent !== text) tip.textContent = text;
-            const pos = computeTooltipPosition(target, tip);
+            // Already visible: fluidly morph position, width, height, and cross-fade text globally (desktop + mobile)
+            if (textChanged) {
+                // Remove stale leaving nodes so rapid sweeps never stack DOM elements
+                tip.querySelectorAll('.oyiso-swatch-tooltip__text.is-leaving').forEach(el => el.remove());
+                const outgoing = Array.from(tip.querySelectorAll('.oyiso-swatch-tooltip__text'));
+                outgoing.forEach(el => {
+                    el.classList.remove('is-entering');
+                    el.classList.add('is-leaving');
+                    setTimeout(() => {
+                        if (el.parentNode) el.remove();
+                    }, 150);
+                });
+
+                const incoming = createTooltipTextNode(text, size.width, true);
+                tip.appendChild(incoming);
+                void incoming.offsetWidth;
+                requestAnimationFrame(() => {
+                    incoming.classList.remove('is-entering');
+                });
+            }
+
+            if (size.width > 0) tip.style.width = `${size.width}px`;
+            if (size.height > 0) tip.style.height = `${size.height}px`;
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
         }
