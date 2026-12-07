@@ -180,6 +180,16 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'default' => $defaults['swatch_size'],
                             ],
                             [
+                                'id' => 'tooltip_font_size',
+                                'type' => 'number',
+                                'title' => '浮层提示字号',
+                                'min' => 10,
+                                'max' => 20,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['tooltip_font_size'],
+                            ],
+                            [
                                 'id' => 'accent_color',
                                 'type' => 'widget',
                                 'widget' => 'color-picker',

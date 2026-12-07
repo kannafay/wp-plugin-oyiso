@@ -2,6 +2,7 @@
     --oyiso-swatch-radius: 6px;
     --oyiso-swatch-size: 44px;
     --oyiso-card-swatch-size: 34px;
+    --oyiso-swatch-tooltip-size: 12px;
     --oyiso-swatch-accent: #111827;
     --oyiso-swatch-on-accent: #ffffff;
     --oyiso-swatch-bg: #ffffff;
@@ -139,7 +140,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     margin: 0;
 }
 
-/* Base swatch button — defensive cross-theme reset + silky direct-touch feedback */
+/* Base swatch button — defensive cross-theme reset + crisp tactile states */
 .oyiso-swatches .oyiso-swatch {
     position: relative;
     display: inline-flex;
@@ -159,7 +160,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     text-decoration: none !important;
     color: var(--oyiso-swatch-text) !important;
     background: var(--oyiso-swatch-bg) !important;
-    border: 1.5px solid var(--oyiso-swatch-border) !important;
+    border: 1px solid var(--oyiso-swatch-border) !important;
     border-radius: var(--oyiso-swatch-radius) !important;
     box-shadow: none !important;
     outline: none;
@@ -169,7 +170,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     -webkit-appearance: none;
     appearance: none;
     transition:
-        transform 160ms var(--oyiso-swatch-ease),
+        transform 140ms var(--oyiso-swatch-ease),
         border-color 160ms var(--oyiso-swatch-ease),
         box-shadow 180ms var(--oyiso-swatch-ease),
         background-color 160ms ease,
@@ -177,11 +178,30 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
         opacity 160ms ease;
 }
 
-.oyiso-swatches .oyiso-swatch:hover:not(:disabled):not(.is-oos):not(.is-unavailable) {
-    border-color: var(--oyiso-swatch-border-hover) !important;
-    background: var(--oyiso-swatch-bg) !important;
+/* Unselected hover: soft elevation shadow + subtle surface/media clarify (no scale/shift) */
+.oyiso-swatches .oyiso-swatch:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
+    border-color: rgba(15, 23, 42, 0.34) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 42%, var(--oyiso-swatch-border)) !important;
+    background: #f3f5f8 !important;
     color: var(--oyiso-swatch-text) !important;
+    box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.06) !important;
     transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch--color:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__color {
+    filter: brightness(1.04) contrast(1.02);
+}
+
+.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable)::before,
+.oyiso-swatches .oyiso-swatch--color:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
 }
 
 .oyiso-swatches .oyiso-swatch:active:not(:disabled):not(.is-oos):not(.is-unavailable) {
@@ -194,13 +214,21 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     outline-offset: 2px;
 }
 
-/* Selected state: tight crisp accent outline with ZERO white padding gap */
+/* Selected state: matches quantity stepper focus ring (1px accent border + soft outer halo), immutable on hover */
 .oyiso-swatches .oyiso-swatch.is-selected,
 .oyiso-swatches .oyiso-swatch.is-selected:hover,
 .oyiso-swatches .oyiso-swatch.is-selected:focus {
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent) !important;
-    transform: none;
+    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent) !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--image-label.is-selected,
+.oyiso-swatches .oyiso-swatch--image-label.is-selected:hover,
+.oyiso-swatches .oyiso-swatch--image-label.is-selected:focus {
+    background: var(--oyiso-swatch-bg) !important;
+    color: var(--oyiso-swatch-text) !important;
 }
 
 /* 1. Auto variation image swatch — FULL BLEED, ZERO WHITE BORDER */
@@ -226,6 +254,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     overflow: hidden;
     border-radius: 0;
     background: var(--oyiso-swatch-surface);
+    transition: filter 160ms ease, opacity 160ms ease;
 }
 
 .oyiso-swatch__media img,
@@ -307,6 +336,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: block;
     width: 100%;
     height: 100%;
+    transition: filter 160ms ease, opacity 160ms ease;
 }
 
 /* 4. Text label pill */
@@ -332,7 +362,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-accent) !important;
     color: var(--oyiso-swatch-on-accent) !important;
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: none !important;
+    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12) !important;
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent) !important;
 }
 
 .oyiso-swatches--card .oyiso-swatch--label,
@@ -370,10 +401,26 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: #eef1f6 !important;
 }
 
-/* Out-of-stock / unavailable states */
+/* Out-of-stock / unavailable states: dim inner media/text only so border & slash stay crisp */
 .oyiso-swatches .oyiso-swatch.is-oos,
 .oyiso-swatches .oyiso-swatch.is-unavailable {
-    opacity: 0.4;
+    background: #f1f5f9 !important;
+    border-color: rgba(15, 23, 42, 0.22) !important;
+}
+
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__thumb,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__thumb,
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__color,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__color {
+    opacity: 0.42;
+    filter: grayscale(80%) contrast(0.92);
+}
+
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__text,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__text {
+    color: #94a3b8 !important;
 }
 
 .oyiso-swatches .oyiso-swatch.is-unavailable {
@@ -387,12 +434,18 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     content: "";
     position: absolute;
     inset: 0;
+    z-index: 2;
     pointer-events: none;
     background: linear-gradient(
         to bottom right,
-        transparent calc(50% - 1px),
-        rgba(15, 23, 42, 0.72) 50%,
-        transparent calc(50% + 1px)
+        transparent calc(50% - 2.4px),
+        rgba(255, 255, 255, 0.9) calc(50% - 1.9px),
+        rgba(255, 255, 255, 0.9) calc(50% - 1px),
+        rgba(15, 23, 42, 0.84) calc(50% - 0.9px),
+        rgba(15, 23, 42, 0.84) calc(50% + 0.9px),
+        rgba(255, 255, 255, 0.9) calc(50% + 1px),
+        rgba(255, 255, 255, 0.9) calc(50% + 1.9px),
+        transparent calc(50% + 2.4px)
     );
 }
 
@@ -401,6 +454,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 [data-oos-behavior="cross"] .oyiso-swatch--image-label.is-oos .oyiso-swatch__text,
 [data-oos-behavior="cross"] .oyiso-swatch--image-label.is-unavailable .oyiso-swatch__text {
     text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(15, 23, 42, 0.52);
 }
 
 [data-oos-behavior="hide"] .oyiso-swatch.is-oos,
@@ -485,7 +540,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: #111827;
     color: #ffffff;
     font-family: var(--oyiso-swatch-font);
-    font-size: 12px;
+    font-size: var(--oyiso-swatch-tooltip-size);
     font-weight: 500;
     line-height: 1.3;
     letter-spacing: normal;
@@ -846,7 +901,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatch-qty:focus-within {
     border-color: var(--oyiso-swatch-accent);
-    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12);
+    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 16%, transparent);
 }
 
 .oyiso-swatch-qty__btn {

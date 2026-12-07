@@ -273,6 +273,28 @@ test('floating tooltip attaches to body, clamps within viewport via CSS vars, an
     assert.ok(parseInt(tip.style.getPropertyValue('--oyiso-tip-x'), 10) >= 8);
 });
 
+test('desktop click on hovered swatch keeps tooltip visible until pointer leaves', () => {
+    const { window, document } = bootDom(`
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1263">
+            <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                <button id="sw-cola" type="button" class="oyiso-swatch" data-value="cola" data-label="Cola" data-oyiso-tooltip="Cola">C</button>
+            </div>
+        </div>
+    `);
+
+    const btn = document.getElementById('sw-cola');
+    btn.getBoundingClientRect = () => ({ left: 40, top: 80, width: 34, height: 34, right: 74, bottom: 114 });
+    btn.matches = sel => sel === ':hover';
+
+    btn.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+    const tip = document.getElementById('oyiso-swatch-tooltip');
+    assert.ok(tip && tip.classList.contains('is-visible'));
+
+    btn.click();
+    assert.ok(btn.classList.contains('is-selected'));
+    assert.ok(tip.classList.contains('is-visible'), 'tooltip must stay visible while still hovered after click');
+});
+
 test('afterAddToCart drawer mode triggers theme mini-cart drawer opener', async () => {
     let drawerClicked = 0;
     const variations = [

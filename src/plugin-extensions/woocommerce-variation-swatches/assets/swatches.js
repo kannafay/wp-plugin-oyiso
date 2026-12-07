@@ -151,11 +151,18 @@
     }
 
     function handleSwatchClickTooltip(swatch) {
-        if (isTouchInteraction() && swatch && swatch.getAttribute('data-oyiso-tooltip')) {
+        if (!swatch || !swatch.getAttribute('data-oyiso-tooltip')) return;
+        if (isTouchInteraction()) {
             // Keep tooltip visible briefly on touch devices so mobile users can read the tapped option name
             showTooltip(swatch, 1800);
         } else {
-            hideTooltip(true);
+            // Desktop: keep tooltip visible while hovered; re-align after layout updates (e.g. selected label change)
+            showTooltip(swatch);
+            requestAnimationFrame(() => {
+                if (tipActiveEl === swatch && (!swatch.matches || swatch.matches(':hover'))) {
+                    showTooltip(swatch);
+                }
+            });
         }
     }
 
@@ -179,6 +186,7 @@
     });
     document.addEventListener('focusout', e => {
         if (isTouchInteraction()) return;
+        if (tipActiveEl && tipActiveEl.matches && tipActiveEl.matches(':hover')) return;
         if (e.target.closest('[data-oyiso-tooltip]')) hideTooltip(true);
     });
     window.addEventListener('scroll', () => hideTooltip(true), true);
