@@ -171,7 +171,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-bg) !important;
     border: 1px solid var(--oyiso-swatch-border) !important;
     border-radius: var(--oyiso-swatch-radius) !important;
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0) !important;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 0 rgba(37, 99, 235, 0) !important;
     outline: none;
     cursor: pointer;
     user-select: none;
@@ -179,19 +179,32 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     -webkit-appearance: none;
     appearance: none;
     transition:
-        transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Unselected hover: soft accent preview ring + inner media micro-zoom (outer tile stays rock-steady) */
+/* Crisp inner white separator on selected photo/color tiles so accent ring pops even over same-hue photos */
+.oyiso-swatches .oyiso-swatch--auto-image::before,
+.oyiso-swatches .oyiso-swatch--color::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.94);
+    opacity: 0;
+    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Unselected hover: calm accent preview border + soft halo (no scale, no image zoom, no click bounce) */
 .oyiso-swatches .oyiso-swatch:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
-    border-color: rgba(37, 99, 235, 0.55) !important;
-    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 55%, var(--oyiso-swatch-border)) !important;
-    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.1) !important;
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 11%, transparent) !important;
+    border-color: rgba(37, 99, 235, 0.6) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 60%, var(--oyiso-swatch-border)) !important;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 12%, transparent) !important;
     transform: none !important;
 }
 
@@ -201,40 +214,31 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     color: var(--oyiso-swatch-accent) !important;
 }
 
-.oyiso-swatches .oyiso-swatch--auto-image:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__media img,
-.oyiso-swatches .oyiso-swatch--image-label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__thumb img {
-    transform: scale(1.08);
-}
-
-.oyiso-swatches .oyiso-swatch--color:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) .oyiso-swatch__color {
-    filter: saturate(1.1) brightness(1.03);
-}
-
-.oyiso-swatches .oyiso-swatch:active:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
-    transform: scale(0.95) !important;
-    transition-duration: 90ms;
-}
-
 .oyiso-swatches .oyiso-swatch:focus-visible {
     outline: 2px solid var(--oyiso-swatch-accent) !important;
     outline-offset: 2px;
 }
 
-/* Selected state: locks the soft preview ring into crisp 1px accent border + outer halo; completely calm on hover */
+/* Selected state: bold 2px solid accent ring + clear outer halo + inner white contrast edge; immutable on hover */
 .oyiso-swatches .oyiso-swatch.is-selected,
 .oyiso-swatches .oyiso-swatch.is-selected:hover,
 .oyiso-swatches .oyiso-swatch.is-selected:focus {
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2) !important;
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(37, 99, 235, 0.24) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
     transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--auto-image.is-selected::before,
+.oyiso-swatches .oyiso-swatch--color.is-selected::before {
+    opacity: 1;
 }
 
 .oyiso-swatches .oyiso-swatch--image-label.is-selected,
 .oyiso-swatches .oyiso-swatch--image-label.is-selected:hover,
 .oyiso-swatches .oyiso-swatch--image-label.is-selected:focus {
-    background: color-mix(in srgb, var(--oyiso-swatch-accent) 5%, #ffffff) !important;
-    color: var(--oyiso-swatch-text) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 7%, #ffffff) !important;
+    color: var(--oyiso-swatch-accent) !important;
 }
 
 /* 1. Auto variation image swatch — FULL BLEED, ZERO WHITE BORDER */
@@ -275,9 +279,6 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     border-radius: 0 !important;
     object-fit: cover !important;
     box-shadow: none !important;
-    transform: scale(1);
-    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
 }
 
 /* 2. Image + label swatch */
@@ -373,8 +374,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-accent) !important;
     color: var(--oyiso-swatch-on-accent) !important;
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2) !important;
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(37, 99, 235, 0.24) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
 }
 
 .oyiso-swatches--card .oyiso-swatch--label,

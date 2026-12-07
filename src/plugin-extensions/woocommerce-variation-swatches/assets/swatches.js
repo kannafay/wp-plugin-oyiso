@@ -9,7 +9,55 @@
     const settings = cfg.settings;
     const i18n = cfg.i18n || {};
     const productCache = new Map();
+    const pendingFetches = new Map();
     const cardStateMap = new WeakMap();
+    const buttonTextState = new WeakMap();
+
+    let preloadedHydrated = false;
+    // Hydrate modal product payloads preloaded in footer JSON (0ms modal open, zero images fetched until opened)
+    function hydratePreloadedProducts() {
+        if (preloadedHydrated) return;
+        const el = document.getElementById('oyiso-swatch-preload');
+        if (!el || !el.textContent) return;
+        preloadedHydrated = true;
+        try {
+            const parsed = JSON.parse(el.textContent);
+            if (parsed && typeof parsed === 'object') {
+                Object.values(parsed).forEach(item => {
+                    if (item && item.product_id) {
+                        productCache.set(Number(item.product_id), item);
+                    }
+                });
+            }
+        } catch {
+            // Ignore malformed preload payload; REST fallback still works
+        }
+    }
+
+    function fetchProductData(productId) {
+        if (productCache.has(productId)) {
+            return Promise.resolve(productCache.get(productId));
+        }
+        if (pendingFetches.has(productId)) {
+            return pendingFetches.get(productId);
+        }
+        const promise = fetch(`${cfg.restUrl}${productId}`, { credentials: 'same-origin' })
+            .then(async res => {
+                const data = await res.json();
+                if (!res.ok || !data || !data.product_id) {
+                    throw new Error((data && data.message) || i18n.loadError || 'Unable to load product options.');
+                }
+                productCache.set(productId, data);
+                return data;
+            })
+            .finally(() => {
+                pendingFetches.delete(productId);
+            });
+        pendingFetches.set(productId, promise);
+        return promise;
+    }
+
+    hydratePreloadedProducts();
 
     let toastTimer = null;
     let modalState = {
@@ -137,19 +185,23 @@
 
         const tip = getTooltipEl();
         const wasVisible = tip.classList.contains('is-visible');
+        const switchedTarget = tipActiveEl && tipActiveEl !== target;
         tipActiveEl = target;
-        tip.textContent = text;
 
-        const pos = computeTooltipPosition(target, tip);
-
-        if (!wasVisible) {
+        if (!wasVisible || switchedTarget) {
+            // Fresh crisp entrance above the target so width/text changes never flash mid-flight
             tip.classList.add('is-instant');
+            tip.classList.remove('is-visible');
+            tip.textContent = text;
+            const pos = computeTooltipPosition(target, tip);
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
             void tip.offsetWidth;
             tip.classList.remove('is-instant');
             tip.classList.add('is-visible');
         } else {
+            if (tip.textContent !== text) tip.textContent = text;
+            const pos = computeTooltipPosition(target, tip);
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
         }
@@ -451,17 +503,34 @@
             || card.querySelector('.add_to_cart_button, .wp-block-button__link');
     }
 
+    function findButtonTextNode(btn) {
+        const preferred = btn.querySelector('.wd-action-text, .elementor-button-text, .button-text, .btn-text');
+        const roots = preferred ? [preferred, btn] : [btn];
+        for (let r = 0; r < roots.length; r++) {
+            const root = roots[r];
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+                if (node.nodeValue && node.nodeValue.trim() !== '') {
+                    return node;
+                }
+            }
+        }
+        return null;
+    }
+
     function setCardButtonLabel(btn, text) {
         if (!btn) return;
-        if (btn.dataset.oyisoOrigHtml === undefined) {
-            btn.dataset.oyisoOrigHtml = btn.innerHTML;
-            btn.dataset.oyisoOrigLabel = btn.textContent.trim();
+        let state = buttonTextState.get(btn);
+        if (!state || (state.node && !state.node.isConnected)) {
+            const node = findButtonTextNode(btn);
+            state = node
+                ? { node, origText: node.nodeValue }
+                : { node: null, origText: btn.textContent };
+            buttonTextState.set(btn, state);
         }
-        const span = btn.children.length === 1 && btn.firstElementChild.tagName === 'SPAN'
-            ? btn.firstElementChild
-            : null;
-        if (span) {
-            span.textContent = text;
+        if (state.node) {
+            state.node.nodeValue = text;
         } else {
             btn.textContent = text;
         }
@@ -469,10 +538,12 @@
 
     function restoreCardButtonLabel(btn) {
         if (!btn) return;
-        if (btn.dataset.oyisoOrigHtml !== undefined) {
-            btn.innerHTML = btn.dataset.oyisoOrigHtml;
-        } else if (btn.dataset.oyisoOrigLabel) {
-            setCardButtonLabel(btn, btn.dataset.oyisoOrigLabel);
+        const state = buttonTextState.get(btn);
+        if (!state) return;
+        if (state.node && state.node.isConnected) {
+            state.node.nodeValue = state.origText;
+        } else {
+            btn.textContent = state.origText;
         }
     }
 
@@ -855,9 +926,9 @@
 
         let inner = '';
         if (resolved === 'auto_image') {
-            inner = `<span class="oyiso-swatch__media"><img src="${escHtml(term.image)}" alt="${escHtml(term.label)}" /></span>`;
+            inner = `<span class="oyiso-swatch__media"><img src="${escHtml(term.image)}" alt="${escHtml(term.label)}" decoding="async" /></span>`;
         } else if (resolved === 'image_label') {
-            inner = `<span class="oyiso-swatch__thumb"><img src="${escHtml(term.image)}" alt="" /></span><span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
+            inner = `<span class="oyiso-swatch__thumb"><img src="${escHtml(term.image)}" alt="" decoding="async" /></span><span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
         } else if (resolved === 'color') {
             const bg = term.color_secondary
                 ? `linear-gradient(135deg, ${term.color} 50%, ${term.color_secondary} 50%)`
@@ -1077,42 +1148,7 @@
         modalState.opener = null;
     }
 
-    async function openModalForProduct(productId, preselect, opener) {
-        hideTooltip(true);
-        modalState = {
-            open: true,
-            loading: !productCache.has(productId),
-            error: '',
-            submitting: false,
-            product: productCache.get(productId) || null,
-            selected: {},
-            qty: 1,
-            opener: opener || null,
-        };
-        renderModal();
-
-        let product = productCache.get(productId);
-        if (!product) {
-            try {
-                const res = await fetch(`${cfg.restUrl}${productId}`, { credentials: 'same-origin' });
-                const data = await res.json();
-                if (!res.ok || !data || !data.product_id) {
-                    throw new Error((data && data.message) || i18n.loadError || 'Unable to load product options.');
-                }
-                product = data;
-                productCache.set(productId, product);
-            } catch (err) {
-                if (!modalState.open) return;
-                modalState.loading = false;
-                modalState.error = err.message || i18n.loadError || 'Unable to load product options.';
-                renderModal();
-                return;
-            }
-        }
-
-        if (!modalState.open) return;
-
-        // Seed initial selection only from explicit card preselection or explicit WC default attribute (never auto-select first term)
+    function seedModalSelection(product, preselect) {
         const initial = {};
         if (preselect && preselect.attr && preselect.val) {
             initial[preselect.attr] = preselect.val;
@@ -1124,12 +1160,57 @@
                 }
             }
         });
+        return initial;
+    }
+
+    async function openModalForProduct(productId, preselect, opener) {
+        hideTooltip(true);
+        hydratePreloadedProducts();
+        const cached = productCache.get(productId) || null;
+        modalState = {
+            open: true,
+            loading: !cached,
+            error: '',
+            submitting: false,
+            product: cached,
+            selected: cached ? seedModalSelection(cached, preselect) : {},
+            qty: 1,
+            opener: opener || null,
+        };
+        renderModal();
+
+        if (cached) {
+            return;
+        }
+
+        let product = null;
+        try {
+            product = await fetchProductData(productId);
+        } catch (err) {
+            if (!modalState.open) return;
+            modalState.loading = false;
+            modalState.error = err.message || i18n.loadError || 'Unable to load product options.';
+            renderModal();
+            return;
+        }
+
+        if (!modalState.open) return;
 
         modalState.loading = false;
         modalState.product = product;
-        modalState.selected = initial;
+        modalState.selected = seedModalSelection(product, preselect);
         renderModal();
     }
+
+    // Background prefetch for dynamically inserted AJAX product cards not present in initial preload JSON
+    document.addEventListener('pointerenter', e => {
+        const trigger = e.target && e.target.closest ? e.target.closest('[data-oyiso-swatch-trigger]') : null;
+        if (!trigger) return;
+        const pid = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
+        if (pid > 0 && !productCache.has(pid) && !pendingFetches.has(pid)) {
+            fetchProductData(pid).catch(() => {});
+        }
+    }, true);
 
     // Trigger click handling (cards CTA, +N overflow, modal internals)
     document.addEventListener('click', async e => {
@@ -1337,6 +1418,9 @@
     // Boot single product forms immediately & again on DOMContentLoaded for late-parsed forms
     initSingleProductForms();
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initSingleProductForms);
+        document.addEventListener('DOMContentLoaded', () => {
+            hydratePreloadedProducts();
+            initSingleProductForms();
+        });
     }
 })();

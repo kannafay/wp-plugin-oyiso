@@ -114,23 +114,77 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             return self::$variationsCache[$productId] = $records;
         }
 
+        /**
+         * Resolve a generated WordPress intermediate image size URL so swatches never fall back to full-size originals
+         * when any smaller generated subsize exists.
+         */
+        public static function resolveSubsizeUrl(int $imageId, string $preferredSize = 'thumbnail', bool $preferSmallestFallback = true): string
+        {
+            if ($imageId <= 0) {
+                return '';
+            }
+
+            $preferredSize = sanitize_key($preferredSize);
+            if ($preferredSize === '' || $preferredSize === 'full') {
+                $preferredSize = 'thumbnail';
+            }
+
+            $direct = image_get_intermediate_size($imageId, $preferredSize);
+            if (is_array($direct) && !empty($direct['url'])) {
+                return (string) $direct['url'];
+            }
+
+            $fallbackOrder = $preferSmallestFallback
+                ? ['thumbnail', 'woocommerce_gallery_thumbnail', 'woocommerce_thumbnail', 'medium', 'woocommerce_single', 'medium_large']
+                : ['woocommerce_thumbnail', 'medium', 'woocommerce_single', 'thumbnail', 'woocommerce_gallery_thumbnail', 'medium_large'];
+
+            foreach ($fallbackOrder as $sizeName) {
+                if ($sizeName === $preferredSize) {
+                    continue;
+                }
+                $candidate = image_get_intermediate_size($imageId, $sizeName);
+                if (is_array($candidate) && !empty($candidate['url'])) {
+                    return (string) $candidate['url'];
+                }
+            }
+
+            // Last-resort check: pick the smallest generated subsize in attachment metadata before ever using original file
+            $meta = wp_get_attachment_metadata($imageId);
+            if (is_array($meta) && !empty($meta['sizes']) && is_array($meta['sizes'])) {
+                $bestName = '';
+                $bestWidth = PHP_INT_MAX;
+                foreach ($meta['sizes'] as $sizeName => $info) {
+                    $w = is_array($info) ? (int) ($info['width'] ?? 0) : 0;
+                    if ($w > 0 && $w < $bestWidth) {
+                        $bestWidth = $w;
+                        $bestName = (string) $sizeName;
+                    }
+                }
+                if ($bestName !== '') {
+                    $picked = image_get_intermediate_size($imageId, $bestName);
+                    if (is_array($picked) && !empty($picked['url'])) {
+                        return (string) $picked['url'];
+                    }
+                }
+            }
+
+            return (string) (wp_get_attachment_image_url($imageId, $preferredSize) ?: '');
+        }
+
         /** @return array{thumb: string, catalog: string, srcset: string, sizes: string} */
-        public static function getImageUrls(int $imageId): array
+        public static function getImageUrls(int $imageId, string $swatchSize = 'thumbnail'): array
         {
             if ($imageId <= 0) {
                 return ['thumb' => '', 'catalog' => '', 'srcset' => '', 'sizes' => ''];
             }
-            $cacheKey = (string) $imageId;
+            $swatchSize = sanitize_key($swatchSize) ?: 'thumbnail';
+            $cacheKey = $imageId . ':' . $swatchSize;
             if (isset(self::$imageCache[$cacheKey])) {
                 return self::$imageCache[$cacheKey];
             }
 
-            $thumb = (string) (wp_get_attachment_image_url($imageId, 'woocommerce_gallery_thumbnail')
-                ?: wp_get_attachment_image_url($imageId, 'thumbnail')
-                ?: '');
-            $catalog = (string) (wp_get_attachment_image_url($imageId, 'woocommerce_thumbnail')
-                ?: wp_get_attachment_image_url($imageId, 'medium')
-                ?: $thumb);
+            $thumb = self::resolveSubsizeUrl($imageId, $swatchSize, true);
+            $catalog = self::resolveSubsizeUrl($imageId, 'woocommerce_thumbnail', false) ?: $thumb;
             $srcset = (string) (wp_get_attachment_image_srcset($imageId, 'woocommerce_thumbnail') ?: '');
             $sizes = (string) (wp_get_attachment_image_sizes($imageId, 'woocommerce_thumbnail') ?: '');
 
@@ -147,7 +201,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
          *
          * @return array<string, array{thumb: string, catalog: string, srcset: string, sizes: string, in_stock: bool, price_html: string, variation_id: int}>
          */
-        public static function buildAttributeValueMap(WC_Product_Variable $product, string $attributeName): array
+        public static function buildAttributeValueMap(WC_Product_Variable $product, string $attributeName, string $swatchSize = 'thumbnail'): array
         {
             $attrKey = 'attribute_' . sanitize_title($attributeName);
             $variations = self::getVariations($product);
@@ -164,7 +218,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 $hasOwnImage = $v['image_id'] > 0 && $v['image_id'] !== $parentImageId;
 
                 if (!isset($map[$val])) {
-                    $imgs = self::getImageUrls($v['image_id']);
+                    $imgs = self::getImageUrls($v['image_id'], $swatchSize);
                     $map[$val] = [
                         'thumb' => $imgs['thumb'],
                         'catalog' => $imgs['catalog'],
@@ -184,7 +238,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                         $map[$val]['in_stock'] = true;
                     }
                     if (!$map[$val]['_has_own_img'] && $hasOwnImage) {
-                        $imgs = self::getImageUrls($v['image_id']);
+                        $imgs = self::getImageUrls($v['image_id'], $swatchSize);
                         $map[$val]['thumb'] = $imgs['thumb'];
                         $map[$val]['catalog'] = $imgs['catalog'];
                         $map[$val]['srcset'] = $imgs['srcset'];
@@ -223,8 +277,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             array $options,
             array $settings
         ): array {
+            $swatchSize = is_string($settings['swatch_image_size'] ?? null) && $settings['swatch_image_size'] !== ''
+                ? $settings['swatch_image_size']
+                : 'thumbnail';
             $appearance = self::resolveAttributeAppearance($attributeName, $settings);
-            $valueMap = self::buildAttributeValueMap($product, $attributeName);
+            $valueMap = self::buildAttributeValueMap($product, $attributeName, $swatchSize);
             $isTax = taxonomy_exists($attributeName);
             $attrKey = 'attribute_' . sanitize_title($attributeName);
             $defaultVal = (string) $product->get_variation_default_attribute($attributeName);
@@ -262,7 +319,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     $termObj = $termsBySlug[$opt];
                     $label = html_entity_decode($termObj->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                     if (class_exists('Oyiso_WC_Variation_Swatches_Term_Meta')) {
-                        $meta = Oyiso_WC_Variation_Swatches_Term_Meta::getTermMeta((int) $termObj->term_id);
+                        $meta = Oyiso_WC_Variation_Swatches_Term_Meta::getTermMeta((int) $termObj->term_id, $swatchSize);
                         $color = $meta['color'];
                         $colorSecondary = $meta['color_secondary'];
                         $customImage = $meta['image_url'];
@@ -367,9 +424,12 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 $descriptors[] = self::buildAttributeDescriptor($product, (string) $attrName, (array) $opts, $settings);
             }
 
+            $swatchSize = is_string($settings['swatch_image_size'] ?? null) && $settings['swatch_image_size'] !== ''
+                ? $settings['swatch_image_size']
+                : 'thumbnail';
             $compactVariations = [];
             foreach (self::getVariations($product) as $v) {
-                $imgs = self::getImageUrls($v['image_id']);
+                $imgs = self::getImageUrls($v['image_id'], $swatchSize);
                 $compactVariations[] = [
                     'id' => $v['variation_id'],
                     'attrs' => $v['attributes'],
@@ -414,10 +474,13 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 $descriptors[] = self::buildAttributeDescriptor($product, (string) $attrName, (array) $opts, $settings);
             }
 
-            $defaultImgs = self::getImageUrls((int) $product->get_image_id());
+            $swatchSize = is_string($settings['swatch_image_size'] ?? null) && $settings['swatch_image_size'] !== ''
+                ? $settings['swatch_image_size']
+                : 'thumbnail';
+            $defaultImgs = self::getImageUrls((int) $product->get_image_id(), $swatchSize);
             $variations = [];
             foreach (self::getVariations($product) as $v) {
-                $imgs = self::getImageUrls($v['image_id']);
+                $imgs = self::getImageUrls($v['image_id'], $swatchSize);
                 $variations[] = [
                     'variation_id' => $v['variation_id'],
                     'attributes' => $v['attributes'],

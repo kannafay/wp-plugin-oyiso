@@ -410,3 +410,70 @@ test('opening modal directly without card preselect does not auto-select first v
     assert.equal(modal.querySelectorAll('.oyiso-swatch.is-selected').length, 0);
     assert.equal(modal.querySelector('[data-oyiso-modal-submit]').disabled, true);
 });
+
+test('preloaded JSON opens modal instantly with zero REST requests and lazy-creates swatch images on open', () => {
+    const preloaded = {
+        '1269': {
+            product_id: 1269,
+            title: 'Airmez Lux',
+            permalink: 'http://vape.local/product/airmez-lux/',
+            price_html: '89,00 zł',
+            sku: 'AIRMEZ',
+            image: 'http://vape.local/thumb.jpg',
+            attributes: [{
+                name: 'pa_flavor',
+                key: 'attribute_pa_flavor',
+                label: 'Flavor',
+                style: 'auto_image',
+                radius: 6,
+                default: '',
+                terms: [
+                    { slug: 'dr-blue', label: 'Dr Blue', image: 'http://vape.local/dr-blue-150x150.jpg', color: '', color_secondary: '' },
+                ],
+            }],
+            variations: [
+                { variation_id: 7001, attributes: { attribute_pa_flavor: 'dr-blue' }, price_html: '89,00 zł', sku: 'DB', image: 'http://vape.local/dr-blue-300x300.jpg', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+            ],
+        },
+    };
+
+    const { document, fetchCalls } = bootDom(`
+        <li class="product">
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="1269" data-oyiso-swatch-mode="modal">Select options</a>
+        </li>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    // Before clicking, zero modal <img> tags exist in DOM
+    assert.equal(document.querySelectorAll('#oyiso-swatch-modal img').length, 0);
+
+    document.querySelector('.add_to_cart_button').click();
+    assert.equal(fetchCalls.length, 0, 'preloaded product must not trigger REST fetch');
+    const modal = document.getElementById('oyiso-swatch-modal');
+    assert.equal(modal.querySelector('.oyiso-swatch-modal__loading'), null);
+    assert.ok(modal.querySelector('img[src="http://vape.local/dr-blue-150x150.jpg"]'));
+});
+
+test('non-destructive card button text swap preserves WoodMart icon & wrapper DOM intact', () => {
+    const { document } = bootDom(`
+        <li class="product">
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1269" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch" data-value="cherry" data-label="Cherry" data-variation-id="8001">C</button>
+                </div>
+            </div>
+            <a href="#" class="button product_type_variable add_to_cart_button add-to-cart-loop" data-oyiso-swatch-trigger="1269" data-oyiso-swatch-mode="hybrid"><span class="wd-action-icon"><span class="wd-check-icon"></span></span><span class="wd-action-text" aria-hidden="true">Select options</span></a>
+        </li>
+    `);
+
+    const btn = document.querySelector('.add_to_cart_button');
+    const swatch = document.querySelector('[data-value="cherry"]');
+
+    swatch.click();
+    assert.ok(btn.querySelector('.wd-action-icon .wd-check-icon'), 'WoodMart icon markup must stay untouched');
+    assert.equal(btn.querySelector('.wd-action-text').textContent, 'Add to cart');
+
+    swatch.click();
+    assert.ok(btn.querySelector('.wd-action-icon .wd-check-icon'));
+    assert.equal(btn.querySelector('.wd-action-text').textContent, 'Select options');
+});

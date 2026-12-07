@@ -65,12 +65,17 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
         }
 
         /** @return array{color: string, color_secondary: string, image_id: int, image_url: string} */
-        public static function getTermMeta(int $termId): array
+        public static function getTermMeta(int $termId, string $imageSize = 'thumbnail'): array
         {
             $color = sanitize_hex_color((string) get_term_meta($termId, self::META_COLOR, true)) ?: '';
             $colorSecondary = sanitize_hex_color((string) get_term_meta($termId, self::META_COLOR_SECONDARY, true)) ?: '';
             $imageId = absint(get_term_meta($termId, self::META_IMAGE, true));
-            $imageUrl = $imageId > 0 ? (wp_get_attachment_image_url($imageId, 'woocommerce_gallery_thumbnail') ?: wp_get_attachment_image_url($imageId, 'thumbnail') ?: '') : '';
+            $imageUrl = '';
+            if ($imageId > 0) {
+                $imageUrl = class_exists('Oyiso_WC_Variation_Swatches_Data')
+                    ? Oyiso_WC_Variation_Swatches_Data::resolveSubsizeUrl($imageId, $imageSize, true)
+                    : (string) (wp_get_attachment_image_url($imageId, $imageSize) ?: wp_get_attachment_image_url($imageId, 'thumbnail') ?: '');
+            }
 
             return [
                 'color' => $color,

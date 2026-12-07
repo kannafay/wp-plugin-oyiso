@@ -21,6 +21,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
         /** @var array<int, bool> */
         private static array $renderedInLoop = [];
 
+        /** @var array<int, bool> */
+        private static array $modalPreloadIds = [];
+
         public static function init(): void
         {
             Oyiso_WC_Variation_Swatches_Term_Meta::init();
@@ -34,7 +37,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets'], 25);
-            add_action('wp_footer', [self::class, 'renderModalShell'], 30);
+            add_action('wp_footer', [self::class, 'renderModalShell'], 15);
 
             $settings = self::getSettings();
 
@@ -88,6 +91,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'oos_behavior' => 'cross',
                 'show_tooltip' => true,
                 'default_style' => 'auto_image',
+                'swatch_image_size' => 'thumbnail',
                 'border_radius' => 6,
                 'swatch_size' => 44,
                 'card_swatch_size' => 34,
@@ -180,6 +184,14 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 $out['default_style'] = $style;
             }
 
+            if (is_string($value['swatch_image_size'] ?? null)) {
+                $imgSize = sanitize_key($value['swatch_image_size']);
+                $allowedSizes = array_keys(self::getImageSizeOptions());
+                if ($imgSize !== '' && $imgSize !== 'full' && in_array($imgSize, $allowedSizes, true)) {
+                    $out['swatch_image_size'] = $imgSize;
+                }
+            }
+
             if (isset($value['border_radius']) && is_numeric($value['border_radius'])) {
                 $out['border_radius'] = max(0, min(999, (int) $value['border_radius']));
             }
@@ -209,6 +221,37 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             return $out;
+        }
+
+        /** @return array<string, string> */
+        public static function getImageSizeOptions(): array
+        {
+            $options = [];
+            if (function_exists('wp_get_registered_image_subsizes')) {
+                $subsizes = wp_get_registered_image_subsizes();
+                foreach ($subsizes as $name => $info) {
+                    if (!is_string($name) || $name === '' || $name === 'full') {
+                        continue;
+                    }
+                    $w = is_array($info) ? (int) ($info['width'] ?? 0) : 0;
+                    $h = is_array($info) ? (int) ($info['height'] ?? 0) : 0;
+                    if ($w > 0 && $w <= 800) {
+                        $dim = $h > 0 ? "{$w}×{$h}" : "{$w}×auto";
+                        $options[$name] = "{$name} ({$dim})";
+                    }
+                }
+            }
+
+            if ($options === []) {
+                $options = [
+                    'thumbnail' => 'thumbnail (150×150)',
+                    'woocommerce_gallery_thumbnail' => 'woocommerce_gallery_thumbnail (150×auto)',
+                    'woocommerce_thumbnail' => 'woocommerce_thumbnail (300×300)',
+                    'medium' => 'medium (300×300)',
+                ];
+            }
+
+            return $options;
         }
 
         /** @return array<string, string> */
@@ -456,6 +499,26 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title"></div>
                 </div>
                 <div id="oyiso-swatch-toast" class="oyiso-swatch-toast" role="status" aria-live="polite"></div>
+                <?php
+                if (self::$modalPreloadIds !== []) {
+                    $preloaded = [];
+                    $count = 0;
+                    foreach (array_keys(self::$modalPreloadIds) as $pid) {
+                        if (++$count > 60) {
+                            break;
+                        }
+                        $payload = Oyiso_WC_Variation_Swatches_Data::buildModalPayload((int) $pid, $settings);
+                        if (!is_wp_error($payload)) {
+                            $preloaded[(string) $pid] = $payload;
+                        }
+                    }
+                    if ($preloaded !== []) {
+                        echo '<script type="application/json" id="oyiso-swatch-preload">'
+                            . wp_json_encode($preloaded, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+                            . '</script>';
+                    }
+                }
+                ?>
             <?php endif;
         }
 
@@ -603,6 +666,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
         private static function injectTriggerAttributes(string $html, int $productId, string $mode): string
         {
+            if ($productId > 0) {
+                self::$modalPreloadIds[$productId] = true;
+            }
             if (str_contains($html, 'data-oyiso-swatch-trigger=')) {
                 return $html;
             }

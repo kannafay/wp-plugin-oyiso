@@ -148,6 +148,14 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'desc' => '「自动变体图」直接读取各变体封面图，免手动配图；也可在 WooCommerce → 商品 → 属性中按属性单独覆盖。',
                             ],
                             [
+                                'id' => 'swatch_image_size',
+                                'type' => 'select',
+                                'title' => '变体图片尺寸',
+                                'options' => [Oyiso_WC_Variation_Swatches::class, 'getImageSizeOptions'],
+                                'default' => $defaults['swatch_image_size'],
+                                'desc' => '选择已生成的缩略图规格，避免直接输出原图拖慢加载；默认使用 150px 缩略图。',
+                            ],
+                            [
                                 'id' => 'border_radius',
                                 'type' => 'number',
                                 'title' => '色块圆角',
