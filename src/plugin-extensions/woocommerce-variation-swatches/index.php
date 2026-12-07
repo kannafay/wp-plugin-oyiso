@@ -82,6 +82,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'card_primary_attribute' => '',
                 'card_update_image' => true,
                 'modal_show_sku' => true,
+                'after_add_to_cart' => 'stay',
                 'single_enabled' => true,
                 'single_show_selected' => true,
                 'oos_behavior' => 'cross',
@@ -161,6 +162,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 if (array_key_exists($boolKey, $value)) {
                     $out[$boolKey] = in_array($value[$boolKey], [true, 1, '1', 'true', 'yes'], true);
                 }
+            }
+
+            $afterAdd = is_string($value['after_add_to_cart'] ?? null) ? trim($value['after_add_to_cart']) : '';
+            if (in_array($afterAdd, ['stay', 'drawer', 'redirect'], true)) {
+                $out['after_add_to_cart'] = $afterAdd;
             }
 
             $oos = is_string($value['oos_behavior'] ?? null) ? trim($value['oos_behavior']) : '';
@@ -399,6 +405,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'cardMaxSwatches' => $settings['card_max_swatches'],
                     'cardUpdateImage' => $settings['card_update_image'],
                     'modalShowSku' => $settings['modal_show_sku'],
+                    'afterAddToCart' => $settings['after_add_to_cart'],
                     'singleShowSelected' => $settings['single_show_selected'],
                     'oosBehavior' => $settings['oos_behavior'],
                     'showTooltip' => $settings['show_tooltip'],

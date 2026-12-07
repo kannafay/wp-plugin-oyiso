@@ -79,6 +79,18 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'label' => '在选规格弹窗顶部展示当前匹配变体的 SKU 和库存状态。',
                                 'default' => $defaults['modal_show_sku'],
                             ],
+                            [
+                                'id' => 'after_add_to_cart',
+                                'type' => 'button_set',
+                                'title' => '加购后行为',
+                                'options' => [
+                                    'stay' => '仅提示',
+                                    'drawer' => '打开侧边购物车',
+                                    'redirect' => '跳转购物车',
+                                ],
+                                'default' => $defaults['after_add_to_cart'],
+                                'desc' => '控制弹窗或卡片直出加购成功后的行为；选「打开侧边购物车」时自动唤起主题迷你购物车边栏（兼容 WoodMart、区块迷你购物车等）。',
+                            ],
                         ],
                     ],
                     [

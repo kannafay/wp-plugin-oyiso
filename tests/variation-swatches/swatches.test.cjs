@@ -183,7 +183,9 @@ test('hybrid card swaps image on swatch click and preselects value when opening 
     qtyInput.dispatchEvent(new modal.ownerDocument.defaultView.Event('input', { bubbles: true }));
     assert.equal(qtyInput.value, '5');
 
-    modal.querySelector('[data-oyiso-modal-submit]').click();
+    const submitBtn = modal.querySelector('[data-oyiso-modal-submit]');
+    assert.ok(submitBtn.querySelector('.oyiso-swatch-btn-icon'));
+    submitBtn.click();
     await new Promise(r => setTimeout(r, 10));
 
     assert.equal(modal.classList.contains('is-open'), false);
@@ -243,7 +245,7 @@ test('inline card matches variation, switches CTA to Add to cart, expands collap
     assert.equal(fetchCalls[0].opts.body.get('variation_id'), '3001');
 });
 
-test('floating tooltip attaches to body and clamps within viewport', () => {
+test('floating tooltip attaches to body, clamps within viewport via CSS vars, and glides smoothly', () => {
     const { window, document } = bootDom(`
         <button id="edge-swatch" type="button" class="oyiso-swatch" data-oyiso-tooltip="Arctic Mint Ice">M</button>
     `);
@@ -261,5 +263,32 @@ test('floating tooltip attaches to body and clamps within viewport', () => {
     assert.equal(tip.parentElement, document.body);
     assert.ok(tip.classList.contains('is-visible'));
     assert.equal(tip.textContent, 'Arctic Mint Ice');
-    assert.ok(parseInt(tip.style.left, 10) >= 8);
+    assert.ok(parseInt(tip.style.getPropertyValue('--oyiso-tip-x'), 10) >= 8);
+});
+
+test('afterAddToCart drawer mode triggers theme mini-cart drawer opener', async () => {
+    let drawerClicked = 0;
+    const variations = [
+        { id: 4001, attrs: { attribute_pa_flavor: 'mint-ice' }, price_html: '$24.00', image: '', srcset: '', sizes: '', in_stock: true, purchasable: true },
+    ];
+    const { document } = bootDom(`
+        <button type="button" class="wc-block-mini-cart__button">Mini Cart</button>
+        <li class="product">
+            <div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="1441" data-oyiso-mode="inline" data-oyiso-variations='${JSON.stringify(variations)}'>
+                <div class="oyiso-card-swatches__row" data-oyiso-inline-attr="attribute_pa_flavor">
+                    <div class="oyiso-swatches oyiso-swatches--card-inline" data-oyiso-attr="attribute_pa_flavor">
+                        <button type="button" class="oyiso-swatch" data-value="mint-ice" data-label="Mint Ice">Mint</button>
+                    </div>
+                </div>
+            </div>
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="1441" data-oyiso-swatch-mode="inline">Select options</a>
+        </li>
+    `, { settings: { cardMode: 'inline', afterAddToCart: 'drawer' } });
+
+    document.querySelector('.wc-block-mini-cart__button').addEventListener('click', () => { drawerClicked++; });
+    document.querySelector('[data-value="mint-ice"]').click();
+    document.querySelector('.add_to_cart_button').click();
+    await new Promise(r => setTimeout(r, 160));
+
+    assert.equal(drawerClicked, 1);
 });

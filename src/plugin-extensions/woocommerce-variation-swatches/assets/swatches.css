@@ -384,9 +384,11 @@
 }
 
 /* ==========================================================================
-   Body-level Floating Tooltip (theme-isolated, never clipped)
+   Body-level Floating Tooltip (theme-isolated, full enter/glide/exit motion)
    ========================================================================== */
 .oyiso-swatch-tooltip {
+    --oyiso-tip-x: 0px;
+    --oyiso-tip-y: 0px;
     position: fixed;
     top: 0;
     left: 0;
@@ -406,15 +408,29 @@
     overflow: hidden;
     text-overflow: ellipsis;
     pointer-events: none;
+    visibility: hidden;
     opacity: 0;
-    transform: translate3d(0, 4px, 0) scale(0.97);
+    transform: translate3d(var(--oyiso-tip-x), calc(var(--oyiso-tip-y) + 5px), 0) scale(0.96);
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
-    transition: opacity 130ms ease, transform 170ms var(--oyiso-swatch-ease);
+    transition:
+        opacity 150ms ease,
+        transform 180ms var(--oyiso-swatch-ease),
+        visibility 0ms linear 180ms;
+    will-change: transform, opacity;
+}
+
+.oyiso-swatch-tooltip.is-instant {
+    transition: none !important;
 }
 
 .oyiso-swatch-tooltip.is-visible {
+    visibility: visible;
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(var(--oyiso-tip-x), var(--oyiso-tip-y), 0) scale(1);
+    transition:
+        opacity 150ms ease,
+        transform 180ms var(--oyiso-swatch-ease),
+        visibility 0ms;
 }
 
 /* ==========================================================================
@@ -817,6 +833,7 @@
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     border: 0 !important;
     border-radius: 6px !important;
     background: var(--oyiso-swatch-accent) !important;
@@ -830,6 +847,25 @@
     box-shadow: none !important;
     cursor: pointer;
     transition: filter 150ms ease, opacity 150ms ease, transform 110ms var(--oyiso-swatch-ease);
+}
+
+.oyiso-swatch-btn-icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.oyiso-swatch-spinner {
+    animation: oyisoSwatchSpin 720ms linear infinite;
+}
+
+@keyframes oyisoSwatchSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.oyiso-swatch-modal__submit.is-loading {
+    opacity: 0.85;
+    cursor: wait;
 }
 
 .oyiso-swatch-modal__submit:hover:not(:disabled) {

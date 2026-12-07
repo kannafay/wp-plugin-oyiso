@@ -40,8 +40,11 @@
     }
 
     // -------------------------------------------------------------------------
-    // 1. Body-level floating tooltip (clamped to viewport, never clipped)
+    // 1. Body-level floating tooltip (full enter/glide/exit animation, never clipped)
     // -------------------------------------------------------------------------
+    let tipHideTimer = null;
+    let tipActiveEl = null;
+
     function getTooltipEl() {
         let el = document.getElementById('oyiso-swatch-tooltip');
         if (!el) {
@@ -55,36 +58,74 @@
         return el;
     }
 
+    function computeTooltipPosition(target, tip) {
+        const rect = target.getBoundingClientRect();
+        const tipWidth = tip.offsetWidth || tip.getBoundingClientRect().width;
+        const tipHeight = tip.offsetHeight || tip.getBoundingClientRect().height;
+        const pad = 8;
+        let left = rect.left + rect.width / 2 - tipWidth / 2;
+        left = Math.max(pad, Math.min(window.innerWidth - tipWidth - pad, left));
+        let top = rect.top - tipHeight - 8;
+        if (top < pad) {
+            top = rect.bottom + 8;
+        }
+        return { x: Math.round(left), y: Math.round(top) };
+    }
+
     function showTooltip(target) {
         if (!settings.showTooltip) return;
         const text = target && target.getAttribute('data-oyiso-tooltip');
         if (!text) return;
-        const tip = getTooltipEl();
-        tip.textContent = text;
-        tip.style.left = '0px';
-        tip.style.top = '0px';
 
-        const rect = target.getBoundingClientRect();
-        const tipRect = tip.getBoundingClientRect();
-        const pad = 8;
-        let left = rect.left + rect.width / 2 - tipRect.width / 2;
-        left = Math.max(pad, Math.min(window.innerWidth - tipRect.width - pad, left));
-        let top = rect.top - tipRect.height - 8;
-        if (top < pad) {
-            top = rect.bottom + 8;
+        clearTimeout(tipHideTimer);
+        tipHideTimer = null;
+
+        const tip = getTooltipEl();
+        const wasVisible = tip.classList.contains('is-visible');
+        tipActiveEl = target;
+        tip.textContent = text;
+
+        const pos = computeTooltipPosition(target, tip);
+
+        if (!wasVisible) {
+            // Place at target coordinates while hidden so the enter transition always plays cleanly from +5px -> 0
+            tip.classList.add('is-instant');
+            tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
+            tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
+            void tip.offsetWidth;
+            tip.classList.remove('is-instant');
+            tip.classList.add('is-visible');
+        } else {
+            // Already visible on a sibling swatch -> smoothly glide to new swatch position
+            tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
+            tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
         }
 
-        tip.style.left = `${Math.round(left)}px`;
-        tip.style.top = `${Math.round(top)}px`;
-        tip.classList.add('is-visible');
         tip.setAttribute('aria-hidden', 'false');
     }
 
-    function hideTooltip() {
+    function hideTooltip(immediate) {
+        clearTimeout(tipHideTimer);
+        tipHideTimer = null;
+        tipActiveEl = null;
+
         const tip = document.getElementById('oyiso-swatch-tooltip');
         if (!tip) return;
-        tip.classList.remove('is-visible');
-        tip.setAttribute('aria-hidden', 'true');
+
+        if (immediate) {
+            tip.classList.remove('is-visible');
+            tip.setAttribute('aria-hidden', 'true');
+            return;
+        }
+
+        // Brief grace window lets hovering across adjacent swatches glide smoothly without broken exit/enter flicker
+        tipHideTimer = setTimeout(() => {
+            tipHideTimer = null;
+            if (!tipActiveEl) {
+                tip.classList.remove('is-visible');
+                tip.setAttribute('aria-hidden', 'true');
+            }
+        }, 90);
     }
 
     document.addEventListener('pointerover', e => {
@@ -94,7 +135,7 @@
     document.addEventListener('pointerout', e => {
         const btn = e.target.closest('[data-oyiso-tooltip]');
         if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
-            hideTooltip();
+            hideTooltip(false);
         }
     });
     document.addEventListener('focusin', e => {
@@ -102,9 +143,9 @@
         if (btn) showTooltip(btn);
     });
     document.addEventListener('focusout', e => {
-        if (e.target.closest('[data-oyiso-tooltip]')) hideTooltip();
+        if (e.target.closest('[data-oyiso-tooltip]')) hideTooltip(true);
     });
-    window.addEventListener('scroll', hideTooltip, true);
+    window.addEventListener('scroll', () => hideTooltip(true), true);
 
     // -------------------------------------------------------------------------
     // 2. Subtle toast notification
@@ -428,7 +469,7 @@
         const hybridSwatch = e.target.closest('.oyiso-swatches--card .oyiso-swatch[data-value]');
         if (hybridSwatch) {
             e.preventDefault();
-            hideTooltip();
+            hideTooltip(true);
             const container = hybridSwatch.closest('.oyiso-card-swatches');
             const group = hybridSwatch.closest('.oyiso-swatches');
             const card = findCardRoot(hybridSwatch);
@@ -466,7 +507,7 @@
         const inlineSwatch = e.target.closest('.oyiso-swatches--card-inline .oyiso-swatch[data-value]');
         if (inlineSwatch && !inlineSwatch.disabled) {
             e.preventDefault();
-            hideTooltip();
+            hideTooltip(true);
             const container = inlineSwatch.closest('.oyiso-card-swatches--inline');
             const group = inlineSwatch.closest('.oyiso-swatches');
             const card = findCardRoot(inlineSwatch);
@@ -498,6 +539,33 @@
     // -------------------------------------------------------------------------
     // 6. AJAX Add to Cart + WC Classic & Block Cart Sync
     // -------------------------------------------------------------------------
+    function openThemeCartDrawer() {
+        // 1. Check if a known slide-out cart drawer is already open (e.g. opened by WoodMart/Flatsome on added_to_cart)
+        if (document.querySelector('.cart-widget-side.wd-opened, .wc-block-components-drawer__screen-overlay, .elementor-menu-cart--shown, .ct-drawer-canvas.active, .ast-mobile-cart-active')) {
+            return true;
+        }
+
+        // 2. Try common theme & WooCommerce Block Mini-Cart drawer triggers
+        const selectors = [
+            '.wc-block-mini-cart__button',
+            '.wd-header-cart > a',
+            '.woodmart-shopping-cart > a',
+            '.elementor-menu-cart__toggle_button',
+            '.ast-cart-drawer-open',
+            '.ct-header-cart .ct-cart-item',
+            '.header-cart-link[data-open]',
+            '.kadence-header-cart-button',
+        ];
+        for (let i = 0; i < selectors.length; i++) {
+            const btn = document.querySelector(selectors[i]);
+            if (btn && typeof btn.click === 'function') {
+                btn.click();
+                return true;
+            }
+        }
+        return false;
+    }
+
     async function ajaxAddToCart(productId, variationId, variationAttrs, quantity, triggerBtn) {
         const formData = new FormData();
         formData.append('action', cfg.ajaxAction);
@@ -520,7 +588,9 @@
         }
 
         const data = json.data || {};
-        // Update classic WooCommerce fragments & trigger native added_to_cart event (WoodMart / Storefront side cart)
+        const afterMode = settings.afterAddToCart || 'stay';
+
+        // Always update classic fragments in DOM quietly so mini-cart counts/items stay accurate
         if (data.fragments && typeof data.fragments === 'object') {
             Object.entries(data.fragments).forEach(([selector, html]) => {
                 document.querySelectorAll(selector).forEach(node => {
@@ -532,15 +602,8 @@
                 });
             });
         }
-        if (window.jQuery) {
-            window.jQuery(document.body).trigger('added_to_cart', [
-                data.fragments || {},
-                data.cart_hash || '',
-                triggerBtn ? window.jQuery(triggerBtn) : window.jQuery(),
-            ]);
-            window.jQuery(document.body).trigger('wc_fragment_refresh');
-        }
-        // Sync WooCommerce Blocks Mini-Cart if present (Twenty Twenty-Five / Block themes)
+
+        // Sync WooCommerce Blocks Mini-Cart store if present
         try {
             if (window.wp && window.wp.data && typeof window.wp.data.dispatch === 'function') {
                 const store = window.wp.data.dispatch('wc/store/cart');
@@ -551,6 +614,28 @@
             document.body.dispatchEvent(new CustomEvent('wc-blocks_added_to_cart', { bubbles: true }));
         } catch {
             // Optional block cart store
+        }
+
+        if (afterMode === 'redirect' && (data.cart_url || cfg.cartUrl)) {
+            window.location.href = data.cart_url || cfg.cartUrl;
+            return data;
+        }
+
+        if (afterMode === 'drawer') {
+            if (window.jQuery) {
+                window.jQuery(document.body).trigger('added_to_cart', [
+                    data.fragments || {},
+                    data.cart_hash || '',
+                    triggerBtn ? window.jQuery(triggerBtn) : window.jQuery(),
+                ]);
+            }
+            // Fallback for themes / WC Blocks Mini-Cart that don't listen to jQuery added_to_cart
+            setTimeout(() => {
+                openThemeCartDrawer();
+            }, 120);
+        } else if (window.jQuery) {
+            // Quietly refresh fragments without forcing theme side-cart drawers open
+            window.jQuery(document.body).trigger('wc_fragments_refreshed');
         }
 
         return data;
@@ -605,6 +690,8 @@
     }
 
     const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 8H6.2"/></svg>';
+    const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>';
 
     function mountModalProduct(dialog, p) {
         const groupsHtml = (p.attributes || []).map(attr => {
@@ -745,9 +832,14 @@
         const submitEl = dialog.querySelector('[data-oyiso-modal-submit]');
         if (submitEl) {
             submitEl.disabled = !ready || modalState.submitting;
-            submitEl.textContent = modalState.submitting
-                ? (i18n.adding || 'Adding…')
-                : (ready ? (i18n.addToCart || 'Add to cart') : (i18n.chooseOptions || 'Please select options'));
+            submitEl.classList.toggle('is-loading', Boolean(modalState.submitting));
+            if (modalState.submitting) {
+                submitEl.innerHTML = `${SPINNER_ICON_SVG}<span>${escHtml(i18n.adding || 'Adding…')}</span>`;
+            } else if (ready) {
+                submitEl.innerHTML = `${CART_ICON_SVG}<span>${escHtml(i18n.addToCart || 'Add to cart')}</span>`;
+            } else {
+                submitEl.innerHTML = `<span>${escHtml(i18n.chooseOptions || 'Please select options')}</span>`;
+            }
         }
     }
 
@@ -794,7 +886,7 @@
     }
 
     function closeModal() {
-        hideTooltip();
+        hideTooltip(true);
         modalState.open = false;
         modalState.submitting = false;
         renderModal();
@@ -805,7 +897,7 @@
     }
 
     async function openModalForProduct(productId, preselect, opener) {
-        hideTooltip();
+        hideTooltip(true);
         modalState = {
             open: true,
             loading: !productCache.has(productId),
@@ -877,7 +969,7 @@
         const modalSwatch = e.target.closest('[data-oyiso-modal-swatch]');
         if (modalSwatch && !modalSwatch.disabled && modalState.product) {
             e.preventDefault();
-            hideTooltip();
+            hideTooltip(true);
             const attrKey = modalSwatch.getAttribute('data-oyiso-modal-swatch') || '';
             const val = modalSwatch.getAttribute('data-value') || '';
             modalState.error = '';
@@ -919,7 +1011,9 @@
             try {
                 await ajaxAddToCart(modalState.product.product_id, matched.variation_id, modalState.selected, modalState.qty, submitBtn);
                 closeModal();
-                showToast(i18n.added || 'Added to cart', true);
+                if ((settings.afterAddToCart || 'stay') === 'stay') {
+                    showToast(i18n.added || 'Added to cart', true);
+                }
             } catch (err) {
                 modalState.submitting = false;
                 modalState.error = err.message || i18n.loadError || 'Add to cart failed.';
@@ -951,7 +1045,9 @@
                     trigger.textContent = i18n.adding || 'Adding…';
                     try {
                         await ajaxAddToCart(productId, st.matched.id, st.selected, 1, trigger);
-                        showToast(i18n.added || 'Added to cart', true);
+                        if ((settings.afterAddToCart || 'stay') === 'stay') {
+                            showToast(i18n.added || 'Added to cart', true);
+                        }
                     } catch (err) {
                         showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                     } finally {
