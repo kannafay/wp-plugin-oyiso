@@ -509,3 +509,51 @@ test('non-destructive card button text swap preserves WoodMart icon & wrapper DO
     assert.ok(btn.querySelector('.wd-action-icon .wd-check-icon'));
     assert.equal(btn.querySelector('.wd-action-text').textContent, 'Select options');
 });
+
+test('mobile bottom-sheet handle supports real drag-down to dismiss and snap-back', () => {
+    const preloaded = {
+        '1263': {
+            product_id: 1263,
+            title: 'Hifancy Dream',
+            permalink: 'http://vape.local/product/hifancy/',
+            price_html: '99,90 zł',
+            sku: 'HF-45K',
+            image: '',
+            attributes: [],
+            variations: [],
+        },
+    };
+    const { window, document } = bootDom(`
+        <li class="product">
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="1263" data-oyiso-swatch-mode="modal">Select options</a>
+        </li>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    window.matchMedia = q => ({ matches: q.includes('max-width: 639px') });
+    document.querySelector('.add_to_cart_button').click();
+
+    const modal = document.getElementById('oyiso-swatch-modal');
+    const handle = modal.querySelector('.oyiso-swatch-modal__handle');
+    assert.ok(modal.classList.contains('is-open'));
+
+    const firePointer = (target, type, clientY) => {
+        const ev = new window.Event(type, { bubbles: true, cancelable: true });
+        ev.clientY = clientY;
+        ev.pointerId = 1;
+        ev.pointerType = 'touch';
+        target.dispatchEvent(ev);
+    };
+
+    // Small drag (20px) snaps back without closing
+    firePointer(handle, 'pointerdown', 200);
+    firePointer(document, 'pointermove', 220);
+    firePointer(document, 'pointerup', 220);
+    assert.ok(modal.classList.contains('is-open'), 'small drag should snap back');
+
+    // Drag down past threshold (140px) dismisses modal
+    firePointer(handle, 'pointerdown', 200);
+    firePointer(document, 'pointermove', 340);
+    firePointer(document, 'pointerup', 340);
+    assert.equal(modal.classList.contains('is-open'), false, 'drag past threshold should close sheet');
+});

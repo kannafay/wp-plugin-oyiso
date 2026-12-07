@@ -1481,6 +1481,119 @@
         }
     });
 
+    // Mobile bottom-sheet swipe-down-to-close gesture (handle, header, or scrolled-to-top body)
+    let sheetDrag = null;
+
+    function isMobileSheetMode() {
+        return Boolean(window.matchMedia && window.matchMedia('(max-width: 639px)').matches);
+    }
+
+    function beginSheetDrag(clientY, pointerId, fromBody) {
+        const root = document.getElementById('oyiso-swatch-modal');
+        if (!root || !modalState.open) return;
+        const dialog = root.querySelector('.oyiso-swatch-modal__dialog');
+        const backdrop = root.querySelector('.oyiso-swatch-modal__backdrop');
+        if (!dialog) return;
+
+        sheetDrag = {
+            pointerId,
+            startY: clientY,
+            lastY: clientY,
+            startTime: Date.now(),
+            active: !fromBody,
+            fromBody,
+            dialog,
+            backdrop,
+            height: dialog.offsetHeight || 360,
+        };
+        if (!fromBody) {
+            dialog.classList.add('is-dragging');
+            if (backdrop) backdrop.classList.add('is-dragging');
+        }
+    }
+
+    function moveSheetDrag(clientY, e) {
+        if (!sheetDrag) return;
+        const dy = clientY - sheetDrag.startY;
+        sheetDrag.lastY = clientY;
+
+        if (!sheetDrag.active) {
+            if (dy > 6) {
+                sheetDrag.active = true;
+                sheetDrag.dialog.classList.add('is-dragging');
+                if (sheetDrag.backdrop) sheetDrag.backdrop.classList.add('is-dragging');
+            } else if (dy < -4) {
+                // User is scrolling body downward — yield back to native scroll
+                sheetDrag = null;
+                return;
+            } else {
+                return;
+            }
+        }
+
+        if (e && e.cancelable) e.preventDefault();
+        hideTooltip(true);
+
+        const offset = dy >= 0 ? dy : Math.max(-14, dy * 0.15);
+        sheetDrag.dialog.style.transform = `translate3d(0, ${Math.round(offset)}px, 0)`;
+        if (sheetDrag.backdrop && dy > 0) {
+            const ratio = Math.max(0.15, 1 - dy / Math.max(220, sheetDrag.height));
+            sheetDrag.backdrop.style.opacity = String(ratio);
+        }
+    }
+
+    function endSheetDrag() {
+        if (!sheetDrag) return;
+        const drag = sheetDrag;
+        sheetDrag = null;
+
+        const dy = drag.lastY - drag.startY;
+        const elapsed = Math.max(1, Date.now() - drag.startTime);
+        const velocity = dy / elapsed;
+        const threshold = Math.min(110, Math.max(64, drag.height * 0.28));
+        const shouldClose = drag.active && (dy > threshold || (dy > 32 && velocity > 0.45));
+
+        drag.dialog.classList.remove('is-dragging');
+        if (drag.backdrop) drag.backdrop.classList.remove('is-dragging');
+        drag.dialog.style.transform = '';
+        if (drag.backdrop) drag.backdrop.style.opacity = '';
+
+        if (shouldClose) {
+            closeModal();
+        }
+    }
+
+    document.addEventListener('pointerdown', e => {
+        if (!modalState.open || !isMobileSheetMode()) return;
+        if (e.button && e.button !== 0) return;
+        const target = e.target;
+        if (!target || !target.closest) return;
+        if (target.closest('button, a, input, select, textarea')) return;
+
+        const onHandle = Boolean(target.closest('.oyiso-swatch-modal__handle'));
+        const onHeader = Boolean(target.closest('.oyiso-swatch-modal__header'));
+        const bodyEl = target.closest('.oyiso-swatch-modal__body');
+        if (onHandle || onHeader) {
+            beginSheetDrag(e.clientY, e.pointerId, false);
+        } else if (bodyEl && bodyEl.scrollTop <= 0 && e.pointerType === 'touch') {
+            beginSheetDrag(e.clientY, e.pointerId, true);
+        }
+    });
+
+    document.addEventListener('pointermove', e => {
+        if (!sheetDrag || (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId)) return;
+        moveSheetDrag(e.clientY, e);
+    }, { passive: false });
+
+    document.addEventListener('pointerup', e => {
+        if (!sheetDrag || (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId)) return;
+        endSheetDrag();
+    });
+
+    document.addEventListener('pointercancel', () => {
+        endSheetDrag();
+    });
+
     // Boot single product forms immediately & again on DOMContentLoaded for late-parsed forms
     initSingleProductForms();
     if (document.readyState === 'loading') {
