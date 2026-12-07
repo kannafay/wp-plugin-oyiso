@@ -57,7 +57,7 @@ function SettingTabs({ keyId, titles }) {
     const [active, setActive] = useState(0);
     const displayedTab = useRef(active);
     const listRef = useRef(null);
-    const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
+    const animStateRef = useRef({ height: null, enter: null });
     const panelsWrapRef = useRef(null);
     const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
 
@@ -68,149 +68,77 @@ function SettingTabs({ keyId, titles }) {
         const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
         const state = animStateRef.current;
         const shownIndex = displayedTab.current;
-        const shownPanel = byIndex(shownIndex);
         const nextPanel = byIndex(active);
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const canAnimate = !reducedMotion && typeof nextPanel?.animate === 'function' && typeof shownPanel?.animate === 'function';
+        const canAnimate = !reducedMotion && shownIndex !== active && typeof panelsWrap?.animate === 'function';
 
-        const readOpacity = element => {
-            if (!element) return 1;
-            const value = Number.parseFloat(window.getComputedStyle?.(element)?.opacity ?? '1');
-            return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
-        };
+        // Capture live visual height BEFORE cancelling any in-flight height animation so rapid clicks retarget smoothly.
+        const fromHeight = canAnimate && panelsWrap ? panelsWrap.getBoundingClientRect().height : 0;
 
-        const cancelHeight = () => {
-            if (state.height) {
-                const anim = state.height;
-                state.height = null;
-                anim.cancel();
-            }
-            if (panelsWrap) panelsWrap.style.overflow = '';
-        };
-
-        const cancelPanelAnims = () => {
-            if (state.exit) {
-                const anim = state.exit;
-                state.exit = null;
-                anim.cancel();
-            }
-            if (state.enter) {
-                const anim = state.enter;
-                state.enter = null;
-                anim.cancel();
-            }
-            if (state.exitingPanel) {
-                state.exitingPanel.style.pointerEvents = '';
-                state.exitingPanel = null;
-            }
-        };
-
-        const finishSwap = (animateEnter, startOpacity = 0, measuredFromHeight = null, dir = 1) => {
-            const fromHeight = animateEnter && panelsWrap
-                ? (measuredFromHeight ?? panelsWrap.getBoundingClientRect().height)
-                : 0;
-            cancelHeight();
-
-            for (const panel of panels) {
-                panel.hidden = Number(panel.dataset.tabIndex) !== active;
-                panel.style.pointerEvents = '';
-            }
-            displayedTab.current = active;
-
-            if (animateEnter && panelsWrap && fromHeight > 0 && typeof panelsWrap.animate === 'function') {
-                const toHeight = panelsWrap.getBoundingClientRect().height;
-                if (toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
-                    panelsWrap.style.overflow = 'hidden';
-                    const heightAnim = panelsWrap.animate(
-                        [
-                            { height: `${fromHeight}px` },
-                            { height: `${toHeight}px` },
-                        ],
-                        { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-                    );
-                    state.height = heightAnim;
-                    const clearHeight = () => {
-                        if (state.height === heightAnim) {
-                            state.height = null;
-                            panelsWrap.style.overflow = '';
-                        }
-                    };
-                    heightAnim.addEventListener('finish', clearHeight, { once: true });
-                    heightAnim.addEventListener('cancel', clearHeight, { once: true });
-                }
-            }
-
-            if (animateEnter && nextPanel && typeof nextPanel.animate === 'function') {
-                const startX = startOpacity > 0 ? 0 : dir * 12;
-                const enterAnim = nextPanel.animate(
-                    [
-                        { opacity: startOpacity, transform: `translate3d(${startX}px, 0, 0)` },
-                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-                );
-                state.enter = enterAnim;
-                const clearEnter = () => {
-                    if (state.enter === enterAnim) state.enter = null;
-                };
-                enterAnim.addEventListener('finish', clearEnter, { once: true });
-                enterAnim.addEventListener('cancel', clearEnter, { once: true });
-            }
-        };
-
-        if (shownIndex === active) {
-            if (state.exit && shownPanel && canAnimate) {
-                const currentOpacity = readOpacity(shownPanel);
-                cancelPanelAnims();
-                finishSwap(true, currentOpacity, null, 0);
-            } else {
-                cancelPanelAnims();
-                finishSwap(false);
-            }
-            return undefined;
+        if (state.height) {
+            const anim = state.height;
+            state.height = null;
+            anim.cancel();
+        }
+        if (state.enter) {
+            const anim = state.enter;
+            state.enter = null;
+            anim.cancel();
+        }
+        if (panelsWrap) {
+            panelsWrap.style.overflow = '';
         }
 
+        for (const panel of panels) {
+            panel.hidden = Number(panel.dataset.tabIndex) !== active;
+            panel.style.pointerEvents = '';
+        }
+        displayedTab.current = active;
+
         if (!canAnimate) {
-            cancelPanelAnims();
-            finishSwap(false);
             return undefined;
         }
 
         const dir = active > shownIndex ? 1 : -1;
-        const currentOpacity = readOpacity(shownPanel);
-        cancelPanelAnims();
-        for (const panel of panels) {
-            panel.hidden = Number(panel.dataset.tabIndex) !== shownIndex;
+        panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+
+        const toHeight = panelsWrap.getBoundingClientRect().height;
+        if (fromHeight > 0 && toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
+            panelsWrap.style.overflow = 'hidden';
+            const heightAnim = panelsWrap.animate(
+                [
+                    { height: `${fromHeight}px` },
+                    { height: `${toHeight}px` },
+                ],
+                { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+            state.height = heightAnim;
+            const clearHeight = () => {
+                if (state.height === heightAnim) {
+                    state.height = null;
+                    panelsWrap.style.overflow = '';
+                }
+            };
+            heightAnim.addEventListener('finish', clearHeight, { once: true });
+            heightAnim.addEventListener('cancel', clearHeight, { once: true });
         }
 
-        if (currentOpacity <= 0.05) {
-            finishSwap(true, 0, null, dir);
-            return undefined;
+        if (nextPanel && typeof nextPanel.animate === 'function') {
+            const enterAnim = nextPanel.animate(
+                [
+                    { opacity: 0, transform: `translate3d(${dir * 8}px, 0, 0)` },
+                    { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                ],
+                { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+            state.enter = enterAnim;
+            const clearEnter = () => {
+                if (state.enter === enterAnim) state.enter = null;
+            };
+            enterAnim.addEventListener('finish', clearEnter, { once: true });
+            enterAnim.addEventListener('cancel', clearEnter, { once: true });
         }
 
-        shownPanel.style.pointerEvents = 'none';
-        state.exitingPanel = shownPanel;
-        const exitDuration = Math.max(60, Math.round(130 * currentOpacity));
-        const exitAnim = shownPanel.animate(
-            [
-                { opacity: currentOpacity, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: `translate3d(${-dir * 8}px, 0, 0)` },
-            ],
-            { duration: exitDuration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
-        );
-        state.exit = exitAnim;
-
-        const onExitDone = () => {
-            if (state.exit !== exitAnim) return;
-            const fromHeight = panelsWrap ? panelsWrap.getBoundingClientRect().height : 0;
-            state.exit = null;
-            shownPanel.hidden = true;
-            shownPanel.style.pointerEvents = '';
-            if (state.exitingPanel === shownPanel) state.exitingPanel = null;
-            exitAnim.cancel();
-            finishSwap(true, 0, fromHeight, dir);
-        };
-        exitAnim.addEventListener('finish', onExitDone, { once: true });
         return undefined;
     }, [active, keyId]);
 
@@ -223,14 +151,6 @@ function SettingTabs({ keyId, titles }) {
         if (state.enter) {
             state.enter.cancel();
             state.enter = null;
-        }
-        if (state.exit) {
-            state.exit.cancel();
-            state.exit = null;
-        }
-        if (state.exitingPanel) {
-            state.exitingPanel.style.pointerEvents = '';
-            state.exitingPanel = null;
         }
         if (panelsWrapRef.current) {
             panelsWrapRef.current.style.overflow = '';
