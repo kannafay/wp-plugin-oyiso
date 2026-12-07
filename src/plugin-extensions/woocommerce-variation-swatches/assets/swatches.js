@@ -99,11 +99,21 @@
     function lockPageScroll() {
         if (scrollLocked) return;
         const html = document.documentElement;
+        const body = document.body;
         lockedScrollY = window.scrollY || window.pageYOffset || html.scrollTop || 0;
         const hasScrollbar = html.scrollHeight > window.innerHeight;
         scrollLocked = true;
-        if (hasScrollbar) {
-            html.style.setProperty('--oyiso-lock-top', `${-lockedScrollY}px`);
+        if (hasScrollbar && body) {
+            const bodyTop = Math.round(body.getBoundingClientRect().top);
+            html.style.setProperty('--oyiso-lock-top', `${bodyTop}px`);
+
+            const adminBar = document.getElementById('wpadminbar');
+            if (adminBar && window.getComputedStyle && window.getComputedStyle(adminBar).position === 'absolute') {
+                const barTop = Math.round(adminBar.getBoundingClientRect().top);
+                html.style.setProperty('--oyiso-adminbar-offset', `${barTop - bodyTop}px`);
+                html.classList.add('oyiso-swatch-adminbar-abs');
+            }
+
             html.classList.add('oyiso-swatch-scroll-lock');
         } else {
             html.classList.add('oyiso-swatch-scroll-lock-no-bar');
@@ -116,8 +126,9 @@
         const hadFixedLock = html.classList.contains('oyiso-swatch-scroll-lock');
         const restoreY = lockedScrollY;
         scrollLocked = false;
-        html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar');
+        html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar', 'oyiso-swatch-adminbar-abs');
         html.style.removeProperty('--oyiso-lock-top');
+        html.style.removeProperty('--oyiso-adminbar-offset');
         if (hadFixedLock && typeof window.scrollTo === 'function') {
             const prevBehavior = html.style.scrollBehavior;
             html.style.scrollBehavior = 'auto';
