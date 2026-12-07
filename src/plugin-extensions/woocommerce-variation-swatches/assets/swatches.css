@@ -121,14 +121,14 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: none;
 }
 
-/* Swatches row container — theme-isolated baseline */
+/* Swatches row container — theme-isolated baseline with 4px breathing room so outer focus halos never clip */
 .oyiso-swatches {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin: 4px 0;
-    padding: 0;
+    margin: 0;
+    padding: 4px;
     min-width: 0;
     max-width: 100%;
     box-sizing: border-box;
@@ -147,6 +147,11 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 .oyiso-swatches--card-inline {
     gap: 6px;
     margin: 0;
+    padding: 4px;
+}
+
+.oyiso-swatches--modal {
+    padding: 4px 0;
 }
 
 /* Base swatch button — defensive cross-theme reset + unified ring & media motion */
@@ -488,7 +493,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 .oyiso-card-swatches {
     display: block;
     width: 100%;
-    margin: 8px 0 10px;
+    margin: 4px 0 6px;
     padding: 0;
     text-align: inherit;
     box-sizing: border-box;
