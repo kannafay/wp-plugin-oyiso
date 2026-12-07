@@ -367,6 +367,12 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             do_action('woocommerce_ajax_added_to_cart', $productId);
 
+            // Prevent third-party add-to-cart hooks from leaking stale green WC notices onto the next page load
+            $settings = self::getSettings();
+            if (function_exists('wc_clear_notices') && ($settings['after_add_to_cart'] ?? 'stay') !== 'redirect') {
+                wc_clear_notices();
+            }
+
             // Capture WooCommerce refreshed fragments cleanly for classic & theme mini-carts
             ob_start();
             woocommerce_mini_cart();

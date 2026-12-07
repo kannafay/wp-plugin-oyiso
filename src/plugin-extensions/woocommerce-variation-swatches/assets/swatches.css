@@ -484,11 +484,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: none !important;
 }
 
-/* Product card wrapper — full-width own row, inherits theme card alignment */
+/* Product card wrapper — full-width block, inherits theme card alignment (never set flex-basis on base so column flex cards stay auto-height) */
 .oyiso-card-swatches {
     display: block;
     width: 100%;
-    flex: 0 0 100%;
     margin: 8px 0 10px;
     padding: 0;
     text-align: inherit;
