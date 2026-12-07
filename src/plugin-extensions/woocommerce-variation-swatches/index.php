@@ -155,7 +155,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             if (isset($value['card_max_swatches']) && is_numeric($value['card_max_swatches'])) {
-                $out['card_max_swatches'] = max(2, min(12, (int) $value['card_max_swatches']));
+                $out['card_max_swatches'] = max(0, min(99, (int) $value['card_max_swatches']));
             }
 
             if (is_string($value['card_primary_attribute'] ?? null)) {
@@ -708,7 +708,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     return '';
                 }
 
-                $shown = array_slice($terms, 0, $maxSwatches);
+                $shown = $maxSwatches > 0 ? array_slice($terms, 0, $maxSwatches) : $terms;
                 $overflow = count($terms) - count($shown);
                 $descriptor = $primary;
                 $descriptor['terms'] = $shown;
@@ -751,7 +751,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 }
 
                 $isPrimary = $index === 0;
-                $overflow = $isPrimary ? max(0, count($terms) - $maxSwatches) : 0;
+                $overflow = ($isPrimary && $maxSwatches > 0) ? max(0, count($terms) - $maxSwatches) : 0;
                 $attrCopy = $attr;
                 $attrCopy['terms'] = $terms;
 

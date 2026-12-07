@@ -48,13 +48,13 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             [
                                 'id' => 'card_max_swatches',
                                 'type' => 'number',
-                                'title' => '卡片单行最多显示',
-                                'min' => 2,
-                                'max' => 12,
+                                'title' => '卡片最多显示数量',
+                                'min' => 0,
+                                'max' => 99,
                                 'step' => 1,
                                 'unit' => '个',
                                 'default' => $defaults['card_max_swatches'],
-                                'desc' => '超出部分显示「+N」按钮，点击打开选规格弹窗或展开。',
+                                'desc' => '填 0 表示不限制（全部展示）；大于 0 时超出部分显示「+N」按钮，点击打开选规格弹窗。',
                             ],
                             [
                                 'id' => 'card_primary_attribute',
