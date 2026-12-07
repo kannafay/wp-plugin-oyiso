@@ -660,7 +660,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 ]);
 
                 return sprintf(
-                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s</div>',
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s<div class="oyiso-card-swatches__caption" data-oyiso-card-caption></div></div>',
                     $productId,
                     esc_attr($oosBehavior),
                     $groupHtml
@@ -830,7 +830,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             $context = (string) ($opts['context'] ?? 'single');
-            $needsTooltip = $showTooltip && (in_array($resolvedStyle, ['auto_image', 'color'], true) || ($context === 'card' && $resolvedStyle === 'label'));
+            $needsTooltip = $showTooltip && (
+                in_array($resolvedStyle, ['auto_image', 'color'], true)
+                || (in_array($context, ['card', 'card-inline'], true) && in_array($resolvedStyle, ['label', 'image_label'], true))
+            );
             $tooltipText = $oos ? ($label . ' (' . oyiso_t('Out of stock') . ')') : $label;
 
             $attrs = [

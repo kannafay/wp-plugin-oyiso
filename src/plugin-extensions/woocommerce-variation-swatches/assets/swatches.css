@@ -14,7 +14,7 @@
     --oyiso-swatch-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
 }
 
-/* Visually hide native WC dropdown while preserving form/JS compatibility */
+/* Completely hide native WC dropdown so clicking <label for="..."> never pops up an OS select menu */
 .oyiso-swatch-field {
     display: block;
     width: 100%;
@@ -23,24 +23,85 @@
 
 .oyiso-swatch-field > select,
 .oyiso-swatch-native-select {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    padding: 0 !important;
-    margin: -1px !important;
-    overflow: hidden !important;
-    clip: rect(0, 0, 0, 0) !important;
-    white-space: nowrap !important;
-    border: 0 !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
+    display: none !important;
 }
 
-/* Single product attribute label suffix */
-.oyiso-swatch-selected-label {
+/* Single product variations table: clean vertical (top label + bottom swatches) stacked layout */
+form.variations_form table.variations.oyiso-variations-table,
+form.variations_form table.variations:has(.oyiso-swatch-field) {
+    width: 100%;
+    border-collapse: collapse;
+    border: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table tbody,
+form.variations_form table.variations:has(.oyiso-swatch-field) tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+form.variations_form table.variations.oyiso-variations-table tr,
+form.variations_form table.variations:has(.oyiso-swatch-field) tr {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label),
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) {
     display: block;
-    margin-top: 3px;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    vertical-align: baseline !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    margin: 0 !important;
+    cursor: default;
+    font-family: var(--oyiso-swatch-font);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--oyiso-swatch-text);
+}
+
+form.variations_form table.variations.oyiso-variations-table td.value,
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value {
+    display: block;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations {
+    display: inline-block;
+    margin-top: 8px;
     font-size: 12px;
+    color: var(--oyiso-swatch-muted);
+    text-decoration: underline;
+}
+
+/* Single product attribute selected value inline beside attribute name */
+.oyiso-swatch-selected-label {
+    display: inline;
+    font-size: 13px;
     font-weight: 400;
     line-height: 1.4;
     color: var(--oyiso-swatch-muted);
@@ -205,9 +266,20 @@
 .oyiso-swatches--card .oyiso-swatch--image-label,
 .oyiso-swatches--card-inline .oyiso-swatch--image-label {
     min-height: var(--oyiso-card-swatch-size);
+    max-width: 132px;
     padding: 2px 8px 2px 2px !important;
     gap: 5px;
     font-size: 12px !important;
+    white-space: nowrap;
+}
+
+.oyiso-swatches--card .oyiso-swatch--image-label .oyiso-swatch__text,
+.oyiso-swatches--card-inline .oyiso-swatch--image-label .oyiso-swatch__text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .oyiso-swatches--card .oyiso-swatch__thumb,
@@ -266,16 +338,16 @@
 .oyiso-swatches--card .oyiso-swatch--label,
 .oyiso-swatches--card-inline .oyiso-swatch--label {
     min-height: var(--oyiso-card-swatch-size);
+    max-width: 112px;
     padding: 3px 8px !important;
     font-size: 12px !important;
+    white-space: nowrap;
 }
 
-.oyiso-swatches--card .oyiso-swatch--label {
-    max-width: 112px;
-}
-
-.oyiso-swatches--card .oyiso-swatch--label .oyiso-swatch__text {
+.oyiso-swatches--card .oyiso-swatch--label .oyiso-swatch__text,
+.oyiso-swatches--card-inline .oyiso-swatch--label .oyiso-swatch__text {
     display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -347,6 +419,20 @@
     text-align: left;
     box-sizing: border-box;
     font-family: var(--oyiso-swatch-font);
+}
+
+.oyiso-card-swatches__caption {
+    margin-top: 5px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--oyiso-swatch-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-card-swatches__caption:empty {
+    display: none;
 }
 
 .oyiso-card-swatches--inline {

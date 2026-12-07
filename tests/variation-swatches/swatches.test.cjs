@@ -87,6 +87,13 @@ test('single product page swatches sync native select, disabled options, and lab
         </form>
     `);
 
+    assert.equal(document.querySelector('table.variations').classList.contains('oyiso-variations-table'), true);
+
+    // Clicking <label for="pa_flavor"> must be prevented so native OS dropdown never pops open
+    const labelEv = new document.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
+    document.querySelector('label[for="pa_flavor"]').dispatchEvent(labelEv);
+    assert.equal(labelEv.defaultPrevented, true);
+
     const select = document.getElementById('pa_flavor');
     const mintBtn = document.querySelector('[data-value="mint-ice"]');
     const colaBtn = document.querySelector('[data-value="cola-lime"]');

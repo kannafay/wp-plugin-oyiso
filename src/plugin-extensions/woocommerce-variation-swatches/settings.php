@@ -160,16 +160,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'desc' => '可填具体像素值：0 为直角方形，4–8 为精致圆角，999 为正圆/胶囊。',
                             ],
                             [
-                                'id' => 'swatch_size',
-                                'type' => 'number',
-                                'title' => '详情页 / 弹窗图块尺寸',
-                                'min' => 20,
-                                'max' => 64,
-                                'step' => 1,
-                                'unit' => 'px',
-                                'default' => $defaults['swatch_size'],
-                            ],
-                            [
                                 'id' => 'card_swatch_size',
                                 'type' => 'number',
                                 'title' => '产品卡片图块尺寸',
@@ -178,6 +168,16 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'step' => 1,
                                 'unit' => 'px',
                                 'default' => $defaults['card_swatch_size'],
+                            ],
+                            [
+                                'id' => 'swatch_size',
+                                'type' => 'number',
+                                'title' => '详情页 / 弹窗图块尺寸',
+                                'min' => 20,
+                                'max' => 64,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['swatch_size'],
                             ],
                             [
                                 'id' => 'accent_color',

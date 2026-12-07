@@ -40,10 +40,24 @@
     }
 
     // -------------------------------------------------------------------------
-    // 1. Body-level floating tooltip (full enter/glide/exit animation, never clipped)
+    // 1. Body-level floating tooltip (desktop hover glide + mobile touch friendly)
     // -------------------------------------------------------------------------
     let tipHideTimer = null;
+    let tipTouchTimer = null;
     let tipActiveEl = null;
+    let lastPointerType = 'mouse';
+
+    document.addEventListener('pointerdown', e => {
+        lastPointerType = e.pointerType || 'mouse';
+        if (!e.target.closest('[data-oyiso-tooltip]')) {
+            hideTooltip(true);
+        }
+    }, true);
+
+    function isTouchInteraction() {
+        return lastPointerType === 'touch'
+            || (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+    }
 
     function getTooltipEl() {
         let el = document.getElementById('oyiso-swatch-tooltip');
@@ -72,13 +86,15 @@
         return { x: Math.round(left), y: Math.round(top) };
     }
 
-    function showTooltip(target) {
+    function showTooltip(target, autoHideMs = 0) {
         if (!settings.showTooltip) return;
         const text = target && target.getAttribute('data-oyiso-tooltip');
         if (!text) return;
 
         clearTimeout(tipHideTimer);
         tipHideTimer = null;
+        clearTimeout(tipTouchTimer);
+        tipTouchTimer = null;
 
         const tip = getTooltipEl();
         const wasVisible = tip.classList.contains('is-visible');
@@ -88,7 +104,6 @@
         const pos = computeTooltipPosition(target, tip);
 
         if (!wasVisible) {
-            // Place at target coordinates while hidden so the enter transition always plays cleanly from +5px -> 0
             tip.classList.add('is-instant');
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
@@ -96,17 +111,25 @@
             tip.classList.remove('is-instant');
             tip.classList.add('is-visible');
         } else {
-            // Already visible on a sibling swatch -> smoothly glide to new swatch position
             tip.style.setProperty('--oyiso-tip-x', `${pos.x}px`);
             tip.style.setProperty('--oyiso-tip-y', `${pos.y}px`);
         }
 
         tip.setAttribute('aria-hidden', 'false');
+
+        if (autoHideMs > 0) {
+            tipTouchTimer = setTimeout(() => {
+                tipTouchTimer = null;
+                hideTooltip(true);
+            }, autoHideMs);
+        }
     }
 
     function hideTooltip(immediate) {
         clearTimeout(tipHideTimer);
         tipHideTimer = null;
+        clearTimeout(tipTouchTimer);
+        tipTouchTimer = null;
         tipActiveEl = null;
 
         const tip = document.getElementById('oyiso-swatch-tooltip');
@@ -118,7 +141,6 @@
             return;
         }
 
-        // Brief grace window lets hovering across adjacent swatches glide smoothly without broken exit/enter flicker
         tipHideTimer = setTimeout(() => {
             tipHideTimer = null;
             if (!tipActiveEl) {
@@ -128,21 +150,35 @@
         }, 90);
     }
 
+    function handleSwatchClickTooltip(swatch) {
+        if (isTouchInteraction() && swatch && swatch.getAttribute('data-oyiso-tooltip')) {
+            // Keep tooltip visible briefly on touch devices so mobile users can read the tapped option name
+            showTooltip(swatch, 1800);
+        } else {
+            hideTooltip(true);
+        }
+    }
+
     document.addEventListener('pointerover', e => {
+        if (e.pointerType === 'touch') return;
+        lastPointerType = e.pointerType || 'mouse';
         const btn = e.target.closest('[data-oyiso-tooltip]');
         if (btn) showTooltip(btn);
     });
     document.addEventListener('pointerout', e => {
+        if (e.pointerType === 'touch') return;
         const btn = e.target.closest('[data-oyiso-tooltip]');
         if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
             hideTooltip(false);
         }
     });
     document.addEventListener('focusin', e => {
+        if (isTouchInteraction()) return;
         const btn = e.target.closest('[data-oyiso-tooltip]');
         if (btn) showTooltip(btn);
     });
     document.addEventListener('focusout', e => {
+        if (isTouchInteraction()) return;
         if (e.target.closest('[data-oyiso-tooltip]')) hideTooltip(true);
     });
     window.addEventListener('scroll', () => hideTooltip(true), true);
@@ -271,6 +307,21 @@
             if (form.dataset.oyisoSwatchesBound === '1') return;
             form.dataset.oyisoSwatchesBound = '1';
 
+            const table = form.querySelector('table.variations');
+            if (table && table.querySelector('.oyiso-swatch-field')) {
+                table.classList.add('oyiso-variations-table');
+            }
+
+            // Prevent clicking <label for="pa_xxx"> from focusing/opening the hidden native <select>
+            form.addEventListener('click', e => {
+                const label = e.target.closest('th.label label[for], td.label label[for]');
+                if (!label) return;
+                const row = label.closest('tr');
+                if (row && row.querySelector('.oyiso-swatch-field')) {
+                    e.preventDefault();
+                }
+            });
+
             syncSingleForm(form);
 
             form.addEventListener('change', e => {
@@ -292,7 +343,7 @@
         const swatch = e.target.closest('.oyiso-swatches--single .oyiso-swatch');
         if (!swatch || swatch.disabled) return;
         e.preventDefault();
-        hideTooltip();
+        handleSwatchClickTooltip(swatch);
 
         const field = swatch.closest('.oyiso-swatch-field');
         const select = field ? field.querySelector('select') : null;
@@ -465,16 +516,17 @@
             return;
         }
 
-        // Hybrid card swatch click: toggle preview image & remember preselection for modal
+        // Hybrid card swatch click: toggle preview image, show selected caption, and remember preselection for modal
         const hybridSwatch = e.target.closest('.oyiso-swatches--card .oyiso-swatch[data-value]');
         if (hybridSwatch) {
             e.preventDefault();
-            hideTooltip(true);
+            handleSwatchClickTooltip(hybridSwatch);
             const container = hybridSwatch.closest('.oyiso-card-swatches');
             const group = hybridSwatch.closest('.oyiso-swatches');
             const card = findCardRoot(hybridSwatch);
             if (!container || !group) return;
 
+            const captionEl = container.querySelector('[data-oyiso-card-caption]');
             const wasSelected = hybridSwatch.classList.contains('is-selected');
             group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
                 btn.classList.remove('is-selected');
@@ -484,6 +536,7 @@
             if (wasSelected) {
                 delete container.dataset.oyisoPreselectAttr;
                 delete container.dataset.oyisoPreselectVal;
+                if (captionEl) captionEl.textContent = '';
                 swapCardImage(card, '', '', '');
                 swapCardPrice(card, '');
             } else {
@@ -491,6 +544,7 @@
                 hybridSwatch.setAttribute('aria-checked', 'true');
                 container.dataset.oyisoPreselectAttr = group.getAttribute('data-oyiso-attr') || '';
                 container.dataset.oyisoPreselectVal = hybridSwatch.getAttribute('data-value') || '';
+                if (captionEl) captionEl.textContent = hybridSwatch.getAttribute('data-label') || '';
                 swapCardImage(
                     card,
                     hybridSwatch.getAttribute('data-image') || '',
@@ -507,7 +561,7 @@
         const inlineSwatch = e.target.closest('.oyiso-swatches--card-inline .oyiso-swatch[data-value]');
         if (inlineSwatch && !inlineSwatch.disabled) {
             e.preventDefault();
-            hideTooltip(true);
+            handleSwatchClickTooltip(inlineSwatch);
             const container = inlineSwatch.closest('.oyiso-card-swatches--inline');
             const group = inlineSwatch.closest('.oyiso-swatches');
             const card = findCardRoot(inlineSwatch);
@@ -969,7 +1023,7 @@
         const modalSwatch = e.target.closest('[data-oyiso-modal-swatch]');
         if (modalSwatch && !modalSwatch.disabled && modalState.product) {
             e.preventDefault();
-            hideTooltip(true);
+            handleSwatchClickTooltip(modalSwatch);
             const attrKey = modalSwatch.getAttribute('data-oyiso-modal-swatch') || '';
             const val = modalSwatch.getAttribute('data-value') || '';
             modalState.error = '';
