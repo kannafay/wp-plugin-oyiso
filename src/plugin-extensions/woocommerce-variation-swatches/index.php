@@ -665,9 +665,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'extra_html' => $extraButton,
                 ]);
 
+                $singleAttr = (int) ($cardData['attribute_count'] ?? 0) === 1 ? '1' : '0';
                 return sprintf(
-                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s</div>',
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oyiso-single-attr="%s" data-oos-behavior="%s">%s</div>',
                     $productId,
+                    $singleAttr,
                     esc_attr($oosBehavior),
                     $groupHtml
                 );
@@ -809,6 +811,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $color = (string) ($term['color'] ?? '');
             $colorSecondary = (string) ($term['color_secondary'] ?? '');
             $priceHtml = (string) ($term['price_html'] ?? '');
+            $variationId = (int) ($term['variation_id'] ?? 0);
 
             $selected = !empty($opts['selected']);
             $oos = !empty($opts['oos']);
@@ -867,6 +870,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
             if ($priceHtml !== '') {
                 $attrs[] = 'data-price-html="' . esc_attr($priceHtml) . '"';
+            }
+            if ($context === 'card' && $variationId > 0 && !$oos) {
+                $attrs[] = 'data-variation-id="' . $variationId . '"';
             }
             if ($collapsed) {
                 $attrs[] = 'data-oyiso-collapsed="1"';

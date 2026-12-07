@@ -447,8 +447,33 @@
 
     function findCardButton(card, productId) {
         if (!card) return null;
-        return card.querySelector(`[data-oyiso-swatch-trigger="${productId}"]`)
+        return card.querySelector(`[data-oyiso-swatch-trigger="${productId}"]:not(.oyiso-swatch--more)`)
             || card.querySelector('.add_to_cart_button, .wp-block-button__link');
+    }
+
+    function setCardButtonLabel(btn, text) {
+        if (!btn) return;
+        if (btn.dataset.oyisoOrigHtml === undefined) {
+            btn.dataset.oyisoOrigHtml = btn.innerHTML;
+            btn.dataset.oyisoOrigLabel = btn.textContent.trim();
+        }
+        const span = btn.children.length === 1 && btn.firstElementChild.tagName === 'SPAN'
+            ? btn.firstElementChild
+            : null;
+        if (span) {
+            span.textContent = text;
+        } else {
+            btn.textContent = text;
+        }
+    }
+
+    function restoreCardButtonLabel(btn) {
+        if (!btn) return;
+        if (btn.dataset.oyisoOrigHtml !== undefined) {
+            btn.innerHTML = btn.dataset.oyisoOrigHtml;
+        } else if (btn.dataset.oyisoOrigLabel) {
+            setCardButtonLabel(btn, btn.dataset.oyisoOrigLabel);
+        }
     }
 
     function swapCardImage(card, src, srcset, sizes) {
@@ -550,14 +575,11 @@
 
         const cta = findCardButton(card, st.productId);
         if (cta) {
-            if (!cta.dataset.oyisoOrigLabel) {
-                cta.dataset.oyisoOrigLabel = cta.textContent.trim();
-            }
             if (st.matched) {
-                cta.textContent = i18n.addToCart || 'Add to cart';
+                setCardButtonLabel(cta, i18n.addToCart || 'Add to cart');
                 cta.dataset.oyisoReady = '1';
             } else {
-                cta.textContent = cta.dataset.oyisoOrigLabel || i18n.selectOptions || 'Select options';
+                restoreCardButtonLabel(cta);
                 cta.dataset.oyisoReady = '0';
             }
         }
@@ -583,7 +605,7 @@
             return;
         }
 
-        // Hybrid card swatch click: toggle preview image and remember preselection for modal (without adding text rows that shift card height)
+        // Hybrid card swatch click: toggle preview image, preselect for modal, and switch CTA to Add to cart on single-attribute products
         const hybridSwatch = e.target.closest('.oyiso-swatches--card .oyiso-swatch[data-value]');
         if (hybridSwatch) {
             e.preventDefault();
@@ -593,6 +615,9 @@
             const card = findCardRoot(hybridSwatch);
             if (!container || !group) return;
 
+            const productId = parseInt(container.getAttribute('data-oyiso-card-swatches') || '0', 10);
+            const cta = findCardButton(card, productId);
+            const isSingleAttr = container.getAttribute('data-oyiso-single-attr') === '1';
             const wasSelected = hybridSwatch.classList.contains('is-selected');
             group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
                 btn.classList.remove('is-selected');
@@ -602,8 +627,13 @@
             if (wasSelected) {
                 delete container.dataset.oyisoPreselectAttr;
                 delete container.dataset.oyisoPreselectVal;
+                delete container.dataset.oyisoReadyVariationId;
                 swapCardImage(card, '', '', '');
                 swapCardPrice(card, '');
+                if (cta) {
+                    restoreCardButtonLabel(cta);
+                    cta.dataset.oyisoReady = '0';
+                }
             } else {
                 hybridSwatch.classList.add('is-selected');
                 hybridSwatch.setAttribute('aria-checked', 'true');
@@ -617,6 +647,22 @@
                 );
                 const priceHtml = hybridSwatch.getAttribute('data-price-html') || '';
                 if (priceHtml) swapCardPrice(card, priceHtml);
+
+                const variationId = parseInt(hybridSwatch.getAttribute('data-variation-id') || '0', 10);
+                const isOos = hybridSwatch.classList.contains('is-oos') || hybridSwatch.classList.contains('is-unavailable');
+                if (isSingleAttr && variationId > 0 && !isOos) {
+                    container.dataset.oyisoReadyVariationId = String(variationId);
+                    if (cta) {
+                        setCardButtonLabel(cta, i18n.addToCart || 'Add to cart');
+                        cta.dataset.oyisoReady = '1';
+                    }
+                } else {
+                    delete container.dataset.oyisoReadyVariationId;
+                    if (cta) {
+                        restoreCardButtonLabel(cta);
+                        cta.dataset.oyisoReady = '0';
+                    }
+                }
             }
             return;
         }
@@ -1166,6 +1212,32 @@
 
         const mode = trigger.getAttribute('data-oyiso-swatch-mode') || settings.cardMode;
         const card = findCardRoot(trigger);
+        const isMoreBtn = trigger.classList.contains('oyiso-swatch--more');
+
+        // Hybrid mode: if user already picked a ready variation on the card, bottom CTA adds directly to cart (while +N still opens modal)
+        if (mode === 'hybrid' && !isMoreBtn && card) {
+            const hybridBox = card.querySelector(`.oyiso-card-swatches--hybrid[data-oyiso-card-swatches="${productId}"]`);
+            const readyVariationId = hybridBox ? parseInt(hybridBox.dataset.oyisoReadyVariationId || '0', 10) : 0;
+            if (hybridBox && readyVariationId > 0 && hybridBox.dataset.oyisoPreselectAttr && hybridBox.dataset.oyisoPreselectVal) {
+                e.preventDefault();
+                if (trigger.dataset.oyisoBusy === '1') return;
+                trigger.dataset.oyisoBusy = '1';
+                setCardButtonLabel(trigger, i18n.adding || 'Adding…');
+                try {
+                    const attrs = { [hybridBox.dataset.oyisoPreselectAttr]: hybridBox.dataset.oyisoPreselectVal };
+                    await ajaxAddToCart(productId, readyVariationId, attrs, 1, trigger);
+                    if ((settings.afterAddToCart || 'stay') === 'stay') {
+                        showToast(i18n.added || 'Added to cart', true);
+                    }
+                } catch (err) {
+                    showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
+                } finally {
+                    trigger.dataset.oyisoBusy = '0';
+                    setCardButtonLabel(trigger, i18n.addToCart || 'Add to cart');
+                }
+                return;
+            }
+        }
 
         // Inline mode: direct AJAX add to cart when ready; otherwise open modal as helpful fallback
         if (mode === 'inline') {
@@ -1176,8 +1248,7 @@
                     e.preventDefault();
                     if (trigger.dataset.oyisoBusy === '1') return;
                     trigger.dataset.oyisoBusy = '1';
-                    const prevLabel = trigger.textContent;
-                    trigger.textContent = i18n.adding || 'Adding…';
+                    setCardButtonLabel(trigger, i18n.adding || 'Adding…');
                     try {
                         await ajaxAddToCart(productId, st.matched.id, st.selected, 1, trigger);
                         if ((settings.afterAddToCart || 'stay') === 'stay') {
@@ -1187,7 +1258,7 @@
                         showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                     } finally {
                         trigger.dataset.oyisoBusy = '0';
-                        trigger.textContent = prevLabel;
+                        setCardButtonLabel(trigger, i18n.addToCart || 'Add to cart');
                     }
                     return;
                 }

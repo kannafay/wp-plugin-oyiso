@@ -36,15 +36,14 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             [
                                 'id' => 'card_mode',
                                 'type' => 'button_set',
-                                'title' => '卡片展示模式',
+                                'title' => '卡片变体列表',
                                 'options' => [
-                                    'hybrid' => '单行预览 + 弹窗',
-                                    'modal' => '仅弹窗',
-                                    'inline' => '卡片直出',
+                                    'hybrid' => '显示变体列表',
+                                    'modal' => '不显示（仅弹窗）',
                                     'off' => '关闭',
                                 ],
                                 'default' => $defaults['card_mode'],
-                                'desc' => '「单行预览 + 弹窗」兼顾网格整齐与口味预览；「仅弹窗」首屏最轻；「卡片直出」适合变体较少的商品直接加购。',
+                                'desc' => '「显示变体列表」在卡片展示变体，单属性点选后直接把下方按钮切换为加购，点「+N」或多属性时弹窗选规格；「不显示（仅弹窗）」点击按钮直接弹窗选规格。',
                             ],
                             [
                                 'id' => 'card_max_swatches',

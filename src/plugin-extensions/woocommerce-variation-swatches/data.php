@@ -176,7 +176,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                         '_has_own_img' => $hasOwnImage,
                     ];
                 } else {
-                    if ($isAvailable) {
+                    if ($isAvailable && !$map[$val]['in_stock']) {
+                        $map[$val]['in_stock'] = true;
+                        $map[$val]['variation_id'] = $v['variation_id'];
+                        $map[$val]['price_html'] = $v['price_html'];
+                    } elseif ($isAvailable) {
                         $map[$val]['in_stock'] = true;
                     }
                     if (!$map[$val]['_has_own_img'] && $hasOwnImage) {
@@ -282,6 +286,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     'catalog_sizes' => $mapped['sizes'] ?? '',
                     'in_stock' => $mapped !== null ? $mapped['in_stock'] : true,
                     'price_html' => $mapped['price_html'] ?? '',
+                    'variation_id' => $mapped !== null ? (int) $mapped['variation_id'] : 0,
                 ];
             }
 

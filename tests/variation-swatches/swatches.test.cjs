@@ -324,3 +324,47 @@ test('afterAddToCart drawer mode triggers theme mini-cart drawer even when hidde
 
     assert.equal(drawerClicked, 1);
 });
+
+test('single-attribute card swatch switches Select options CTA to Add to cart and adds directly via AJAX', async () => {
+    const { document, fetchCalls } = bootDom(`
+        <li class="product">
+            <img class="wp-post-image" src="http://vape.local/base.jpg" />
+            <span class="price">89,00 zł</span>
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1269" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch" data-value="dr-blue" data-label="Dr Blue" data-variation-id="5001" data-image="http://vape.local/blue.jpg">Blue</button>
+                    <button type="button" class="oyiso-swatch is-oos" data-value="sold-out" data-label="Sold Out">Out</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="1269" data-oyiso-swatch-mode="modal">+5</button>
+                </div>
+            </div>
+            <a href="http://vape.local/product/airmez/" class="wp-block-button__link add_to_cart_button" data-oyiso-swatch-trigger="1269" data-oyiso-swatch-mode="hybrid"><span>Select options</span></a>
+        </li>
+    `);
+
+    const cta = document.querySelector('.add_to_cart_button');
+    const moreBtn = document.querySelector('.oyiso-swatch--more');
+    const blueBtn = document.querySelector('[data-value="dr-blue"]');
+    const oosBtn = document.querySelector('[data-value="sold-out"]');
+
+    // Click in-stock swatch -> bottom CTA switches to Add to cart while +5 stays untouched
+    blueBtn.click();
+    assert.equal(cta.textContent.trim(), 'Add to cart');
+    assert.equal(moreBtn.textContent.trim(), '+5');
+
+    // Clicking bottom CTA adds variation 5001 directly without opening modal
+    cta.click();
+    await new Promise(r => setTimeout(r, 10));
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].opts.body.get('variation_id'), '5001');
+    assert.equal(cta.textContent.trim(), 'Add to cart');
+
+    // Clicking OOS swatch reverts CTA back to Select options
+    oosBtn.click();
+    assert.equal(cta.textContent.trim(), 'Select options');
+
+    // Clicking in-stock swatch again then deselecting reverts CTA to Select options
+    blueBtn.click();
+    assert.equal(cta.textContent.trim(), 'Add to cart');
+    blueBtn.click();
+    assert.equal(cta.textContent.trim(), 'Select options');
+});
