@@ -52,6 +52,8 @@
     align-items: center;
     gap: 8px;
     margin: 4px 0;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .oyiso-swatches--card,
@@ -166,9 +168,14 @@
 
 /* 2. Image + label swatch */
 .oyiso-swatch--image-label {
+    max-width: 100%;
     min-height: var(--oyiso-swatch-size);
-    padding: 3px 10px 3px 4px;
+    padding: 4px 10px 4px 4px;
     gap: 7px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.35;
 }
 
 .oyiso-swatch__thumb {
@@ -213,8 +220,19 @@
 
 /* 4. Text label pill */
 .oyiso-swatch--label {
+    max-width: 100%;
     min-height: calc(var(--oyiso-swatch-size) - 4px);
     padding: 6px 12px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+}
+
+.oyiso-swatch--label .oyiso-swatch__text,
+.oyiso-swatch--image-label .oyiso-swatch__text {
+    min-width: 0;
+    overflow-wrap: break-word;
 }
 
 .oyiso-swatch--label.is-selected {
@@ -267,8 +285,10 @@
     cursor: not-allowed;
 }
 
-[data-oos-behavior="cross"] .oyiso-swatch.is-oos::after,
-[data-oos-behavior="cross"] .oyiso-swatch.is-unavailable::after {
+[data-oos-behavior="cross"] .oyiso-swatch--auto-image.is-oos::after,
+[data-oos-behavior="cross"] .oyiso-swatch--auto-image.is-unavailable::after,
+[data-oos-behavior="cross"] .oyiso-swatch--color.is-oos::after,
+[data-oos-behavior="cross"] .oyiso-swatch--color.is-unavailable::after {
     content: "";
     position: absolute;
     inset: 3px;
@@ -281,6 +301,13 @@
         transparent calc(50% + 1px)
     );
     opacity: 0.72;
+}
+
+[data-oos-behavior="cross"] .oyiso-swatch--label.is-oos .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--label.is-unavailable .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--image-label.is-oos .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--image-label.is-unavailable .oyiso-swatch__text {
+    text-decoration: line-through;
 }
 
 [data-oos-behavior="hide"] .oyiso-swatch.is-oos,
@@ -520,16 +547,19 @@
 .oyiso-swatch-modal__body {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 16px;
     display: flex;
     flex-direction: column;
     gap: 16px;
+    min-width: 0;
 }
 
 .oyiso-swatch-modal__group {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 0;
 }
 
 .oyiso-swatch-modal__group-head {
