@@ -3,7 +3,7 @@
     --oyiso-swatch-size: 44px;
     --oyiso-card-swatch-size: 34px;
     --oyiso-swatch-tooltip-size: 12px;
-    --oyiso-swatch-accent: #2563eb;
+    --oyiso-swatch-accent: #111827;
     --oyiso-swatch-on-accent: #ffffff;
     --oyiso-swatch-bg: #ffffff;
     --oyiso-swatch-surface: #f8f9fb;
@@ -171,7 +171,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-bg) !important;
     border: 1px solid var(--oyiso-swatch-border) !important;
     border-radius: var(--oyiso-swatch-radius) !important;
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 0 rgba(37, 99, 235, 0) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 0 rgba(17, 24, 39, 0) !important;
     outline: none;
     cursor: pointer;
     user-select: none;
@@ -201,10 +201,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 /* Unselected hover: calm accent preview border + soft halo (no scale, no image zoom, no click bounce) */
 .oyiso-swatches .oyiso-swatch:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
-    border-color: rgba(37, 99, 235, 0.6) !important;
+    border-color: rgba(17, 24, 39, 0.55) !important;
     border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 60%, var(--oyiso-swatch-border)) !important;
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 12%, transparent) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px rgba(17, 24, 39, 0.1) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 12%, transparent) !important;
     transform: none !important;
 }
 
@@ -224,7 +224,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 .oyiso-swatches .oyiso-swatch.is-selected:hover,
 .oyiso-swatches .oyiso-swatch.is-selected:focus {
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(37, 99, 235, 0.24) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(17, 24, 39, 0.2) !important;
     box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
     transform: none !important;
 }
@@ -374,7 +374,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     background: var(--oyiso-swatch-accent) !important;
     color: var(--oyiso-swatch-on-accent) !important;
     border-color: var(--oyiso-swatch-accent) !important;
-    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(37, 99, 235, 0.24) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(17, 24, 39, 0.2) !important;
     box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
 }
 
@@ -913,7 +913,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 
 .oyiso-swatch-qty:focus-within {
     border-color: var(--oyiso-swatch-accent);
-    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.2);
+    box-shadow: 0 0 0 2.5px rgba(17, 24, 39, 0.16);
     box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
 }
 

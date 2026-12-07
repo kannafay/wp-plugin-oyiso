@@ -96,7 +96,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'swatch_size' => 44,
                 'card_swatch_size' => 34,
                 'tooltip_font_size' => 12,
-                'accent_color' => '#2563eb',
+                'accent_color' => '#111827',
             ];
         }
 
@@ -106,8 +106,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             return [
                 'default' => self::getDefaults()['accent_color'],
                 'presets' => [
-                    ['color' => '#2563eb', 'label' => '科技蓝'],
                     ['color' => '#111827', 'label' => '曜石黑'],
+                    ['color' => '#2563eb', 'label' => '科技蓝'],
                     ['color' => '#0f766e', 'label' => '深青'],
                     ['color' => '#e11d48', 'label' => '绯红'],
                     ['color' => '#7c3aed', 'label' => '暮紫'],
@@ -422,7 +422,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 is_file($cssPath) ? (string) filemtime($cssPath) : null
             );
 
-            $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#2563eb';
+            $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#111827';
             $onAccent = self::contrastingText($accent);
             $inlineCss = sprintf(
                 ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;--oyiso-swatch-tooltip-size:%dpx;--oyiso-swatch-accent:%s;--oyiso-swatch-on-accent:%s;}',
