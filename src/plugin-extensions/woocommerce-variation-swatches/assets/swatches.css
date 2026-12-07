@@ -69,7 +69,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.
     display: inline-flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 8px;
+    gap: 4px 6px;
     margin: 0 !important;
     cursor: default;
     font-family: var(--oyiso-swatch-font);
@@ -476,20 +476,6 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     font-family: var(--oyiso-swatch-font);
 }
 
-.oyiso-card-swatches__caption {
-    margin-top: 5px;
-    font-size: 12px;
-    line-height: 1.35;
-    color: var(--oyiso-swatch-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.oyiso-card-swatches__caption:empty {
-    display: none;
-}
-
 .oyiso-card-swatches--inline {
     display: flex;
     flex-direction: column;
@@ -838,7 +824,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: flex;
     align-items: baseline;
     justify-content: flex-start;
-    gap: 8px;
+    gap: 6px;
     font-size: 13px;
     line-height: 1.4;
 }
@@ -1094,8 +1080,17 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     }
 }
 
-body.oyiso-swatch-modal-open {
-    overflow: hidden;
+html.oyiso-swatch-scroll-lock {
+    position: fixed !important;
+    top: var(--oyiso-lock-top, 0px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    overflow-y: scroll !important;
+}
+
+html.oyiso-swatch-scroll-lock-no-bar {
+    overflow: hidden !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

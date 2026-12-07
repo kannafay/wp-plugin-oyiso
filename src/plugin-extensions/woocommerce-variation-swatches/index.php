@@ -666,7 +666,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 ]);
 
                 return sprintf(
-                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s<div class="oyiso-card-swatches__caption" data-oyiso-card-caption></div></div>',
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oos-behavior="%s">%s</div>',
                     $productId,
                     esc_attr($oosBehavior),
                     $groupHtml
@@ -696,8 +696,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'collapse_after' => $overflow > 0 ? $maxSwatches : 0,
                 ]);
 
+                $attrLabel = rtrim(trim((string) $attr['label']), ":：\t\n\r\0\x0B") . ':';
                 $rows .= '<div class="oyiso-card-swatches__row" data-oyiso-inline-attr="' . esc_attr($attr['key']) . '">'
-                    . '<div class="oyiso-card-swatches__head"><span class="oyiso-card-swatches__label">' . esc_html($attr['label']) . '</span><span class="oyiso-card-swatches__selected" data-oyiso-selected-label></span></div>'
+                    . '<div class="oyiso-card-swatches__head"><span class="oyiso-card-swatches__label">' . esc_html($attrLabel) . '</span><span class="oyiso-card-swatches__selected" data-oyiso-selected-label></span></div>'
                     . $groupHtml
                     . '</div>';
             }

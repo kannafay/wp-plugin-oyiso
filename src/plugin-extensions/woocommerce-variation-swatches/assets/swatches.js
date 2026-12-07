@@ -39,6 +39,45 @@
         return String(val).replace(/["\\]/g, '\\$&');
     }
 
+    function formatAttrLabel(label) {
+        const clean = String(label ?? '').trim().replace(/[:：\s]+$/, '');
+        return clean ? `${clean}:` : '';
+    }
+
+    // Scroll lock that preserves the native scrollbar track (no thumb) so the page never shifts horizontally
+    let scrollLocked = false;
+    let lockedScrollY = 0;
+
+    function lockPageScroll() {
+        if (scrollLocked) return;
+        const html = document.documentElement;
+        lockedScrollY = window.scrollY || window.pageYOffset || html.scrollTop || 0;
+        const hasScrollbar = html.scrollHeight > window.innerHeight;
+        scrollLocked = true;
+        if (hasScrollbar) {
+            html.style.setProperty('--oyiso-lock-top', `${-lockedScrollY}px`);
+            html.classList.add('oyiso-swatch-scroll-lock');
+        } else {
+            html.classList.add('oyiso-swatch-scroll-lock-no-bar');
+        }
+    }
+
+    function unlockPageScroll() {
+        if (!scrollLocked) return;
+        const html = document.documentElement;
+        const hadFixedLock = html.classList.contains('oyiso-swatch-scroll-lock');
+        const restoreY = lockedScrollY;
+        scrollLocked = false;
+        html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar');
+        html.style.removeProperty('--oyiso-lock-top');
+        if (hadFixedLock && typeof window.scrollTo === 'function') {
+            const prevBehavior = html.style.scrollBehavior;
+            html.style.scrollBehavior = 'auto';
+            window.scrollTo(0, restoreY);
+            html.style.scrollBehavior = prevBehavior;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // 1. Body-level floating tooltip (desktop hover glide + mobile touch friendly)
     // -------------------------------------------------------------------------
@@ -293,10 +332,30 @@
                 }
             });
 
-            if (settings.singleShowSelected) {
-                const row = field.closest('tr');
-                const labelCell = row ? row.querySelector('th.label label, td.label label') : null;
-                if (labelCell) {
+            const row = field.closest('tr');
+            const labelCell = row ? row.querySelector('th.label label, td.label label') : null;
+            if (labelCell) {
+                if (labelCell.dataset.oyisoColonized !== '1') {
+                    labelCell.dataset.oyisoColonized = '1';
+                    const existingBadge = labelCell.querySelector('.oyiso-swatch-selected-label');
+                    let baseText = '';
+                    Array.from(labelCell.childNodes).forEach(node => {
+                        if (node === existingBadge) return;
+                        if (node.nodeType === 3) {
+                            baseText += node.textContent || '';
+                            node.remove();
+                        }
+                    });
+                    const formatted = formatAttrLabel(baseText);
+                    if (formatted) {
+                        const nameEl = document.createElement('span');
+                        nameEl.className = 'oyiso-swatch-attr-name';
+                        nameEl.textContent = formatted;
+                        labelCell.insertBefore(nameEl, labelCell.firstChild);
+                    }
+                }
+
+                if (settings.singleShowSelected) {
                     let badge = labelCell.querySelector('.oyiso-swatch-selected-label');
                     if (!badge) {
                         badge = document.createElement('span');
@@ -524,7 +583,7 @@
             return;
         }
 
-        // Hybrid card swatch click: toggle preview image, show selected caption, and remember preselection for modal
+        // Hybrid card swatch click: toggle preview image and remember preselection for modal (without adding text rows that shift card height)
         const hybridSwatch = e.target.closest('.oyiso-swatches--card .oyiso-swatch[data-value]');
         if (hybridSwatch) {
             e.preventDefault();
@@ -534,7 +593,6 @@
             const card = findCardRoot(hybridSwatch);
             if (!container || !group) return;
 
-            const captionEl = container.querySelector('[data-oyiso-card-caption]');
             const wasSelected = hybridSwatch.classList.contains('is-selected');
             group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
                 btn.classList.remove('is-selected');
@@ -544,7 +602,6 @@
             if (wasSelected) {
                 delete container.dataset.oyisoPreselectAttr;
                 delete container.dataset.oyisoPreselectVal;
-                if (captionEl) captionEl.textContent = '';
                 swapCardImage(card, '', '', '');
                 swapCardPrice(card, '');
             } else {
@@ -552,7 +609,6 @@
                 hybridSwatch.setAttribute('aria-checked', 'true');
                 container.dataset.oyisoPreselectAttr = group.getAttribute('data-oyiso-attr') || '';
                 container.dataset.oyisoPreselectVal = hybridSwatch.getAttribute('data-value') || '';
-                if (captionEl) captionEl.textContent = hybridSwatch.getAttribute('data-label') || '';
                 swapCardImage(
                     card,
                     hybridSwatch.getAttribute('data-image') || '',
@@ -761,7 +817,7 @@
             const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key)).join('');
             return `<div class="oyiso-swatch-modal__group" data-oyiso-modal-group="${escHtml(attr.key)}">
                 <div class="oyiso-swatch-modal__group-head">
-                    <span class="oyiso-swatch-modal__group-label">${escHtml(attr.label)}</span>
+                    <span class="oyiso-swatch-modal__group-label">${escHtml(formatAttrLabel(attr.label))}</span>
                     <span class="oyiso-swatch-modal__group-val" data-oyiso-modal-group-val></span>
                 </div>
                 <div class="oyiso-swatches oyiso-swatches--modal" role="radiogroup" aria-label="${escHtml(attr.label)}" data-oos-behavior="${escHtml(settings.oosBehavior || 'cross')}"${radiusStyle}>${buttons}</div>
@@ -913,7 +969,7 @@
         if (!modalState.open) {
             root.classList.remove('is-open');
             root.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('oyiso-swatch-modal-open');
+            unlockPageScroll();
             return;
         }
 
@@ -940,7 +996,7 @@
             syncModalInPlace(dialog);
         }
 
-        document.body.classList.add('oyiso-swatch-modal-open');
+        lockPageScroll();
         requestAnimationFrame(() => {
             root.classList.add('is-open');
             root.setAttribute('aria-hidden', 'false');

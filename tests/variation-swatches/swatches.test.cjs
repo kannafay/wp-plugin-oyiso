@@ -88,6 +88,7 @@ test('single product page swatches sync native select, disabled options, and lab
     `);
 
     assert.equal(document.querySelector('table.variations').classList.contains('oyiso-variations-table'), true);
+    assert.equal(document.querySelector('.oyiso-swatch-attr-name').textContent, 'Flavor:');
 
     // Clicking <label for="pa_flavor"> must be prevented so native OS dropdown never pops open
     const labelEv = new document.defaultView.MouseEvent('click', { bubbles: true, cancelable: true });
@@ -176,6 +177,7 @@ test('hybrid card swaps image on swatch click and preselects value when opening 
 
     const modal = document.getElementById('oyiso-swatch-modal');
     assert.ok(modal.classList.contains('is-open'));
+    assert.equal(modal.querySelector('.oyiso-swatch-modal__group-label').textContent, 'Flavor:');
     assert.equal(fetchCalls.filter(c => c.url.includes('/product/1876')).length, 1);
 
     const modalGrape = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="grape-ice"]');
