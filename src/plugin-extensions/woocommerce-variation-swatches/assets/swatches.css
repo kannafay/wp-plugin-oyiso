@@ -21,6 +21,7 @@
     box-sizing: border-box;
 }
 
+.oyiso-swatch-field > select,
 .oyiso-swatch-native-select {
     position: absolute !important;
     width: 1px !important;

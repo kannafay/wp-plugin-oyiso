@@ -487,7 +487,19 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'attr_name' => $attrName,
             ]);
 
-            $hiddenSelect = preg_replace('/<select\b/i', '<select class="oyiso-swatch-native-select" tabindex="-1" aria-hidden="true"', $html, 1);
+            if (preg_match('/<select\b[^>]*\bclass=(["\'])(.*?)\1/i', $html)) {
+                $hiddenSelect = preg_replace(
+                    '/(<select\b[^>]*\bclass=(["\']))(.*?)(\2)/i',
+                    '$1$3 oyiso-swatch-native-select$4',
+                    $html,
+                    1
+                );
+            } else {
+                $hiddenSelect = preg_replace('/<select\b/i', '<select class="oyiso-swatch-native-select"', $html, 1);
+            }
+            if (is_string($hiddenSelect)) {
+                $hiddenSelect = preg_replace('/<select\b/i', '<select tabindex="-1" aria-hidden="true"', $hiddenSelect, 1);
+            }
             if (!is_string($hiddenSelect)) {
                 $hiddenSelect = $html;
             }
