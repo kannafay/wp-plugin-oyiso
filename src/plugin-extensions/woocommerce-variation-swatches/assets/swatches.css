@@ -399,11 +399,12 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     white-space: nowrap;
 }
 
-/* Overflow +N button */
+/* Overflow +N button: exact 1:1 square for single digit, expands naturally for 2+ digits */
 .oyiso-swatches .oyiso-swatch--more {
-    min-width: calc(var(--oyiso-card-swatch-size) + 10px) !important;
+    width: auto !important;
+    min-width: var(--oyiso-card-swatch-size) !important;
     height: var(--oyiso-card-swatch-size) !important;
-    padding: 0 10px !important;
+    padding: 0 7px !important;
     white-space: nowrap !important;
     font-size: 12px !important;
     color: var(--oyiso-swatch-muted) !important;
