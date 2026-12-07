@@ -102,12 +102,15 @@
         const body = document.body;
         lockedScrollY = window.scrollY || window.pageYOffset || html.scrollTop || 0;
         const hasScrollbar = html.scrollHeight > window.innerHeight;
+        const adminBar = document.getElementById('wpadminbar');
+        const adminBarBottom = adminBar ? Math.max(0, Math.round(adminBar.getBoundingClientRect().bottom)) : 0;
+        html.style.setProperty('--oyiso-modal-top', `${adminBarBottom}px`);
+
         scrollLocked = true;
         if (hasScrollbar && body) {
             const bodyTop = Math.round(body.getBoundingClientRect().top);
             html.style.setProperty('--oyiso-lock-top', `${bodyTop}px`);
 
-            const adminBar = document.getElementById('wpadminbar');
             if (adminBar && window.getComputedStyle && window.getComputedStyle(adminBar).position === 'absolute') {
                 const barTop = Math.round(adminBar.getBoundingClientRect().top);
                 html.style.setProperty('--oyiso-adminbar-offset', `${barTop - bodyTop}px`);
@@ -129,6 +132,7 @@
         html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar', 'oyiso-swatch-adminbar-abs');
         html.style.removeProperty('--oyiso-lock-top');
         html.style.removeProperty('--oyiso-adminbar-offset');
+        html.style.removeProperty('--oyiso-modal-top');
         if (hadFixedLock && typeof window.scrollTo === 'function') {
             const prevBehavior = html.style.scrollBehavior;
             html.style.scrollBehavior = 'auto';
