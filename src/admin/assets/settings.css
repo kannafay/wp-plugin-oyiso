@@ -2601,7 +2601,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-number {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 0;
     max-inline-size: 100%;
     block-size: 36px;
     padding: 3px;
@@ -2651,7 +2651,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-setting-body .oyiso-settings-number > input {
-    inline-size: 56px;
+    inline-size: 40px;
     min-inline-size: 0;
     min-block-size: 0;
     block-size: 100%;
