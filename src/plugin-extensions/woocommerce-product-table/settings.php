@@ -9,7 +9,7 @@ if (!class_exists(Oyiso_Admin_Settings::class)) {
 $wc_section_fields = [
     [
         'type' => 'heading',
-        'content' => '商品工具',
+        'content' => '后台工具',
     ],
     [
         'id' => 'oyiso_wc_product_table_enabled',
@@ -90,18 +90,34 @@ if (function_exists('oyiso_wc_variation_inline_get_fields')) {
     $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_inline_get_fields());
 }
 
-if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_swatches_get_fields());
-}
-
 Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'woocommerce-product-table',
-    'title' => '商品工具',
+    'title' => '后台工具',
     'icon' => 'fas fa-table',
     'priority' => 10,
     'fields' => $wc_section_fields,
 ]);
+
+if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
+    Oyiso_Admin_Settings::register([
+        'parent' => 'plugin-extensions',
+        'id' => 'wc-storefront-display',
+        'tab_id' => 'shop/storefront-display',
+        'title' => '前台展示',
+        'icon' => 'fas fa-store',
+        'priority' => 9,
+        'fields' => array_merge(
+            [
+                [
+                    'type' => 'heading',
+                    'content' => '前台展示',
+                ],
+            ],
+            oyiso_wc_variation_swatches_get_fields()
+        ),
+    ]);
+}
 
 $checkout_fields = [];
 if (function_exists('oyiso_wc_checkout_form_get_fields')) {

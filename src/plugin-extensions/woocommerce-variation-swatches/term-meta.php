@@ -141,7 +141,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
                         <option value="<?php echo esc_attr($val); ?>"><?php echo esc_html($label); ?></option>
                     <?php endforeach; ?>
                 </select>
-                <p class="description">留空则沿用「橘子猫头 → 商品工具 → 变体色块与选规格」中的全局样式。</p>
+                <p class="description">留空则沿用「橘子猫头 → 店铺管理 → 前台展示 → 变体色块与选规格」中的全局样式。</p>
             </div>
             <div class="form-field">
                 <label for="oyiso_swatch_radius">Oyiso 圆角覆盖（px）</label>

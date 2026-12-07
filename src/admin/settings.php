@@ -15,7 +15,8 @@ final class Oyiso_Admin_Settings
     private const FALLBACK_PRIORITY = 100;
     private const MENU = [
         'shop' => ['店铺管理', [
-            'plugin-extensions/woocommerce-product-table' => '商品工具',
+            'shop/storefront-display' => '前台展示',
+            'plugin-extensions/woocommerce-product-table' => '后台工具',
             'shop/checkout-shipping' => '结账与配送',
             'shop/order-notifications' => '订单通知',
         ]],
@@ -118,6 +119,9 @@ final class Oyiso_Admin_Settings
 
         $third_party_count = (int) $on('opt-elementor-widgets') + (int) $on('oyiso_seopress_remove_archive_links');
         $setBadge('content/third-party', $third_party_count > 0 ? $third_party_count . '/2 已启用' : '未启用', $third_party_count > 0 ? 'success' : 'neutral');
+
+        $storefront_on = $on('oyiso_wc_variation_swatches_enabled');
+        $setBadge('shop/storefront-display', $storefront_on ? '已启用' : '未启用', $storefront_on ? 'success' : 'neutral');
 
         $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
             'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
