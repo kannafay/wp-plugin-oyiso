@@ -297,12 +297,13 @@ test('desktop click on hovered swatch keeps tooltip visible until pointer leaves
     assert.ok(tip.classList.contains('is-visible'), 'tooltip must stay visible while still hovered after click');
 });
 
-test('afterAddToCart drawer mode triggers theme mini-cart drawer opener', async () => {
+test('afterAddToCart drawer mode triggers theme mini-cart drawer even when hidden WC overlay is in DOM', async () => {
     let drawerClicked = 0;
     const variations = [
         { id: 4001, attrs: { attribute_pa_flavor: 'mint-ice' }, price_html: '$24.00', image: '', srcset: '', sizes: '', in_stock: true, purchasable: true },
     ];
     const { document } = bootDom(`
+        <div class="wc-block-components-drawer__screen-overlay wc-block-components-drawer__screen-overlay--with-slide-out wc-block-components-drawer__screen-overlay--is-hidden"></div>
         <button type="button" class="wc-block-mini-cart__button">Mini Cart</button>
         <li class="product">
             <div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="1441" data-oyiso-mode="inline" data-oyiso-variations='${JSON.stringify(variations)}'>

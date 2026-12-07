@@ -645,7 +645,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: flex;
     align-items: flex-start;
     gap: 14px;
-    padding: 18px 20px 16px;
+    padding: 18px;
     border-bottom: 1px solid #eef0f4;
     background: #ffffff;
 }
@@ -777,7 +777,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     flex-shrink: 0;
     width: 30px !important;
     height: 30px !important;
-    margin: -2px -4px 0 0 !important;
+    margin: -4px -6px 0 0 !important;
     padding: 0 !important;
     display: inline-flex !important;
     align-items: center;
@@ -806,7 +806,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px 20px 18px;
+    padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -869,7 +869,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 20px;
+    padding: 18px;
     border-top: 1px solid #eef0f4;
     background: var(--oyiso-swatch-surface);
 }

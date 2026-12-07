@@ -658,8 +658,17 @@
     // 6. AJAX Add to Cart + WC Classic & Block Cart Sync
     // -------------------------------------------------------------------------
     function openThemeCartDrawer() {
-        // 1. Check if a known slide-out cart drawer is already open (e.g. opened by WoodMart/Flatsome on added_to_cart)
-        if (document.querySelector('.cart-widget-side.wd-opened, .wc-block-components-drawer__screen-overlay, .elementor-menu-cart--shown, .ct-drawer-canvas.active, .ast-mobile-cart-active')) {
+        // 1. Check if a known slide-out cart drawer is already visibly open (note: WC Blocks keeps its overlay in DOM with --is-hidden when closed)
+        const openSelectors = [
+            '.cart-widget-side.wd-opened',
+            '.wc-block-components-drawer__screen-overlay:not(.wc-block-components-drawer__screen-overlay--is-hidden)',
+            '.elementor-menu-cart--shown',
+            '.ct-drawer-canvas.active',
+            '.ast-mobile-cart-active',
+            '.xoo-wsc-cart-active',
+            '.fkcart-modal-open',
+        ];
+        if (document.querySelector(openSelectors.join(', '))) {
             return true;
         }
 
@@ -670,9 +679,15 @@
             '.woodmart-shopping-cart > a',
             '.elementor-menu-cart__toggle_button',
             '.ast-cart-drawer-open',
+            '.ast-site-header-cart .cart-container',
             '.ct-header-cart .ct-cart-item',
+            '.ct-cart-item[data-id="cart"]',
             '.header-cart-link[data-open]',
             '.kadence-header-cart-button',
+            '.header-cart-wrap .drawer-toggle',
+            '.xoo-wsc-cart-trigger',
+            '.fkcart-mini-toggler',
+            '.xt_woofc-trigger',
         ];
         for (let i = 0; i < selectors.length; i++) {
             const btn = document.querySelector(selectors[i]);
@@ -749,7 +764,9 @@
             }
             // Fallback for themes / WC Blocks Mini-Cart that don't listen to jQuery added_to_cart
             setTimeout(() => {
-                openThemeCartDrawer();
+                if (!openThemeCartDrawer()) {
+                    showToast(i18n.added || 'Added to cart', true);
+                }
             }, 120);
         } else if (window.jQuery) {
             // Quietly refresh fragments without forcing theme side-cart drawers open
