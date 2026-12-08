@@ -19,7 +19,7 @@ const settle = async (ms = 20) => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraHtml = '' } = {}) {
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraHtml = '', workspaceScroll = false } = {}) {
     const schema = {
         version: '2.0.0',
         menu: [{
@@ -106,6 +106,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
                     <div id="oyiso-settings-nav"></div>
                     <div class="oyiso-settings-workspace">
                         <div id="oyiso-settings-app"></div>
+                        ${workspaceScroll ? '<div class="oyiso-settings-scroll"><div class="oyiso-settings-scroll-viewport">' : ''}
                         <div class="oyiso-settings-content">
                             <section class="oyiso-settings-section" data-section-id="shop/checkout-shipping">
                                 <div class="oyiso-settings-block">
@@ -148,6 +149,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
                                 <div class="oyiso-settings-block">订单通知内容</div>
                             </section>
                         </div>
+                        ${workspaceScroll ? '</div></div>' : ''}
                     </div>
                 </div>
             </form>
@@ -834,4 +836,60 @@ test('dependent setting rows animate height and opacity smoothly when toggled', 
     assert.equal(depRow.classList.contains('oyiso-setting-dependent-hidden'), false);
     calls[1].finish();
     assert.equal(depRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+});
+
+test('workspace scroll viewport decouples content from window scrollY and handles sticky config-head independently', async t => {
+    const f = createFixture(t, { workspaceScroll: true, initialContentHeight: 220, innerHeight: 860 });
+    await settle();
+
+    const viewport = f.document.querySelector('.oyiso-settings-scroll-viewport');
+    assert.ok(viewport, 'workspace scroll viewport should exist');
+    viewport.getBoundingClientRect = () => ({ top: 92, bottom: 860, height: 768, left: 260, right: 1200, width: 940 });
+    viewport.scrollTo = options => {
+        if (options && typeof options.top === 'number') viewport.scrollTop = options.top;
+    };
+
+    // Even when WP left sidebar scrolled window.scrollY > 0 and right content changes height,
+    // data-fits-viewport is not toggled and window.scrollTo is never triggered.
+    f.setScrollY(260);
+    f.setContentHeight(980);
+    await settle();
+    assert.equal(f.content.getAttribute('data-fits-viewport'), null);
+    assert.equal(f.scrollCalls.length, 0);
+    assert.equal(f.getScrollY(), 260);
+
+    // Sticky config-head tracks scroll on workspace viewport and restores viewport scrollTop on collapse.
+    const settingRow = f.document.querySelector('.oyiso-setting-has-config');
+    const headEl = settingRow.querySelector('.oyiso-setting-config-head');
+    const trigger = settingRow.querySelector('.oyiso-dependent-disclosure-trigger');
+
+    let settingTop = 180;
+    let headTop = 180;
+    settingRow.getBoundingClientRect = () => ({ top: settingTop, bottom: settingTop + 800, height: 800, left: 260, right: 1200, width: 940 });
+    headEl.getBoundingClientRect = () => ({ top: headTop, bottom: headTop + 64, height: 64, left: 260, right: 1200, width: 940 });
+
+    trigger.click();
+    await settle();
+
+    viewport.scrollTop = 300;
+    settingTop = -120;
+    headTop = 92;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+    assert.equal(headEl.dataset.stuck, 'true');
+
+    trigger.click();
+    await settle();
+    assert.equal(headEl.dataset.stuck, undefined);
+    assert.equal(viewport.scrollTop, 88);
+    assert.equal(f.getScrollY(), 260, 'collapsing stuck card in workspace viewport must not move window.scrollY');
+
+    // Switching section resets workspace viewport scrollTop to 0 without touching window.scrollY.
+    viewport.scrollTop = 240;
+    const navBtn = f.document.querySelector('a[href="#tab=shop/order-notifications"]');
+    assert.ok(navBtn);
+    navBtn.click();
+    await settle();
+    assert.equal(viewport.scrollTop, 0);
+    assert.equal(f.getScrollY(), 260);
 });

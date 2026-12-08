@@ -61,6 +61,48 @@ export function useBodyScrollbar() {
     }, []);
 }
 
+export function useWorkspaceScrollbar(form) {
+    useEffect(() => {
+        if (typeof document === 'undefined' || !form || !supportsOverlayScrollbars()) {
+            return undefined;
+        }
+        const host = form.querySelector('.oyiso-settings-scroll');
+        const viewport = form.querySelector('.oyiso-settings-scroll-viewport');
+        if (!host || !viewport) {
+            return undefined;
+        }
+        ensurePlugins();
+        const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 782px)') : null;
+        let instance = null;
+
+        const sync = () => {
+            if (mq?.matches) {
+                if (instance) {
+                    instance.destroy();
+                    instance = null;
+                }
+                return;
+            }
+            if (!instance) {
+                instance = OverlayScrollbars(
+                    { target: host, elements: { viewport } },
+                    mergeOptions({
+                        overflow: { x: 'hidden', y: 'scroll' },
+                        scrollbars: { autoHide: 'scroll', autoHideDelay: 800 },
+                    })
+                );
+            }
+        };
+
+        sync();
+        mq?.addEventListener?.('change', sync);
+        return () => {
+            mq?.removeEventListener?.('change', sync);
+            instance?.destroy();
+        };
+    }, [form]);
+}
+
 export function OverlayScrollBox({
     as: Tag = 'div',
     className,

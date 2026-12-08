@@ -419,18 +419,22 @@ final class Oyiso_Admin_Settings
                     <nav id="oyiso-settings-nav" class="oyiso-settings-nav" aria-label="插件设置"></nav>
                     <div class="oyiso-settings-workspace">
                         <div id="oyiso-settings-app"></div>
-                        <main class="oyiso-settings-content">
-                            <section id="oyiso-settings-overview" class="oyiso-settings-section" data-section-id="overview"></section>
-                            <?php foreach ($pages as $slug => $page): ?>
-                                <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" hidden>
-                                    <?php
-                                    $controls = $page['fields'];
-                                    if (($controls[0]['type'] ?? '') === 'heading') array_shift($controls);
-                                    $fields->renderPage($controls, $values, self::OPTION);
-                                    ?>
-                                </section>
-                            <?php endforeach; ?>
-                        </main>
+                        <div class="oyiso-settings-scroll" data-overlayscrollbars-initialize="">
+                            <div class="oyiso-settings-scroll-viewport">
+                                <main class="oyiso-settings-content">
+                                    <section id="oyiso-settings-overview" class="oyiso-settings-section" data-section-id="overview"></section>
+                                    <?php foreach ($pages as $slug => $page): ?>
+                                        <section class="oyiso-settings-section" data-section-id="<?php echo esc_attr($slug); ?>" hidden>
+                                            <?php
+                                            $controls = $page['fields'];
+                                            if (($controls[0]['type'] ?? '') === 'heading') array_shift($controls);
+                                            $fields->renderPage($controls, $values, self::OPTION);
+                                            ?>
+                                        </section>
+                                    <?php endforeach; ?>
+                                </main>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </form>

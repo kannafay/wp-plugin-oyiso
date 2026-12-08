@@ -60,6 +60,18 @@ body:has(.oyiso-settings) #wpfooter {
     display: none;
 }
 
+@media screen and (min-width: 783px) {
+    html:has(.oyiso-settings),
+    body:has(.oyiso-settings) {
+        scrollbar-width: none;
+    }
+
+    html:has(.oyiso-settings)::-webkit-scrollbar,
+    body:has(.oyiso-settings)::-webkit-scrollbar {
+        display: none;
+    }
+}
+
 body:has(.oyiso-settings) #wpbody-content > .notice,
 body:has(.oyiso-settings) #wpbody-content > .updated,
 body:has(.oyiso-settings) #wpbody-content > .error,
@@ -201,24 +213,30 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: var(--oyiso-bg);
 }
 
-#oyiso-settings-form,
-.oyiso-settings-layout {
+#oyiso-settings-form {
     min-block-size: var(--oyiso-layout-min-height);
 }
 
 .oyiso-settings-layout {
+    position: sticky;
+    inset-block-start: var(--oyiso-admin-bar);
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
+    block-size: var(--oyiso-canvas-height);
+    min-block-size: 0;
 }
 
 .oyiso-settings-workspace,
 .oyiso-settings-nav {
     min-inline-size: 0;
+    min-block-size: 0;
 }
 
 .oyiso-settings-workspace {
     display: flex;
     flex-direction: column;
+    block-size: 100%;
+    overflow: hidden;
     background: var(--oyiso-bg);
 }
 
@@ -227,12 +245,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
    ========================================================================== */
 
 .oyiso-settings-nav {
+    block-size: 100%;
     border-inline-end: 1px solid var(--oyiso-border);
     background: var(--oyiso-sidebar);
 }
 
 .oyiso-settings-sidebar {
-    block-size: var(--oyiso-canvas-height);
+    block-size: 100%;
     user-select: none;
 }
 
@@ -248,11 +267,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-settings-nav > .oyiso-settings-sidebar {
-    position: fixed;
-    inset-block-start: var(--oyiso-admin-bar);
+    position: relative;
     z-index: 10;
-    inline-size: 260px;
-    border-inline-end: 1px solid var(--oyiso-border);
+    inline-size: 100%;
+    block-size: 100%;
     background: var(--oyiso-sidebar);
 }
 
@@ -777,8 +795,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
    ========================================================================== */
 
 #oyiso-settings-app {
-    position: sticky;
-    inset-block-start: var(--oyiso-admin-bar);
+    position: relative;
     z-index: 20;
     flex: none;
     block-size: 60px;
@@ -786,6 +803,23 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: rgba(255, 255, 255, 0.86);
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
+}
+
+.oyiso-settings-scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    block-size: 100%;
+}
+
+.oyiso-settings-scroll > .os-scrollbar.os-theme-oyiso {
+    z-index: 15;
+}
+
+.oyiso-settings-scroll-viewport {
+    block-size: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
 }
 
 .oyiso-settings-header {
@@ -1053,7 +1087,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
    ========================================================================== */
 
 .oyiso-settings-content {
-    padding-block: 28px 96px;
+    padding-block: 28px 56px;
 }
 
 .oyiso-settings-overview {
@@ -3202,6 +3236,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     z-index: 12;
 }
 
+.oyiso-settings-scroll-viewport .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+    inset-block-start: 0;
+}
+
 .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head[data-stuck="true"] {
     background: rgba(255, 255, 255, 0.94);
     -webkit-backdrop-filter: blur(12px);
@@ -4726,6 +4764,32 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 @media (max-width: 782px) {
     .oyiso-settings {
         --oyiso-admin-bar: 46px;
+    }
+
+    .oyiso-settings-layout {
+        position: static;
+        block-size: auto;
+        min-block-size: var(--oyiso-canvas-height);
+    }
+
+    .oyiso-settings-workspace {
+        block-size: auto;
+        overflow: visible;
+    }
+
+    #oyiso-settings-app {
+        position: sticky;
+        inset-block-start: var(--oyiso-admin-bar);
+    }
+
+    .oyiso-settings-scroll,
+    .oyiso-settings-scroll-viewport {
+        block-size: auto;
+        overflow: visible;
+    }
+
+    .oyiso-settings-scroll-viewport .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+        inset-block-start: calc(var(--oyiso-admin-bar) + 60px);
     }
 
     .oyiso-settings-content[data-fits-viewport="true"] {

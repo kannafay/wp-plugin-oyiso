@@ -11,7 +11,7 @@ import { SettingControl, syncSettingDependencies, useSlidingThumb } from './sett
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
-import { OverlayScrollBox, useBodyScrollbar } from './scrollbar';
+import { OverlayScrollBox, useWorkspaceScrollbar } from './scrollbar';
 
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
@@ -309,12 +309,15 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
 
     useEffect(() => {
         if (!attached || !open || !settingRow || !headEl) return undefined;
+        const scrollViewport = settingRow.closest?.('.oyiso-settings-scroll-viewport') || null;
+        const isDesktopScroll = () => !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
         let frame = 0;
         const syncStuck = () => {
             frame = 0;
             const appHeader = document.getElementById('oyiso-settings-app');
-            const headerBottom = appHeader?.getBoundingClientRect?.().bottom ?? 0;
-            const stickyTop = headerBottom > 0 ? headerBottom : 92;
+            const stickyTop = isDesktopScroll()
+                ? (scrollViewport.getBoundingClientRect?.().top || (appHeader?.getBoundingClientRect?.().bottom ?? 92))
+                : ((appHeader?.getBoundingClientRect?.().bottom ?? 0) > 0 ? appHeader.getBoundingClientRect().bottom : 92);
             const settingRect = settingRow.getBoundingClientRect();
             const headRect = headEl.getBoundingClientRect();
             const stuck = settingRect.top < stickyTop - 2 && Math.abs(headRect.top - stickyTop) <= 4;
@@ -333,10 +336,12 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             }
         };
         syncStuck();
+        scrollViewport?.addEventListener('scroll', schedule, { passive: true });
         window.addEventListener('scroll', schedule, { passive: true });
         window.addEventListener('resize', schedule, { passive: true });
         return () => {
             if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            scrollViewport?.removeEventListener('scroll', schedule);
             window.removeEventListener('scroll', schedule);
             window.removeEventListener('resize', schedule);
             headEl.removeAttribute('data-stuck');
@@ -378,16 +383,27 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             onOpenChange={nextOpen => {
                 const wasStuck = !nextOpen && headEl?.dataset.stuck === 'true' && settingRow;
                 if (wasStuck) {
+                    const scrollViewport = settingRow.closest?.('.oyiso-settings-scroll-viewport') || null;
+                    const useViewport = !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
                     const appHeader = document.getElementById('oyiso-settings-app');
                     const headerBottom = appHeader?.getBoundingClientRect?.().bottom ?? 0;
-                    const stickyTop = headerBottom > 0 ? headerBottom : 92;
+                    const stickyTop = useViewport
+                        ? (scrollViewport.getBoundingClientRect?.().top || (headerBottom > 0 ? headerBottom : 92))
+                        : (headerBottom > 0 ? headerBottom : 92);
                     const settingTop = settingRow.getBoundingClientRect().top;
                     if (settingTop < stickyTop) {
-                        const targetY = Math.max(0, Math.round(window.scrollY + settingTop - stickyTop));
-                        window.scrollTo?.({
-                            top: targetY,
-                            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-                        });
+                        const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+                        if (useViewport) {
+                            const targetY = Math.max(0, Math.round(scrollViewport.scrollTop + settingTop - stickyTop));
+                            if (typeof scrollViewport.scrollTo === 'function') {
+                                scrollViewport.scrollTo({ top: targetY, behavior });
+                            } else {
+                                scrollViewport.scrollTop = targetY;
+                            }
+                        } else {
+                            const targetY = Math.max(0, Math.round(window.scrollY + settingTop - stickyTop));
+                            window.scrollTo?.({ top: targetY, behavior });
+                        }
                     }
                 }
                 setOpen(nextOpen);
@@ -1107,7 +1123,7 @@ function Settings({ schema, config, form }) {
     const [dirtyItems, setDirtyItems] = useState([]);
     const displayedPage = useRef(active);
     const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null });
-    useBodyScrollbar();
+    useWorkspaceScrollbar(form);
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
@@ -1152,6 +1168,12 @@ function Settings({ schema, config, form }) {
     };
 
     function resetScroll() {
+        const scrollViewport = form.querySelector('.oyiso-settings-scroll-viewport');
+        const useViewport = !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
+        if (useViewport) {
+            if (scrollViewport.scrollTop > 0) scrollViewport.scrollTop = 0;
+            return;
+        }
         const workspace = form.querySelector('.oyiso-settings-workspace');
         if (workspace && workspace.scrollTop > 0) workspace.scrollTop = 0;
         if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1372,6 +1394,8 @@ function Settings({ schema, config, form }) {
     useLayoutEffect(() => {
         const root = form.closest('.oyiso-settings');
         const content = form.querySelector('.oyiso-settings-content');
+        const scrollViewport = form.querySelector('.oyiso-settings-scroll-viewport');
+        const usesWorkspaceScroll = () => !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
         const adminMenu = document.getElementById('adminmenuwrap');
         if (!root) return;
 
@@ -1413,6 +1437,11 @@ function Settings({ schema, config, form }) {
 
         function syncViewportFit({ pinMenu = true, force = false, allowScrolled = false } = {}) {
             if (content) {
+                if (usesWorkspaceScroll()) {
+                    content.removeAttribute('data-fits-viewport');
+                    if (pinMenu) schedulePinMenu();
+                    return;
+                }
                 if (!force && isHeightAnimating()) {
                     scheduleSettledSync();
                     return;
