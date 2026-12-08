@@ -420,11 +420,37 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $settings = self::getSettings();
             $cssPath = __DIR__ . '/assets/swatches.css';
             $jsPath = __DIR__ . '/assets/swatches.js';
+            $styleDeps = [];
+            $scriptDeps = [];
+
+            if ($settings['card_mode'] !== 'off') {
+                $osCssPath = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
+                $osJsPath = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.js';
+                if (is_file($osCssPath)) {
+                    wp_enqueue_style(
+                        'oyiso-overlayscrollbars',
+                        plugins_url('../../admin/assets/overlayscrollbars.min.css', __FILE__),
+                        [],
+                        (string) filemtime($osCssPath)
+                    );
+                    $styleDeps[] = 'oyiso-overlayscrollbars';
+                }
+                if (is_file($osJsPath)) {
+                    wp_enqueue_script(
+                        'oyiso-overlayscrollbars',
+                        plugins_url('../../admin/assets/overlayscrollbars.min.js', __FILE__),
+                        [],
+                        (string) filemtime($osJsPath),
+                        true
+                    );
+                    $scriptDeps[] = 'oyiso-overlayscrollbars';
+                }
+            }
 
             wp_enqueue_style(
                 self::ASSET_HANDLE,
                 plugins_url('assets/swatches.css', __FILE__),
-                [],
+                $styleDeps,
                 is_file($cssPath) ? (string) filemtime($cssPath) : null
             );
 
@@ -444,7 +470,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             wp_enqueue_script(
                 self::ASSET_HANDLE,
                 plugins_url('assets/swatches.js', __FILE__),
-                [],
+                $scriptDeps,
                 is_file($jsPath) ? (string) filemtime($jsPath) : null,
                 true
             );

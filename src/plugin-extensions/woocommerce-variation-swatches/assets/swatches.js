@@ -1044,7 +1044,56 @@
     const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 8H6.2"/></svg>';
     const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>';
 
+    let modalScrollbar = null;
+    let osPluginsRegistered = false;
+
+    function destroyModalScrollbar() {
+        if (modalScrollbar) {
+            try {
+                modalScrollbar.destroy();
+            } catch {
+                // Ignore if already detached
+            }
+            modalScrollbar = null;
+        }
+    }
+
+    function mountModalScrollbar(dialog) {
+        destroyModalScrollbar();
+        const bodyEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body');
+        const globalOs = window.OverlayScrollbarsGlobal;
+        if (!bodyEl || !globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+            return;
+        }
+        if (typeof ResizeObserver !== 'function') {
+            return;
+        }
+        if (!osPluginsRegistered && globalOs.ClickScrollPlugin) {
+            osPluginsRegistered = true;
+            try {
+                globalOs.OverlayScrollbars.plugin(globalOs.ClickScrollPlugin);
+            } catch {
+                // Plugin already registered
+            }
+        }
+        modalScrollbar = globalOs.OverlayScrollbars(bodyEl, {
+            overflow: {
+                x: 'hidden',
+                y: 'scroll',
+            },
+            scrollbars: {
+                theme: 'os-theme-oyiso-swatch',
+                visibility: 'auto',
+                autoHide: 'leave',
+                autoHideDelay: 500,
+                dragScroll: true,
+                clickScroll: true,
+            },
+        });
+    }
+
     function mountModalProduct(dialog, p) {
+        destroyModalScrollbar();
         const groupsHtml = (p.attributes || []).map(attr => {
             const radiusStyle = typeof attr.radius === 'number' ? ` style="--oyiso-swatch-radius:${attr.radius}px;"` : '';
             const buttons = (attr.terms || []).map(term => renderModalSwatchButton(term, attr.style, false, false, attr.key)).join('');
@@ -1072,9 +1121,11 @@
                 </div>
                 <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
             </div>
-            <div class="oyiso-swatch-modal__body">
-                <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
-                ${groupsHtml}
+            <div class="oyiso-swatch-modal__body" data-overlayscrollbars-initialize>
+                <div class="oyiso-swatch-modal__body-inner">
+                    <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
+                    ${groupsHtml}
+                </div>
             </div>
             <div class="oyiso-swatch-modal__footer">
                 <div class="oyiso-swatch-qty" aria-label="${escHtml(i18n.quantity || 'Quantity')}">
@@ -1084,6 +1135,7 @@
                 </div>
                 <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit></button>
             </div>`;
+        mountModalScrollbar(dialog);
     }
 
     let modalSizeTimer = null;
@@ -1137,6 +1189,9 @@
             modalSizeTimer = null;
             dialog.style.height = '';
             dialog.style.width = '';
+            if (modalScrollbar) {
+                try { modalScrollbar.update(true); } catch { /* ignore */ }
+            }
         }, 260);
     }
 
@@ -1267,6 +1322,7 @@
         }
 
         if (modalState.loading) {
+            destroyModalScrollbar();
             delete dialog.dataset.oyisoMountedProduct;
             dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
                 <div class="oyiso-swatch-modal__header">
@@ -1275,13 +1331,14 @@
                 </div>
                 <div class="oyiso-swatch-modal__loading">${escHtml(i18n.loading || 'Loading options…')}</div>`;
         } else if (!modalState.product) {
+            destroyModalScrollbar();
             delete dialog.dataset.oyisoMountedProduct;
             dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
                 <div class="oyiso-swatch-modal__header">
                     <div class="oyiso-swatch-modal__meta"><h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title">${escHtml(i18n.selectOptions || 'Select options')}</h3></div>
                     <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
                 </div>
-                <div class="oyiso-swatch-modal__body"><div class="oyiso-swatch-modal__error">${escHtml(modalState.error || i18n.loadError || 'Unable to load product options.')}</div></div>`;
+                <div class="oyiso-swatch-modal__body"><div class="oyiso-swatch-modal__body-inner"><div class="oyiso-swatch-modal__error">${escHtml(modalState.error || i18n.loadError || 'Unable to load product options.')}</div></div></div>`;
         } else {
             if (dialog.dataset.oyisoMountedProduct !== String(modalState.product.product_id)) {
                 mountModalProduct(dialog, modalState.product);
@@ -1683,8 +1740,11 @@
         const bodyEl = target.closest('.oyiso-swatch-modal__body');
         if (onHandle || onHeader) {
             beginSheetDrag(e.clientY, e.pointerId, false);
-        } else if (bodyEl && bodyEl.scrollTop <= 0 && e.pointerType === 'touch') {
-            beginSheetDrag(e.clientY, e.pointerId, true);
+        } else if (bodyEl && e.pointerType === 'touch') {
+            const scrollViewport = modalScrollbar ? modalScrollbar.elements().viewport : bodyEl;
+            if ((scrollViewport ? scrollViewport.scrollTop : 0) <= 0) {
+                beginSheetDrag(e.clientY, e.pointerId, true);
+            }
         }
     });
 
