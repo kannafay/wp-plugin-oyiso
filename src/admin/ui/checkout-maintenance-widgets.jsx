@@ -407,13 +407,18 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                 <div className="oyiso-maintenance-color-presets" role="group" aria-label="预设颜色">
                     {presets.map(preset => {
                         const selected = accent === preset.color;
+                        const isLight = colorLuminance(preset.color) > 0.65;
                         return (
                             <button
                                 key={preset.color}
                                 type="button"
                                 className="oyiso-maintenance-color-preset"
                                 data-oyiso-maintenance-color={preset.color}
-                                style={{ '--oyiso-preset-color': preset.color }}
+                                style={{
+                                    '--oyiso-preset-color': preset.color,
+                                    '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                    '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                }}
                                 aria-label={preset.label}
                                 title={preset.label}
                                 aria-pressed={selected}
@@ -535,12 +540,17 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                                     <div className="oyiso-color-popover-presets" role="group" aria-label="快捷色板">
                                         {presets.map(preset => {
                                             const selected = accent === preset.color;
+                                            const isLight = colorLuminance(preset.color) > 0.65;
                                             return (
                                                 <button
                                                     key={preset.color}
                                                     type="button"
                                                     className="oyiso-maintenance-color-preset"
-                                                    style={{ '--oyiso-preset-color': preset.color }}
+                                                    style={{
+                                                        '--oyiso-preset-color': preset.color,
+                                                        '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                                        '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                                    }}
                                                     aria-label={preset.label}
                                                     title={preset.label}
                                                     aria-pressed={selected}

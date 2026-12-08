@@ -110,6 +110,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'presets' => [
                     ['color' => '#111827', 'label' => '曜石黑'],
                     ['color' => '#2563eb', 'label' => '科技蓝'],
+                    ['color' => '#16a34a', 'label' => '森绿'],
                     ['color' => '#0f766e', 'label' => '深青'],
                     ['color' => '#e11d48', 'label' => '绯红'],
                     ['color' => '#7c3aed', 'label' => '暮紫'],
@@ -126,8 +127,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'presets' => [
                     ['color' => '#ffffff', 'label' => '纯白'],
                     ['color' => '#111827', 'label' => '曜石黑'],
-                    ['color' => '#f8fafc', 'label' => '柔白'],
-                    ['color' => '#1e293b', 'label' => '深岩灰'],
+                    ['color' => '#e2e8f0', 'label' => '浅云灰'],
+                    ['color' => '#334155', 'label' => '深岩灰'],
+                    ['color' => '#fef08a', 'label' => '暖米黄'],
                 ],
             ];
         }

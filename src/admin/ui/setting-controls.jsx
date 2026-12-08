@@ -52,6 +52,10 @@ function animateDependentRow(row, visible, form) {
     const curHeight = existing ? row.getBoundingClientRect().height : 0;
     const curPadTop = existing && computed ? readPx(computed.paddingTop) : 0;
     const curPadBottom = existing && computed ? readPx(computed.paddingBottom) : 0;
+    const curMarginTop = existing && computed ? readPx(computed.marginTop) : 0;
+    const curMarginBottom = existing && computed ? readPx(computed.marginBottom) : 0;
+    const curBorderTop = existing && computed ? readPx(computed.borderTopWidth) : 0;
+    const curBorderBottom = existing && computed ? readPx(computed.borderBottomWidth) : 0;
     const curOpacity = existing && computed ? Number.parseFloat(computed.opacity || '1') : (visible ? 0 : 1);
 
     if (existing) {
@@ -67,9 +71,17 @@ function animateDependentRow(row, visible, form) {
         if (targetHeight <= 0) return;
         const targetPadTop = naturalStyle ? readPx(naturalStyle.paddingTop) : 0;
         const targetPadBottom = naturalStyle ? readPx(naturalStyle.paddingBottom) : 0;
+        const targetMarginTop = naturalStyle ? readPx(naturalStyle.marginTop) : 0;
+        const targetMarginBottom = naturalStyle ? readPx(naturalStyle.marginBottom) : 0;
+        const targetBorderTop = naturalStyle ? readPx(naturalStyle.borderTopWidth) : 0;
+        const targetBorderBottom = naturalStyle ? readPx(naturalStyle.borderBottomWidth) : 0;
         const startHeight = existing ? curHeight : 0;
         const startPadTop = existing ? curPadTop : 0;
         const startPadBottom = existing ? curPadBottom : 0;
+        const startMarginTop = existing ? curMarginTop : 0;
+        const startMarginBottom = existing ? curMarginBottom : 0;
+        const startBorderTop = existing ? curBorderTop : 0;
+        const startBorderBottom = existing ? curBorderBottom : 0;
         const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 0;
 
         row.style.overflow = 'hidden';
@@ -79,12 +91,20 @@ function animateDependentRow(row, visible, form) {
                     height: `${startHeight}px`,
                     paddingTop: `${startPadTop}px`,
                     paddingBottom: `${startPadBottom}px`,
+                    marginTop: `${startMarginTop}px`,
+                    marginBottom: `${startMarginBottom}px`,
+                    borderTopWidth: `${startBorderTop}px`,
+                    borderBottomWidth: `${startBorderBottom}px`,
                     opacity: startOpacity,
                 },
                 {
                     height: `${targetHeight}px`,
                     paddingTop: `${targetPadTop}px`,
                     paddingBottom: `${targetPadBottom}px`,
+                    marginTop: `${targetMarginTop}px`,
+                    marginBottom: `${targetMarginBottom}px`,
+                    borderTopWidth: `${targetBorderTop}px`,
+                    borderBottomWidth: `${targetBorderBottom}px`,
                     opacity: 1,
                 },
             ],
@@ -112,6 +132,10 @@ function animateDependentRow(row, visible, form) {
     }
     const startPadTop = existing ? curPadTop : (computed ? readPx(computed.paddingTop) : 0);
     const startPadBottom = existing ? curPadBottom : (computed ? readPx(computed.paddingBottom) : 0);
+    const startMarginTop = existing ? curMarginTop : (computed ? readPx(computed.marginTop) : 0);
+    const startMarginBottom = existing ? curMarginBottom : (computed ? readPx(computed.marginBottom) : 0);
+    const startBorderTop = existing ? curBorderTop : (computed ? readPx(computed.borderTopWidth) : 0);
+    const startBorderBottom = existing ? curBorderBottom : (computed ? readPx(computed.borderBottomWidth) : 0);
     const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 1;
 
     row.style.overflow = 'hidden';
@@ -121,12 +145,20 @@ function animateDependentRow(row, visible, form) {
                 height: `${startHeight}px`,
                 paddingTop: `${startPadTop}px`,
                 paddingBottom: `${startPadBottom}px`,
+                marginTop: `${startMarginTop}px`,
+                marginBottom: `${startMarginBottom}px`,
+                borderTopWidth: `${startBorderTop}px`,
+                borderBottomWidth: `${startBorderBottom}px`,
                 opacity: startOpacity,
             },
             {
                 height: '0px',
                 paddingTop: '0px',
                 paddingBottom: '0px',
+                marginTop: '0px',
+                marginBottom: '0px',
+                borderTopWidth: '0px',
+                borderBottomWidth: '0px',
                 opacity: 0,
             },
         ],
