@@ -111,17 +111,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'default' => $defaults['single_show_selected'],
                             ],
                             [
-                                'id' => 'oos_behavior',
-                                'type' => 'button_set',
-                                'title' => '缺货 / 不可用样式',
-                                'options' => [
-                                    'cross' => '置灰斜线',
-                                    'blur' => '仅置灰',
-                                    'hide' => '隐藏',
-                                ],
-                                'default' => $defaults['oos_behavior'],
-                            ],
-                            [
                                 'id' => 'show_tooltip',
                                 'type' => 'switcher',
                                 'title' => '悬停名称浮层',
@@ -146,6 +135,17 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 ],
                                 'default' => $defaults['default_style'],
                                 'desc' => '「自动变体图」直接读取各变体封面图，免手动配图；也可在 WooCommerce → 商品 → 属性中按属性单独覆盖。',
+                            ],
+                            [
+                                'id' => 'oos_behavior',
+                                'type' => 'button_set',
+                                'title' => '缺货 / 不可用样式',
+                                'options' => [
+                                    'cross' => '置灰斜线',
+                                    'blur' => '仅置灰',
+                                    'hide' => '隐藏',
+                                ],
+                                'default' => $defaults['oos_behavior'],
                             ],
                             [
                                 'id' => 'swatch_image_size',
