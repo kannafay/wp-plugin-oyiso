@@ -97,6 +97,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'card_swatch_size' => 34,
                 'tooltip_font_size' => 12,
                 'accent_color' => '#111827',
+                'accent_text_mode' => 'auto',
                 'accent_text_color' => '#ffffff',
             ];
         }
@@ -233,6 +234,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                         $out['accent_color'] = strtolower($hex);
                     }
                 }
+            }
+
+            $accentTextMode = is_string($value['accent_text_mode'] ?? null) ? trim($value['accent_text_mode']) : '';
+            if (in_array($accentTextMode, ['auto', 'custom'], true)) {
+                $out['accent_text_mode'] = $accentTextMode;
             }
 
             if (is_string($value['accent_text_color'] ?? null)) {
@@ -482,7 +488,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             );
 
             $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#111827';
-            $onAccent = $settings['accent_text_color'] !== ''
+            $onAccent = ($settings['accent_text_mode'] === 'custom' && $settings['accent_text_color'] !== '')
                 ? $settings['accent_text_color']
                 : self::contrastingText($accent);
             $inlineCss = sprintf(
