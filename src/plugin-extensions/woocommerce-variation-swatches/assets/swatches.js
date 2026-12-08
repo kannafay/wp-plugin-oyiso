@@ -1040,9 +1040,11 @@
         return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
     }
 
-    const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
-    const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 8H6.2"/></svg>';
-    const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>';
+    const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+    const MINUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+    const PLUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+    const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>';
+    const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
 
     let modalScrollbar = null;
     let osPluginsRegistered = false;
@@ -1129,9 +1131,9 @@
             </div>
             <div class="oyiso-swatch-modal__footer">
                 <div class="oyiso-swatch-qty" aria-label="${escHtml(i18n.quantity || 'Quantity')}">
-                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="-1">&minus;</button>
+                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="-1" aria-label="${escHtml(i18n.decrease || 'Decrease quantity')}">${MINUS_ICON_SVG}</button>
                     <input type="text" inputmode="numeric" pattern="[0-9]*" class="oyiso-swatch-qty__val" data-oyiso-modal-qty-val value="1" aria-label="${escHtml(i18n.quantity || 'Quantity')}" />
-                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="1">+</button>
+                    <button type="button" class="oyiso-swatch-qty__btn" data-oyiso-modal-qty="1" aria-label="${escHtml(i18n.increase || 'Increase quantity')}">${PLUS_ICON_SVG}</button>
                 </div>
                 <button type="button" class="oyiso-swatch-modal__submit" data-oyiso-modal-submit></button>
             </div>`;
