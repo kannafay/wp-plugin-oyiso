@@ -52,20 +52,31 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                     ],
                     [
                         'id' => 'mode',
-                        'type' => 'radio',
-                        'inline' => true,
+                        'type' => 'tabbed',
                         'title' => '前台展示方式',
-                        'options' => ['hide' => '隐藏', 'disabled' => '置灰'],
                         'default' => 'hide',
-                        'desc' => '隐藏：从结账配送列表中移除；置灰：保留选项并展示维护说明，禁止勾选。',
-                    ],
-                    [
-                        'id' => 'message',
-                        'type' => 'textarea',
-                        'title' => '客户提示',
-                        'default' => 'This shipping method is under maintenance. Please choose another shipping method.',
-                        'desc' => '置灰模式下必填，展示在该运输方式下方，建议使用面向访客的站点语言。',
-                        'dependency' => ['mode', '==', 'disabled'],
+                        'tabs' => [
+                            [
+                                'value' => 'hide',
+                                'title' => '隐藏',
+                                'desc' => '从结账配送列表中移除该运输方式。',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'disabled',
+                                'title' => '置灰',
+                                'desc' => '保留选项并展示维护说明，禁止勾选。',
+                                'fields' => [
+                                    [
+                                        'id' => 'message',
+                                        'type' => 'textarea',
+                                        'title' => '客户提示',
+                                        'default' => 'This shipping method is under maintenance. Please choose another shipping method.',
+                                        'desc' => '置灰模式下必填，展示在该运输方式下方，建议使用面向访客的站点语言。',
+                                    ],
+                                ],
+                            ],
+                        ],
                     ],
                 ],
             ],

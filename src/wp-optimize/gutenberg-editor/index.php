@@ -45,22 +45,34 @@ Oyiso_Admin_Settings::register([
             'fields' => [
                 [
                     'id' => 'opt-disable-comments-scope',
-                    'type' => 'radio',
+                    'type' => 'tabbed',
                     'title' => '禁用范围',
-                    'inline' => true,
-                    'options' => ['all' => '全站禁用', 'selected' => '指定内容类型'],
                     'default' => 'selected',
-                ],
-                [
-                    'id' => 'opt-disable-comments-post-types',
-                    'type' => 'checkbox',
-                    'title' => '禁用的内容类型',
-                    'inline' => true,
-                    'options' => 'Oyiso_Comments_Protection::postTypeOptions',
-                    'sanitize' => [Oyiso_Comments_Protection::class, 'sanitizePostTypes'],
-                    'desc' => '仅列出支持评论的内容类型；如需保留商品评价，请勿勾选商品（product）。',
-                    'default' => [],
-                    'dependency' => ['opt-disable-comments-scope', '==', 'selected'],
+                    'tabs' => [
+                        [
+                            'value' => 'all',
+                            'title' => '全站禁用',
+                            'desc' => '对站点全部内容类型关闭评论入口与提交表单。',
+                            'fields' => [],
+                        ],
+                        [
+                            'value' => 'selected',
+                            'title' => '指定内容类型',
+                            'desc' => '仅列出支持评论的内容类型；如需保留商品评价，请勿勾选商品（product）。',
+                            'fields' => [
+                                [
+                                    'id' => 'opt-disable-comments-post-types',
+                                    'type' => 'checkbox',
+                                    'title' => '',
+                                    'label' => '禁用的内容类型',
+                                    'inline' => true,
+                                    'options' => 'Oyiso_Comments_Protection::postTypeOptions',
+                                    'sanitize' => [Oyiso_Comments_Protection::class, 'sanitizePostTypes'],
+                                    'default' => [],
+                                ],
+                            ],
+                        ],
+                    ],
                 ],
                 [
                     'id' => 'opt-disable-comments-show-existing',

@@ -1462,3 +1462,60 @@ test('single-choice fields render as inline radios (not segmented tabs) and nest
     assert.equal(cardChildren.classList.contains('oyiso-setting-children-empty'), true, 'container collapses once all children hide');
     assert.equal(skuRow.classList.contains('oyiso-setting-dependent-hidden'), true);
 });
+
+test('GroupField renders value-bound tabbed sub-fields as segmented tabs switching panel content and syncing hidden input', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-tabbed-group',
+                id: 'shipping_rules_tabbed',
+                name: 'oyiso[shipping_rules_tabbed]',
+                type: 'group',
+                title: '测试规则',
+                value: [{ mode: 'hide', message: 'Maintenance' }],
+                fields: [
+                    {
+                        id: 'mode',
+                        type: 'tabbed',
+                        title: '前台展示方式',
+                        default: 'hide',
+                        tabs: [
+                            { value: 'hide', title: '隐藏', desc: '隐藏该运输方式。', fields: [] },
+                            {
+                                value: 'disabled',
+                                title: '置灰',
+                                desc: '保留选项并禁止勾选。',
+                                fields: [
+                                    { id: 'message', type: 'textarea', title: '客户提示', default: 'Maintenance' },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        extraHtml: `<div class="oyiso-setting" data-setting-id="shipping_rules_tabbed">
+            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-tabbed-group"></div></div>
+        </div>`,
+    });
+    await settle();
+
+    const group = f.document.querySelector('[data-setting-group="shipping_rules_tabbed"]');
+    const modeRow = group.querySelector('[data-setting-id="mode"]');
+    const hiddenInput = modeRow.querySelector('input[type="hidden"][name="oyiso[shipping_rules_tabbed][0][mode]"]');
+    const tabs = [...modeRow.querySelectorAll('.oyiso-segmented [role="tab"]')];
+    const panels = [...modeRow.querySelectorAll('[data-settings-tab]')];
+    assert.ok(hiddenInput);
+    assert.equal(hiddenInput.value, 'hide');
+    assert.equal(tabs.length, 2);
+    assert.equal(panels[0].hidden, false);
+    assert.equal(panels[1].hidden, true);
+
+    tabs[1].click();
+    await settle();
+    assert.equal(hiddenInput.value, 'disabled');
+    assert.equal(panels[0].hidden, true);
+    assert.equal(panels[1].hidden, false);
+    assert.ok(panels[1].querySelector('textarea[name="oyiso[shipping_rules_tabbed][0][message]"]'));
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'switching group tabbed value marks form unsaved');
+});

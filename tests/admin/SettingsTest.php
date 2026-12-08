@@ -122,16 +122,29 @@ final class SettingsTest extends TestCase
         $pages = Oyiso_Admin_Settings::layout()[1];
         $renderer = new Oyiso_Admin_Settings_Fields();
         ob_start();
-        foreach (['shop/storefront-display', 'shop/order-notifications', 'wp-optimize/gutenberg-editor'] as $slug) {
+        foreach (['shop/storefront-display', 'shop/order-notifications', 'wp-optimize/gutenberg-editor', 'shop/checkout-shipping'] as $slug) {
             if (isset($pages[$slug])) {
                 $renderer->renderPage($pages[$slug]['fields'], get_option('oyiso', []), 'oyiso');
             }
         }
         $html = (string) ob_get_clean();
 
+        $controlTypes = [];
         foreach ($renderer->controls() as $control) {
             self::assertNotSame('button_set', $control['type'], 'Single-choice fields must not use button_set');
-            self::assertNotSame('tabbed_select', $control['type'], 'Single-choice fields must not use segmented tabs');
+            if (!empty($control['id'])) {
+                $controlTypes[$control['id']] = $control['type'];
+            }
+        }
+
+        // Content-switching selectors use value-bound segmented tabs; pure single-choice fields use radio.
+        self::assertSame('tabbed_select', $controlTypes['opt-disable-comments-scope'] ?? null);
+        if (isset($pages['shop/storefront-display'])) {
+            self::assertSame('tabbed_select', $controlTypes['card_mode'] ?? null);
+            self::assertSame('tabbed_select', $controlTypes['accent_text_mode'] ?? null);
+            self::assertSame('radio', $controlTypes['after_add_to_cart'] ?? null);
+            self::assertSame('radio', $controlTypes['default_style'] ?? null);
+            self::assertSame('radio', $controlTypes['oos_behavior'] ?? null);
         }
 
         $dom = new DOMDocument();
@@ -140,30 +153,39 @@ final class SettingsTest extends TestCase
         libxml_clear_errors();
         $xpath = new DOMXPath($dom);
 
-        $assertNested = static function (string $parentId, string $childId) use ($xpath): void {
+        $assertInChildren = static function (string $parentId, string $childId) use ($xpath): void {
             $query = sprintf(
                 '//div[@data-setting-id="%s"]/div[contains(@class,"oyiso-setting-body")]/div[contains(@class,"oyiso-setting-children")]/div[@data-setting-id="%s"]',
                 $parentId,
                 $childId
             );
-            self::assertGreaterThan(0, $xpath->query($query)->length, "Expected {$childId} to nest inside {$parentId}");
+            self::assertGreaterThan(0, $xpath->query($query)->length, "Expected {$childId} in .oyiso-setting-children of {$parentId}");
         };
 
-        $assertNested('opt-disable-comments-scope', 'opt-disable-comments-post-types');
+        $assertInTabPanel = static function (string $parentId, string $childId) use ($xpath): void {
+            $query = sprintf(
+                '//div[@data-setting-id="%s"]/div[contains(@class,"oyiso-setting-body")]//div[contains(@class,"oyiso-settings-nested-panel")]/div[@data-setting-id="%s"]',
+                $parentId,
+                $childId
+            );
+            self::assertGreaterThan(0, $xpath->query($query)->length, "Expected {$childId} in tab nested panel of {$parentId}");
+        };
+
+        $assertInTabPanel('opt-disable-comments-scope', 'opt-disable-comments-post-types');
 
         if (isset($pages['shop/storefront-display'])) {
-            $assertNested('single_enabled', 'single_show_selected');
-            $assertNested('card_mode', 'card_max_swatches');
-            $assertNested('card_mode', 'card_primary_attribute');
-            $assertNested('card_mode', 'card_update_image');
-            $assertNested('card_mode', 'modal_show_sku');
-            $assertNested('show_tooltip', 'tooltip_font_size');
-            $assertNested('accent_text_mode', 'accent_text_color');
+            $assertInChildren('single_enabled', 'single_show_selected');
+            $assertInTabPanel('card_mode', 'card_max_swatches');
+            $assertInTabPanel('card_mode', 'card_primary_attribute');
+            $assertInTabPanel('card_mode', 'card_update_image');
+            $assertInChildren('card_mode', 'modal_show_sku');
+            $assertInChildren('show_tooltip', 'tooltip_font_size');
+            $assertInTabPanel('accent_text_mode', 'accent_text_color');
         }
 
         if (isset($pages['shop/order-notifications'])) {
-            $assertNested('woo_order_shipped', 'woo_order_shipped_channel');
-            $assertNested('woo_order_shipped_channel', 'woo_order_shipped_status');
+            $assertInChildren('woo_order_shipped', 'woo_order_shipped_channel');
+            $assertInChildren('woo_order_shipped_channel', 'woo_order_shipped_status');
         }
     }
 }

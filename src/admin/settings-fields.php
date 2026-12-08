@@ -74,7 +74,10 @@ final class Oyiso_Admin_Settings_Fields
         if (!is_array($parent) || empty($parent['id'])) {
             return [];
         }
-        if (in_array($parent['type'] ?? '', ['heading', 'callback', 'fieldset', 'tabbed', 'group'], true)) {
+        if (in_array($parent['type'] ?? '', ['heading', 'callback', 'fieldset', 'group'], true)) {
+            return [];
+        }
+        if (($parent['type'] ?? '') === 'tabbed' && !self::isSelectableTabbed($parent)) {
             return [];
         }
 
@@ -217,6 +220,15 @@ final class Oyiso_Admin_Settings_Fields
         if (isset($field['fields'])) {
             $result['fields'] = array_map([self::class, 'descriptor'], $field['fields']);
         }
+        if (isset($field['tabs']) && is_array($field['tabs'])) {
+            $result['tabs'] = array_map(static function (array $tab): array {
+                $entry = array_intersect_key($tab, array_flip(['value', 'title', 'desc']));
+                if (isset($tab['fields']) && is_array($tab['fields'])) {
+                    $entry['fields'] = array_map([self::class, 'descriptor'], $tab['fields']);
+                }
+                return $entry;
+            }, $field['tabs']);
+        }
         return $result;
     }
 
@@ -343,13 +355,13 @@ final class Oyiso_Admin_Settings_Fields
                 printf('<div class="oyiso-settings-tab-panels" data-settings-tab-panels="%s">', esc_attr($key));
                 foreach ($field['tabs'] as $index => $tab) {
                     printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === $activeIndex ? '' : 'hidden');
+                    if (!empty($tab['desc'])) {
+                        printf('<p class="oyiso-setting-description">%s</p>', wp_kses_post($tab['desc']));
+                    }
                     if (!empty($tab['fields']) && is_array($tab['fields'])) {
                         echo '<div class="oyiso-settings-nested-panel">';
                         $this->renderList($tab['fields'], $parentValues, $prefix);
                         echo '</div>';
-                    }
-                    if (!empty($tab['desc'])) {
-                        printf('<p class="oyiso-setting-description">%s</p>', wp_kses_post($tab['desc']));
                     }
                     echo '</div>';
                 }

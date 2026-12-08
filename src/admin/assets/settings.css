@@ -1993,13 +1993,19 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-settings-nested-panel {
     display: flow-root;
-    padding-block: 0 4px;
+    min-inline-size: 0;
+    padding-block: 0;
+}
+
+.oyiso-settings-tab-content > .oyiso-setting-description + .oyiso-settings-nested-panel {
+    margin-block-start: 12px;
 }
 
 .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting {
-    grid-template-columns: 112px minmax(0, 1fr);
-    gap: 8px 14px;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 8px 16px;
     padding-block: 12px;
+    border-block-start: 1px solid var(--oyiso-row-border);
 }
 
 .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting:has(> .oyiso-setting-body:only-child) {
@@ -2011,8 +2017,18 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     padding-block-start: 0;
 }
 
+.oyiso-settings .oyiso-settings-tab-content > .oyiso-setting-description + .oyiso-settings-nested-panel > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])):not(:has(> .oyiso-setting-body:only-child)) {
+    border-block-start: 1px solid var(--oyiso-row-border);
+    padding-block-start: 12px;
+}
+
 .oyiso-settings .oyiso-settings-nested-panel > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
     padding-block-end: 0;
+}
+
+.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting > .oyiso-setting-title > .oyiso-setting-label {
+    font-size: 13px;
+    color: var(--oyiso-sidebar-fg);
 }
 
 @container oyiso-settings (max-width: 860px) {
@@ -5311,6 +5327,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
         gap: 10px;
     }
 
+    .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
     .oyiso-settings .oyiso-setting-children > .oyiso-setting,
     .oyiso-settings .oyiso-setting-children > .oyiso-setting:first-child,
     .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,
