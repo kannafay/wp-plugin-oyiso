@@ -310,6 +310,7 @@ function AdvancedSettings({ fields }) {
 
 function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
     const panel = useRef(null);
+    const closingCleanupRef = useRef(null);
     const [open, setOpen] = useState(false);
     const settingRow = attached
         ? (triggerSlot?.closest?.('.oyiso-setting-has-config') || body?.closest?.('.oyiso-setting-has-config') || null)
@@ -325,6 +326,7 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
     useLayoutEffect(() => {
         if (!settingRow) return undefined;
         if (open) {
+            closingCleanupRef.current?.();
             settingRow.setAttribute('data-config-open', 'true');
         } else {
             settingRow.removeAttribute('data-config-open');
@@ -335,6 +337,10 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             headEl?.removeAttribute('data-stuck');
         };
     }, [open, settingRow, headEl]);
+
+    useEffect(() => () => {
+        closingCleanupRef.current?.();
+    }, []);
 
     useEffect(() => {
         if (!attached || !open || !settingRow || !headEl) return undefined;
@@ -419,12 +425,60 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
                     const stickyTop = useViewport
                         ? (scrollViewport.getBoundingClientRect?.().top || (headerBottom > 0 ? headerBottom : 92))
                         : (headerBottom > 0 ? headerBottom : 92);
+
+                    // Preserve opaque sticky styling across Base UI's 1-frame deferred ending transition until unstuck/hidden
+                    closingCleanupRef.current?.();
+                    headEl.setAttribute('data-closing-stuck', 'true');
+                    const panelEl = panel.current?.closest?.('.oyiso-dependent-disclosure-panel') || null;
+                    const panelHeight = panelEl?.offsetHeight || 0;
+                    const collapseDuration = panelHeight > 320
+                        ? Math.round(Math.min(420, Math.max(280, 220 + panelHeight * 0.16)))
+                        : 260;
+                    if (panelEl && panelHeight > 320) {
+                        panelEl.style.setProperty('--oyiso-collapsible-duration', `${collapseDuration}ms`);
+                        panelEl.style.setProperty('--oyiso-collapsible-opacity-duration', `${Math.round(collapseDuration * 0.8)}ms`);
+                        panelEl.style.setProperty('--oyiso-collapsible-easing', 'cubic-bezier(0.4, 0, 0.2, 1)');
+                    }
+                    let closingTimer = 0;
+                    const clearClosingMotion = () => {
+                        if (closingTimer) {
+                            clearTimeout(closingTimer);
+                            closingTimer = 0;
+                        }
+                        scrollViewport?.removeEventListener('scroll', onClosingScroll);
+                        window.removeEventListener('scroll', onClosingScroll);
+                        panelEl?.removeEventListener('transitionend', onClosingTransitionEnd);
+                        headEl.removeAttribute('data-closing-stuck');
+                        if (panelEl) {
+                            panelEl.style.removeProperty('--oyiso-collapsible-duration');
+                            panelEl.style.removeProperty('--oyiso-collapsible-opacity-duration');
+                            panelEl.style.removeProperty('--oyiso-collapsible-easing');
+                        }
+                        closingCleanupRef.current = null;
+                    };
+                    const onClosingScroll = () => {
+                        const rect = settingRow.getBoundingClientRect();
+                        const hRect = headEl.getBoundingClientRect();
+                        if (rect.top >= stickyTop - 2 || hRect.top - rect.top <= 2) {
+                            headEl.removeAttribute('data-closing-stuck');
+                        }
+                    };
+                    const onClosingTransitionEnd = ev => {
+                        if (ev.target === panelEl && ev.propertyName === 'height') {
+                            clearClosingMotion();
+                        }
+                    };
+                    scrollViewport?.addEventListener('scroll', onClosingScroll, { passive: true });
+                    window.addEventListener('scroll', onClosingScroll, { passive: true });
+                    panelEl?.addEventListener('transitionend', onClosingTransitionEnd);
+                    closingTimer = window.setTimeout(clearClosingMotion, collapseDuration + 140);
+                    closingCleanupRef.current = clearClosingMotion;
+
                     const settingTop = settingRow.getBoundingClientRect().top;
                     if (settingTop < stickyTop) {
                         const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
                         if (useViewport) {
                             const targetY = Math.max(0, Math.round(scrollViewport.scrollTop + settingTop - stickyTop));
-                            const panelHeight = panel.current?.closest?.('.oyiso-settings-collapsible')?.offsetHeight || 0;
                             const willClampScroll = scrollViewport.scrollHeight > scrollViewport.clientHeight
                                 && panelHeight > 0
                                 && Math.max(0, scrollViewport.scrollHeight - panelHeight - scrollViewport.clientHeight) <= targetY;
