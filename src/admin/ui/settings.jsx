@@ -1103,7 +1103,7 @@ function applyOptionsToFields(previous, options) {
 }
 
 function SettingsToasts() {
-    const { toasts } = Toast.useToastManager();
+    const { toasts, close } = Toast.useToastManager();
     return (
         <Toast.Portal>
             <Toast.Viewport className="oyiso-settings-toasts">
@@ -1113,6 +1113,7 @@ function SettingsToasts() {
                         : toast.type === 'warning'
                             ? TriangleAlert
                             : Check;
+                    const action = toast.data?.action || null;
                     return (
                         <Toast.Root key={toast.id} toast={toast} className="oyiso-settings-toast">
                             <Toast.Content className="oyiso-settings-toast-content">
@@ -1121,6 +1122,18 @@ function SettingsToasts() {
                                     <Toast.Title className="oyiso-settings-toast-title" />
                                     {toast.description ? <Toast.Description className="oyiso-settings-toast-desc" /> : null}
                                 </div>
+                                {action ? (
+                                    <button
+                                        type="button"
+                                        className="oyiso-settings-toast-action"
+                                        onClick={() => {
+                                            action.onClick?.();
+                                            close(toast.id);
+                                        }}
+                                    >
+                                        {action.label}
+                                    </button>
+                                ) : null}
                                 <Toast.Close className="oyiso-settings-toast-close" aria-label="关闭提示">
                                     <X size={14} strokeWidth={2} aria-hidden="true" />
                                 </Toast.Close>
@@ -1244,6 +1257,7 @@ function Settings({ schema, config, form }) {
     const overviewHost = pages.get('overview');
     const [overview, setOverview] = useState(schema.overview || {});
     const [baselineFields, setBaselineFields] = useState(schema.fields);
+    const [undoOverrides, setUndoOverrides] = useState({});
     const [revertEpoch, setRevertEpoch] = useState(0);
     const [fieldRevertEpochs, setFieldRevertEpochs] = useState({});
     const [singleRevertTick, setSingleRevertTick] = useState(0);
@@ -1847,6 +1861,7 @@ function Settings({ schema, config, form }) {
                 const nextFields = applyOptionsToFields(baselineFieldsRef.current, snapshot);
                 baselineFieldsRef.current = nextFields;
                 setBaselineFields(nextFields);
+                setUndoOverrides({});
                 setFieldRevertEpochs({});
             } else if (operation === 'reset_fields' && resetIds.length > 0) {
                 const idSet = new Set(resetIds);
@@ -1882,6 +1897,17 @@ function Settings({ schema, config, form }) {
                         }
                     }
                     if (bumpedKeys.length > 0) {
+                        setUndoOverrides(prev => {
+                            let changed = false;
+                            const next = { ...prev };
+                            for (const key of bumpedKeys) {
+                                if (Object.hasOwn(next, key)) {
+                                    delete next[key];
+                                    changed = true;
+                                }
+                            }
+                            return changed ? next : prev;
+                        });
                         setFieldRevertEpochs(prev => {
                             const next = { ...prev };
                             for (const key of bumpedKeys) {
@@ -1898,6 +1924,7 @@ function Settings({ schema, config, form }) {
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
                 }
+                setUndoOverrides({});
                 setFieldRevertEpochs({});
                 setRevertEpoch(epoch => epoch + 1);
             }
@@ -1939,39 +1966,152 @@ function Settings({ schema, config, form }) {
         }
     }
 
+    function captureRawInputs(names) {
+        const saved = [];
+        for (const name of names) {
+            const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                ? CSS.escape(name)
+                : name.replace(/["\\]/g, '\\$&');
+            for (const el of form.querySelectorAll(`[name="${escaped}"], [name^="${escaped}["]`)) {
+                if (el.tagName === 'SELECT') {
+                    saved.push({ el, type: 'select', selected: [...el.options].map(o => o.selected) });
+                } else if (el.type === 'checkbox' || el.type === 'radio') {
+                    saved.push({ el, type: 'checked', checked: el.checked });
+                } else if ('value' in el) {
+                    saved.push({ el, type: 'value', value: el.value });
+                }
+            }
+        }
+        return saved;
+    }
+
+    function restoreRawInputs(saved) {
+        for (const entry of saved) {
+            const { el } = entry;
+            if (!el || !form.contains(el)) continue;
+            if (entry.type === 'select') {
+                [...el.options].forEach((opt, i) => { opt.selected = !!entry.selected[i]; });
+                el.dispatchEvent(new Event('oyiso-select-sync'));
+            } else if (entry.type === 'checked') {
+                el.checked = entry.checked;
+                el.dispatchEvent(new Event('oyiso-checkbox-sync'));
+            } else if (entry.type === 'value') {
+                el.value = entry.value;
+            }
+        }
+    }
+
+    function applyUndoSnapshot({ snapshot, targetKeys, rawInputs = [], tinymceValues = [], notice }) {
+        if (pending.current) return;
+        const currentFields = baselineFieldsRef.current;
+        const resolved = applyOptionsToFields(currentFields, snapshot);
+        const keySet = targetKeys ? new Set(targetKeys) : null;
+        const nextOverrides = {};
+        const bumpedKeys = [];
+        currentFields.forEach((field, index) => {
+            if (keySet && !keySet.has(field.key)) return;
+            const nextField = resolved[index];
+            if (!nextField) return;
+            const value = field.type === 'checkbox' && readByName(snapshot, field.name) === undefined
+                ? []
+                : nextField.value;
+            nextOverrides[field.key] = {
+                value,
+                ...(nextField.widget_data ? { widget_data: nextField.widget_data } : {}),
+            };
+            bumpedKeys.push(field.key);
+        });
+
+        for (const { editor, content } of tinymceValues) {
+            try { editor?.setContent?.(content); } catch { /* ignore */ }
+        }
+        restoreRawInputs(rawInputs);
+
+        if (bumpedKeys.length > 0) {
+            setUndoOverrides(prev => ({ ...prev, ...nextOverrides }));
+            setFieldRevertEpochs(prev => {
+                const next = { ...prev };
+                for (const key of bumpedKeys) {
+                    next[key] = (next[key] || 0) + 1;
+                }
+                return next;
+            });
+        }
+        revision.current++;
+        setSingleRevertTick(tick => tick + 1);
+        showSaveResult(notice);
+    }
+
     function handleRevert() {
-        form.reset();
+        window.tinymce?.triggerSave?.();
+        const preRevertSnapshot = submittedSettings(form);
+        const preRevertKeys = dirtyItems.filter(item => item.isField).map(item => item.key);
+        const preRevertRawNames = dirtyItems.filter(item => !item.isField && item.names?.length).flatMap(item => item.names);
+        const preRevertRaw = preRevertRawNames.length ? captureRawInputs(preRevertRawNames) : [];
+        const preRevertEditors = [];
         if (window.tinymce?.editors?.length) {
             for (const editor of window.tinymce.editors) {
                 const textarea = editor.getElement?.();
                 if (textarea && form.contains(textarea)) {
+                    preRevertEditors.push({ editor, content: editor.getContent?.() ?? textarea.value ?? '' });
                     editor.setContent(textarea.defaultValue || '');
                 }
             }
         }
+        form.reset();
+        setUndoOverrides({});
         setFieldRevertEpochs({});
         setRevertEpoch(epoch => epoch + 1);
         setErrors({});
         setDirtyItems([]);
         markUnsaved(false);
         document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
-        showSaveResult('已撤回更改');
+        addToast({
+            title: '已撤回更改',
+            type: 'success',
+            priority: 'low',
+            timeout: 5500,
+            data: {
+                action: {
+                    label: '撤销',
+                    onClick: () => applyUndoSnapshot({
+                        snapshot: preRevertSnapshot,
+                        targetKeys: preRevertKeys.length ? preRevertKeys : null,
+                        rawInputs: preRevertRaw,
+                        tinymceValues: preRevertEditors,
+                        notice: '已恢复撤回的更改',
+                    }),
+                },
+            },
+        });
     }
 
     function handleRevertItem(item) {
         if (saving || pending.current) return;
+        window.tinymce?.triggerSave?.();
+        const preRevertSnapshot = submittedSettings(form);
+        const preRevertEditors = [];
+        let preRevertRaw = [];
         if (item.isField) {
             const host = form.querySelector('[data-setting-control="' + item.key + '"]');
             if (host && window.tinymce?.editors?.length) {
                 for (const editor of window.tinymce.editors) {
                     const textarea = editor.getElement?.();
                     if (textarea && host.contains(textarea)) {
+                        preRevertEditors.push({ editor, content: editor.getContent?.() ?? textarea.value ?? '' });
                         editor.setContent(textarea.defaultValue || '');
                     }
                 }
             }
+            setUndoOverrides(prev => {
+                if (!Object.hasOwn(prev, item.key)) return prev;
+                const next = { ...prev };
+                delete next[item.key];
+                return next;
+            });
             setFieldRevertEpochs(prev => ({ ...prev, [item.key]: (prev[item.key] || 0) + 1 }));
         } else if (item.names?.length) {
+            preRevertRaw = captureRawInputs(item.names);
             for (const name of item.names) {
                 const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
                     ? CSS.escape(name)
@@ -1998,7 +2138,24 @@ function Settings({ schema, config, form }) {
             });
         }
         setSingleRevertTick(tick => tick + 1);
-        showSaveResult(`已撤回「${item.title}」`);
+        addToast({
+            title: `已撤回「${item.title}」`,
+            type: 'success',
+            priority: 'low',
+            timeout: 5500,
+            data: {
+                action: {
+                    label: '撤销',
+                    onClick: () => applyUndoSnapshot({
+                        snapshot: preRevertSnapshot,
+                        targetKeys: item.isField ? [item.key] : [],
+                        rawInputs: preRevertRaw,
+                        tinymceValues: preRevertEditors,
+                        notice: `已恢复「${item.title}」`,
+                    }),
+                },
+            },
+        });
     }
 
     useLayoutEffect(() => {
@@ -2120,7 +2277,9 @@ function Settings({ schema, config, form }) {
                 />,
                 overviewHost
             ) : null}
-            {baselineFields.map(field => {
+            {baselineFields.map(baseField => {
+                const override = undoOverrides[baseField.key];
+                const field = override ? { ...baseField, ...override } : baseField;
                 const host = form.querySelector('[data-setting-control="' + field.key + '"]');
                 if (!host) return null;
                 const resettable = typeof field.name === 'string' && field.name.startsWith('oyiso[');

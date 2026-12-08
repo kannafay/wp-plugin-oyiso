@@ -1071,3 +1071,55 @@ test('attached collapsible split button resets only its own module fields after 
     const unsavedItems = [...f.document.querySelectorAll('.oyiso-unsaved-item-title')].map(el => el.textContent);
     assert.deepEqual(unsavedItems, ['触发方式']);
 });
+
+test('revert toast includes an undo action that restores both single-item and top-bar reverts', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const radioValue = () => f.document.querySelector('input[name="oyiso[woo_order_shipped_channel]"]:checked')?.value
+        ?? f.document.querySelector('input[type="hidden"][name="oyiso[woo_order_shipped_channel]"]')?.value;
+    const radioCards = [...f.document.querySelectorAll('.oyiso-radio-card .oyiso-choice-radio')];
+    assert.equal(radioValue(), 'status');
+
+    // Change value -> unsaved badge appears
+    radioCards[1].click();
+    await settle();
+    assert.equal(radioValue(), 'ast');
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger);
+
+    // 1. Single-item revert from top unsaved popover -> toast shows 撤销 button
+    unsavedTrigger.click();
+    await settle();
+    const itemRevertBtn = f.document.querySelector('.oyiso-unsaved-item-revert');
+    assert.ok(itemRevertBtn);
+    itemRevertBtn.click();
+    await settle();
+    assert.equal(radioValue(), 'status');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+
+    const undoBtn1 = f.document.querySelector('.oyiso-settings-toast-action');
+    assert.ok(undoBtn1, 'single-item revert toast must offer an undo button');
+    assert.equal(undoBtn1.textContent, '撤销');
+
+    // Click 撤销 -> restores unsaved change and brings back unsaved badge
+    undoBtn1.click();
+    await settle();
+    assert.equal(radioValue(), 'ast');
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'undoing single-item revert must restore unsaved state');
+
+    // 2. Top-bar full 撤回 button -> toast also offers 撤销 button
+    const topRevertBtn = f.document.querySelector('.oyiso-settings-revert');
+    assert.ok(topRevertBtn);
+    topRevertBtn.click();
+    await settle();
+    assert.equal(radioValue(), 'status');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+
+    const undoBtn2 = f.document.querySelector('.oyiso-settings-toast-action');
+    assert.ok(undoBtn2, 'top-bar revert toast must offer an undo button');
+    undoBtn2.click();
+    await settle();
+    assert.equal(radioValue(), 'ast');
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'undoing top-bar revert must restore unsaved state');
+});
