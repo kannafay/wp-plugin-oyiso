@@ -24,12 +24,17 @@ final class Oyiso_Admin_Settings_Fields
     {
         $count = count($fields);
         for ($i = 0; $i < $count; $i++) {
+            $field = $fields[$i];
             $attached = null;
+            $children = [];
             if (self::isPairedConfig($fields, $i, $prefix)) {
                 $attached = $fields[$i + 1];
                 $i++;
+            } else {
+                $children = self::collectDependentChildren($fields, $i, $prefix);
+                $i += count($children);
             }
-            $this->render($fields[$i], $values, $prefix, $attached);
+            $this->render($field, $values, $prefix, $attached, $children);
         }
     }
 
@@ -45,13 +50,63 @@ final class Oyiso_Admin_Settings_Fields
             if (!$groupOpen && !$standalone) echo '<div class="oyiso-settings-block">';
             $groupOpen = !$standalone;
             $attached = null;
+            $children = [];
             if (self::isPairedConfig($fields, $i, $prefix)) {
                 $attached = $fields[$i + 1];
                 $i++;
+            } else {
+                $children = self::collectDependentChildren($fields, $i, $prefix);
+                $i += count($children);
             }
-            $this->render($field, $values, $prefix, $attached);
+            $this->render($field, $values, $prefix, $attached, $children);
         }
         if ($groupOpen) echo '</div>';
+    }
+
+    /**
+     * Collect consecutive sibling fields whose dependency targets the parent field (or any already-collected descendant).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function collectDependentChildren(array $fields, int $index, string $prefix): array
+    {
+        $parent = $fields[$index] ?? null;
+        if (!is_array($parent) || empty($parent['id'])) {
+            return [];
+        }
+        if (in_array($parent['type'] ?? '', ['heading', 'callback', 'fieldset', 'tabbed', 'group'], true)) {
+            return [];
+        }
+
+        $tracked = [$prefix . '[' . $parent['id'] . ']' => true];
+        $children = [];
+        $count = count($fields);
+        for ($j = $index + 1; $j < $count; $j++) {
+            $candidate = $fields[$j] ?? null;
+            if (!is_array($candidate) || ($candidate['type'] ?? '') === 'heading') {
+                break;
+            }
+            $conds = self::conditions($candidate, $prefix);
+            if ($conds === []) {
+                break;
+            }
+            $dependsOnTracked = false;
+            foreach ($conds as $rule) {
+                if (isset($tracked[$rule[0] ?? ''])) {
+                    $dependsOnTracked = true;
+                    break;
+                }
+            }
+            if (!$dependsOnTracked) {
+                break;
+            }
+            $children[] = $candidate;
+            if (!empty($candidate['id'])) {
+                $tracked[$prefix . '[' . $candidate['id'] . ']'] = true;
+            }
+        }
+
+        return $children;
     }
 
     private static function isPairedConfig(array $fields, int $index, string $prefix): bool
@@ -165,7 +220,7 @@ final class Oyiso_Admin_Settings_Fields
         return $result;
     }
 
-    private function render(array $field, array $values, string $prefix, ?array $attached = null): void
+    private function render(array $field, array $values, string $prefix, ?array $attached = null, array $children = []): void
     {
         $type = $field['type'];
         if ($type === 'heading') {
@@ -234,6 +289,11 @@ final class Oyiso_Admin_Settings_Fields
                     if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
                     if (!empty($field['desc'])) {
                         printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
+                    }
+                    if ($children !== []) {
+                        echo '<div class="oyiso-setting-children">';
+                        $this->renderList($children, $values, $prefix);
+                        echo '</div>';
                     }
                     ?>
                 </div>

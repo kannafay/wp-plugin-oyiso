@@ -52,7 +52,8 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                     ],
                     [
                         'id' => 'mode',
-                        'type' => 'button_set',
+                        'type' => 'radio',
+                        'inline' => true,
                         'title' => '前台展示方式',
                         'options' => ['hide' => '隐藏', 'disabled' => '置灰'],
                         'default' => 'hide',

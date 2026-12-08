@@ -1911,7 +1911,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     inset-block-end: -6px;
 }
 
-.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting.oyiso-setting-locate-target::after {
+.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting.oyiso-setting-locate-target::after,
+.oyiso-settings .oyiso-setting-children > .oyiso-setting.oyiso-setting-locate-target::after {
     inset-block: 2px;
     inset-inline: -10px;
 }
@@ -2020,6 +2021,45 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     }
 }
 
+/* Cascading dependent child settings nested inside parent option body */
+.oyiso-setting-children {
+    display: flow-root;
+    min-inline-size: 0;
+    margin-block-start: 12px;
+}
+
+.oyiso-setting-children.oyiso-setting-children-empty {
+    display: none;
+    margin-block-start: 0;
+}
+
+.oyiso-settings .oyiso-setting-children > .oyiso-setting,
+.oyiso-settings .oyiso-setting-children > .oyiso-setting:first-child {
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 8px 16px;
+    padding-block: 12px;
+    border-block-start: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,
+.oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting:first-child {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px 14px;
+}
+
+.oyiso-settings .oyiso-setting-children > .oyiso-setting:has(> .oyiso-setting-body:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.oyiso-settings .oyiso-setting-children > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
+    padding-block-end: 0;
+}
+
+.oyiso-settings .oyiso-setting-children > .oyiso-setting > .oyiso-setting-title > .oyiso-setting-label {
+    font-size: 13px;
+    color: var(--oyiso-sidebar-fg);
+}
+
 .oyiso-setting.oyiso-product-variation-options .oyiso-setting:first-child {
     border-block-start: 1px solid var(--oyiso-row-border);
 }
@@ -2044,7 +2084,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     min-block-size: 22px;
 }
 
-.oyiso-setting:is(.oyiso-setting-checkbox, .oyiso-setting-radio) > .oyiso-setting-title {
+.oyiso-setting:is(.oyiso-setting-checkbox, .oyiso-setting-radio, .oyiso-setting-button_set) > .oyiso-setting-title {
     min-block-size: 22px;
 }
 
@@ -5287,6 +5327,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     .oyiso-setting {
         grid-template-columns: minmax(0, 1fr);
         gap: 10px;
+    }
+
+    .oyiso-settings .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-setting-children > .oyiso-setting:first-child,
+    .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting:first-child {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .oyiso-setting.oyiso-setting-has-config {

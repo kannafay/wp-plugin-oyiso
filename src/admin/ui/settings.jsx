@@ -1457,21 +1457,37 @@ function Settings({ schema, config, form }) {
                 }
             }
 
-            // 4. If hidden by a conditional dependency, locate the visible controlling switch instead.
+            // 4. If hidden by a conditional dependency, locate the visible controlling switch/radio instead.
             const hiddenDep = effectiveRow.closest('.oyiso-setting-dependent-hidden');
             if (hiddenDep) {
                 let controllerRow = null;
                 let needsEnable = false;
                 try {
                     const rules = JSON.parse(hiddenDep.dataset.settingWhen || '[]');
-                    const firstRule = Array.isArray(rules) ? rules[0] : null;
-                    const depName = firstRule?.[0];
-                    if (depName) {
+                    const readDepVal = name => {
+                        const checkedRadio = form.querySelector(`input[type="radio"][name="${escapeAttr(name)}"]:checked`);
+                        if (checkedRadio) return checkedRadio.value ?? '';
+                        return form.querySelector(`[name="${escapeAttr(name)}"]`)?.value ?? '';
+                    };
+                    const isRuleSatisfied = ([name, operator, expected]) => {
+                        const value = readDepVal(name);
+                        let equal = String(value) === String(expected);
+                        if (expected === true || expected === 'true') equal = ['true', '1'].includes(String(value));
+                        if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
+                        return operator === '!=' ? !equal : equal;
+                    };
+                    const orderedRules = Array.isArray(rules)
+                        ? [...rules.filter(rule => !isRuleSatisfied(rule)), ...rules.filter(rule => isRuleSatisfied(rule))]
+                        : [];
+                    for (const rule of orderedRules) {
+                        const depName = rule?.[0];
+                        if (!depName) continue;
                         const depInput = form.querySelector(`[name="${escapeAttr(depName)}"]`);
                         const candidate = depInput?.closest('.oyiso-setting');
                         if (candidate && !candidate.closest('.oyiso-setting-dependent-hidden')) {
                             controllerRow = candidate;
-                            needsEnable = firstRule[1] === '==' && ['true', '1', true, 1].includes(firstRule[2]);
+                            needsEnable = rule[1] === '==' && ['true', '1', true, 1].includes(rule[2]);
+                            break;
                         }
                     }
                 } catch { /* ignore malformed condition */ }

@@ -116,4 +116,54 @@ final class SettingsTest extends TestCase
         self::assertFalse($this->ajax($payload, 403)['success']);
         self::assertSame($this->original, get_option('oyiso', null));
     }
+
+    public function testCascadingDependentFieldsNestInsideParentBodyAndUseRadioForSingleChoice(): void
+    {
+        $pages = Oyiso_Admin_Settings::layout()[1];
+        $renderer = new Oyiso_Admin_Settings_Fields();
+        ob_start();
+        foreach (['shop/storefront-display', 'shop/order-notifications', 'wp-optimize/gutenberg-editor'] as $slug) {
+            if (isset($pages[$slug])) {
+                $renderer->renderPage($pages[$slug]['fields'], get_option('oyiso', []), 'oyiso');
+            }
+        }
+        $html = (string) ob_get_clean();
+
+        foreach ($renderer->controls() as $control) {
+            self::assertNotSame('button_set', $control['type'], 'Single-choice fields must not use button_set');
+            self::assertNotSame('tabbed_select', $control['type'], 'Single-choice fields must not use segmented tabs');
+        }
+
+        $dom = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html);
+        libxml_clear_errors();
+        $xpath = new DOMXPath($dom);
+
+        $assertNested = static function (string $parentId, string $childId) use ($xpath): void {
+            $query = sprintf(
+                '//div[@data-setting-id="%s"]/div[contains(@class,"oyiso-setting-body")]/div[contains(@class,"oyiso-setting-children")]/div[@data-setting-id="%s"]',
+                $parentId,
+                $childId
+            );
+            self::assertGreaterThan(0, $xpath->query($query)->length, "Expected {$childId} to nest inside {$parentId}");
+        };
+
+        $assertNested('opt-disable-comments-scope', 'opt-disable-comments-post-types');
+
+        if (isset($pages['shop/storefront-display'])) {
+            $assertNested('single_enabled', 'single_show_selected');
+            $assertNested('card_mode', 'card_max_swatches');
+            $assertNested('card_mode', 'card_primary_attribute');
+            $assertNested('card_mode', 'card_update_image');
+            $assertNested('card_mode', 'modal_show_sku');
+            $assertNested('show_tooltip', 'tooltip_font_size');
+            $assertNested('accent_text_mode', 'accent_text_color');
+        }
+
+        if (isset($pages['shop/order-notifications'])) {
+            $assertNested('woo_order_shipped', 'woo_order_shipped_channel');
+            $assertNested('woo_order_shipped_channel', 'woo_order_shipped_status');
+        }
+    }
 }

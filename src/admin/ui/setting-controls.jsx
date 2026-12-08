@@ -6,8 +6,6 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
-import { Toggle as BaseToggle } from '@base-ui/react/toggle';
-import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSelect } from './form-controls';
 import { RichEditor } from './rich-editor';
@@ -27,10 +25,13 @@ function readDependencyValue(form, name) {
     const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(name)
         : name.replace(/["\\]/g, '\\$&');
+    const checkedRadio = form.querySelector?.(`input[type="radio"][name="${escaped}"]:checked`);
+    if (checkedRadio) return checkedRadio.value ?? '';
     return form.querySelector?.(`[name="${escaped}"]`)?.value ?? '';
 }
 
 const rowMotionState = new WeakMap();
+const childrenMotionState = new WeakMap();
 
 function readPx(value) {
     const num = Number.parseFloat(value);
@@ -182,13 +183,85 @@ function animateDependentRow(row, visible, form) {
     form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
 }
 
+function stopChildrenMotion(container) {
+    const prev = childrenMotionState.get(container);
+    if (!prev) return;
+    childrenMotionState.delete(container);
+    prev.anim.cancel();
+}
+
+function animateChildrenMargin(container, hasVisible, form) {
+    const existing = childrenMotionState.get(container);
+    const computed = window.getComputedStyle?.(container);
+    const curMarginTop = existing && computed ? readPx(computed.marginTop) : (hasVisible ? 0 : null);
+
+    if (existing) {
+        childrenMotionState.delete(container);
+        existing.anim.cancel();
+    }
+
+    if (hasVisible) {
+        container.classList.remove('oyiso-setting-children-empty');
+        const naturalStyle = window.getComputedStyle?.(container);
+        const targetMarginTop = naturalStyle ? readPx(naturalStyle.marginTop) : 0;
+        if (targetMarginTop <= 0) return;
+        const startMarginTop = existing ? curMarginTop : 0;
+        const anim = container.animate(
+            [
+                { marginTop: `${startMarginTop}px` },
+                { marginTop: `${targetMarginTop}px` },
+            ],
+            { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        const entry = { anim, direction: 'show' };
+        childrenMotionState.set(container, entry);
+        const cleanup = () => {
+            if (childrenMotionState.get(container) === entry) {
+                childrenMotionState.delete(container);
+            }
+        };
+        anim.addEventListener('finish', cleanup, { once: true });
+        anim.addEventListener('cancel', cleanup, { once: true });
+        form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
+        return;
+    }
+
+    const startMarginTop = existing ? curMarginTop : (computed ? readPx(computed.marginTop) : 0);
+    if (startMarginTop <= 0) {
+        container.classList.add('oyiso-setting-children-empty');
+        return;
+    }
+    const anim = container.animate(
+        [
+            { marginTop: `${startMarginTop}px` },
+            { marginTop: '0px' },
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+    const entry = { anim, direction: 'hide' };
+    childrenMotionState.set(container, entry);
+    anim.addEventListener('finish', () => {
+        if (childrenMotionState.get(container) === entry) {
+            childrenMotionState.delete(container);
+            container.classList.add('oyiso-setting-children-empty');
+        }
+    }, { once: true });
+    anim.addEventListener('cancel', () => {
+        if (childrenMotionState.get(container) === entry) {
+            childrenMotionState.delete(container);
+        }
+    }, { once: true });
+    form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
+}
+
 export function syncSettingDependencies(scope, form = scope?.closest?.('form') || scope, options = null) {
     if (!scope || typeof scope.querySelectorAll !== 'function') return;
     const onReveal = typeof options === 'function' ? options : options?.onReveal || null;
     const shouldAnimate = typeof options === 'object' && options !== null ? !!options.animate : false;
     const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    for (const row of scope.querySelectorAll('[data-setting-when]')) {
+    const rows = [...scope.querySelectorAll('[data-setting-when]')];
+    const evaluations = rows.map(row => {
         const rules = JSON.parse(row.dataset.settingWhen);
         const motion = rowMotionState.get(row);
         const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden') || motion?.direction === 'hide';
@@ -199,23 +272,87 @@ export function syncSettingDependencies(scope, form = scope?.closest?.('form') |
             if (expected === false || expected === 'false') equal = ['', '0', 'false'].includes(String(value));
             return operator === '!=' ? !equal : equal;
         });
+        return { row, wasHidden, visible, changed: visible !== !wasHidden };
+    });
 
-        if (visible === !wasHidden) {
-            continue;
+    const changingRows = new Set(evaluations.filter(item => item.changed).map(item => item.row));
+    const evalByRow = new Map(evaluations.map(item => [item.row, item]));
+
+    const hasBlockedAncestor = row => {
+        let ancestor = row.parentElement?.closest?.('[data-setting-when]');
+        while (ancestor) {
+            if (changingRows.has(ancestor)) return true;
+            const ancestorEval = evalByRow.get(ancestor);
+            if (ancestorEval && !ancestorEval.visible) return true;
+            if (!ancestorEval && ancestor.classList.contains('oyiso-setting-dependent-hidden')) return true;
+            ancestor = ancestor.parentElement?.closest?.('[data-setting-when]');
         }
+        return false;
+    };
 
+    const deferredAnimate = [];
+
+    // Pass 1: apply instant changes first (including nested children inside a changing/hidden ancestor)
+    // so outer ancestors measure their exact final height before animating.
+    for (const item of evaluations) {
+        if (!item.changed) continue;
+        const { row, visible, wasHidden } = item;
         const inVisibleSection = !row.closest?.('[data-section-id][hidden]') && !row.closest?.('.oyiso-settings-tab-content[hidden]');
-        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && typeof row.animate === 'function';
-
+        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && !hasBlockedAncestor(row) && typeof row.animate === 'function';
         if (canAnimate) {
-            animateDependentRow(row, visible, form);
-            if (onReveal && visible && wasHidden) onReveal(row);
+            deferredAnimate.push(item);
             continue;
         }
-
         stopRowMotion(row);
         row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
         if (onReveal && visible && wasHidden) onReveal(row);
+    }
+
+    const childContainers = [...scope.querySelectorAll('.oyiso-setting-children')];
+    const showContainers = [];
+    const hideContainers = [];
+    for (const container of childContainers) {
+        const directChildren = [...container.children].filter(el => el.classList?.contains('oyiso-setting'));
+        const hasVisible = directChildren.some(child => {
+            if (child.classList.contains('hidden') || child.hasAttribute('hidden')) return false;
+            const ev = evalByRow.get(child);
+            if (ev) return ev.visible;
+            const motion = rowMotionState.get(child);
+            if (motion) return motion.direction === 'show';
+            return !child.classList.contains('oyiso-setting-dependent-hidden');
+        });
+        const containerMotion = childrenMotionState.get(container);
+        const wasEmpty = container.classList.contains('oyiso-setting-children-empty') || containerMotion?.direction === 'hide';
+        if (hasVisible === !wasEmpty) continue;
+
+        const parentSetting = container.closest?.('[data-setting-when]');
+        const parentBlocked = parentSetting && (
+            changingRows.has(parentSetting)
+            || hasBlockedAncestor(parentSetting)
+            || parentSetting.classList.contains('oyiso-setting-dependent-hidden')
+        );
+        const inVisibleSection = !container.closest?.('[data-section-id][hidden]') && !container.closest?.('.oyiso-settings-tab-content[hidden]');
+        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && !parentBlocked && typeof container.animate === 'function';
+        if (canAnimate) {
+            if (hasVisible) showContainers.push(container);
+            else hideContainers.push(container);
+        } else {
+            stopChildrenMotion(container);
+            container.classList.toggle('oyiso-setting-children-empty', !hasVisible);
+        }
+    }
+
+    // Pass 2: reveal expanding child containers first so nested rows can measure natural heights,
+    // animate rows, then collapse emptying child containers.
+    for (const container of showContainers) {
+        animateChildrenMargin(container, true, form);
+    }
+    for (const { row, visible, wasHidden } of deferredAnimate) {
+        animateDependentRow(row, visible, form);
+        if (onReveal && visible && wasHidden) onReveal(row);
+    }
+    for (const container of hideContainers) {
+        animateChildrenMargin(container, false, form);
     }
 }
 
@@ -513,69 +650,14 @@ function CascaderField({ field, revertEpoch = 0 }) {
     );
 }
 
-function SegmentedField({ field, revertEpoch = 0 }) {
-    const options = choicesFor(field);
-    const disabled = propsFor(field).disabled;
-    const initial = Array.isArray(field.value) ? text(field.value[0]) : text(field.value);
-    const resolvedInitial = options.some(option => option.value === initial) ? initial : options[0]?.value ?? '';
-    const [value, setValue] = useState(() => resolvedInitial);
-    const input = useRef(null);
-    const groupRef = useRef(null);
-    const lastRevert = useRef(revertEpoch);
-    const thumb = useSlidingThumb(groupRef, '[data-pressed]', value);
-
-    if (lastRevert.current !== revertEpoch) {
-        lastRevert.current = revertEpoch;
-        if (value !== resolvedInitial) setValue(resolvedInitial);
-    }
-
-    return (
-        <>
-            <BaseToggleGroup
-                ref={groupRef}
-                className="oyiso-segmented"
-                value={value ? [value] : []}
-                disabled={disabled}
-                aria-labelledby={field.key + '-label'}
-                onValueChange={next => {
-                    if (!next.length) return;
-                    const chosen = next[0];
-                    setValue(chosen);
-                    input.current.value = chosen;
-                    notifyChange(input.current);
-                }}
-            >
-                {thumb.ready ? (
-                    <span
-                        aria-hidden="true"
-                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
-                        style={{
-                            width: `${thumb.width}px`,
-                            transform: `translate3d(${thumb.left}px, 0, 0)`,
-                        }}
-                    />
-                ) : null}
-                {options.map(({ value: optionValue, label }, index) => (
-                    <BaseToggle
-                        key={optionValue}
-                        id={index === 0 ? field.key : field.key + '-option-' + index}
-                        value={optionValue}
-                        className="oyiso-segmented-item"
-                    >
-                        {label}
-                    </BaseToggle>
-                ))}
-            </BaseToggleGroup>
-            <input ref={input} type="hidden" name={field.name} value={value} disabled={disabled} readOnly />
-        </>
-    );
-}
-
 function ChoiceField({ field, revertEpoch = 0 }) {
-    if (field.type === 'button_set') return <SegmentedField field={field} revertEpoch={revertEpoch} />;
     const multiple = field.type === 'checkbox';
     const disabled = propsFor(field).disabled;
-    const initialList = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const options = choicesFor(field);
+    const rawInitialList = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
+    const initialList = !multiple && options.length && !options.some(option => option.value === (rawInitialList[0] ?? ''))
+        ? [options[0].value]
+        : rawInitialList;
     const [selected, setSelected] = useState(() => initialList);
     const lastRevert = useRef(revertEpoch);
 
@@ -584,11 +666,11 @@ function ChoiceField({ field, revertEpoch = 0 }) {
         setSelected(initialList);
     }
 
-    const options = choicesFor(field);
     const cardMode = !multiple && options.some(option => option.desc);
+    const inline = field.inline ?? (field.type === 'button_set' && !cardMode);
     const className = cardMode
-        ? 'oyiso-radio-cards' + (field.inline ? ' is-inline' : '')
-        : 'oyiso-choice-list' + (field.inline ? ' is-inline' : '');
+        ? 'oyiso-radio-cards' + (inline ? ' is-inline' : '')
+        : 'oyiso-choice-list' + (inline ? ' is-inline' : '');
     const groupLabel = field.key + '-label';
     const choices = options.map(({ value, label, desc }, index) => {
         const id = index === 0 ? field.key : field.key + '-option-' + index;
@@ -792,6 +874,30 @@ export function conditions(dependency, scope) {
     if (Array.isArray(dependency[0])) return dependency.map(([id, operator, value]) => [scope + '[' + id + ']', operator, value]);
     const [id, operator, value] = dependency;
     return [[scope + '[' + id + ']', operator, value]];
+}
+
+function groupDependentFields(fields, scope) {
+    const result = [];
+    for (let i = 0; i < fields.length; i++) {
+        const source = fields[i];
+        const children = [];
+        if (source?.id && !['heading', 'callback', 'fieldset', 'tabbed', 'group'].includes(source.type)) {
+            const tracked = new Set([scope + '[' + source.id + ']']);
+            for (let j = i + 1; j < fields.length; j++) {
+                const candidate = fields[j];
+                const conds = conditions(candidate?.dependency, scope);
+                if (!conds.length || !conds.some(([name]) => tracked.has(name))) break;
+                children.push(candidate);
+                if (candidate.id) tracked.add(scope + '[' + candidate.id + ']');
+            }
+            i += children.length;
+        }
+        result.push({
+            source,
+            children: children.length ? groupDependentFields(children, scope) : [],
+        });
+    }
+    return result;
 }
 
 function SecretInput({ field, props }) {
@@ -1045,35 +1151,43 @@ function GroupField({ field, config }) {
                                                     }
                                                 }}
                                             >
-                                                {field.fields.map(source => {
-                                                    const key = field.key + '-' + item.key + '-' + source.id;
-                                                    const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
-                                                    const when = conditions(source.dependency, scope);
-                                                    return (
-                                                        <div
-                                                            key={key}
-                                                            className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
-                                                            data-setting-id={child.id}
-                                                            data-setting-when={when.length ? JSON.stringify(when) : undefined}
-                                                        >
-                                                            <div className="oyiso-setting-title">
-                                                                <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
+                                                {(() => {
+                                                    const renderNestedFields = nodes => nodes.map(({ source, children }) => {
+                                                        const key = field.key + '-' + item.key + '-' + source.id;
+                                                        const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
+                                                        const when = conditions(source.dependency, scope);
+                                                        return (
+                                                            <div
+                                                                key={key}
+                                                                className={'oyiso-setting oyiso-setting-' + child.type + ' ' + (child.class || '')}
+                                                                data-setting-id={child.id}
+                                                                data-setting-when={when.length ? JSON.stringify(when) : undefined}
+                                                            >
+                                                                <div className="oyiso-setting-title">
+                                                                    <span id={key + '-label'} className="oyiso-setting-label">{child.title}</span>
+                                                                </div>
+                                                                <div className="oyiso-setting-body">
+                                                                    <SettingControl
+                                                                        field={child}
+                                                                        config={config}
+                                                                        scope={scope}
+                                                                        onToggleChange={source.id === 'enabled'
+                                                                            ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
+                                                                            : undefined}
+                                                                    />
+                                                                    {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
+                                                                    {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
+                                                                    {children.length ? (
+                                                                        <div className="oyiso-setting-children">
+                                                                            {renderNestedFields(children)}
+                                                                        </div>
+                                                                    ) : null}
+                                                                </div>
                                                             </div>
-                                                            <div className="oyiso-setting-body">
-                                                                <SettingControl
-                                                                    field={child}
-                                                                    config={config}
-                                                                    scope={scope}
-                                                                    onToggleChange={source.id === 'enabled'
-                                                                        ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
-                                                                        : undefined}
-                                                                />
-                                                                {child.after ? <div className="oyiso-setting-after" dangerouslySetInnerHTML={{ __html: child.after }} /> : null}
-                                                                {child.desc ? <p className="oyiso-setting-description" id={key + '-desc'}>{child.desc}</p> : null}
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
+                                                        );
+                                                    });
+                                                    return renderNestedFields(groupDependentFields(field.fields, scope));
+                                                })()}
                                             </div>
                                         </div>
                                     </Collapsible.Panel>

@@ -1368,3 +1368,97 @@ test('command palette locate redirects safely without mutating value-bound tabbe
     const parentRow = f.document.querySelector('.oyiso-setting[data-setting-id="accent_text_mode"]');
     assert.ok(parentRow.classList.contains('oyiso-setting-locate-target'), 'should highlight parent tabbed_select row instead');
 });
+
+test('single-choice fields render as inline radios (not segmented tabs) and nest dependent children inside parent body', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-card-mode',
+                id: 'card_mode',
+                name: 'oyiso[card_mode]',
+                type: 'radio',
+                inline: true,
+                title: '卡片变体列表',
+                value: 'hybrid',
+                default: 'hybrid',
+                options: { hybrid: '显示变体列表', modal: '不显示（仅弹窗）', off: '关闭' },
+            },
+            {
+                key: 'oyiso-setting-card-max',
+                id: 'card_max_swatches',
+                name: 'oyiso[card_max_swatches]',
+                type: 'number',
+                title: '卡片最多显示数量',
+                value: '5',
+                default: '5',
+            },
+            {
+                key: 'oyiso-setting-modal-sku',
+                id: 'modal_show_sku',
+                name: 'oyiso[modal_show_sku]',
+                type: 'switcher',
+                title: '弹窗显示 SKU 与库存',
+                value: true,
+                default: true,
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-radio" data-setting-id="card_mode">
+                <div class="oyiso-setting-title"><span id="oyiso-setting-card-mode-label" class="oyiso-setting-label">卡片变体列表</span></div>
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-card-mode"></div>
+                    <div class="oyiso-setting-children">
+                        <div class="oyiso-setting oyiso-setting-number" data-setting-id="card_max_swatches" data-setting-when='[["oyiso[card_mode]","==","hybrid"]]'>
+                            <div class="oyiso-setting-title"><span id="oyiso-setting-card-max-label" class="oyiso-setting-label">卡片最多显示数量</span></div>
+                            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-card-max"></div></div>
+                        </div>
+                        <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="modal_show_sku" data-setting-when='[["oyiso[card_mode]","!=","off"]]'>
+                            <div class="oyiso-setting-title"><span id="oyiso-setting-modal-sku-label" class="oyiso-setting-label">弹窗显示 SKU 与库存</span></div>
+                            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-modal-sku"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `,
+    });
+    await settle();
+
+    // GroupField button_set (mode) also renders as inline radio, never .oyiso-segmented, and nests dependent message inside mode.
+    const groupModeRow = f.document.querySelector('.oyiso-setting-group-body .oyiso-setting[data-setting-id="mode"]');
+    assert.ok(groupModeRow, 'group mode row should render');
+    assert.equal(groupModeRow.querySelector('.oyiso-segmented'), null, 'button_set must not render as segmented tabs');
+    assert.ok(groupModeRow.querySelector('.oyiso-choice-list.is-inline .oyiso-choice-radio'), 'button_set renders as inline radio');
+    const groupChildren = groupModeRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
+    assert.ok(groupChildren, 'group dependent field should be nested inside parent .oyiso-setting-children');
+    assert.ok(groupChildren.querySelector('[data-setting-id="message"]'), 'message field lives inside mode children');
+    assert.ok(groupChildren.classList.contains('oyiso-setting-children-empty'), 'empty children container collapses when hidden');
+
+    // Switching group mode to disabled reveals message and clears empty state on container.
+    const groupRadios = [...groupModeRow.querySelectorAll('.oyiso-choice-radio')];
+    groupRadios[1].click();
+    await settle();
+    assert.equal(groupChildren.classList.contains('oyiso-setting-children-empty'), false);
+    assert.equal(groupChildren.querySelector('[data-setting-id="message"]').classList.contains('oyiso-setting-dependent-hidden'), false);
+
+    // Multi-child radio card_mode transitions: hybrid (2 visible) -> modal (1 visible) -> off (0 visible, container empty).
+    const cardModeRow = f.document.querySelector('.oyiso-setting[data-setting-id="card_mode"]');
+    const cardChildren = cardModeRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
+    const maxRow = cardChildren.querySelector('[data-setting-id="card_max_swatches"]');
+    const skuRow = cardChildren.querySelector('[data-setting-id="modal_show_sku"]');
+    assert.equal(cardModeRow.querySelector('.oyiso-segmented'), null);
+    assert.equal(cardChildren.classList.contains('oyiso-setting-children-empty'), false);
+    assert.equal(maxRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    assert.equal(skuRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+
+    const cardRadios = [...cardModeRow.querySelectorAll(':scope > .oyiso-setting-body > [data-setting-control] .oyiso-choice-radio')];
+    cardRadios[1].click(); // modal
+    await settle();
+    assert.equal(cardChildren.classList.contains('oyiso-setting-children-empty'), false, 'container stays non-empty while modal_show_sku remains visible');
+    assert.equal(maxRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+    assert.equal(skuRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+
+    cardRadios[2].click(); // off
+    await settle();
+    assert.equal(cardChildren.classList.contains('oyiso-setting-children-empty'), true, 'container collapses once all children hide');
+    assert.equal(skuRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+});

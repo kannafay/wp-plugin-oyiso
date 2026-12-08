@@ -50,7 +50,8 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'card_mode',
-                                'type' => 'button_set',
+                                'type' => 'radio',
+                                'inline' => true,
                                 'title' => '卡片变体列表',
                                 'options' => [
                                     'hybrid' => '显示变体列表',
@@ -99,7 +100,8 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'after_add_to_cart',
-                                'type' => 'button_set',
+                                'type' => 'radio',
+                                'inline' => true,
                                 'title' => '加购后行为',
                                 'options' => [
                                     'stay' => '仅提示',
@@ -135,7 +137,8 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                         'fields' => [
                             [
                                 'id' => 'default_style',
-                                'type' => 'button_set',
+                                'type' => 'radio',
+                                'inline' => true,
                                 'title' => '默认属性样式',
                                 'options' => [
                                     'auto_image' => '自动变体图',
@@ -156,7 +159,8 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'oos_behavior',
-                                'type' => 'button_set',
+                                'type' => 'radio',
+                                'inline' => true,
                                 'title' => '缺货 / 不可用样式',
                                 'options' => [
                                     'cross' => '置灰斜线',
@@ -207,33 +211,24 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'accent_text_mode',
-                                'type' => 'tabbed',
+                                'type' => 'radio',
+                                'inline' => true,
                                 'title' => '强调色文字颜色',
-                                'default' => $defaults['accent_text_mode'],
-                                'tabs' => [
-                                    [
-                                        'value' => 'auto',
-                                        'title' => '自动',
-                                        'desc' => '根据强调色明暗自动计算高对比度黑白文字。',
-                                        'fields' => [],
-                                    ],
-                                    [
-                                        'value' => 'custom',
-                                        'title' => '自定义',
-                                        'desc' => '手动指定按钮与文字胶囊的文字及图标颜色。',
-                                        'fields' => [
-                                            [
-                                                'id' => 'accent_text_color',
-                                                'type' => 'widget',
-                                                'widget' => 'color-picker',
-                                                'title' => '',
-                                                'label' => '自定义文字颜色',
-                                                'default' => $defaults['accent_text_color'],
-                                                'widget_data' => [Oyiso_WC_Variation_Swatches::class, 'accentTextWidgetData'],
-                                            ],
-                                        ],
-                                    ],
+                                'options' => [
+                                    'auto' => '自动',
+                                    'custom' => '自定义',
                                 ],
+                                'default' => $defaults['accent_text_mode'],
+                                'desc' => '选「自动」根据强调色明暗计算高对比度黑白文字；选「自定义」可手动指定文字及图标颜色。',
+                            ],
+                            [
+                                'id' => 'accent_text_color',
+                                'type' => 'widget',
+                                'widget' => 'color-picker',
+                                'title' => '自定义文字颜色',
+                                'default' => $defaults['accent_text_color'],
+                                'widget_data' => [Oyiso_WC_Variation_Swatches::class, 'accentTextWidgetData'],
+                                'dependency' => ['accent_text_mode', '==', 'custom'],
                             ],
                         ],
                     ],

@@ -181,7 +181,8 @@ function oyiso_order_email_html_get_fields(): array
                                         ],
                                         [
                                             'id'      => 'send_mode',
-                                            'type'    => 'button_set',
+                                            'type'    => 'radio',
+                                            'inline'  => true,
                                             'title'   => '发送形式',
                                             'options' => [
                                                 'photo'    => '图片',
