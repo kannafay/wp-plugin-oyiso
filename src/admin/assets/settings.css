@@ -1549,51 +1549,20 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     cursor: default;
 }
 
-/* Connected Button Group */
+/* Button Group (independent standalone buttons) */
 .oyiso-btn-group {
     display: inline-flex;
     align-items: stretch;
-    gap: 0 !important;
+    gap: 8px;
     vertical-align: middle;
 }
 
+.oyiso-btn-group--sm {
+    gap: 6px;
+}
+
 .oyiso-btn-group > :is(button, a, .button) {
-    position: relative;
-    z-index: 0;
     margin: 0 !important;
-    border-radius: 0 !important;
-}
-
-.oyiso-btn-group > :is(button, a, .button):not(:first-child) {
-    margin-inline-start: -1px !important;
-}
-
-.oyiso-btn-group > :is(button, a, .button):first-child {
-    border-start-start-radius: var(--oyiso-radius-md, 8px) !important;
-    border-end-start-radius: var(--oyiso-radius-md, 8px) !important;
-}
-
-.oyiso-btn-group > :is(button, a, .button):last-child {
-    border-start-end-radius: var(--oyiso-radius-md, 8px) !important;
-    border-end-end-radius: var(--oyiso-radius-md, 8px) !important;
-}
-
-.oyiso-btn-group--sm > :is(button, a, .button):first-child {
-    border-start-start-radius: var(--oyiso-radius-sm, 6px) !important;
-    border-end-start-radius: var(--oyiso-radius-sm, 6px) !important;
-}
-
-.oyiso-btn-group--sm > :is(button, a, .button):last-child {
-    border-start-end-radius: var(--oyiso-radius-sm, 6px) !important;
-    border-end-end-radius: var(--oyiso-radius-sm, 6px) !important;
-}
-
-.oyiso-btn-group > :is(button, a, .button):is(:disabled, .disabled) {
-    border-color: var(--oyiso-border, #e5ebf4) !important;
-}
-
-.oyiso-btn-group > :is(button, a, .button):not(:disabled, .disabled):is(:hover, :focus-visible, :active) {
-    z-index: 2;
 }
 
 /* Global Modern Tables (Replaces legacy WP .widefat.striped chrome inside settings) */
