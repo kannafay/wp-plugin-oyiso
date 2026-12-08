@@ -1144,8 +1144,6 @@
 
     function resetDialogSizeStyles(dialog) {
         if (!dialog) return;
-        dialog.classList.remove('is-resizing-fit');
-        dialog.style.height = '';
         const header = dialog.querySelector('.oyiso-swatch-modal__header');
         if (header) {
             header.style.height = '';
@@ -1168,95 +1166,46 @@
             return;
         }
 
-        // Measure pure CSS layout heights (unaffected by transform scale) and never touch dialog width
-        const prevH = dialog.offsetHeight;
+        // Only animate the leaf rows (header & attribute headings) whose height actually changes;
+        // keeping dialog itself at height: auto eliminates dual-transition desync, scrollbar flash, and footer jitter.
         const header = dialog.querySelector('.oyiso-swatch-modal__header');
-        const prevHeaderH = header ? header.offsetHeight : 0;
         const heads = Array.from(dialog.querySelectorAll('.oyiso-swatch-modal__group-head'));
-        const prevHeadHeights = heads.map(h => h.offsetHeight);
+        const targets = header ? [header, ...heads] : heads;
+        const prevHeights = targets.map(el => el.getBoundingClientRect().height);
 
         clearTimeout(modalSizeTimer);
         modalSizeTimer = null;
 
         mutateFn();
 
-        if (prevH <= 0) {
-            return;
-        }
-
-        // Measure natural target heights cleanly with transitions temporarily paused
-        const prevDialogTrans = dialog.style.transition;
-        const prevHeaderTrans = header ? header.style.transition : '';
-        const prevHeadTrans = heads.map(h => h.style.transition);
-        dialog.style.transition = 'none';
-        dialog.style.height = '';
-        if (header) {
-            header.style.transition = 'none';
-            header.style.height = '';
-            header.style.overflow = '';
-        }
-        heads.forEach(h => {
-            h.style.transition = 'none';
-            h.style.height = '';
-            h.style.overflow = '';
+        const prevTrans = targets.map(el => el.style.transition);
+        targets.forEach(el => {
+            el.style.transition = 'none';
+            el.style.height = '';
+            el.style.overflow = '';
         });
 
-        const nextH = dialog.offsetHeight;
-        const nextHeaderH = header ? header.offsetHeight : 0;
-        const nextHeadHeights = heads.map(h => h.offsetHeight);
+        const nextHeights = targets.map(el => el.getBoundingClientRect().height);
+        const changed = targets.map((_, i) => prevHeights[i] > 0 && Math.abs(nextHeights[i] - prevHeights[i]) >= 0.5);
 
-        const bodyEl = dialog.querySelector('.oyiso-swatch-modal__body');
-        const bodyViewport = bodyEl ? (bodyEl.querySelector('[data-overlayscrollbars-viewport]') || bodyEl) : null;
-        const willOverflow = Boolean(bodyViewport && bodyViewport.scrollHeight > bodyViewport.clientHeight + 1);
-
-        const dialogChanged = Math.abs(nextH - prevH) >= 1;
-        const headerChanged = Boolean(header && Math.abs(nextHeaderH - prevHeaderH) >= 1);
-        const headsChanged = heads.some((_, i) => Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 1);
-
-        if (!dialogChanged && !headerChanged && !headsChanged) {
-            dialog.style.transition = prevDialogTrans;
-            if (header) header.style.transition = prevHeaderTrans;
-            heads.forEach((h, i) => { h.style.transition = prevHeadTrans[i]; });
+        if (!changed.some(Boolean)) {
+            targets.forEach((el, i) => { el.style.transition = prevTrans[i]; });
             return;
         }
 
-        // Suppress false transient scrollbar flash mid-transition when target content fits cleanly
-        if (!willOverflow) {
-            dialog.classList.add('is-resizing-fit');
-        } else {
-            dialog.classList.remove('is-resizing-fit');
-        }
-
-        // Pin outer dialog, header, and inner group heads at their exact starting heights so they glide in lockstep
-        if (dialogChanged) {
-            dialog.style.height = `${prevH}px`;
-        }
-        if (headerChanged) {
-            header.style.height = `${prevHeaderH}px`;
-            header.style.overflow = 'hidden';
-        }
-        heads.forEach((h, i) => {
-            if (Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 1) {
-                h.style.height = `${prevHeadHeights[i]}px`;
-                h.style.overflow = 'hidden';
+        targets.forEach((el, i) => {
+            if (changed[i]) {
+                el.style.height = `${prevHeights[i].toFixed(2)}px`;
+                el.style.overflow = 'hidden';
             }
         });
 
         void dialog.offsetHeight;
 
-        dialog.style.transition = prevDialogTrans;
-        if (header) header.style.transition = prevHeaderTrans;
-        heads.forEach((h, i) => { h.style.transition = prevHeadTrans[i]; });
-
-        if (dialogChanged) {
-            dialog.style.height = `${nextH}px`;
-        }
-        if (headerChanged) {
-            header.style.height = `${nextHeaderH}px`;
-        }
-        heads.forEach((h, i) => {
-            if (Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 1) {
-                h.style.height = `${nextHeadHeights[i]}px`;
+        targets.forEach((el, i) => {
+            el.style.transition = prevTrans[i];
+            if (changed[i]) {
+                el.style.height = `${nextHeights[i].toFixed(2)}px`;
             }
         });
 
