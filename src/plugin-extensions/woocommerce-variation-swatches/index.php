@@ -97,6 +97,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'card_swatch_size' => 34,
                 'tooltip_font_size' => 12,
                 'accent_color' => '#111827',
+                'accent_text_color' => '#ffffff',
             ];
         }
 
@@ -112,6 +113,20 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     ['color' => '#e11d48', 'label' => '绯红'],
                     ['color' => '#7c3aed', 'label' => '暮紫'],
                     ['color' => '#c2410c', 'label' => '焦糖橙'],
+                ],
+            ];
+        }
+
+        /** @return array{default: string, presets: list<array{color: string, label: string}>} */
+        public static function accentTextWidgetData(): array
+        {
+            return [
+                'default' => self::getDefaults()['accent_text_color'],
+                'presets' => [
+                    ['color' => '#ffffff', 'label' => '纯白'],
+                    ['color' => '#111827', 'label' => '曜石黑'],
+                    ['color' => '#f8fafc', 'label' => '柔白'],
+                    ['color' => '#1e293b', 'label' => '深岩灰'],
                 ],
             ];
         }
@@ -216,6 +231,18 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     $hex = sanitize_hex_color($rawAccent);
                     if ($hex) {
                         $out['accent_color'] = strtolower($hex);
+                    }
+                }
+            }
+
+            if (is_string($value['accent_text_color'] ?? null)) {
+                $rawAccentText = trim($value['accent_text_color']);
+                if ($rawAccentText === '') {
+                    $out['accent_text_color'] = '';
+                } else {
+                    $hex = sanitize_hex_color($rawAccentText);
+                    if ($hex) {
+                        $out['accent_text_color'] = strtolower($hex);
                     }
                 }
             }
@@ -455,7 +482,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             );
 
             $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#111827';
-            $onAccent = self::contrastingText($accent);
+            $onAccent = $settings['accent_text_color'] !== ''
+                ? $settings['accent_text_color']
+                : self::contrastingText($accent);
             $inlineCss = sprintf(
                 ':root{--oyiso-swatch-radius:%dpx;--oyiso-swatch-size:%dpx;--oyiso-card-swatch-size:%dpx;--oyiso-swatch-tooltip-size:%dpx;--oyiso-swatch-accent:%s;--oyiso-swatch-on-accent:%s;}',
                 $settings['border_radius'],
