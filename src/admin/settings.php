@@ -15,8 +15,8 @@ final class Oyiso_Admin_Settings
     private const FALLBACK_PRIORITY = 100;
     private const MENU = [
         'shop' => ['店铺管理', [
-            'shop/storefront-display' => '前台展示',
             'plugin-extensions/woocommerce-product-table' => '后台工具',
+            'shop/storefront-display' => '前台展示',
             'shop/checkout-shipping' => '结账与配送',
             'shop/order-notifications' => '订单通知',
         ]],
