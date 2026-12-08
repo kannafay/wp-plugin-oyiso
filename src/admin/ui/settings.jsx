@@ -424,10 +424,16 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
                         const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
                         if (useViewport) {
                             const targetY = Math.max(0, Math.round(scrollViewport.scrollTop + settingTop - stickyTop));
-                            if (typeof scrollViewport.scrollTo === 'function') {
-                                scrollViewport.scrollTo({ top: targetY, behavior });
-                            } else {
-                                scrollViewport.scrollTop = targetY;
+                            const panelHeight = panel.current?.closest?.('.oyiso-settings-collapsible')?.offsetHeight || 0;
+                            const willClampScroll = scrollViewport.scrollHeight > scrollViewport.clientHeight
+                                && panelHeight > 0
+                                && Math.max(0, scrollViewport.scrollHeight - panelHeight - scrollViewport.clientHeight) <= targetY;
+                            if (!willClampScroll) {
+                                if (typeof scrollViewport.scrollTo === 'function') {
+                                    scrollViewport.scrollTo({ top: targetY, behavior });
+                                } else {
+                                    scrollViewport.scrollTop = targetY;
+                                }
                             }
                         } else {
                             const targetY = Math.max(0, Math.round(window.scrollY + settingTop - stickyTop));

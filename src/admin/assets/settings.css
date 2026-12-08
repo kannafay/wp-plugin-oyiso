@@ -3242,20 +3242,24 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     min-block-size: 32px;
 }
 
-.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+.oyiso-setting-has-config:is([data-config-open="true"], :has(.oyiso-settings-collapsible[data-ending-style])) > .oyiso-setting-config-head {
     position: sticky;
     inset-block-start: calc(var(--oyiso-admin-bar) + 60px);
     z-index: 12;
 }
 
-.oyiso-settings-scroll-viewport .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+.oyiso-settings-scroll-viewport .oyiso-setting-has-config:is([data-config-open="true"], :has(.oyiso-settings-collapsible[data-ending-style])) > .oyiso-setting-config-head {
     inset-block-start: 0;
 }
 
-.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head[data-stuck="true"] {
+.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head[data-stuck="true"],
+.oyiso-setting-has-config:has(.oyiso-settings-collapsible[data-ending-style]) > .oyiso-setting-config-head {
     background: rgba(255, 255, 255, 0.94);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
+}
+
+.oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head[data-stuck="true"] {
     box-shadow: inset 0 -1px 0 0 var(--oyiso-border);
 }
 
@@ -4800,7 +4804,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
         overflow: visible;
     }
 
-    .oyiso-settings-scroll-viewport .oyiso-setting-has-config[data-config-open="true"] > .oyiso-setting-config-head {
+    .oyiso-settings-scroll-viewport .oyiso-setting-has-config:is([data-config-open="true"], :has(.oyiso-settings-collapsible[data-ending-style])) > .oyiso-setting-config-head {
         inset-block-start: calc(var(--oyiso-admin-bar) + 60px);
     }
 
