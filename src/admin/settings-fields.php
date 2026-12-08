@@ -94,6 +94,34 @@ final class Oyiso_Admin_Settings_Fields
         return true;
     }
 
+    public static function collectOptionIds(array $field): array
+    {
+        $id = (string) ($field['id'] ?? '');
+        if ($id !== '' && !self::isSelectableTabbed($field)) {
+            return [$id];
+        }
+        $ids = $id !== '' ? [$id] : [];
+        if (!empty($field['fields']) && is_array($field['fields'])) {
+            foreach ($field['fields'] as $child) {
+                if (is_array($child)) {
+                    $ids = array_merge($ids, self::collectOptionIds($child));
+                }
+            }
+        }
+        if (!empty($field['tabs']) && is_array($field['tabs'])) {
+            foreach ($field['tabs'] as $tab) {
+                if (!empty($tab['fields']) && is_array($tab['fields'])) {
+                    foreach ($tab['fields'] as $child) {
+                        if (is_array($child)) {
+                            $ids = array_merge($ids, self::collectOptionIds($child));
+                        }
+                    }
+                }
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
     private static function name(array $field, string $prefix): string
     {
         return $field['name'] ?? (!empty($field['id']) ? $prefix . '[' . $field['id'] . ']' : '');
@@ -180,7 +208,7 @@ final class Oyiso_Admin_Settings_Fields
                     </div>
                 </div>
                 <div class="oyiso-setting-config-body">
-                    <?php $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix); ?>
+                    <?php $this->renderAttachedConfig($attached, $attachedKey, $values, $prefix, $title); ?>
                 </div>
             <?php else: ?>
                 <?php if ($title !== ''): ?>
@@ -190,7 +218,16 @@ final class Oyiso_Admin_Settings_Fields
                     <?php
                     if (!empty($field['before'])) echo $field['before'];
                     if ($collapsible) {
-                        printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
+                        $collapsibleTitle = wp_strip_all_tags($title !== '' ? $title : '详细配置');
+                        $collapsibleResetIds = self::collectOptionIds($field);
+                        $resetAttrs = $collapsibleResetIds !== []
+                            ? sprintf(
+                                ' data-collapsible-reset-ids="%s" data-collapsible-title="%s"',
+                                esc_attr(wp_json_encode($collapsibleResetIds)),
+                                esc_attr($collapsibleTitle)
+                            )
+                            : '';
+                        printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"%s></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr($collapsibleTitle), $resetAttrs, esc_attr($key));
                     }
                     $this->renderControl($field, $key, $name, $value, $adv, $prefix, $values);
                     if ($collapsible) echo '</div>';
@@ -280,17 +317,19 @@ final class Oyiso_Admin_Settings_Fields
         }
     }
 
-    private function renderAttachedConfig(array $field, string $key, array $values, string $prefix): void
+    private function renderAttachedConfig(array $field, string $key, array $values, string $prefix, string $parentTitle = ''): void
     {
         $type = $field['type'];
         $id = $field['id'] ?? '';
         $name = self::name($field, $prefix);
         $value = $id !== '' ? ($field['value'] ?? $values[$id] ?? $field['default'] ?? '') : $values;
         $class = 'oyiso-setting-attached-config oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
+        $resetIds = self::collectOptionIds($field);
+        $resetTitle = wp_strip_all_tags($parentTitle !== '' ? $parentTitle : ($field['title'] ?? ''));
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>">
             <div class="oyiso-setting-body">
-                <div data-setting-collapsible="<?php echo esc_attr($key); ?>" data-collapsible-label="配置" data-collapsible-attached="1"></div>
+                <div data-setting-collapsible="<?php echo esc_attr($key); ?>" data-collapsible-label="配置" data-collapsible-attached="1"<?php if ($resetIds !== []): ?> data-collapsible-reset-ids="<?php echo esc_attr(wp_json_encode($resetIds)); ?>" data-collapsible-title="<?php echo esc_attr($resetTitle); ?>"<?php endif; ?>></div>
                 <div data-setting-collapsible-body="<?php echo esc_attr($key); ?>">
                     <?php
                     if (!empty($field['before'])) echo $field['before'];

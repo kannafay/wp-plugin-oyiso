@@ -308,7 +308,7 @@ function AdvancedSettings({ fields }) {
     );
 }
 
-function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
+function DependentDisclosure({ body, triggerSlot, label, attached, errors, resetIds = [], moduleTitle = '', saving = false, onReset = null }) {
     const panel = useRef(null);
     const closingCleanupRef = useRef(null);
     const [open, setOpen] = useState(false);
@@ -410,6 +410,22 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
             <ChevronDown size={13.5} strokeWidth={2} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
         </Collapsible.Trigger>
     );
+    const resetTargetTitle = moduleTitle || label;
+    const triggerControl = resetIds.length > 0 && onReset ? (
+        <div className="oyiso-dependent-disclosure-group">
+            {triggerButton}
+            <button
+                type="button"
+                className="oyiso-dependent-disclosure-reset"
+                aria-label={`重置「${resetTargetTitle}」默认配置`}
+                title={`重置「${resetTargetTitle}」默认配置`}
+                disabled={saving}
+                onClick={() => onReset({ mode: 'reset_fields', ids: resetIds, title: resetTargetTitle })}
+            >
+                <RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+        </div>
+    ) : triggerButton;
 
     return (
         <Collapsible.Root
@@ -499,7 +515,7 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
                 panel.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
             }}
         >
-            {triggerSlot ? createPortal(triggerButton, triggerSlot) : triggerButton}
+            {triggerSlot ? createPortal(triggerControl, triggerSlot) : triggerControl}
             <Collapsible.Panel className="oyiso-settings-collapsible oyiso-dependent-disclosure-panel" keepMounted>
                 <div ref={panel} className="oyiso-settings-collapsible-clip" />
             </Collapsible.Panel>
@@ -577,15 +593,22 @@ function ConfirmDialogHost() {
 function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
     const lastModeRef = useRef('');
     if (mode) lastModeRef.current = mode;
-    const isAll = (mode || lastModeRef.current) === 'reset_all';
+    const active = mode || lastModeRef.current;
+    const isAll = active === 'reset_all';
+    const isFields = Boolean(active && typeof active === 'object' && active.mode === 'reset_fields');
+    const targetTitle = isFields ? (active.title || pageTitle) : pageTitle;
     return (
         <AlertDialog.Root open={!!mode} onOpenChange={open => { if (!open) close(); }}>
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
-                <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={menuTrigger}>
+                <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={isFields ? undefined : menuTrigger}>
                     <div className="oyiso-settings-dialog-head">
                         <AlertDialog.Title>
-                            {isAll ? '恢复全部默认设置？' : `恢复「${pageTitle}」默认设置？`}
+                            {isAll
+                                ? '恢复全部默认设置？'
+                                : isFields
+                                    ? `恢复「${targetTitle}」默认配置？`
+                                    : `恢复「${pageTitle}」默认设置？`}
                         </AlertDialog.Title>
                         <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
                             <X size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -595,13 +618,15 @@ function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
                         <AlertDialog.Description>
                             {isAll
                                 ? '橘子猫头的全部设置项将重置为初始值，此操作不可撤销。'
-                                : `仅将「${pageTitle}」中的配置项重置为初始值，不影响其他页面。`}
+                                : isFields
+                                    ? `仅将「${targetTitle}」内的配置项重置为默认值并立即生效，不影响本页其他模块及开关状态。`
+                                    : `仅将「${pageTitle}」中的配置项重置为初始值，不影响其他页面。`}
                         </AlertDialog.Description>
                     </div>
                     <div className="oyiso-settings-dialog-footer">
                         <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
                         <button type="button" className="oyiso-settings-dialog-confirm" onClick={apply}>
-                            {isAll ? '确认恢复全部' : '确认恢复此页'}
+                            {isAll ? '确认恢复全部' : isFields ? '确认重置' : '确认恢复此页'}
                         </button>
                     </div>
                 </AlertDialog.Popup>
@@ -1166,6 +1191,15 @@ function Settings({ schema, config, form }) {
             const key = host.dataset.settingCollapsible;
             const body = form.querySelector('[data-setting-collapsible-body="' + key + '"]');
             const triggerSlot = form.querySelector('[data-setting-collapsible-trigger="' + key + '"]');
+            let resetIds = [];
+            if (host.dataset.collapsibleResetIds) {
+                try {
+                    const parsed = JSON.parse(host.dataset.collapsibleResetIds);
+                    if (Array.isArray(parsed)) {
+                        resetIds = parsed.filter(id => typeof id === 'string' && id !== '');
+                    }
+                } catch { /* ignore malformed dataset */ }
+            }
             return body ? {
                 key,
                 host,
@@ -1173,6 +1207,8 @@ function Settings({ schema, config, form }) {
                 triggerSlot,
                 attached: host.dataset.collapsibleAttached === '1',
                 label: host.dataset.collapsibleLabel || '详细配置',
+                moduleTitle: host.dataset.collapsibleTitle || '',
+                resetIds,
             } : null;
         }).filter(Boolean)
     ), [form]);
@@ -1227,6 +1263,7 @@ function Settings({ schema, config, form }) {
     const revision = useRef(0);
     const baselineSnapshot = useRef(null);
     const baselineSettingsRef = useRef(null);
+    const pendingBaselineResetIdsRef = useRef(null);
     const baselineFieldsRef = useRef(baselineFields);
     baselineFieldsRef.current = baselineFields;
 
@@ -1771,7 +1808,7 @@ function Settings({ schema, config, form }) {
         return () => document.removeEventListener('oyiso-settings-notice', notice);
     }, [addToast]);
 
-    async function save(operation) {
+    async function save(operation, extra = null) {
         if (pending.current) return;
         pending.current = true;
         setSaving(true);
@@ -1779,8 +1816,10 @@ function Settings({ schema, config, form }) {
         window.tinymce?.triggerSave?.();
         const submittedRevision = revision.current;
         const snapshot = operation === 'save' ? submittedSettings(form) : null;
+        const resetIds = operation === 'reset_fields' && Array.isArray(extra?.ids) ? extra.ids : [];
         const values = new URLSearchParams();
         if (operation === 'save') values.set('settings', JSON.stringify(snapshot));
+        if (operation === 'reset_fields') values.set('settings', JSON.stringify(resetIds));
         values.set('action', config.action);
         values.set('nonce', config.nonce);
         values.set('operation', operation);
@@ -1809,6 +1848,50 @@ function Settings({ schema, config, form }) {
                 baselineFieldsRef.current = nextFields;
                 setBaselineFields(nextFields);
                 setFieldRevertEpochs({});
+            } else if (operation === 'reset_fields' && resetIds.length > 0) {
+                const idSet = new Set(resetIds);
+                const matchesReset = field => {
+                    if (typeof field.name !== 'string') return false;
+                    const match = field.name.match(/^oyiso\[([^\]]+)\]/);
+                    return Boolean(match && idSet.has(match[1]));
+                };
+                const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
+                if (serverOptions) {
+                    const currentFields = baselineFieldsRef.current;
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions);
+                    const nextFields = currentFields.map((field, index) => (matchesReset(field) ? updatedAll[index] : field));
+                    baselineFieldsRef.current = nextFields;
+                    setBaselineFields(nextFields);
+
+                    pendingBaselineResetIdsRef.current = idSet;
+
+                    const bumpedKeys = [];
+                    for (const field of nextFields) {
+                        if (!matchesReset(field)) continue;
+                        bumpedKeys.push(field.key);
+                        const host = form.querySelector('[data-setting-control="' + field.key + '"]');
+                        if (host && window.tinymce?.editors?.length) {
+                            const nextVal = typeof field.value === 'string' ? field.value : '';
+                            for (const editor of window.tinymce.editors) {
+                                const textarea = editor.getElement?.();
+                                if (textarea && host.contains(textarea)) {
+                                    textarea.defaultValue = nextVal;
+                                    editor.setContent(nextVal);
+                                }
+                            }
+                        }
+                    }
+                    if (bumpedKeys.length > 0) {
+                        setFieldRevertEpochs(prev => {
+                            const next = { ...prev };
+                            for (const key of bumpedKeys) {
+                                next[key] = (next[key] || 0) + 1;
+                            }
+                            return next;
+                        });
+                    }
+                    setSingleRevertTick(tick => tick + 1);
+                }
             } else if (operation !== 'save') {
                 if (result.data.options && typeof result.data.options === 'object') {
                     const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options);
@@ -1822,7 +1905,9 @@ function Settings({ schema, config, form }) {
                 rejected.length > 0
                 || (submittedRevision !== revision.current && formSnapshot(form) !== baselineSnapshot.current)
             );
-            if (stillDirty) {
+            if (operation === 'reset_fields') {
+                // Selective module reset preserves other modules' unsaved edits; singleRevertTick re-syncs dirty state after commit.
+            } else if (stillDirty) {
                 syncDirtyState();
             } else {
                 setDirtyItems([]);
@@ -1838,9 +1923,12 @@ function Settings({ schema, config, form }) {
                 const section = first?.closest('[data-section-id]');
                 if (section) select(section.dataset.sectionId);
             }
-            showSaveResult(rejected.length ? '请检查标记的设置。' : result.data.notice, !!rejected.length);
+            const successNotice = operation === 'reset_fields' && extra?.title
+                ? `已恢复「${extra.title}」默认配置`
+                : result.data.notice;
+            showSaveResult(rejected.length ? '请检查标记的设置。' : successNotice, !!rejected.length);
             document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: { ...result.data, operation } }));
-            if (operation !== 'save') {
+            if (operation !== 'save' && operation !== 'reset_fields') {
                 document.dispatchEvent(new CustomEvent('oyiso-settings-restored'));
             }
         } catch (error) {
@@ -1928,6 +2016,21 @@ function Settings({ schema, config, form }) {
     useLayoutEffect(() => {
         if (singleRevertTick === 0) return;
         refreshDependencies(form);
+        const resetIdSet = pendingBaselineResetIdsRef.current;
+        if (resetIdSet) {
+            pendingBaselineResetIdsRef.current = null;
+            const fresh = submittedSettings(form);
+            const nextBaseline = { ...(baselineSettingsRef.current || {}) };
+            for (const id of resetIdSet) {
+                if (Object.hasOwn(fresh, id)) {
+                    nextBaseline[id] = fresh[id];
+                } else {
+                    delete nextBaseline[id];
+                }
+            }
+            baselineSettingsRef.current = nextBaseline;
+            baselineSnapshot.current = JSON.stringify(nextBaseline);
+        }
         syncDirtyState();
         requestAnimationFrame(() => window.jQuery?.(document).trigger('wp-pin-menu'));
     }, [form, singleRevertTick]);
@@ -2069,6 +2172,10 @@ function Settings({ schema, config, form }) {
                     label={item.label}
                     attached={item.attached}
                     errors={errors}
+                    resetIds={item.resetIds}
+                    moduleTitle={item.moduleTitle}
+                    saving={saving}
+                    onReset={setReset}
                 />,
                 item.host,
                 item.key
@@ -2087,9 +2194,13 @@ function Settings({ schema, config, form }) {
                 menuTrigger={menuTrigger}
                 close={() => setReset('')}
                 apply={() => {
-                    const operation = reset;
+                    const target = reset;
                     setReset('');
-                    save(operation);
+                    if (target && typeof target === 'object' && target.mode === 'reset_fields') {
+                        save('reset_fields', target);
+                    } else if (target) {
+                        save(target);
+                    }
                 }}
             />
             <ConfirmDialogHost />

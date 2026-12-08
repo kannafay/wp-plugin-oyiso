@@ -199,6 +199,16 @@ final class Oyiso_Admin_Settings
                 }
                 continue;
             }
+            if ($id === '' && ($field['type'] ?? '') === 'tabbed' && !empty($field['tabs']) && is_array($field['tabs'])) {
+                foreach ($field['tabs'] as $tab) {
+                    if (!empty($tab['fields']) && is_array($tab['fields'])) {
+                        foreach (self::flattenFields($tab['fields']) as $child) {
+                            $flat[] = $child;
+                        }
+                    }
+                }
+                continue;
+            }
             if (Oyiso_Admin_Settings_Fields::isSelectableTabbed($field)) {
                 $flat[] = $field;
                 foreach ($field['tabs'] as $tab) {
@@ -330,6 +340,21 @@ final class Oyiso_Admin_Settings
             $options = array_replace($options, self::defaults($pages[$page]['fields']));
         } elseif ($operation === 'reset_all') {
             $options = array_replace($options, self::defaults($fields));
+        } elseif ($operation === 'reset_fields') {
+            $ids = array_values(array_unique(array_filter(
+                $incoming,
+                static fn(mixed $item): bool => is_string($item) && $item !== ''
+            )));
+            $subset = [];
+            foreach ($ids as $id) {
+                if (isset($fields[$id])) {
+                    $subset[] = $fields[$id];
+                }
+            }
+            if ($subset === []) {
+                return new WP_Error('oyiso_settings_reset_fields', '未找到可重置的配置项。', ['status' => 400]);
+            }
+            $options = array_replace($options, self::defaults($subset));
         } elseif ($operation === 'save') {
             foreach ($fields as $id => $field) {
                 if (!array_key_exists($id, $incoming)) continue;
@@ -364,9 +389,12 @@ final class Oyiso_Admin_Settings
         $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? sanitize_key(wp_unslash($_POST['operation'])) : '';
         $page = isset($_POST['section']) && is_string($_POST['section']) ? sanitize_text_field(wp_unslash($_POST['section'])) : '';
         $json = isset($_POST['settings']) && is_string($_POST['settings']) ? wp_unslash($_POST['settings']) : '';
-        $incoming = $operation === 'save' ? json_decode($json, true) : [];
+        $incoming = in_array($operation, ['save', 'reset_fields'], true) ? json_decode($json, true) : [];
         if ($operation === 'save' && (!is_array($incoming) || !$incoming)) {
             wp_send_json_error(['error' => '没有收到设置字段。'], 400);
+        }
+        if ($operation === 'reset_fields' && (!is_array($incoming) || !$incoming)) {
+            wp_send_json_error(['error' => '未指定要重置的配置项。'], 400);
         }
         $result = self::save($operation, $page, $incoming);
         if (is_wp_error($result)) {

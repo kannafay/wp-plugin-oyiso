@@ -973,3 +973,101 @@ test('value-bound tabbed_select reuses SettingTabs for switching panels, dirty d
     assert.equal(panels[1].hidden, true);
     assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
 });
+
+test('attached collapsible split button resets only its own module fields after confirmation and keeps sibling unsaved edits', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-mod-text',
+                id: 'title',
+                name: 'oyiso[oyiso_wc_checkout_maintenance_options][title]',
+                type: 'text',
+                title: '弹窗标题',
+                value: 'Custom Title',
+                default: 'Default Title',
+            },
+        ],
+        extraHtml: `<div class="oyiso-setting oyiso-setting-has-config" data-setting-id="oyiso_mod_reset_test">
+            <div class="oyiso-setting-config-head">
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">下单维护测试</span></div>
+                <div class="oyiso-setting-body">
+                    <div class="oyiso-setting-switch-row">
+                        <div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="oyiso-setting-99"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="oyiso-setting-config-body">
+                <div class="oyiso-setting-attached-config" data-setting-id="oyiso_wc_checkout_maintenance_options">
+                    <div class="oyiso-setting-body">
+                        <div data-setting-collapsible="oyiso-setting-99" data-collapsible-label="配置" data-collapsible-attached="1" data-collapsible-reset-ids='["oyiso_wc_checkout_maintenance_options"]' data-collapsible-title="下单维护测试"></div>
+                        <div data-setting-collapsible-body="oyiso-setting-99">
+                            <div class="oyiso-setting">
+                                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-mod-text"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`,
+    });
+    await settle();
+
+    // Make an unsaved edit on an unrelated sibling setting first.
+    const radioCards = [...f.document.querySelectorAll('.oyiso-radio-card .oyiso-choice-radio')];
+    radioCards[1].click();
+    await settle();
+    assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'));
+
+    // Split button has both toggle trigger and always-visible reset button.
+    const group = f.document.querySelector('[data-setting-collapsible-trigger="oyiso-setting-99"] .oyiso-dependent-disclosure-group');
+    assert.ok(group, 'split button group should render');
+    const resetBtn = group.querySelector('.oyiso-dependent-disclosure-reset');
+    assert.ok(resetBtn, 'module reset button should be always visible');
+
+    let postedBody = null;
+    f.window.fetch = async (_url, init) => {
+        postedBody = Object.fromEntries(new URLSearchParams(init.body));
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '已恢复默认设置',
+                        errors: {},
+                        options: {
+                            oyiso_wc_checkout_maintenance_options: { title: 'Default Title' },
+                        },
+                    },
+                };
+            },
+        };
+    };
+
+    // Click reset icon -> opens confirmation dialog.
+    resetBtn.click();
+    await settle();
+    const dialogTitle = f.document.querySelector('.oyiso-settings-dialog-head')?.textContent || '';
+    assert.match(dialogTitle, /下单维护测试/);
+
+    const confirmBtn = f.document.querySelector('.oyiso-settings-dialog-confirm');
+    assert.ok(confirmBtn);
+    confirmBtn.click();
+    await settle(40);
+
+    assert.equal(postedBody?.operation, 'reset_fields');
+    assert.equal(postedBody?.settings, '["oyiso_wc_checkout_maintenance_options"]');
+
+    // Target module field reset in place to server default.
+    const titleInput = f.document.querySelector('input[name="oyiso[oyiso_wc_checkout_maintenance_options][title]"]');
+    assert.equal(titleInput.value, 'Default Title');
+
+    // Sibling unsaved edit is preserved and ONLY that sibling remains in unsaved diff.
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'unrelated sibling unsaved edit must remain tracked');
+    unsavedTrigger.click();
+    await settle();
+    const unsavedItems = [...f.document.querySelectorAll('.oyiso-unsaved-item-title')].map(el => el.textContent);
+    assert.deepEqual(unsavedItems, ['触发方式']);
+});
