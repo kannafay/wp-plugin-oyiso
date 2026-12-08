@@ -1140,14 +1140,23 @@
 
     let modalSizeTimer = null;
 
+    function resetDialogSizeStyles(dialog) {
+        if (!dialog) return;
+        dialog.style.height = '';
+        dialog.style.width = '';
+        dialog.querySelectorAll('.oyiso-swatch-modal__group-head').forEach(head => {
+            head.style.height = '';
+            head.style.overflow = '';
+        });
+    }
+
     function animateDialogSizeChange(dialog, mutateFn) {
         const root = document.getElementById('oyiso-swatch-modal');
         const shouldAnimate = Boolean(root && root.classList.contains('is-open') && dialog.isConnected);
         if (!shouldAnimate) {
             clearTimeout(modalSizeTimer);
             modalSizeTimer = null;
-            dialog.style.height = '';
-            dialog.style.width = '';
+            resetDialogSizeStyles(dialog);
             mutateFn();
             return;
         }
@@ -1155,6 +1164,8 @@
         const prevRect = dialog.getBoundingClientRect();
         const prevH = prevRect.height;
         const prevW = prevRect.width;
+        const heads = Array.from(dialog.querySelectorAll('.oyiso-swatch-modal__group-head'));
+        const prevHeadHeights = heads.map(h => h.getBoundingClientRect().height);
 
         clearTimeout(modalSizeTimer);
         modalSizeTimer = null;
@@ -1165,34 +1176,66 @@
             return;
         }
 
-        const prevTransition = dialog.style.transition;
+        // Measure natural target sizes cleanly with transitions temporarily paused
+        const prevDialogTrans = dialog.style.transition;
+        const prevHeadTrans = heads.map(h => h.style.transition);
         dialog.style.transition = 'none';
         dialog.style.height = '';
         dialog.style.width = '';
+        heads.forEach(h => {
+            h.style.transition = 'none';
+            h.style.height = '';
+            h.style.overflow = '';
+        });
+
         const nextRect = dialog.getBoundingClientRect();
         const nextH = nextRect.height;
         const nextW = nextRect.width;
+        const nextHeadHeights = heads.map(h => h.getBoundingClientRect().height);
 
-        if (Math.abs(nextH - prevH) < 1 && Math.abs(nextW - prevW) < 1) {
-            dialog.style.transition = prevTransition;
+        const dialogChanged = Math.abs(nextH - prevH) >= 0.5 || Math.abs(nextW - prevW) >= 0.5;
+        const headsChanged = heads.some((_, i) => Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 0.5);
+
+        if (!dialogChanged && !headsChanged) {
+            dialog.style.transition = prevDialogTrans;
+            heads.forEach((h, i) => { h.style.transition = prevHeadTrans[i]; });
             return;
         }
 
-        dialog.style.height = `${prevH}px`;
-        dialog.style.width = `${prevW}px`;
+        // Pin both outer dialog and inner group heads at their exact starting heights so they glide in lockstep
+        if (dialogChanged) {
+            dialog.style.height = `${prevH}px`;
+            dialog.style.width = `${prevW}px`;
+        }
+        heads.forEach((h, i) => {
+            if (Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 0.5) {
+                h.style.height = `${prevHeadHeights[i]}px`;
+                h.style.overflow = 'hidden';
+            }
+        });
+
         void dialog.offsetHeight;
-        dialog.style.transition = prevTransition;
-        dialog.style.height = `${nextH}px`;
-        dialog.style.width = `${nextW}px`;
+
+        dialog.style.transition = prevDialogTrans;
+        heads.forEach((h, i) => { h.style.transition = prevHeadTrans[i]; });
+
+        if (dialogChanged) {
+            dialog.style.height = `${nextH}px`;
+            dialog.style.width = `${nextW}px`;
+        }
+        heads.forEach((h, i) => {
+            if (Math.abs(nextHeadHeights[i] - prevHeadHeights[i]) >= 0.5) {
+                h.style.height = `${nextHeadHeights[i]}px`;
+            }
+        });
 
         modalSizeTimer = setTimeout(() => {
             modalSizeTimer = null;
-            dialog.style.height = '';
-            dialog.style.width = '';
+            resetDialogSizeStyles(dialog);
             if (modalScrollbar) {
                 try { modalScrollbar.update(true); } catch { /* ignore */ }
             }
-        }, 260);
+        }, 280);
     }
 
     function syncModalInPlace(dialog) {
@@ -1313,8 +1356,7 @@
         if (!modalState.open) {
             clearTimeout(modalSizeTimer);
             modalSizeTimer = null;
-            dialog.style.height = '';
-            dialog.style.width = '';
+            resetDialogSizeStyles(dialog);
             root.classList.remove('is-open');
             root.setAttribute('aria-hidden', 'true');
             unlockPageScroll();
