@@ -117,7 +117,7 @@ final class SettingsTest extends TestCase
         self::assertSame($this->original, get_option('oyiso', null));
     }
 
-    public function testCascadingDependentFieldsNestInsideParentBodyAndUseRadioForSingleChoice(): void
+    public function testCascadingDependentFieldsNestInsideParentBodyAndUseSelectForSingleChoice(): void
     {
         $pages = Oyiso_Admin_Settings::layout()[1];
         $renderer = new Oyiso_Admin_Settings_Fields();
@@ -130,21 +130,32 @@ final class SettingsTest extends TestCase
         $html = (string) ob_get_clean();
 
         $controlTypes = [];
+        $groupSubTypes = [];
         foreach ($renderer->controls() as $control) {
             self::assertNotSame('button_set', $control['type'], 'Single-choice fields must not use button_set');
             if (!empty($control['id'])) {
                 $controlTypes[$control['id']] = $control['type'];
             }
+            if ($control['type'] === 'group' && !empty($control['fields'])) {
+                foreach ($control['fields'] as $sub) {
+                    if (!empty($sub['id'])) {
+                        $groupSubTypes[$control['id'] . '.' . $sub['id']] = $sub['type'] ?? null;
+                    }
+                }
+            }
         }
 
-        // Content-switching selectors use value-bound segmented tabs; pure single-choice fields use radio.
+        // Content-switching selectors use value-bound segmented tabs; pure single-choice fields use select dropdowns.
         self::assertSame('tabbed_select', $controlTypes['opt-disable-comments-scope'] ?? null);
         if (isset($pages['shop/storefront-display'])) {
             self::assertSame('tabbed_select', $controlTypes['card_mode'] ?? null);
             self::assertSame('tabbed_select', $controlTypes['accent_text_mode'] ?? null);
-            self::assertSame('radio', $controlTypes['after_add_to_cart'] ?? null);
-            self::assertSame('radio', $controlTypes['default_style'] ?? null);
-            self::assertSame('radio', $controlTypes['oos_behavior'] ?? null);
+            self::assertSame('select', $controlTypes['after_add_to_cart'] ?? null);
+            self::assertSame('select', $controlTypes['default_style'] ?? null);
+            self::assertSame('select', $controlTypes['oos_behavior'] ?? null);
+        }
+        if (isset($pages['shop/order-notifications']) && isset($groupSubTypes['telegram_channels.send_mode'])) {
+            self::assertSame('select', $groupSubTypes['telegram_channels.send_mode']);
         }
 
         $dom = new DOMDocument();

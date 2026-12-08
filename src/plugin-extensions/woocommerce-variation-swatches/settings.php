@@ -111,8 +111,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'after_add_to_cart',
-                                'type' => 'radio',
-                                'inline' => true,
+                                'type' => 'select',
                                 'title' => '加购后行为',
                                 'options' => [
                                     'stay' => '仅提示',
@@ -148,8 +147,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                         'fields' => [
                             [
                                 'id' => 'default_style',
-                                'type' => 'radio',
-                                'inline' => true,
+                                'type' => 'select',
                                 'title' => '默认属性样式',
                                 'options' => [
                                     'auto_image' => '自动变体图',
@@ -170,8 +168,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             ],
                             [
                                 'id' => 'oos_behavior',
-                                'type' => 'radio',
-                                'inline' => true,
+                                'type' => 'select',
                                 'title' => '缺货 / 不可用样式',
                                 'options' => [
                                     'cross' => '置灰斜线',
