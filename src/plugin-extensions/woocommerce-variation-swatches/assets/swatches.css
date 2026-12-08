@@ -8,7 +8,6 @@
     --oyiso-swatch-bg: #ffffff;
     --oyiso-swatch-surface: #f8f9fb;
     --oyiso-swatch-border: #d8dde6;
-    --oyiso-swatch-border-hover: #64748b;
     --oyiso-swatch-text: #111827;
     --oyiso-swatch-muted: #64748b;
     --oyiso-swatch-ease: cubic-bezier(0.32, 0.72, 0, 1);
@@ -211,7 +210,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
 }
 
 /* Unselected hover: calm accent preview border + soft halo (no scale, no image zoom, no click bounce) */
-.oyiso-swatches .oyiso-swatch:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
+.oyiso-swatches .oyiso-swatch:hover:not(.is-selected, .oyiso-swatch--more):not(:disabled):not(.is-oos):not(.is-unavailable) {
     border-color: rgba(17, 24, 39, 0.55) !important;
     border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 60%, var(--oyiso-swatch-border)) !important;
     box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px rgba(17, 24, 39, 0.1) !important;
@@ -418,15 +417,21 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     padding: 0 7px !important;
     white-space: nowrap !important;
     font-size: 12px !important;
-    color: var(--oyiso-swatch-muted) !important;
-    background: var(--oyiso-swatch-surface) !important;
-    border-color: var(--oyiso-swatch-border) !important;
+    color: inherit !important;
+    background: transparent !important;
+    border-color: currentColor !important;
+    border-color: color-mix(in srgb, currentColor 30%, transparent) !important;
 }
 
-.oyiso-swatches .oyiso-swatch--more:hover {
-    color: var(--oyiso-swatch-text) !important;
-    border-color: var(--oyiso-swatch-border-hover) !important;
-    background: #eef1f6 !important;
+.oyiso-swatches .oyiso-swatch--more:hover:not(:disabled) {
+    border-color: currentColor !important;
+    border-color: color-mix(in srgb, currentColor 65%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent) !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more:focus-visible {
+    outline-color: currentColor !important;
 }
 
 /* Out-of-stock / unavailable states: dim inner media/text only so border & slash stay crisp */
