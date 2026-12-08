@@ -722,8 +722,12 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     overflow: hidden;
     opacity: 0;
     transform: translate3d(0, 10px, 0) scale(0.985);
-    transition: opacity 200ms ease, transform 240ms var(--oyiso-swatch-ease);
-    will-change: transform, opacity;
+    transition:
+        opacity 200ms ease,
+        transform 240ms var(--oyiso-swatch-ease),
+        height 240ms var(--oyiso-swatch-ease),
+        width 240ms var(--oyiso-swatch-ease);
+    will-change: transform, opacity, height;
 }
 
 .oyiso-swatch-modal.is-open .oyiso-swatch-modal__dialog {
@@ -811,6 +815,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    min-height: 22px;
     font-size: 15px;
     font-weight: 600;
     line-height: 1.3;
@@ -934,12 +939,14 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     align-items: baseline;
     justify-content: flex-start;
     gap: 6px;
+    min-height: 20px;
     font-size: 13px;
     line-height: 1.4;
 }
 
 .oyiso-swatch-modal__group-label {
     font-weight: 600;
+    line-height: 1.4;
     color: var(--oyiso-swatch-text);
     flex-shrink: 0;
 }
@@ -948,6 +955,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     color: var(--oyiso-swatch-muted);
     font-size: 12.5px;
     font-weight: 400;
+    line-height: 1.4;
     min-width: 0;
     overflow-wrap: break-word;
 }
@@ -1179,7 +1187,11 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
         margin-bottom: -48px;
         background: var(--oyiso-swatch-surface);
         transform: translate3d(0, 100%, 0);
-        transition: transform 260ms var(--oyiso-swatch-ease), opacity 200ms ease;
+        transition:
+            transform 260ms var(--oyiso-swatch-ease),
+            opacity 200ms ease,
+            height 240ms var(--oyiso-swatch-ease),
+            width 240ms var(--oyiso-swatch-ease);
     }
 
     .oyiso-swatch-modal__footer {

@@ -338,13 +338,18 @@
             // Keep tooltip visible briefly on touch devices so mobile users can read the tapped option name
             showTooltip(swatch, 1800);
         } else {
-            // Desktop: keep tooltip visible while hovered; re-align after layout updates (e.g. selected label change)
+            // Desktop: keep tooltip visible while hovered; re-align after layout/modal height transitions
             showTooltip(swatch);
             requestAnimationFrame(() => {
                 if (tipActiveEl === swatch && (!swatch.matches || swatch.matches(':hover'))) {
                     showTooltip(swatch);
                 }
             });
+            setTimeout(() => {
+                if (tipActiveEl === swatch && (!swatch.matches || swatch.matches(':hover'))) {
+                    showTooltip(swatch);
+                }
+            }, 260);
         }
     }
 
@@ -1078,112 +1083,168 @@
             </div>`;
     }
 
+    let modalSizeTimer = null;
+
+    function animateDialogSizeChange(dialog, mutateFn) {
+        const root = document.getElementById('oyiso-swatch-modal');
+        const shouldAnimate = Boolean(root && root.classList.contains('is-open') && dialog.isConnected);
+        if (!shouldAnimate) {
+            clearTimeout(modalSizeTimer);
+            modalSizeTimer = null;
+            dialog.style.height = '';
+            dialog.style.width = '';
+            mutateFn();
+            return;
+        }
+
+        const prevRect = dialog.getBoundingClientRect();
+        const prevH = prevRect.height;
+        const prevW = prevRect.width;
+
+        clearTimeout(modalSizeTimer);
+        modalSizeTimer = null;
+
+        mutateFn();
+
+        if (prevH <= 0 || prevW <= 0) {
+            return;
+        }
+
+        const prevTransition = dialog.style.transition;
+        dialog.style.transition = 'none';
+        dialog.style.height = '';
+        dialog.style.width = '';
+        const nextRect = dialog.getBoundingClientRect();
+        const nextH = nextRect.height;
+        const nextW = nextRect.width;
+
+        if (Math.abs(nextH - prevH) < 1 && Math.abs(nextW - prevW) < 1) {
+            dialog.style.transition = prevTransition;
+            return;
+        }
+
+        dialog.style.height = `${prevH}px`;
+        dialog.style.width = `${prevW}px`;
+        void dialog.offsetHeight;
+        dialog.style.transition = prevTransition;
+        dialog.style.height = `${nextH}px`;
+        dialog.style.width = `${nextW}px`;
+
+        modalSizeTimer = setTimeout(() => {
+            modalSizeTimer = null;
+            dialog.style.height = '';
+            dialog.style.width = '';
+        }, 260);
+    }
+
     function syncModalInPlace(dialog) {
         const p = modalState.product;
         if (!p) return;
 
-        const matched = findExactVariation(p.variations || [], p.attributes || [], modalState.selected);
+        animateDialogSizeChange(dialog, () => {
+            const matched = findExactVariation(p.variations || [], p.attributes || [], modalState.selected);
 
-        // Pick best preview image: matched variation -> selected primary term -> product default
-        let previewImg = matched && matched.image ? matched.image : '';
-        if (!previewImg && p.attributes && p.attributes.length) {
-            for (let i = 0; i < p.attributes.length; i++) {
-                const attr = p.attributes[i];
-                const chosenSlug = modalState.selected[attr.key];
-                if (!chosenSlug) continue;
-                const term = (attr.terms || []).find(t => t.slug === chosenSlug);
-                if (term && (term.catalog_image || term.image)) {
-                    previewImg = term.catalog_image || term.image;
-                    break;
+            // Pick best preview image: matched variation -> selected primary term -> product default
+            let previewImg = matched && matched.image ? matched.image : '';
+            if (!previewImg && p.attributes && p.attributes.length) {
+                for (let i = 0; i < p.attributes.length; i++) {
+                    const attr = p.attributes[i];
+                    const chosenSlug = modalState.selected[attr.key];
+                    if (!chosenSlug) continue;
+                    const term = (attr.terms || []).find(t => t.slug === chosenSlug);
+                    if (term && (term.catalog_image || term.image)) {
+                        previewImg = term.catalog_image || term.image;
+                        break;
+                    }
                 }
             }
-        }
-        if (!previewImg) previewImg = p.image || p.thumb || '';
+            if (!previewImg) previewImg = p.image || p.thumb || '';
 
-        const imgEl = dialog.querySelector('[data-oyiso-modal-img]');
-        if (imgEl && previewImg && imgEl.getAttribute('src') !== previewImg) {
-            imgEl.classList.add('is-swapping');
-            imgEl.setAttribute('src', previewImg);
-            requestAnimationFrame(() => imgEl.classList.remove('is-swapping'));
-        }
+            const imgEl = dialog.querySelector('[data-oyiso-modal-img]');
+            if (imgEl && previewImg && imgEl.getAttribute('src') !== previewImg) {
+                imgEl.classList.add('is-swapping');
+                imgEl.setAttribute('src', previewImg);
+                requestAnimationFrame(() => imgEl.classList.remove('is-swapping'));
+            }
 
-        const priceEl = dialog.querySelector('[data-oyiso-modal-price]');
-        if (priceEl) {
-            const nextPrice = (matched && matched.price_html) ? matched.price_html : (p.price_html || '');
-            if (priceEl.innerHTML !== nextPrice) priceEl.innerHTML = nextPrice;
-        }
+            const priceEl = dialog.querySelector('[data-oyiso-modal-price]');
+            if (priceEl) {
+                const nextPrice = (matched && matched.price_html) ? matched.price_html : (p.price_html || '');
+                if (priceEl.innerHTML !== nextPrice) priceEl.innerHTML = nextPrice;
+            }
 
-        const ready = Boolean(matched && matched.in_stock && matched.is_purchasable);
-        const stockEl = dialog.querySelector('[data-oyiso-modal-stock]');
-        if (stockEl) {
-            stockEl.textContent = matched
-                ? (matched.availability_html || (ready ? (i18n.inStock || 'In stock') : (i18n.outOfStock || 'Out of stock')))
-                : '';
-            stockEl.classList.toggle('is-oos', Boolean(matched && !ready));
-        }
+            const ready = Boolean(matched && matched.in_stock && matched.is_purchasable);
+            const stockEl = dialog.querySelector('[data-oyiso-modal-stock]');
+            if (stockEl) {
+                stockEl.textContent = matched
+                    ? (matched.availability_html || (ready ? (i18n.inStock || 'In stock') : (i18n.outOfStock || 'Out of stock')))
+                    : '';
+                stockEl.classList.toggle('is-oos', Boolean(matched && !ready));
+            }
 
-        const skuEl = dialog.querySelector('[data-oyiso-modal-sku]');
-        if (skuEl) {
-            const sku = (matched && matched.sku) ? matched.sku : (p.sku || '');
-            const skuText = settings.modalShowSku && sku ? `${i18n.sku || 'SKU'}: ${sku}` : '';
-            skuEl.textContent = skuText;
-            if (skuText) skuEl.setAttribute('title', skuText);
-            else skuEl.removeAttribute('title');
-        }
+            const skuEl = dialog.querySelector('[data-oyiso-modal-sku]');
+            if (skuEl) {
+                const sku = (matched && matched.sku) ? matched.sku : (p.sku || '');
+                const skuText = settings.modalShowSku && sku ? `${i18n.sku || 'SKU'}: ${sku}` : '';
+                skuEl.textContent = skuText;
+                if (skuText) skuEl.setAttribute('title', skuText);
+                else skuEl.removeAttribute('title');
+            }
 
-        const errEl = dialog.querySelector('[data-oyiso-modal-error]');
-        if (errEl) errEl.textContent = modalState.error || '';
+            const errEl = dialog.querySelector('[data-oyiso-modal-error]');
+            if (errEl) errEl.textContent = modalState.error || '';
 
-        // Update swatches in place without rebuilding DOM (preserves scroll, focus, and smooth CSS transitions)
-        (p.attributes || []).forEach(attr => {
-            const group = dialog.querySelector(`[data-oyiso-modal-group="${escapeSelector(attr.key)}"]`);
-            if (!group) return;
-            const chosenSlug = modalState.selected[attr.key] || '';
-            const chosenTerm = (attr.terms || []).find(t => t.slug === chosenSlug);
-            const valEl = group.querySelector('[data-oyiso-modal-group-val]');
-            if (valEl) valEl.textContent = chosenTerm ? chosenTerm.label : '';
+            // Update swatches in place without rebuilding DOM (preserves scroll, focus, and smooth CSS transitions)
+            (p.attributes || []).forEach(attr => {
+                const group = dialog.querySelector(`[data-oyiso-modal-group="${escapeSelector(attr.key)}"]`);
+                if (!group) return;
+                const chosenSlug = modalState.selected[attr.key] || '';
+                const chosenTerm = (attr.terms || []).find(t => t.slug === chosenSlug);
+                const valEl = group.querySelector('[data-oyiso-modal-group-val]');
+                if (valEl) valEl.textContent = chosenTerm ? chosenTerm.label : '';
 
-            group.querySelectorAll('[data-oyiso-modal-swatch]').forEach(btn => {
-                const slug = btn.getAttribute('data-value') || '';
-                const isSel = chosenSlug !== '' && slug === chosenSlug;
-                const avail = isTermAvailable(p.variations || [], attr.key, slug, modalState.selected);
-                btn.classList.toggle('is-selected', isSel);
-                btn.classList.toggle('is-unavailable', !avail);
-                btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
-                btn.disabled = !avail;
+                group.querySelectorAll('[data-oyiso-modal-swatch]').forEach(btn => {
+                    const slug = btn.getAttribute('data-value') || '';
+                    const isSel = chosenSlug !== '' && slug === chosenSlug;
+                    const avail = isTermAvailable(p.variations || [], attr.key, slug, modalState.selected);
+                    btn.classList.toggle('is-selected', isSel);
+                    btn.classList.toggle('is-unavailable', !avail);
+                    btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+                    btn.disabled = !avail;
+                });
             });
+
+            const minQty = matched && matched.min_qty > 0 ? matched.min_qty : 1;
+            const maxQty = matched && matched.max_qty > 0 ? matched.max_qty : 999;
+            if (modalState.qty < minQty) modalState.qty = minQty;
+            if (modalState.qty > maxQty) modalState.qty = maxQty;
+
+            const qtyValEl = dialog.querySelector('[data-oyiso-modal-qty-val]');
+            if (qtyValEl) {
+                qtyValEl.dataset.min = String(minQty);
+                qtyValEl.dataset.max = String(maxQty);
+                if (document.activeElement !== qtyValEl) {
+                    qtyValEl.value = String(modalState.qty);
+                }
+            }
+            const decBtn = dialog.querySelector('[data-oyiso-modal-qty="-1"]');
+            if (decBtn) decBtn.disabled = modalState.qty <= minQty;
+            const incBtn = dialog.querySelector('[data-oyiso-modal-qty="1"]');
+            if (incBtn) incBtn.disabled = modalState.qty >= maxQty;
+
+            const submitEl = dialog.querySelector('[data-oyiso-modal-submit]');
+            if (submitEl) {
+                submitEl.disabled = !ready || modalState.submitting;
+                submitEl.classList.toggle('is-loading', Boolean(modalState.submitting));
+                if (modalState.submitting) {
+                    submitEl.innerHTML = `${SPINNER_ICON_SVG}<span>${escHtml(i18n.adding || 'Adding…')}</span>`;
+                } else if (ready) {
+                    submitEl.innerHTML = `${CART_ICON_SVG}<span>${escHtml(i18n.addToCart || 'Add to cart')}</span>`;
+                } else {
+                    submitEl.innerHTML = `<span>${escHtml(i18n.chooseOptions || 'Please select options')}</span>`;
+                }
+            }
         });
-
-        const minQty = matched && matched.min_qty > 0 ? matched.min_qty : 1;
-        const maxQty = matched && matched.max_qty > 0 ? matched.max_qty : 999;
-        if (modalState.qty < minQty) modalState.qty = minQty;
-        if (modalState.qty > maxQty) modalState.qty = maxQty;
-
-        const qtyValEl = dialog.querySelector('[data-oyiso-modal-qty-val]');
-        if (qtyValEl) {
-            qtyValEl.dataset.min = String(minQty);
-            qtyValEl.dataset.max = String(maxQty);
-            if (document.activeElement !== qtyValEl) {
-                qtyValEl.value = String(modalState.qty);
-            }
-        }
-        const decBtn = dialog.querySelector('[data-oyiso-modal-qty="-1"]');
-        if (decBtn) decBtn.disabled = modalState.qty <= minQty;
-        const incBtn = dialog.querySelector('[data-oyiso-modal-qty="1"]');
-        if (incBtn) incBtn.disabled = modalState.qty >= maxQty;
-
-        const submitEl = dialog.querySelector('[data-oyiso-modal-submit]');
-        if (submitEl) {
-            submitEl.disabled = !ready || modalState.submitting;
-            submitEl.classList.toggle('is-loading', Boolean(modalState.submitting));
-            if (modalState.submitting) {
-                submitEl.innerHTML = `${SPINNER_ICON_SVG}<span>${escHtml(i18n.adding || 'Adding…')}</span>`;
-            } else if (ready) {
-                submitEl.innerHTML = `${CART_ICON_SVG}<span>${escHtml(i18n.addToCart || 'Add to cart')}</span>`;
-            } else {
-                submitEl.innerHTML = `<span>${escHtml(i18n.chooseOptions || 'Please select options')}</span>`;
-            }
-        }
     }
 
     function renderModal() {
@@ -1192,6 +1253,10 @@
         if (!dialog) return;
 
         if (!modalState.open) {
+            clearTimeout(modalSizeTimer);
+            modalSizeTimer = null;
+            dialog.style.height = '';
+            dialog.style.width = '';
             root.classList.remove('is-open');
             root.setAttribute('aria-hidden', 'true');
             unlockPageScroll();
