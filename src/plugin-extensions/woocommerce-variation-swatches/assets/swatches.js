@@ -381,6 +381,15 @@
     // -------------------------------------------------------------------------
     // 2. Subtle toast notification
     // -------------------------------------------------------------------------
+    const TOAST_CLOSE_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+    function hideToast() {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+        const el = document.getElementById('oyiso-swatch-toast');
+        if (el) el.classList.remove('is-visible');
+    }
+
     function showToast(message, showCartLink) {
         let el = document.getElementById('oyiso-swatch-toast');
         if (!el) {
@@ -394,11 +403,12 @@
         const link = showCartLink && cfg.cartUrl
             ? ` <a href="${escHtml(cfg.cartUrl)}" data-oyiso-toast-cart>${escHtml(i18n.viewCart || 'View cart')}</a>`
             : '';
-        el.innerHTML = `<span>${escHtml(message)}</span>${link}`;
+        const closeBtn = `<button type="button" class="oyiso-swatch-toast__close" data-oyiso-toast-close aria-label="${escHtml(i18n.close || 'Close')}">${TOAST_CLOSE_ICON_SVG}</button>`;
+        el.innerHTML = `<span>${escHtml(message)}</span>${link}${closeBtn}`;
         el.classList.add('is-visible');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
-            el.classList.remove('is-visible');
+            hideToast();
         }, 2800);
     }
 
@@ -1476,13 +1486,19 @@
 
     // Trigger click handling (toast cart drawer, cards CTA, +N overflow, modal internals)
     document.addEventListener('click', async e => {
+        // Close toast
+        if (e.target.closest('[data-oyiso-toast-close]')) {
+            e.preventDefault();
+            hideToast();
+            return;
+        }
+
         // Toast "View cart" link: open theme side-cart drawer when available instead of navigating away
         const toastCartLink = e.target.closest('[data-oyiso-toast-cart]');
         if (toastCartLink) {
             if (openThemeCartDrawer()) {
                 e.preventDefault();
-                const toast = document.getElementById('oyiso-swatch-toast');
-                if (toast) toast.classList.remove('is-visible');
+                hideToast();
             }
             return;
         }

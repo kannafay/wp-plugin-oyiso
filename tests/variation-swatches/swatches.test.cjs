@@ -685,6 +685,35 @@ test('clicking View cart in bottom toast opens theme side-cart drawer when prese
     assert.equal(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'), false);
 });
 
+test('bottom add-to-cart toast renders a close button that dismisses the toast on click', async () => {
+    const { window, document } = bootDom(`
+        <form class="variations_form" data-product_id="1269">
+            <div class="oyiso-swatch-field">
+                <select name="attribute_pa_flavor"><option value="dr-blue" selected>Dr Blue</option></select>
+                <div class="oyiso-swatches oyiso-swatches--single"></div>
+            </div>
+            <input type="hidden" name="product_id" value="1269" />
+            <input type="hidden" name="variation_id" value="1338" />
+            <button type="submit" class="single_add_to_cart_button button">Add to cart</button>
+        </form>
+    `, { settings: { afterAddToCart: 'stay' } });
+
+    document.querySelector('form.variations_form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 10));
+
+    const toast = document.getElementById('oyiso-swatch-toast');
+    const closeBtn = toast.querySelector('[data-oyiso-toast-close]');
+    assert.ok(toast.classList.contains('is-visible'));
+    assert.ok(closeBtn, 'toast close button should render');
+    assert.equal(closeBtn.getAttribute('aria-label'), 'Close');
+
+    const clickEv = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    closeBtn.dispatchEvent(clickEv);
+
+    assert.equal(clickEv.defaultPrevented, true);
+    assert.equal(toast.classList.contains('is-visible'), false);
+});
+
 test('mobile bottom-sheet body supports smooth touch drag-down at top without pointercancel interruption', () => {
     const preloaded = {
         '1263': {

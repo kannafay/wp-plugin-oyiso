@@ -1244,6 +1244,52 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     white-space: nowrap;
 }
 
+.oyiso-swatch-toast__close {
+    flex-shrink: 0;
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    max-width: 24px !important;
+    max-height: 24px !important;
+    aspect-ratio: 1 / 1;
+    margin: -3px -5px -3px -2px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 5px !important;
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.oyiso-swatch-toast__close svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+}
+
+.oyiso-swatch-toast__close:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    transform: none !important;
+}
+
+.oyiso-swatch-toast__close:active {
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-toast__close:focus-visible {
+    outline: 2px solid #93c5fd !important;
+    outline-offset: 1px;
+}
+
 /* Mobile bottom sheet (< 640px) */
 @media (max-width: 639px) {
     .oyiso-swatch-modal {
@@ -1343,7 +1389,8 @@ html.oyiso-swatch-scroll-lock-no-bar {
     .oyiso-swatch-modal__backdrop,
     .oyiso-swatch-modal__dialog,
     .oyiso-swatch-modal__thumb img,
-    .oyiso-swatch-toast {
+    .oyiso-swatch-toast,
+    .oyiso-swatch-toast__close {
         transition-duration: 0.01ms !important;
     }
 }
