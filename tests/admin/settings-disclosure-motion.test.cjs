@@ -878,6 +878,20 @@ test('workspace scroll viewport decouples content from window scrollY and handle
     await settle();
     assert.equal(headEl.dataset.stuck, 'true');
 
+    // Continuing to scroll so settingRow bottom pushes headEl upward past stickyTop must KEEP data-stuck="true"
+    // so the head never turns transparent over the body content underneath.
+    settingTop = -620;
+    headTop = 48;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+    assert.equal(headEl.dataset.stuck, 'true', 'head riding out at bottom of setting row must retain opaque stuck background');
+
+    // Reset back to pinned state for collapse scroll-restore assertion.
+    settingTop = -120;
+    headTop = 92;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+
     trigger.click();
     await settle();
     assert.equal(headEl.dataset.stuck, undefined);

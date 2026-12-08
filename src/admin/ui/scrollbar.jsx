@@ -88,7 +88,7 @@ export function useWorkspaceScrollbar(form) {
                     { target: host, elements: { viewport } },
                     mergeOptions({
                         overflow: { x: 'hidden', y: 'scroll' },
-                        scrollbars: { autoHide: 'scroll', autoHideDelay: 800 },
+                        scrollbars: { autoHide: 'leave', autoHideDelay: 500 },
                     })
                 );
             }

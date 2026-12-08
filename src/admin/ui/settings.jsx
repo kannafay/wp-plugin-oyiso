@@ -349,7 +349,7 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors }) {
                 : ((appHeader?.getBoundingClientRect?.().bottom ?? 0) > 0 ? appHeader.getBoundingClientRect().bottom : 92);
             const settingRect = settingRow.getBoundingClientRect();
             const headRect = headEl.getBoundingClientRect();
-            const stuck = settingRect.top < stickyTop - 2 && Math.abs(headRect.top - stickyTop) <= 4;
+            const stuck = settingRect.top < stickyTop - 2 && headRect.top - settingRect.top > 2;
             if (stuck) {
                 if (headEl.dataset.stuck !== 'true') headEl.setAttribute('data-stuck', 'true');
             } else if (headEl.hasAttribute('data-stuck')) {

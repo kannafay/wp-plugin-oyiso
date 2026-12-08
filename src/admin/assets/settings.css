@@ -3228,14 +3228,14 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     min-inline-size: 0;
     margin-inline: -16px;
     padding-inline: 16px;
-    padding-block: 22px;
+    padding-block: 18px;
     background: transparent;
     box-shadow: inset 0 -1px 0 0 transparent;
     transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .oyiso-settings-block > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])).oyiso-setting-has-config > .oyiso-setting-config-head {
-    padding-block-start: 12px;
+    padding-block: 14px;
 }
 
 .oyiso-setting-config-head > .oyiso-setting-title {
