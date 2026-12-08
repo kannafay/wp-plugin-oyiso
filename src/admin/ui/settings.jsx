@@ -1373,19 +1373,21 @@ function Settings({ schema, config, form }) {
             const collapsibleBody = row.closest('[data-setting-collapsible-body]');
             if (collapsibleBody) {
                 const key = collapsibleBody.dataset.settingCollapsibleBody;
-                const trigger = form.querySelector(`[data-setting-collapsible-trigger="${key}"] .oyiso-settings-disclosure-trigger[aria-expanded="false"], [data-setting-collapsible="${key}"] .oyiso-settings-disclosure-trigger[aria-expanded="false"]`);
+                const trigger = form.querySelector(`[data-setting-collapsible-trigger="${key}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"], [data-setting-collapsible="${key}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"]`);
                 trigger?.click();
             }
+            const target = host?.closest('.oyiso-setting-config-head') || row;
             requestAnimationFrame(() => {
-                row.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-                if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof row.animate === 'function') {
-                    row.animate(
-                        [
-                            { backgroundColor: 'rgba(245, 158, 11, 0.14)' },
-                            { backgroundColor: 'rgba(245, 158, 11, 0)' },
-                        ],
-                        { duration: 900, easing: 'ease-out' }
-                    );
+                target.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+                    target.classList.remove('oyiso-setting-locate-target');
+                    void target.offsetWidth;
+                    target.classList.add('oyiso-setting-locate-target');
+                    if (target._oyisoLocateTimer) clearTimeout(target._oyisoLocateTimer);
+                    target._oyisoLocateTimer = window.setTimeout(() => {
+                        target.classList.remove('oyiso-setting-locate-target');
+                        target._oyisoLocateTimer = 0;
+                    }, 1000);
                 }
             });
         };
