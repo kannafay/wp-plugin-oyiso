@@ -893,3 +893,69 @@ test('workspace scroll viewport decouples content from window scrollY and handle
     assert.equal(viewport.scrollTop, 0);
     assert.equal(f.getScrollY(), 260);
 });
+
+test('value-bound tabbed_select reuses SettingTabs for switching panels, dirty diff, and in-place revert', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-tabmode',
+                id: 'accent_text_mode',
+                name: 'oyiso[accent_text_mode]',
+                type: 'tabbed_select',
+                title: '强调色文字颜色',
+                value: 'auto',
+                default: 'auto',
+                options: { auto: '自动', custom: '自定义' },
+                tab_values: ['auto', 'custom'],
+                tab_titles: ['自动', '自定义'],
+            },
+        ],
+        extraHtml: `<div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="accent_text_mode">
+            <div class="oyiso-setting-title"><span class="oyiso-setting-label">强调色文字颜色</span></div>
+            <div class="oyiso-setting-body">
+                <div id="oyiso-setting-tabmode" data-setting-control="oyiso-setting-tabmode" class="oyiso-settings-tabbar"></div>
+                <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-tabmode">
+                    <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-tabmode" data-tab-index="0">
+                        <p class="oyiso-setting-description">自动模式</p>
+                    </div>
+                    <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-tabmode" data-tab-index="1" hidden>
+                        <div class="oyiso-settings-nested-panel">自定义取色器</div>
+                    </div>
+                </div>
+            </div>
+        </div>`,
+    });
+    await settle();
+
+    const input = f.document.querySelector('input[name="oyiso[accent_text_mode]"]');
+    const tabs = [...f.document.querySelectorAll('#oyiso-setting-tabmode [role="tab"]')];
+    const panels = [...f.document.querySelectorAll('[data-settings-tab="oyiso-setting-tabmode"]')];
+    assert.ok(input);
+    assert.equal(input.value, 'auto');
+    assert.equal(tabs.length, 2);
+    assert.equal(panels[0].hidden, false);
+    assert.equal(panels[1].hidden, true);
+
+    // Switch to 自定义 -> updates hidden input, reveals nested panel, and shows unsaved diff.
+    tabs[1].click();
+    await settle();
+    assert.equal(input.value, 'custom');
+    assert.equal(panels[0].hidden, true);
+    assert.equal(panels[1].hidden, false);
+
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'switching value-bound tab should mark settings unsaved');
+    unsavedTrigger.click();
+    await settle();
+    assert.equal(f.document.querySelector('.oyiso-unsaved-item-summary')?.textContent, '自动 → 自定义');
+
+    // Revert -> restores active tab, hidden input, and panel visibility cleanly.
+    const revertBtn = f.document.querySelector('.oyiso-settings-revert');
+    assert.ok(revertBtn);
+    revertBtn.click();
+    await settle();
+    assert.equal(input.value, 'auto');
+    assert.equal(panels[0].hidden, false);
+    assert.equal(panels[1].hidden, true);
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null);
+});

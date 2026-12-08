@@ -199,6 +199,17 @@ final class Oyiso_Admin_Settings
                 }
                 continue;
             }
+            if (Oyiso_Admin_Settings_Fields::isSelectableTabbed($field)) {
+                $flat[] = $field;
+                foreach ($field['tabs'] as $tab) {
+                    if (!empty($tab['fields']) && is_array($tab['fields'])) {
+                        foreach (self::flattenFields($tab['fields']) as $child) {
+                            $flat[] = $child;
+                        }
+                    }
+                }
+                continue;
+            }
             $flat[] = $field;
         }
         return $flat;
@@ -262,7 +273,7 @@ final class Oyiso_Admin_Settings
         }
         if ($type === 'fieldset' && is_array($raw) && !empty($field['fields']) && is_array($field['fields'])) {
             $sanitized = wp_kses_post_deep($raw);
-            foreach ($field['fields'] as $child) {
+            foreach (self::flattenFields($field['fields']) as $child) {
                 $childId = $child['id'] ?? '';
                 if ($childId !== '' && array_key_exists($childId, $raw)) {
                     $sanitized[$childId] = self::sanitizeFieldValue($child, $raw[$childId]);
@@ -270,10 +281,10 @@ final class Oyiso_Admin_Settings
             }
             return $sanitized;
         }
-        if ($type === 'tabbed' && is_array($raw) && !empty($field['tabs']) && is_array($field['tabs'])) {
+        if ($type === 'tabbed' && is_array($raw) && !empty($field['tabs']) && is_array($field['tabs']) && !Oyiso_Admin_Settings_Fields::isSelectableTabbed($field)) {
             $sanitized = wp_kses_post_deep($raw);
             foreach ($field['tabs'] as $tab) {
-                foreach ($tab['fields'] ?? [] as $child) {
+                foreach (self::flattenFields($tab['fields'] ?? []) as $child) {
                     $childId = $child['id'] ?? '';
                     if ($childId !== '' && array_key_exists($childId, $raw)) {
                         $sanitized[$childId] = self::sanitizeFieldValue($child, $raw[$childId]);

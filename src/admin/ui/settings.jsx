@@ -53,13 +53,39 @@ function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEdit
     );
 }
 
-function SettingTabs({ keyId, titles }) {
-    const [active, setActive] = useState(0);
+function SettingTabs({ keyId, titles, values = null, name = '', value = '', revertEpoch = 0 }) {
+    const selectable = Array.isArray(values) && values.length > 0;
+    const resolveIndex = val => {
+        if (!selectable) return 0;
+        const found = values.indexOf(String(val ?? ''));
+        return found >= 0 ? found : 0;
+    };
+    const [active, setActive] = useState(() => resolveIndex(value));
     const displayedTab = useRef(active);
     const listRef = useRef(null);
+    const inputRef = useRef(null);
+    const revertRef = useRef(revertEpoch);
     const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
     const panelsWrapRef = useRef(null);
     const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
+
+    useLayoutEffect(() => {
+        if (!selectable || revertRef.current === revertEpoch) return;
+        revertRef.current = revertEpoch;
+        const nextIndex = resolveIndex(value);
+        setActive(nextIndex);
+        if (inputRef.current) {
+            inputRef.current.value = values[nextIndex] ?? '';
+        }
+    }, [revertEpoch, selectable, value, values]);
+
+    const handleChange = nextIndex => {
+        setActive(nextIndex);
+        if (selectable && inputRef.current) {
+            inputRef.current.value = values[nextIndex] ?? '';
+            inputRef.current.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    };
 
     useLayoutEffect(() => {
         const panelsWrap = document.querySelector('[data-settings-tab-panels="' + keyId + '"]');
@@ -143,7 +169,7 @@ function SettingTabs({ keyId, titles }) {
         panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
 
         // All 3 motions (segmented pill, outer height, and cross-slide panels) run in lockstep on the same curve.
-        if (fromHeight > 0 && toHeight > 0 && Math.abs(toHeight - fromHeight) > 0.5) {
+        if ((fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5) {
             panelsWrap.style.overflow = 'hidden';
             const heightAnim = panelsWrap.animate(
                 [
@@ -226,7 +252,10 @@ function SettingTabs({ keyId, titles }) {
     }, []);
 
     return (
-        <Tabs.Root value={active} onValueChange={setActive}>
+        <Tabs.Root value={active} onValueChange={handleChange}>
+            {selectable && name ? (
+                <input ref={inputRef} type="hidden" name={name} defaultValue={values[active] ?? ''} />
+            ) : null}
             <Tabs.List ref={listRef} className="oyiso-segmented" aria-label="设置分组" activateOnFocus loopFocus>
                 {thumb.ready ? (
                     <span
@@ -684,7 +713,7 @@ function formatFieldChange(field, beforeValues, afterValues) {
         }
         return diffNote('样式已修改');
     }
-    if (field.widget === 'checkout-maintenance-accent') {
+    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'color-picker') {
         const prev = String(before || '默认');
         const next = String(after || '默认');
         return diffPair(prev, next, {
@@ -709,7 +738,7 @@ function formatFieldChange(field, beforeValues, afterValues) {
         }
         return diffPair(`${prevList.length} 项`, `${nextList.length} 项`);
     }
-    if (field.type === 'select' || field.type === 'radio' || field.type === 'button_set' || field.type === 'cascader') {
+    if (field.type === 'select' || field.type === 'radio' || field.type === 'button_set' || field.type === 'cascader' || field.type === 'tabbed_select') {
         return diffPair(
             truncateText(optionLabelFor(field.options, before), 16),
             truncateText(optionLabelFor(field.options, after), 16)
@@ -738,6 +767,8 @@ const WIDGET_FALLBACK_TITLES = {
 function resolveFieldTitle(field, host) {
     const title = stripTags(field.title);
     if (title) return title;
+    const label = stripTags(field.label);
+    if (label) return label;
     const domLabel = host?.closest('.oyiso-setting')?.querySelector(
         ':scope > .oyiso-setting-title .oyiso-setting-label, :scope > .oyiso-setting-config-head > .oyiso-setting-title .oyiso-setting-label'
     )?.textContent?.trim();
@@ -1933,6 +1964,7 @@ function Settings({ schema, config, form }) {
                 const inPlaceRevert = resettable && (
                     field.type === 'switcher'
                     || field.type === 'button_set'
+                    || field.type === 'tabbed_select'
                     || field.type === 'checkbox'
                     || field.type === 'radio'
                     || field.type === 'wp_editor'
@@ -1943,6 +1975,21 @@ function Settings({ schema, config, form }) {
                     || field.widget === 'checkout-maintenance-accent'
                 );
                 const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
+                if (field.type === 'tabbed_select') {
+                    return createPortal(
+                        <SettingTabs
+                            key={field.key}
+                            keyId={field.key}
+                            titles={field.tab_titles || []}
+                            values={field.tab_values || []}
+                            name={field.name}
+                            value={field.value}
+                            revertEpoch={fieldEpoch}
+                        />,
+                        host,
+                        field.key
+                    );
+                }
                 return createPortal(
                     <SettingControl
                         key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}

@@ -81,6 +81,19 @@ final class Oyiso_Admin_Settings_Fields
         return true;
     }
 
+    public static function isSelectableTabbed(array $field): bool
+    {
+        if (($field['type'] ?? '') !== 'tabbed' || empty($field['id']) || empty($field['tabs']) || !is_array($field['tabs'])) {
+            return false;
+        }
+        foreach ($field['tabs'] as $tab) {
+            if (!is_array($tab) || !isset($tab['value']) || !is_scalar($tab['value']) || (string) $tab['value'] === '') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static function name(array $field, string $prefix): string
     {
         return $field['name'] ?? (!empty($field['id']) ? $prefix . '[' . $field['id'] . ']' : '');
@@ -154,7 +167,7 @@ final class Oyiso_Admin_Settings_Fields
                         <?php
                         if (!empty($field['before'])) echo $field['before'];
                         echo '<div class="oyiso-setting-switch-row">';
-                        $this->renderControl($field, $key, $name, $value, $adv, $prefix);
+                        $this->renderControl($field, $key, $name, $value, $adv, $prefix, $values);
                         printf(
                             '<div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="%s"></div></div>',
                             esc_attr($attachedKey)
@@ -179,7 +192,7 @@ final class Oyiso_Admin_Settings_Fields
                     if ($collapsible) {
                         printf('<div data-setting-collapsible="%s" data-collapsible-label="%s"></div><div data-setting-collapsible-body="%s">', esc_attr($key), esc_attr(wp_strip_all_tags($title !== '' ? $title : '详细配置')), esc_attr($key));
                     }
-                    $this->renderControl($field, $key, $name, $value, $adv, $prefix);
+                    $this->renderControl($field, $key, $name, $value, $adv, $prefix, $values);
                     if ($collapsible) echo '</div>';
                     if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
                     if (!empty($field['desc'])) {
@@ -192,7 +205,7 @@ final class Oyiso_Admin_Settings_Fields
         <?php
     }
 
-    private function renderControl(array $field, string $key, string $name, mixed $value, bool $adv = false, string $prefix = ''): void
+    private function renderControl(array $field, string $key, string $name, mixed $value, bool $adv = false, string $prefix = '', array $parentValues = []): void
     {
         $type = $field['type'];
         if ($type === 'callback') {
@@ -204,6 +217,48 @@ final class Oyiso_Admin_Settings_Fields
             $this->renderList($field['fields'], $childValues, $childPrefix);
             if ($adv) echo '</div>';
         } elseif ($type === 'tabbed') {
+            if (self::isSelectableTabbed($field)) {
+                $tabValues = array_map(static fn(array $tab): string => (string) $tab['value'], $field['tabs']);
+                $tabTitles = array_map(static fn(array $tab): string => (string) ($tab['title'] ?? $tab['value']), $field['tabs']);
+                $current = is_scalar($value) ? (string) $value : '';
+                $activeIndex = array_search($current, $tabValues, true);
+                if ($activeIndex === false) {
+                    $defaultVal = isset($field['default']) && is_scalar($field['default']) ? (string) $field['default'] : '';
+                    $activeIndex = array_search($defaultVal, $tabValues, true);
+                    if ($activeIndex === false) $activeIndex = 0;
+                }
+                $resolvedValue = $tabValues[$activeIndex] ?? '';
+                $options = [];
+                foreach ($tabValues as $i => $tabVal) {
+                    $options[$tabVal] = $tabTitles[$i];
+                }
+                $control = self::descriptor($field);
+                $control['type'] = 'tabbed_select';
+                $control['key'] = $key;
+                $control['name'] = $name;
+                $control['value'] = $resolvedValue;
+                $control['options'] = (object) $options;
+                $control['tab_values'] = $tabValues;
+                $control['tab_titles'] = $tabTitles;
+                $this->controls[] = $control;
+
+                printf('<div id="%1$s" data-setting-control="%1$s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
+                printf('<div class="oyiso-settings-tab-panels" data-settings-tab-panels="%s">', esc_attr($key));
+                foreach ($field['tabs'] as $index => $tab) {
+                    printf('<div class="oyiso-settings-tab-content" id="%1$s-panel-%2$d" role="tabpanel" aria-labelledby="%1$s-tab-%2$d" data-settings-tab="%1$s" data-tab-index="%2$d" %3$s>', esc_attr($key), $index, $index === $activeIndex ? '' : 'hidden');
+                    if (!empty($tab['fields']) && is_array($tab['fields'])) {
+                        echo '<div class="oyiso-settings-nested-panel">';
+                        $this->renderList($tab['fields'], $parentValues, $prefix);
+                        echo '</div>';
+                    }
+                    if (!empty($tab['desc'])) {
+                        printf('<p class="oyiso-setting-description">%s</p>', wp_kses_post($tab['desc']));
+                    }
+                    echo '</div>';
+                }
+                echo '</div>';
+                return;
+            }
             $childPrefix = $name !== '' ? $name : $prefix;
             $childValues = is_array($value) ? $value : [];
             $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
@@ -239,7 +294,7 @@ final class Oyiso_Admin_Settings_Fields
                 <div data-setting-collapsible-body="<?php echo esc_attr($key); ?>">
                     <?php
                     if (!empty($field['before'])) echo $field['before'];
-                    $this->renderControl($field, $key, $name, $value, false, $prefix);
+                    $this->renderControl($field, $key, $name, $value, false, $prefix, $values);
                     if ($type !== 'group' && !empty($field['after'])) echo '<div class="oyiso-setting-after">' . $field['after'] . '</div>';
                     if (!empty($field['desc'])) {
                         printf('<p id="%s" class="oyiso-setting-description">%s</p>', esc_attr($key . '-desc'), wp_kses_post($field['desc']));
