@@ -467,9 +467,13 @@ test('cascader displays saved zone/method path and updates value across zones', 
     assert.ok(f.document.querySelector('.oyiso-settings-unsaved'), 'selecting a cascader option marks form unsaved');
 });
 
-test('menu page transition slides upward when moving down and downward when moving up', async t => {
-    const f = createFixture(t);
+test('menu page transition cross-slides simultaneously on segmented easing curve with directional motion', async t => {
+    const f = createFixture(t, { workspaceScroll: true });
     await settle();
+
+    const viewport = f.document.querySelector('.oyiso-settings-scroll-viewport');
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 760 });
+    viewport.scrollTop = 180;
 
     const animations = [];
     const sections = [...f.document.querySelectorAll('[data-section-id]')];
@@ -487,42 +491,66 @@ test('menu page transition slides upward when moving down and downward when movi
                 finish() {
                     for (const fn of listeners.get('finish') || []) fn();
                 },
-                cancel() {},
+                cancel() {
+                    for (const fn of listeners.get('cancel') || []) fn();
+                },
             };
             animations.push(anim);
             return anim;
         };
     }
 
+    const firstSection = f.document.querySelector('[data-section-id="shop/checkout-shipping"]');
+    const secondSection = f.document.querySelector('[data-section-id="shop/order-notifications"]');
     const downLink = f.document.querySelector('a[data-tab-id="shop/order-notifications"]');
     const upLink = f.document.querySelector('a[data-tab-id="shop/checkout-shipping"]');
     assert.ok(downLink && upLink, 'sidebar links should render');
 
-    // Move down in menu (index 0 -> 1): exit upward (-4px), enter from below (+8px -> 0).
+    // Move down in menu (index 0 -> 1): both exit (-12px) and enter (+12px -> 0) launch immediately in lockstep.
     downLink.click();
     await settle();
-    assert.equal(animations.length, 1);
+    assert.equal(animations.length, 2, 'exit and enter animations should start simultaneously');
     assert.equal(animations[0].sectionId, 'shop/checkout-shipping');
-    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, -4px, 0)');
-    animations[0].finish();
-    await settle();
-    assert.equal(animations.length, 2);
+    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, -12px, 0)');
+    assert.equal(animations[0].options.duration, 200);
+    assert.equal(animations[0].options.easing, 'cubic-bezier(0.32, 0.72, 0, 1)');
     assert.equal(animations[1].sectionId, 'shop/order-notifications');
-    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, 8px, 0)');
-    animations[1].finish();
+    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, 12px, 0)');
+    assert.equal(animations[1].options.duration, 260);
+    assert.equal(animations[1].options.easing, 'cubic-bezier(0.32, 0.72, 0, 1)');
 
-    // Move up in menu (index 1 -> 0): exit downward (+4px), enter from above (-8px -> 0).
+    assert.equal(firstSection.hidden, false, 'outgoing section stays visible while fading out');
+    assert.equal(secondSection.hidden, false, 'incoming section becomes visible immediately');
+    assert.equal(firstSection.style.position, 'absolute');
+    assert.equal(firstSection.style.top, '-180px', 'outgoing section preserves visual scroll offset');
+    assert.equal(firstSection.style.pointerEvents, 'none');
+    assert.equal(viewport.scrollTop, 0, 'incoming section resets scroll immediately');
+    assert.equal(f.content.style.minHeight, '760px');
+    assert.equal(f.content.style.overflow, 'clip');
+
+    animations[0].finish();
+    animations[1].finish();
+    await settle();
+    assert.equal(firstSection.hidden, true, 'outgoing section hides once exit completes');
+    assert.equal(firstSection.style.position, '');
+    assert.equal(firstSection.style.top, '');
+    assert.equal(f.content.style.minHeight, '');
+    assert.equal(f.content.style.overflow, '');
+
+    // Move up in menu (index 1 -> 0): exit downward (+12px), enter from above (-12px -> 0) simultaneously.
     animations.length = 0;
     upLink.click();
     await settle();
-    assert.equal(animations.length, 1);
-    assert.equal(animations[0].sectionId, 'shop/order-notifications');
-    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, 4px, 0)');
-    animations[0].finish();
-    await settle();
     assert.equal(animations.length, 2);
+    assert.equal(animations[0].sectionId, 'shop/order-notifications');
+    assert.equal(animations[0].keyframes[1].transform, 'translate3d(0, 12px, 0)');
     assert.equal(animations[1].sectionId, 'shop/checkout-shipping');
-    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, -8px, 0)');
+    assert.equal(animations[1].keyframes[0].transform, 'translate3d(0, -12px, 0)');
+    animations[0].finish();
+    animations[1].finish();
+    await settle();
+    assert.equal(secondSection.hidden, true);
+    assert.equal(firstSection.hidden, false);
 });
 
 test('unsaved badge opens pending changes list and supports reverting a single setting', async t => {

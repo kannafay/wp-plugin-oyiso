@@ -1,4 +1,4 @@
-import { createPortal, createRoot, flushSync, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { createPortal, createRoot, flushSync, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Collapsible } from '@base-ui/react/collapsible';
@@ -1198,8 +1198,9 @@ function syncAdminBarMenu(adminBar) {
 
 function Settings({ schema, config, form }) {
     const pages = useMemo(() => new Map([...form.querySelectorAll('[data-section-id]')].map(page => [page.dataset.sectionId, page])), [form]);
-    const advancedHost = form.querySelector('#oyiso-agent-advanced');
-    const advancedFields = form.querySelector('#oyiso-agent-advanced-fields');
+    const fieldHosts = useMemo(() => new Map([...form.querySelectorAll('[data-setting-control]')].map(el => [el.dataset.settingControl, el])), [form]);
+    const advancedHost = useMemo(() => form.querySelector('#oyiso-agent-advanced'), [form]);
+    const advancedFields = useMemo(() => form.querySelector('#oyiso-agent-advanced-fields'), [form]);
     const dependentDisclosures = useMemo(() => (
         [...form.querySelectorAll('[data-setting-collapsible]')].map(host => {
             const key = host.dataset.settingCollapsible;
@@ -1248,13 +1249,15 @@ function Settings({ schema, config, form }) {
         'plugin-extensions/elementor-widgets': 'content/third-party',
         'plugin-extensions/seopress': 'content/third-party',
     }), []);
-    const resolveSection = target => sectionAliases[target] || target;
+    const resolveSection = useCallback(target => sectionAliases[target] || target, [sectionAliases]);
     const sectionFromUrl = () => {
         const raw = new URLSearchParams(location.hash.slice(1)).get('tab');
         const target = resolveSection(raw);
         return pages.has(target) ? target : pages.keys().next().value;
     };
     const [active, setActive] = useState(sectionFromUrl);
+    const activeRef = useRef(active);
+    activeRef.current = active;
     const overviewHost = pages.get('overview');
     const [overview, setOverview] = useState(schema.overview || {});
     const [baselineFields, setBaselineFields] = useState(schema.fields);
@@ -1264,7 +1267,7 @@ function Settings({ schema, config, form }) {
     const [singleRevertTick, setSingleRevertTick] = useState(0);
     const [dirtyItems, setDirtyItems] = useState([]);
     const displayedPage = useRef(active);
-    const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null });
+    const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null, exitingScrolled: false, contentEl: null });
     useWorkspaceScrollbar(form);
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
@@ -1309,6 +1312,28 @@ function Settings({ schema, config, form }) {
         return keys;
     }, [dirtyItems]);
 
+    const resetScroll = useCallback(() => {
+        const scrollViewport = form.querySelector('.oyiso-settings-scroll-viewport');
+        const useViewport = !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
+        if (useViewport) {
+            if (scrollViewport.scrollTop > 0) scrollViewport.scrollTop = 0;
+            return;
+        }
+        const workspace = form.querySelector('.oyiso-settings-workspace');
+        if (workspace && workspace.scrollTop > 0) workspace.scrollTop = 0;
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
+    }, [form]);
+
+    const select = useCallback(id => {
+        const resolved = resolveSection(id);
+        if (!pages.has(resolved)) return false;
+        const samePage = resolved === activeRef.current;
+        setActive(resolved);
+        history.replaceState(null, '', '#tab=' + resolved);
+        if (samePage) resetScroll();
+        return true;
+    }, [pages, resolveSection, resetScroll]);
+
     const current = allLinks.find(page => page.id === active);
     const pageEditable = active !== 'overview' && current?.editable !== false;
     const pageTitle = current?.title || (active === 'overview' ? '概览' : '橘子猫头');
@@ -1320,28 +1345,6 @@ function Settings({ schema, config, form }) {
         overview: !!overviewHost,
         onOpenSearch: () => setSearchOpen(true),
     };
-
-    function resetScroll() {
-        const scrollViewport = form.querySelector('.oyiso-settings-scroll-viewport');
-        const useViewport = !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
-        if (useViewport) {
-            if (scrollViewport.scrollTop > 0) scrollViewport.scrollTop = 0;
-            return;
-        }
-        const workspace = form.querySelector('.oyiso-settings-workspace');
-        if (workspace && workspace.scrollTop > 0) workspace.scrollTop = 0;
-        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' });
-    }
-
-    function select(id) {
-        const resolved = resolveSection(id);
-        if (!pages.has(resolved)) return false;
-        const samePage = resolved === active;
-        setActive(resolved);
-        history.replaceState(null, '', '#tab=' + resolved);
-        if (samePage) resetScroll();
-        return true;
-    }
 
     function markUnsaved(value) {
         dirty.current = value;
@@ -1560,8 +1563,16 @@ function Settings({ schema, config, form }) {
         const shownId = displayedPage.current;
         const shownPage = pages.get(shownId);
         const nextPage = pages.get(active);
+        const content = form.querySelector('.oyiso-settings-content');
+        const scrollViewport = form.querySelector('.oyiso-settings-scroll-viewport');
+        const usesWorkspaceScroll = !!scrollViewport && !window.matchMedia?.('(max-width: 782px)')?.matches;
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const canAnimate = !reducedMotion && typeof nextPage?.animate === 'function' && typeof shownPage?.animate === 'function';
+        const canAnimate = !reducedMotion
+            && shownId !== active
+            && shownPage != null
+            && nextPage != null
+            && typeof nextPage.animate === 'function'
+            && typeof shownPage.animate === 'function';
 
         const readOpacity = element => {
             if (!element) return 1;
@@ -1569,106 +1580,151 @@ function Settings({ schema, config, form }) {
             return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
         };
 
-        const cancelActiveAnims = () => {
-            if (state.exit) {
-                const anim = state.exit;
-                state.exit = null;
-                anim.cancel();
-            }
-            if (state.enter) {
-                const anim = state.enter;
-                state.enter = null;
-                anim.cancel();
-            }
-            if (state.exitingPage) {
-                state.exitingPage.style.pointerEvents = '';
-                state.exitingPage = null;
-            }
+        const clearExitingStyles = page => {
+            if (!page) return;
+            page.style.position = '';
+            page.style.top = '';
+            page.style.left = '';
+            page.style.right = '';
+            page.style.pointerEvents = '';
+            page.style.clipPath = '';
         };
 
-        const finishSwap = (animateEnter, startOpacity = 0, dir = 1) => {
+        const clearContentStyles = () => {
+            if (!state.contentEl) return;
+            state.contentEl.style.overflow = '';
+            state.contentEl.style.minHeight = '';
+            state.contentEl = null;
+        };
+
+        // Read live opacities and scroll offset before cancelling in-flight transitions so rapid switches retarget smoothly.
+        const startExitOpacity = canAnimate ? readOpacity(shownPage) : 1;
+        const startEnterOpacity = canAnimate && state.exitingPage === nextPage && !state.exitingScrolled
+            ? readOpacity(nextPage)
+            : 0;
+        const prevScrollTop = canAnimate
+            ? (usesWorkspaceScroll
+                ? (scrollViewport.scrollTop || 0)
+                : (content?.getAttribute('data-fits-viewport') === 'true' ? 0 : (window.scrollY || 0)))
+            : 0;
+
+        if (state.exit) {
+            const anim = state.exit;
+            state.exit = null;
+            anim.cancel();
+        }
+        if (state.enter) {
+            const anim = state.enter;
+            state.enter = null;
+            anim.cancel();
+        }
+        if (state.exitingPage) {
+            clearExitingStyles(state.exitingPage);
+            state.exitingPage.hidden = true;
+            state.exitingPage = null;
+            state.exitingScrolled = false;
+        }
+        clearContentStyles();
+
+        if (!canAnimate) {
             for (const [id, page] of pages) {
+                clearExitingStyles(page);
                 page.hidden = id !== active;
-                page.style.pointerEvents = '';
             }
             displayedPage.current = active;
             if (shownId !== active) resetScroll();
             document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
             window.jQuery?.(document).trigger('wp-pin-menu');
-
-            if (animateEnter && nextPage && typeof nextPage.animate === 'function') {
-                const startY = startOpacity > 0 ? 0 : dir * 8;
-                const enterAnim = nextPage.animate(
-                    [
-                        { opacity: startOpacity, transform: `translate3d(0, ${startY}px, 0)` },
-                        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                    ],
-                    { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-                );
-                state.enter = enterAnim;
-                const clearEnter = () => {
-                    if (state.enter === enterAnim) state.enter = null;
-                };
-                enterAnim.addEventListener('finish', clearEnter, { once: true });
-                enterAnim.addEventListener('cancel', clearEnter, { once: true });
-            }
-        };
-
-        // Re-selecting the currently visible page while it was fading out: smoothly bring it back.
-        if (shownId === active) {
-            if (state.exit && shownPage && canAnimate) {
-                const currentOpacity = readOpacity(shownPage);
-                cancelActiveAnims();
-                finishSwap(true, currentOpacity, 0);
-            } else {
-                cancelActiveAnims();
-                finishSwap(false);
-            }
-            return undefined;
-        }
-
-        if (!canAnimate) {
-            cancelActiveAnims();
-            finishSwap(false);
             return undefined;
         }
 
         const dir = (pageOrder.get(active) ?? 0) >= (pageOrder.get(shownId) ?? 0) ? 1 : -1;
-        const currentOpacity = readOpacity(shownPage);
-        cancelActiveAnims();
+        const easing = 'cubic-bezier(0.32, 0.72, 0, 1)';
+        const contentStyle = content ? window.getComputedStyle?.(content) : null;
+        const padTop = Number.parseFloat(contentStyle?.paddingTop || '0') || 0;
+        const padLeft = Number.parseFloat(contentStyle?.paddingLeft || '0') || 0;
+        const padRight = Number.parseFloat(contentStyle?.paddingRight || '0') || 0;
+
         for (const [id, page] of pages) {
-            page.hidden = id !== shownId;
+            clearExitingStyles(page);
+            page.hidden = id !== active && id !== shownId;
         }
 
-        if (currentOpacity <= 0.05) {
-            finishSwap(true, 0, dir);
-            return undefined;
-        }
-
+        // Pin outgoing page out of flow at its visual scroll position while incoming page enters immediately in lockstep with the sidebar slider.
+        shownPage.style.position = 'absolute';
+        shownPage.style.top = `${padTop - prevScrollTop}px`;
+        shownPage.style.left = `${padLeft}px`;
+        shownPage.style.right = `${padRight}px`;
         shownPage.style.pointerEvents = 'none';
+        if (!usesWorkspaceScroll && prevScrollTop > padTop) {
+            shownPage.style.clipPath = `inset(${prevScrollTop - padTop}px 0 0 0)`;
+        }
         state.exitingPage = shownPage;
-        const exitDuration = Math.max(60, Math.round(130 * currentOpacity));
-        const exitAnim = shownPage.animate(
-            [
-                { opacity: currentOpacity, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: `translate3d(0, ${-dir * 4}px, 0)` },
-            ],
-            { duration: exitDuration, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
-        );
-        state.exit = exitAnim;
+        state.exitingScrolled = prevScrollTop > 0;
 
-        const onExitDone = () => {
-            if (state.exit !== exitAnim) return;
-            state.exit = null;
+        if (content && usesWorkspaceScroll) {
+            const viewportHeight = scrollViewport.clientHeight || 0;
+            if (viewportHeight > 0) {
+                content.style.minHeight = `${viewportHeight}px`;
+            }
+            content.style.overflow = 'clip';
+            state.contentEl = content;
+        }
+
+        displayedPage.current = active;
+        resetScroll();
+        document.dispatchEvent(new CustomEvent('oyiso-settings-section', { detail: active }));
+        window.jQuery?.(document).trigger('wp-pin-menu');
+
+        if (startExitOpacity <= 0.05) {
+            clearExitingStyles(shownPage);
             shownPage.hidden = true;
-            shownPage.style.pointerEvents = '';
-            if (state.exitingPage === shownPage) state.exitingPage = null;
-            exitAnim.cancel();
-            finishSwap(true, 0, dir);
+            state.exitingPage = null;
+            state.exitingScrolled = false;
+            clearContentStyles();
+        } else {
+            const exitDuration = Math.max(80, Math.round(200 * startExitOpacity));
+            const exitAnim = shownPage.animate(
+                [
+                    { opacity: startExitOpacity, transform: 'translate3d(0, 0, 0)' },
+                    { opacity: 0, transform: `translate3d(0, ${-dir * 12}px, 0)` },
+                ],
+                { duration: exitDuration, easing, fill: 'forwards' }
+            );
+            state.exit = exitAnim;
+            const finishExit = () => {
+                if (state.exit === exitAnim) {
+                    state.exit = null;
+                    clearExitingStyles(shownPage);
+                    shownPage.hidden = true;
+                    if (state.exitingPage === shownPage) {
+                        state.exitingPage = null;
+                        state.exitingScrolled = false;
+                    }
+                    clearContentStyles();
+                    exitAnim.cancel();
+                }
+            };
+            exitAnim.addEventListener('finish', finishExit, { once: true });
+        }
+
+        const startY = Math.round(dir * 12 * (1 - startEnterOpacity));
+        const enterAnim = nextPage.animate(
+            [
+                { opacity: startEnterOpacity, transform: `translate3d(0, ${startY}px, 0)` },
+                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            ],
+            { duration: 260, easing }
+        );
+        state.enter = enterAnim;
+        const clearEnter = () => {
+            if (state.enter === enterAnim) state.enter = null;
         };
-        exitAnim.addEventListener('finish', onExitDone, { once: true });
+        enterAnim.addEventListener('finish', clearEnter, { once: true });
+        enterAnim.addEventListener('cancel', clearEnter, { once: true });
+
         return undefined;
-    }, [active, pages, pageOrder]);
+    }, [active, form, pages, pageOrder, resetScroll, sectionAliases]);
 
     useEffect(() => () => {
         const state = pageAnimRef.current;
@@ -1681,8 +1737,19 @@ function Settings({ schema, config, form }) {
             state.enter = null;
         }
         if (state.exitingPage) {
+            state.exitingPage.style.position = '';
+            state.exitingPage.style.top = '';
+            state.exitingPage.style.left = '';
+            state.exitingPage.style.right = '';
             state.exitingPage.style.pointerEvents = '';
+            state.exitingPage.style.clipPath = '';
             state.exitingPage = null;
+            state.exitingScrolled = false;
+        }
+        if (state.contentEl) {
+            state.contentEl.style.overflow = '';
+            state.contentEl.style.minHeight = '';
+            state.contentEl = null;
         }
     }, []);
 
@@ -2381,6 +2448,92 @@ function Settings({ schema, config, form }) {
         return () => document.removeEventListener('oyiso-plugin-update-badge', onBadge);
     }, []);
 
+    const navHost = useMemo(() => document.getElementById('oyiso-settings-nav'), []);
+
+    const overviewPortal = useMemo(() => (overviewHost ? createPortal(
+        <SettingsOverview
+            menu={schema.menu}
+            data={overview}
+            version={schema.version}
+            select={select}
+            backupUrl={backupUrl}
+        />,
+        overviewHost
+    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl]);
+
+    const fieldPortals = useMemo(() => baselineFields.map(baseField => {
+        const override = undoOverrides[baseField.key];
+        const field = override ? { ...baseField, ...override } : baseField;
+        const host = fieldHosts.get(field.key) || form.querySelector('[data-setting-control="' + field.key + '"]');
+        if (!host) return null;
+        const resettable = typeof field.name === 'string' && field.name.startsWith('oyiso[');
+        const inPlaceRevert = resettable && (
+            field.type === 'switcher'
+            || field.type === 'button_set'
+            || field.type === 'tabbed_select'
+            || field.type === 'checkbox'
+            || field.type === 'radio'
+            || field.type === 'wp_editor'
+            || field.type === 'rich_editor'
+            || (field.type === 'select' && !field.multiple)
+            || field.type === 'cascader'
+            || field.widget === 'checkout-maintenance-template'
+            || field.widget === 'checkout-maintenance-accent'
+        );
+        const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
+        if (field.type === 'tabbed_select') {
+            return createPortal(
+                <SettingTabs
+                    key={field.key}
+                    keyId={field.key}
+                    titles={field.tab_titles || []}
+                    values={field.tab_values || []}
+                    name={field.name}
+                    value={field.value}
+                    revertEpoch={fieldEpoch}
+                />,
+                host,
+                field.key
+            );
+        }
+        return createPortal(
+            <SettingControl
+                key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}
+                field={field}
+                config={config}
+                revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
+            />,
+            host,
+            field.key
+        );
+    }), [baselineFields, undoOverrides, fieldHosts, form, revertEpoch, fieldRevertEpochs, singleRevertTick, config]);
+
+    const advancedPortal = useMemo(
+        () => (advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null),
+        [advancedHost, advancedFields]
+    );
+
+    const disclosurePortals = useMemo(() => dependentDisclosures.map(item => createPortal(
+        <DependentDisclosure
+            body={item.body}
+            triggerSlot={item.triggerSlot}
+            label={item.label}
+            attached={item.attached}
+            errors={errors}
+            resetIds={item.resetIds}
+            moduleTitle={item.moduleTitle}
+            saving={saving}
+            onReset={setReset}
+        />,
+        item.host,
+        item.key
+    )), [dependentDisclosures, errors, saving]);
+
+    const tabPortals = useMemo(() => schema.tabs.map(tab => {
+        const host = document.getElementById(tab.key);
+        return host ? createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, host, tab.key) : null;
+    }), [schema.tabs]);
+
     return (
         <>
             <header className="oyiso-settings-header">
@@ -2424,80 +2577,12 @@ function Settings({ schema, config, form }) {
                 dirtyKeys={dirtyKeys}
                 onSelect={locateSetting}
             />
-            {createPortal(<SidebarMenu {...navigation} updateBadge={updateBadge} />, document.getElementById('oyiso-settings-nav'))}
-            {overviewHost ? createPortal(
-                <SettingsOverview
-                    menu={schema.menu}
-                    data={overview}
-                    version={schema.version}
-                    select={select}
-                    backupUrl={backupUrl}
-                />,
-                overviewHost
-            ) : null}
-            {baselineFields.map(baseField => {
-                const override = undoOverrides[baseField.key];
-                const field = override ? { ...baseField, ...override } : baseField;
-                const host = form.querySelector('[data-setting-control="' + field.key + '"]');
-                if (!host) return null;
-                const resettable = typeof field.name === 'string' && field.name.startsWith('oyiso[');
-                const inPlaceRevert = resettable && (
-                    field.type === 'switcher'
-                    || field.type === 'button_set'
-                    || field.type === 'tabbed_select'
-                    || field.type === 'checkbox'
-                    || field.type === 'radio'
-                    || field.type === 'wp_editor'
-                    || field.type === 'rich_editor'
-                    || (field.type === 'select' && !field.multiple)
-                    || field.type === 'cascader'
-                    || field.widget === 'checkout-maintenance-template'
-                    || field.widget === 'checkout-maintenance-accent'
-                );
-                const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
-                if (field.type === 'tabbed_select') {
-                    return createPortal(
-                        <SettingTabs
-                            key={field.key}
-                            keyId={field.key}
-                            titles={field.tab_titles || []}
-                            values={field.tab_values || []}
-                            name={field.name}
-                            value={field.value}
-                            revertEpoch={fieldEpoch}
-                        />,
-                        host,
-                        field.key
-                    );
-                }
-                return createPortal(
-                    <SettingControl
-                        key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}
-                        field={field}
-                        config={config}
-                        revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
-                    />,
-                    host,
-                    field.key
-                );
-            })}
-            {advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null}
-            {dependentDisclosures.map(item => createPortal(
-                <DependentDisclosure
-                    body={item.body}
-                    triggerSlot={item.triggerSlot}
-                    label={item.label}
-                    attached={item.attached}
-                    errors={errors}
-                    resetIds={item.resetIds}
-                    moduleTitle={item.moduleTitle}
-                    saving={saving}
-                    onReset={setReset}
-                />,
-                item.host,
-                item.key
-            ))}
-            {schema.tabs.map(tab => createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, document.getElementById(tab.key), tab.key))}
+            {navHost ? createPortal(<SidebarMenu {...navigation} updateBadge={updateBadge} />, navHost) : null}
+            {overviewPortal}
+            {fieldPortals}
+            {advancedPortal}
+            {disclosurePortals}
+            {tabPortals}
             {Object.entries(errors).map(([id, message]) => {
                 const escaped = CSS.escape(id);
                 const body = form.querySelector(
