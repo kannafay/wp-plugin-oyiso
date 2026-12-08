@@ -1453,10 +1453,12 @@
                 e.preventDefault();
                 if (trigger.dataset.oyisoBusy === '1') return;
                 trigger.dataset.oyisoBusy = '1';
-                setCardButtonLabel(trigger, i18n.adding || 'Adding…');
+                trigger.classList.remove('added');
+                trigger.classList.add('loading');
                 try {
                     const attrs = { [hybridBox.dataset.oyisoPreselectAttr]: hybridBox.dataset.oyisoPreselectVal };
                     await ajaxAddToCart(productId, readyVariationId, attrs, 1, trigger);
+                    trigger.classList.add('added');
                     if ((settings.afterAddToCart || 'stay') === 'stay') {
                         showToast(i18n.added || 'Added to cart', true);
                     }
@@ -1464,7 +1466,7 @@
                     showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                 } finally {
                     trigger.dataset.oyisoBusy = '0';
-                    setCardButtonLabel(trigger, i18n.addToCart || 'Add to cart');
+                    trigger.classList.remove('loading');
                 }
                 return;
             }
@@ -1479,9 +1481,11 @@
                     e.preventDefault();
                     if (trigger.dataset.oyisoBusy === '1') return;
                     trigger.dataset.oyisoBusy = '1';
-                    setCardButtonLabel(trigger, i18n.adding || 'Adding…');
+                    trigger.classList.remove('added');
+                    trigger.classList.add('loading');
                     try {
                         await ajaxAddToCart(productId, st.matched.id, st.selected, 1, trigger);
+                        trigger.classList.add('added');
                         if ((settings.afterAddToCart || 'stay') === 'stay') {
                             showToast(i18n.added || 'Added to cart', true);
                         }
@@ -1489,7 +1493,7 @@
                         showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                     } finally {
                         trigger.dataset.oyisoBusy = '0';
-                        setCardButtonLabel(trigger, i18n.addToCart || 'Add to cart');
+                        trigger.classList.remove('loading');
                     }
                     return;
                 }
@@ -1718,12 +1722,13 @@
         });
 
         if (submitBtn) {
+            submitBtn.classList.remove('added');
             submitBtn.classList.add('loading');
-            setCardButtonLabel(submitBtn, i18n.adding || 'Adding…');
         }
 
         try {
             await ajaxAddToCart(productId, variationId, attrs, qty, submitBtn);
+            if (submitBtn) submitBtn.classList.add('added');
             if ((settings.afterAddToCart || 'stay') === 'stay') {
                 showToast(i18n.added || 'Added to cart', true);
             }
@@ -1733,7 +1738,6 @@
             form.dataset.oyisoBusy = '0';
             if (submitBtn) {
                 submitBtn.classList.remove('loading');
-                restoreCardButtonLabel(submitBtn);
             }
         }
     }, true);
