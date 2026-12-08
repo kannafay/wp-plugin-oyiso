@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
-import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
 import { OverlayScrollBox } from './scrollbar';
+import { getSearchShortcutLabel } from './settings-search';
 
 const SUB_ITEM_STRIDE = 35; // 33px item + 2px gap
 
@@ -15,70 +15,21 @@ export const categoryIcons = {
     plugin: Package,
 };
 
-function SettingsSearch({ items, select, container, inputRef }) {
-    const [query, setQuery] = useState('');
-    const term = query.trim().toLowerCase();
-    const filteredItems = useMemo(() => {
-        const rank = page => {
-            const title = page.title.toLowerCase();
-            if (title === term) return 0;
-            return title.includes(term) ? 1 : 2;
-        };
-        return term ? items.filter(page => page.search.includes(term)).sort((a, b) => rank(a) - rank(b)) : [];
-    }, [items, term]);
+function SettingsSearchTrigger({ onOpen }) {
+    const shortcut = useMemo(() => getSearchShortcutLabel(), []);
 
     return (
-        <Autocomplete.Root
-            items={items}
-            filteredItems={filteredItems}
-            itemToStringValue={page => page.title}
-            value={query}
-            onValueChange={(value, details) => setQuery(details.reason === 'item-press' ? '' : value)}
-            autoHighlight
-            openOnInputClick={false}
+        <button
+            type="button"
+            className="oyiso-settings-search oyiso-settings-search-trigger"
+            aria-label="搜索设置项"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={onOpen}
         >
-            <Autocomplete.InputGroup className="oyiso-settings-search">
-                <Search size={14} strokeWidth={2} aria-hidden="true" />
-                <Autocomplete.Input
-                    ref={inputRef}
-                    aria-label="搜索设置项"
-                    placeholder="搜索设置项"
-                    autoComplete="off"
-                />
-                {query ? (
-                    <Autocomplete.Clear className="oyiso-settings-search-clear" aria-label="清除搜索">
-                        <X size={13} strokeWidth={2} aria-hidden="true" />
-                    </Autocomplete.Clear>
-                ) : (
-                    <span className="oyiso-settings-search-kbd" aria-hidden="true">⌘K</span>
-                )}
-            </Autocomplete.InputGroup>
-            <Autocomplete.Portal container={container}>
-                <Autocomplete.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={10}>
-                    <Autocomplete.Popup className="oyiso-settings-popup oyiso-settings-options-scroll oyiso-settings-search-results">
-                        <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
-                            {term ? <Autocomplete.Empty className="oyiso-settings-empty">未找到匹配的设置项</Autocomplete.Empty> : null}
-                            <Autocomplete.List>
-                                {page => (
-                                    <Autocomplete.Item
-                                        key={page.id}
-                                        value={page}
-                                        className="oyiso-settings-popup-item"
-                                        onClick={() => {
-                                            select(page.id);
-                                            setQuery('');
-                                        }}
-                                    >
-                                        <span>{page.title}</span>
-                                        {page.category ? <small>{page.category}</small> : null}
-                                    </Autocomplete.Item>
-                                )}
-                            </Autocomplete.List>
-                        </OverlayScrollBox>
-                    </Autocomplete.Popup>
-                </Autocomplete.Positioner>
-            </Autocomplete.Portal>
-        </Autocomplete.Root>
+            <Search size={14} strokeWidth={2} aria-hidden="true" />
+            <span className="oyiso-settings-search-placeholder">搜索设置项</span>
+            <kbd className="oyiso-settings-search-kbd" aria-hidden="true">{shortcut}</kbd>
+        </button>
     );
 }
 
@@ -112,7 +63,7 @@ function SubMenu({ pages, active, follow }) {
     );
 }
 
-export function SidebarMenu({ menu, active, items, select, version, overview, container, searchInputRef, updateBadge }) {
+export function SidebarMenu({ menu, active, select, version, overview, onOpenSearch, updateBadge }) {
     const groupId = menu.find(group => group.pages.some(page => page.id === active))?.id;
     const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
 
@@ -168,7 +119,7 @@ export function SidebarMenu({ menu, active, items, select, version, overview, co
                 ) : null}
             </div>
 
-            <SettingsSearch items={items} select={select} container={container} inputRef={searchInputRef} />
+            <SettingsSearchTrigger onOpen={onOpenSearch} />
 
             {overview ? (
                 <a
@@ -240,8 +191,10 @@ export function MobileSettingsMenu(props) {
                     </Dialog.Close>
                     <SidebarMenu
                         {...props}
-                        searchInputRef={undefined}
-                        container={drawer}
+                        onOpenSearch={() => {
+                            setOpen(false);
+                            props.onOpenSearch?.();
+                        }}
                         select={id => {
                             if (props.select(id)) setOpen(false);
                         }}

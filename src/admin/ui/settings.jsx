@@ -9,6 +9,7 @@ import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { SettingControl, syncSettingDependencies, useSlidingThumb } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
+import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
 import { SettingsOverview } from './settings-overview';
 import { ArchiveManagerModal } from './archive-manager-modal';
 import { OverlayScrollBox, useWorkspaceScrollbar } from './scrollbar';
@@ -1226,7 +1227,7 @@ function Settings({ schema, config, form }) {
         }).filter(Boolean)
     ), [form]);
     const allLinks = useMemo(() => schema.menu.flatMap(group => (group.pages.length
-        ? group.pages.map(page => ({ ...page, category: group.title })) : [group])), [schema]);
+        ? group.pages.map(page => ({ ...page, category: group.title, categoryId: group.id })) : [{ ...group, categoryId: group.id }])), [schema]);
     const pageOrder = useMemo(() => {
         const order = new Map();
         let index = 0;
@@ -1268,10 +1269,11 @@ function Settings({ schema, config, form }) {
     const [saving, setSaving] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
+    const [searchOpen, setSearchOpen] = useState(false);
     const { add: addToast } = Toast.useToastManager();
     const [errors, setErrors] = useState({});
     const menuTrigger = useRef(null);
-    const searchInputRef = useRef(null);
+    const pendingLocateCleanupRef = useRef(null);
     const pending = useRef(false);
     const dirty = useRef(false);
     const revision = useRef(0);
@@ -1290,11 +1292,22 @@ function Settings({ schema, config, form }) {
     const sectionTitlesRef = useRef(sectionTitles);
     sectionTitlesRef.current = sectionTitles;
 
-    const searchIndex = useMemo(() => allLinks.map(page => ({
-        ...page,
-        search: ([page.title, page.category].join(' ') + ' ' + [...(pages.get(page.id)?.querySelectorAll('.oyiso-setting-title, .oyiso-setting-description, .oyiso-settings-heading') || [])]
-            .map(element => element.textContent).join(' ')).toLowerCase(),
-    })), [allLinks, pages]);
+    const searchIndex = useMemo(() => buildSearchIndex({
+        allLinks,
+        pages,
+        overview: !!overviewHost,
+        fields: schema.fields,
+        tabs: schema.tabs,
+    }), [allLinks, overviewHost, pages, schema.fields, schema.tabs]);
+
+    const dirtyKeys = useMemo(() => {
+        const keys = new Set();
+        for (const item of dirtyItems) {
+            if (item.isField && item.key) keys.add(item.key);
+            if (item.id) keys.add(item.id);
+        }
+        return keys;
+    }, [dirtyItems]);
 
     const current = allLinks.find(page => page.id === active);
     const pageEditable = active !== 'overview' && current?.editable !== false;
@@ -1302,11 +1315,10 @@ function Settings({ schema, config, form }) {
     const navigation = {
         menu: schema.menu,
         active,
-        items: searchIndex,
         select,
         version: schema.version,
         overview: !!overviewHost,
-        searchInputRef,
+        onOpenSearch: () => setSearchOpen(true),
     };
 
     function resetScroll() {
@@ -1359,25 +1371,127 @@ function Settings({ schema, config, form }) {
     }
 
     function locateSetting(item) {
+        if (!item) return;
+        pendingLocateCleanupRef.current?.();
+        pendingLocateCleanupRef.current = null;
+
+        if (item.kind === 'page') {
+            if (item.sectionId) select(item.sectionId);
+            return;
+        }
+
+        const escapeAttr = value => (typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(value)
+            : String(value).replace(/["\\]/g, '\\$&'));
+
+        const readRowLabel = rowEl => {
+            if (!rowEl) return '';
+            const labelEl = rowEl.classList.contains('oyiso-setting-has-config')
+                ? rowEl.querySelector(':scope > .oyiso-setting-config-head > .oyiso-setting-title > .oyiso-setting-label')
+                : rowEl.querySelector(':scope > .oyiso-setting-title > .oyiso-setting-label');
+            return labelEl?.textContent?.trim() || '';
+        };
+
         const highlight = () => {
-            const host = item.isField
-                ? form.querySelector('[data-setting-control="' + item.key + '"]')
-                : form.querySelector(`[name="${item.names?.[0] || ''}"]`);
-            const row = host?.closest('.oyiso-setting') || host;
+            const controlKey = item.controlKey || (item.isField ? item.key : '');
+            const host = controlKey
+                ? form.querySelector(`[data-setting-control="${escapeAttr(controlKey)}"]`)
+                : (item.names?.[0] ? form.querySelector(`[name="${escapeAttr(item.names[0])}"]`) : null);
+            const row = (item.row && item.row.isConnected ? item.row : null)
+                || host?.closest('.oyiso-setting')
+                || host;
             if (!row) return;
-            // Expand hidden tab or collapsed config card if needed.
-            const tabPanel = row.closest('.oyiso-settings-tab-content[hidden]');
-            if (tabPanel?.dataset?.settingsTab) {
-                document.getElementById(`${tabPanel.dataset.settingsTab}-tab-${tabPanel.dataset.tabIndex}`)?.click();
-            }
-            const collapsibleBody = row.closest('[data-setting-collapsible-body]');
-            if (collapsibleBody) {
+
+            let expandedAny = false;
+            let effectiveRow = row;
+            let redirectNotice = '';
+
+            // 1. Expand all ancestor collapsible config cards if collapsed.
+            let cursor = effectiveRow;
+            while (cursor) {
+                const collapsibleBody = cursor.closest('[data-setting-collapsible-body]');
+                if (!collapsibleBody) break;
                 const key = collapsibleBody.dataset.settingCollapsibleBody;
-                const trigger = form.querySelector(`[data-setting-collapsible-trigger="${key}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"], [data-setting-collapsible="${key}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"]`);
-                trigger?.click();
+                const trigger = form.querySelector(
+                    `[data-setting-collapsible-trigger="${escapeAttr(key)}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"], [data-setting-collapsible="${escapeAttr(key)}"] .oyiso-dependent-disclosure-trigger[aria-expanded="false"]`
+                );
+                if (trigger) {
+                    trigger.click();
+                    expandedAny = true;
+                }
+                cursor = collapsibleBody.parentElement;
             }
-            const target = host?.closest('.oyiso-setting-config-head') || row;
-            requestAnimationFrame(() => {
+
+            // 2. Expand AI Agent advanced options disclosure if collapsed.
+            if (effectiveRow.closest('#oyiso-agent-advanced-fields')) {
+                const advTrigger = form.querySelector('.oyiso-agent-advanced-trigger[aria-expanded="false"]');
+                if (advTrigger) {
+                    advTrigger.click();
+                    expandedAny = true;
+                }
+            }
+
+            // 3. Switch hidden anonymous tabs without mutating value-bound tabbed_select settings.
+            const hiddenTabPanel = effectiveRow.closest('.oyiso-settings-tab-content[hidden]');
+            if (hiddenTabPanel?.dataset?.settingsTab) {
+                const tabKey = hiddenTabPanel.dataset.settingsTab;
+                const tabBar = document.getElementById(tabKey);
+                if (tabBar?.hasAttribute('data-setting-control')) {
+                    const parentRow = tabBar.closest('.oyiso-setting');
+                    if (parentRow) {
+                        const parentTitle = readRowLabel(parentRow);
+                        effectiveRow = parentRow;
+                        if (parentTitle && item.title) {
+                            redirectNotice = `「${item.title}」需先切换「${parentTitle}」选项`;
+                        }
+                    }
+                } else {
+                    const tabBtn = document.getElementById(`${tabKey}-tab-${hiddenTabPanel.dataset.tabIndex}`);
+                    if (tabBtn) {
+                        tabBtn.click();
+                        expandedAny = true;
+                    }
+                }
+            }
+
+            // 4. If hidden by a conditional dependency, locate the visible controlling switch instead.
+            const hiddenDep = effectiveRow.closest('.oyiso-setting-dependent-hidden');
+            if (hiddenDep) {
+                let controllerRow = null;
+                let needsEnable = false;
+                try {
+                    const rules = JSON.parse(hiddenDep.dataset.settingWhen || '[]');
+                    const firstRule = Array.isArray(rules) ? rules[0] : null;
+                    const depName = firstRule?.[0];
+                    if (depName) {
+                        const depInput = form.querySelector(`[name="${escapeAttr(depName)}"]`);
+                        const candidate = depInput?.closest('.oyiso-setting');
+                        if (candidate && !candidate.closest('.oyiso-setting-dependent-hidden')) {
+                            controllerRow = candidate;
+                            needsEnable = firstRule[1] === '==' && ['true', '1', true, 1].includes(firstRule[2]);
+                        }
+                    }
+                } catch { /* ignore malformed condition */ }
+
+                if (controllerRow) {
+                    const controllerTitle = readRowLabel(controllerRow);
+                    effectiveRow = controllerRow;
+                    if (controllerTitle && item.title) {
+                        redirectNotice = needsEnable
+                            ? `需先开启「${controllerTitle}」后可配置「${item.title}」`
+                            : `需先调整「${controllerTitle}」以显示「${item.title}」`;
+                    }
+                } else {
+                    const visibleParent = hiddenDep.parentElement?.closest('.oyiso-setting:not(.oyiso-setting-dependent-hidden)');
+                    if (visibleParent) effectiveRow = visibleParent;
+                }
+            }
+
+            const target = effectiveRow.classList.contains('oyiso-setting-has-config')
+                ? (effectiveRow.querySelector(':scope > .oyiso-setting-config-head') || effectiveRow)
+                : (effectiveRow === row && host?.closest('.oyiso-setting-config-head')) || effectiveRow;
+
+            const focusAndFlash = () => {
                 target.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
                 if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
                     target.classList.remove('oyiso-setting-locate-target');
@@ -1389,16 +1503,53 @@ function Settings({ schema, config, form }) {
                         target._oyisoLocateTimer = 0;
                     }, 1000);
                 }
-            });
+                if (redirectNotice) {
+                    addToast({ title: redirectNotice, type: 'warning', priority: 'low', timeout: 3600 });
+                }
+            };
+
+            const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            if (expandedAny && !reducedMotion) {
+                const timer = window.setTimeout(focusAndFlash, 220);
+                pendingLocateCleanupRef.current = () => clearTimeout(timer);
+            } else {
+                const raf = requestAnimationFrame(focusAndFlash);
+                pendingLocateCleanupRef.current = () => cancelAnimationFrame(raf);
+            }
         };
 
-        if (item.sectionId && item.sectionId !== active) {
-            select(item.sectionId);
-            window.setTimeout(highlight, 180);
+        const targetSection = item.sectionId ? resolveSection(item.sectionId) : '';
+        if (targetSection && targetSection !== active) {
+            let done = false;
+            const runOnce = () => {
+                if (done) return;
+                done = true;
+                cleanup();
+                highlight();
+            };
+            const onSectionReady = event => {
+                if (event.detail === targetSection) runOnce();
+            };
+            const fallbackTimer = window.setTimeout(runOnce, 280);
+            const cleanup = () => {
+                document.removeEventListener('oyiso-settings-section', onSectionReady);
+                clearTimeout(fallbackTimer);
+                if (pendingLocateCleanupRef.current === cleanup) {
+                    pendingLocateCleanupRef.current = null;
+                }
+            };
+            pendingLocateCleanupRef.current = cleanup;
+            document.addEventListener('oyiso-settings-section', onSectionReady);
+            select(targetSection);
         } else {
             highlight();
         }
     }
+
+    useEffect(() => () => {
+        pendingLocateCleanupRef.current?.();
+        pendingLocateCleanupRef.current = null;
+    }, []);
 
     useLayoutEffect(() => {
         const rawHash = new URLSearchParams(location.hash.slice(1)).get('tab');
@@ -2200,12 +2351,9 @@ function Settings({ schema, config, form }) {
             save('save');
         };
         const onKeyDown = event => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-                if (searchInputRef.current) {
-                    event.preventDefault();
-                    searchInputRef.current.focus();
-                    searchInputRef.current.select();
-                }
+            if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setSearchOpen(prev => !prev);
             }
             if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
                 event.preventDefault();
@@ -2268,6 +2416,14 @@ function Settings({ schema, config, form }) {
                 </div>
             </header>
             <SettingsToasts />
+            <SettingsCommandPalette
+                open={searchOpen}
+                onOpenChange={setSearchOpen}
+                items={searchIndex}
+                activeSection={active}
+                dirtyKeys={dirtyKeys}
+                onSelect={locateSetting}
+            />
             {createPortal(<SidebarMenu {...navigation} updateBadge={updateBadge} />, document.getElementById('oyiso-settings-nav'))}
             {overviewHost ? createPortal(
                 <SettingsOverview

@@ -19,7 +19,7 @@ const settle = async (ms = 20) => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraHtml = '', workspaceScroll = false } = {}) {
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraTabs = [], extraHtml = '', extraSections = '', workspaceScroll = false } = {}) {
     const schema = {
         version: '2.0.0',
         menu: [{
@@ -93,7 +93,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
             },
             ...extraFields,
         ],
-        tabs: [],
+        tabs: [...extraTabs],
         overview: {},
     };
 
@@ -148,6 +148,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
                             <section class="oyiso-settings-section" data-section-id="shop/order-notifications" hidden>
                                 <div class="oyiso-settings-block">订单通知内容</div>
                             </section>
+                            ${extraSections}
                         </div>
                         ${workspaceScroll ? '</div></div>' : ''}
                     </div>
@@ -1122,4 +1123,220 @@ test('revert toast includes an undo action that restores both single-item and to
     await settle();
     assert.equal(radioValue(), 'ast');
     assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'undoing top-bar revert must restore unsaved state');
+});
+
+test('command palette searches settings across pages, supports keyboard navigation, and deep-locates inside collapsed tabs', async t => {
+    const f = createFixture(t, {
+        extraMenu: [{
+            id: 'storefront',
+            title: '展示组',
+            pages: [{ id: 'shop/storefront-display', title: '前台展示' }],
+        }],
+        extraFields: [
+            {
+                key: 'oyiso-setting-swatches-enabled',
+                id: 'oyiso_wc_variation_swatches_enabled',
+                name: 'oyiso[oyiso_wc_variation_swatches_enabled]',
+                type: 'switcher',
+                title: '变体色块与选规格',
+                label: '展示颜色、图片和标签色块。',
+                value: true,
+                default: false,
+            },
+            {
+                key: 'oyiso-setting-modal-sku',
+                id: 'modal_show_sku',
+                name: 'oyiso[oyiso_wc_variation_swatches_options][modal_show_sku]',
+                type: 'switcher',
+                title: '弹窗显示 SKU',
+                label: '在快捷选规格弹窗头部展示当前变体编号。',
+                value: true,
+                default: true,
+            },
+            {
+                key: 'oyiso-setting-card-size',
+                id: 'card_swatch_size',
+                name: 'oyiso[oyiso_wc_variation_swatches_options][card_swatch_size]',
+                type: 'number',
+                title: '卡片色块尺寸',
+                desc: '控制商品列表卡片中色块的像素大小。',
+                value: '26',
+                default: '26',
+            },
+        ],
+        extraTabs: [
+            { key: 'oyiso-setting-swatches-tabs', titles: ['展示与交互', '外观与尺寸'] },
+        ],
+        extraSections: `
+            <section class="oyiso-settings-section" data-section-id="shop/storefront-display" hidden>
+                <div class="oyiso-settings-block">
+                    <div class="oyiso-setting oyiso-setting-has-config" data-setting-id="oyiso_wc_variation_swatches_enabled">
+                        <div class="oyiso-setting-config-head">
+                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">变体色块与选规格</span></div>
+                            <div class="oyiso-setting-body">
+                                <div class="oyiso-setting-switch-row">
+                                    <div data-setting-control="oyiso-setting-swatches-enabled"></div>
+                                    <div class="oyiso-setting-config-trigger-slot" data-setting-collapsible-trigger="oyiso-setting-swatches-cfg"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="oyiso-setting-config-body">
+                            <div class="oyiso-setting-attached-config" data-setting-id="oyiso_wc_variation_swatches_options">
+                                <div class="oyiso-setting-body">
+                                    <div data-setting-collapsible="oyiso-setting-swatches-cfg" data-collapsible-label="配置" data-collapsible-attached="1"></div>
+                                    <div data-setting-collapsible-body="oyiso-setting-swatches-cfg">
+                                        <div id="oyiso-setting-swatches-tabs" class="oyiso-settings-tabbar"></div>
+                                        <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-swatches-tabs">
+                                            <div class="oyiso-settings-tab-content" id="oyiso-setting-swatches-tabs-panel-0" data-settings-tab="oyiso-setting-swatches-tabs" data-tab-index="0">
+                                                <div class="oyiso-setting" data-setting-id="modal_show_sku">
+                                                    <div class="oyiso-setting-title"><span class="oyiso-setting-label">弹窗显示 SKU</span></div>
+                                                    <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-modal-sku"></div></div>
+                                                </div>
+                                            </div>
+                                            <div class="oyiso-settings-tab-content" id="oyiso-setting-swatches-tabs-panel-1" data-settings-tab="oyiso-setting-swatches-tabs" data-tab-index="1" hidden>
+                                                <div class="oyiso-setting" data-setting-id="card_swatch_size">
+                                                    <div class="oyiso-setting-title"><span class="oyiso-setting-label">卡片色块尺寸</span></div>
+                                                    <div class="oyiso-setting-body">
+                                                        <div data-setting-control="oyiso-setting-card-size"></div>
+                                                        <p class="oyiso-setting-description">控制商品列表卡片中色块的像素大小。</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        `,
+    });
+    await settle();
+
+    // Open command palette via Ctrl+K
+    f.window.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await settle();
+
+    const input = f.document.querySelector('.oyiso-command-input');
+    assert.ok(input, 'Ctrl+K should open the centered command palette');
+
+    // Multi-keyword search combining ancestor module + sub-setting title
+    const setter = Object.getOwnPropertyDescriptor(f.window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, '变体 尺寸');
+    input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle();
+
+    const items = [...f.document.querySelectorAll('.oyiso-command-item')];
+    assert.ok(items.length >= 1, 'multi-token search should find nested setting inside collapsed tab');
+    assert.ok(items[0].textContent.includes('卡片色块尺寸'));
+    assert.ok(items[0].textContent.includes('前台展示 › 变体色块与选规格 › 外观与尺寸'));
+    assert.ok(items[0].querySelector('.oyiso-command-mark'), 'matched keywords should be highlighted with <mark>');
+
+    // IME composition Enter must NOT close or navigate
+    const imeEnter = new f.window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+    input.dispatchEvent(imeEnter);
+    await settle();
+    assert.ok(f.document.querySelector('.oyiso-command-input'), 'IME Enter should keep command palette open');
+
+    // Real Enter selects the highlighted result -> switches page, opens collapsed config, switches tab, flashes target
+    input.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle(280);
+
+    assert.equal(f.document.querySelector('.oyiso-command-input'), null, 'selecting a result should close command palette');
+    const targetSection = f.document.querySelector('section[data-section-id="shop/storefront-display"]');
+    assert.equal(targetSection.hidden, false, 'target section should become visible');
+    const disclosureTrigger = targetSection.querySelector('.oyiso-dependent-disclosure-trigger');
+    assert.equal(disclosureTrigger.getAttribute('aria-expanded'), 'true', 'collapsed config card should auto-expand');
+    const secondTabPanel = f.document.getElementById('oyiso-setting-swatches-tabs-panel-1');
+    assert.equal(secondTabPanel.hidden, false, 'target anonymous tab should auto-switch');
+    const sizeRow = f.document.querySelector('.oyiso-setting[data-setting-id="card_swatch_size"]');
+    assert.ok(sizeRow.classList.contains('oyiso-setting-locate-target'), 'located setting should receive rounded highlight flash class');
+
+    // Reopening via sidebar button shows 最近定位 with the recently jumped item
+    const triggerBtn = f.document.querySelector('.oyiso-settings-search-trigger');
+    assert.ok(triggerBtn, 'sidebar should render command palette trigger button');
+    triggerBtn.click();
+    await settle();
+    const recentGroup = [...f.document.querySelectorAll('.oyiso-command-group-label')].map(el => el.textContent);
+    assert.ok(recentGroup.includes('最近定位'), 'reopening with empty query should display 最近定位');
+    const firstRecent = f.document.querySelector('.oyiso-command-item');
+    assert.ok(firstRecent.textContent.includes('卡片色块尺寸'));
+});
+
+test('command palette locate redirects safely without mutating value-bound tabbed_select settings', async t => {
+    const f = createFixture(t, {
+        extraMenu: [{
+            id: 'tabbed-select-test',
+            title: '测试组',
+            pages: [{ id: 'shop/test-tabbed-select', title: '测试页' }],
+        }],
+        extraFields: [
+            {
+                key: 'oyiso-setting-text-mode',
+                id: 'accent_text_mode',
+                name: 'oyiso[accent_text_mode]',
+                type: 'tabbed_select',
+                title: '强调色文字',
+                value: 'auto',
+                default: 'auto',
+                options: { auto: '自动对比', custom: '自定义' },
+                tab_values: ['auto', 'custom'],
+                tab_titles: ['自动对比', '自定义'],
+            },
+            {
+                key: 'oyiso-setting-text-color',
+                id: 'accent_text_color',
+                name: 'oyiso[accent_text_color]',
+                type: 'text',
+                title: '自定义文字色',
+                value: '#ffffff',
+                default: '#ffffff',
+            },
+        ],
+        extraSections: `
+            <section class="oyiso-settings-section" data-section-id="shop/test-tabbed-select" hidden>
+                <div class="oyiso-settings-block">
+                    <div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="accent_text_mode">
+                        <div class="oyiso-setting-title"><span class="oyiso-setting-label">强调色文字</span></div>
+                        <div class="oyiso-setting-body">
+                            <div id="oyiso-setting-text-mode" data-setting-control="oyiso-setting-text-mode" class="oyiso-settings-tabbar"></div>
+                            <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-text-mode">
+                                <div class="oyiso-settings-tab-content" id="oyiso-setting-text-mode-panel-0" data-settings-tab="oyiso-setting-text-mode" data-tab-index="0"></div>
+                                <div class="oyiso-settings-tab-content" id="oyiso-setting-text-mode-panel-1" data-settings-tab="oyiso-setting-text-mode" data-tab-index="1" hidden>
+                                    <div class="oyiso-settings-nested-panel">
+                                        <div class="oyiso-setting" data-setting-id="accent_text_color">
+                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">自定义文字色</span></div>
+                                            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-text-color"></div></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        `,
+    });
+    await settle();
+
+    f.document.querySelector('.oyiso-settings-search-trigger').click();
+    await settle();
+    const input = f.document.querySelector('.oyiso-command-input');
+    const setter = Object.getOwnPropertyDescriptor(f.window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, '自定义文字色');
+    input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle();
+
+    const first = f.document.querySelector('.oyiso-command-item');
+    assert.ok(first && first.textContent.includes('自定义文字色'));
+    first.click();
+    await settle(60);
+
+    // Must NOT mutate accent_text_mode from 'auto' to 'custom', nor mark form dirty
+    const modeInput = f.document.querySelector('input[name="oyiso[accent_text_mode]"]');
+    assert.equal(modeInput.value, 'auto', 'locating a hidden value-bound tab child must not mutate the saved option');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'form must remain clean');
+    const parentRow = f.document.querySelector('.oyiso-setting[data-setting-id="accent_text_mode"]');
+    assert.ok(parentRow.classList.contains('oyiso-setting-locate-target'), 'should highlight parent tabbed_select row instead');
 });
