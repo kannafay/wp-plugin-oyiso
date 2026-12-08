@@ -348,6 +348,17 @@ test('DependentDisclosure expand/collapse defers sticky viewport flips during he
     assert.equal(f.content.getAttribute('data-fits-viewport'), 'true', 'sticky re-engages cleanly once scrolled back to top');
 });
 
+test('short settings page pins content to top on refresh even when WP sidebar restored scrollY > 0', async t => {
+    const f = createFixture(t, { initialScrollY: 280 });
+    await settle();
+
+    // Even if scrollY was restored > 0 by the tall WP left admin menu, a short content section must pin at top
+    f.setScrollY(280);
+    f.setContentHeight(220);
+    f.window.dispatchEvent(new f.window.Event('pageshow'));
+    assert.equal(f.content.getAttribute('data-fits-viewport'), 'true', 'short content must pin via data-fits-viewport when restored scrolled');
+});
+
 test('reset_page and reset_all restore defaults in place without reloading the page', async t => {
     const f = createFixture(t);
     await settle();

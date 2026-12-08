@@ -1411,7 +1411,7 @@ function Settings({ schema, config, form }) {
             }
         }
 
-        function syncViewportFit({ pinMenu = true, force = false } = {}) {
+        function syncViewportFit({ pinMenu = true, force = false, allowScrolled = false } = {}) {
             if (content) {
                 if (!force && isHeightAnimating()) {
                     scheduleSettledSync();
@@ -1422,7 +1422,7 @@ function Settings({ schema, config, form }) {
                 const hadFits = content.getAttribute('data-fits-viewport') === 'true';
                 const fits = content.offsetHeight > 0 && content.offsetHeight <= available;
                 if (fits) {
-                    if (hadFits || window.scrollY <= 1) {
+                    if (hadFits || allowScrolled || window.scrollY <= 1) {
                         content.setAttribute('data-fits-viewport', 'true');
                     }
                 } else if (hadFits) {
@@ -1459,7 +1459,7 @@ function Settings({ schema, config, form }) {
                 settleTimer = 0;
             }
             syncAdminMenuHeight();
-            syncViewportFit({ pinMenu: true, force: true });
+            syncViewportFit({ pinMenu: true, force: true, allowScrolled: true });
         }
 
         function onLayoutTransition() {
@@ -1511,8 +1511,14 @@ function Settings({ schema, config, form }) {
             syncViewportFit({ pinMenu: false });
         }
 
-        syncLayoutMetrics();
+        function syncInitialMetrics() {
+            syncAdminMenuHeight();
+            syncViewportFit({ pinMenu: true, allowScrolled: true });
+        }
+
+        syncInitialMetrics();
         window.addEventListener('resize', syncLayoutMetrics);
+        window.addEventListener('pageshow', syncInitialMetrics);
         window.addEventListener('scroll', onScroll, { passive: true });
         document.addEventListener('oyiso-settings-section', onSectionChange);
         form.addEventListener('oyiso-layout-transition', onLayoutTransition);
@@ -1540,6 +1546,7 @@ function Settings({ schema, config, form }) {
             if (settleFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(settleFrame);
             if (pinFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(pinFrame);
             window.removeEventListener('resize', syncLayoutMetrics);
+            window.removeEventListener('pageshow', syncInitialMetrics);
             window.removeEventListener('scroll', onScroll);
             document.removeEventListener('oyiso-settings-section', onSectionChange);
             form.removeEventListener('oyiso-layout-transition', onLayoutTransition);
