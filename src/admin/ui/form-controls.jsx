@@ -529,3 +529,5 @@ export function SettingsAccordionItem({
         </Accordion.Item>
     );
 }
+
+export { SettingsSegmentedTabs, useAnimatedTabPanels, useSlidingThumb } from './segmented-tabs';

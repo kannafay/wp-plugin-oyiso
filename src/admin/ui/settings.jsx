@@ -4,10 +4,10 @@ import { Button } from '@base-ui/react/button';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
-import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
-import { SettingControl, syncSettingDependencies, useSlidingThumb } from './setting-controls';
+import { SettingsSegmentedTabs } from './form-controls';
+import { SettingControl, syncSettingDependencies } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
 import { SettingsOverview } from './settings-overview';
@@ -51,236 +51,6 @@ function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEdit
                 </Menu.Portal>
             </Menu.Root>
         </div>
-    );
-}
-
-function SettingTabs({ keyId, titles, values = null, name = '', value = '', revertEpoch = 0 }) {
-    const selectable = Array.isArray(values) && values.length > 0;
-    const resolveIndex = val => {
-        if (!selectable) return 0;
-        const found = values.indexOf(String(val ?? ''));
-        return found >= 0 ? found : 0;
-    };
-    const [active, setActive] = useState(() => resolveIndex(value));
-    const displayedTab = useRef(active);
-    const listRef = useRef(null);
-    const inputRef = useRef(null);
-    const revertRef = useRef(revertEpoch);
-    const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
-    const panelsWrapRef = useRef(null);
-    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
-
-    useLayoutEffect(() => {
-        if (!selectable || revertRef.current === revertEpoch) return;
-        revertRef.current = revertEpoch;
-        const nextIndex = resolveIndex(value);
-        setActive(nextIndex);
-        if (inputRef.current) {
-            inputRef.current.value = values[nextIndex] ?? '';
-        }
-    }, [revertEpoch, selectable, value, values]);
-
-    const handleChange = nextIndex => {
-        setActive(nextIndex);
-        if (selectable && inputRef.current) {
-            inputRef.current.value = values[nextIndex] ?? '';
-            inputRef.current.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-    };
-
-    useLayoutEffect(() => {
-        const panelsWrap = document.querySelector('[data-settings-tab-panels="' + keyId + '"]');
-        panelsWrapRef.current = panelsWrap;
-        const panels = [...document.querySelectorAll('[data-settings-tab="' + keyId + '"]')];
-        const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
-        const state = animStateRef.current;
-        const shownIndex = displayedTab.current;
-        const shownPanel = byIndex(shownIndex);
-        const nextPanel = byIndex(active);
-        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const canAnimate = !reducedMotion
-            && shownIndex !== active
-            && shownPanel !== null
-            && nextPanel !== null
-            && typeof panelsWrap?.animate === 'function'
-            && typeof nextPanel.animate === 'function'
-            && typeof shownPanel.animate === 'function';
-
-        const clearExitingStyles = panel => {
-            if (!panel) return;
-            panel.style.position = '';
-            panel.style.inset = '';
-            panel.style.width = '';
-            panel.style.pointerEvents = '';
-        };
-
-        // Read live visual height before cancelling any in-flight height transition so rapid switches retarget smoothly.
-        const fromHeight = canAnimate && panelsWrap ? panelsWrap.getBoundingClientRect().height : 0;
-
-        if (state.height) {
-            const anim = state.height;
-            state.height = null;
-            anim.cancel();
-        }
-        if (state.exit) {
-            const anim = state.exit;
-            state.exit = null;
-            anim.cancel();
-        }
-        if (state.enter) {
-            const anim = state.enter;
-            state.enter = null;
-            anim.cancel();
-        }
-        if (state.exitingPanel) {
-            clearExitingStyles(state.exitingPanel);
-            state.exitingPanel.hidden = true;
-            state.exitingPanel = null;
-        }
-        if (panelsWrap) {
-            panelsWrap.style.overflow = '';
-        }
-
-        if (!canAnimate) {
-            for (const panel of panels) {
-                clearExitingStyles(panel);
-                panel.hidden = Number(panel.dataset.tabIndex) !== active;
-            }
-            displayedTab.current = active;
-            return undefined;
-        }
-
-        const dir = active > shownIndex ? 1 : -1;
-        const easing = 'cubic-bezier(0.32, 0.72, 0, 1)';
-
-        // Pin outgoing panel out of flow while incoming panel establishes the exact target height.
-        for (const panel of panels) {
-            clearExitingStyles(panel);
-            const idx = Number(panel.dataset.tabIndex);
-            panel.hidden = idx !== active && idx !== shownIndex;
-        }
-        shownPanel.style.position = 'absolute';
-        shownPanel.style.inset = '0 0 auto 0';
-        shownPanel.style.width = '100%';
-        shownPanel.style.pointerEvents = 'none';
-        state.exitingPanel = shownPanel;
-        displayedTab.current = active;
-
-        const toHeight = panelsWrap.getBoundingClientRect().height;
-        panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-
-        // All 3 motions (segmented pill, outer height, and cross-slide panels) run in lockstep on the same curve.
-        if ((fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5) {
-            panelsWrap.style.overflow = 'hidden';
-            const heightAnim = panelsWrap.animate(
-                [
-                    { height: `${fromHeight}px` },
-                    { height: `${toHeight}px` },
-                ],
-                { duration: 260, easing }
-            );
-            state.height = heightAnim;
-            const clearHeight = () => {
-                if (state.height === heightAnim) {
-                    state.height = null;
-                    panelsWrap.style.overflow = '';
-                }
-            };
-            heightAnim.addEventListener('finish', clearHeight, { once: true });
-            heightAnim.addEventListener('cancel', clearHeight, { once: true });
-        }
-
-        const exitAnim = shownPanel.animate(
-            [
-                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: `translate3d(${-dir * 16}px, 0, 0)` },
-            ],
-            { duration: 200, easing, fill: 'forwards' }
-        );
-        state.exit = exitAnim;
-        const finishExit = () => {
-            if (state.exit === exitAnim) {
-                state.exit = null;
-                clearExitingStyles(shownPanel);
-                shownPanel.hidden = true;
-                if (state.exitingPanel === shownPanel) state.exitingPanel = null;
-                exitAnim.cancel();
-            }
-        };
-        exitAnim.addEventListener('finish', finishExit, { once: true });
-
-        const enterAnim = nextPanel.animate(
-            [
-                { opacity: 0, transform: `translate3d(${dir * 16}px, 0, 0)` },
-                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: 260, easing }
-        );
-        state.enter = enterAnim;
-        const clearEnter = () => {
-            if (state.enter === enterAnim) state.enter = null;
-        };
-        enterAnim.addEventListener('finish', clearEnter, { once: true });
-        enterAnim.addEventListener('cancel', clearEnter, { once: true });
-
-        return undefined;
-    }, [active, keyId]);
-
-    useEffect(() => () => {
-        const state = animStateRef.current;
-        if (state.height) {
-            state.height.cancel();
-            state.height = null;
-        }
-        if (state.enter) {
-            state.enter.cancel();
-            state.enter = null;
-        }
-        if (state.exit) {
-            state.exit.cancel();
-            state.exit = null;
-        }
-        if (state.exitingPanel) {
-            state.exitingPanel.style.position = '';
-            state.exitingPanel.style.inset = '';
-            state.exitingPanel.style.width = '';
-            state.exitingPanel.style.pointerEvents = '';
-            state.exitingPanel = null;
-        }
-        if (panelsWrapRef.current) {
-            panelsWrapRef.current.style.overflow = '';
-        }
-    }, []);
-
-    return (
-        <Tabs.Root value={active} onValueChange={handleChange}>
-            {selectable && name ? (
-                <input ref={inputRef} type="hidden" name={name} defaultValue={values[active] ?? ''} />
-            ) : null}
-            <Tabs.List ref={listRef} className="oyiso-segmented" aria-label="设置分组" activateOnFocus loopFocus>
-                {thumb.ready ? (
-                    <span
-                        aria-hidden="true"
-                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
-                        style={{
-                            width: `${thumb.width}px`,
-                            transform: `translate3d(${thumb.left}px, 0, 0)`,
-                        }}
-                    />
-                ) : null}
-                {titles.map((title, index) => (
-                    <Tabs.Tab
-                        key={title}
-                        id={keyId + '-tab-' + index}
-                        value={index}
-                        className="oyiso-segmented-item"
-                        aria-controls={keyId + '-panel-' + index}
-                    >
-                        {title}
-                    </Tabs.Tab>
-                ))}
-            </Tabs.List>
-        </Tabs.Root>
     );
 }
 
@@ -2499,7 +2269,7 @@ function Settings({ schema, config, form }) {
         const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
         if (field.type === 'tabbed_select') {
             return createPortal(
-                <SettingTabs
+                <SettingsSegmentedTabs
                     key={field.key}
                     keyId={field.key}
                     titles={field.tab_titles || []}
@@ -2547,7 +2317,7 @@ function Settings({ schema, config, form }) {
 
     const tabPortals = useMemo(() => schema.tabs.map(tab => {
         const host = document.getElementById(tab.key);
-        return host ? createPortal(<SettingTabs keyId={tab.key} titles={tab.titles} />, host, tab.key) : null;
+        return host ? createPortal(<SettingsSegmentedTabs keyId={tab.key} titles={tab.titles} />, host, tab.key) : null;
     }), [schema.tabs]);
 
     return (

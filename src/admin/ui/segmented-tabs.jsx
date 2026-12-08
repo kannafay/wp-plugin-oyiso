@@ -1,0 +1,410 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Tabs } from '@base-ui/react/tabs';
+
+const TAB_MOTION_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const TAB_HEIGHT_DURATION = 260;
+const TAB_EXIT_DURATION = 200;
+const TAB_ENTER_DURATION = 260;
+
+function escapeAttr(value) {
+    return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(value)
+        : String(value).replace(/["\\]/g, '\\$&');
+}
+
+function clearExitingStyles(panel) {
+    if (!panel) return;
+    panel.style.position = '';
+    panel.style.inset = '';
+    panel.style.width = '';
+    panel.style.pointerEvents = '';
+}
+
+export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
+    const measuredRef = useRef({ ready: false, left: 0, width: 0 });
+    const armFramesRef = useRef({ first: 0, second: 0 });
+    const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false, animate: false });
+
+    const cancelArm = useCallback(() => {
+        if (armFramesRef.current.first) {
+            cancelAnimationFrame(armFramesRef.current.first);
+            armFramesRef.current.first = 0;
+        }
+        if (armFramesRef.current.second) {
+            cancelAnimationFrame(armFramesRef.current.second);
+            armFramesRef.current.second = 0;
+        }
+    }, []);
+
+    const armTransition = useCallback(() => {
+        cancelArm();
+        if (typeof requestAnimationFrame !== 'function') {
+            setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
+            return;
+        }
+        armFramesRef.current.first = requestAnimationFrame(() => {
+            armFramesRef.current.first = 0;
+            armFramesRef.current.second = requestAnimationFrame(() => {
+                armFramesRef.current.second = 0;
+                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
+            });
+        });
+    }, [cancelArm]);
+
+    const syncThumb = useCallback(allowAnimate => {
+        const root = rootRef.current;
+        if (!root) return;
+        const active = root.querySelector(activeSelector);
+        if (!active) {
+            measuredRef.current = { ready: false, left: 0, width: 0 };
+            cancelArm();
+            setThumb(prev => (prev.ready ? { ...prev, ready: false, animate: false } : prev));
+            return;
+        }
+        const left = active.offsetLeft;
+        const width = active.offsetWidth;
+        if (width <= 0) return;
+
+        const last = measuredRef.current;
+        const unchanged = last.ready && last.left === left && last.width === width;
+        const shouldAnimate = allowAnimate && last.ready;
+        measuredRef.current = { ready: true, left, width };
+
+        if (unchanged) {
+            if (shouldAnimate) {
+                cancelArm();
+                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
+            }
+            return;
+        }
+
+        setThumb({ left, width, ready: true, animate: shouldAnimate });
+        if (shouldAnimate) {
+            cancelArm();
+        } else {
+            armTransition();
+        }
+    }, [rootRef, activeSelector, armTransition, cancelArm]);
+
+    useLayoutEffect(() => {
+        syncThumb(true);
+    }, [dependencyKey, syncThumb]);
+
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root || typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(() => syncThumb(false));
+        observer.observe(root);
+        return () => observer.disconnect();
+    }, [rootRef, syncThumb]);
+
+    useEffect(() => cancelArm, [cancelArm]);
+
+    return thumb;
+}
+
+/**
+ * Coordinates outer-container height transitions and directional panel cross-slides
+ * for both server-rendered (PHP) and React-rendered tab panels.
+ *
+ * Panel `.hidden` state is owned imperatively here (never via a JSX `hidden` prop)
+ * so React commits and mid-transition re-renders (e.g. sliding thumb updates) never
+ * mutate panel visibility before `fromHeight` is measured or abort exit motion.
+ */
+export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0 }) {
+    const displayedTab = useRef(active);
+    const resolvedWrapRef = useRef(null);
+    const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
+
+    useLayoutEffect(() => {
+        const panelsWrap = panelsWrapRef?.current
+            || document.querySelector(`[data-settings-tab-panels="${escapeAttr(keyId)}"]`);
+        resolvedWrapRef.current = panelsWrap;
+        if (!panelsWrap) return undefined;
+
+        const panels = Array.from(panelsWrap.children).filter(
+            node => node.dataset?.settingsTab === keyId
+        );
+        const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
+        const state = animStateRef.current;
+        const shownIndex = displayedTab.current;
+        const shownPanel = byIndex(shownIndex);
+        const nextPanel = byIndex(active);
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const canAnimate = !reducedMotion
+            && shownIndex !== active
+            && shownPanel !== null
+            && nextPanel !== null
+            && typeof panelsWrap.animate === 'function'
+            && typeof nextPanel.animate === 'function'
+            && typeof shownPanel.animate === 'function';
+
+        // Measure live visual height BEFORE cancelling in-flight transitions or swapping hidden state.
+        const fromHeight = canAnimate ? panelsWrap.getBoundingClientRect().height : 0;
+
+        if (state.height) {
+            const anim = state.height;
+            state.height = null;
+            anim.cancel();
+        }
+        if (state.exit) {
+            const anim = state.exit;
+            state.exit = null;
+            anim.cancel();
+        }
+        if (state.enter) {
+            const anim = state.enter;
+            state.enter = null;
+            anim.cancel();
+        }
+        if (state.exitingPanel) {
+            clearExitingStyles(state.exitingPanel);
+            state.exitingPanel.hidden = true;
+            state.exitingPanel = null;
+        }
+        panelsWrap.style.overflow = '';
+
+        if (!canAnimate) {
+            for (const panel of panels) {
+                clearExitingStyles(panel);
+                panel.hidden = Number(panel.dataset.tabIndex) !== active;
+            }
+            displayedTab.current = active;
+            return undefined;
+        }
+
+        const dir = active > shownIndex ? 1 : -1;
+
+        // Pin outgoing panel out of flow while incoming panel establishes the exact target height.
+        for (const panel of panels) {
+            clearExitingStyles(panel);
+            const idx = Number(panel.dataset.tabIndex);
+            panel.hidden = idx !== active && idx !== shownIndex;
+        }
+        shownPanel.style.position = 'absolute';
+        shownPanel.style.inset = '0 0 auto 0';
+        shownPanel.style.width = '100%';
+        shownPanel.style.pointerEvents = 'none';
+        state.exitingPanel = shownPanel;
+        displayedTab.current = active;
+
+        const toHeight = panelsWrap.getBoundingClientRect().height;
+        panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+
+        // All 3 motions (segmented pill, outer height, and cross-slide panels) run in lockstep.
+        if ((fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5) {
+            panelsWrap.style.overflow = 'hidden';
+            const heightAnim = panelsWrap.animate(
+                [
+                    { height: `${fromHeight}px` },
+                    { height: `${toHeight}px` },
+                ],
+                { duration: TAB_HEIGHT_DURATION, easing: TAB_MOTION_EASING }
+            );
+            state.height = heightAnim;
+            const clearHeight = () => {
+                if (state.height === heightAnim) {
+                    state.height = null;
+                    panelsWrap.style.overflow = '';
+                }
+            };
+            heightAnim.addEventListener('finish', clearHeight, { once: true });
+            heightAnim.addEventListener('cancel', clearHeight, { once: true });
+        }
+
+        const exitAnim = shownPanel.animate(
+            [
+                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+                { opacity: 0, transform: `translate3d(${-dir * 16}px, 0, 0)` },
+            ],
+            { duration: TAB_EXIT_DURATION, easing: TAB_MOTION_EASING, fill: 'forwards' }
+        );
+        state.exit = exitAnim;
+        const finishExit = () => {
+            if (state.exit === exitAnim) {
+                state.exit = null;
+                clearExitingStyles(shownPanel);
+                shownPanel.hidden = true;
+                if (state.exitingPanel === shownPanel) state.exitingPanel = null;
+                exitAnim.cancel();
+            }
+        };
+        exitAnim.addEventListener('finish', finishExit, { once: true });
+
+        const enterAnim = nextPanel.animate(
+            [
+                { opacity: 0, transform: `translate3d(${dir * 16}px, 0, 0)` },
+                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+            ],
+            { duration: TAB_ENTER_DURATION, easing: TAB_MOTION_EASING }
+        );
+        state.enter = enterAnim;
+        const clearEnter = () => {
+            if (state.enter === enterAnim) state.enter = null;
+        };
+        enterAnim.addEventListener('finish', clearEnter, { once: true });
+        enterAnim.addEventListener('cancel', clearEnter, { once: true });
+
+        return undefined;
+    }, [active, keyId, panelsWrapRef, panelCount]);
+
+    useEffect(() => () => {
+        const state = animStateRef.current;
+        if (state.height) {
+            state.height.cancel();
+            state.height = null;
+        }
+        if (state.enter) {
+            state.enter.cancel();
+            state.enter = null;
+        }
+        if (state.exit) {
+            state.exit.cancel();
+            state.exit = null;
+        }
+        if (state.exitingPanel) {
+            clearExitingStyles(state.exitingPanel);
+            state.exitingPanel = null;
+        }
+        if (resolvedWrapRef.current) {
+            resolvedWrapRef.current.style.overflow = '';
+        }
+    }, []);
+}
+
+/**
+ * Unified segmented tabs component supporting both:
+ * - External server-rendered panels (omit `renderPanel`)
+ * - Inline React-rendered panels (pass `renderPanel` and `tabs` / `titles`)
+ * - Anonymous section tabs or value-bound form tabs (`values` / `tabs[].value` + `name`)
+ */
+export function SettingsSegmentedTabs({
+    keyId,
+    tabs = null,
+    titles = null,
+    values = null,
+    name = '',
+    value = '',
+    revertEpoch = 0,
+    ariaLabel = '设置分组',
+    onValueChange = null,
+    renderPanel = null,
+}) {
+    const resolvedTitles = useMemo(() => (
+        Array.isArray(tabs)
+            ? tabs.map(tab => String(tab?.title ?? tab?.value ?? ''))
+            : (Array.isArray(titles) ? titles : [])
+    ), [tabs, titles]);
+    const resolvedValues = useMemo(() => (
+        Array.isArray(values) && values.length > 0
+            ? values.map(v => String(v ?? ''))
+            : (Array.isArray(tabs) && tabs.length > 0 && tabs.every(tab => tab && tab.value !== undefined && tab.value !== null && String(tab.value) !== '')
+                ? tabs.map(tab => String(tab.value))
+                : null)
+    ), [tabs, values]);
+    const selectable = Array.isArray(resolvedValues) && resolvedValues.length > 0;
+
+    const resolveIndex = val => {
+        if (!selectable) return 0;
+        const found = resolvedValues.indexOf(String(val ?? ''));
+        return found >= 0 ? found : 0;
+    };
+
+    const [active, setActive] = useState(() => resolveIndex(value));
+    const listRef = useRef(null);
+    const inputRef = useRef(null);
+    const panelsWrapRef = useRef(null);
+    const revertRef = useRef(revertEpoch);
+    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
+
+    useLayoutEffect(() => {
+        if (!selectable || revertRef.current === revertEpoch) return;
+        revertRef.current = revertEpoch;
+        const nextIndex = resolveIndex(value);
+        setActive(nextIndex);
+        if (inputRef.current) {
+            inputRef.current.value = resolvedValues[nextIndex] ?? '';
+        }
+    }, [revertEpoch, selectable, value, resolvedValues]);
+
+    useAnimatedTabPanels({
+        keyId,
+        active,
+        panelsWrapRef: typeof renderPanel === 'function' ? panelsWrapRef : null,
+        panelCount: resolvedTitles.length,
+    });
+
+    const handleChange = nextIndex => {
+        if (nextIndex === active) return;
+        setActive(nextIndex);
+        const nextValue = selectable ? (resolvedValues[nextIndex] ?? '') : nextIndex;
+        if (selectable && inputRef.current) {
+            inputRef.current.value = nextValue;
+            inputRef.current.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        onValueChange?.(nextValue, nextIndex);
+    };
+
+    const tabBar = (
+        <Tabs.Root value={active} onValueChange={handleChange}>
+            {selectable && name ? (
+                <input ref={inputRef} type="hidden" name={name} defaultValue={resolvedValues[active] ?? ''} />
+            ) : null}
+            <Tabs.List ref={listRef} className="oyiso-segmented" aria-label={ariaLabel} activateOnFocus loopFocus>
+                {thumb.ready ? (
+                    <span
+                        aria-hidden="true"
+                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
+                        style={{
+                            width: `${thumb.width}px`,
+                            transform: `translate3d(${thumb.left}px, 0, 0)`,
+                        }}
+                    />
+                ) : null}
+                {resolvedTitles.map((title, index) => (
+                    <Tabs.Tab
+                        key={selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`}
+                        id={keyId + '-tab-' + index}
+                        value={index}
+                        className="oyiso-segmented-item"
+                        aria-controls={keyId + '-panel-' + index}
+                    >
+                        {title}
+                    </Tabs.Tab>
+                ))}
+            </Tabs.List>
+        </Tabs.Root>
+    );
+
+    if (typeof renderPanel !== 'function') {
+        return tabBar;
+    }
+
+    const panelItems = Array.isArray(tabs)
+        ? tabs
+        : resolvedTitles.map((title, index) => ({
+            title,
+            value: selectable ? resolvedValues[index] : String(index),
+        }));
+
+    return (
+        <>
+            <div className="oyiso-settings-tabbar">{tabBar}</div>
+            <div ref={panelsWrapRef} className="oyiso-settings-tab-panels" data-settings-tab-panels={keyId}>
+                {panelItems.map((tab, index) => (
+                    <div
+                        key={selectable ? `${resolvedValues[index]}-${index}` : `${tab?.title ?? index}-${index}`}
+                        className="oyiso-settings-tab-content"
+                        id={keyId + '-panel-' + index}
+                        role="tabpanel"
+                        aria-labelledby={keyId + '-tab-' + index}
+                        data-settings-tab={keyId}
+                        data-tab-index={index}
+                    >
+                        {renderPanel(tab, index)}
+                    </div>
+                ))}
+            </div>
+        </>
+    );
+}

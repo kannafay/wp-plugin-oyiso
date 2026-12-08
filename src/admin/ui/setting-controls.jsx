@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Combobox } from '@base-ui/react/combobox';
 import { Input } from '@base-ui/react/input';
@@ -6,9 +6,8 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
-import { Tabs } from '@base-ui/react/tabs';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
-import { SettingsCascader, SettingsCheckbox, SettingsSelect } from './form-controls';
+import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect } from './form-controls';
 import { RichEditor } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
@@ -362,89 +361,6 @@ const WARNING_SWITCH_IDS = new Set([
     'oyiso_wc_shipping_maintenance_enabled',
     'agent_write_tools',
 ]);
-
-export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
-    const measuredRef = useRef({ ready: false, left: 0, width: 0 });
-    const armFramesRef = useRef({ first: 0, second: 0 });
-    const [thumb, setThumb] = useState({ left: 0, width: 0, ready: false, animate: false });
-
-    const cancelArm = useCallback(() => {
-        if (armFramesRef.current.first) {
-            cancelAnimationFrame(armFramesRef.current.first);
-            armFramesRef.current.first = 0;
-        }
-        if (armFramesRef.current.second) {
-            cancelAnimationFrame(armFramesRef.current.second);
-            armFramesRef.current.second = 0;
-        }
-    }, []);
-
-    const armTransition = useCallback(() => {
-        cancelArm();
-        if (typeof requestAnimationFrame !== 'function') {
-            setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
-            return;
-        }
-        armFramesRef.current.first = requestAnimationFrame(() => {
-            armFramesRef.current.first = 0;
-            armFramesRef.current.second = requestAnimationFrame(() => {
-                armFramesRef.current.second = 0;
-                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
-            });
-        });
-    }, [cancelArm]);
-
-    const syncThumb = useCallback(allowAnimate => {
-        const root = rootRef.current;
-        if (!root) return;
-        const active = root.querySelector(activeSelector);
-        if (!active) {
-            measuredRef.current = { ready: false, left: 0, width: 0 };
-            cancelArm();
-            setThumb(prev => (prev.ready ? { ...prev, ready: false, animate: false } : prev));
-            return;
-        }
-        const left = active.offsetLeft;
-        const width = active.offsetWidth;
-        if (width <= 0) return;
-
-        const last = measuredRef.current;
-        const unchanged = last.ready && last.left === left && last.width === width;
-        const shouldAnimate = allowAnimate && last.ready;
-        measuredRef.current = { ready: true, left, width };
-
-        if (unchanged) {
-            if (shouldAnimate) {
-                cancelArm();
-                setThumb(prev => (prev.ready && !prev.animate ? { ...prev, animate: true } : prev));
-            }
-            return;
-        }
-
-        setThumb({ left, width, ready: true, animate: shouldAnimate });
-        if (shouldAnimate) {
-            cancelArm();
-        } else {
-            armTransition();
-        }
-    }, [rootRef, activeSelector, armTransition, cancelArm]);
-
-    useLayoutEffect(() => {
-        syncThumb(true);
-    }, [dependencyKey, syncThumb]);
-
-    useEffect(() => {
-        const root = rootRef.current;
-        if (!root || typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver(() => syncThumb(false));
-        observer.observe(root);
-        return () => observer.disconnect();
-    }, [rootRef, syncThumb]);
-
-    useEffect(() => cancelArm, [cancelArm]);
-
-    return thumb;
-}
 
 function propsFor(field) {
     const attrs = field.attributes || {};
@@ -885,231 +801,6 @@ function isSelectableTabbedSchema(source) {
         && source.tabs.every(tab => tab && tab.value !== undefined && tab.value !== null && String(tab.value) !== '');
 }
 
-function GroupTabbedField({ keyId, name, tabs, value, renderTabFields }) {
-    const values = tabs.map(tab => String(tab.value));
-    const resolveIndex = val => {
-        const found = values.indexOf(String(val ?? ''));
-        return found >= 0 ? found : 0;
-    };
-    const [active, setActive] = useState(() => resolveIndex(value));
-    const displayedTab = useRef(active);
-    const listRef = useRef(null);
-    const inputRef = useRef(null);
-    const panelsWrapRef = useRef(null);
-    const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
-    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
-
-    const handleChange = nextIndex => {
-        setActive(nextIndex);
-        if (inputRef.current) {
-            inputRef.current.value = values[nextIndex] ?? '';
-            notifyChange(inputRef.current);
-        }
-    };
-
-    useLayoutEffect(() => {
-        const panelsWrap = panelsWrapRef.current;
-        if (!panelsWrap) return undefined;
-        const panels = [...panelsWrap.querySelectorAll(':scope > [data-settings-tab="' + keyId + '"]')];
-        const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
-        const state = animStateRef.current;
-        const shownIndex = displayedTab.current;
-        const shownPanel = byIndex(shownIndex);
-        const nextPanel = byIndex(active);
-        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        const canAnimate = !reducedMotion
-            && shownIndex !== active
-            && shownPanel !== null
-            && nextPanel !== null
-            && typeof panelsWrap.animate === 'function'
-            && typeof nextPanel.animate === 'function'
-            && typeof shownPanel.animate === 'function';
-
-        const clearExitingStyles = panel => {
-            if (!panel) return;
-            panel.style.position = '';
-            panel.style.inset = '';
-            panel.style.width = '';
-            panel.style.pointerEvents = '';
-        };
-
-        const fromHeight = canAnimate ? panelsWrap.getBoundingClientRect().height : 0;
-
-        if (state.height) {
-            const anim = state.height;
-            state.height = null;
-            anim.cancel();
-        }
-        if (state.exit) {
-            const anim = state.exit;
-            state.exit = null;
-            anim.cancel();
-        }
-        if (state.enter) {
-            const anim = state.enter;
-            state.enter = null;
-            anim.cancel();
-        }
-        if (state.exitingPanel) {
-            clearExitingStyles(state.exitingPanel);
-            state.exitingPanel.hidden = true;
-            state.exitingPanel = null;
-        }
-        panelsWrap.style.overflow = '';
-
-        if (!canAnimate) {
-            for (const panel of panels) {
-                clearExitingStyles(panel);
-                panel.hidden = Number(panel.dataset.tabIndex) !== active;
-            }
-            displayedTab.current = active;
-            return undefined;
-        }
-
-        const dir = active > shownIndex ? 1 : -1;
-        const easing = 'cubic-bezier(0.32, 0.72, 0, 1)';
-
-        for (const panel of panels) {
-            clearExitingStyles(panel);
-            const idx = Number(panel.dataset.tabIndex);
-            panel.hidden = idx !== active && idx !== shownIndex;
-        }
-        shownPanel.style.position = 'absolute';
-        shownPanel.style.inset = '0 0 auto 0';
-        shownPanel.style.width = '100%';
-        shownPanel.style.pointerEvents = 'none';
-        state.exitingPanel = shownPanel;
-        displayedTab.current = active;
-
-        const toHeight = panelsWrap.getBoundingClientRect().height;
-        panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-
-        if ((fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5) {
-            panelsWrap.style.overflow = 'hidden';
-            const heightAnim = panelsWrap.animate(
-                [
-                    { height: `${fromHeight}px` },
-                    { height: `${toHeight}px` },
-                ],
-                { duration: 260, easing }
-            );
-            state.height = heightAnim;
-            const clearHeight = () => {
-                if (state.height === heightAnim) {
-                    state.height = null;
-                    panelsWrap.style.overflow = '';
-                }
-            };
-            heightAnim.addEventListener('finish', clearHeight, { once: true });
-            heightAnim.addEventListener('cancel', clearHeight, { once: true });
-        }
-
-        const exitAnim = shownPanel.animate(
-            [
-                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-                { opacity: 0, transform: `translate3d(${-dir * 16}px, 0, 0)` },
-            ],
-            { duration: 200, easing, fill: 'forwards' }
-        );
-        state.exit = exitAnim;
-        const finishExit = () => {
-            if (state.exit === exitAnim) {
-                state.exit = null;
-                clearExitingStyles(shownPanel);
-                shownPanel.hidden = true;
-                if (state.exitingPanel === shownPanel) state.exitingPanel = null;
-                exitAnim.cancel();
-            }
-        };
-        exitAnim.addEventListener('finish', finishExit, { once: true });
-
-        const enterAnim = nextPanel.animate(
-            [
-                { opacity: 0, transform: `translate3d(${dir * 16}px, 0, 0)` },
-                { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-            ],
-            { duration: 260, easing }
-        );
-        state.enter = enterAnim;
-        const clearEnter = () => {
-            if (state.enter === enterAnim) state.enter = null;
-        };
-        enterAnim.addEventListener('finish', clearEnter, { once: true });
-        enterAnim.addEventListener('cancel', clearEnter, { once: true });
-
-        return undefined;
-    }, [active, keyId]);
-
-    useEffect(() => () => {
-        const state = animStateRef.current;
-        if (state.height) { state.height.cancel(); state.height = null; }
-        if (state.enter) { state.enter.cancel(); state.enter = null; }
-        if (state.exit) { state.exit.cancel(); state.exit = null; }
-        if (state.exitingPanel) {
-            state.exitingPanel.style.position = '';
-            state.exitingPanel.style.inset = '';
-            state.exitingPanel.style.width = '';
-            state.exitingPanel.style.pointerEvents = '';
-            state.exitingPanel = null;
-        }
-        if (panelsWrapRef.current) panelsWrapRef.current.style.overflow = '';
-    }, []);
-
-    return (
-        <>
-            <div className="oyiso-settings-tabbar">
-                <Tabs.Root value={active} onValueChange={handleChange}>
-                    <input ref={inputRef} type="hidden" name={name} value={values[active] ?? ''} readOnly />
-                    <Tabs.List ref={listRef} className="oyiso-segmented" aria-label="设置分组" activateOnFocus loopFocus>
-                        {thumb.ready ? (
-                            <span
-                                aria-hidden="true"
-                                className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
-                                style={{
-                                    width: `${thumb.width}px`,
-                                    transform: `translate3d(${thumb.left}px, 0, 0)`,
-                                }}
-                            />
-                        ) : null}
-                        {tabs.map((tab, index) => (
-                            <Tabs.Tab
-                                key={tab.value}
-                                id={keyId + '-tab-' + index}
-                                value={index}
-                                className="oyiso-segmented-item"
-                                aria-controls={keyId + '-panel-' + index}
-                            >
-                                {tab.title ?? tab.value}
-                            </Tabs.Tab>
-                        ))}
-                    </Tabs.List>
-                </Tabs.Root>
-            </div>
-            <div ref={panelsWrapRef} className="oyiso-settings-tab-panels" data-settings-tab-panels={keyId}>
-                {tabs.map((tab, index) => (
-                    <div
-                        key={tab.value}
-                        className="oyiso-settings-tab-content"
-                        id={keyId + '-panel-' + index}
-                        role="tabpanel"
-                        aria-labelledby={keyId + '-tab-' + index}
-                        data-settings-tab={keyId}
-                        data-tab-index={index}
-                        hidden={index !== active}
-                    >
-                        {tab.desc ? <p className="oyiso-setting-description">{tab.desc}</p> : null}
-                        {Array.isArray(tab.fields) && tab.fields.length ? (
-                            <div className="oyiso-settings-nested-panel">
-                                {renderTabFields(tab.fields)}
-                            </div>
-                        ) : null}
-                    </div>
-                ))}
-            </div>
-        </>
-    );
-}
-
 function groupDependentFields(fields, scope) {
     const result = [];
     for (let i = 0; i < fields.length; i++) {
@@ -1406,12 +1097,21 @@ function GroupField({ field, config }) {
                                                                 </div>
                                                                 <div className="oyiso-setting-body">
                                                                     {isSelectableTabbedSchema(source) ? (
-                                                                        <GroupTabbedField
+                                                                        <SettingsSegmentedTabs
                                                                             keyId={key}
-                                                                            name={child.name}
                                                                             tabs={source.tabs}
+                                                                            name={child.name}
                                                                             value={child.value}
-                                                                            renderTabFields={tabFields => renderNestedFields(groupDependentFields(tabFields, scope))}
+                                                                            renderPanel={tab => (
+                                                                                <>
+                                                                                    {tab.desc ? <p className="oyiso-setting-description">{tab.desc}</p> : null}
+                                                                                    {Array.isArray(tab.fields) && tab.fields.length ? (
+                                                                                        <div className="oyiso-settings-nested-panel">
+                                                                                            {renderNestedFields(groupDependentFields(tab.fields, scope))}
+                                                                                        </div>
+                                                                                    ) : null}
+                                                                                </>
+                                                                            )}
                                                                         />
                                                                     ) : (
                                                                         <SettingControl

@@ -1519,3 +1519,163 @@ test('GroupField renders value-bound tabbed sub-fields as segmented tabs switchi
     assert.ok(panels[1].querySelector('textarea[name="oyiso[shipping_rules_tabbed][0][message]"]'));
     assert.ok(f.document.querySelector('.oyiso-settings-unsaved-trigger'), 'switching group tabbed value marks form unsaved');
 });
+
+test('SettingsSegmentedTabs animates outer panel height and survives mid-transition thumb re-render for both GroupField and PHP panels', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-tabmode-motion',
+                id: 'accent_text_mode',
+                name: 'oyiso[accent_text_mode]',
+                type: 'tabbed_select',
+                title: '强调色文字颜色',
+                value: 'auto',
+                default: 'auto',
+                options: { auto: '自动', custom: '自定义' },
+                tab_values: ['auto', 'custom'],
+                tab_titles: ['自动', '自定义'],
+            },
+            {
+                key: 'oyiso-setting-tabbed-group-motion',
+                id: 'shipping_rules_motion',
+                name: 'oyiso[shipping_rules_motion]',
+                type: 'group',
+                title: '维护规则',
+                value: [{ mode: 'hide', message: 'Maintenance' }],
+                fields: [
+                    {
+                        id: 'mode',
+                        type: 'tabbed',
+                        title: '前台展示方式',
+                        default: 'hide',
+                        tabs: [
+                            { value: 'hide', title: '隐藏', desc: '隐藏该运输方式。', fields: [] },
+                            {
+                                value: 'disabled',
+                                title: '置灰',
+                                desc: '保留选项并禁止勾选。',
+                                fields: [
+                                    { id: 'message', type: 'textarea', title: '客户提示', default: 'Maintenance' },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        extraHtml: `<div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="accent_text_mode">
+            <div class="oyiso-setting-title"><span class="oyiso-setting-label">强调色文字颜色</span></div>
+            <div class="oyiso-setting-body">
+                <div id="oyiso-setting-tabmode-motion" data-setting-control="oyiso-setting-tabmode-motion" class="oyiso-settings-tabbar"></div>
+                <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-tabmode-motion">
+                    <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-tabmode-motion" data-tab-index="0">自动</div>
+                    <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-tabmode-motion" data-tab-index="1" hidden>自定义</div>
+                </div>
+            </div>
+        </div>
+        <div class="oyiso-setting" data-setting-id="shipping_rules_motion">
+            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-tabbed-group-motion"></div></div>
+        </div>`,
+    });
+    await settle();
+
+    const instrumentTabMotion = (tabRoot, heights) => {
+        const tabs = [...tabRoot.querySelectorAll('.oyiso-segmented [role="tab"]')];
+        tabs.forEach((tab, idx) => {
+            Object.defineProperty(tab, 'offsetLeft', { configurable: true, get: () => idx * 64 + 3 });
+            Object.defineProperty(tab, 'offsetWidth', { configurable: true, get: () => 60 });
+        });
+        const panelsWrap = tabRoot.querySelector('.oyiso-settings-tab-panels');
+        const panels = [...panelsWrap.children].filter(node => node.hasAttribute('data-settings-tab'));
+        const animCalls = [];
+        const makeMockAnim = (target, keyframes, options) => {
+            const listeners = { finish: [], cancel: [] };
+            const record = {
+                target,
+                keyframes,
+                options,
+                cancelled: false,
+                finished: false,
+                addEventListener(type, fn) {
+                    (listeners[type] ||= []).push(fn);
+                },
+                finish() {
+                    if (record.finished || record.cancelled) return;
+                    record.finished = true;
+                    for (const fn of listeners.finish.splice(0)) fn();
+                },
+                cancel() {
+                    if (record.cancelled) return;
+                    record.cancelled = true;
+                    for (const fn of listeners.cancel.splice(0)) fn();
+                },
+            };
+            animCalls.push(record);
+            return record;
+        };
+
+        // Simulate real browser layout: flow height equals the sum of non-hidden, in-flow child panels.
+        panelsWrap.getBoundingClientRect = () => {
+            let h = 0;
+            for (let i = 0; i < panels.length; i++) {
+                if (!panels[i].hidden && panels[i].style.position !== 'absolute') {
+                    h += heights[i];
+                }
+            }
+            return { top: 0, bottom: h, left: 0, right: 400, width: 400, height: h };
+        };
+        panelsWrap.animate = (kf, opts) => makeMockAnim(panelsWrap, kf, opts);
+        for (const panel of panels) {
+            panel.animate = (kf, opts) => makeMockAnim(panel, kf, opts);
+        }
+        return { tabs, panelsWrap, panels, animCalls };
+    };
+
+    // 1. GroupField inline React-rendered tabbed field (运输方式维护 -> 前台展示方式)
+    const groupModeRow = f.document.querySelector('[data-setting-group="shipping_rules_motion"] [data-setting-id="mode"]');
+    const groupMotion = instrumentTabMotion(groupModeRow, [24, 180]);
+    assert.equal(groupMotion.panels[0].hidden, false);
+    assert.equal(groupMotion.panels[1].hidden, true);
+
+    groupMotion.tabs[1].click();
+    await settle();
+
+    const expandHeightAnim = groupMotion.animCalls.find(call => call.target === groupMotion.panelsWrap);
+    assert.ok(expandHeightAnim, 'GroupField segmented tab switch must animate outer panelsWrap height');
+    assert.deepEqual(Array.from(expandHeightAnim.keyframes, k => k.height), ['24px', '180px']);
+    assert.equal(expandHeightAnim.options.duration, 260);
+    assert.equal(groupMotion.panelsWrap.style.overflow, 'hidden');
+    // Mid-transition thumb re-render must NOT hide the outgoing panel before its exit animation finishes.
+    assert.equal(groupMotion.panels[0].hidden, false);
+    assert.equal(groupMotion.panels[0].style.position, 'absolute');
+
+    for (const call of [...groupMotion.animCalls]) call.finish();
+    assert.equal(groupMotion.panels[0].hidden, true);
+    assert.equal(groupMotion.panels[0].style.position, '');
+    assert.equal(groupMotion.panelsWrap.style.overflow, '');
+
+    // Switch back from 置灰 (180px) -> 隐藏 (24px)
+    groupMotion.animCalls.length = 0;
+    groupMotion.tabs[0].click();
+    await settle();
+
+    const shrinkHeightAnim = groupMotion.animCalls.find(call => call.target === groupMotion.panelsWrap);
+    assert.ok(shrinkHeightAnim, 'GroupField segmented tab switch back must animate height shrink');
+    assert.deepEqual(Array.from(shrinkHeightAnim.keyframes, k => k.height), ['180px', '24px']);
+    for (const call of [...groupMotion.animCalls]) call.finish();
+    assert.equal(groupMotion.panels[0].hidden, false);
+    assert.equal(groupMotion.panels[1].hidden, true);
+
+    // 2. External PHP-rendered tabbed_select field uses the exact same unified motion controller
+    const phpRow = f.document.querySelector('[data-setting-id="accent_text_mode"]');
+    const phpMotion = instrumentTabMotion(phpRow, [28, 136]);
+    phpMotion.tabs[1].click();
+    await settle();
+
+    const phpHeightAnim = phpMotion.animCalls.find(call => call.target === phpMotion.panelsWrap);
+    assert.ok(phpHeightAnim, 'PHP-rendered tabbed_select must animate outer panelsWrap height');
+    assert.deepEqual(Array.from(phpHeightAnim.keyframes, k => k.height), ['28px', '136px']);
+    for (const call of [...phpMotion.animCalls]) call.finish();
+    assert.equal(phpMotion.panels[0].hidden, true);
+    assert.equal(phpMotion.panels[1].hidden, false);
+});
