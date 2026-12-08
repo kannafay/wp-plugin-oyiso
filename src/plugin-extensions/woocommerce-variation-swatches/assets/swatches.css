@@ -11,7 +11,7 @@
     --oyiso-swatch-text: #111827;
     --oyiso-swatch-muted: #64748b;
     --oyiso-swatch-ease: cubic-bezier(0.32, 0.72, 0, 1);
-    --oyiso-swatch-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    --oyiso-swatch-font: inherit;
 }
 
 /* Completely hide native WC dropdown so clicking <label for="..."> never pops up an OS select menu */
@@ -71,11 +71,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.
     gap: 4px 5px;
     margin: 0 !important;
     cursor: default;
-    font-family: var(--oyiso-swatch-font);
-    font-size: 13.5px;
-    font-weight: 600;
     line-height: 1.4;
-    color: var(--oyiso-swatch-text);
 }
 
 form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label > span,
