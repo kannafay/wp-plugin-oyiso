@@ -1047,9 +1047,14 @@
     const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
 
     let modalScrollbar = null;
+    let nativeBodyObserver = null;
     let osPluginsRegistered = false;
 
     function destroyModalScrollbar() {
+        if (nativeBodyObserver) {
+            nativeBodyObserver.disconnect();
+            nativeBodyObserver = null;
+        }
         if (modalScrollbar) {
             try {
                 modalScrollbar.destroy();
@@ -1064,10 +1069,16 @@
         destroyModalScrollbar();
         const bodyEl = dialog && dialog.querySelector('.oyiso-swatch-modal__body');
         const globalOs = window.OverlayScrollbarsGlobal;
-        if (!bodyEl || !globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+        if (!bodyEl || typeof ResizeObserver !== 'function') {
             return;
         }
-        if (typeof ResizeObserver !== 'function') {
+        if (!globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+            const inner = bodyEl.querySelector('.oyiso-swatch-modal__body-inner');
+            const update = () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight);
+            nativeBodyObserver = new ResizeObserver(update);
+            nativeBodyObserver.observe(bodyEl);
+            nativeBodyObserver.observe(inner);
+            update();
             return;
         }
         if (!osPluginsRegistered && globalOs.ClickScrollPlugin) {
@@ -1078,6 +1089,7 @@
                 // Plugin already registered
             }
         }
+        bodyEl.setAttribute('data-overlayscrollbars-initialize', '');
         modalScrollbar = globalOs.OverlayScrollbars(bodyEl, {
             overflow: {
                 x: 'hidden',
@@ -1123,7 +1135,7 @@
                 </div>
                 <button type="button" class="oyiso-swatch-modal__close" data-oyiso-modal-close aria-label="${escHtml(i18n.close || 'Close')}">${CLOSE_ICON_SVG}</button>
             </div>
-            <div class="oyiso-swatch-modal__body" data-overlayscrollbars-initialize>
+            <div class="oyiso-swatch-modal__body">
                 <div class="oyiso-swatch-modal__body-inner">
                     <div class="oyiso-swatch-modal__error" data-oyiso-modal-error></div>
                     ${groupsHtml}
@@ -1157,7 +1169,8 @@
 
     function animateDialogSizeChange(dialog, mutateFn) {
         const root = document.getElementById('oyiso-swatch-modal');
-        const shouldAnimate = Boolean(root && root.classList.contains('is-open') && dialog.isConnected);
+        const shouldAnimate = root && root.classList.contains('is-open') && dialog.isConnected
+            && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         if (!shouldAnimate) {
             clearTimeout(modalSizeTimer);
             modalSizeTimer = null;
@@ -1171,7 +1184,9 @@
         const header = dialog.querySelector('.oyiso-swatch-modal__header');
         const heads = Array.from(dialog.querySelectorAll('.oyiso-swatch-modal__group-head'));
         const targets = header ? [header, ...heads] : heads;
-        const prevHeights = targets.map(el => el.getBoundingClientRect().height);
+        // CSS heights stay in layout pixels even during the dialog's opening transform.
+        const measureHeights = () => targets.map(el => parseFloat(getComputedStyle(el).height));
+        const prevHeights = measureHeights();
 
         clearTimeout(modalSizeTimer);
         modalSizeTimer = null;
@@ -1185,7 +1200,7 @@
             el.style.overflow = '';
         });
 
-        const nextHeights = targets.map(el => el.getBoundingClientRect().height);
+        const nextHeights = measureHeights();
         const changed = targets.map((_, i) => prevHeights[i] > 0 && Math.abs(nextHeights[i] - prevHeights[i]) >= 0.5);
 
         if (!changed.some(Boolean)) {

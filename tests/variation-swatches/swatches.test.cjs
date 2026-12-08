@@ -486,6 +486,70 @@ test('preloaded JSON opens modal instantly with zero REST requests and lazy-crea
     assert.ok(modal.querySelector('img[src="http://vape.local/dr-blue-150x150.jpg"]'));
 });
 
+function loadModalStyles(document) {
+    for (const asset of [
+        'admin/assets/overlayscrollbars.min.css',
+        'plugin-extensions/woocommerce-variation-swatches/assets/swatches.css',
+    ]) {
+        const style = document.createElement('style');
+        style.textContent = fs.readFileSync(path.resolve(__dirname, '../../src', asset), 'utf8');
+        document.head.append(style);
+    }
+}
+
+test('open dialog sheds its transform and only clips the scrollbar viewport while its contents fit', t => {
+    const { window, document } = bootDom(`
+        <div class="oyiso-swatch-modal is-open"><div class="oyiso-swatch-modal__dialog">
+            <div class="oyiso-swatch-modal__body" data-overlayscrollbars="host">
+                <div data-overlayscrollbars-viewport="overflowXHidden overflowYHidden"></div>
+            </div>
+        </div></div>`);
+    t.after(() => window.close());
+    loadModalStyles(document);
+    const dialog = window.getComputedStyle(document.querySelector('.oyiso-swatch-modal__dialog'));
+    assert.equal(dialog.transform, 'none');
+    assert.equal(dialog.willChange, 'auto');
+
+    const viewport = document.querySelector('[data-overlayscrollbars-viewport]');
+    assert.equal(window.getComputedStyle(viewport.parentElement).overflow, 'clip');
+    assert.equal(window.getComputedStyle(viewport).overflow, 'clip');
+    viewport.setAttribute('data-overlayscrollbars-viewport', 'overflowXHidden overflowYScroll');
+    assert.notEqual(window.getComputedStyle(viewport).overflow, 'clip');
+});
+
+test('native modal body restores scrolling when its contents outgrow the viewport', t => {
+    const { window, document } = bootDom(`
+        <button data-oyiso-swatch-trigger="1" data-oyiso-swatch-mode="modal">Select options</button>
+        <script type="application/json" id="oyiso-swatch-preload">{"1":{"product_id":1,"title":"Test"}}</script>`);
+    t.after(() => window.close());
+    loadModalStyles(document);
+    let onResize;
+    const observed = new Set();
+    window.ResizeObserver = class {
+        constructor(callback) { onResize = callback; }
+        observe(el) { observed.add(el); }
+        disconnect() { observed.clear(); }
+    };
+    document.querySelector('[data-oyiso-swatch-trigger]').click();
+    const body = document.querySelector('.oyiso-swatch-modal__body');
+    const inner = body.querySelector('.oyiso-swatch-modal__body-inner');
+    assert.ok(observed.has(body) && observed.has(inner));
+    assert.equal(body.hasAttribute('data-overlayscrollbars-initialize'), false);
+
+    let contentHeight = 80;
+    Object.defineProperty(body, 'clientHeight', { value: 100 });
+    Object.defineProperty(inner, 'offsetHeight', { get: () => contentHeight });
+    onResize();
+    assert.equal(window.getComputedStyle(body).overflow, 'clip');
+    contentHeight = 120;
+    onResize();
+    assert.notEqual(window.getComputedStyle(body).overflow, 'clip');
+    assert.equal(window.getComputedStyle(body).overflowY, 'auto');
+    contentHeight = 100;
+    onResize();
+    assert.equal(window.getComputedStyle(body).overflow, 'clip');
+});
+
 test('non-destructive card button text swap preserves WoodMart icon & wrapper DOM intact', () => {
     const { document } = bootDom(`
         <li class="product">
