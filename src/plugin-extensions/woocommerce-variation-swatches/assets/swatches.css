@@ -100,13 +100,34 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value {
     background: transparent !important;
 }
 
-form.variations_form table.variations.oyiso-variations-table .reset_variations,
-form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations {
+/* Preserve theme styling on Clear button, align flush left when visible, and collapse completely when hidden */
+form.variations_form table.variations.oyiso-variations-table td.value > .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > .reset_variations {
     display: inline-block;
     margin-top: 8px;
-    font-size: 12px;
-    color: var(--oyiso-swatch-muted);
-    text-decoration: underline;
+}
+
+form.variations_form table.variations.oyiso-variations-table td.value > :has(> .reset_variations),
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(> .reset_variations) {
+    margin-top: 8px;
+    margin-inline-start: 0 !important;
+    padding-inline-start: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations {
+    margin-inline-start: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table:not(.oyiso-has-selection) .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field):not(.oyiso-has-selection) .reset_variations,
+form.variations_form table.variations.oyiso-variations-table .reset_variations[style*="hidden"],
+form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations[style*="hidden"],
+form.variations_form table.variations.oyiso-variations-table:not(.oyiso-has-selection) td.value > :has(> .reset_variations),
+form.variations_form table.variations:has(.oyiso-swatch-field):not(.oyiso-has-selection) td.value > :has(> .reset_variations),
+form.variations_form table.variations.oyiso-variations-table td.value > :has(> .reset_variations[style*="hidden"]),
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(> .reset_variations[style*="hidden"]) {
+    display: none !important;
 }
 
 /* Single product attribute selected value inline beside attribute name */

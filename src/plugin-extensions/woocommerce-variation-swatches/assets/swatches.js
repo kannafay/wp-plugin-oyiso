@@ -453,12 +453,16 @@
     function syncSingleForm(form) {
         if (!form) return;
         const fields = form.querySelectorAll('.oyiso-swatch-field');
+        let hasAnySelection = false;
         fields.forEach(field => {
             const select = field.querySelector('select');
             const group = field.querySelector('.oyiso-swatches');
             if (!select || !group) return;
 
             const currentVal = select.value || '';
+            if (currentVal !== '') {
+                hasAnySelection = true;
+            }
             const enabledOptions = new Set();
             Array.from(select.options).forEach(opt => {
                 if (opt.value !== '' && !opt.disabled) {
@@ -514,6 +518,11 @@
                 }
             }
         });
+
+        const table = form.querySelector('table.variations');
+        if (table) {
+            table.classList.toggle('oyiso-has-selection', hasAnySelection);
+        }
     }
 
     function initSingleProductForms() {
