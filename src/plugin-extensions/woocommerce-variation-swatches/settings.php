@@ -30,9 +30,24 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                 'sanitize' => [Oyiso_WC_Variation_Swatches::class, 'sanitizeSettings'],
                 'tabs' => [
                     [
-                        'title' => '产品卡片',
-                        'icon' => 'fas fa-th-large',
+                        'title' => '展示与交互',
+                        'icon' => 'fas fa-sliders-h',
                         'fields' => [
+                            [
+                                'id' => 'single_enabled',
+                                'type' => 'switcher',
+                                'title' => '替换详情页选择器',
+                                'label' => '在商品详情页直接渲染色块/图块/胶囊替代原生下拉框（无弹窗），保留 WooCommerce 原生变体联动。',
+                                'default' => $defaults['single_enabled'],
+                            ],
+                            [
+                                'id' => 'single_show_selected',
+                                'type' => 'switcher',
+                                'title' => '显示当前已选名称',
+                                'label' => '在属性名称旁实时显示当前选中的变体值名称。',
+                                'default' => $defaults['single_show_selected'],
+                                'dependency' => ['single_enabled', '==', true],
+                            ],
                             [
                                 'id' => 'card_mode',
                                 'type' => 'button_set',
@@ -55,6 +70,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'unit' => '个',
                                 'default' => $defaults['card_max_swatches'],
                                 'desc' => '填 0 表示不限制（全部展示）；大于 0 时超出部分显示「+N」按钮，点击打开选规格弹窗。',
+                                'dependency' => ['card_mode', '==', 'hybrid'],
                             ],
                             [
                                 'id' => 'card_primary_attribute',
@@ -63,6 +79,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'options' => [Oyiso_WC_Variation_Swatches::class, 'getAttributeSelectOptions'],
                                 'default' => $defaults['card_primary_attribute'],
                                 'desc' => '单行预览模式优先展示该属性；选「自动」时取商品第一个可变属性。',
+                                'dependency' => ['card_mode', '==', 'hybrid'],
                             ],
                             [
                                 'id' => 'card_update_image',
@@ -70,6 +87,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'title' => '点选切换卡片封面',
                                 'label' => '点击卡片上的色块/图块时，即时替换为对应变体的商品图。',
                                 'default' => $defaults['card_update_image'],
+                                'dependency' => ['card_mode', '==', 'hybrid'],
                             ],
                             [
                                 'id' => 'modal_show_sku',
@@ -77,6 +95,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'title' => '弹窗显示 SKU 与库存',
                                 'label' => '在选规格弹窗顶部展示当前匹配变体的 SKU 和库存状态。',
                                 'default' => $defaults['modal_show_sku'],
+                                'dependency' => ['card_mode', '!=', 'off'],
                             ],
                             [
                                 'id' => 'after_add_to_cart',
@@ -90,26 +109,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'default' => $defaults['after_add_to_cart'],
                                 'desc' => '控制商品详情页、选规格弹窗及卡片加购成功后的行为；选「打开侧边购物车」时自动唤起主题迷你购物车边栏（兼容 WoodMart、区块迷你购物车等）。',
                             ],
-                        ],
-                    ],
-                    [
-                        'title' => '商品详情页',
-                        'icon' => 'fas fa-box-open',
-                        'fields' => [
-                            [
-                                'id' => 'single_enabled',
-                                'type' => 'switcher',
-                                'title' => '替换详情页选择器',
-                                'label' => '在商品详情页直接渲染色块/图块/胶囊替代原生下拉框（无弹窗），保留 WooCommerce 原生变体联动。',
-                                'default' => $defaults['single_enabled'],
-                            ],
-                            [
-                                'id' => 'single_show_selected',
-                                'type' => 'switcher',
-                                'title' => '显示当前已选名称',
-                                'label' => '在属性名称旁实时显示当前选中的变体值名称。',
-                                'default' => $defaults['single_show_selected'],
-                            ],
                             [
                                 'id' => 'show_tooltip',
                                 'type' => 'switcher',
@@ -117,10 +116,21 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'label' => '鼠标悬停在图片块或颜色块上时，在页面顶层显示完整名称（自动防卡片裁切）。',
                                 'default' => $defaults['show_tooltip'],
                             ],
+                            [
+                                'id' => 'tooltip_font_size',
+                                'type' => 'number',
+                                'title' => '浮层提示字号',
+                                'min' => 10,
+                                'max' => 20,
+                                'step' => 1,
+                                'unit' => 'px',
+                                'default' => $defaults['tooltip_font_size'],
+                                'dependency' => ['show_tooltip', '==', true],
+                            ],
                         ],
                     ],
                     [
-                        'title' => '样式与尺寸',
+                        'title' => '外观与尺寸',
                         'icon' => 'fas fa-palette',
                         'fields' => [
                             [
@@ -137,6 +147,14 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'desc' => '「自动变体图」直接读取各变体封面图，免手动配图；也可在 WooCommerce → 商品 → 属性中按属性单独覆盖。',
                             ],
                             [
+                                'id' => 'swatch_image_size',
+                                'type' => 'select',
+                                'title' => '变体图片尺寸',
+                                'options' => [Oyiso_WC_Variation_Swatches::class, 'getImageSizeOptions'],
+                                'default' => $defaults['swatch_image_size'],
+                                'desc' => '选择已生成的缩略图规格，避免直接输出原图拖慢加载；默认使用 150px 缩略图。',
+                            ],
+                            [
                                 'id' => 'oos_behavior',
                                 'type' => 'button_set',
                                 'title' => '缺货 / 不可用样式',
@@ -146,14 +164,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                     'hide' => '隐藏',
                                 ],
                                 'default' => $defaults['oos_behavior'],
-                            ],
-                            [
-                                'id' => 'swatch_image_size',
-                                'type' => 'select',
-                                'title' => '变体图片尺寸',
-                                'options' => [Oyiso_WC_Variation_Swatches::class, 'getImageSizeOptions'],
-                                'default' => $defaults['swatch_image_size'],
-                                'desc' => '选择已生成的缩略图规格，避免直接输出原图拖慢加载；默认使用 150px 缩略图。',
                             ],
                             [
                                 'id' => 'border_radius',
@@ -167,16 +177,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'desc' => '可填具体像素值：0 为直角方形，4–8 为精致圆角，999 为正圆/胶囊。',
                             ],
                             [
-                                'id' => 'card_swatch_size',
-                                'type' => 'number',
-                                'title' => '产品卡片图块尺寸',
-                                'min' => 18,
-                                'max' => 56,
-                                'step' => 1,
-                                'unit' => 'px',
-                                'default' => $defaults['card_swatch_size'],
-                            ],
-                            [
                                 'id' => 'swatch_size',
                                 'type' => 'number',
                                 'title' => '详情页 / 弹窗图块尺寸',
@@ -187,14 +187,14 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'default' => $defaults['swatch_size'],
                             ],
                             [
-                                'id' => 'tooltip_font_size',
+                                'id' => 'card_swatch_size',
                                 'type' => 'number',
-                                'title' => '浮层提示字号',
-                                'min' => 10,
-                                'max' => 20,
+                                'title' => '产品卡片图块尺寸',
+                                'min' => 18,
+                                'max' => 56,
                                 'step' => 1,
                                 'unit' => 'px',
-                                'default' => $defaults['tooltip_font_size'],
+                                'default' => $defaults['card_swatch_size'],
                             ],
                             [
                                 'id' => 'accent_color',
