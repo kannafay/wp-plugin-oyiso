@@ -1928,17 +1928,14 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     padding-block-end: 4px;
 }
 
-/* Normal white recursive nested panel inside selectable tabbed options */
+/* Borderless recursive nested panel inside selectable tabbed options */
 .oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tabbar {
     margin-block-end: 0;
 }
 
 .oyiso-settings-nested-panel {
-    margin-block-start: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-lg);
-    background: var(--oyiso-bg);
+    display: flow-root;
+    padding-block: 12px 4px;
 }
 
 .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting {
@@ -3040,7 +3037,16 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-settings-tab-panels {
     position: relative;
+    display: flow-root;
     min-inline-size: 0;
+}
+
+.oyiso-settings-tab-content {
+    display: flow-root;
+}
+
+.oyiso-settings-tab-content[hidden] {
+    display: none;
 }
 
 .oyiso-segmented {
