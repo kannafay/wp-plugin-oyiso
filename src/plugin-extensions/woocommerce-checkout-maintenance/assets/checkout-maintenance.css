@@ -959,8 +959,9 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 .oyiso-maintenance-color-presets {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap;
+    padding: 4px;
 }
 
 .oyiso-accent-divider {
