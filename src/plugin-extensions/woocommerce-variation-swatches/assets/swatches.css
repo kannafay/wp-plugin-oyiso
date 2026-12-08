@@ -69,7 +69,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.
     display: inline-flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 6px;
+    gap: 4px 5px;
     margin: 0 !important;
     cursor: default;
     font-family: var(--oyiso-swatch-font);
@@ -77,6 +77,12 @@ form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.
     font-weight: 600;
     line-height: 1.4;
     color: var(--oyiso-swatch-text);
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label > span,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label > span {
+    margin: 0 !important;
+    padding: 0 !important;
 }
 
 /* Suppress theme-injected colons (e.g. WoodMart label::after) so selected value never gets a trailing ":" */
@@ -938,7 +944,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations
     display: flex;
     align-items: baseline;
     justify-content: flex-start;
-    gap: 6px;
+    gap: 5px;
     min-height: 20px;
     font-size: 13px;
     line-height: 1.4;
