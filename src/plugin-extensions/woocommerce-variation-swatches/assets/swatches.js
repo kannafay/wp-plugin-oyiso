@@ -392,7 +392,7 @@
             document.body.appendChild(el);
         }
         const link = showCartLink && cfg.cartUrl
-            ? ` <a href="${escHtml(cfg.cartUrl)}">${escHtml(i18n.viewCart || 'View cart')}</a>`
+            ? ` <a href="${escHtml(cfg.cartUrl)}" data-oyiso-toast-cart>${escHtml(i18n.viewCart || 'View cart')}</a>`
             : '';
         el.innerHTML = `<span>${escHtml(message)}</span>${link}`;
         el.classList.add('is-visible');
@@ -885,11 +885,11 @@
             return true;
         }
 
-        // 2. Try common theme & WooCommerce Block Mini-Cart drawer triggers
+        // 2. Try common theme & WooCommerce Block Mini-Cart drawer triggers (prefer visible trigger when desktop/mobile headers both render)
         const selectors = [
             '.wc-block-mini-cart__button',
-            '.wd-header-cart > a',
-            '.woodmart-shopping-cart > a',
+            '.cart-widget-opener > a',
+            '.woodmart-shopping-cart.cart-widget-opener > a',
             '.elementor-menu-cart__toggle_button',
             '.ast-cart-drawer-open',
             '.ast-site-header-cart .cart-container',
@@ -903,7 +903,10 @@
             '.xt_woofc-trigger',
         ];
         for (let i = 0; i < selectors.length; i++) {
-            const btn = document.querySelector(selectors[i]);
+            const candidates = Array.from(document.querySelectorAll(selectors[i]));
+            if (!candidates.length) continue;
+            const visible = candidates.find(el => el.offsetParent !== null);
+            const btn = visible || candidates[0];
             if (btn && typeof btn.click === 'function') {
                 btn.click();
                 return true;
@@ -1368,8 +1371,19 @@
         }
     }, true);
 
-    // Trigger click handling (cards CTA, +N overflow, modal internals)
+    // Trigger click handling (toast cart drawer, cards CTA, +N overflow, modal internals)
     document.addEventListener('click', async e => {
+        // Toast "View cart" link: open theme side-cart drawer when available instead of navigating away
+        const toastCartLink = e.target.closest('[data-oyiso-toast-cart]');
+        if (toastCartLink) {
+            if (openThemeCartDrawer()) {
+                e.preventDefault();
+                const toast = document.getElementById('oyiso-swatch-toast');
+                if (toast) toast.classList.remove('is-visible');
+            }
+            return;
+        }
+
         // Close modal
         if (e.target.closest('[data-oyiso-modal-close]')) {
             e.preventDefault();

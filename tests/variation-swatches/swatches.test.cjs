@@ -587,3 +587,36 @@ test('single product form submit intercepts cleanly via AJAX and obeys afterAddT
     assert.ok(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'));
     assert.equal(document.querySelector('.single_add_to_cart_button').textContent, 'Add to cart');
 });
+
+test('clicking View cart in bottom toast opens theme side-cart drawer when present instead of navigating', async () => {
+    let drawerOpened = 0;
+    const { window, document } = bootDom(`
+        <div class="wd-header-cart cart-widget-opener"><a href="http://vape.local/cart">Cart</a></div>
+        <form class="variations_form" data-product_id="1269">
+            <div class="oyiso-swatch-field">
+                <select name="attribute_pa_flavor"><option value="dr-blue" selected>Dr Blue</option></select>
+                <div class="oyiso-swatches oyiso-swatches--single"></div>
+            </div>
+            <input type="hidden" name="product_id" value="1269" />
+            <input type="hidden" name="variation_id" value="1338" />
+            <button type="submit" class="single_add_to_cart_button button">Add to cart</button>
+        </form>
+    `, { settings: { afterAddToCart: 'stay' } });
+
+    document.querySelector('.cart-widget-opener > a').addEventListener('click', e => {
+        e.preventDefault();
+        drawerOpened++;
+    });
+
+    document.querySelector('form.variations_form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 10));
+
+    const viewCartLink = document.querySelector('[data-oyiso-toast-cart]');
+    assert.ok(viewCartLink);
+    const clickEv = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    viewCartLink.dispatchEvent(clickEv);
+
+    assert.equal(clickEv.defaultPrevented, true);
+    assert.equal(drawerOpened, 1);
+    assert.equal(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'), false);
+});
