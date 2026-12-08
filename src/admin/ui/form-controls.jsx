@@ -576,4 +576,4 @@ export function SettingsTooltip({
     );
 }
 
-export { SettingsSegmentedTabs, useAnimatedTabPanels, useSlidingThumb } from './segmented-tabs';
+export { SettingsSegmentedControl, SettingsSegmentedTabs, useAnimatedTabPanels, useSlidingThumb } from './segmented-tabs';

@@ -356,7 +356,9 @@ test('visual template picker and Tiptap rich editor sync live values into saved 
     const messageInput = $('[name="oyiso[oyiso_wc_checkout_maintenance_options][message]"]');
     assert.equal(messageInput.value, '<p>Initial notice</p>');
 
-    const htmlModeButton = [...window.document.querySelectorAll('.oyiso-rich-editor-mode-btn')].find(btn => btn.textContent.includes('HTML'));
+    const htmlModeButton = $('[data-editor-mode="html"]');
+    assert.ok(htmlModeButton.classList.contains('oyiso-segmented-item'), 'editor mode switch must use shared SettingsSegmentedControl');
+    assert.ok($('[data-theme-option="dark"]').classList.contains('oyiso-segmented-item'), 'theme mode switch must use shared SettingsSegmentedControl');
     flush(() => htmlModeButton.click());
     await settle();
     const sourceArea = $('.oyiso-rich-editor-source');

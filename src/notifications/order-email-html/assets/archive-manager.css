@@ -572,53 +572,6 @@
     flex: 0 0 auto;
 }
 
-.oyiso-archive-segmented {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--oyiso-radius-md);
-    background: var(--oyiso-muted);
-}
-
-.oyiso-archive-segmented-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: var(--oyiso-radius-sm);
-    background: transparent;
-    color: var(--oyiso-sidebar-fg);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    outline: none;
-    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
-}
-
-.oyiso-archive-segmented-tab:hover:not(:disabled) {
-    color: var(--oyiso-fg);
-}
-
-.oyiso-archive-segmented-tab[aria-selected="true"]:not(:disabled) {
-    background: #fff;
-    color: var(--oyiso-fg);
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-.oyiso-archive-segmented-tab:focus-visible {
-    box-shadow: 0 0 0 2px var(--oyiso-color-primary);
-}
-
-.oyiso-archive-segmented-tab:disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
 .oyiso-archive-preview-stage {
     position: relative;
     min-height: 0;

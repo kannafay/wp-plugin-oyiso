@@ -2,7 +2,7 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState } from
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
 import { Check, Clock, Eye, LoaderCircle, Moon, Pipette, Sun, X } from 'lucide-react';
-import { SettingsButton, SettingsInput, SettingsTooltip } from './form-controls';
+import { SettingsButton, SettingsInput, SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 
 const DEFAULT_ACCENT = '#a36616';
 const DEFAULT_TEMPLATES = [
@@ -215,32 +215,26 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
         <div className="oyiso-maintenance-template-widget" data-theme={theme} style={previewVars}>
             <input ref={inputRef} type="hidden" id={field.key} name={field.name} value={selected} />
             <input ref={themeInputRef} type="hidden" name={themeName} value={theme} data-oyiso-maintenance-theme="" />
-            <div className="oyiso-maintenance-theme-bar" role="radiogroup" aria-label="弹窗外观模式">
-                <button
-                    type="button"
-                    role="radio"
-                    aria-checked={theme === 'light' ? 'true' : 'false'}
-                    className="oyiso-maintenance-theme-btn"
-                    data-theme-option="light"
-                    data-selected={theme === 'light' ? 'true' : undefined}
-                    onClick={() => selectTheme('light')}
-                >
-                    <Sun size={13} strokeWidth={1.9} aria-hidden="true" />
-                    浅色
-                </button>
-                <button
-                    type="button"
-                    role="radio"
-                    aria-checked={theme === 'dark' ? 'true' : 'false'}
-                    className="oyiso-maintenance-theme-btn"
-                    data-theme-option="dark"
-                    data-selected={theme === 'dark' ? 'true' : undefined}
-                    onClick={() => selectTheme('dark')}
-                >
-                    <Moon size={13} strokeWidth={1.9} aria-hidden="true" />
-                    深色
-                </button>
-            </div>
+            <SettingsSegmentedControl
+                className="oyiso-maintenance-theme-bar"
+                ariaLabel="弹窗外观模式"
+                value={theme}
+                onValueChange={selectTheme}
+                items={[
+                    {
+                        value: 'light',
+                        label: '浅色',
+                        icon: <Sun size={13} strokeWidth={1.9} aria-hidden="true" />,
+                        itemProps: { 'data-theme-option': 'light' },
+                    },
+                    {
+                        value: 'dark',
+                        label: '深色',
+                        icon: <Moon size={13} strokeWidth={1.9} aria-hidden="true" />,
+                        itemProps: { 'data-theme-option': 'dark' },
+                    },
+                ]}
+            />
             <div className="oyiso-maintenance-template-grid" role="radiogroup" aria-labelledby={field.key + '-label'}>
                 {templates.map(item => {
                     const active = selected === item.id;

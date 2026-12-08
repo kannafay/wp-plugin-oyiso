@@ -17,7 +17,7 @@ import {
     Undo2,
     Unlink,
 } from 'lucide-react';
-import { SettingsButton, SettingsInput, SettingsTooltip } from './form-controls';
+import { SettingsButton, SettingsInput, SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 
 function normalizeEditorHtml(html) {
     if (typeof html !== 'string') return '';
@@ -336,27 +336,26 @@ export function RichEditor({ field, revertEpoch = 0 }) {
                     </ToolbarButton>
                 </div>
 
-                <div className="oyiso-rich-editor-mode" role="group" aria-label="编辑模式">
-                    <button
-                        type="button"
-                        className="oyiso-rich-editor-mode-btn"
-                        aria-pressed={!isHtml ? 'true' : 'false'}
-                        data-active={!isHtml ? 'true' : undefined}
-                        onClick={() => switchMode('visual')}
-                    >
-                        可视化
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-rich-editor-mode-btn"
-                        aria-pressed={isHtml ? 'true' : 'false'}
-                        data-active={isHtml ? 'true' : undefined}
-                        onClick={() => switchMode('html')}
-                    >
-                        <Code2 size={12.5} strokeWidth={2} aria-hidden="true" />
-                        HTML
-                    </button>
-                </div>
+                <SettingsSegmentedControl
+                    className="oyiso-rich-editor-mode"
+                    ariaLabel="编辑模式"
+                    size="sm"
+                    value={mode}
+                    onValueChange={switchMode}
+                    items={[
+                        {
+                            value: 'visual',
+                            label: '可视化',
+                            itemProps: { 'data-editor-mode': 'visual' },
+                        },
+                        {
+                            value: 'html',
+                            label: 'HTML',
+                            icon: <Code2 size={12.5} strokeWidth={2} aria-hidden="true" />,
+                            itemProps: { 'data-editor-mode': 'html' },
+                        },
+                    ]}
+                />
             </div>
 
             <div className="oyiso-rich-editor-surface" style={{ '--oyiso-rich-editor-min-height': `${minHeight}px` }}>

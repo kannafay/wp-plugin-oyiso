@@ -6,6 +6,10 @@ const TAB_HEIGHT_DURATION = 260;
 const TAB_EXIT_DURATION = 200;
 const TAB_ENTER_DURATION = 260;
 
+function joinClasses(...parts) {
+    return parts.filter(Boolean).join(' ');
+}
+
 function escapeAttr(value) {
     return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
         ? CSS.escape(value)
@@ -273,6 +277,84 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
 }
 
 /**
+ * Base sliding-pill segmented control primitive shared across the entire settings UI.
+ * All segmented switchers (section tabs, value-bound tabs, theme toggles, editor mode bars,
+ * preview switchers) should compose this component so pill geometry, sliding motion,
+ * ResizeObserver sync, and keyboard navigation remain 100% consistent.
+ */
+export function SettingsSegmentedControl({
+    items = [],
+    value,
+    onValueChange,
+    ariaLabel = '选项切换',
+    size = 'md',
+    className,
+    listClassName,
+    children = null,
+}) {
+    const listRef = useRef(null);
+    const thumbKey = `${String(value ?? '')}:${items.map(item => (item?.disabled ? '0' : '1')).join('')}`;
+    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]:not(:disabled)', thumbKey);
+
+    return (
+        <Tabs.Root
+            value={value}
+            className={className}
+            onValueChange={next => {
+                if (next === value) return;
+                onValueChange?.(next);
+            }}
+        >
+            {children}
+            <Tabs.List
+                ref={listRef}
+                className={joinClasses('oyiso-segmented', size === 'sm' && 'oyiso-segmented--sm', listClassName)}
+                aria-label={ariaLabel}
+                activateOnFocus
+                loopFocus
+            >
+                {thumb.ready ? (
+                    <span
+                        aria-hidden="true"
+                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
+                        style={{
+                            width: `${thumb.width}px`,
+                            transform: `translate3d(${thumb.left}px, 0, 0)`,
+                        }}
+                    />
+                ) : null}
+                {items.map((item, index) => {
+                    const {
+                        key: itemKey,
+                        value: itemValue,
+                        label,
+                        icon,
+                        disabled,
+                        id,
+                        controls,
+                        itemProps,
+                    } = item;
+                    return (
+                        <Tabs.Tab
+                            key={itemKey ?? `${String(itemValue)}-${index}`}
+                            id={id}
+                            value={itemValue}
+                            disabled={disabled}
+                            aria-controls={controls}
+                            {...itemProps}
+                            className={joinClasses('oyiso-segmented-item', itemProps?.className)}
+                        >
+                            {icon}
+                            {label}
+                        </Tabs.Tab>
+                    );
+                })}
+            </Tabs.List>
+        </Tabs.Root>
+    );
+}
+
+/**
  * Unified segmented tabs component supporting both:
  * - External server-rendered panels (omit `renderPanel`)
  * - Inline React-rendered panels (pass `renderPanel` and `tabs` / `titles`)
@@ -287,6 +369,7 @@ export function SettingsSegmentedTabs({
     value = '',
     revertEpoch = 0,
     ariaLabel = '设置分组',
+    size = 'md',
     onValueChange = null,
     renderPanel = null,
 }) {
@@ -311,11 +394,9 @@ export function SettingsSegmentedTabs({
     };
 
     const [active, setActive] = useState(() => resolveIndex(value));
-    const listRef = useRef(null);
     const inputRef = useRef(null);
     const panelsWrapRef = useRef(null);
     const revertRef = useRef(revertEpoch);
-    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', active);
 
     useLayoutEffect(() => {
         if (!selectable || revertRef.current === revertEpoch) return;
@@ -345,35 +426,26 @@ export function SettingsSegmentedTabs({
         onValueChange?.(nextValue, nextIndex);
     };
 
+    const controlItems = useMemo(() => resolvedTitles.map((title, index) => ({
+        key: selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`,
+        id: `${keyId}-tab-${index}`,
+        value: index,
+        label: title,
+        controls: `${keyId}-panel-${index}`,
+    })), [keyId, resolvedTitles, resolvedValues, selectable]);
+
     const tabBar = (
-        <Tabs.Root value={active} onValueChange={handleChange}>
+        <SettingsSegmentedControl
+            items={controlItems}
+            value={active}
+            onValueChange={handleChange}
+            ariaLabel={ariaLabel}
+            size={size}
+        >
             {selectable && name ? (
                 <input ref={inputRef} type="hidden" name={name} defaultValue={resolvedValues[active] ?? ''} />
             ) : null}
-            <Tabs.List ref={listRef} className="oyiso-segmented" aria-label={ariaLabel} activateOnFocus loopFocus>
-                {thumb.ready ? (
-                    <span
-                        aria-hidden="true"
-                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
-                        style={{
-                            width: `${thumb.width}px`,
-                            transform: `translate3d(${thumb.left}px, 0, 0)`,
-                        }}
-                    />
-                ) : null}
-                {resolvedTitles.map((title, index) => (
-                    <Tabs.Tab
-                        key={selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`}
-                        id={keyId + '-tab-' + index}
-                        value={index}
-                        className="oyiso-segmented-item"
-                        aria-controls={keyId + '-panel-' + index}
-                    >
-                        {title}
-                    </Tabs.Tab>
-                ))}
-            </Tabs.List>
-        </Tabs.Root>
+        </SettingsSegmentedControl>
     );
 
     if (typeof renderPanel !== 'function') {

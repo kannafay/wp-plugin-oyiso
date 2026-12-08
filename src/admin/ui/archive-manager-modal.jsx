@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
-import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
-import { SettingsTooltip } from './form-controls';
+import { SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
@@ -626,26 +625,31 @@ export function ArchiveManagerModal({ form }) {
                                                 </SettingsTooltip>
                                             </div>
                                         </div>
-                                        <Tabs.Root
+                                        <SettingsSegmentedControl
                                             className="oyiso-archive-tabs-root"
+                                            ariaLabel="预览类型"
+                                            size="sm"
                                             value={activePreview || 'image'}
                                             onValueChange={next => {
                                                 if (activeRecord && (next === 'image' || next === 'html')) {
                                                     showPreview(activeRecord, next);
                                                 }
                                             }}
-                                        >
-                                            <Tabs.List className="oyiso-archive-segmented" aria-label="预览类型">
-                                                <Tabs.Tab value="image" className="oyiso-archive-segmented-tab" disabled={!activeImage}>
-                                                    <ImageIcon size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                    截图
-                                                </Tabs.Tab>
-                                                <Tabs.Tab value="html" className="oyiso-archive-segmented-tab" disabled={!activeRecord?.html}>
-                                                    <FileCode size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                    HTML
-                                                </Tabs.Tab>
-                                            </Tabs.List>
-                                        </Tabs.Root>
+                                            items={[
+                                                {
+                                                    value: 'image',
+                                                    label: '截图',
+                                                    icon: <ImageIcon size={12.5} strokeWidth={1.8} aria-hidden="true" />,
+                                                    disabled: !activeImage,
+                                                },
+                                                {
+                                                    value: 'html',
+                                                    label: 'HTML',
+                                                    icon: <FileCode size={12.5} strokeWidth={1.8} aria-hidden="true" />,
+                                                    disabled: !activeRecord?.html,
+                                                },
+                                            ]}
+                                        />
                                     </div>
 
                                     <OverlayScrollBox

@@ -615,45 +615,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 .oyiso-maintenance-theme-bar {
-    display: inline-flex;
-    align-items: center;
     align-self: flex-start;
-    gap: 2px;
-    padding: 3px;
-    border-radius: calc(var(--oyiso-radius-sm, 6px) + 3px);
-    background: var(--oyiso-muted, #eff3f8);
-}
-
-.oyiso-maintenance-theme-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    block-size: 26px;
-    padding: 0 11px;
-    border: 0;
-    border-radius: var(--oyiso-radius-sm, 6px);
-    background: transparent;
-    color: var(--oyiso-muted-fg, #64748b);
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    outline: none;
-    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-}
-
-.oyiso-maintenance-theme-btn:hover {
-    color: var(--oyiso-fg, #141926);
-}
-
-.oyiso-maintenance-theme-btn[data-selected="true"] {
-    background: var(--oyiso-bg, #ffffff);
-    color: var(--oyiso-fg, #141926);
-    box-shadow: 0 1px 2px rgb(20 25 38 / 8%);
-}
-
-.oyiso-maintenance-theme-btn:focus-visible {
-    box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-maintenance-template-grid {
