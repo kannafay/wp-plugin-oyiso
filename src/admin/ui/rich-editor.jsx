@@ -17,7 +17,7 @@ import {
     Undo2,
     Unlink,
 } from 'lucide-react';
-import { SettingsButton, SettingsInput } from './form-controls';
+import { SettingsButton, SettingsInput, SettingsTooltip } from './form-controls';
 
 function normalizeEditorHtml(html) {
     if (typeof html !== 'string') return '';
@@ -42,19 +42,20 @@ function parseEditorHeight(height) {
 
 function ToolbarButton({ active, disabled, label, onClick, children }) {
     return (
-        <button
-            type="button"
-            className="oyiso-rich-editor-btn"
-            aria-label={label}
-            title={label}
-            aria-pressed={active ? 'true' : 'false'}
-            data-active={active ? 'true' : undefined}
-            disabled={disabled}
-            onMouseDown={event => event.preventDefault()}
-            onClick={onClick}
-        >
-            {children}
-        </button>
+        <SettingsTooltip content={label}>
+            <button
+                type="button"
+                className="oyiso-rich-editor-btn"
+                aria-label={label}
+                aria-pressed={active ? 'true' : 'false'}
+                data-active={active ? 'true' : undefined}
+                disabled={disabled}
+                onMouseDown={event => event.preventDefault()}
+                onClick={onClick}
+            >
+                {children}
+            </button>
+        </SettingsTooltip>
     );
 }
 
@@ -236,18 +237,19 @@ export function RichEditor({ field, revertEpoch = 0 }) {
                     <span className="oyiso-rich-editor-sep" aria-hidden="true" />
 
                     <Popover.Root open={linkOpen} onOpenChange={handleLinkOpenChange}>
-                        <Popover.Trigger
-                            type="button"
-                            className="oyiso-rich-editor-btn"
-                            aria-label="插入或编辑链接"
-                            title="链接"
-                            aria-pressed={!isHtml && hasLink ? 'true' : 'false'}
-                            data-active={!isHtml && hasLink ? 'true' : undefined}
-                            disabled={isHtml || !editor}
-                            onMouseDown={event => event.preventDefault()}
-                        >
-                            <Link2 size={14} strokeWidth={2} aria-hidden="true" />
-                        </Popover.Trigger>
+                        <SettingsTooltip content="链接">
+                            <Popover.Trigger
+                                type="button"
+                                className="oyiso-rich-editor-btn"
+                                aria-label="插入或编辑链接"
+                                aria-pressed={!isHtml && hasLink ? 'true' : 'false'}
+                                data-active={!isHtml && hasLink ? 'true' : undefined}
+                                disabled={isHtml || !editor}
+                                onMouseDown={event => event.preventDefault()}
+                            >
+                                <Link2 size={14} strokeWidth={2} aria-hidden="true" />
+                            </Popover.Trigger>
+                        </SettingsTooltip>
                         <Popover.Portal>
                             <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={12}>
                                 <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="设置链接地址">
@@ -266,15 +268,16 @@ export function RichEditor({ field, revertEpoch = 0 }) {
                                             应用
                                         </SettingsButton>
                                         {hasLink ? (
-                                            <button
-                                                type="button"
-                                                className="oyiso-rich-editor-btn oyiso-rich-editor-btn--danger"
-                                                aria-label="移除链接"
-                                                title="移除链接"
-                                                onClick={removeLink}
-                                            >
-                                                <Unlink size={14} strokeWidth={2} aria-hidden="true" />
-                                            </button>
+                                            <SettingsTooltip content="移除链接">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-rich-editor-btn oyiso-rich-editor-btn--danger"
+                                                    aria-label="移除链接"
+                                                    onClick={removeLink}
+                                                >
+                                                    <Unlink size={14} strokeWidth={2} aria-hidden="true" />
+                                                </button>
+                                            </SettingsTooltip>
                                         ) : null}
                                     </div>
                                 </Popover.Popup>

@@ -6,7 +6,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
-import { SettingsSegmentedTabs } from './form-controls';
+import { SettingsSegmentedTabs, SettingsTooltip, SettingsTooltipProvider } from './form-controls';
 import { SettingControl, syncSettingDependencies } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
@@ -31,9 +31,11 @@ function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEdit
                 ) : '保存更改'}
             </Button>
             <Menu.Root modal={false}>
-                <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="恢复选项" title="恢复选项" disabled={saving}>
-                    <Ellipsis size={16} strokeWidth={1.8} aria-hidden="true" />
-                </Menu.Trigger>
+                <SettingsTooltip content="恢复选项" side="bottom">
+                    <Menu.Trigger ref={menuTrigger} className="oyiso-settings-more" aria-label="恢复选项" disabled={saving}>
+                        <Ellipsis size={16} strokeWidth={1.8} aria-hidden="true" />
+                    </Menu.Trigger>
+                </SettingsTooltip>
                 <Menu.Portal>
                     <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={12}>
                         <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu">
@@ -185,16 +187,17 @@ function DependentDisclosure({ body, triggerSlot, label, attached, errors, reset
     const triggerControl = resetIds.length > 0 && onReset ? (
         <div className="oyiso-dependent-disclosure-group">
             {triggerButton}
-            <button
-                type="button"
-                className="oyiso-dependent-disclosure-reset"
-                aria-label={`重置「${resetTargetTitle}」默认配置`}
-                title={`重置「${resetTargetTitle}」默认配置`}
-                disabled={saving}
-                onClick={() => onReset({ mode: 'reset_fields', ids: resetIds, title: resetTargetTitle })}
-            >
-                <RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
-            </button>
+            <SettingsTooltip content={`重置「${resetTargetTitle}」默认配置`}>
+                <button
+                    type="button"
+                    className="oyiso-dependent-disclosure-reset"
+                    aria-label={`重置「${resetTargetTitle}」默认配置`}
+                    disabled={saving}
+                    onClick={() => onReset({ mode: 'reset_fields', ids: resetIds, title: resetTargetTitle })}
+                >
+                    <RotateCcw size={13} strokeWidth={1.9} aria-hidden="true" />
+                </button>
+            </SettingsTooltip>
         </div>
     ) : triggerButton;
 
@@ -754,43 +757,45 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
                                         const isPair = diff && diff.before !== undefined && diff.after !== undefined;
                                         return (
                                             <div key={item.key} className="oyiso-unsaved-item">
-                                                <button
-                                                    type="button"
-                                                    className="oyiso-unsaved-item-jump"
-                                                    title={`定位到「${item.title}」`}
-                                                    onClick={() => {
-                                                        setOpen(false);
-                                                        onLocate(item);
-                                                    }}
-                                                >
-                                                    <span className="oyiso-unsaved-item-title">{item.title}</span>
-                                                    <span className="oyiso-unsaved-item-summary">
-                                                        {isPair ? (
-                                                            <>
-                                                                <span className="oyiso-unsaved-val-before">
-                                                                    {diff.beforeColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.beforeColor }} aria-hidden="true" /> : null}
-                                                                    {diff.before}
-                                                                </span>
-                                                                <span className="oyiso-unsaved-arrow" aria-hidden="true">{' → '}</span>
-                                                                <span className="oyiso-unsaved-val-after">
-                                                                    {diff.afterColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.afterColor }} aria-hidden="true" /> : null}
-                                                                    {diff.after}
-                                                                </span>
-                                                            </>
-                                                        ) : item.summary}
-                                                    </span>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="oyiso-unsaved-item-revert"
-                                                    disabled={saving}
-                                                    title={`撤回「${item.title}」`}
-                                                    aria-label={`撤回 ${item.title}`}
-                                                    onClick={() => onRevertItem(item)}
-                                                >
-                                                    <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-                                                    <span>撤回</span>
-                                                </button>
+                                                <SettingsTooltip content={`定位到「${item.title}」`} side="left">
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-unsaved-item-jump"
+                                                        onClick={() => {
+                                                            setOpen(false);
+                                                            onLocate(item);
+                                                        }}
+                                                    >
+                                                        <span className="oyiso-unsaved-item-title">{item.title}</span>
+                                                        <span className="oyiso-unsaved-item-summary">
+                                                            {isPair ? (
+                                                                <>
+                                                                    <span className="oyiso-unsaved-val-before">
+                                                                        {diff.beforeColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.beforeColor }} aria-hidden="true" /> : null}
+                                                                        {diff.before}
+                                                                    </span>
+                                                                    <span className="oyiso-unsaved-arrow" aria-hidden="true">{' → '}</span>
+                                                                    <span className="oyiso-unsaved-val-after">
+                                                                        {diff.afterColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.afterColor }} aria-hidden="true" /> : null}
+                                                                        {diff.after}
+                                                                    </span>
+                                                                </>
+                                                            ) : item.summary}
+                                                        </span>
+                                                    </button>
+                                                </SettingsTooltip>
+                                                <SettingsTooltip content={`撤回「${item.title}」`}>
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-unsaved-item-revert"
+                                                        disabled={saving}
+                                                        aria-label={`撤回 ${item.title}`}
+                                                        onClick={() => onRevertItem(item)}
+                                                    >
+                                                        <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                                        <span>撤回</span>
+                                                    </button>
+                                                </SettingsTooltip>
                                             </div>
                                         );
                                     })}
@@ -2403,7 +2408,9 @@ if (element && schema && window.oyisoSettings) {
     const root = createRoot(element);
     flushSync(() => root.render(
         <Toast.Provider limit={3}>
-            <Settings schema={JSON.parse(schema.textContent)} config={window.oyisoSettings} form={element.closest('form')} />
+            <SettingsTooltipProvider>
+                <Settings schema={JSON.parse(schema.textContent)} config={window.oyisoSettings} form={element.closest('form')} />
+            </SettingsTooltipProvider>
         </Toast.Provider>
     ));
 }

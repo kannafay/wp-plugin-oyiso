@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Ellipsis, Eye, EyeOff, FlaskConical, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const PRESET_OPTIONS = [
@@ -536,7 +536,9 @@ export function AgentProvidersWidget({ data }) {
                                 <tr key={row.id} data-provider-id={row.id}>
                                     <td>
                                         <span className="oyiso-agent-provider-name">{row.name}</span>
-                                        <span className="oyiso-agent-provider-url" title={row.url}>{row.url}</span>
+                                        <SettingsTooltip content={row.url}>
+                                            <span className="oyiso-agent-provider-url">{row.url}</span>
+                                        </SettingsTooltip>
                                     </td>
                                     <td>{protocols[row.protocol]?.name || row.protocol}</td>
                                     <td>
@@ -569,17 +571,18 @@ export function AgentProvidersWidget({ data }) {
                                                 编辑
                                             </SettingsButton>
                                             <Menu.Root modal={false}>
-                                                <Menu.Trigger
-                                                    className="oyiso-settings-icon oyiso-provider-more-trigger"
-                                                    data-provider-more=""
-                                                    aria-label={`更多操作：${row.name}`}
-                                                    title="更多操作"
-                                                    disabled={busy}
-                                                >
-                                                    {isTesting
-                                                        ? <LoaderCircle size={14} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                        : <Ellipsis size={15} strokeWidth={1.9} aria-hidden="true" />}
-                                                </Menu.Trigger>
+                                                <SettingsTooltip content="更多操作">
+                                                    <Menu.Trigger
+                                                        className="oyiso-settings-icon oyiso-provider-more-trigger"
+                                                        data-provider-more=""
+                                                        aria-label={`更多操作：${row.name}`}
+                                                        disabled={busy}
+                                                    >
+                                                        {isTesting
+                                                            ? <LoaderCircle size={14} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                            : <Ellipsis size={15} strokeWidth={1.9} aria-hidden="true" />}
+                                                    </Menu.Trigger>
+                                                </SettingsTooltip>
                                                 <Menu.Portal>
                                                     <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={10}>
                                                         <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu">
@@ -734,21 +737,22 @@ export function AgentProvidersWidget({ data }) {
                                             disabled={busy || clearKey}
                                             onChange={event => setApiKey(event.target.value)}
                                         />
-                                        <button
-                                            type="button"
-                                            className="oyiso-agent-key-toggle"
-                                            data-provider-key-toggle=""
-                                            aria-controls="oyiso-provider-key"
-                                            aria-label={keyVisible ? '隐藏 API Key' : '显示 API Key'}
-                                            title={keyVisible ? '隐藏 API Key' : '显示 API Key'}
-                                            aria-pressed={keyVisible}
-                                            disabled={busy || clearKey}
-                                            onClick={() => setKeyVisible(v => !v)}
-                                        >
-                                            {keyVisible
-                                                ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
-                                                : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
-                                        </button>
+                                        <SettingsTooltip content={keyVisible ? '隐藏 API Key' : '显示 API Key'}>
+                                            <button
+                                                type="button"
+                                                className="oyiso-agent-key-toggle"
+                                                data-provider-key-toggle=""
+                                                aria-controls="oyiso-provider-key"
+                                                aria-label={keyVisible ? '隐藏 API Key' : '显示 API Key'}
+                                                aria-pressed={keyVisible}
+                                                disabled={busy || clearKey}
+                                                onClick={() => setKeyVisible(v => !v)}
+                                            >
+                                                {keyVisible
+                                                    ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                    : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
+                                            </button>
+                                        </SettingsTooltip>
                                     </div>
                                     <span className="description">加密保存，已有密钥留空保持。</span>
                                 </div>

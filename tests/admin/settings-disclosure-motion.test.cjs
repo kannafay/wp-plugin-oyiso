@@ -1679,3 +1679,51 @@ test('SettingsSegmentedTabs animates outer panel height and survives mid-transit
     assert.equal(phpMotion.panels[0].hidden, true);
     assert.equal(phpMotion.panels[1].hidden, false);
 });
+
+test('settings UI uses Base UI SettingsTooltip instead of native title attributes and composes cleanly with Menu.Trigger', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-secret-tip',
+                id: 'api_secret_tip',
+                name: 'oyiso[api_secret_tip]',
+                type: 'text',
+                title: 'API Secret',
+                value: 'sk-123',
+                attributes: { type: 'password' },
+            },
+        ],
+        extraHtml: `<div class="oyiso-setting" data-setting-id="api_secret_tip">
+            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-secret-tip"></div></div>
+        </div>`,
+    });
+    await settle();
+
+    // No interactive element on the settings page should carry a native browser title tooltip.
+    assert.equal(f.document.querySelectorAll('[title]:not(iframe)').length, 0);
+
+    // Focusing a Tooltip-wrapped button opens the styled Base UI tooltip popup.
+    const secretToggle = f.document.querySelector('.oyiso-secret-toggle');
+    assert.ok(secretToggle);
+    assert.equal(secretToggle.getAttribute('title'), null);
+    secretToggle.focus();
+    await settle();
+    const secretTooltip = f.document.querySelector('.oyiso-settings-tooltip');
+    assert.ok(secretTooltip, 'focusing secret toggle should open SettingsTooltip');
+    assert.equal(secretTooltip.textContent.trim(), '显示密钥');
+
+    // Composing SettingsTooltip with Menu.Trigger keeps Menu opening & closes tooltip on click.
+    const moreBtn = f.document.querySelector('.oyiso-settings-more');
+    assert.ok(moreBtn);
+    assert.equal(moreBtn.getAttribute('title'), null);
+    moreBtn.focus();
+    await settle();
+    const menuTooltip = f.document.querySelector('.oyiso-settings-tooltip');
+    assert.ok(menuTooltip, 'focusing Menu.Trigger should open SettingsTooltip');
+    assert.equal(menuTooltip.textContent.trim(), '恢复选项');
+
+    moreBtn.click();
+    await settle();
+    assert.ok(f.document.querySelector('.oyiso-settings-menu'), 'clicking Tooltip-wrapped Menu.Trigger must still open the menu');
+    assert.equal(f.document.querySelector('.oyiso-settings-tooltip'), null, 'clicking Menu.Trigger should dismiss its tooltip');
+});

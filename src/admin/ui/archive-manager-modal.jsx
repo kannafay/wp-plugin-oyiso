@@ -5,6 +5,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Tabs } from '@base-ui/react/tabs';
 import { Toast } from '@base-ui/react/toast';
 import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
@@ -466,19 +467,22 @@ export function ArchiveManagerModal({ form }) {
                                     {config.siteDomain ? <p className="oyiso-archive-subtitle">{config.siteDomain}</p> : null}
                                 </div>
                                 <div className="oyiso-archive-header-actions">
-                                    <button
-                                        type="button"
-                                        className="oyiso-archive-header-button"
-                                        aria-label={fullscreen ? '取消全屏' : '全屏'}
-                                        aria-pressed={fullscreen}
-                                        title={fullscreen ? '取消全屏' : '全屏'}
-                                        onClick={() => setFullscreen(v => !v)}
-                                    >
-                                        {fullscreen ? <Minimize2 size={16} strokeWidth={1.8} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.8} aria-hidden="true" />}
-                                    </button>
-                                    <Dialog.Close className="oyiso-archive-header-button" aria-label="关闭文件管理" title="关闭">
-                                        <X size={17} strokeWidth={1.8} aria-hidden="true" />
-                                    </Dialog.Close>
+                                    <SettingsTooltip content={fullscreen ? '取消全屏' : '全屏'} side="bottom">
+                                        <button
+                                            type="button"
+                                            className="oyiso-archive-header-button"
+                                            aria-label={fullscreen ? '取消全屏' : '全屏'}
+                                            aria-pressed={fullscreen}
+                                            onClick={() => setFullscreen(v => !v)}
+                                        >
+                                            {fullscreen ? <Minimize2 size={16} strokeWidth={1.8} aria-hidden="true" /> : <Maximize2 size={16} strokeWidth={1.8} aria-hidden="true" />}
+                                        </button>
+                                    </SettingsTooltip>
+                                    <SettingsTooltip content="关闭" side="bottom">
+                                        <Dialog.Close className="oyiso-archive-header-button" aria-label="关闭文件管理">
+                                            <X size={17} strokeWidth={1.8} aria-hidden="true" />
+                                        </Dialog.Close>
+                                    </SettingsTooltip>
                                 </div>
                             </header>
 
@@ -532,15 +536,16 @@ export function ArchiveManagerModal({ form }) {
                                                         onClick={() => handleSelectRecord(record)}
                                                     >
                                                         <span className="oyiso-archive-record-top">
-                                                            <span className="oyiso-archive-record-order" title={'#' + record.orderNumber}>
-                                                                #{record.orderNumber}
-                                                            </span>
-                                                            <span
-                                                                className={'oyiso-archive-notification is-' + statusKey}
-                                                                title={notification.detail || ''}
-                                                            >
-                                                                {notification.label}
-                                                            </span>
+                                                            <SettingsTooltip content={'#' + record.orderNumber}>
+                                                                <span className="oyiso-archive-record-order">
+                                                                    #{record.orderNumber}
+                                                                </span>
+                                                            </SettingsTooltip>
+                                                            <SettingsTooltip content={notification.detail || ''}>
+                                                                <span className={'oyiso-archive-notification is-' + statusKey}>
+                                                                    {notification.label}
+                                                                </span>
+                                                            </SettingsTooltip>
                                                         </span>
                                                         <span className="oyiso-archive-record-bottom">
                                                             <span className="oyiso-archive-record-date">{record.createdAt}</span>
@@ -552,26 +557,27 @@ export function ArchiveManagerModal({ form }) {
                                                             </span>
                                                         </span>
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        className="oyiso-archive-record-delete"
-                                                        disabled={filesBusy}
-                                                        title="删除该订单文件"
-                                                        aria-label={`删除订单 #${record.orderNumber} 的归档文件`}
-                                                        onClick={event => {
-                                                            event.stopPropagation();
-                                                            if (filesBusy) return;
-                                                            setConfirmState({
-                                                                title: `删除订单 #${record.orderNumber}？`,
-                                                                description: (labels.confirmDelete || '确定删除订单 #%s 的邮件 HTML 和全部截图吗？此操作无法恢复。').replace('%s', record.orderNumber),
-                                                                confirmLabel: '确认删除',
-                                                                danger: true,
-                                                                onConfirm: () => executeDelete(record),
-                                                            });
-                                                        }}
-                                                    >
-                                                        <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
-                                                    </button>
+                                                    <SettingsTooltip content="删除该订单文件">
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-archive-record-delete"
+                                                            disabled={filesBusy}
+                                                            aria-label={`删除订单 #${record.orderNumber} 的归档文件`}
+                                                            onClick={event => {
+                                                                event.stopPropagation();
+                                                                if (filesBusy) return;
+                                                                setConfirmState({
+                                                                    title: `删除订单 #${record.orderNumber}？`,
+                                                                    description: (labels.confirmDelete || '确定删除订单 #%s 的邮件 HTML 和全部截图吗？此操作无法恢复。').replace('%s', record.orderNumber),
+                                                                    confirmLabel: '确认删除',
+                                                                    danger: true,
+                                                                    onConfirm: () => executeDelete(record),
+                                                                });
+                                                            }}
+                                                        >
+                                                            <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                                                        </button>
+                                                    </SettingsTooltip>
                                                 </div>
                                             );
                                         })}
@@ -610,12 +616,14 @@ export function ArchiveManagerModal({ form }) {
                                                         : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                     <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
                                                 </Button>
-                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" title="根据归档 HTML 重新生成截图并发送" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
-                                                    {sendMode === 'rerender'
-                                                        ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                        : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
-                                                    <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
-                                                </Button>
+                                                <SettingsTooltip content="根据归档 HTML 重新生成截图并发送">
+                                                    <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
+                                                        {sendMode === 'rerender'
+                                                            ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                            : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
+                                                        <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
+                                                    </Button>
+                                                </SettingsTooltip>
                                             </div>
                                         </div>
                                         <Tabs.Root

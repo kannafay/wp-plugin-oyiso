@@ -116,7 +116,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-dialog-backdrop,
 .oyiso-agent-provider-popup,
 .oyiso-agent-model-popup,
-.oyiso-settings-toast {
+.oyiso-settings-toast,
+.oyiso-settings-tooltip {
     --oyiso-color-primary: #3858e9;
     --oyiso-color-primary-hover: #2444d6;
     --oyiso-color-primary-active: #1d39be;
@@ -175,7 +176,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-popup *,
 .oyiso-settings-options *,
 .oyiso-color-popover *,
-.oyiso-settings-toast * {
+.oyiso-settings-toast *,
+.oyiso-settings-tooltip * {
     box-sizing: border-box;
 }
 
@@ -3822,6 +3824,70 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     outline: none;
 }
 
+.oyiso-settings-tooltip-positioner {
+    z-index: 100025;
+    pointer-events: none;
+    outline: none;
+}
+
+.oyiso-settings-tooltip {
+    position: relative;
+    max-inline-size: min(280px, calc(100vw - 24px));
+    padding: 5px 9px;
+    border-radius: var(--oyiso-radius-sm);
+    background: #141926;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
+    pointer-events: none;
+    transform-origin: var(--transform-origin);
+    will-change: opacity, transform;
+    transition: opacity 130ms ease-out, transform 130ms var(--oyiso-settings-easing);
+}
+
+.oyiso-settings-tooltip[data-starting-style],
+.oyiso-settings-tooltip[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.94);
+}
+
+.oyiso-settings-tooltip[data-instant] {
+    transition-duration: 0ms;
+}
+
+.oyiso-settings-tooltip-content {
+    display: block;
+}
+
+.oyiso-settings-tooltip-arrow {
+    display: flex;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 1.5px;
+    background: #141926;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+.oyiso-settings-tooltip-arrow[data-side="top"] {
+    inset-block-end: -4px;
+}
+
+.oyiso-settings-tooltip-arrow[data-side="bottom"] {
+    inset-block-start: -4px;
+}
+
+.oyiso-settings-tooltip-arrow[data-side="left"] {
+    inset-inline-end: -4px;
+}
+
+.oyiso-settings-tooltip-arrow[data-side="right"] {
+    inset-inline-start: -4px;
+}
+
 .oyiso-settings-popup,
 .oyiso-settings-options {
     max-block-size: min(315px, var(--available-height));
@@ -5441,7 +5507,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     .oyiso-settings-dialog-backdrop,
     .oyiso-agent-provider-popup,
     .oyiso-agent-model-popup,
-    .oyiso-settings-toast {
+    .oyiso-settings-toast,
+    .oyiso-settings-tooltip {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }

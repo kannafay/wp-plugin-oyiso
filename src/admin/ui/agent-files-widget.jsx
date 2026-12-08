@@ -14,7 +14,7 @@ import {
     Video,
     X,
 } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/;
@@ -631,7 +631,9 @@ export function AgentFilesWidget() {
                                     <td>{fileTypeLabel(file.mime)}</td>
                                     <td>{formatBytes(file.size)}</td>
                                     <td>
-                                        <span className="oyiso-agent-files-run" title={file.run_title}>{file.run_title}</span>
+                                        <SettingsTooltip content={file.run_title}>
+                                            <span className="oyiso-agent-files-run">{file.run_title}</span>
+                                        </SettingsTooltip>
                                     </td>
                                     <td>{file.created}</td>
                                     <td>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
+import { SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 import { getSearchShortcutLabel } from './settings-search';
 
@@ -106,16 +107,17 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
                     <div className="oyiso-settings-brand">{brandContent}</div>
                 )}
                 {updateBadge?.show && updateLabel ? (
-                    <a
-                        className="oyiso-settings-brand-update"
-                        href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
-                        title={updateBadge.text}
-                        aria-label={updateBadge.text}
-                        onClick={event => follow(event, 'oyiso-update')}
-                    >
-                        <span className="oyiso-badge-dot" aria-hidden="true" />
-                        <span>{updateLabel}</span>
-                    </a>
+                    <SettingsTooltip content={updateBadge.text} side="bottom">
+                        <a
+                            className="oyiso-settings-brand-update"
+                            href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
+                            aria-label={updateBadge.text}
+                            onClick={event => follow(event, 'oyiso-update')}
+                        >
+                            <span className="oyiso-badge-dot" aria-hidden="true" />
+                            <span>{updateLabel}</span>
+                        </a>
+                    </SettingsTooltip>
                 ) : null}
             </div>
 

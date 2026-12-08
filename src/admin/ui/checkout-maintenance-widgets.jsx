@@ -2,7 +2,7 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState } from
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
 import { Check, Clock, Eye, LoaderCircle, Moon, Pipette, Sun, X } from 'lucide-react';
-import { SettingsButton, SettingsInput } from './form-controls';
+import { SettingsButton, SettingsInput, SettingsTooltip } from './form-controls';
 
 const DEFAULT_ACCENT = '#a36616';
 const DEFAULT_TEMPLATES = [
@@ -409,37 +409,38 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                         const selected = accent === preset.color;
                         const isLight = colorLuminance(preset.color) > 0.65;
                         return (
-                            <button
-                                key={preset.color}
-                                type="button"
-                                className="oyiso-maintenance-color-preset"
-                                data-oyiso-maintenance-color={preset.color}
-                                style={{
-                                    '--oyiso-preset-color': preset.color,
-                                    '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
-                                    '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
-                                }}
-                                aria-label={preset.label}
-                                title={preset.label}
-                                aria-pressed={selected}
-                                onClick={() => commitColor(preset.color, true)}
-                            >
-                                {selected ? <Check size={11} strokeWidth={2.8} aria-hidden="true" /> : null}
-                            </button>
+                            <SettingsTooltip key={preset.color} content={preset.label}>
+                                <button
+                                    type="button"
+                                    className="oyiso-maintenance-color-preset"
+                                    data-oyiso-maintenance-color={preset.color}
+                                    style={{
+                                        '--oyiso-preset-color': preset.color,
+                                        '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                        '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                    }}
+                                    aria-label={preset.label}
+                                    aria-pressed={selected}
+                                    onClick={() => commitColor(preset.color, true)}
+                                >
+                                    {selected ? <Check size={11} strokeWidth={2.8} aria-hidden="true" /> : null}
+                                </button>
+                            </SettingsTooltip>
                         );
                     })}
                 </div>
                 <span className="oyiso-accent-divider" aria-hidden="true" />
                 <div className="oyiso-accent-pill">
                     <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
-                        <Popover.Trigger
-                            type="button"
-                            className="oyiso-color-swatch-trigger"
-                            aria-label="选择强调色"
-                            title="自定义颜色"
-                        >
-                            <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
-                        </Popover.Trigger>
+                        <SettingsTooltip content="自定义颜色">
+                            <Popover.Trigger
+                                type="button"
+                                className="oyiso-color-swatch-trigger"
+                                aria-label="选择强调色"
+                            >
+                                <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
+                            </Popover.Trigger>
+                        </SettingsTooltip>
                         <Popover.Portal>
                             <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={10}>
                                 <Popover.Popup className="oyiso-color-popover" aria-label="自定义强调色">
@@ -479,15 +480,16 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                                     </div>
                                     <div className="oyiso-color-hue-row">
                                         {canEyeDrop ? (
-                                            <button
-                                                type="button"
-                                                className="oyiso-color-eyedropper"
-                                                aria-label="屏幕取色"
-                                                title="屏幕取色"
-                                                onClick={handleEyeDropper}
-                                            >
-                                                <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
-                                            </button>
+                                            <SettingsTooltip content="屏幕取色">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-color-eyedropper"
+                                                    aria-label="屏幕取色"
+                                                    onClick={handleEyeDropper}
+                                                >
+                                                    <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                </button>
+                                            </SettingsTooltip>
                                         ) : null}
                                         <div
                                             ref={hueRef}
@@ -542,22 +544,22 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                                             const selected = accent === preset.color;
                                             const isLight = colorLuminance(preset.color) > 0.65;
                                             return (
-                                                <button
-                                                    key={preset.color}
-                                                    type="button"
-                                                    className="oyiso-maintenance-color-preset"
-                                                    style={{
-                                                        '--oyiso-preset-color': preset.color,
-                                                        '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
-                                                        '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
-                                                    }}
-                                                    aria-label={preset.label}
-                                                    title={preset.label}
-                                                    aria-pressed={selected}
-                                                    onClick={() => commitColor(preset.color, true)}
-                                                >
-                                                    {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
-                                                </button>
+                                                <SettingsTooltip key={preset.color} content={preset.label}>
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-maintenance-color-preset"
+                                                        style={{
+                                                            '--oyiso-preset-color': preset.color,
+                                                            '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                                            '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                                        }}
+                                                        aria-label={preset.label}
+                                                        aria-pressed={selected}
+                                                        onClick={() => commitColor(preset.color, true)}
+                                                    >
+                                                        {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
+                                                    </button>
+                                                </SettingsTooltip>
                                             );
                                         })}
                                     </div>

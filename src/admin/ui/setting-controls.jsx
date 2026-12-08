@@ -7,7 +7,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
-import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect } from './form-controls';
+import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect, SettingsTooltip } from './form-controls';
 import { RichEditor } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
@@ -835,18 +835,19 @@ function SecretInput({ field, props }) {
     return (
         <span className="oyiso-secret-input">
             <Input {...props} type={visible ? 'text' : 'password'} defaultValue={text(field.value)} />
-            <button
-                type="button"
-                className="oyiso-secret-toggle"
-                aria-label={label}
-                aria-pressed={visible}
-                title={label}
-                onClick={() => setVisible(v => !v)}
-            >
-                {visible
-                    ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
-                    : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
-            </button>
+            <SettingsTooltip content={label}>
+                <button
+                    type="button"
+                    className="oyiso-secret-toggle"
+                    aria-label={label}
+                    aria-pressed={visible}
+                    onClick={() => setVisible(v => !v)}
+                >
+                    {visible
+                        ? <EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />
+                        : <Eye size={16} strokeWidth={1.8} aria-hidden="true" />}
+                </button>
+            </SettingsTooltip>
         </span>
     );
 }
@@ -1141,15 +1142,21 @@ function GroupField({ field, config }) {
                                     </Collapsible.Panel>
                                 </Collapsible.Root>
                                 <div className="oyiso-setting-group-actions">
-                                    <button className="oyiso-settings-icon" type="button" aria-label="上移" title="上移" disabled={!index} onClick={() => move(index, -1)}>
-                                        <ArrowUp size={15} strokeWidth={1.8} aria-hidden="true" />
-                                    </button>
-                                    <button className="oyiso-settings-icon" type="button" aria-label="下移" title="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
-                                        <ArrowDown size={15} strokeWidth={1.8} aria-hidden="true" />
-                                    </button>
-                                    <button className="oyiso-settings-icon" type="button" aria-label="删除规则" title="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}>
-                                        <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
-                                    </button>
+                                    <SettingsTooltip content="上移">
+                                        <button className="oyiso-settings-icon" type="button" aria-label="上移" disabled={!index} onClick={() => move(index, -1)}>
+                                            <ArrowUp size={15} strokeWidth={1.8} aria-hidden="true" />
+                                        </button>
+                                    </SettingsTooltip>
+                                    <SettingsTooltip content="下移">
+                                        <button className="oyiso-settings-icon" type="button" aria-label="下移" disabled={index === items.length - 1} onClick={() => move(index, 1)}>
+                                            <ArrowDown size={15} strokeWidth={1.8} aria-hidden="true" />
+                                        </button>
+                                    </SettingsTooltip>
+                                    <SettingsTooltip content="删除规则">
+                                        <button className="oyiso-settings-icon" type="button" aria-label="删除规则" disabled={items.length <= minimum} onClick={() => remove(item.key)}>
+                                            <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
+                                        </button>
+                                    </SettingsTooltip>
                                 </div>
                             </div>
                         </div>
@@ -1192,18 +1199,18 @@ function VariableChips({ variables, targetId, disabled = false }) {
         <div className="oyiso-var-chips" role="group" aria-label="可用变量">
             <span className="oyiso-var-chips-label">可用变量：</span>
             {entries.map(([token, label]) => (
-                <button
-                    key={token}
-                    type="button"
-                    className="oyiso-var-chip"
-                    disabled={disabled}
-                    title={`点击插入 ${token}`}
-                    onMouseDown={event => event.preventDefault()}
-                    onClick={() => insert(token)}
-                >
-                    <code>{token}</code>
-                    {label ? <span>{label}</span> : null}
-                </button>
+                <SettingsTooltip key={token} content={`点击插入 ${token}`}>
+                    <button
+                        type="button"
+                        className="oyiso-var-chip"
+                        disabled={disabled}
+                        onMouseDown={event => event.preventDefault()}
+                        onClick={() => insert(token)}
+                    >
+                        <code>{token}</code>
+                        {label ? <span>{label}</span> : null}
+                    </button>
+                </SettingsTooltip>
             ))}
         </div>
     );

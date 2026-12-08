@@ -13,6 +13,7 @@ import {
     Wrench,
     X,
 } from 'lucide-react';
+import { SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const RECENT_STORAGE_KEY = 'oyiso_settings_search_recent_v1';
@@ -765,7 +766,9 @@ export function SettingsCommandPalette({
                                                             <span className="oyiso-command-item-title">
                                                                 <HighlightText text={item.title} tokens={tokens} />
                                                                 {isDirty ? (
-                                                                    <span className="oyiso-command-dirty-dot" title="有未保存更改" aria-label="有未保存更改" />
+                                                                    <SettingsTooltip content="有未保存更改">
+                                                                        <span className="oyiso-command-dirty-dot" aria-label="有未保存更改" />
+                                                                    </SettingsTooltip>
                                                                 ) : null}
                                                             </span>
                                                             {item.pathText ? (

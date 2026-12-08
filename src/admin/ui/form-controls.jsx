@@ -6,6 +6,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Input } from '@base-ui/react/input';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
+import { Tooltip } from '@base-ui/react/tooltip';
 import { Check, ChevronDown, ChevronRight, Minus, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from './scrollbar';
 
@@ -527,6 +528,51 @@ export function SettingsAccordionItem({
                 <div className="oyiso-settings-collapsible-clip">{children}</div>
             </Accordion.Panel>
         </Accordion.Item>
+    );
+}
+
+export function SettingsTooltipProvider({ delay = 260, closeDelay = 0, timeout = 360, children }) {
+    return (
+        <Tooltip.Provider delay={delay} closeDelay={closeDelay} timeout={timeout}>
+            {children}
+        </Tooltip.Provider>
+    );
+}
+
+export function SettingsTooltip({
+    content,
+    side = 'top',
+    align = 'center',
+    sideOffset = 7,
+    delay,
+    closeDelay,
+    disabled = false,
+    className,
+    children,
+}) {
+    if (content === null || content === undefined || content === '') {
+        return children;
+    }
+    const isDisabled = Boolean(disabled || children?.props?.disabled);
+    return (
+        <Tooltip.Root disabled={isDisabled} disableHoverablePopup>
+            <Tooltip.Trigger render={children} delay={delay} closeDelay={closeDelay} />
+            <Tooltip.Portal>
+                <Tooltip.Positioner
+                    className="oyiso-settings-tooltip-positioner"
+                    side={side}
+                    align={align}
+                    sideOffset={sideOffset}
+                    collisionPadding={8}
+                    positionMethod="fixed"
+                >
+                    <Tooltip.Popup className={joinClasses('oyiso-settings-tooltip', className)}>
+                        <Tooltip.Arrow className="oyiso-settings-tooltip-arrow" />
+                        <span className="oyiso-settings-tooltip-content">{content}</span>
+                    </Tooltip.Popup>
+                </Tooltip.Positioner>
+            </Tooltip.Portal>
+        </Tooltip.Root>
     );
 }
 
