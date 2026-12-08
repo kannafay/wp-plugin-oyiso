@@ -1726,24 +1726,38 @@
         }
     });
 
-    // Mobile bottom-sheet swipe-down-to-close gesture (handle, header, or scrolled-to-top body)
+    // Mobile bottom-sheet swipe-down-to-close gesture (handle/header via pointer, scrolled-to-top body via touch)
     let sheetDrag = null;
+    let suppressBodyClickUntil = 0;
 
     function isMobileSheetMode() {
         return Boolean(window.matchMedia && window.matchMedia('(max-width: 639px)').matches);
     }
 
-    function beginSheetDrag(clientY, pointerId, fromBody) {
+    function getModalBodyScrollTop(bodyEl) {
+        if (!bodyEl) return 0;
+        const vp = modalScrollbar ? modalScrollbar.elements().viewport : (bodyEl.querySelector('[data-overlayscrollbars-viewport]') || bodyEl);
+        return vp ? vp.scrollTop : 0;
+    }
+
+    function beginSheetDrag(clientX, clientY, options) {
         const root = document.getElementById('oyiso-swatch-modal');
         if (!root || !modalState.open) return;
         const dialog = root.querySelector('.oyiso-swatch-modal__dialog');
         const backdrop = root.querySelector('.oyiso-swatch-modal__backdrop');
         if (!dialog) return;
 
+        const fromBody = Boolean(options && options.fromBody);
         sheetDrag = {
-            pointerId,
+            mode: (options && options.mode) || 'pointer',
+            pointerId: options ? options.pointerId : undefined,
+            touchId: options ? options.touchId : undefined,
+            bodyEl: options ? options.bodyEl : null,
+            startX: clientX,
             startY: clientY,
             lastY: clientY,
+            activateOffset: 0,
+            maxDragY: 0,
             startTime: Date.now(),
             active: !fromBody,
             fromBody,
@@ -1757,20 +1771,32 @@
         }
     }
 
-    function moveSheetDrag(clientY, e) {
+    function moveSheetDrag(clientX, clientY, e) {
         if (!sheetDrag) return;
+        const dx = clientX - sheetDrag.startX;
         const dy = clientY - sheetDrag.startY;
         sheetDrag.lastY = clientY;
 
         if (!sheetDrag.active) {
-            if (dy > 6) {
-                sheetDrag.active = true;
-                sheetDrag.dialog.classList.add('is-dragging');
-                if (sheetDrag.backdrop) sheetDrag.backdrop.classList.add('is-dragging');
-            } else if (dy < -4) {
-                // User is scrolling body downward — yield back to native scroll
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 4) {
                 sheetDrag = null;
                 return;
+            }
+            if (dy < -2) {
+                // User is scrolling body downward — yield immediately to native scroll
+                sheetDrag = null;
+                return;
+            }
+            if (dy > 1) {
+                if (sheetDrag.fromBody && getModalBodyScrollTop(sheetDrag.bodyEl) > 0) {
+                    sheetDrag = null;
+                    return;
+                }
+                if (e && e.cancelable) e.preventDefault();
+                sheetDrag.active = true;
+                sheetDrag.activateOffset = dy;
+                sheetDrag.dialog.classList.add('is-dragging');
+                if (sheetDrag.backdrop) sheetDrag.backdrop.classList.add('is-dragging');
             } else {
                 return;
             }
@@ -1779,10 +1805,12 @@
         if (e && e.cancelable) e.preventDefault();
         hideTooltip(true);
 
-        const offset = dy >= 0 ? dy : Math.max(-14, dy * 0.15);
+        const rawDrag = dy - sheetDrag.activateOffset;
+        if (rawDrag > sheetDrag.maxDragY) sheetDrag.maxDragY = rawDrag;
+        const offset = rawDrag >= 0 ? rawDrag : Math.max(-14, rawDrag * 0.15);
         sheetDrag.dialog.style.transform = `translate3d(0, ${Math.round(offset)}px, 0)`;
-        if (sheetDrag.backdrop && dy > 0) {
-            const ratio = Math.max(0.15, 1 - dy / Math.max(220, sheetDrag.height));
+        if (sheetDrag.backdrop && rawDrag > 0) {
+            const ratio = Math.max(0.15, 1 - rawDrag / Math.max(220, sheetDrag.height));
             sheetDrag.backdrop.style.opacity = String(ratio);
         }
     }
@@ -1792,11 +1820,15 @@
         const drag = sheetDrag;
         sheetDrag = null;
 
-        const dy = drag.lastY - drag.startY;
+        const dy = Math.max(0, drag.lastY - drag.startY - drag.activateOffset);
         const elapsed = Math.max(1, Date.now() - drag.startTime);
         const velocity = dy / elapsed;
         const threshold = Math.min(110, Math.max(64, drag.height * 0.28));
         const shouldClose = drag.active && (dy > threshold || (dy > 32 && velocity > 0.45));
+
+        if (drag.fromBody && drag.active && drag.maxDragY > 8) {
+            suppressBodyClickUntil = Date.now() + 260;
+        }
 
         drag.dialog.classList.remove('is-dragging');
         if (drag.backdrop) drag.backdrop.classList.remove('is-dragging');
@@ -1808,8 +1840,19 @@
         }
     }
 
+    document.addEventListener('click', e => {
+        if (suppressBodyClickUntil && Date.now() < suppressBodyClickUntil) {
+            if (e.target && e.target.closest && e.target.closest('.oyiso-swatch-modal__body')) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }
+    }, true);
+
+    // Handle & header drag via pointer events (supports both touch and mouse on touch-action: none regions)
     document.addEventListener('pointerdown', e => {
         if (!modalState.open || !isMobileSheetMode()) return;
+        if (sheetDrag && sheetDrag.mode === 'touch') return;
         if (e.button && e.button !== 0) return;
         const target = e.target;
         if (!target || !target.closest) return;
@@ -1817,28 +1860,79 @@
 
         const onHandle = Boolean(target.closest('.oyiso-swatch-modal__handle'));
         const onHeader = Boolean(target.closest('.oyiso-swatch-modal__header'));
-        const bodyEl = target.closest('.oyiso-swatch-modal__body');
         if (onHandle || onHeader) {
-            beginSheetDrag(e.clientY, e.pointerId, false);
-        } else if (bodyEl && e.pointerType === 'touch') {
-            const scrollViewport = modalScrollbar ? modalScrollbar.elements().viewport : bodyEl;
-            if ((scrollViewport ? scrollViewport.scrollTop : 0) <= 0) {
-                beginSheetDrag(e.clientY, e.pointerId, true);
-            }
+            beginSheetDrag(e.clientX, e.clientY, { mode: 'pointer', pointerId: e.pointerId, fromBody: false });
         }
     });
 
     document.addEventListener('pointermove', e => {
-        if (!sheetDrag || (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId)) return;
-        moveSheetDrag(e.clientY, e);
+        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
+        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
+        moveSheetDrag(e.clientX, e.clientY, e);
     }, { passive: false });
 
     document.addEventListener('pointerup', e => {
-        if (!sheetDrag || (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId)) return;
+        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
+        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
         endSheetDrag();
     });
 
-    document.addEventListener('pointercancel', () => {
+    document.addEventListener('pointercancel', e => {
+        if (!sheetDrag || sheetDrag.mode !== 'pointer') return;
+        if (sheetDrag.pointerId !== undefined && e.pointerId !== sheetDrag.pointerId) return;
+        endSheetDrag();
+    });
+
+    // Body drag via touch events so touchmove (passive: false) can reliably preempt native overscroll at scrollTop === 0
+    document.addEventListener('touchstart', e => {
+        if (!modalState.open || !isMobileSheetMode()) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        const target = e.target;
+        if (!target || !target.closest) return;
+        if (target.closest('input, select, textarea')) return;
+
+        const bodyEl = target.closest('.oyiso-swatch-modal__body');
+        if (!bodyEl || getModalBodyScrollTop(bodyEl) > 0) return;
+
+        const touch = e.touches[0];
+        beginSheetDrag(touch.clientX, touch.clientY, {
+            mode: 'touch',
+            touchId: touch.identifier,
+            fromBody: true,
+            bodyEl,
+        });
+    }, { passive: true });
+
+    document.addEventListener('touchmove', e => {
+        if (!sheetDrag || sheetDrag.mode !== 'touch' || !e.touches) return;
+        let touch = null;
+        for (let i = 0; i < e.touches.length; i++) {
+            if (sheetDrag.touchId === undefined || e.touches[i].identifier === sheetDrag.touchId) {
+                touch = e.touches[i];
+                break;
+            }
+        }
+        if (!touch) return;
+        moveSheetDrag(touch.clientX, touch.clientY, e);
+    }, { passive: false });
+
+    document.addEventListener('touchend', e => {
+        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
+        if (e.changedTouches && sheetDrag.touchId !== undefined) {
+            let matched = false;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === sheetDrag.touchId) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) return;
+        }
+        endSheetDrag();
+    });
+
+    document.addEventListener('touchcancel', () => {
+        if (!sheetDrag || sheetDrag.mode !== 'touch') return;
         endSheetDrag();
     });
 

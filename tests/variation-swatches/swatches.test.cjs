@@ -620,3 +620,65 @@ test('clicking View cart in bottom toast opens theme side-cart drawer when prese
     assert.equal(drawerOpened, 1);
     assert.equal(document.getElementById('oyiso-swatch-toast').classList.contains('is-visible'), false);
 });
+
+test('mobile bottom-sheet body supports smooth touch drag-down at top without pointercancel interruption', () => {
+    const preloaded = {
+        '1263': {
+            product_id: 1263,
+            title: 'Hifancy Dream',
+            permalink: 'http://vape.local/product/hifancy/',
+            price_html: '99,90 zł',
+            sku: 'HF-45K',
+            image: '',
+            attributes: [
+                {
+                    key: 'attribute_pa_flavor',
+                    label: 'Flavor',
+                    style: 'label',
+                    terms: [{ slug: 'cola', name: 'Cola' }],
+                },
+            ],
+            variations: [],
+        },
+    };
+    const { window, document } = bootDom(`
+        <li class="product">
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="1263" data-oyiso-swatch-mode="modal">Select options</a>
+        </li>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    window.matchMedia = query => ({ matches: query.includes('max-width: 639px') });
+
+    document.querySelector('[data-oyiso-swatch-trigger]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+    const dialog = modal.querySelector('.oyiso-swatch-modal__dialog');
+    const body = modal.querySelector('.oyiso-swatch-modal__body');
+    const swatch = body.querySelector('[data-oyiso-modal-swatch]');
+    assert.ok(modal.classList.contains('is-open'));
+    assert.ok(swatch);
+
+    const makeTouch = (type, clientX, clientY) => {
+        const ev = new window.Event(type, { bubbles: true, cancelable: true });
+        const point = { identifier: 7, clientX, clientY };
+        ev.touches = type === 'touchend' ? [] : [point];
+        ev.changedTouches = [point];
+        return ev;
+    };
+
+    // Start touch drag on swatch inside body while scrollTop === 0
+    swatch.dispatchEvent(makeTouch('touchstart', 120, 300));
+    const move1 = makeTouch('touchmove', 120, 306);
+    document.dispatchEvent(move1);
+    assert.equal(move1.defaultPrevented, true, 'downward body touchmove at scrollTop 0 must preventDefault');
+    assert.equal(dialog.classList.contains('is-dragging'), true);
+
+    // Stray pointercancel from browser must NOT abort active touch drag
+    document.dispatchEvent(new window.Event('pointercancel', { bubbles: true }));
+    assert.equal(dialog.classList.contains('is-dragging'), true, 'pointercancel must not abort body touch drag');
+
+    // Pull down past threshold and release -> closes modal cleanly
+    document.dispatchEvent(makeTouch('touchmove', 120, 440));
+    document.dispatchEvent(makeTouch('touchend', 120, 440));
+    assert.equal(modal.classList.contains('is-open'), false, 'body touch drag past threshold should dismiss sheet');
+});
