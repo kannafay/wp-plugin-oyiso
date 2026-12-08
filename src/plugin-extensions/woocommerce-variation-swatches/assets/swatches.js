@@ -95,8 +95,11 @@
     // Scroll lock that preserves the native scrollbar track (no thumb) so the page never shifts horizontally
     let scrollLocked = false;
     let lockedScrollY = 0;
+    let modalTopCleanupTimer = null;
 
     function lockPageScroll() {
+        clearTimeout(modalTopCleanupTimer);
+        modalTopCleanupTimer = null;
         if (scrollLocked) return;
         const html = document.documentElement;
         const body = document.body;
@@ -132,7 +135,14 @@
         html.classList.remove('oyiso-swatch-scroll-lock', 'oyiso-swatch-scroll-lock-no-bar', 'oyiso-swatch-adminbar-abs');
         html.style.removeProperty('--oyiso-lock-top');
         html.style.removeProperty('--oyiso-adminbar-offset');
-        html.style.removeProperty('--oyiso-modal-top');
+        // Keep --oyiso-modal-top steady until the modal exit animation finishes so the dialog never jumps upward on close
+        clearTimeout(modalTopCleanupTimer);
+        modalTopCleanupTimer = setTimeout(() => {
+            modalTopCleanupTimer = null;
+            if (!modalState.open) {
+                html.style.removeProperty('--oyiso-modal-top');
+            }
+        }, 280);
         if (hadFixedLock && typeof window.scrollTo === 'function') {
             const prevBehavior = html.style.scrollBehavior;
             html.style.scrollBehavior = 'auto';
