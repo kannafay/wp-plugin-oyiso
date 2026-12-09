@@ -125,7 +125,7 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
             </div>
 
             <div className="oyiso-store-metrics">
-                <a className="oyiso-store-metric" href={links.orders || '#'} data-metric="revenue">
+                <a className="oyiso-store-metric" href={links.revenue || links.orders || '#'} data-metric="revenue">
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">销售额</span>
                         {deltaText ? (
@@ -145,7 +145,7 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
                     </span>
                 </a>
 
-                <a className="oyiso-store-metric" href={links.orders || '#'} data-metric="orders">
+                <a className="oyiso-store-metric" href={links.ordersReport || links.orders || '#'} data-metric="orders">
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">成交订单</span>
                         <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
@@ -159,7 +159,19 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
                     </span>
                 </a>
 
-                <a className="oyiso-store-metric" href={links.processing || links.orders || '#'} data-metric="queue">
+                <a
+                    className="oyiso-store-metric"
+                    href={
+                        links.queue
+                        || (queue.processing > 0 && queue.onHold === 0
+                            ? links.processing
+                            : queue.onHold > 0 && queue.processing === 0
+                                ? links.onHold
+                                : links.orders)
+                        || '#'
+                    }
+                    data-metric="queue"
+                >
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">待处理订单</span>
                         {queue.actionable > 0 ? (
@@ -180,7 +192,13 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
 
                 <a
                     className="oyiso-store-metric"
-                    href={catalog.outOfStock > 0 && links.outOfStock ? links.outOfStock : (links.products || '#')}
+                    href={
+                        catalog.outOfStock > 0 && links.outOfStock
+                            ? links.outOfStock
+                            : catalog.lowStock > 0 && links.lowStock
+                                ? links.lowStock
+                                : (links.products || '#')
+                    }
                     data-metric="catalog"
                 >
                     <div className="oyiso-store-metric-head">

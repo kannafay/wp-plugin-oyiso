@@ -493,9 +493,32 @@ final class Oyiso_Admin_Settings
         $ordersBase = $hpos
             ? admin_url('admin.php?page=wc-orders')
             : admin_url('edit.php?post_type=shop_order');
-        $processingUrl = $hpos
-            ? admin_url('admin.php?page=wc-orders&status=wc-processing')
-            : admin_url('edit.php?post_status=wc-processing&post_type=shop_order');
+        $statusUrl = static fn(string $status): string => $hpos
+            ? admin_url('admin.php?page=wc-orders&status=' . rawurlencode($status))
+            : admin_url('edit.php?post_status=' . rawurlencode($status) . '&post_type=shop_order');
+        $processingUrl = $statusUrl('wc-processing');
+        $onHoldUrl = $statusUrl('wc-on-hold');
+
+        if ($statusCounts['wc-processing'] > 0 && $statusCounts['wc-on-hold'] === 0) {
+            $queueUrl = $processingUrl;
+        } elseif ($statusCounts['wc-on-hold'] > 0 && $statusCounts['wc-processing'] === 0) {
+            $queueUrl = $onHoldUrl;
+        } elseif ($statusCounts['wc-processing'] === 0 && $statusCounts['wc-on-hold'] === 0 && $statusCounts['wc-pending'] > 0) {
+            $queueUrl = $statusUrl('wc-pending');
+        } else {
+            $queueUrl = $ordersBase;
+        }
+
+        $analyticsEnabled = (!class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')
+            || \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('analytics'))
+            && !apply_filters('woocommerce_admin_disabled', false);
+        $analyticsUrl = $analyticsEnabled ? admin_url('admin.php?page=wc-admin&path=/analytics/overview') : '';
+        $revenueUrl = $analyticsEnabled ? admin_url('admin.php?page=wc-admin&path=/analytics/revenue') : $ordersBase;
+        $ordersReportUrl = $analyticsEnabled ? admin_url('admin.php?page=wc-admin&path=/analytics/orders') : $ordersBase;
+        $productsPublishedUrl = admin_url('edit.php?post_type=product&post_status=publish');
+        $lowStockUrl = ($analyticsEnabled && get_option('woocommerce_manage_stock') === 'yes')
+            ? admin_url('admin.php?page=wc-admin&path=/analytics/stock&type=lowstock')
+            : $productsPublishedUrl;
 
         return [
             'currency' => function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : '',
@@ -519,10 +542,15 @@ final class Oyiso_Admin_Settings
             ],
             'links' => [
                 'orders' => $ordersBase,
+                'ordersReport' => $ordersReportUrl,
+                'revenue' => $revenueUrl,
                 'processing' => $processingUrl,
-                'analytics' => admin_url('admin.php?page=wc-admin&path=/analytics/overview'),
-                'products' => admin_url('edit.php?post_type=product'),
+                'onHold' => $onHoldUrl,
+                'queue' => $queueUrl,
+                'analytics' => $analyticsUrl,
+                'products' => $productsPublishedUrl,
                 'outOfStock' => admin_url('edit.php?post_type=product&stock_status=outofstock'),
+                'lowStock' => $lowStockUrl,
             ],
         ];
     }
