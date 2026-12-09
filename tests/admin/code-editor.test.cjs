@@ -207,7 +207,7 @@ function createFakeCodeEditor(window) {
     };
 }
 
-function mountEditors(t, { withCodeMirror = true, clipboard } = {}) {
+function mountEditors(t, { withCodeMirror = true, clipboard, readyState } = {}) {
     const schema = {
         menu: [{ id: 'custom-code', title: '自定义代码', pages: [{ id: 'custom-code', title: '自定义代码' }] }],
         fields: [
@@ -291,6 +291,13 @@ function mountEditors(t, { withCodeMirror = true, clipboard } = {}) {
 
     if (clipboard) {
         Object.defineProperty(navigator, 'clipboard', { value: clipboard });
+    }
+
+    if (readyState) {
+        Object.defineProperty(document, 'readyState', {
+            configurable: true,
+            get: () => readyState,
+        });
     }
 
     for (const source of reactScripts) window.eval(source);
@@ -877,4 +884,17 @@ test('CodeEditor highlights matching JS/CSS symbol occurrences on caret without 
     headCm.getWrapperElement().appendChild(chevron);
     chevron.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true }));
     assert.equal(docMouseUpFired, false);
+});
+
+test('CodeEditor defers wp.codeEditor.initialize until DOMContentLoaded when document.readyState is loading', async t => {
+    const { window, document, fake } = mountEditors(t, { readyState: 'loading' });
+
+    // Settings mount uses flushSync, so useLayoutEffect has already executed here.
+    assert.equal(fake.instances.length, 0, 'must not call wp.codeEditor.initialize while document.readyState is loading');
+
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'interactive' });
+    document.dispatchEvent(new window.Event('DOMContentLoaded'));
+    await flush();
+
+    assert.equal(fake.instances.length, 2, 'initializes both editors once DOMContentLoaded fires');
 });

@@ -712,90 +712,111 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             };
         }
 
-        const {
-            filename: _filename,
-            placeholder: _placeholder,
-            height: _height,
-            minHeight: _minHeight,
-            language: _language,
-            readOnly: _readOnly,
-            ...cmOverrides
-        } = fieldSettings || {};
+        let disposed = false;
+        let cleanupEditor = null;
 
-        const baseCm = codeEditor.codemirror || {};
-        const allowLint = !readOnly && cmOverrides.lint !== false && Boolean(baseCm.lint);
-        const baseGutters = Array.isArray(baseCm.gutters)
-            ? baseCm.gutters.filter(item => allowLint || item !== 'CodeMirror-lint-markers')
-            : [];
-        const gutters = Array.from(new Set([
-            ...baseGutters,
-            ...(allowLint ? ['CodeMirror-lint-markers'] : []),
-            'CodeMirror-linenumbers',
-            'CodeMirror-foldgutter',
-        ]));
+        function mountCodeMirror() {
+            if (disposed) return null;
+            const {
+                codeEditor: activeCodeEditor,
+                fieldSettings: activeFieldSettings,
+                placeholder: activePlaceholder,
+                disabled: activeDisabled,
+                readOnly: activeReadOnly,
+            } = settingsRef.current;
 
-        const handleLintUpdate = annotations => {
-            const list = Array.isArray(annotations) ? annotations : [];
-            let errors = 0;
-            let warnings = 0;
-            for (const item of list) {
-                if (item?.severity === 'error') errors += 1;
-                else warnings += 1;
+            if (!activeCodeEditor || !window.wp?.codeEditor) {
+                setHasCodeMirror(false);
+                return null;
             }
-            const first = list.find(item => item?.severity === 'error') || list[0] || null;
-            setLintState({ errors, warnings, first });
-        };
 
-        const lintConfig = allowLint
-            ? {
-                ...(typeof baseCm.lint === 'object' ? baseCm.lint : {}),
-                onUpdateLinting: handleLintUpdate,
-            }
-            : false;
+            textarea.disabled = activeDisabled;
+            textarea.readOnly = activeReadOnly;
 
-        const hintOptions = readOnly
-            ? undefined
-            : {
-                hint: oyisoCodeHint,
-                completeSingle: false,
-                closeOnUnfocus: true,
+            const {
+                filename: _filename,
+                placeholder: _placeholder,
+                height: _height,
+                minHeight: _minHeight,
+                language: _language,
+                readOnly: _readOnly,
+                ...cmOverrides
+            } = activeFieldSettings || {};
+
+            const baseCm = activeCodeEditor.codemirror || {};
+            const allowLint = !activeReadOnly && cmOverrides.lint !== false && Boolean(baseCm.lint);
+            const baseGutters = Array.isArray(baseCm.gutters)
+                ? baseCm.gutters.filter(item => allowLint || item !== 'CodeMirror-lint-markers')
+                : [];
+            const gutters = Array.from(new Set([
+                ...baseGutters,
+                ...(allowLint ? ['CodeMirror-lint-markers'] : []),
+                'CodeMirror-linenumbers',
+                'CodeMirror-foldgutter',
+            ]));
+
+            const handleLintUpdate = annotations => {
+                const list = Array.isArray(annotations) ? annotations : [];
+                let errors = 0;
+                let warnings = 0;
+                for (const item of list) {
+                    if (item?.severity === 'error') errors += 1;
+                    else warnings += 1;
+                }
+                const first = list.find(item => item?.severity === 'error') || list[0] || null;
+                setLintState({ errors, warnings, first });
             };
 
-        const cmGlobalRef = window.wp?.CodeMirror || window.CodeMirror;
-        const rangeFinder = createIndentAwareRangeFinder(cmGlobalRef);
-        const foldConfig = {
-            rangeFinder,
-            minFoldSize: 1,
-            widget: '...',
-        };
+            const lintConfig = allowLint
+                ? {
+                    ...(typeof baseCm.lint === 'object' ? baseCm.lint : {}),
+                    onUpdateLinting: handleLintUpdate,
+                }
+                : false;
 
-        const instance = window.wp.codeEditor.initialize(textarea, {
-            ...codeEditor,
-            htmlhint: {
-                ...(codeEditor.htmlhint || {}),
-                'doctype-first': false,
-                'space-tab-mixed-disabled': false,
-            },
-            codemirror: {
-                ...baseCm,
-                lint: lintConfig,
-                ...(hintOptions ? { hintOptions } : {}),
-                indentUnit: 2,
-                tabSize: 2,
-                indentWithTabs: false,
-                lineNumbers: true,
-                lineWrapping: wrapStateRef.current,
-                styleActiveLine: true,
-                matchBrackets: true,
-                matchTags: { bothTags: true },
-                autoCloseBrackets: !readOnly,
-                autoCloseTags: !readOnly,
-                foldGutter: foldConfig,
-                foldOptions: foldConfig,
-                gutters,
-                highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
-                placeholder: readOnly ? '' : placeholder,
-                readOnly: disabled || readOnly ? true : false,
+            const hintOptions = activeReadOnly
+                ? undefined
+                : {
+                    hint: oyisoCodeHint,
+                    completeSingle: false,
+                    closeOnUnfocus: true,
+                };
+
+            const cmGlobalRef = window.wp?.CodeMirror || window.CodeMirror;
+            const rangeFinder = createIndentAwareRangeFinder(cmGlobalRef);
+            const foldConfig = {
+                rangeFinder,
+                minFoldSize: 1,
+                widget: '...',
+            };
+
+            const instance = window.wp.codeEditor.initialize(textarea, {
+                ...activeCodeEditor,
+                htmlhint: {
+                    ...(activeCodeEditor.htmlhint || {}),
+                    'doctype-first': false,
+                    'space-tab-mixed-disabled': false,
+                },
+                codemirror: {
+                    ...baseCm,
+                    lint: lintConfig,
+                    ...(hintOptions ? { hintOptions } : {}),
+                    indentUnit: 2,
+                    tabSize: 2,
+                    indentWithTabs: false,
+                    lineNumbers: true,
+                    lineWrapping: wrapStateRef.current,
+                    styleActiveLine: true,
+                    matchBrackets: true,
+                    matchTags: { bothTags: true },
+                    autoCloseBrackets: !activeReadOnly,
+                    autoCloseTags: !activeReadOnly,
+                    foldGutter: foldConfig,
+                    foldOptions: foldConfig,
+                    gutters,
+                    highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
+                    placeholder: activeReadOnly ? '' : activePlaceholder,
+                    readOnly: activeDisabled || activeReadOnly ? true : false,
                 ...cmOverrides,
                 extraKeys: {
                     ...(baseCm.extraKeys || {}),
@@ -875,11 +896,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         const editor = instance?.codemirror;
         if (!editor) {
             setHasCodeMirror(false);
-            return () => {
-                host.remove();
-                hostNodeRef.current = null;
-                textareaRef.current = null;
-            };
+            return null;
         }
 
         editorRef.current = editor;
@@ -996,7 +1013,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         }
 
         function updateValue() {
-            if (readOnly) {
+            if (activeReadOnly) {
                 syncStatsFromValue(editor.getValue());
                 syncActiveIndentScope();
                 syncSymbolOccurrences();
@@ -1017,7 +1034,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         }
 
         function onInputRead(cm, change) {
-            if (readOnly || !hintOptions || !cm.showHint || cm.state?.completionActive) return;
+            if (activeReadOnly || !hintOptions || !cm.showHint || cm.state?.completionActive) return;
             if (!shouldTriggerIntelliSense(cm, change)) return;
             syncBodyPopupTheme(themeRef.current);
             cm.showHint(hintOptions);
@@ -1164,32 +1181,56 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         updateCursor();
         refresh();
 
+            return () => {
+                clearSymbolOccurrences();
+                cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
+                cmWrapper?.removeEventListener('selectstart', onWrapperSelectStart, true);
+                cmWrapper?.removeEventListener('mousedown', onWrapperMouseDownCapture, true);
+                cmWrapper?.removeEventListener('mouseup', onWrapperMouseUpOrClickCapture, true);
+                cmWrapper?.removeEventListener('click', onWrapperMouseUpOrClickCapture, true);
+                cmCode?.removeEventListener('mousedown', onCodeMouseDownBubble, false);
+                renderedLines.clear();
+                resizeObserver?.disconnect();
+                document.removeEventListener('oyiso-settings-section', refresh);
+                editor.off('renderLine', onRenderLine);
+                editor.off('change', updateValue);
+                editor.off('cursorActivity', updateCursor);
+                editor.off('inputRead', onInputRead);
+                editor.off('focus', onFocus);
+                editor.off('blur', onBlur);
+                editor.off('startCompletion', onStartCompletion);
+                editor.off('fold', onFold);
+                editor.off('unfold', onUnfold);
+                editorRef.current = null;
+                if (textarea.parentNode) {
+                    editor.toTextArea();
+                } else {
+                    editor.getWrapperElement?.()?.remove();
+                }
+            };
+        }
+
+        let onDomReady = null;
+        if (document.readyState === 'loading') {
+            syncStatsFromValue(startValue);
+            onDomReady = () => {
+                document.removeEventListener('DOMContentLoaded', onDomReady);
+                onDomReady = null;
+                cleanupEditor = mountCodeMirror();
+            };
+            document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
+        } else {
+            cleanupEditor = mountCodeMirror();
+        }
+
         return () => {
-            clearSymbolOccurrences();
-            cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
-            cmWrapper?.removeEventListener('selectstart', onWrapperSelectStart, true);
-            cmWrapper?.removeEventListener('mousedown', onWrapperMouseDownCapture, true);
-            cmWrapper?.removeEventListener('mouseup', onWrapperMouseUpOrClickCapture, true);
-            cmWrapper?.removeEventListener('click', onWrapperMouseUpOrClickCapture, true);
-            cmCode?.removeEventListener('mousedown', onCodeMouseDownBubble, false);
-            renderedLines.clear();
-            resizeObserver?.disconnect();
-            document.removeEventListener('oyiso-settings-section', refresh);
-            editor.off('renderLine', onRenderLine);
-            editor.off('change', updateValue);
-            editor.off('cursorActivity', updateCursor);
-            editor.off('inputRead', onInputRead);
-            editor.off('focus', onFocus);
-            editor.off('blur', onBlur);
-            editor.off('startCompletion', onStartCompletion);
-            editor.off('fold', onFold);
-            editor.off('unfold', onUnfold);
-            editorRef.current = null;
-            if (textarea.parentNode) {
-                editor.toTextArea();
-            } else {
-                editor.getWrapperElement?.()?.remove();
+            disposed = true;
+            if (onDomReady) {
+                document.removeEventListener('DOMContentLoaded', onDomReady);
+                onDomReady = null;
             }
+            cleanupEditor?.();
+            cleanupEditor = null;
             host.remove();
             hostNodeRef.current = null;
             textareaRef.current = null;
