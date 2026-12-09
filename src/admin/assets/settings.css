@@ -3582,7 +3582,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-code-editor .CodeMirror-lines {
-    padding: 10px 0;
+    padding: 0 0 10px;
 }
 
 .oyiso-code-editor .CodeMirror pre.CodeMirror-line,
