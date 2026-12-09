@@ -801,7 +801,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     inset-inline-start: 0;
     inline-size: min(296px, calc(100vw - 44px));
     background: var(--oyiso-sidebar);
-    box-shadow: 0 12px 32px rgba(20, 25, 38, 0.14);
     transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -7450,7 +7449,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
     .oyiso-settings-content {
         padding-inline: 14px;
-        padding-block: 18px 40px;
+        padding-block: 14px 40px;
     }
 
     .oyiso-settings .oyiso-settings-title {
@@ -7637,18 +7636,22 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         inset-block-start: var(--oyiso-admin-bar);
     }
 
+    .oyiso-settings-scroll[data-overlayscrollbars-initialize],
     .oyiso-settings-scroll,
     .oyiso-settings-scroll-viewport {
         block-size: auto;
-        overflow: visible;
+        overflow: visible !important;
     }
 
+    .oyiso-setting-has-config:is([data-config-open="true"], :has(.oyiso-dependent-disclosure-panel:not([hidden]))) > .oyiso-setting-config-head,
     .oyiso-settings-scroll-viewport .oyiso-setting-has-config:is([data-config-open="true"], :has(.oyiso-dependent-disclosure-panel:not([hidden]))) > .oyiso-setting-config-head {
-        inset-block-start: calc(var(--oyiso-admin-bar) + var(--oyiso-header-height, 60px));
+        position: relative;
+        inset-block-start: auto;
     }
 
     .oyiso-settings-content[data-fits-viewport="true"] {
         position: relative;
+        inset-block-start: auto;
     }
 
     .oyiso-settings-drawer,
