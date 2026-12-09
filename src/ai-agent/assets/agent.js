@@ -20,6 +20,7 @@
     const panelHistory = $('#oyiso-agent-panel-history');
     const historyDismiss = $('[data-agent-history-dismiss]');
     const historyToggle = $('[data-agent-history-toggle]');
+    const sheetBackdrop = document.getElementById('oyiso-agent-sheet-backdrop');
     const dialogs = window.oyisoAgentDialogs;
     let productConfirmation;
     let refillConfirmation;
@@ -293,28 +294,60 @@
         cancelPanelMotion?.();
         cancelPanelMotion = undefined;
         document.body.classList.remove('oyiso-agent-transitioning');
+        panel.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+        panel.style.removeProperty('transform');
+        panel.style.removeProperty('--oyiso-agent-sheet-duration');
+        if (sheetBackdrop) {
+            sheetBackdrop.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            sheetBackdrop.style.removeProperty('opacity');
+            sheetBackdrop.style.removeProperty('--oyiso-agent-sheet-duration');
+            sheetBackdrop.hidden = !(panelOpen && panel.hasAttribute('data-agent-sheet'));
+        }
         panel.hidden = !panelOpen;
         window.dispatchEvent(new Event('resize'));
     }
 
-    function setPanel(open, focus = true, animate = true) {
+    function setPanel(open, focus = true, animate = true, motionOptions = null) {
         if (open && !config.enabled) return;
         const wasOpen = panelOpen;
         if (!open && wasOpen && !panel.hidden) {
             savedScroll = { id: runId, top: scroll.scrollTop, pinned: scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90 };
         }
+        const sheet = panel.hasAttribute('data-agent-sheet');
+        const fromDrag = Boolean(motionOptions?.fromDrag && !open && sheet);
         const moving = animate && open !== panelOpen && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         finishHistoryMotion();
         if (cancelFullscreenMotion) finishFullscreenMotion(false);
         cancelPanelMotion?.();
         cancelPanelMotion = undefined;
+        if (!fromDrag) {
+            panel.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            panel.style.removeProperty('transform');
+            panel.style.removeProperty('--oyiso-agent-sheet-duration');
+            if (sheetBackdrop) {
+                sheetBackdrop.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+                sheetBackdrop.style.removeProperty('opacity');
+                sheetBackdrop.style.removeProperty('--oyiso-agent-sheet-duration');
+            }
+        }
         if (moving) {
             panel.hidden = false;
+            if (sheet && sheetBackdrop) sheetBackdrop.hidden = false;
             launcherWrapper.hidden = !config.enabled || !config.showLauncher;
             document.body.classList.add('oyiso-agent-transitioning');
             // Commit the starting position before changing the transition target.
             panel.getBoundingClientRect();
+            sheetBackdrop?.getBoundingClientRect();
             launcherWrapper.getBoundingClientRect();
+            if (fromDrag) {
+                panel.style.removeProperty('transform');
+                sheetBackdrop?.style.removeProperty('opacity');
+            }
+        } else if (fromDrag) {
+            panel.style.removeProperty('transform');
+            panel.style.removeProperty('--oyiso-agent-sheet-duration');
+            sheetBackdrop?.style.removeProperty('opacity');
+            sheetBackdrop?.style.removeProperty('--oyiso-agent-sheet-duration');
         }
         panelOpen = open;
         panel.toggleAttribute('inert', !open);
@@ -322,12 +355,16 @@
         shell.update({ panelOpen: open, launcherMenuOpen: false, settingsOpen: false, modelMenuOpen: false });
         toolbarTrigger?.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('oyiso-agent-open', open);
+        document.body.classList.toggle('oyiso-agent-sheet-open', open && sheet);
         store(':open', open ? '1' : '0');
         if (moving) {
             const ended = event => { if (event.target === panel && event.propertyName === 'transform') finishPanelMotion(); };
             panel.addEventListener('transitionend', ended);
             // Hidden tabs or interrupted transitions may not dispatch transitionend.
-            const timeout = setTimeout(finishPanelMotion, 250);
+            const fallbackMs = sheet
+                ? Math.max(200, (Number(motionOptions?.duration) || (open ? 360 : 280)) + 70)
+                : 250;
+            const timeout = setTimeout(finishPanelMotion, fallbackMs);
             cancelPanelMotion = () => { clearTimeout(timeout); panel.removeEventListener('transitionend', ended); };
             window.dispatchEvent(new Event('resize'));
         } else {
@@ -1322,6 +1359,14 @@
         cancel: cancelCurrentRun,
     });
     historyDismiss.addEventListener('click', () => setHistory(false));
+    sheetBackdrop?.addEventListener('click', event => {
+        if (event.target !== sheetBackdrop || !panelOpen) return;
+        setPanel(false);
+    });
+    panel.addEventListener('oyiso-agent-sheet-dismiss', event => {
+        if (!panelOpen) return;
+        setPanel(false, true, true, event.detail || { fromDrag: true });
+    });
     panel.addEventListener('oyiso-agent-history-layout', syncHistory);
     panel.addEventListener('oyiso-agent-geometry-start', () => {
         if (cancelPanelMotion) finishPanelMotion();
@@ -1332,14 +1377,14 @@
     document.addEventListener('keydown', event => {
         const { settingsOpen, launcherMenuOpen, modelMenuOpen } = shell.getSnapshot();
         if (event.defaultPrevented || settingsOpen || launcherMenuOpen || modelMenuOpen || dialogs?.anyOpen()) return;
-        if (event.key === 'Escape' && panelOpen && (fullscreen || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
+        if (event.key === 'Escape' && panelOpen && (fullscreen || panel.hasAttribute('data-agent-sheet') || panel.contains(event.target) || event.target === document.body || event.target === launcher)) {
             event.preventDefault();
             if (messageView.isEditing()) {
                 if (!sending) closeMessageEditor();
                 return;
             }
             if (!panelHistory.hidden && (!fullscreen || panel.dataset.historyLayout !== 'sidebar')) setHistory(false);
-            else if (fullscreen) setFullscreen(false);
+            else if (fullscreen && !panel.hasAttribute('data-agent-sheet')) setFullscreen(false);
             else setPanel(false);
         }
     });

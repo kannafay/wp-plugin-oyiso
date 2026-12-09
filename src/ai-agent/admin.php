@@ -276,6 +276,7 @@ final class Oyiso_Agent_Admin
         ?>
         <span id="oyiso-agent-launcher-help" class="screen-reader-text">拖动或用方向键移动，靠边自动收起。右键或按 Shift+F10 打开菜单。</span>
         <div id="oyiso-agent-launcher-wrap" style="visibility: hidden" data-agent-initializing></div>
+        <div id="oyiso-agent-sheet-backdrop" class="oyiso-agent-sheet-backdrop" data-agent-sheet-backdrop aria-hidden="true" hidden></div>
         <aside id="oyiso-agent-panel" class="oyiso-agent oyiso-agent-panel" data-agent-panel-mount
             data-agent-model-settings-url="<?php echo esc_url(admin_url('plugins.php?page=oyiso#tab=ai-agent/agent-model')); ?>" aria-labelledby="oyiso-agent-title" hidden></aside>
         <?php

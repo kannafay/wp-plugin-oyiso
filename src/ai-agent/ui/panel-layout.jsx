@@ -236,6 +236,9 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
     return (
         <>
             <ResizeHandles />
+            <div className="oyiso-agent-sheet-handle" data-agent-sheet-handle aria-hidden="true">
+                <span className="oyiso-agent-sheet-grabber" />
+            </div>
             <header className="oyiso-agent-panel-heading" data-agent-drag tabIndex={-1}>
                 <div className="oyiso-agent-panel-start">
                     <h2 id="oyiso-agent-title">AI 助手</h2>

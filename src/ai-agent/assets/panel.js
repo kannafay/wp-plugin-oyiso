@@ -7,8 +7,19 @@
     const wrapper = document.getElementById('oyiso-agent-launcher-wrap');
     const resizers = Array.from(panel?.querySelectorAll('[data-agent-resize]') || []);
     const heading = panel?.querySelector('[data-agent-drag]');
+    const sheetHandle = panel?.querySelector('[data-agent-sheet-handle]');
     const panelHistory = document.getElementById('oyiso-agent-panel-history');
     if (!config || !panel || !launcher || !wrapper || !resizers.length || !heading) return;
+    let sheetBackdrop = document.getElementById('oyiso-agent-sheet-backdrop');
+    if (!sheetBackdrop) {
+        sheetBackdrop = document.createElement('div');
+        sheetBackdrop.id = 'oyiso-agent-sheet-backdrop';
+        sheetBackdrop.className = 'oyiso-agent-sheet-backdrop';
+        sheetBackdrop.setAttribute('data-agent-sheet-backdrop', '');
+        sheetBackdrop.setAttribute('aria-hidden', 'true');
+        sheetBackdrop.hidden = true;
+        panel.parentNode?.insertBefore(sheetBackdrop, panel);
+    }
 
     const key = `oyiso-agent:${config.user}:${new URL(config.url).pathname}`;
     const visibleHeaderWidth = 160;
@@ -40,6 +51,9 @@
     let gesture = null;
     let suppressClick = false;
     let clickTimer;
+    let cancelSheetSnap;
+    const sheetOverscroll = 56;
+    const sheetMaxLift = 32;
 
     function viewport() {
         const w = document.documentElement.clientWidth || window.innerWidth;
@@ -47,10 +61,81 @@
         return { w, h, top: clamp(parseFloat(getComputedStyle(document.body).getPropertyValue('--oyiso-agent-bar-height')) || 0, 0, h), gap: window.innerWidth <= 782 ? 12 : 24 };
     }
 
+    const mobileSheet = () => window.innerWidth <= 782;
     const splitAvailable = () => window.innerWidth >= 1024;
     const docked = () => splitAvailable() && !document.body.classList.contains('oyiso-agent-floating');
     const leftDock = () => document.body.classList.contains('oyiso-agent-dock-left');
     const dockEdge = () => leftDock() ? 'e' : 'w';
+
+    function sheetVisibleHeight() {
+        const measured = panel.offsetHeight;
+        if (measured > sheetOverscroll + 120) return measured - sheetOverscroll;
+        return Math.max(240, Math.round(viewport().h - Math.max(64, viewport().h * 0.1)));
+    }
+
+    function sheetRubberBand(dy) {
+        if (dy >= 0) return dy;
+        return -sheetMaxLift * (1 - Math.exp(dy / 110));
+    }
+
+    function sheetBackdropOpacity(offset, visibleHeight) {
+        if (offset <= 0) return 1;
+        const progress = clamp(offset / Math.max(1, visibleHeight), 0, 1);
+        return Math.max(0.08, 1 - progress * 0.86);
+    }
+
+    function currentTranslateY(element) {
+        const transform = getComputedStyle(element).transform;
+        if (!transform || transform === 'none') return 0;
+        const m3d = transform.match(/^matrix3d\((.+)\)$/);
+        if (m3d) return parseFloat(m3d[1].split(',')[13]) || 0;
+        const m2d = transform.match(/^matrix\((.+)\)$/);
+        if (m2d) return parseFloat(m2d[1].split(',')[5]) || 0;
+        return 0;
+    }
+
+    function stopSheetSnap() {
+        cancelSheetSnap?.();
+        cancelSheetSnap = undefined;
+        panel.classList.remove('is-sheet-snapping');
+        sheetBackdrop.classList.remove('is-sheet-snapping');
+    }
+
+    function clearSheetDragStyles() {
+        stopSheetSnap();
+        panel.classList.remove('is-sheet-dragging');
+        sheetBackdrop.classList.remove('is-sheet-dragging');
+        panel.style.removeProperty('transform');
+        panel.style.removeProperty('--oyiso-agent-sheet-duration');
+        sheetBackdrop.style.removeProperty('opacity');
+        sheetBackdrop.style.removeProperty('--oyiso-agent-sheet-duration');
+    }
+
+    function snapSheetBack() {
+        stopSheetSnap();
+        panel.classList.remove('is-sheet-dragging');
+        sheetBackdrop.classList.remove('is-sheet-dragging');
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || !panel.hasAttribute('data-agent-sheet')) {
+            panel.style.removeProperty('transform');
+            sheetBackdrop.style.removeProperty('opacity');
+            return;
+        }
+        panel.classList.add('is-sheet-snapping');
+        sheetBackdrop.classList.add('is-sheet-snapping');
+        panel.getBoundingClientRect();
+        panel.style.removeProperty('transform');
+        sheetBackdrop.style.removeProperty('opacity');
+        const ended = event => {
+            if (event.target === panel && event.propertyName === 'transform') stopSheetSnap();
+        };
+        panel.addEventListener('transitionend', ended);
+        const timeout = setTimeout(stopSheetSnap, 380);
+        cancelSheetSnap = () => {
+            clearTimeout(timeout);
+            panel.removeEventListener('transitionend', ended);
+        };
+    }
 
     const minPanelWidth = 420;
 
@@ -107,9 +192,41 @@
     }
 
     function applyGeometry() {
+        const view = viewport();
+        const sheet = mobileSheet();
+        const expanded = panel.getAttribute('aria-hidden') === 'false';
+        panel.toggleAttribute('data-agent-sheet', sheet);
+        document.body.classList.toggle('oyiso-agent-sheet-mode', sheet);
+        document.body.classList.toggle('oyiso-agent-sheet-open', sheet && expanded);
+        if (sheet) {
+            if (!document.body.classList.contains('oyiso-agent-transitioning')) {
+                sheetBackdrop.hidden = !expanded;
+            }
+            document.body.style.setProperty('--oyiso-agent-panel-width', `${view.w}px`);
+            if (document.body.classList.contains('oyiso-agent-frontend')) {
+                document.body.style.removeProperty('--oyiso-agent-page-width');
+            }
+            panel.removeAttribute('data-agent-window');
+            panel.toggleAttribute('data-agent-split-available', false);
+            delete panel.dataset.agentDock;
+            heading.tabIndex = -1;
+            heading.removeAttribute('aria-label');
+            for (const property of ['left', 'top', 'width', 'height', 'right', 'bottom']) panel.style.removeProperty(property);
+            for (const handle of resizers) {
+                if (handle.dataset.agentResize.length === 1) handle.tabIndex = -1;
+            }
+            if (panel.dataset.historyLayout !== 'overlay') {
+                panel.dataset.historyLayout = 'overlay';
+                panel.dispatchEvent(new Event('oyiso-agent-history-layout'));
+            }
+            applyHistoryWidth();
+            const height = sheetVisibleHeight();
+            return { width: view.w, height, x: 0, y: Math.max(0, view.h - height) };
+        }
+        clearSheetDragStyles();
+        sheetBackdrop.hidden = true;
         const floating = !docked();
         let bounds = floating ? windowBounds() : widthBounds();
-        const view = viewport();
         const fullscreen = panel.hasAttribute('data-agent-fullscreen');
         const value = fullscreen ? view.w : Math.round(floating ? clamp(windowState?.width ?? width ?? 480, bounds.minWidth, bounds.maxWidth) : clamp(width ?? bounds.defaultWidth, bounds.min, bounds.max));
         if (floating) {
@@ -221,9 +338,16 @@
     }
 
     function start(event, type, edge = '') {
-        if (!config.enabled || gesture || event.button !== 0 || event.isPrimary === false || (type === 'window' && docked()) || (type === 'resize' && docked() && edge !== dockEdge())) return;
-        if (type !== 'launcher' && type !== 'history' && panel.hasAttribute('data-agent-fullscreen')) return;
-        if (type === 'launcher' && panel.getAttribute('aria-hidden') === 'false') return;
+        if (!config.enabled || gesture || event.button !== 0 || event.isPrimary === false) return;
+        if (type === 'sheet') {
+            if (!mobileSheet() || panel.getAttribute('aria-hidden') !== 'false') return;
+        } else {
+            if (mobileSheet() && type !== 'launcher' && type !== 'history') return;
+            if ((type === 'window' && docked()) || (type === 'resize' && docked() && edge !== dockEdge())) return;
+            if (type !== 'launcher' && type !== 'history' && panel.hasAttribute('data-agent-fullscreen')) return;
+            if (type === 'launcher' && panel.getAttribute('aria-hidden') === 'false') return;
+        }
+        if (type === 'sheet') stopSheetSnap();
         panel.dispatchEvent(new Event('oyiso-agent-geometry-start'));
         clearTimeout(clickTimer);
         suppressClick = false;
@@ -231,6 +355,9 @@
         const point = placeLauncher();
         const bounds = historyBounds();
         const currentHistoryWidth = clamp(Math.round(panelHistory?.offsetWidth || historyWidth || bounds.defaultWidth), bounds.min, bounds.max);
+        const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+        const baseOffset = type === 'sheet' ? currentTranslateY(panel) : 0;
+        const visibleSheetHeight = type === 'sheet' ? sheetVisibleHeight() : 0;
         gesture = {
             type,
             edge,
@@ -239,9 +366,15 @@
             target: event.currentTarget,
             startX: event.clientX,
             startY: event.clientY,
+            lastY: event.clientY,
+            lastTime: now,
+            velocityY: 0,
+            baseOffset,
+            offset: baseOffset,
+            sheetHeight: visibleSheetHeight,
             x: point.x,
             y: point.y,
-            rect: applyGeometry(),
+            rect: type === 'sheet' ? null : applyGeometry(),
             oldWidth: width,
             oldPosition: position,
             oldWindow: windowState,
@@ -266,6 +399,37 @@
         panel.classList.remove('is-resizing-history');
         document.body.style.removeProperty('--oyiso-agent-resize-cursor');
         wrapper.classList.remove('is-dragging');
+        if (active.type === 'sheet') {
+            if (active.target.hasPointerCapture?.(active.id)) active.target.releasePointerCapture(active.id);
+            if (!active.moved) {
+                panel.classList.remove('is-sheet-dragging');
+                sheetBackdrop.classList.remove('is-sheet-dragging');
+                if (Math.abs(active.baseOffset) > 0.5) snapSheetBack();
+                return;
+            }
+            if (cancelled) {
+                snapSheetBack();
+                return;
+            }
+            const now = event && Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const velocity = now - active.lastTime > 100 ? 0 : active.velocityY;
+            const threshold = Math.min(130, active.sheetHeight * 0.28);
+            const shouldDismiss = active.offset > 0 && (active.offset >= threshold || (active.offset >= 28 && velocity > 0.45));
+            if (shouldDismiss) {
+                panel.classList.remove('is-sheet-dragging');
+                sheetBackdrop.classList.remove('is-sheet-dragging');
+                const remaining = Math.max(0, active.sheetHeight - active.offset);
+                const ratio = active.sheetHeight > 0 ? remaining / active.sheetHeight : 1;
+                const speed = Math.max(0.65, velocity);
+                const duration = clamp(Math.round(Math.min(remaining / speed, ratio * 280)), 160, 280);
+                panel.style.setProperty('--oyiso-agent-sheet-duration', `${duration}ms`);
+                sheetBackdrop.style.setProperty('--oyiso-agent-sheet-duration', `${duration}ms`);
+                panel.dispatchEvent(new CustomEvent('oyiso-agent-sheet-dismiss', { detail: { duration, fromDrag: true } }));
+            } else {
+                snapSheetBack();
+            }
+            return;
+        }
         if (cancelled) {
             width = active.oldWidth;
             position = active.oldPosition;
@@ -296,9 +460,27 @@
         if (!gesture || event.pointerId !== gesture.id) return;
         const dx = event.clientX - gesture.startX;
         const dy = event.clientY - gesture.startY;
-        if (!gesture.moved && Math.hypot(dx, dy) < 5) return;
+        const threshold = gesture.type === 'sheet' ? 4 : 5;
+        if (!gesture.moved && (gesture.type === 'sheet' ? Math.abs(dy) < threshold : Math.hypot(dx, dy) < threshold)) return;
         gesture.moved = true;
         event.preventDefault();
+        if (gesture.type === 'sheet') {
+            const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const dt = now - gesture.lastTime;
+            if (dt >= 4) {
+                const instant = (event.clientY - gesture.lastY) / dt;
+                gesture.velocityY = gesture.velocityY * 0.35 + instant * 0.65;
+                gesture.lastY = event.clientY;
+                gesture.lastTime = now;
+            }
+            gesture.offset = sheetRubberBand(dy + gesture.baseOffset);
+            panel.classList.add('is-sheet-dragging');
+            sheetBackdrop.classList.add('is-sheet-dragging');
+            document.body.classList.add('oyiso-agent-dragging');
+            panel.style.transform = `translate3d(0, ${gesture.offset.toFixed(1)}px, 0)`;
+            sheetBackdrop.style.opacity = String(sheetBackdropOpacity(gesture.offset, gesture.sheetHeight));
+            return;
+        }
         if (gesture.type === 'launcher') {
             wrapper.classList.add('is-dragging');
             document.body.classList.add('oyiso-agent-dragging');
@@ -320,10 +502,17 @@
     });
     document.addEventListener('pointerup', event => finish(event));
     document.addEventListener('pointercancel', event => finish(event, true));
-    for (const [element, type] of [[launcher, 'launcher'], ...resizers.map(handle => [handle, 'resize']), [heading, 'window']]) {
+    const pointerTargets = [
+        [launcher, 'launcher'],
+        ...resizers.map(handle => [handle, 'resize']),
+        [heading, 'window'],
+        ...(sheetHandle ? [[sheetHandle, 'sheet']] : []),
+    ];
+    for (const [element, type] of pointerTargets) {
         element.addEventListener('pointerdown', event => {
             if (type === 'window' && event.target.closest('button, a, input, textarea, select, [contenteditable], [data-agent-settings-menu]')) return;
-            start(event, type, element.dataset.agentResize || '');
+            const resolvedType = type === 'window' && mobileSheet() ? 'sheet' : type;
+            start(event, resolvedType, element.dataset.agentResize || '');
         });
         element.addEventListener('lostpointercapture', event => finish(event, true));
     }
@@ -345,7 +534,7 @@
         save(':position', JSON.stringify(position));
     });
     resizers.forEach(handle => handle.addEventListener('keydown', event => {
-        if (panel.hasAttribute('data-agent-fullscreen')) return;
+        if (mobileSheet() || panel.hasAttribute('data-agent-fullscreen')) return;
         const edge = handle.dataset.agentResize;
         const horizontal = edge === 'w' || edge === 'e';
         const arrows = horizontal ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
@@ -372,7 +561,7 @@
     }));
     heading.addEventListener('keydown', event => {
         const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-        if (!delta || event.target !== heading || docked() || panel.hasAttribute('data-agent-fullscreen') || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!delta || event.target !== heading || mobileSheet() || docked() || panel.hasAttribute('data-agent-fullscreen') || event.ctrlKey || event.metaKey || event.altKey) return;
         event.preventDefault();
         panel.dispatchEvent(new Event('oyiso-agent-geometry-start'));
         const step = event.shiftKey ? 40 : 10;

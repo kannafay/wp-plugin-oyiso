@@ -3027,14 +3027,19 @@ test('fullscreen tracks viewport changes and restores saved geometry after tempo
     const original = windowRect(f);
     const saved = f.window.localStorage.getItem(windowKey + ':window');
     f.$('[data-agent-fullscreen-toggle]').click();
+    f.window.innerWidth = 820; f.window.innerHeight = 600;
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 820, height: 600 });
+    f.$('[data-agent-fullscreen-toggle]').click();
+    assert.deepEqual(windowRect(f), { x: 55, y: 25, width: 600, height: 500 });
+    assert.equal(f.window.localStorage.getItem(windowKey + ':window'), saved);
     f.window.innerWidth = 375; f.window.innerHeight = 600;
     f.window.dispatchEvent(new f.window.Event('resize'));
-    assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 375, height: 600 });
-    f.$('[data-agent-fullscreen-toggle]').click();
-    assert.deepEqual(windowRect(f), { x: 5, y: 25, width: 365, height: 500 });
+    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), true);
     assert.equal(f.window.localStorage.getItem(windowKey + ':window'), saved);
     f.window.innerWidth = 1600; f.window.innerHeight = 1000;
     f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), false);
     assert.deepEqual(windowRect(f), original);
 });
 
@@ -3483,7 +3488,7 @@ test('horizontal overflow survives reload and viewport changes while keeping the
         const saved = f.window.localStorage.getItem(windowKey + ':window');
         const restored = floatingWindow(t, window => window.localStorage.setItem(windowKey + ':window', saved));
         assert.deepEqual(windowRect(restored), moved);
-        for (const width of [375, 120]) {
+        for (const width of [920, 800]) {
             restored.window.innerWidth = width; restored.window.innerHeight = 600;
             restored.window.dispatchEvent(new restored.window.Event('resize'));
             const small = windowRect(restored);
@@ -3491,6 +3496,10 @@ test('horizontal overflow survives reload and viewport changes while keeping the
             assert.ok(small.y >= 5 && small.y + 76 <= 595);
             assert.equal(restored.window.localStorage.getItem(windowKey + ':window'), saved);
         }
+        restored.window.innerWidth = 375; restored.window.innerHeight = 600;
+        restored.window.dispatchEvent(new restored.window.Event('resize'));
+        assert.equal(restored.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), true);
+        assert.equal(restored.window.localStorage.getItem(windowKey + ':window'), saved);
         restored.window.innerWidth = 1600; restored.window.innerHeight = 1000;
         restored.window.dispatchEvent(new restored.window.Event('resize'));
         assert.deepEqual(windowRect(restored), moved);
@@ -3541,10 +3550,13 @@ test('viewport-wide floating windows restore their horizontal overflow without l
         const restored = floatingWindow(t, window => window.localStorage.setItem(windowKey + ':window', saved));
         assert.deepEqual(windowRect(restored), moved);
         assert.equal(direction < 0 ? moved.x + moved.width - 5 : 1595 - moved.x, 160);
-        restored.window.innerWidth = 375;
+        restored.window.innerWidth = 820;
         restored.window.dispatchEvent(new restored.window.Event('resize'));
         const small = windowRect(restored);
-        assert.ok(Math.min(370, small.x + small.width) - Math.max(5, small.x) >= 160);
+        assert.ok(Math.min(815, small.x + small.width) - Math.max(5, small.x) >= 160);
+        restored.window.innerWidth = 375;
+        restored.window.dispatchEvent(new restored.window.Event('resize'));
+        assert.equal(restored.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), true);
         restored.window.innerWidth = 1600;
         restored.window.dispatchEvent(new restored.window.Event('resize'));
         assert.deepEqual(windowRect(restored), moved);
@@ -3580,9 +3592,8 @@ test('overflow geometry restores and adapts to a taller wrapped header without t
     assert.equal(windowRect(restored).y, 899);
     assert.equal(windowRect(restored).height, 990);
     headerHeight = 140;
-    restored.window.innerWidth = 375; restored.window.innerHeight = 600;
+    restored.window.innerWidth = 820; restored.window.innerHeight = 600;
     restored.window.dispatchEvent(new restored.window.Event('resize'));
-    assert.equal(windowRect(restored).x, 5);
     assert.equal(windowRect(restored).y, 455);
     assert.equal(windowRect(restored).y + headerHeight, 595);
     for (let i = 0; i < 20; i++) restored.$('[data-agent-drag]').dispatchEvent(new restored.window.KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, bubbles: true }));
@@ -3616,12 +3627,15 @@ test('floating geometry survives layout switches, reload and temporary viewport 
         window.localStorage.setItem(windowKey + ':width', '720');
     });
     assert.deepEqual(windowRect(restored), moved);
-    restored.window.innerWidth = 375; restored.window.innerHeight = 600;
+    restored.window.innerWidth = 820; restored.window.innerHeight = 600;
     restored.window.dispatchEvent(new restored.window.Event('resize'));
     const small = windowRect(restored);
-    assert.equal(small.x, 5);
-    assert.equal(small.width, 365);
+    assert.ok(small.width <= 810);
     assert.ok(small.y >= 5 && small.y + small.height <= 595);
+    assert.equal(restored.window.localStorage.getItem(windowKey + ':window'), saved);
+    restored.window.innerWidth = 375; restored.window.innerHeight = 600;
+    restored.window.dispatchEvent(new restored.window.Event('resize'));
+    assert.equal(restored.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), true);
     assert.equal(restored.window.localStorage.getItem(windowKey + ':window'), saved);
     restored.window.innerWidth = 1600; restored.window.innerHeight = 1000;
     restored.window.dispatchEvent(new restored.window.Event('resize'));
@@ -3736,8 +3750,12 @@ test('saved width and edge position adapt to narrow viewports without losing pre
     assert.equal(wrapper.style.left, '255px');
     assert.equal(wrapper.style.top, '294px');
     assert.equal(wrapper.dataset.agentEdge, 'right');
-    assert.equal(f.$('[data-agent-resize]').getAttribute('aria-valuenow'), '365');
+    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), true);
     assert.equal(f.window.localStorage.getItem(key + ':width'), '700');
+    f.window.innerWidth = 800; f.window.innerHeight = 600;
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-sheet'), false);
+    assert.equal(f.$('[data-agent-resize]').getAttribute('aria-valuenow'), '700');
     f.window.innerWidth = 1280;
     Object.defineProperty(f.window.document.documentElement, 'clientWidth', { get: () => f.window.innerWidth - 15 });
     f.window.dispatchEvent(new f.window.Event('resize'));
@@ -4094,4 +4112,126 @@ test('opening a settings shortcut in a new tab preserves the current assistant',
         assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     }
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open'), '1');
+});
+
+test('mobile viewports switch AI assistant to a bottom sheet with backdrop tap-to-close and slide transitions', async t => {
+    const f = fixture(t, undefined, {}, window => geometry(window, 390, 740), { closed: true, globalOnly: true, motion: true });
+    const panel = f.$('#oyiso-agent-panel');
+    const backdrop = f.$('#oyiso-agent-sheet-backdrop');
+    assert.ok(backdrop, 'renders mobile sheet backdrop');
+    assert.equal(panel.hasAttribute('data-agent-sheet'), true);
+    assert.equal(panel.hasAttribute('data-agent-window'), false);
+    assert.equal(panel.dataset.agentDock, undefined);
+    assert.equal(panel.dataset.historyLayout, 'overlay');
+    assert.equal(panel.style.left, '');
+    assert.equal(panel.style.width, '');
+    assert.equal(backdrop.hidden, true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-mode'), true);
+
+    // Open with bottom-sheet slide-up motion
+    f.$('#oyiso-agent-launcher').click();
+    assert.equal(panel.hidden, false);
+    assert.equal(backdrop.hidden, false);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-transitioning'), true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-open'), true);
+    const enterEnd = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(enterEnd, 'propertyName', { value: 'transform' });
+    panel.dispatchEvent(enterEnd);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-transitioning'), false);
+    assert.equal(panel.hidden, false);
+    assert.equal(backdrop.hidden, false);
+
+    // Clicking top safe-area backdrop closes smoothly
+    backdrop.click();
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-transitioning'), true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), false);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-open'), false);
+    assert.equal(panel.hidden, false, 'keeps panel mounted during slide-down exit');
+    assert.equal(backdrop.hidden, false, 'keeps backdrop mounted during fade-out');
+    const exitEnd = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(exitEnd, 'propertyName', { value: 'transform' });
+    panel.dispatchEvent(exitEnd);
+    assert.equal(panel.hidden, true);
+    assert.equal(backdrop.hidden, true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-transitioning'), false);
+
+    // Reopen and resize back to desktop: cleanly leaves bottom-sheet mode
+    f.$('#oyiso-agent-launcher').click();
+    const enterEnd2 = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(enterEnd2, 'propertyName', { value: 'transform' });
+    panel.dispatchEvent(enterEnd2);
+    f.window.innerWidth = 1440; f.window.innerHeight = 900;
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(panel.hasAttribute('data-agent-sheet'), false);
+    assert.equal(backdrop.hidden, true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-open'), false);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-mode'), false);
+    assert.equal(panel.dataset.agentDock, 'right');
+});
+
+test('mobile bottom sheet handle supports upward rubber-band lift, snap-back, cancel, and downward drag-to-dismiss', async t => {
+    const f = fixture(t, undefined, {}, window => geometry(window, 390, 740), { globalOnly: true, motion: true });
+    const panel = f.$('#oyiso-agent-panel');
+    const backdrop = f.$('#oyiso-agent-sheet-backdrop');
+    const handle = f.$('[data-agent-sheet-handle]');
+    Object.defineProperty(panel, 'offsetHeight', { get: () => 700, configurable: true });
+    assert.ok(handle, 'renders bottom sheet drag handle');
+
+    const parseY = () => {
+        const match = panel.style.transform.match(/translate3d\(0(?:px)?,\s*([-\d.]+)px,\s*0(?:px)?\)/);
+        return match ? Number(match[1]) : 0;
+    };
+
+    // 1. Upward pull applies bounded rubber-band lift (< 56px skirt) and snaps back on release
+    pointer(f, handle, 'pointerdown', 195, 100, { touch: true });
+    pointer(f, f.window.document, 'pointermove', 195, -20, { touch: true });
+    assert.equal(panel.classList.contains('is-sheet-dragging'), true);
+    const liftY = parseY();
+    assert.ok(liftY < -10 && liftY > -34, `expected damped upward lift in (-34, -10), got ${liftY}`);
+    assert.equal(backdrop.style.opacity, '1');
+    pointer(f, f.window.document, 'pointerup', 195, -20, { touch: true });
+    assert.equal(panel.classList.contains('is-sheet-dragging'), false);
+    assert.equal(panel.classList.contains('is-sheet-snapping'), true);
+    assert.equal(panel.style.transform, '');
+    assert.equal(panel.hidden, false);
+    const snapEnd = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(snapEnd, 'propertyName', { value: 'transform' });
+    panel.dispatchEvent(snapEnd);
+    assert.equal(panel.classList.contains('is-sheet-snapping'), false);
+
+    // 2. Shallow downward drag from header (non-button area) fades backdrop and snaps back without closing
+    const heading = f.$('[data-agent-drag]');
+    pointer(f, heading, 'pointerdown', 120, 120, { touch: true });
+    pointer(f, f.window.document, 'pointermove', 120, 160, { touch: true });
+    assert.equal(parseY(), 40);
+    assert.ok(Number(backdrop.style.opacity) < 1 && Number(backdrop.style.opacity) > 0.5);
+    await new Promise(resolve => setTimeout(resolve, 110));
+    pointer(f, f.window.document, 'pointerup', 120, 160, { touch: true });
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), true);
+    assert.equal(panel.classList.contains('is-sheet-snapping'), true);
+    panel.dispatchEvent(snapEnd);
+
+    // 3. Cancelled drag snaps back without dismissing
+    pointer(f, handle, 'pointerdown', 195, 100, { touch: true });
+    pointer(f, f.window.document, 'pointermove', 195, 340, { touch: true });
+    pointer(f, f.window.document, 'pointercancel', 195, 340, { touch: true });
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), true);
+    assert.equal(panel.classList.contains('is-sheet-snapping'), true);
+    panel.dispatchEvent(snapEnd);
+
+    // 4. Dragging down past dismiss threshold smoothly closes sheet and backdrop
+    pointer(f, handle, 'pointerdown', 195, 100, { touch: true });
+    pointer(f, f.window.document, 'pointermove', 195, 340, { touch: true });
+    assert.equal(parseY(), 240);
+    pointer(f, f.window.document, 'pointerup', 195, 340, { touch: true });
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-transitioning'), true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-open'), false);
+    assert.equal(panel.style.transform, '', 'clears inline drag transform after committing exit transition');
+    assert.equal(backdrop.style.opacity, '', 'clears inline backdrop opacity after committing exit transition');
+    const closeEnd = new f.window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(closeEnd, 'propertyName', { value: 'transform' });
+    panel.dispatchEvent(closeEnd);
+    assert.equal(panel.hidden, true);
+    assert.equal(backdrop.hidden, true);
 });
