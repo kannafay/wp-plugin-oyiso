@@ -3371,13 +3371,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color-scheme: light;
 }
 
-.oyiso-code-editor:hover:not(.is-focused) {
+.oyiso-code-editor:hover {
     border-color: var(--cm-border-hover);
-}
-
-.oyiso-code-editor.is-focused {
-    border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-code-editor-portal > .oyiso-code-editor.is-fullscreen {
@@ -3387,11 +3382,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     block-size: 100%;
     border: 0;
     border-radius: 0;
-    box-shadow: none;
-}
-
-.oyiso-code-editor-portal > .oyiso-code-editor.is-fullscreen.is-focused {
-    border: 0;
     box-shadow: none;
 }
 
