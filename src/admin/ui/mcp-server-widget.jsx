@@ -7,7 +7,7 @@ import {
     SettingsSegmentedTabs,
     SettingsTooltip,
 } from './form-controls';
-import { VsCodeBlock } from './code-highlight';
+import { VsCodeBlock } from './code-editor';
 
 async function copyMcpText(text) {
     if (navigator.clipboard?.writeText) {

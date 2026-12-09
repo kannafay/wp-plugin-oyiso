@@ -12,7 +12,8 @@ import {
     Upload,
 } from 'lucide-react';
 import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsTooltip } from './form-controls';
-import { VsCodeBlock, highlightCodeHtml } from './code-highlight';
+import { VsCodeBlock } from './code-editor';
+import { highlightCodeHtml } from './code-highlight';
 
 async function postAjax(url, params) {
     const body = new URLSearchParams();

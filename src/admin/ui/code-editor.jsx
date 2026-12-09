@@ -5,6 +5,7 @@ import {
     Check,
     CheckCircle2,
     Copy,
+    Lock,
     Maximize2,
     Minimize2,
     Moon,
@@ -14,7 +15,7 @@ import {
     WandSparkles,
     WrapText,
 } from 'lucide-react';
-import { CodeLangIcon } from './code-highlight';
+import { CodeLangIcon, VsCodeBlock as StaticVsCodeBlock } from './code-highlight';
 import { ensureVsCodeOverlayMode, OVERLAY_MODE_NAME } from './code-highlight-overlay';
 import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
@@ -72,6 +73,10 @@ function resolveModeMeta(field) {
         lang = 'JSON';
         dot = 'json';
         ext = 'json';
+    } else if (modeName.includes('shell') || modeName.includes('bash') || modeName === 'sh' || modeName.includes('x-sh')) {
+        lang = 'BASH';
+        dot = 'bash';
+        ext = 'sh';
     } else if (modeName.includes('javascript') || modeName === 'js') {
         lang = 'JS';
         dot = 'js';
@@ -120,7 +125,7 @@ async function copyTextToClipboard(value) {
     }
 }
 
-function EditorToolButton({ label, active = false, disabled = false, danger = false, copied = false, onClick, children }) {
+function EditorToolButton({ label, active = false, disabled = false, danger = false, copied = false, extraProps = null, onClick, children }) {
     return (
         <SettingsTooltip content={label}>
             <button
@@ -136,6 +141,7 @@ function EditorToolButton({ label, active = false, disabled = false, danger = fa
                 disabled={disabled}
                 onMouseDown={event => event.preventDefault()}
                 onClick={onClick}
+                {...(extraProps || {})}
             >
                 {children}
             </button>
@@ -143,20 +149,26 @@ function EditorToolButton({ label, active = false, disabled = false, danger = fa
     );
 }
 
-export function CodeEditor({ field, config, inputProps }) {
+export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy = null, copied: externalCopied = undefined, copyAttr = '' }) {
     const initialValue = text(field.value);
     const meta = useMemo(() => resolveModeMeta(field), [field]);
+    const isReadOnly = Boolean(inputProps?.readOnly || field?.settings?.readOnly);
+    const minHeight = useMemo(() => {
+        const parsed = Number(field?.settings?.minHeight);
+        return Number.isFinite(parsed) && parsed >= 100 ? Math.min(MAX_HEIGHT, parsed) : MIN_HEIGHT;
+    }, [field?.settings?.minHeight]);
+    const resolvedHeight = useMemo(() => {
+        const parsed = Number(field?.settings?.height);
+        return Number.isFinite(parsed) && parsed >= minHeight ? Math.min(MAX_HEIGHT, parsed) : Math.max(minHeight, DEFAULT_HEIGHT);
+    }, [field?.settings?.height, minHeight]);
 
     const [theme, setTheme] = useState(readStoredTheme);
     const [wrap, setWrap] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
     const [focused, setFocused] = useState(false);
-    const [copied, setCopied] = useState(false);
+    const [internalCopied, setInternalCopied] = useState(false);
     const [codeValue, setCodeValue] = useState(initialValue);
-    const [height, setHeight] = useState(() => {
-        const parsed = Number(field?.settings?.height);
-        return Number.isFinite(parsed) && parsed >= MIN_HEIGHT ? Math.min(MAX_HEIGHT, parsed) : DEFAULT_HEIGHT;
-    });
+    const [height, setHeight] = useState(resolvedHeight);
     const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
     const [stats, setStats] = useState(() => ({
         lines: initialValue ? initialValue.split(/\r?\n/).length : 1,
@@ -176,7 +188,8 @@ export function CodeEditor({ field, config, inputProps }) {
     const copyTimerRef = useRef(0);
     const resizeCleanupRef = useRef(null);
     const toggleFullscreenRef = useRef(null);
-    const inlineHeightRef = useRef(DEFAULT_HEIGHT + 68);
+    const inlineHeightRef = useRef(resolvedHeight + 68);
+    const manualResizedRef = useRef(false);
     const heightRef = useRef(height);
     const themeRef = useRef(theme);
     const wrapStateRef = useRef(wrap);
@@ -186,7 +199,7 @@ export function CodeEditor({ field, config, inputProps }) {
         placeholder: meta.placeholder,
         initialValue,
         disabled: Boolean(inputProps?.disabled),
-        readOnly: Boolean(inputProps?.readOnly),
+        readOnly: isReadOnly,
     });
 
     heightRef.current = height;
@@ -198,7 +211,7 @@ export function CodeEditor({ field, config, inputProps }) {
         placeholder: meta.placeholder,
         initialValue,
         disabled: Boolean(inputProps?.disabled),
-        readOnly: Boolean(inputProps?.readOnly),
+        readOnly: isReadOnly,
     };
 
     const syncStatsFromValue = useCallback(value => {
@@ -323,15 +336,20 @@ export function CodeEditor({ field, config, inputProps }) {
             filename: _filename,
             placeholder: _placeholder,
             height: _height,
+            minHeight: _minHeight,
             language: _language,
+            readOnly: _readOnly,
             ...cmOverrides
         } = fieldSettings || {};
 
         const baseCm = codeEditor.codemirror || {};
-        const baseGutters = Array.isArray(baseCm.gutters) ? baseCm.gutters : [];
+        const allowLint = !readOnly && cmOverrides.lint !== false && Boolean(baseCm.lint);
+        const baseGutters = Array.isArray(baseCm.gutters)
+            ? baseCm.gutters.filter(item => allowLint || item !== 'CodeMirror-lint-markers')
+            : [];
         const gutters = Array.from(new Set([
             ...baseGutters,
-            'CodeMirror-lint-markers',
+            ...(allowLint ? ['CodeMirror-lint-markers'] : []),
             'CodeMirror-linenumbers',
             'CodeMirror-foldgutter',
         ]));
@@ -348,18 +366,20 @@ export function CodeEditor({ field, config, inputProps }) {
             setLintState({ errors, warnings, first });
         };
 
-        const lintConfig = baseCm.lint
+        const lintConfig = allowLint
             ? {
                 ...(typeof baseCm.lint === 'object' ? baseCm.lint : {}),
                 onUpdateLinting: handleLintUpdate,
             }
             : false;
 
-        const hintOptions = {
-            hint: oyisoCodeHint,
-            completeSingle: false,
-            closeOnUnfocus: true,
-        };
+        const hintOptions = readOnly
+            ? undefined
+            : {
+                hint: oyisoCodeHint,
+                completeSingle: false,
+                closeOnUnfocus: true,
+            };
 
         const instance = window.wp.codeEditor.initialize(textarea, {
             ...codeEditor,
@@ -371,7 +391,7 @@ export function CodeEditor({ field, config, inputProps }) {
             codemirror: {
                 ...baseCm,
                 lint: lintConfig,
-                hintOptions,
+                ...(hintOptions ? { hintOptions } : {}),
                 indentUnit: 2,
                 tabSize: 2,
                 indentWithTabs: false,
@@ -380,24 +400,25 @@ export function CodeEditor({ field, config, inputProps }) {
                 styleActiveLine: true,
                 matchBrackets: true,
                 matchTags: { bothTags: true },
-                autoCloseBrackets: true,
-                autoCloseTags: true,
+                autoCloseBrackets: !readOnly,
+                autoCloseTags: !readOnly,
                 foldGutter: true,
                 gutters,
                 highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
-                placeholder,
+                placeholder: readOnly ? '' : placeholder,
                 readOnly: disabled || readOnly ? true : false,
                 ...cmOverrides,
                 extraKeys: {
                     ...(baseCm.extraKeys || {}),
                     ...(cmOverrides.extraKeys || {}),
                     'Ctrl-Space': cm => {
+                        if (cm.getOption('readOnly') || !hintOptions) return;
                         syncBodyPopupTheme(themeRef.current);
                         cm.showHint?.(hintOptions);
                     },
                     Enter: cm => {
                         const pass = window.wp?.CodeMirror?.Pass;
-                        if (cm.somethingSelected()) return pass;
+                        if (cm.getOption('readOnly') || cm.somethingSelected()) return pass;
                         const cur = cm.getCursor();
                         const line = cm.getLine(cur.line) || '';
                         const before = line.slice(0, cur.ch);
@@ -435,14 +456,21 @@ export function CodeEditor({ field, config, inputProps }) {
                         });
                     },
                     Tab: cm => {
+                        const pass = window.wp?.CodeMirror?.Pass;
+                        if (cm.getOption('readOnly')) return pass;
                         if (cm.somethingSelected()) {
                             cm.indentSelection('add');
                         } else {
                             cm.replaceSelection('  ', 'end', '+input');
                         }
                     },
-                    'Shift-Tab': cm => cm.indentSelection('subtract'),
+                    'Shift-Tab': cm => {
+                        const pass = window.wp?.CodeMirror?.Pass;
+                        if (cm.getOption('readOnly')) return pass;
+                        cm.indentSelection('subtract');
+                    },
                     'Shift-Alt-F': cm => {
+                        if (cm.getOption('readOnly')) return;
                         cm.operation(() => {
                             const total = cm.lineCount();
                             for (let line = 0; line < total; line += 1) {
@@ -475,6 +503,10 @@ export function CodeEditor({ field, config, inputProps }) {
         }
 
         function updateValue() {
+            if (readOnly) {
+                syncStatsFromValue(editor.getValue());
+                return;
+            }
             editor.save();
             commitValueToForm(editor.getValue());
         }
@@ -486,7 +518,7 @@ export function CodeEditor({ field, config, inputProps }) {
         }
 
         function onInputRead(cm, change) {
-            if (!cm.showHint || cm.state?.completionActive) return;
+            if (readOnly || !hintOptions || !cm.showHint || cm.state?.completionActive) return;
             if (!shouldTriggerIntelliSense(cm, change)) return;
             syncBodyPopupTheme(themeRef.current);
             cm.showHint(hintOptions);
@@ -511,6 +543,23 @@ export function CodeEditor({ field, config, inputProps }) {
             }
         }
 
+        let wasHidden = true;
+        const resizeObserver = typeof ResizeObserver === 'function'
+            ? new ResizeObserver(entries => {
+                const rect = entries[0]?.contentRect;
+                const visible = Boolean(rect && rect.width > 0 && rect.height > 0);
+                if (visible && wasHidden) {
+                    wasHidden = false;
+                    requestAnimationFrame(() => editor.refresh());
+                } else if (!visible) {
+                    wasHidden = true;
+                }
+            })
+            : null;
+        if (resizeObserver && surfaceRef.current) {
+            resizeObserver.observe(surfaceRef.current);
+        }
+
         editor.on('change', updateValue);
         editor.on('cursorActivity', updateCursor);
         editor.on('inputRead', onInputRead);
@@ -523,6 +572,7 @@ export function CodeEditor({ field, config, inputProps }) {
         refresh();
 
         return () => {
+            resizeObserver?.disconnect();
             document.removeEventListener('oyiso-settings-section', refresh);
             editor.off('change', updateValue);
             editor.off('cursorActivity', updateCursor);
@@ -541,6 +591,44 @@ export function CodeEditor({ field, config, inputProps }) {
             textareaRef.current = null;
         };
     }, [field.key, commitValueToForm, syncStatsFromValue]);
+
+    // Sync read-only code value, mode and auto-fit height when snippet props change
+    const requestedMode = field?.settings?.mode;
+    useEffect(() => {
+        if (!isReadOnly) return;
+        const cm = editorRef.current;
+        if (cm && cm.getValue() !== initialValue) {
+            cm.setValue(initialValue);
+            cm.setCursor?.({ line: 0, ch: 0 });
+            cm.scrollTo?.(0, 0);
+        } else if (!cm && textareaRef.current && textareaRef.current.value !== initialValue) {
+            textareaRef.current.value = initialValue;
+        }
+        setCodeValue(initialValue);
+        syncStatsFromValue(initialValue);
+    }, [initialValue, isReadOnly, syncStatsFromValue]);
+
+    useEffect(() => {
+        if (!isReadOnly || !requestedMode) return;
+        const cm = editorRef.current;
+        if (!cm) return;
+        const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
+        if (ensureVsCodeOverlayMode(cmGlobal)) {
+            cm.setOption('mode', { name: OVERLAY_MODE_NAME, baseMode: requestedMode });
+        } else {
+            cm.setOption('mode', requestedMode);
+        }
+    }, [requestedMode, isReadOnly]);
+
+    useEffect(() => {
+        if (!isReadOnly || manualResizedRef.current) return;
+        setHeight(resolvedHeight);
+        heightRef.current = resolvedHeight;
+        if (shellRef.current) {
+            shellRef.current.style.setProperty('--oyiso-code-editor-height', `${resolvedHeight}px`);
+        }
+        requestAnimationFrame(() => editorRef.current?.refresh?.());
+    }, [resolvedHeight, isReadOnly]);
 
     // Move live editor host node between inline surface and fullscreen portal surface
     useLayoutEffect(() => {
@@ -599,14 +687,18 @@ export function CodeEditor({ field, config, inputProps }) {
     }, []);
 
     const handleCopy = useCallback(async () => {
+        if (typeof externalOnCopy === 'function') {
+            externalOnCopy();
+            return;
+        }
         const value = readCurrentValue();
         if (!value) return;
         const ok = await copyTextToClipboard(value);
         if (!ok) return;
-        setCopied(true);
+        setInternalCopied(true);
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
-    }, [readCurrentValue]);
+        copyTimerRef.current = window.setTimeout(() => setInternalCopied(false), 1800);
+    }, [externalOnCopy, readCurrentValue]);
 
     const handleClear = useCallback(() => {
         const cm = editorRef.current;
@@ -676,9 +768,10 @@ export function CodeEditor({ field, config, inputProps }) {
         }
 
         function onMove(moveEvent) {
-            const next = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(startHeight + (moveEvent.clientY - startY))));
+            const next = Math.max(minHeight, Math.min(MAX_HEIGHT, Math.round(startHeight + (moveEvent.clientY - startY))));
             if (next === currentHeight) return;
             currentHeight = next;
+            manualResizedRef.current = true;
             if (!rafId) {
                 rafId = requestAnimationFrame(applyFrame);
             }
@@ -711,18 +804,30 @@ export function CodeEditor({ field, config, inputProps }) {
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', cleanup);
         window.addEventListener('pointercancel', cleanup);
-    }, [fullscreen]);
+    }, [fullscreen, minHeight]);
 
-    const hasLintIssues = lintState.errors > 0 || lintState.warnings > 0;
-    const isLocked = Boolean(inputProps?.disabled || inputProps?.readOnly);
+    const hasLintIssues = !isReadOnly && (lintState.errors > 0 || lintState.warnings > 0);
+    const isLocked = Boolean(inputProps?.disabled || isReadOnly);
+    const copied = externalCopied !== undefined ? Boolean(externalCopied) : internalCopied;
+    const copyExtraProps = copyAttr ? { [copyAttr]: '' } : null;
 
     const editorShell = (
         <div
             ref={shellRef}
-            className={'oyiso-code-editor' + (focused ? ' is-focused' : '') + (fullscreen ? ' is-fullscreen' : '')}
+            className={
+                'oyiso-code-editor'
+                + (focused ? ' is-focused' : '')
+                + (fullscreen ? ' is-fullscreen' : '')
+                + (isReadOnly ? ' is-readonly' : '')
+            }
             data-theme={theme}
             data-wrap={wrap ? 'true' : 'false'}
-            style={!fullscreen ? { '--oyiso-code-editor-height': `${height}px` } : undefined}
+            style={!fullscreen
+                ? {
+                    '--oyiso-code-editor-height': `${height}px`,
+                    '--oyiso-code-editor-min-height': `${minHeight}px`,
+                }
+                : undefined}
         >
             <div className="oyiso-code-editor-bar">
                 <div className="oyiso-code-editor-tab">
@@ -736,9 +841,11 @@ export function CodeEditor({ field, config, inputProps }) {
                             <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
                                 <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
                             </EditorToolButton>
-                            <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty || isLocked} onClick={handleFormat}>
-                                <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                            </EditorToolButton>
+                            {!isReadOnly ? (
+                                <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty || isLocked} onClick={handleFormat}>
+                                    <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                </EditorToolButton>
+                            ) : null}
                             <EditorToolButton
                                 label={wrap ? '关闭自动换行' : '开启自动换行'}
                                 active={wrap}
@@ -763,6 +870,7 @@ export function CodeEditor({ field, config, inputProps }) {
                         label={copied ? '已复制' : '复制代码'}
                         disabled={stats.empty}
                         copied={copied}
+                        extraProps={copyExtraProps}
                         onClick={handleCopy}
                     >
                         {copied
@@ -770,19 +878,21 @@ export function CodeEditor({ field, config, inputProps }) {
                             : <Copy size={13.5} strokeWidth={1.85} aria-hidden="true" />}
                     </EditorToolButton>
 
-                    <EditorToolButton
-                        label="清空代码"
-                        danger
-                        disabled={stats.empty || isLocked}
-                        onClick={handleClear}
-                    >
-                        <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                    </EditorToolButton>
+                    {!isReadOnly ? (
+                        <EditorToolButton
+                            label="清空代码"
+                            danger
+                            disabled={stats.empty || isLocked}
+                            onClick={handleClear}
+                        >
+                            <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                        </EditorToolButton>
+                    ) : null}
 
                     <span className="oyiso-code-editor-sep" aria-hidden="true" />
 
                     <EditorToolButton
-                        label={fullscreen ? '退出全屏 (Esc)' : '全屏编辑 (F11)'}
+                        label={fullscreen ? '退出全屏 (Esc)' : (isReadOnly ? '全屏查看 (F11)' : '全屏编辑 (F11)')}
                         active={fullscreen}
                         onClick={handleToggleFullscreen}
                     >
@@ -797,7 +907,12 @@ export function CodeEditor({ field, config, inputProps }) {
 
             <div className="oyiso-code-editor-status">
                 <div className="oyiso-code-editor-status-left">
-                    {hasLintIssues ? (
+                    {isReadOnly ? (
+                        <span className="oyiso-code-editor-readonly">
+                            <Lock size={11.5} strokeWidth={2} aria-hidden="true" />
+                            <span>只读</span>
+                        </span>
+                    ) : hasLintIssues ? (
                         <button
                             type="button"
                             className="oyiso-code-editor-lint-btn"
@@ -831,8 +946,12 @@ export function CodeEditor({ field, config, inputProps }) {
                         {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
                     </span>
                     <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
-                    <span className="oyiso-code-editor-stat">Spaces: 2</span>
-                    <span className="oyiso-code-editor-stat">UTF-8</span>
+                    {!isReadOnly ? (
+                        <>
+                            <span className="oyiso-code-editor-stat">Spaces: 2</span>
+                            <span className="oyiso-code-editor-stat">UTF-8</span>
+                        </>
+                    ) : null}
                     <span className="oyiso-code-editor-stat">{meta.lang}</span>
                     {!fullscreen ? (
                         <span
@@ -851,22 +970,25 @@ export function CodeEditor({ field, config, inputProps }) {
     return (
         <div
             ref={wrapRefEl}
-            className={'oyiso-code-editor-wrap' + (fullscreen ? ' is-fullscreen-active' : '')}
+            className={'oyiso-code-editor-wrap' + (fullscreen ? ' is-fullscreen-active' : '') + (isReadOnly ? ' is-readonly' : '')}
             data-code-editor=""
+            data-readonly={isReadOnly ? 'true' : undefined}
             data-theme={theme}
             style={fullscreen ? { minBlockSize: `${inlineHeightRef.current}px` } : undefined}
         >
-            <textarea
-                ref={hiddenRef}
-                id={inputProps?.id}
-                name={inputProps?.name}
-                value={codeValue}
-                readOnly
-                hidden
-                aria-hidden="true"
-                tabIndex={-1}
-                disabled={inputProps?.disabled}
-            />
+            {inputProps?.name ? (
+                <textarea
+                    ref={hiddenRef}
+                    id={inputProps?.id}
+                    name={inputProps?.name}
+                    value={codeValue}
+                    readOnly
+                    hidden
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    disabled={inputProps?.disabled}
+                />
+            ) : null}
             {fullscreen && typeof document !== 'undefined'
                 ? createPortal(
                     <div className="oyiso-code-editor-portal" data-theme={theme}>
@@ -881,5 +1003,78 @@ export function CodeEditor({ field, config, inputProps }) {
                 )
                 : editorShell}
         </div>
+    );
+}
+
+function resolveReadOnlyMode(language) {
+    const lang = String(language || 'text').trim().toLowerCase();
+    if (lang === 'json') return 'application/json';
+    if (lang === 'bash' || lang === 'sh' || lang === 'shell') return 'shell';
+    if (lang === 'css') return 'css';
+    if (lang === 'js' || lang === 'javascript') return 'javascript';
+    return 'htmlmixed';
+}
+
+/**
+ * VS Code 2026 read-only snippet workbench for documentation panels (REST API / MCP).
+ * Uses the live CodeMirror 5 CodeEditor in read-only mode when WordPress code-editor
+ * assets are available, and gracefully falls back to the static highlighted block otherwise.
+ */
+export function VsCodeBlock({
+    code,
+    language = 'json',
+    filename = '',
+    copied = false,
+    onCopy,
+    copyAttr = '',
+}) {
+    const normalized = String(code ?? '').replace(/\r\n/g, '\n');
+    const codeEditorConfig = typeof window !== 'undefined' ? window.oyisoSettings?.codeEditor : null;
+    const hasWpCodeEditor = Boolean(codeEditorConfig && typeof window !== 'undefined' && window.wp?.codeEditor);
+
+    const lineCount = normalized ? normalized.split('\n').length : 1;
+    const fitHeight = Math.max(120, Math.min(420, lineCount * 21 + 18));
+    const mode = resolveReadOnlyMode(language);
+    const stableKeyRef = useRef(filename || `readonly-${language}`);
+
+    const field = useMemo(() => ({
+        key: `readonly-${stableKeyRef.current}`,
+        id: '',
+        value: normalized,
+        settings: {
+            mode,
+            filename: filename || `example.${String(language || 'txt').toLowerCase()}`,
+            height: fitHeight,
+            minHeight: 120,
+            lint: false,
+            readOnly: true,
+        },
+    }), [normalized, mode, filename, language, fitHeight]);
+
+    const config = useMemo(() => ({ codeEditor: codeEditorConfig }), [codeEditorConfig]);
+    const inputProps = useMemo(() => ({ readOnly: true }), []);
+
+    if (!hasWpCodeEditor) {
+        return (
+            <StaticVsCodeBlock
+                code={normalized}
+                language={language}
+                filename={filename}
+                copied={copied}
+                onCopy={onCopy}
+                copyAttr={copyAttr}
+            />
+        );
+    }
+
+    return (
+        <CodeEditor
+            field={field}
+            config={config}
+            inputProps={inputProps}
+            onCopy={onCopy}
+            copied={copied}
+            copyAttr={copyAttr}
+        />
     );
 }

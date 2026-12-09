@@ -375,3 +375,119 @@ test('MCP adapter button shows install/activate states and updates status in pla
     assert.match(document.querySelector('[data-mcp-adapter-status]').textContent, /已启用.*v0\.7\.2/);
     assert.ok(document.querySelector('[data-mcp-adapter-action="manage"]'));
 });
+
+test('VsCodeBlock upgrades to read-only CodeMirror workbench when wp.codeEditor is available', async t => {
+    const schema = {
+        menu: [{ id: 'rest-api', title: 'REST API', pages: [{ id: 'rest-api', title: 'REST API' }] }],
+        fields: [{
+            key: 'oyiso-setting-1',
+            type: 'widget',
+            widget: 'rest-api-docs',
+            widget_data: { markdown, endpoint, missing: false },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="rest-api">
+                        <div data-setting-control="oyiso-setting-1"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+        </div>
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=rest-api', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document, navigator } = window;
+    window.matchMedia = query => ({ matches: true, media: query });
+
+    let copied = '';
+    let formChanged = false;
+    document.getElementById('oyiso-settings-form').addEventListener('change', () => { formChanged = true; });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { copied = value; } } });
+
+    const instances = [];
+    const definedModes = {};
+    window.wp = {
+        CodeMirror: {
+            Pass: Symbol('Pass'),
+            modes: definedModes,
+            defineMode(name, factory) { definedModes[name] = factory; },
+            getMode(cfg, spec) { return { name: typeof spec === 'string' ? spec : (spec?.name || 'application/json') }; },
+            overlayMode(base, overlay) { return { base, overlay }; },
+        },
+        codeEditor: {
+            initialize(textarea, settings) {
+                const options = { ...(settings.codemirror || {}) };
+                const wrapper = document.createElement('div');
+                wrapper.className = 'CodeMirror';
+                textarea.after(wrapper);
+                let val = textarea.value;
+                const cm = {
+                    options,
+                    getValue: () => val,
+                    setValue(next) { val = String(next); },
+                    getCursor: () => ({ line: 0, ch: 0 }),
+                    setCursor() {},
+                    scrollTo() {},
+                    getSelection: () => '',
+                    somethingSelected: () => false,
+                    lineCount: () => val.split(/\r?\n/).length,
+                    getOption: k => options[k],
+                    setOption(k, v) { options[k] = v; },
+                    refresh() {},
+                    on() {},
+                    off() {},
+                    focus() {},
+                    execCommand() {},
+                    replaceSelection() { throw new Error('must not mutate readOnly editor'); },
+                    getWrapperElement: () => wrapper,
+                    toTextArea() { wrapper.remove(); },
+                };
+                instances.push(cm);
+                return { codemirror: cm, settings };
+            },
+        },
+    };
+    window.oyisoSettings = {
+        endpoint: 'http://vape.local/wp-admin/admin-ajax.php',
+        action: 'oyiso_save_settings',
+        nonce: 'fixture-nonce',
+        codeEditor: { codemirror: { mode: 'htmlmixed', lint: true, gutters: ['CodeMirror-lint-markers'] } },
+    };
+
+    for (const source of reactScripts) window.eval(source);
+    window.eval(renderer);
+    window.eval(settingsScript);
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    assert.equal(instances.length, 1);
+    const cm = instances[0];
+    assert.equal(cm.getOption('readOnly'), true);
+    assert.equal(cm.getOption('lint'), false);
+    assert.equal(cm.getOption('mode').name, 'oyiso-vscode-2026');
+    assert.equal(cm.getOption('mode').baseMode, 'application/json');
+    assert.equal(cm.options.extraKeys.Tab(cm), window.wp.CodeMirror.Pass);
+    assert.equal(cm.options.extraKeys.Enter(cm), window.wp.CodeMirror.Pass);
+    assert.equal(formChanged, false, 'read-only snippet must never dirty settings form');
+
+    const shell = document.querySelector('.oyiso-code-editor.is-readonly');
+    assert.ok(shell);
+    assert.equal(shell.querySelector('.oyiso-code-editor-filename').textContent, 'patch-settings.json');
+    assert.match(shell.querySelector('.oyiso-code-editor-readonly').textContent, /只读/);
+    assert.ok(shell.querySelector('button[aria-label="查找 (Ctrl+F)"]'));
+    assert.ok(shell.querySelector('button[aria-label="全屏查看 (F11)"]'));
+    assert.equal(shell.querySelector('button[aria-label="清空代码"]'), null);
+    assert.equal(shell.querySelector('button[aria-label="自动缩进 (Shift+Alt+F)"]'), null);
+
+    shell.querySelector('button[aria-label="复制代码"]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(JSON.parse(copied).oyiso_wc_product_table_enabled, true);
+});

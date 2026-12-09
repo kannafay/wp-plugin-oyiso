@@ -24,6 +24,7 @@ function normalizeBaseContext(rawMode) {
 
     if (modeName.includes('css')) return 'css';
     if (modeName.includes('json')) return 'json';
+    if (modeName.includes('shell') || modeName.includes('sh') || modeName.includes('bash')) return 'shell';
     if (modeName.includes('javascript') || modeName === 'js') return 'js';
     return 'html';
 }
@@ -166,6 +167,7 @@ function nextToken(stream, state, baseIsHtml) {
     if (state.ctx === 'html') return tokenHtml(stream, state);
     if (state.ctx === 'css') return tokenCss(stream, state, baseIsHtml);
     if (state.ctx === 'json') return tokenJson(stream, state, baseIsHtml);
+    if (state.ctx === 'shell') return tokenShell(stream, state);
     return tokenJs(stream, state, baseIsHtml);
 }
 
@@ -585,6 +587,47 @@ function tokenJson(stream, state, baseIsHtml) {
     }
 
     if (!stream.match(/^[^"{}[\]<]+/)) {
+        stream.next();
+    }
+    return null;
+}
+
+function tokenShell(stream, state) {
+    if (state.sub === 'string') {
+        if (consumeQuotedString(stream, state.quote)) {
+            state.sub = null;
+            state.quote = null;
+        }
+        return null;
+    }
+
+    if (stream.eatSpace()) return null;
+
+    if (stream.peek() === '#') {
+        stream.skipToEnd();
+        return null;
+    }
+
+    const ch = stream.peek();
+    if (ch === '"' || ch === "'") {
+        state.quote = stream.next();
+        state.sub = 'string';
+        if (consumeQuotedString(stream, state.quote)) {
+            state.sub = null;
+            state.quote = null;
+        }
+        return null;
+    }
+
+    if (stream.match(/^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/)) {
+        return 'oyiso-html-tag';
+    }
+
+    if (stream.match(/^(?:curl|npx|node|npm|wp)\b/)) {
+        return 'oyiso-fn';
+    }
+
+    if (!stream.match(/^[^\s"'#]+/)) {
         stream.next();
     }
     return null;
