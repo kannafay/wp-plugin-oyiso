@@ -17,7 +17,7 @@ import {
     TriangleAlert,
     X,
 } from 'lucide-react';
-import { SettingsButton, SettingsInput } from './form-controls';
+import { SettingsButton, SettingsEmptyState, SettingsInput } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 function useNotifyToast() {
@@ -535,9 +535,17 @@ function LoginUnlockWidget() {
                                 </thead>
                                 <tbody>
                                     {loading && !items.length ? (
-                                        <tr><td colSpan={7} className="oyiso-login-details-empty">正在读取拦截记录…</td></tr>
+                                        <tr>
+                                            <td colSpan={7} className="oyiso-table-empty-cell">
+                                                <SettingsEmptyState loading compact title="正在读取拦截记录…" />
+                                            </td>
+                                        </tr>
                                     ) : !items.length ? (
-                                        <tr><td colSpan={7} className="oyiso-login-details-empty">当前没有被拦截或记录失败的 IP</td></tr>
+                                        <tr>
+                                            <td colSpan={7} className="oyiso-table-empty-cell">
+                                                <SettingsEmptyState illustration="shield" compact title="当前没有被拦截或记录失败的 IP" />
+                                            </td>
+                                        </tr>
                                     ) : items.map(item => (
                                         <tr key={item.key}>
                                             <td className="oyiso-login-details-ip">{item.ip}</td>
@@ -552,14 +560,17 @@ function LoginUnlockWidget() {
                                             <td className="oyiso-login-details-num">{formatRemaining(item.remaining_seconds)}</td>
                                             <td className="oyiso-login-details-num">{item.last_attempt || '—'}</td>
                                             <td className="oyiso-login-details-op">
-                                                <SettingsButton
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    disabled={busy || unlockingKey === item.key}
-                                                    onClick={() => handleUnlock(item.key)}
-                                                >
-                                                    {unlockingKey === item.key ? '解除中…' : '解除'}
-                                                </SettingsButton>
+                                                <div className="oyiso-table-actions">
+                                                    <SettingsButton
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        disabled={busy || unlockingKey === item.key}
+                                                        onClick={() => handleUnlock(item.key)}
+                                                    >
+                                                        <ShieldCheck size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                        {unlockingKey === item.key ? '解除中…' : '解除'}
+                                                    </SettingsButton>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}

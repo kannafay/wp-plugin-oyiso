@@ -144,6 +144,7 @@ test('provider presets prefill independent forms and cancel clears credentials w
     const f = fixture(t); const document = f.window.document;
     let changed = 0; document.querySelector('form').addEventListener('change', () => changed++);
     assert.match(f.$('[data-provider-rows]').textContent, /还没有模型提供商/);
+    assert.ok(f.$('[data-provider-rows] .oyiso-empty-state .oyiso-empty-state-art'), 'empty providers table should render centered illustration');
     f.click('[data-provider-add]');
     assert.ok(f.$('[data-provider-dialog]'));
     assert.equal(f.field('preset').textContent.trim(), 'OpenAI');

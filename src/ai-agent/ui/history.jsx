@@ -1,6 +1,8 @@
 import { createRoot, flushSync } from '@wordpress/element';
-import { ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
+import { Eye, ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
 import { AgentCheckbox, IconButton } from './panel-layout';
+import { SettingsEmptyState } from '../../admin/ui/empty-state';
+import { SettingsTooltip, SettingsTooltipProvider } from '../../admin/ui/form-controls';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
 const STATUSES = {
@@ -13,6 +15,14 @@ const STATUSES = {
     failed: '执行失败',
     cancelled: '已取消',
 };
+
+function statusTone(status) {
+    if (status === 'completed') return 'success';
+    if (status === 'failed' || status === 'blocked') return 'danger';
+    if (status === 'waiting' || status === 'awaiting_input') return 'warning';
+    if (status === 'running' || status === 'queued') return 'default';
+    return 'neutral';
+}
 
 function syncUpdate(fn) {
     try {
@@ -29,7 +39,7 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         <AgentCheckbox
             data-agent-history-pick={item.id}
             aria-label={`选择对话：${item.title}`}
-            hidden={!selecting}
+            hidden={inline ? !selecting : undefined}
             checked={selected.has(item.id)}
             disabled={busy}
             onCheckedChange={checked => callbacks.pick(item.id, checked)}
@@ -53,51 +63,92 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
                         <span className="screen-reader-text">{status}</span>
                     )}
                 </>
-            ) : '查看对话'}
+            ) : (
+                <>
+                    <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                    查看对话
+                </>
+            )}
         </button>
     );
-    const tools = (
-        <div className="oyiso-agent-history-row-actions">
-            {['queued', 'running', 'waiting'].includes(item.status) ? (
+
+    if (inline) {
+        const inlineTools = (
+            <div className="oyiso-agent-history-row-actions">
+                {['queued', 'running', 'waiting'].includes(item.status) ? (
+                    <button
+                        type="button"
+                        className="oyiso-agent-icon-button"
+                        title="取消任务"
+                        aria-label="取消任务"
+                        disabled={cancelling.has(item.id)}
+                        onClick={() => callbacks.cancel(item.id)}
+                    >
+                        <Square aria-hidden="true" />
+                    </button>
+                ) : null}
                 <button
                     type="button"
                     className="oyiso-agent-icon-button"
-                    title="取消任务"
-                    aria-label="取消任务"
-                    disabled={cancelling.has(item.id)}
-                    onClick={() => callbacks.cancel(item.id)}
+                    title={`删除对话：${item.title}`}
+                    aria-label={`删除对话：${item.title}`}
+                    data-agent-history-remove={item.id}
+                    onClick={event => callbacks.remove(item.id, event.currentTarget)}
                 >
-                    <Square aria-hidden="true" />
+                    <Trash2 aria-hidden="true" />
                 </button>
-            ) : null}
-            <button
-                type="button"
-                className="oyiso-agent-icon-button"
-                title={`删除对话：${item.title}`}
-                aria-label={`删除对话：${item.title}`}
-                data-agent-history-remove={item.id}
-                onClick={event => callbacks.remove(item.id, event.currentTarget)}
-            >
-                <Trash2 aria-hidden="true" />
-            </button>
-        </div>
-    );
+            </div>
+        );
+        return (
+            <Row className="oyiso-agent-history-item">
+                {pick}
+                {open}
+                {inlineTools}
+            </Row>
+        );
+    }
+
+    const canCancel = ['queued', 'running', 'waiting'].includes(item.status);
     return (
-        <Row className={inline ? 'oyiso-agent-history-item' : undefined}>
-            {inline ? pick : <td data-agent-history-select-column hidden={!selecting}>{pick}</td>}
-            {inline ? (
-                <>
+        <Row>
+            <td className="check-column" data-agent-history-select-column="">{pick}</td>
+            <td className="oyiso-agent-history-title-cell">{item.title}</td>
+            <td>
+                <span className="oyiso-badge" data-tone={statusTone(item.status)}>
+                    <span className="oyiso-badge-dot" aria-hidden="true" />
+                    {status}
+                </span>
+            </td>
+            <td>{item.updated}</td>
+            <td>
+                <div className="oyiso-table-actions oyiso-agent-table-actions">
                     {open}
-                    {tools}
-                </>
-            ) : (
-                <>
-                    <td>{item.title}</td>
-                    <td>{status}</td>
-                    <td>{item.updated}</td>
-                    <td>{open}{tools}</td>
-                </>
-            )}
+                    {canCancel ? (
+                        <SettingsTooltip content="取消任务">
+                            <button
+                                type="button"
+                                className="oyiso-table-icon-btn oyiso-agent-table-icon-btn is-danger"
+                                aria-label="取消任务"
+                                disabled={cancelling.has(item.id)}
+                                onClick={() => callbacks.cancel(item.id)}
+                            >
+                                <Square size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                            </button>
+                        </SettingsTooltip>
+                    ) : null}
+                    <SettingsTooltip content="删除对话">
+                        <button
+                            type="button"
+                            className="oyiso-table-icon-btn oyiso-agent-table-icon-btn is-danger"
+                            aria-label={`删除对话：${item.title}`}
+                            data-agent-history-remove={item.id}
+                            onClick={event => callbacks.remove(item.id, event.currentTarget)}
+                        >
+                            <Trash2 size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                        </button>
+                    </SettingsTooltip>
+                </div>
+            </td>
         </Row>
     );
 }
@@ -120,8 +171,18 @@ function HistoryRows({ items, inline, loaded, loading, selecting, selected, curr
     }
     if (!loaded || loading) return null;
     return inline
-        ? <li className="oyiso-agent-history-empty">暂无对话记录</li>
-        : <tr><td colSpan={5} className="oyiso-agent-history-empty">暂无对话记录</td></tr>;
+        ? (
+            <li className="oyiso-agent-history-empty">
+                <SettingsEmptyState illustration="conversations" title="暂无对话记录" compact />
+            </li>
+        )
+        : (
+            <tr>
+                <td colSpan={5} className="oyiso-table-empty-cell oyiso-agent-history-empty">
+                    <SettingsEmptyState illustration="conversations" title="暂无对话记录" />
+                </td>
+            </tr>
+        );
 }
 
 function HistorySelectionBar({ selecting, selectedCount, allChecked, indeterminate, disabledAll, deleteDisabled, onToggleAll, onDelete }) {
@@ -250,52 +311,63 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
     }
 
     return (
-        <>
+        <SettingsTooltipProvider>
             <div className="oyiso-agent-heading">
-                <p className="description">查看对话和执行过程，或选择对话批量删除。</p>
+                <p className="description">查看对话和执行过程，或勾选对话批量删除。</p>
                 <div className="oyiso-btn-group">
+                    <span className="screen-reader-text" data-agent-history-count="">
+                        {`已选 ${selected.size}`}
+                    </span>
                     <button
                         type="button"
                         className="button"
-                        data-agent-history-manage
-                        aria-pressed={String(selecting)}
-                        aria-label={manageLabel}
-                        title={manageLabel}
-                        onClick={callbacks.toggleManage}
+                        data-agent-history-delete=""
+                        disabled={!selected.size || busy}
+                        onClick={event => callbacks.deleteSelected(event.currentTarget)}
                     >
-                        {manageLabel}
+                        <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
+                        {selected.size ? `删除所选（${selected.size}）` : '删除所选'}
                     </button>
                     <button
                         type="button"
                         className="button"
-                        data-agent-history-refresh
+                        data-agent-history-refresh=""
                         aria-busy={String(loading)}
                         onClick={callbacks.refresh}
                     >
-                        刷新记录
+                        <RefreshCw size={13} strokeWidth={1.8} className={loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                        刷新
                     </button>
                 </div>
             </div>
-            {selectionBar}
-            <p role="status" aria-live="polite" data-agent-history-notice>{notice}</p>
+            <p role="status" aria-live="polite" data-agent-history-notice="" hidden={!notice}>{notice}</p>
             <div className="oyiso-agent-table-wrap">
                 <table className="widefat striped">
                     <thead>
                         <tr>
-                            <th data-agent-history-select-column hidden={!selecting}>选择</th>
+                            <th className="check-column" data-agent-history-select-column="">
+                                <AgentCheckbox
+                                    data-agent-history-all=""
+                                    checked={allChecked}
+                                    indeterminate={indeterminate}
+                                    disabled={!items.length || busy}
+                                    aria-label="选择本页全部对话"
+                                    onCheckedChange={checked => callbacks.toggleAll(checked)}
+                                />
+                            </th>
                             <th>对话</th>
                             <th>状态</th>
                             <th>更新时间</th>
                             <th>操作</th>
                         </tr>
                     </thead>
-                    <tbody data-agent-history-body aria-busy={String(loading || loadingMore)}>
+                    <tbody data-agent-history-body="" aria-busy={String(loading || loadingMore)}>
                         <HistoryRows
                             items={items}
                             inline={false}
                             loaded={loaded}
                             loading={loading}
-                            selecting={selecting}
+                            selecting
                             selected={selected}
                             current={current}
                             busy={busy}
@@ -311,7 +383,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                         <button
                             type="button"
                             className="button"
-                            data-agent-history-load-more
+                            data-agent-history-load-more=""
                             disabled={loading || loadingMore}
                             aria-busy={String(loadingMore)}
                             onClick={callbacks.loadMore}
@@ -323,7 +395,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                     )}
                 </div>
             ) : null}
-        </>
+        </SettingsTooltipProvider>
     );
 }
 

@@ -14,7 +14,7 @@ import {
     Video,
     X,
 } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/;
@@ -580,9 +580,17 @@ export function AgentFilesWidget() {
                     </thead>
                     <tbody data-files-body="">
                         {loading && !items.length ? (
-                            <tr><td colSpan={7}>正在加载文件…</td></tr>
+                            <tr>
+                                <td colSpan={7} className="oyiso-table-empty-cell">
+                                    <SettingsEmptyState loading title="正在加载附件…" />
+                                </td>
+                            </tr>
                         ) : !items.length ? (
-                            <tr><td colSpan={7}>{appliedFilter ? '暂无匹配的附件' : '暂无附件'}</td></tr>
+                            <tr>
+                                <td colSpan={7} className="oyiso-table-empty-cell">
+                                    <SettingsEmptyState illustration="files" title={appliedFilter ? '暂无匹配的附件' : '暂无附件'} />
+                                </td>
+                            </tr>
                         ) : items.map(file => {
                             const previewable = canPreviewAgentFile(file);
                             return (
@@ -637,35 +645,36 @@ export function AgentFilesWidget() {
                                     </td>
                                     <td>{file.created}</td>
                                     <td>
-                                        <div className="oyiso-agent-files-actions">
-                                            <div className="oyiso-btn-group oyiso-btn-group--sm" role="group" aria-label="附件操作">
-                                                {previewable ? (
-                                                    <SettingsButton
-                                                        size="sm"
-                                                        aria-label={`在线预览：${file.name}`}
-                                                        onClick={event => openPreview(file, event.currentTarget)}
-                                                    >
-                                                        <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                        预览
-                                                    </SettingsButton>
-                                                ) : null}
+                                        <div className="oyiso-table-actions oyiso-agent-files-actions" role="group" aria-label="附件操作">
+                                            {previewable ? (
                                                 <SettingsButton
                                                     size="sm"
-                                                    disabled={downloadingId === file.id}
-                                                    aria-label={`下载附件：${file.name}`}
-                                                    onClick={() => handleDownload(file)}
+                                                    aria-label={`在线预览：${file.name}`}
+                                                    onClick={event => openPreview(file, event.currentTarget)}
                                                 >
-                                                    <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
-                                                    下载
+                                                    <Eye size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                    预览
                                                 </SettingsButton>
-                                                <SettingsButton
-                                                    size="sm"
+                                            ) : null}
+                                            <SettingsButton
+                                                size="sm"
+                                                disabled={downloadingId === file.id}
+                                                aria-label={`下载附件：${file.name}`}
+                                                onClick={() => handleDownload(file)}
+                                            >
+                                                <Download size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                下载
+                                            </SettingsButton>
+                                            <SettingsTooltip content="删除附件">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-table-icon-btn is-danger"
                                                     aria-label={`删除附件：${file.name}`}
                                                     onClick={event => openDeleteConfirm([file.id], event.currentTarget)}
                                                 >
-                                                    删除
-                                                </SettingsButton>
-                                            </div>
+                                                    <Trash2 size={13.5} strokeWidth={1.8} aria-hidden="true" />
+                                                </button>
+                                            </SettingsTooltip>
                                         </div>
                                     </td>
                                 </tr>

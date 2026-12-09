@@ -76,35 +76,7 @@
 }
 
 .oyiso-agent-permissions-table .oyiso-agent-permission-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    block-size: 26px;
-    padding: 0 9px;
-    border: 1px solid var(--oyiso-border, #e5ebf4);
-    border-radius: var(--oyiso-radius-sm, 6px);
-    background: var(--oyiso-bg, #fff);
-    color: var(--oyiso-sidebar-fg, #4c576e);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
     white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
-    cursor: pointer;
-    outline: none;
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-}
-
-.oyiso-agent-permissions-table .oyiso-agent-permission-trigger:hover {
-    border-color: var(--oyiso-input, #d4deec);
-    background: var(--oyiso-sidebar, #f7f9fc);
-    color: var(--oyiso-fg, #141926);
-}
-
-.oyiso-agent-permissions-table .oyiso-agent-permission-trigger:focus-visible {
-    border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-agent-tools-dialog {

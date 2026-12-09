@@ -134,6 +134,7 @@ test('file deletion requires confirmation and batch deletion emits the deleted I
     assert.deepEqual(notified, [1, 2]);
     assert.equal(f.$('.oyiso-agent-files-confirm'), null);
     assert.match(f.$('[data-files-body]').textContent, /暂无/);
+    assert.ok(f.$('[data-files-body] .oyiso-empty-state .oyiso-empty-state-art'), 'empty files table should render centered illustration');
 });
 
 test('failed deletion keeps the confirmation dialog and selection for retry', async t => {

@@ -3,8 +3,8 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
-import { Camera, Copy, Download, FileCode, Image as ImageIcon, Inbox, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
-import { SettingsSegmentedControl, SettingsTooltip } from './form-controls';
+import { Camera, Copy, Download, FileCode, Image as ImageIcon, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { SettingsEmptyState, SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
@@ -507,21 +507,13 @@ export function ArchiveManagerModal({ form }) {
                                         contentClassName="oyiso-archive-list-content"
                                     >
                                         {listState.loading ? (
-                                            <div className="oyiso-archive-list-empty">
-                                                <LoaderCircle size={18} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                <p>{labels.listLoading || '正在读取归档文件…'}</p>
-                                            </div>
+                                            <SettingsEmptyState loading compact title={labels.listLoading || '正在读取归档文件…'} />
                                         ) : listState.error ? (
                                             <div className="oyiso-archive-list-empty is-error">
                                                 <p>{listState.error}</p>
                                             </div>
                                         ) : !records.length ? (
-                                            <div className="oyiso-archive-list-empty">
-                                                <span className="oyiso-archive-empty-icon" aria-hidden="true">
-                                                    <Inbox size={18} strokeWidth={1.7} />
-                                                </span>
-                                                <p>{labels.empty || '当前站点还没有邮件归档文件。'}</p>
-                                            </div>
+                                            <SettingsEmptyState illustration="archive" compact title={labels.empty || '当前站点还没有邮件归档文件'} />
                                         ) : records.map(record => {
                                             const notification = record.notification || { status: 'unknown', label: '状态未知', detail: '' };
                                             const statusKey = KNOWN_STATUSES.has(notification.status) ? notification.status : 'unknown';

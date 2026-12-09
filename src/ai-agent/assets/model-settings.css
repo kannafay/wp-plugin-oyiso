@@ -148,10 +148,9 @@
 }
 
 .oyiso-agent-provider-table .oyiso-agent-provider-empty {
-    padding: 18px 14px;
+    padding: 0;
     border: 0;
-    color: var(--oyiso-muted-fg, #76829a);
-    text-align: start;
+    text-align: center;
 }
 
 [data-provider-notice] {

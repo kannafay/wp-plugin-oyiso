@@ -1612,6 +1612,138 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.95);
 }
 
+.oyiso-settings table.widefat tbody tr:has(.oyiso-table-empty-cell):hover :is(th, td),
+.oyiso-login-details-table tbody tr:has(.oyiso-table-empty-cell):hover td {
+    box-shadow: none;
+    background: var(--oyiso-bg);
+}
+
+.oyiso-settings table.widefat .check-column {
+    width: 38px;
+    padding: 10px 0 10px 14px;
+    vertical-align: middle;
+}
+
+.oyiso-table-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.oyiso-table-actions > :is(button, a, .button) {
+    margin: 0 !important;
+}
+
+.oyiso-table-icon-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 28px;
+    block-size: 28px;
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-sidebar-fg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+}
+
+.oyiso-table-icon-btn:hover:not(:disabled),
+.oyiso-table-icon-btn[data-popup-open] {
+    border-color: #bdc9de;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-table-icon-btn.is-danger:hover:not(:disabled) {
+    border-color: rgba(225, 29, 72, 0.28);
+    background: #fff1f2;
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-table-icon-btn:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.oyiso-table-icon-btn:focus-visible {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-table-icon-btn:disabled {
+    border-color: transparent;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+    box-shadow: none;
+    cursor: default;
+}
+
+.oyiso-table-icon-btn svg {
+    display: block;
+    flex: none;
+    inline-size: 13.5px;
+    block-size: 13.5px;
+}
+
+.oyiso-table-empty-cell {
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: center !important;
+}
+
+.oyiso-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 36px 20px;
+    color: var(--oyiso-muted-fg);
+    text-align: center;
+}
+
+.oyiso-empty-state.is-compact {
+    gap: 8px;
+    padding: 26px 14px;
+}
+
+.oyiso-empty-state-art {
+    display: block;
+    inline-size: 64px;
+    block-size: 52px;
+    flex: none;
+}
+
+.oyiso-empty-state.is-compact .oyiso-empty-state-art {
+    inline-size: 54px;
+    block-size: 44px;
+}
+
+.oyiso-empty-state-loader {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 999px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-empty-state-text {
+    margin: 0 !important;
+    color: var(--oyiso-muted-fg);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
 .oyiso-settings .description {
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;

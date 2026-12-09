@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { Ellipsis, Eye, EyeOff, FlaskConical, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
+import { Ellipsis, Eye, EyeOff, FlaskConical, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 const PRESET_OPTIONS = [
@@ -524,7 +524,9 @@ export function AgentProvidersWidget({ data }) {
                     <tbody data-provider-rows="">
                         {!rows.length ? (
                             <tr>
-                                <td colSpan={5} className="oyiso-agent-provider-empty">还没有模型提供商。</td>
+                                <td colSpan={5} className="oyiso-table-empty-cell oyiso-agent-provider-empty">
+                                    <SettingsEmptyState illustration="providers" title="还没有模型提供商" />
+                                </td>
                             </tr>
                         ) : rows.map(row => {
                             const rowModels = Array.isArray(row.models) ? row.models : [];
@@ -561,19 +563,20 @@ export function AgentProvidersWidget({ data }) {
                                         </span>
                                     </td>
                                     <td>
-                                        <div className="oyiso-agent-provider-actions">
+                                        <div className="oyiso-table-actions oyiso-agent-provider-actions">
                                             <SettingsButton
                                                 size="sm"
                                                 data-provider-edit=""
                                                 disabled={busy}
                                                 onClick={event => openProviderDialog(row, event.currentTarget)}
                                             >
+                                                <Pencil size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                 编辑
                                             </SettingsButton>
                                             <Menu.Root modal={false}>
                                                 <SettingsTooltip content="更多操作">
                                                     <Menu.Trigger
-                                                        className="oyiso-settings-icon oyiso-provider-more-trigger"
+                                                        className="oyiso-table-icon-btn oyiso-provider-more-trigger"
                                                         data-provider-more=""
                                                         aria-label={`更多操作：${row.name}`}
                                                         disabled={busy}

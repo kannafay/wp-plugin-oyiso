@@ -1566,7 +1566,9 @@ test('batch selection survives a rejected deletion and submits only the confirme
         }
     });
     await settle(); const root = f.$('#oyiso-agent-history');
-    root.querySelector('[data-agent-history-manage]').click(); root.querySelector('[data-agent-history-all]').click();
+    assert.equal(root.querySelector('[data-agent-history-manage]'), null, 'table view should show checkboxes directly without toggle mode');
+    assert.equal(root.querySelector('[data-agent-history-all]').hidden, false);
+    root.querySelector('[data-agent-history-all]').click();
     assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 2');
     assert.equal(root.querySelectorAll('[data-agent-history-pick][aria-checked="true"]').length, 2);
     root.querySelector('[data-agent-history-delete]').click();
@@ -1576,6 +1578,7 @@ test('batch selection survives a rejected deletion and submits only the confirme
     assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 2');
     reject = false; f.$('[data-agent-delete-confirm]').click(); await settle();
     assert.equal(f.$('[data-agent-delete-dialog]'), null); assert.equal(root.querySelector('[data-agent-history-count]').textContent, '已选 0');
+    assert.ok(root.querySelector('.oyiso-empty-state .oyiso-empty-state-art'), 'empty history table should render centered illustration');
 });
 
 test('conversation delete dismissals close via close button, cancel, and Escape without submitting', async t => {

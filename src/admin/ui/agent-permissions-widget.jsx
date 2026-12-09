@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
-import { RefreshCw, X } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox } from './form-controls';
+import { RefreshCw, Wrench, X } from 'lucide-react';
+import { SettingsButton, SettingsCheckbox, SettingsEmptyState } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 function toolKindTone(kind) {
@@ -204,7 +203,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                     <input type="hidden" name="oyiso[agent_mcp_namespaces][]" value="" />
                     <input type="hidden" name={`oyiso[${writeOptionName}][]`} value="" />
                     {!rows.length ? (
-                        <p>尚未发现可用的工具。</p>
+                        <div className="oyiso-agent-table-wrap">
+                            <SettingsEmptyState illustration="tools" title="尚未发现可用的工具" />
+                        </div>
                     ) : (
                         <>
                             <div className="oyiso-agent-table-wrap">
@@ -226,7 +227,8 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                 <td>
                                                     <div className="oyiso-agent-permission-summary">
                                                         <span>{row.description}共 {row.tools.length} 个工具</span>
-                                                        <Button
+                                                        <SettingsButton
+                                                            size="sm"
                                                             className="oyiso-agent-permission-trigger"
                                                             data-agent-permission-trigger=""
                                                             onClick={() => {
@@ -234,8 +236,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                 setDialogOpen(true);
                                                             }}
                                                         >
+                                                            <Wrench size={12.5} strokeWidth={1.8} aria-hidden="true" />
                                                             查看工具
-                                                        </Button>
+                                                        </SettingsButton>
                                                     </div>
                                                     {row.woodmartUrl ? (
                                                         <p className="description oyiso-agent-permission-links">
