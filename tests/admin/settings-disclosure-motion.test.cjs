@@ -1871,3 +1871,83 @@ test('refreshable MultiSelect places refresh button to the right, fetches latest
         'unsaved changes popover should display the refreshed option label'
     );
 });
+
+test('searchable select and compact inputs override WordPress forms.css 40px min-height and padding', async t => {
+    const langOptions = Object.fromEntries(
+        Array.from({ length: 14 }, (_, i) => [`lang_${i}`, `Language ${i}`])
+    );
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-lang',
+                id: 'agent_reply_language',
+                name: 'oyiso[agent_reply_language]',
+                type: 'select',
+                title: '回复语言',
+                value: 'lang_0',
+                options: langOptions,
+            },
+            {
+                key: 'oyiso-setting-multi',
+                id: 'opt-disable-comments-post-types',
+                name: 'oyiso[opt-disable-comments-post-types]',
+                type: 'select',
+                multiple: true,
+                title: '禁用类型',
+                value: ['post'],
+                options: { post: '文章', page: '页面' },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-select" data-setting-id="agent_reply_language">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-lang"></div>
+                </div>
+            </div>
+            <div class="oyiso-setting oyiso-setting-select" data-setting-id="opt-disable-comments-post-types">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-multi"></div>
+                </div>
+            </div>
+            <div class="oyiso-rich-editor-link-row">
+                <input type="url" class="oyiso-rich-editor-link-input" value="" />
+            </div>
+        `,
+    });
+
+    // Inject WordPress core forms.css input[type=...] baseline (specificity 0,1,1) before plugin stylesheets
+    const wpFormsStyle = f.document.createElement('style');
+    wpFormsStyle.textContent = `
+        input[type="text"], input[type="url"], input[type="search"] {
+            padding: 0 12px;
+            min-height: 40px;
+        }
+    `;
+    const pluginStyle = f.document.createElement('style');
+    pluginStyle.textContent = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
+    f.document.head.append(wpFormsStyle, pluginStyle);
+
+    await settle();
+
+    // Open searchable select dropdown
+    f.document.querySelector('#oyiso-setting-lang').click();
+    await settle();
+
+    const searchInput = f.document.querySelector('.oyiso-select-search-input');
+    assert.ok(searchInput, 'searchable select should render search input');
+    const searchStyle = f.window.getComputedStyle(searchInput);
+    assert.equal(searchStyle.minHeight, '0px');
+    assert.equal(searchStyle.height, '24px');
+    assert.equal(searchStyle.paddingLeft, '0px');
+
+    const comboInput = f.document.querySelector('.oyiso-combobox-input');
+    assert.ok(comboInput);
+    const comboStyle = f.window.getComputedStyle(comboInput);
+    assert.equal(comboStyle.minHeight, '26px');
+    assert.equal(comboStyle.height, '26px');
+
+    const linkInput = f.document.querySelector('.oyiso-rich-editor-link-input');
+    const linkStyle = f.window.getComputedStyle(linkInput);
+    assert.equal(linkStyle.minHeight, '30px');
+    assert.equal(linkStyle.height, '30px');
+});

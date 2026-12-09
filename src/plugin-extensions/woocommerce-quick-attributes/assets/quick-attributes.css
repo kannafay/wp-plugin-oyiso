@@ -233,15 +233,18 @@
     color: #757575;
     font-size: 13px;
 }
-.oyiso-qa-term-search {
-    padding: 6px 10px;
+.oyiso-qa-modal-body input.oyiso-qa-term-search {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
     font-size: 13px;
+    line-height: 1.4;
     border: 1px solid #8c8f94;
     border-radius: 4px;
     box-sizing: border-box;
 }
 
-.oyiso-qa-term-search:focus {
+.oyiso-qa-modal-body input.oyiso-qa-term-search:focus {
     border-color: var(--oyiso-color-primary, #3858e9);
     box-shadow: 0 0 0 1px var(--oyiso-color-primary, #3858e9);
     outline: none;

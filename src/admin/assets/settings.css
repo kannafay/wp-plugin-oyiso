@@ -2171,6 +2171,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea) {
     max-inline-size: 100%;
+    min-height: 36px;
     min-block-size: 36px;
     margin: 0;
     padding: 0 12px;
@@ -2424,10 +2425,14 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     gap: 6px;
 }
 
-.oyiso-rich-editor-link-input {
+.oyiso-rich-editor-link-row input.oyiso-rich-editor-link-input {
     flex: 1 1 auto;
     min-inline-size: 0;
+    height: 30px;
+    block-size: 30px;
+    min-height: 30px;
     min-block-size: 30px;
+    margin: 0;
     padding: 0 10px;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-sm);
@@ -2435,10 +2440,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
     font-size: 12.5px;
+    line-height: 1.4;
+    box-shadow: none;
     outline: none;
 }
 
-.oyiso-rich-editor-link-input:focus {
+.oyiso-rich-editor-link-row input.oyiso-rich-editor-link-input:focus {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -2596,12 +2603,15 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
 }
 
-.oyiso-color-popover .oyiso-color-popover-hex {
+.oyiso-color-popover input.oyiso-color-popover-hex {
     flex: 1;
     min-inline-size: 0;
     inline-size: 100%;
+    height: 30px;
     block-size: 30px;
+    min-height: 30px;
     min-block-size: 30px;
+    margin: 0;
     padding: 0 8px;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-sm);
@@ -2609,10 +2619,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-mono);
     font-size: 12.5px;
+    line-height: 1.4;
+    box-shadow: none;
     outline: none;
 }
 
-.oyiso-color-popover .oyiso-color-popover-hex:focus {
+.oyiso-color-popover input.oyiso-color-popover-hex:focus {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -2824,7 +2836,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-setting-body .oyiso-settings-number > input {
     inline-size: 40px;
     min-inline-size: 0;
+    min-height: 0;
     min-block-size: 0;
+    height: 100%;
     block-size: 100%;
     padding: 0 4px;
     border: 0;
@@ -3711,19 +3725,23 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
-.oyiso-setting-body .oyiso-combobox .oyiso-combobox-input,
-.oyiso-setting-body .oyiso-combobox .oyiso-combobox-input:hover,
-.oyiso-setting-body .oyiso-combobox .oyiso-combobox-input:focus,
-.oyiso-setting-body .oyiso-combobox .oyiso-combobox-input:focus-visible {
+.oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input,
+.oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:hover,
+.oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:focus,
+.oyiso-setting-body .oyiso-combobox input.oyiso-combobox-input:focus-visible {
     flex: 1 1 120px;
     inline-size: min(100%, 185px);
     min-inline-size: 80px;
+    height: 26px;
+    block-size: 26px;
+    min-height: 26px;
     min-block-size: 26px;
     margin: 0;
     padding: 0 4px;
     border: 0 !important;
     border-radius: 0;
     background: transparent !important;
+    line-height: 1.4;
     outline: 0 !important;
     box-shadow: none !important;
 }
@@ -4152,7 +4170,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-select-scroll-searchable {
-    max-block-size: min(260px, calc(var(--available-height, 360px) - 52px));
+    max-block-size: min(260px, calc(var(--available-height, 360px) - 44px));
 }
 
 .oyiso-select-scroll-viewport {
@@ -4172,7 +4190,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 10px;
+    min-block-size: 36px;
+    padding: 6px 10px;
     border-block-end: 1px solid var(--oyiso-border);
     background: var(--oyiso-bg);
     flex: none;
@@ -4183,13 +4202,17 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-muted-fg);
 }
 
-.oyiso-select-search-input {
+.oyiso-select-search input.oyiso-select-search-input {
     flex: 1 1 auto;
     min-inline-size: 0;
-    block-size: 22px;
+    height: 24px;
+    block-size: 24px;
+    min-height: 0;
+    min-block-size: 0;
     margin: 0;
     padding: 0;
     border: 0 !important;
+    border-radius: 0;
     background: transparent !important;
     color: var(--oyiso-fg);
     font: inherit;
@@ -4199,7 +4222,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     outline: none !important;
 }
 
-.oyiso-select-search-input::placeholder {
+.oyiso-select-search input.oyiso-select-search-input::placeholder {
     color: var(--oyiso-muted-fg);
 }
 
@@ -5072,11 +5095,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-color-primary);
 }
 
-.oyiso-command-dialog .oyiso-command-input {
+.oyiso-command-dialog input.oyiso-command-input {
     flex: 1 1 auto;
     min-inline-size: 0;
+    height: 100%;
     block-size: 100%;
     min-height: 0;
+    min-block-size: 0;
     margin: 0;
     padding: 0;
     border: 0;
@@ -5090,11 +5115,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     outline: none;
 }
 
-.oyiso-command-dialog .oyiso-command-input::placeholder {
+.oyiso-command-dialog input.oyiso-command-input::placeholder {
     color: var(--oyiso-muted-fg);
 }
 
-.oyiso-command-dialog .oyiso-command-input:focus {
+.oyiso-command-dialog input.oyiso-command-input:focus {
     border: 0;
     box-shadow: none;
     outline: none;
