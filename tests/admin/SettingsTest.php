@@ -171,8 +171,11 @@ final class SettingsTest extends TestCase
             self::assertSame('select', $controlTypes['default_style'] ?? null);
             self::assertSame('select', $controlTypes['oos_behavior'] ?? null);
         }
-        if (isset($pages['shop/order-notifications']) && isset($groupSubTypes['telegram_channels.send_mode'])) {
-            self::assertSame('select', $groupSubTypes['telegram_channels.send_mode']);
+        if (isset($pages['shop/order-notifications'])) {
+            self::assertSame('tabbed_select', $controlTypes['woo_order_shipped_channel'] ?? null);
+            if (isset($groupSubTypes['telegram_channels.send_mode'])) {
+                self::assertSame('select', $groupSubTypes['telegram_channels.send_mode']);
+            }
         }
 
         $dom = new DOMDocument();
@@ -213,7 +216,7 @@ final class SettingsTest extends TestCase
 
         if (isset($pages['shop/order-notifications'])) {
             $assertInChildren('woo_order_shipped', 'woo_order_shipped_channel');
-            $assertInChildren('woo_order_shipped_channel', 'woo_order_shipped_status');
+            $assertInTabPanel('woo_order_shipped_channel', 'woo_order_shipped_status');
         }
     }
 

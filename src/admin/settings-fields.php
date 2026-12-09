@@ -119,6 +119,7 @@ final class Oyiso_Admin_Settings_Fields
         if (!is_array($current) || !is_array($next)) return false;
         if (($current['type'] ?? '') !== 'switcher' || empty($current['id'])) return false;
         if (!in_array($next['type'] ?? '', ['tabbed', 'fieldset', 'group'], true)) return false;
+        if (self::isSelectableTabbed($next)) return false;
         if (($next['id'] ?? '') === 'agent_advanced') return false;
 
         $expectedName = $prefix . '[' . $current['id'] . ']';
@@ -248,7 +249,7 @@ final class Oyiso_Admin_Settings_Fields
         if ($attached !== null) $class .= ' oyiso-setting-has-config';
         $title = $field['title'] ?? '';
         $adv = $id === 'agent_advanced';
-        $collapsible = !$adv && $conditions !== [] && in_array($type, ['fieldset', 'tabbed'], true);
+        $collapsible = !$adv && $conditions !== [] && in_array($type, ['fieldset', 'tabbed'], true) && !self::isSelectableTabbed($field);
         $attachedKey = $attached !== null ? 'oyiso-setting-' . ++$this->sequence : '';
         ?>
         <div class="<?php echo esc_attr(trim($class)); ?>" data-setting-id="<?php echo esc_attr($id); ?>"

@@ -110,42 +110,49 @@ function oyiso_telegram_notify_get_fields(): array
                                 ],
                                 [
                                     'id' => 'woo_order_shipped_channel',
-                                    'type' => 'radio',
+                                    'type' => 'tabbed',
                                     'title' => '触发方式',
-                                    'options' => [
-                                        'status' => [
-                                            'label' => '官方（状态变更）',
-                                            'desc' => '订单状态变为指定状态时触发，仅一次',
-                                        ],
-                                        'ast' => [
-                                            'label' => 'AST（物流追踪）',
-                                            'desc' => '每次添加追踪号时触发，支持多次发货',
-                                        ],
-                                    ],
-                                    'desc' => (!class_exists('AST_Pro_Actions') && !function_exists('wc_advanced_shipment_tracking') ? '<span style="color:#d63638;font-weight:bold;">⚠ 未检测到 AST 插件，选择 AST 方式发货通知将不会生效</span>' : ''),
                                     'default' => 'status',
                                     'dependency' => ['woo_order_shipped', '==', true],
-                                ],
-                                [
-                                    'id' => 'woo_order_shipped_status',
-                                    'type' => 'select',
-                                    'title' => '发货状态',
-                                    'multiple' => true,
-                                    'chosen' => true,
-                                    'desc' => '选择触发发货通知的订单状态，支持多选（如已完成、部分发货等）。',
-                                    'options' => function_exists('wc_get_order_statuses') ? (function () {
-                                        $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
-                                        $statuses = [];
-                                        foreach (wc_get_order_statuses() as $key => $label) {
-                                            $slug = str_replace('wc-', '', $key);
-                                            if (!in_array($slug, $exclude, true)) {
-                                                $statuses[$slug] = $slug;
-                                            }
-                                        }
-                                        return $statuses;
-                                    })() : ['completed' => 'completed'],
-                                    'default' => ['completed'],
-                                    'dependency' => [['woo_order_shipped', '==', true], ['woo_order_shipped_channel', '==', 'status']],
+                                    'tabs' => [
+                                        [
+                                            'value' => 'status',
+                                            'title' => '官方（状态变更）',
+                                            'desc' => '订单状态变为指定状态时触发，仅一次。',
+                                            'fields' => [
+                                                [
+                                                    'id' => 'woo_order_shipped_status',
+                                                    'type' => 'select',
+                                                    'title' => '发货状态',
+                                                    'multiple' => true,
+                                                    'chosen' => true,
+                                                    'desc' => '选择触发发货通知的订单状态，支持多选（如已完成、部分发货等）。',
+                                                    'options' => function_exists('wc_get_order_statuses') ? (function () {
+                                                        $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
+                                                        $statuses = [];
+                                                        foreach (wc_get_order_statuses() as $key => $label) {
+                                                            $slug = str_replace('wc-', '', $key);
+                                                            if (!in_array($slug, $exclude, true)) {
+                                                                $statuses[$slug] = $slug;
+                                                            }
+                                                        }
+                                                        return $statuses;
+                                                    })() : ['completed' => 'completed'],
+                                                    'default' => ['completed'],
+                                                ],
+                                            ],
+                                        ],
+                                        [
+                                            'value' => 'ast',
+                                            'title' => 'AST（物流追踪）',
+                                            'desc' => '每次添加追踪号时触发，支持多次发货。' . (
+                                                !class_exists('AST_Pro_Actions') && !function_exists('wc_advanced_shipment_tracking')
+                                                    ? '<br><span style="color:#d63638;font-weight:600;">⚠ 未检测到 AST 插件，选择此方式发货通知将不会生效。</span>'
+                                                    : ''
+                                            ),
+                                            'fields' => [],
+                                        ],
+                                    ],
                                 ],
                                 [
                                     'id' => 'woo_order_status_change',
