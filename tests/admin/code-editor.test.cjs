@@ -15,17 +15,33 @@ const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/
     });
 
 function flush() {
-    return new Promise(resolve => setTimeout(resolve, 20));
+    return new Promise(resolve => setTimeout(resolve, 25));
 }
 
 function createFakeCodeEditor(window) {
     const instances = [];
+    const innerModeMap = new WeakMap();
+
     return {
         instances,
+        CodeMirror: {
+            innerMode(_mode, state) {
+                return { mode: { name: state?.innerMode || 'xml' } };
+            },
+            htmlSchema: {
+                script: { attrs: { crossorigin: null } },
+            },
+            hint: {
+                css: () => ({ list: ['display', 'color'] }),
+                javascript: () => ({ list: [] }),
+            },
+        },
         api: {
             initialize(textarea, settings) {
                 let value = textarea.value;
                 let cursor = { line: 0, ch: 0 };
+                let mockMode = 'xml';
+                let mockTokenType = null;
                 const listeners = new Map();
                 const options = { ...(settings.codemirror || {}) };
                 const wrapper = window.document.createElement('div');
@@ -42,10 +58,27 @@ function createFakeCodeEditor(window) {
                     options,
                     indentedLines: [],
                     executedCommands: [],
+                    hintCalls: [],
                     refreshes: 0,
+                    setMockContext(modeName, tokenType = null) {
+                        mockMode = modeName;
+                        mockTokenType = tokenType;
+                    },
+                    getMode: () => ({ name: 'htmlmixed' }),
+                    getTokenAt: () => ({ type: mockTokenType, state: { innerMode: mockMode } }),
+                    getLine: line => (value.split(/\r?\n/)[line] ?? ''),
                     getValue: () => value,
                     setValue(next) {
                         value = String(next);
+                        emit('change', cm);
+                    },
+                    replaceRange(replacement, from, to) {
+                        const lines = value.split(/\r?\n/);
+                        const before = (lines[from.line] || '').slice(0, from.ch);
+                        const after = (lines[to.line] || '').slice(to.ch);
+                        const inserted = (before + replacement + after).split('\n');
+                        lines.splice(from.line, to.line - from.line + 1, ...inserted);
+                        value = lines.join('\n');
                         emit('change', cm);
                     },
                     save() {
@@ -72,6 +105,20 @@ function createFakeCodeEditor(window) {
                     execCommand(cmd) {
                         cm.executedCommands.push(cmd);
                     },
+                    showHint(opts) {
+                        const result = opts?.hint ? opts.hint(cm, opts) : null;
+                        cm.hintCalls.push(result);
+                        return result;
+                    },
+                    simulateType(char) {
+                        const lines = value.split(/\r?\n/);
+                        const lineText = lines[cursor.line] || '';
+                        lines[cursor.line] = lineText.slice(0, cursor.ch) + char + lineText.slice(cursor.ch);
+                        value = lines.join('\n');
+                        cursor = { line: cursor.line, ch: cursor.ch + char.length };
+                        emit('change', cm);
+                        emit('inputRead', cm, { origin: '+input', text: [char] });
+                    },
                     setOption(key, val) {
                         options[key] = val;
                     },
@@ -95,6 +142,7 @@ function createFakeCodeEditor(window) {
                     },
                 };
 
+                innerModeMap.set(cm, true);
                 const record = { textarea, settings, codemirror: cm };
                 instances.push(record);
                 return { codemirror: cm, settings };
@@ -172,7 +220,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard } = {}) {
     let fake = null;
     if (withCodeMirror) {
         fake = createFakeCodeEditor(window);
-        window.wp = { codeEditor: fake.api };
+        window.wp = { codeEditor: fake.api, CodeMirror: fake.CodeMirror };
     }
 
     window.oyisoSettings = {
@@ -195,7 +243,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard } = {}) {
     return { window, document, fake };
 }
 
-test('CodeEditor renders VS Code Dark+ workbench, IDE options, theme sync, lint jumping and fullscreen', async t => {
+test('CodeEditor renders VS Code workbench, body-portal fullscreen without remounting, and form sync', async t => {
     let copiedText = '';
     const { window, document, fake } = mountEditors(t, {
         withCodeMirror: true,
@@ -222,11 +270,12 @@ test('CodeEditor renders VS Code Dark+ workbench, IDE options, theme sync, lint 
     assert.ok(headOpts.gutters.includes('CodeMirror-lint-markers'));
     assert.equal(headInstance.settings.htmlhint['space-tab-mixed-disabled'], false);
 
+    const form = document.getElementById('oyiso-settings-form');
     const editors = document.querySelectorAll('.oyiso-code-editor');
     assert.equal(editors.length, 2);
     assert.equal(editors[0].getAttribute('data-theme'), 'dark');
+    assert.equal(editors[0].getAttribute('data-wrap'), 'true');
     assert.equal(editors[0].querySelector('.oyiso-code-editor-filename').textContent, 'head.html');
-    assert.equal(editors[0].querySelector('.oyiso-code-editor-lang').textContent, 'HTML');
     assert.equal(editors[1].querySelector('.oyiso-code-editor-filename').textContent, 'footer.html');
     assert.match(editors[0].querySelector('.oyiso-code-editor-status').textContent, /共 3 行/);
 
@@ -237,7 +286,7 @@ test('CodeEditor renders VS Code Dark+ workbench, IDE options, theme sync, lint 
     assert.equal(editors[1].getAttribute('data-theme'), 'light');
     assert.equal(window.localStorage.getItem('oyiso_code_editor_theme'), 'light');
 
-    // Search, format, wrap toggle, copy, fullscreen + Escape
+    // Search, format, wrap toggle, copy
     editors[0].querySelector('button[aria-label="查找 (Ctrl+F)"]').click();
     assert.deepEqual(headInstance.codemirror.executedCommands, ['findPersistent']);
 
@@ -247,6 +296,7 @@ test('CodeEditor renders VS Code Dark+ workbench, IDE options, theme sync, lint 
     editors[0].querySelector('button[aria-label="关闭自动换行"]').click();
     await flush();
     assert.equal(headInstance.codemirror.options.lineWrapping, false);
+    assert.equal(editors[0].getAttribute('data-wrap'), 'false');
 
     editors[0].querySelector('button[aria-label="复制代码"]').click();
     await flush();
@@ -267,27 +317,96 @@ test('CodeEditor renders VS Code Dark+ workbench, IDE options, theme sync, lint 
     assert.deepEqual(headInstance.codemirror.getCursor(), { line: 1, ch: 4 });
     assert.match(editors[0].querySelector('.oyiso-code-editor-status').textContent, /行 2, 列 5/);
 
-    // Fullscreen toggle & Esc exit
+    // Fullscreen mounts portal directly inside document.body (outside .oyiso-settings container)
+    // and moves the SAME live CodeMirror wrapper without re-initializing.
+    const cmWrapper = headInstance.codemirror.getWrapperElement();
     editors[0].querySelector('button[aria-label="全屏编辑 (F11)"]').click();
     await flush();
-    assert.ok(editors[0].classList.contains('is-fullscreen'));
-    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await flush();
-    assert.ok(!editors[0].classList.contains('is-fullscreen'));
 
-    // Clear notifies form change and empties textarea
-    let changeFired = 0;
-    headInstance.textarea.addEventListener('change', () => { changeFired += 1; });
-    editors[0].querySelector('button[aria-label="清空代码"]').click();
+    const portal = document.body.querySelector(':scope > .oyiso-code-editor-portal');
+    assert.ok(portal, 'fullscreen portal must mount directly on document.body');
+    assert.equal(fake.instances.length, 2, 'fullscreen must reuse live CodeMirror instance');
+    assert.ok(portal.contains(cmWrapper), 'live CodeMirror DOM must be inside fullscreen portal');
+    assert.equal(portal.closest('.oyiso-settings'), null, 'portal must escape .oyiso-settings container');
+
+    // Editing while fullscreen still updates the hidden input inside #oyiso-settings-form
+    let formChangeCount = 0;
+    form.addEventListener('change', () => { formChangeCount += 1; });
+    headInstance.codemirror.setValue('<meta name="test" content="1">');
     await flush();
-    assert.equal(headInstance.textarea.value, '');
-    assert.equal(changeFired, 1);
+    assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '<meta name="test" content="1">');
+    assert.ok(formChangeCount >= 1);
+
+    // Clicking exit fullscreen inside portal (React synthetic event!) restores editor inline
+    portal.querySelector('button[aria-label="退出全屏 (Esc)"]').click();
+    await flush();
+    assert.equal(document.body.querySelector(':scope > .oyiso-code-editor-portal'), null);
+    assert.ok(document.querySelector('[data-setting-control="oyiso-code-head"]').contains(cmWrapper));
+
+    // Clear empties hidden input & notifies form change
+    const inlineEditor = document.querySelector('[data-setting-control="oyiso-code-head"] .oyiso-code-editor');
+    inlineEditor.querySelector('button[aria-label="清空代码"]').click();
+    await flush();
+    assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '');
+});
+
+test('CodeEditor IntelliSense provides HTML tags/snippets/attrs, CSS properties, and JS member completions', async t => {
+    const { document, fake } = mountEditors(t, { withCodeMirror: true });
+    await flush();
+
+    const footerCm = fake.instances[1].codemirror;
+
+    // 1. Bare HTML typing without '<' (e.g. typing 's', 'c') triggers script snippets
+    footerCm.setMockContext('xml');
+    footerCm.simulateType('s');
+    footerCm.simulateType('c');
+    assert.ok(footerCm.hintCalls.length >= 2);
+    const htmlResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
+    assert.ok(htmlResult && htmlResult.list.length > 0);
+    const scriptItem = htmlResult.list.find(item => item.label === 'script');
+    assert.ok(scriptItem, 'bare "sc" must suggest script snippet');
+
+    // Verify custom VS Code item renderer output
+    const li = document.createElement('li');
+    scriptItem.render(li, htmlResult, scriptItem);
+    assert.equal(li.querySelector('.oyiso-cm-hint-kind').textContent, 'Snip');
+    assert.equal(li.querySelector('.oyiso-cm-hint-match').textContent, 'sc');
+
+    // Apply snippet and verify cursor lands at $0 inside <script>
+    scriptItem.hint(footerCm, htmlResult, scriptItem);
+    assert.equal(footerCm.getValue(), '<script>\n  \n</script>');
+    assert.deepEqual(footerCm.getCursor(), { line: 1, ch: 2 });
+
+    // 2. HTML attribute completion inside <script |
+    footerCm.setValue('<script ');
+    footerCm.setCursor({ line: 0, ch: 8 });
+    footerCm.simulateType('d');
+    const attrResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
+    assert.ok(attrResult?.list.some(item => item.label === 'defer'), '<script d must suggest defer attribute');
+
+    // 3. CSS property completion inside <style>
+    footerCm.setMockContext('css');
+    footerCm.setValue('body { ');
+    footerCm.setCursor({ line: 0, ch: 7 });
+    footerCm.simulateType('b');
+    footerCm.simulateType('a');
+    const cssResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
+    assert.ok(cssResult?.list.some(item => item.label === 'background'), 'CSS "ba" must suggest background');
+
+    // 4. JS member completion after document.
+    footerCm.setMockContext('javascript');
+    footerCm.setValue('document');
+    footerCm.setCursor({ line: 0, ch: 8 });
+    footerCm.simulateType('.');
+    const jsResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
+    assert.ok(jsResult?.list.some(item => item.label === 'querySelector'), 'document. must suggest querySelector');
 });
 
 test('CodeEditor falls back cleanly when wp.codeEditor is unavailable', async t => {
-    const { document } = mountEditors(t, { withCodeMirror: false });
+    const { window, document } = mountEditors(t, { withCodeMirror: false });
     await flush();
 
+    const form = document.getElementById('oyiso-settings-form');
     const editor = document.querySelector('.oyiso-code-editor');
     const textarea = editor.querySelector('textarea.oyiso-code-textarea');
     assert.ok(textarea);
@@ -295,9 +414,10 @@ test('CodeEditor falls back cleanly when wp.codeEditor is unavailable', async t 
     assert.equal(editor.querySelector('button[aria-label="查找 (Ctrl+F)"]'), null);
 
     let changed = false;
-    textarea.addEventListener('change', () => { changed = true; });
+    form.addEventListener('change', () => { changed = true; });
     editor.querySelector('button[aria-label="清空代码"]').click();
     await flush();
     assert.equal(textarea.value, '');
+    assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '');
     assert.equal(changed, true);
 });

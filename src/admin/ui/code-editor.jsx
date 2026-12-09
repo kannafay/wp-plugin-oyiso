@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { createPortal, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import {
     AlertCircle,
     AlertTriangle,
@@ -14,6 +14,7 @@ import {
     WandSparkles,
     WrapText,
 } from 'lucide-react';
+import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
 
 const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
@@ -149,6 +150,7 @@ export function CodeEditor({ field, config, inputProps }) {
     const [fullscreen, setFullscreen] = useState(false);
     const [focused, setFocused] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [codeValue, setCodeValue] = useState(initialValue);
     const [height, setHeight] = useState(() => {
         const parsed = Number(field?.settings?.height);
         return Number.isFinite(parsed) && parsed >= MIN_HEIGHT ? Math.min(MAX_HEIGHT, parsed) : DEFAULT_HEIGHT;
@@ -162,15 +164,54 @@ export function CodeEditor({ field, config, inputProps }) {
     const [lintState, setLintState] = useState({ errors: 0, warnings: 0, first: null });
     const [hasCodeMirror, setHasCodeMirror] = useState(false);
 
+    const hiddenRef = useRef(null);
+    const wrapRefEl = useRef(null);
+    const surfaceRef = useRef(null);
+    const hostNodeRef = useRef(null);
     const textareaRef = useRef(null);
     const editorRef = useRef(null);
     const copyTimerRef = useRef(0);
+    const inlineHeightRef = useRef(DEFAULT_HEIGHT + 68);
     const themeRef = useRef(theme);
-    const wrapRef = useRef(wrap);
-    const settingsRef = useRef({ fieldSettings: field.settings, codeEditor: config?.codeEditor, placeholder: meta.placeholder });
+    const wrapStateRef = useRef(wrap);
+    const settingsRef = useRef({
+        fieldSettings: field.settings,
+        codeEditor: config?.codeEditor,
+        placeholder: meta.placeholder,
+        initialValue,
+        disabled: Boolean(inputProps?.disabled),
+        readOnly: Boolean(inputProps?.readOnly),
+    });
+
     themeRef.current = theme;
-    wrapRef.current = wrap;
-    settingsRef.current = { fieldSettings: field.settings, codeEditor: config?.codeEditor, placeholder: meta.placeholder };
+    wrapStateRef.current = wrap;
+    settingsRef.current = {
+        fieldSettings: field.settings,
+        codeEditor: config?.codeEditor,
+        placeholder: meta.placeholder,
+        initialValue,
+        disabled: Boolean(inputProps?.disabled),
+        readOnly: Boolean(inputProps?.readOnly),
+    };
+
+    const syncStatsFromValue = useCallback(value => {
+        const str = typeof value === 'string' ? value : '';
+        setStats({
+            lines: str ? str.split(/\r?\n/).length : 1,
+            chars: str.length,
+            empty: str.trim().length === 0,
+        });
+    }, []);
+
+    const commitValueToForm = useCallback(value => {
+        const str = typeof value === 'string' ? value : '';
+        setCodeValue(str);
+        if (hiddenRef.current) {
+            hiddenRef.current.value = str;
+            notifyChange(hiddenRef.current);
+        }
+        syncStatsFromValue(str);
+    }, [syncStatsFromValue]);
 
     useEffect(() => {
         function onThemeSync(event) {
@@ -184,8 +225,8 @@ export function CodeEditor({ field, config, inputProps }) {
     }, []);
 
     useEffect(() => {
-        if (focused) syncBodyPopupTheme(theme);
-    }, [theme, focused]);
+        if (focused || fullscreen) syncBodyPopupTheme(theme);
+    }, [theme, focused, fullscreen]);
 
     useEffect(() => () => {
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
@@ -195,7 +236,6 @@ export function CodeEditor({ field, config, inputProps }) {
         if (!fullscreen) return undefined;
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
-        const frame = requestAnimationFrame(() => editorRef.current?.refresh?.());
         function onKeyDown(event) {
             if (event.key === 'Escape') {
                 const cm = editorRef.current;
@@ -206,28 +246,68 @@ export function CodeEditor({ field, config, inputProps }) {
         }
         document.addEventListener('keydown', onKeyDown);
         return () => {
-            cancelAnimationFrame(frame);
             document.body.style.overflow = prevOverflow;
             document.removeEventListener('keydown', onKeyDown);
-            requestAnimationFrame(() => editorRef.current?.refresh?.());
         };
     }, [fullscreen]);
 
-    const syncStatsFromValue = useCallback(value => {
-        const str = typeof value === 'string' ? value : '';
-        setStats({
-            lines: str ? str.split(/\r?\n/).length : 1,
-            chars: str.length,
-            empty: str.trim().length === 0,
-        });
-    }, []);
-
+    // Initialize CodeMirror (or fallback textarea) once inside a stable detached host node
+    // so toggling fullscreen can move the live instance between inline and body portal without unmounting.
     useLayoutEffect(() => {
-        const textarea = textareaRef.current;
-        const { codeEditor, fieldSettings, placeholder } = settingsRef.current;
-        if (!codeEditor || !window.wp?.codeEditor || !textarea) {
+        const { codeEditor, fieldSettings, placeholder, initialValue: startValue, disabled, readOnly } = settingsRef.current;
+
+        const host = document.createElement('div');
+        host.className = 'oyiso-code-editor-host';
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'oyiso-code-textarea';
+        textarea.value = startValue;
+        textarea.placeholder = placeholder;
+        textarea.spellcheck = false;
+        textarea.rows = 10;
+        if (disabled) textarea.disabled = true;
+        if (readOnly) textarea.readOnly = true;
+
+        host.appendChild(textarea);
+        hostNodeRef.current = host;
+        textareaRef.current = textarea;
+
+        if (surfaceRef.current) {
+            surfaceRef.current.appendChild(host);
+        }
+
+        if (!codeEditor || !window.wp?.codeEditor) {
             setHasCodeMirror(false);
-            return undefined;
+            const onFallbackInput = () => commitValueToForm(textarea.value);
+            const onFallbackSelect = () => {
+                const before = textarea.value.slice(0, textarea.selectionStart || 0);
+                const parts = before.split(/\r?\n/);
+                setCursor({
+                    line: parts.length,
+                    col: parts[parts.length - 1].length + 1,
+                    selected: Math.max(0, (textarea.selectionEnd || 0) - (textarea.selectionStart || 0)),
+                });
+            };
+            const onFallbackFocus = () => setFocused(true);
+            const onFallbackBlur = () => setFocused(false);
+
+            textarea.addEventListener('input', onFallbackInput);
+            textarea.addEventListener('keyup', onFallbackSelect);
+            textarea.addEventListener('click', onFallbackSelect);
+            textarea.addEventListener('focus', onFallbackFocus);
+            textarea.addEventListener('blur', onFallbackBlur);
+            syncStatsFromValue(startValue);
+
+            return () => {
+                textarea.removeEventListener('input', onFallbackInput);
+                textarea.removeEventListener('keyup', onFallbackSelect);
+                textarea.removeEventListener('click', onFallbackSelect);
+                textarea.removeEventListener('focus', onFallbackFocus);
+                textarea.removeEventListener('blur', onFallbackBlur);
+                host.remove();
+                hostNodeRef.current = null;
+                textareaRef.current = null;
+            };
         }
 
         const {
@@ -266,6 +346,12 @@ export function CodeEditor({ field, config, inputProps }) {
             }
             : false;
 
+        const hintOptions = {
+            hint: oyisoCodeHint,
+            completeSingle: false,
+            closeOnUnfocus: true,
+        };
+
         const instance = window.wp.codeEditor.initialize(textarea, {
             ...codeEditor,
             htmlhint: {
@@ -276,11 +362,12 @@ export function CodeEditor({ field, config, inputProps }) {
             codemirror: {
                 ...baseCm,
                 lint: lintConfig,
+                hintOptions,
                 indentUnit: 2,
                 tabSize: 2,
                 indentWithTabs: false,
                 lineNumbers: true,
-                lineWrapping: wrapRef.current,
+                lineWrapping: wrapStateRef.current,
                 styleActiveLine: true,
                 matchBrackets: true,
                 matchTags: { bothTags: true },
@@ -290,9 +377,14 @@ export function CodeEditor({ field, config, inputProps }) {
                 gutters,
                 highlightSelectionMatches: { showToken: /\w/, annotateScrollbar: false },
                 placeholder,
+                readOnly: disabled || readOnly ? true : false,
                 ...cmOverrides,
                 extraKeys: {
                     ...(baseCm.extraKeys || {}),
+                    'Ctrl-Space': cm => {
+                        syncBodyPopupTheme(themeRef.current);
+                        cm.showHint?.(hintOptions);
+                    },
                     Tab: cm => {
                         if (cm.somethingSelected()) {
                             cm.indentSelection('add');
@@ -317,21 +409,32 @@ export function CodeEditor({ field, config, inputProps }) {
         const editor = instance?.codemirror;
         if (!editor) {
             setHasCodeMirror(false);
-            return undefined;
+            return () => {
+                host.remove();
+                hostNodeRef.current = null;
+                textareaRef.current = null;
+            };
         }
+
         editorRef.current = editor;
         setHasCodeMirror(true);
 
         function updateValue() {
             editor.save();
-            syncStatsFromValue(editor.getValue());
-            notifyChange(textarea);
+            commitValueToForm(editor.getValue());
         }
 
         function updateCursor() {
             const head = editor.getCursor('head');
             const selected = editor.getSelection()?.length || 0;
             setCursor({ line: head.line + 1, col: head.ch + 1, selected });
+        }
+
+        function onInputRead(cm, change) {
+            if (!cm.showHint || cm.state?.completionActive) return;
+            if (!shouldTriggerIntelliSense(cm, change)) return;
+            syncBodyPopupTheme(themeRef.current);
+            cm.showHint(hintOptions);
         }
 
         function onFocus() {
@@ -348,13 +451,14 @@ export function CodeEditor({ field, config, inputProps }) {
         }
 
         function refresh() {
-            if (textarea.closest('[data-section-id]:not([hidden])')) {
+            if (wrapRefEl.current?.closest('[data-section-id]:not([hidden])')) {
                 requestAnimationFrame(() => editor.refresh());
             }
         }
 
         editor.on('change', updateValue);
         editor.on('cursorActivity', updateCursor);
+        editor.on('inputRead', onInputRead);
         editor.on('focus', onFocus);
         editor.on('blur', onBlur);
         editor.on('startCompletion', onStartCompletion);
@@ -367,6 +471,7 @@ export function CodeEditor({ field, config, inputProps }) {
             document.removeEventListener('oyiso-settings-section', refresh);
             editor.off('change', updateValue);
             editor.off('cursorActivity', updateCursor);
+            editor.off('inputRead', onInputRead);
             editor.off('focus', onFocus);
             editor.off('blur', onBlur);
             editor.off('startCompletion', onStartCompletion);
@@ -376,8 +481,28 @@ export function CodeEditor({ field, config, inputProps }) {
             } else {
                 editor.getWrapperElement?.()?.remove();
             }
+            host.remove();
+            hostNodeRef.current = null;
+            textareaRef.current = null;
         };
-    }, [field.key, syncStatsFromValue]);
+    }, [field.key, commitValueToForm, syncStatsFromValue]);
+
+    // Move live editor host node between inline surface and fullscreen portal surface
+    useLayoutEffect(() => {
+        const surface = surfaceRef.current;
+        const host = hostNodeRef.current;
+        if (surface && host && host.parentNode !== surface) {
+            surface.appendChild(host);
+        }
+        const frame = requestAnimationFrame(() => {
+            editorRef.current?.refresh?.();
+            if (fullscreen) {
+                syncBodyPopupTheme(themeRef.current);
+                editorRef.current?.focus?.();
+            }
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [fullscreen]);
 
     useEffect(() => {
         const cm = editorRef.current;
@@ -444,10 +569,9 @@ export function CodeEditor({ field, config, inputProps }) {
         const el = textareaRef.current;
         if (!el) return;
         el.value = '';
-        syncStatsFromValue('');
-        notifyChange(el);
+        commitValueToForm('');
         el.focus();
-    }, [syncStatsFromValue]);
+    }, [commitValueToForm]);
 
     const handleToggleTheme = useCallback(() => {
         const next = theme === 'dark' ? 'light' : 'dark';
@@ -455,6 +579,16 @@ export function CodeEditor({ field, config, inputProps }) {
         persistTheme(next);
         syncBodyPopupTheme(next);
     }, [theme]);
+
+    const handleToggleFullscreen = useCallback(() => {
+        setFullscreen(prev => {
+            if (!prev && wrapRefEl.current) {
+                const measured = wrapRefEl.current.getBoundingClientRect().height;
+                if (measured > 0) inlineHeightRef.current = Math.round(measured);
+            }
+            return !prev;
+        });
+    }, []);
 
     const handleJumpFirstLint = useCallback(() => {
         const cm = editorRef.current;
@@ -490,181 +624,171 @@ export function CodeEditor({ field, config, inputProps }) {
         window.addEventListener('pointerup', onUp);
     }, [fullscreen, height]);
 
-    const handleFallbackChange = useCallback(event => {
-        const el = event.currentTarget;
-        syncStatsFromValue(el.value);
-        notifyChange(el);
-    }, [syncStatsFromValue]);
-
-    const handleFallbackSelect = useCallback(event => {
-        const el = event.currentTarget;
-        const before = el.value.slice(0, el.selectionStart || 0);
-        const parts = before.split(/\r?\n/);
-        setCursor({
-            line: parts.length,
-            col: parts[parts.length - 1].length + 1,
-            selected: Math.max(0, (el.selectionEnd || 0) - (el.selectionStart || 0)),
-        });
-    }, []);
-
     const hasLintIssues = lintState.errors > 0 || lintState.warnings > 0;
+
+    const editorShell = (
+        <div
+            className={'oyiso-code-editor' + (focused ? ' is-focused' : '') + (fullscreen ? ' is-fullscreen' : '')}
+            data-theme={theme}
+            data-wrap={wrap ? 'true' : 'false'}
+            style={!fullscreen ? { '--oyiso-code-editor-height': `${height}px` } : undefined}
+        >
+            <div className="oyiso-code-editor-bar">
+                <div className="oyiso-code-editor-tab">
+                    <span className="oyiso-code-editor-dot" data-lang={meta.dot} aria-hidden="true" />
+                    <span className="oyiso-code-editor-filename">{meta.filename}</span>
+                    <span className="oyiso-code-editor-lang">{meta.lang}</span>
+                </div>
+
+                <div className="oyiso-code-editor-actions">
+                    {hasCodeMirror ? (
+                        <>
+                            <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
+                                <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                            </EditorToolButton>
+                            <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty} onClick={handleFormat}>
+                                <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                            </EditorToolButton>
+                            <EditorToolButton
+                                label={wrap ? '关闭自动换行' : '开启自动换行'}
+                                active={wrap}
+                                onClick={() => setWrap(prev => !prev)}
+                            >
+                                <WrapText size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                            </EditorToolButton>
+                            <span className="oyiso-code-editor-sep" aria-hidden="true" />
+                        </>
+                    ) : null}
+
+                    <EditorToolButton
+                        label={theme === 'dark' ? '切换浅色主题' : '切换 VS Code 暗色'}
+                        onClick={handleToggleTheme}
+                    >
+                        {theme === 'dark'
+                            ? <Sun size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                            : <Moon size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                    </EditorToolButton>
+
+                    <EditorToolButton
+                        label={copied ? '已复制' : '复制代码'}
+                        disabled={stats.empty}
+                        copied={copied}
+                        onClick={handleCopy}
+                    >
+                        {copied
+                            ? <Check size={13.5} strokeWidth={2.2} aria-hidden="true" />
+                            : <Copy size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                    </EditorToolButton>
+
+                    <EditorToolButton
+                        label="清空代码"
+                        danger
+                        disabled={stats.empty}
+                        onClick={handleClear}
+                    >
+                        <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                    </EditorToolButton>
+
+                    <span className="oyiso-code-editor-sep" aria-hidden="true" />
+
+                    <EditorToolButton
+                        label={fullscreen ? '退出全屏 (Esc)' : '全屏编辑 (F11)'}
+                        active={fullscreen}
+                        onClick={handleToggleFullscreen}
+                    >
+                        {fullscreen
+                            ? <Minimize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                            : <Maximize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                    </EditorToolButton>
+                </div>
+            </div>
+
+            <div className="oyiso-code-editor-surface" ref={surfaceRef} />
+
+            <div className="oyiso-code-editor-status">
+                <div className="oyiso-code-editor-status-left">
+                    {hasLintIssues ? (
+                        <button
+                            type="button"
+                            className="oyiso-code-editor-lint-btn"
+                            data-tone={lintState.errors > 0 ? 'error' : 'warning'}
+                            onClick={handleJumpFirstLint}
+                        >
+                            {lintState.errors > 0 ? (
+                                <span className="oyiso-code-editor-lint-item is-error">
+                                    <AlertCircle size={12} strokeWidth={2} aria-hidden="true" />
+                                    {lintState.errors}
+                                </span>
+                            ) : null}
+                            {lintState.warnings > 0 ? (
+                                <span className="oyiso-code-editor-lint-item is-warning">
+                                    <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
+                                    {lintState.warnings}
+                                </span>
+                            ) : null}
+                        </button>
+                    ) : (
+                        <span className="oyiso-code-editor-lint-ok">
+                            <CheckCircle2 size={12} strokeWidth={1.9} aria-hidden="true" />
+                            <span>{stats.empty ? '就绪' : '语法正常'}</span>
+                        </span>
+                    )}
+                </div>
+
+                <div className="oyiso-code-editor-status-right">
+                    <span className="oyiso-code-editor-stat">
+                        行 {cursor.line}, 列 {cursor.col}
+                        {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
+                    </span>
+                    <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
+                    <span className="oyiso-code-editor-stat">Spaces: 2</span>
+                    <span className="oyiso-code-editor-stat">UTF-8</span>
+                    {!fullscreen ? (
+                        <span
+                            className="oyiso-code-editor-resize"
+                            role="separator"
+                            aria-orientation="horizontal"
+                            aria-label="拖拽调整编辑器高度"
+                            onPointerDown={handleResizePointerDown}
+                        />
+                    ) : null}
+                </div>
+            </div>
+        </div>
+    );
 
     return (
         <div
-            className={'oyiso-code-editor-wrap' + (fullscreen ? ' is-fullscreen' : '')}
+            ref={wrapRefEl}
+            className={'oyiso-code-editor-wrap' + (fullscreen ? ' is-fullscreen-active' : '')}
             data-code-editor=""
             data-theme={theme}
+            style={fullscreen ? { minBlockSize: `${inlineHeightRef.current}px` } : undefined}
         >
-            {fullscreen ? (
-                <div
-                    className="oyiso-code-editor-backdrop"
-                    aria-hidden="true"
-                    onClick={() => setFullscreen(false)}
-                />
-            ) : null}
-
-            <div
-                className={'oyiso-code-editor' + (focused ? ' is-focused' : '') + (fullscreen ? ' is-fullscreen' : '')}
-                data-theme={theme}
-                style={!fullscreen ? { '--oyiso-code-editor-height': `${height}px` } : undefined}
-            >
-                <div className="oyiso-code-editor-bar">
-                    <div className="oyiso-code-editor-tab">
-                        <span className="oyiso-code-editor-dot" data-lang={meta.dot} aria-hidden="true" />
-                        <span className="oyiso-code-editor-filename">{meta.filename}</span>
-                        <span className="oyiso-code-editor-lang">{meta.lang}</span>
-                    </div>
-
-                    <div className="oyiso-code-editor-actions">
-                        {hasCodeMirror ? (
-                            <>
-                                <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
-                                    <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                </EditorToolButton>
-                                <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty} onClick={handleFormat}>
-                                    <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                </EditorToolButton>
-                                <EditorToolButton
-                                    label={wrap ? '关闭自动换行' : '开启自动换行'}
-                                    active={wrap}
-                                    onClick={() => setWrap(prev => !prev)}
-                                >
-                                    <WrapText size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                </EditorToolButton>
-                                <span className="oyiso-code-editor-sep" aria-hidden="true" />
-                            </>
-                        ) : null}
-
-                        <EditorToolButton
-                            label={theme === 'dark' ? '切换浅色主题' : '切换 VS Code 暗色'}
-                            onClick={handleToggleTheme}
-                        >
-                            {theme === 'dark'
-                                ? <Sun size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                : <Moon size={13.5} strokeWidth={1.85} aria-hidden="true" />}
-                        </EditorToolButton>
-
-                        <EditorToolButton
-                            label={copied ? '已复制' : '复制代码'}
-                            disabled={stats.empty}
-                            copied={copied}
-                            onClick={handleCopy}
-                        >
-                            {copied
-                                ? <Check size={13.5} strokeWidth={2.2} aria-hidden="true" />
-                                : <Copy size={13.5} strokeWidth={1.85} aria-hidden="true" />}
-                        </EditorToolButton>
-
-                        <EditorToolButton
-                            label="清空代码"
-                            danger
-                            disabled={stats.empty}
-                            onClick={handleClear}
-                        >
-                            <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                        </EditorToolButton>
-
-                        <span className="oyiso-code-editor-sep" aria-hidden="true" />
-
-                        <EditorToolButton
-                            label={fullscreen ? '退出全屏 (Esc)' : '全屏编辑 (F11)'}
-                            active={fullscreen}
-                            onClick={() => setFullscreen(prev => !prev)}
-                        >
-                            {fullscreen
-                                ? <Minimize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                : <Maximize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />}
-                        </EditorToolButton>
-                    </div>
-                </div>
-
-                <div className="oyiso-code-editor-surface">
-                    <textarea
-                        ref={textareaRef}
-                        {...inputProps}
-                        className="oyiso-code-textarea"
-                        defaultValue={initialValue}
-                        placeholder={meta.placeholder}
-                        spellCheck={false}
-                        rows={10}
-                        onChange={!hasCodeMirror ? handleFallbackChange : undefined}
-                        onKeyUp={!hasCodeMirror ? handleFallbackSelect : undefined}
-                        onClick={!hasCodeMirror ? handleFallbackSelect : undefined}
-                        onFocus={!hasCodeMirror ? () => setFocused(true) : undefined}
-                        onBlur={!hasCodeMirror ? () => setFocused(false) : undefined}
-                    />
-                </div>
-
-                <div className="oyiso-code-editor-status">
-                    <div className="oyiso-code-editor-status-left">
-                        {hasLintIssues ? (
-                            <button
-                                type="button"
-                                className="oyiso-code-editor-lint-btn"
-                                data-tone={lintState.errors > 0 ? 'error' : 'warning'}
-                                onClick={handleJumpFirstLint}
-                            >
-                                {lintState.errors > 0 ? (
-                                    <span className="oyiso-code-editor-lint-item is-error">
-                                        <AlertCircle size={12} strokeWidth={2} aria-hidden="true" />
-                                        {lintState.errors}
-                                    </span>
-                                ) : null}
-                                {lintState.warnings > 0 ? (
-                                    <span className="oyiso-code-editor-lint-item is-warning">
-                                        <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
-                                        {lintState.warnings}
-                                    </span>
-                                ) : null}
-                            </button>
-                        ) : (
-                            <span className="oyiso-code-editor-lint-ok">
-                                <CheckCircle2 size={12} strokeWidth={1.9} aria-hidden="true" />
-                                <span>{stats.empty ? '就绪' : '语法正常'}</span>
-                            </span>
-                        )}
-                    </div>
-
-                    <div className="oyiso-code-editor-status-right">
-                        <span className="oyiso-code-editor-stat">
-                            行 {cursor.line}, 列 {cursor.col}
-                            {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
-                        </span>
-                        <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
-                        <span className="oyiso-code-editor-stat">Spaces: 2</span>
-                        <span className="oyiso-code-editor-stat">UTF-8</span>
-                        {!fullscreen ? (
-                            <span
-                                className="oyiso-code-editor-resize"
-                                role="separator"
-                                aria-orientation="horizontal"
-                                aria-label="拖拽调整编辑器高度"
-                                onPointerDown={handleResizePointerDown}
-                            />
-                        ) : null}
-                    </div>
-                </div>
-            </div>
+            <textarea
+                ref={hiddenRef}
+                id={inputProps?.id}
+                name={inputProps?.name}
+                value={codeValue}
+                readOnly
+                hidden
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled={inputProps?.disabled}
+            />
+            {fullscreen && typeof document !== 'undefined'
+                ? createPortal(
+                    <div className="oyiso-code-editor-portal" data-theme={theme}>
+                        <div
+                            className="oyiso-code-editor-backdrop"
+                            aria-hidden="true"
+                            onClick={() => setFullscreen(false)}
+                        />
+                        {editorShell}
+                    </div>,
+                    document.body,
+                )
+                : editorShell}
         </div>
     );
 }
