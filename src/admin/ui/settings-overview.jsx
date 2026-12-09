@@ -1,8 +1,8 @@
 import { Collapsible } from '@base-ui/react/collapsible';
-import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Download, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Compass, Download, RefreshCw, Sparkles } from 'lucide-react';
 import { categoryIcons } from './settings-navigation';
 
-export function SettingsOverview({ menu, data, version, backupUrl, select }) {
+export function SettingsOverview({ menu, data, version, backupUrl, select, onOpenWelcome }) {
     const groups = menu.filter(group => group.id !== 'plugin');
     const pageIds = new Set(menu.flatMap(group => group.pages.map(page => page.id)));
     const alerts = (data.alerts || []).filter(alert => pageIds.has(alert.page));
@@ -22,7 +22,8 @@ export function SettingsOverview({ menu, data, version, backupUrl, select }) {
     }
 
     const hasQuickActions = Boolean(
-        (data.productUrl && pageIds.has('plugin-extensions/woocommerce-product-table'))
+        onOpenWelcome
+        || (data.productUrl && pageIds.has('plugin-extensions/woocommerce-product-table'))
         || backupUrl
         || pageIds.has('oyiso-update')
         || pageIds.has('rest-api')
@@ -104,6 +105,12 @@ export function SettingsOverview({ menu, data, version, backupUrl, select }) {
             {hasQuickActions ? (
                 <div className="oyiso-overview-actions">
                     <div className="oyiso-overview-actions-list">
+                        {onOpenWelcome ? (
+                            <button className="oyiso-overview-action" type="button" onClick={onOpenWelcome}>
+                                <Compass size={13} strokeWidth={1.8} aria-hidden="true" />
+                                快速引导
+                            </button>
+                        ) : null}
                         {data.productUrl && pageIds.has('plugin-extensions/woocommerce-product-table') ? (
                             <a className="oyiso-overview-action" href={data.productUrl} target="_blank" rel="noopener noreferrer">
                                 <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden="true" />

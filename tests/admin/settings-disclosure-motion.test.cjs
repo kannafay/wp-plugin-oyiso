@@ -19,7 +19,7 @@ const settle = async (ms = 20) => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraTabs = [], extraHtml = '', extraSections = '', workspaceScroll = false } = {}) {
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraTabs = [], extraHtml = '', extraSections = '', extraSchema = {}, workspaceScroll = false } = {}) {
     const schema = {
         version: '2.0.0',
         menu: [{
@@ -95,6 +95,7 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
         ],
         tabs: [...extraTabs],
         overview: {},
+        ...extraSchema,
     };
 
     const html = `<!doctype html><html><body>
@@ -2018,4 +2019,224 @@ test('OverlayScrollBox fade toggles top and bottom gradient mask attributes base
     f.window.dispatchEvent(new f.window.Event('resize'));
     assert.equal(viewport.getAttribute('data-fade-top'), null, 'no top fade when content fits');
     assert.equal(viewport.getAttribute('data-fade-bottom'), null, 'no bottom fade when content fits');
+});
+
+test('welcome onboarding opens automatically on fresh sites, applies presets/toggles, and offers AI model shortcut toast', async t => {
+    const f = createFixture(t, {
+        extraSchema: {
+            onboarding: {
+                completed: false,
+                shouldShow: true,
+                hasWooCommerce: true,
+                hasAgentProviders: false,
+                current: {
+                    oyiso_wc_variation_swatches_enabled: false,
+                    oyiso_wc_product_table_enabled: false,
+                    oyiso_wc_variation_quick_ops: {
+                        oyiso_wc_quick_attributes_enabled: false,
+                        oyiso_wc_variation_inline_enabled: false,
+                        oyiso_wc_variation_image_match_enabled: false,
+                        oyiso_wc_variation_sku_batch_enabled: false,
+                        oyiso_wc_variation_inline_unlimited_pagination: false,
+                    },
+                    'opt-checkout-input-protection': false,
+                    'opt-disable-pingback': false,
+                    'opt-disable-xmlrpc': false,
+                    'opt-disable-file-edit': false,
+                    'opt-limit-login': false,
+                    'opt-ban-wp-core-auto-update': false,
+                    'opt-ban-wp-plugin-auto-update': false,
+                    'opt-ban-wp-theme-auto-update': false,
+                    'opt-gutenberg-post': false,
+                    'opt-gutenberg-page': false,
+                    oyiso_content_view_metrics_options: {
+                        oyiso_content_view_metrics_post_show_column: false,
+                        oyiso_content_view_metrics_product_show_column: false,
+                        oyiso_content_view_metrics_page_show_column: false,
+                    },
+                    agent_enabled: false,
+                },
+            },
+        },
+        extraMenu: [
+            { id: 'ai-agent', title: 'AI 助手', pages: [{ id: 'ai-agent/agent-model', title: '模型配置' }] },
+        ],
+        extraSections: '<section class="oyiso-settings-section" data-section-id="ai-agent/agent-model" hidden><div class="oyiso-settings-block"></div></section>',
+    });
+    await settle();
+
+    const dialog = f.document.querySelector('.oyiso-welcome-root');
+    assert.ok(dialog, 'fresh site should auto-open full-screen welcome dialog');
+    assert.ok(f.document.body.classList.contains('oyiso-welcome-open'));
+
+    // Ctrl+K must be suppressed while welcome overlay is active
+    f.window.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await settle();
+    assert.equal(f.document.querySelector('.oyiso-search-dialog'), null, 'command palette must not open behind welcome dialog');
+
+    // Advance to Step 2
+    const startBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('开始快速配置'));
+    assert.ok(startBtn, 'Step 1 should render primary quick-setup button');
+    startBtn.click();
+    await settle();
+
+    const commercePreset = [...dialog.querySelectorAll('.oyiso-welcome-preset')].find(btn => btn.textContent.trim() === '电商推荐');
+    assert.equal(commercePreset?.getAttribute('data-active'), 'true', 'fresh WC site should default to 电商推荐 preset');
+
+    // Toggle AI 助手 row once by clicking the row title (verifies no double-toggle bug)
+    const aiRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('AI 助手'));
+    assert.ok(aiRow);
+    assert.equal(aiRow.getAttribute('data-enabled'), null);
+    aiRow.querySelector('.oyiso-welcome-item-title').click();
+    await settle();
+    assert.equal(aiRow.getAttribute('data-enabled'), 'true', 'clicking row title should cleanly toggle AI 助手 on once');
+    assert.ok(aiRow.textContent.includes('后续配置模型'), 'enabling AI 助手 without providers should hint model configuration');
+
+    const requests = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push({
+            operation: params.get('operation'),
+            settings: JSON.parse(params.get('settings') || '{}'),
+        });
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '初始配置已保存',
+                        errors: {},
+                        options: {
+                            agent_enabled: '1',
+                            oyiso_wc_variation_swatches_enabled: '1',
+                        },
+                        overview: { labels: { 'ai-agent/agent-model': '已启用' }, badges: {}, alerts: [] },
+                        onboarding: { completed: true, shouldShow: false, hasWooCommerce: true, hasAgentProviders: false, current: { agent_enabled: true } },
+                    },
+                };
+            },
+        };
+    };
+
+    const saveBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('保存并进入设置'));
+    assert.ok(saveBtn);
+    saveBtn.click();
+    await settle(260);
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].operation, 'complete_onboarding');
+    assert.equal(requests[0].settings.oyiso_wc_variation_swatches_enabled, '1');
+    assert.equal(requests[0].settings.agent_enabled, '1');
+    assert.equal(requests[0].settings['opt-disable-pingback'], '1');
+    assert.equal(f.document.querySelector('.oyiso-welcome-root'), null, 'welcome overlay should unmount after saving');
+
+    // Toast action should jump to AI model configuration
+    const toastAction = [...f.document.querySelectorAll('button')].find(btn => btn.textContent.includes('配置 AI 模型'));
+    assert.ok(toastAction, 'toast should include 1-click button to configure AI model');
+    toastAction.click();
+    await settle();
+    assert.equal(f.document.querySelector('[data-section-id="ai-agent/agent-model"]').hidden, false);
+});
+
+test('welcome onboarding stays hidden on configured existing sites and can be reopened from overview without overwriting untouched options', async t => {
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            onboarding: {
+                completed: true,
+                shouldShow: false,
+                hasWooCommerce: true,
+                hasAgentProviders: true,
+                current: {
+                    'opt-disable-pingback': true,
+                    'opt-disable-xmlrpc': false,
+                    'opt-disable-file-edit': false,
+                },
+            },
+        },
+    });
+    await settle();
+
+    assert.equal(f.document.querySelector('.oyiso-welcome-root'), null, 'configured existing site must not auto-show welcome page');
+
+    let fetchCalls = 0;
+    f.window.fetch = async () => {
+        fetchCalls++;
+        throw new Error('should not fetch when closing reopened welcome page without changes');
+    };
+
+    const reopenBtn = [...f.document.querySelectorAll('.oyiso-overview-action')].find(btn => btn.textContent.includes('快速引导'));
+    assert.ok(reopenBtn, 'overview should provide 快速引导 button');
+    reopenBtn.click();
+    await settle();
+
+    const dialog = f.document.querySelector('.oyiso-welcome-root');
+    assert.ok(dialog, 'clicking 快速引导 should open welcome overlay');
+
+    const startBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('开始快速配置'));
+    startBtn.click();
+    await settle();
+
+    const securityRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('基础安全加固'));
+    assert.ok(securityRow && securityRow.textContent.includes('部分开启'), 'partially enabled composite group should display 部分开启 badge');
+
+    const returnBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('返回设置页'));
+    assert.ok(returnBtn, 'unchanged reopened setup should show 返回设置页');
+    returnBtn.click();
+    await settle(260);
+
+    assert.equal(fetchCalls, 0, 'closing reopened welcome page with no edits must not send save requests');
+    assert.equal(f.document.querySelector('.oyiso-welcome-root'), null);
+});
+
+test('skipping fresh welcome onboarding persists completion with empty settings payload', async t => {
+    const f = createFixture(t, {
+        extraSchema: {
+            onboarding: {
+                completed: false,
+                shouldShow: true,
+                hasWooCommerce: false,
+                hasAgentProviders: false,
+                current: {},
+            },
+        },
+    });
+    await settle();
+
+    const requests = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push({
+            operation: params.get('operation'),
+            settings: JSON.parse(params.get('settings') || '{}'),
+        });
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '已完成欢迎引导',
+                        errors: {},
+                        onboarding: { completed: true, shouldShow: false, hasWooCommerce: false, hasAgentProviders: false, current: {} },
+                    },
+                };
+            },
+        };
+    };
+
+    const dialog = f.document.querySelector('.oyiso-welcome-root');
+    assert.ok(dialog);
+    const skipBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('跳过，直接进入'));
+    assert.ok(skipBtn);
+    skipBtn.click();
+    await settle(260);
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].operation, 'complete_onboarding');
+    assert.deepEqual(requests[0].settings, {});
+    assert.equal(f.document.querySelector('.oyiso-welcome-root'), null);
 });

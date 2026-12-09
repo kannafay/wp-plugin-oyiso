@@ -33,3 +33,12 @@ add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links)
 });
 
 require_once plugin_dir_path(__FILE__) . 'src/_init.php';
+
+register_activation_hook(__FILE__, static function (): void {
+    if (!class_exists('Oyiso_Admin_Settings')) {
+        require_once plugin_dir_path(__FILE__) . 'src/admin/settings.php';
+    }
+    if (class_exists('Oyiso_Admin_Settings')) {
+        Oyiso_Admin_Settings::onActivate();
+    }
+});

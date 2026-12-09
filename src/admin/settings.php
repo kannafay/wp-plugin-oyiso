@@ -10,6 +10,7 @@ require_once dirname(__DIR__) . '/settings-lock.php';
 final class Oyiso_Admin_Settings
 {
     public const OPTION = 'oyiso';
+    public const ONBOARDING_OPTION = 'oyiso_onboarding';
     public const SAVE_ACTION = 'oyiso_save_settings';
     public const REFRESH_OPTIONS_ACTION = 'oyiso_refresh_field_options';
     private static array $sections = [];
@@ -317,7 +318,166 @@ final class Oyiso_Admin_Settings
     {
         if (oyiso_can_access_settings_page() && get_option(self::OPTION, false) === false) {
             add_option(self::OPTION, self::defaults(self::fields()));
+            if (get_option(self::ONBOARDING_OPTION, false) === false) {
+                add_option(self::ONBOARDING_OPTION, [
+                    'completed' => false,
+                    'fresh' => true,
+                    'version' => self::pluginVersion(),
+                ], '', false);
+            }
         }
+    }
+
+    public static function onActivate(): void
+    {
+        if (get_option(self::OPTION, false) === false && get_option(self::ONBOARDING_OPTION, false) === false) {
+            add_option(self::ONBOARDING_OPTION, [
+                'completed' => false,
+                'fresh' => true,
+                'version' => self::pluginVersion(),
+            ], '', false);
+        }
+    }
+
+    private static function pluginVersion(): string
+    {
+        static $version = null;
+        if ($version !== null) {
+            return $version;
+        }
+        $file = dirname(__DIR__, 2) . '/oyiso.php';
+        $data = function_exists('get_file_data') && is_readable($file)
+            ? get_file_data($file, ['version' => 'Version'])
+            : [];
+        $version = is_string($data['version'] ?? null) ? $data['version'] : '';
+        return $version;
+    }
+
+    private static function isTruthyFlag(mixed $value): bool
+    {
+        if (is_bool($value)) return $value;
+        if (is_int($value) || is_float($value)) return $value !== 0 && $value !== 0.0;
+        if (is_string($value)) {
+            $normalized = strtolower(trim($value));
+            return $normalized !== '' && !in_array($normalized, ['0', 'false', 'off', 'no'], true);
+        }
+        return !empty($value);
+    }
+
+    private static function fieldDiffersFromDefault(array $field, mixed $saved, mixed $default): bool
+    {
+        $type = $field['type'] ?? '';
+        if ($type === 'switcher') {
+            return self::isTruthyFlag($saved) !== self::isTruthyFlag($default);
+        }
+        if ($type === 'fieldset' && !empty($field['fields']) && is_array($field['fields'])) {
+            $savedMap = is_array($saved) ? $saved : [];
+            $defaultMap = is_array($default) ? $default : self::defaults($field['fields']);
+            foreach (self::flattenFields($field['fields']) as $child) {
+                $childId = (string) ($child['id'] ?? '');
+                if ($childId === '' || !array_key_exists($childId, $savedMap)) continue;
+                if (self::fieldDiffersFromDefault($child, $savedMap[$childId], $defaultMap[$childId] ?? self::defaultValue($child))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if ($type === 'tabbed' && !empty($field['tabs']) && is_array($field['tabs']) && !Oyiso_Admin_Settings_Fields::isSelectableTabbed($field)) {
+            $savedMap = is_array($saved) ? $saved : [];
+            $defaultMap = is_array($default) ? $default : self::defaultValue($field);
+            foreach ($field['tabs'] as $tab) {
+                foreach (self::flattenFields($tab['fields'] ?? []) as $child) {
+                    $childId = (string) ($child['id'] ?? '');
+                    if ($childId === '' || !array_key_exists($childId, $savedMap)) continue;
+                    if (self::fieldDiffersFromDefault($child, $savedMap[$childId], $defaultMap[$childId] ?? self::defaultValue($child))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        if (is_array($saved) || is_array($default)) {
+            return (is_array($saved) ? $saved : []) !== (is_array($default) ? $default : []);
+        }
+        return (string) ($saved ?? '') !== (string) ($default ?? '');
+    }
+
+    private static function hasConfiguredOptions(array $values): bool
+    {
+        $providers = get_option('oyiso_agent_providers', []);
+        if (is_array($providers) && $providers !== []) {
+            return true;
+        }
+        foreach (self::fields() as $id => $field) {
+            if (!array_key_exists($id, $values)) continue;
+            if (self::fieldDiffersFromDefault($field, $values[$id], self::defaultValue($field))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function onboardingState(array $values): array
+    {
+        $stored = get_option(self::ONBOARDING_OPTION, false);
+        if (is_array($stored)) {
+            $completed = !empty($stored['completed']);
+        } else {
+            $hasExistingOption = get_option(self::OPTION, false) !== false;
+            if ($hasExistingOption && self::hasConfiguredOptions($values)) {
+                $completed = true;
+                update_option(self::ONBOARDING_OPTION, [
+                    'completed' => true,
+                    'migrated' => true,
+                    'version' => self::pluginVersion(),
+                    'completed_at' => time(),
+                ], false);
+            } else {
+                $completed = false;
+            }
+        }
+
+        $quickOps = isset($values['oyiso_wc_variation_quick_ops']) && is_array($values['oyiso_wc_variation_quick_ops'])
+            ? $values['oyiso_wc_variation_quick_ops']
+            : [];
+        $viewOpts = isset($values['oyiso_content_view_metrics_options']) && is_array($values['oyiso_content_view_metrics_options'])
+            ? $values['oyiso_content_view_metrics_options']
+            : [];
+        $providers = get_option('oyiso_agent_providers', []);
+
+        return [
+            'completed' => $completed,
+            'shouldShow' => !$completed,
+            'hasWooCommerce' => class_exists('WooCommerce'),
+            'hasAgentProviders' => is_array($providers) && $providers !== [],
+            'current' => [
+                'oyiso_wc_variation_swatches_enabled' => self::isTruthyFlag($values['oyiso_wc_variation_swatches_enabled'] ?? false),
+                'oyiso_wc_product_table_enabled' => self::isTruthyFlag($values['oyiso_wc_product_table_enabled'] ?? false),
+                'oyiso_wc_variation_quick_ops' => [
+                    'oyiso_wc_quick_attributes_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_quick_attributes_enabled'] ?? false),
+                    'oyiso_wc_variation_inline_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_inline_enabled'] ?? false),
+                    'oyiso_wc_variation_image_match_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_image_match_enabled'] ?? false),
+                    'oyiso_wc_variation_sku_batch_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_variation_sku_batch_enabled'] ?? false),
+                    'oyiso_wc_variation_inline_unlimited_pagination' => self::isTruthyFlag($quickOps['oyiso_wc_variation_inline_unlimited_pagination'] ?? false),
+                ],
+                'opt-checkout-input-protection' => self::isTruthyFlag($values['opt-checkout-input-protection'] ?? false),
+                'opt-disable-pingback' => self::isTruthyFlag($values['opt-disable-pingback'] ?? false),
+                'opt-disable-xmlrpc' => self::isTruthyFlag($values['opt-disable-xmlrpc'] ?? false),
+                'opt-disable-file-edit' => self::isTruthyFlag($values['opt-disable-file-edit'] ?? false),
+                'opt-limit-login' => self::isTruthyFlag($values['opt-limit-login'] ?? false),
+                'opt-ban-wp-core-auto-update' => self::isTruthyFlag($values['opt-ban-wp-core-auto-update'] ?? false),
+                'opt-ban-wp-plugin-auto-update' => self::isTruthyFlag($values['opt-ban-wp-plugin-auto-update'] ?? false),
+                'opt-ban-wp-theme-auto-update' => self::isTruthyFlag($values['opt-ban-wp-theme-auto-update'] ?? false),
+                'opt-gutenberg-post' => self::isTruthyFlag($values['opt-gutenberg-post'] ?? false),
+                'opt-gutenberg-page' => self::isTruthyFlag($values['opt-gutenberg-page'] ?? false),
+                'oyiso_content_view_metrics_options' => [
+                    'oyiso_content_view_metrics_post_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_post_show_column'] ?? false),
+                    'oyiso_content_view_metrics_product_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_product_show_column'] ?? false),
+                    'oyiso_content_view_metrics_page_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_page_show_column'] ?? false),
+                ],
+                'agent_enabled' => self::isTruthyFlag($values['agent_enabled'] ?? false),
+            ],
+        ];
     }
 
     /** @return array{notice: string, errors: array<string, string>}|WP_Error */
@@ -356,6 +516,49 @@ final class Oyiso_Admin_Settings
                 return new WP_Error('oyiso_settings_reset_fields', '未找到可重置的配置项。', ['status' => 400]);
             }
             $options = array_replace($options, self::defaults($subset));
+        } elseif ($operation === 'complete_onboarding') {
+            $appliedCount = 0;
+            foreach ($fields as $id => $field) {
+                if (!array_key_exists($id, $incoming)) continue;
+                $raw = $incoming[$id];
+                if (!is_scalar($raw) && !is_array($raw)) continue;
+                $type = $field['type'] ?? '';
+                $isComposite = ($type === 'fieldset' && !empty($field['fields']) && is_array($field['fields']))
+                    || ($type === 'tabbed' && !empty($field['tabs']) && is_array($field['tabs']) && !Oyiso_Admin_Settings_Fields::isSelectableTabbed($field));
+                if ($isComposite && is_array($raw)) {
+                    $base = isset($options[$id]) && is_array($options[$id]) ? $options[$id] : self::defaultValue($field);
+                    if (!is_array($base)) {
+                        $base = [];
+                    }
+                    $raw = array_replace($base, $raw);
+                }
+                $value = self::sanitizeFieldValue($field, $raw);
+                if (isset($field['validate']) && is_callable($field['validate'])) {
+                    $error = ($field['validate'])($raw);
+                    if (!empty($error)) {
+                        $errors[$id] = wp_strip_all_tags((string) $error);
+                        continue;
+                    }
+                }
+                $options[$id] = $value;
+                $appliedCount++;
+            }
+            if ($appliedCount > 0) {
+                $options = apply_filters('oyiso_settings_save', $options);
+                if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
+                    return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
+                }
+            }
+            update_option(self::ONBOARDING_OPTION, [
+                'completed' => true,
+                'skipped' => $appliedCount === 0,
+                'version' => self::pluginVersion(),
+                'completed_at' => time(),
+            ], false);
+            return [
+                'notice' => $appliedCount > 0 ? '初始配置已保存' : '已完成欢迎引导',
+                'errors' => $errors,
+            ];
         } elseif ($operation === 'save') {
             foreach ($fields as $id => $field) {
                 if (!array_key_exists($id, $incoming)) continue;
@@ -390,7 +593,10 @@ final class Oyiso_Admin_Settings
         $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? sanitize_key(wp_unslash($_POST['operation'])) : '';
         $page = isset($_POST['section']) && is_string($_POST['section']) ? sanitize_text_field(wp_unslash($_POST['section'])) : '';
         $json = isset($_POST['settings']) && is_string($_POST['settings']) ? wp_unslash($_POST['settings']) : '';
-        $incoming = in_array($operation, ['save', 'reset_fields'], true) ? json_decode($json, true) : [];
+        $incoming = in_array($operation, ['save', 'reset_fields', 'complete_onboarding'], true) ? json_decode($json, true) : [];
+        if ($operation === 'complete_onboarding' && !is_array($incoming)) {
+            $incoming = [];
+        }
         if ($operation === 'save' && (!is_array($incoming) || !$incoming)) {
             wp_send_json_error(['error' => '没有收到设置字段。'], 400);
         }
@@ -402,7 +608,10 @@ final class Oyiso_Admin_Settings
             wp_send_json_error(['error' => $result->get_error_message()], (int) $result->get_error_data()['status']);
         }
         $options = self::options();
-        $payload = $result + ['overview' => self::overview($options)];
+        $payload = $result + [
+            'overview' => self::overview($options),
+            'onboarding' => self::onboardingState($options),
+        ];
         if ($operation !== 'save') {
             $payload['options'] = $options;
         }
@@ -544,6 +753,7 @@ final class Oyiso_Admin_Settings
             <script type="application/json" id="oyiso-settings-schema"><?php echo wp_json_encode([
                 'menu' => $menu, 'fields' => $fields->controls(), 'tabs' => $fields->tabs(),
                 'version' => $version, 'overview' => self::overview($values),
+                'onboarding' => self::onboardingState($values),
             ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
         </div>
         <?php

@@ -11,6 +11,7 @@ import { SettingControl, syncSettingDependencies } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
 import { SettingsOverview } from './settings-overview';
+import { SettingsWelcome } from './settings-welcome';
 import { ArchiveManagerModal } from './archive-manager-modal';
 import { OverlayScrollBox, useWorkspaceScrollbar } from './scrollbar';
 
@@ -1040,6 +1041,16 @@ function Settings({ schema, config, form }) {
     activeRef.current = active;
     const overviewHost = pages.get('overview');
     const [overview, setOverview] = useState(schema.overview || {});
+    const [onboarding, setOnboarding] = useState(schema.onboarding || null);
+    const [welcomeOpen, setWelcomeOpen] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const queryOpen = new URLSearchParams(window.location.search).get('welcome') === '1';
+            if (queryOpen || window.location.hash === '#welcome') return true;
+        }
+        return Boolean(schema.onboarding?.shouldShow);
+    });
+    const welcomeOpenRef = useRef(welcomeOpen);
+    welcomeOpenRef.current = welcomeOpen;
     const [baselineFields, setBaselineFields] = useState(schema.fields);
     const [undoOverrides, setUndoOverrides] = useState({});
     const [revertEpoch, setRevertEpoch] = useState(0);
@@ -1960,6 +1971,9 @@ function Settings({ schema, config, form }) {
                 setOverview(result.data.overview);
                 syncAdminBarMenu(result.data.overview.adminBar);
             }
+            if (result.data.onboarding) {
+                setOnboarding(result.data.onboarding);
+            }
             setErrors(invalid);
             if (rejected.length) {
                 const first = form.querySelector('[data-setting-id="' + CSS.escape(rejected[0]) + '"]');
@@ -1976,6 +1990,131 @@ function Settings({ schema, config, form }) {
             }
         } catch (error) {
             showSaveResult(error.message, true);
+        } finally {
+            pending.current = false;
+            setSaving(false);
+        }
+    }
+
+    const dismissWelcome = useCallback(() => {
+        setWelcomeOpen(false);
+        if (typeof window !== 'undefined') {
+            try {
+                const url = new URL(window.location.href);
+                let changed = false;
+                if (url.searchParams.get('welcome') === '1') {
+                    url.searchParams.delete('welcome');
+                    changed = true;
+                }
+                if (url.hash === '#welcome') {
+                    url.hash = '#tab=' + (activeRef.current || 'overview');
+                    changed = true;
+                }
+                if (changed) {
+                    history.replaceState(null, '', url.pathname + url.search + url.hash);
+                }
+            } catch { /* ignore malformed URL */ }
+        }
+    }, []);
+
+    const openWelcome = useCallback(() => {
+        setSearchOpen(false);
+        setWelcomeOpen(true);
+    }, []);
+
+    async function completeOnboarding({ settings = {}, skipped = false, newlyEnabledAgent = false } = {}) {
+        if (pending.current) return false;
+        pending.current = true;
+        setSaving(true);
+        const appliedKeys = Object.keys(settings || {});
+        const values = new URLSearchParams();
+        values.set('action', config.action);
+        values.set('nonce', config.nonce);
+        values.set('operation', 'complete_onboarding');
+        values.set('section', activeRef.current || 'overview');
+        values.set('settings', JSON.stringify(settings || {}));
+        try {
+            const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
+            let result = null;
+            try { result = await response.json(); } catch { /* Non-JSON response */ }
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.data?.error || `设置保存失败（HTTP ${response.status}），请重试。`);
+            }
+            const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
+            if (serverOptions && appliedKeys.length > 0) {
+                if (!dirty.current) {
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, serverOptions);
+                    baselineFieldsRef.current = nextFields;
+                    setBaselineFields(nextFields);
+                    setUndoOverrides({});
+                    setFieldRevertEpochs({});
+                    setRevertEpoch(epoch => epoch + 1);
+                } else {
+                    const idSet = new Set(appliedKeys);
+                    const matchesApplied = field => {
+                        if (typeof field.name !== 'string') return false;
+                        const match = field.name.match(/^oyiso\[([^\]]+)\]/);
+                        return Boolean(match && idSet.has(match[1]));
+                    };
+                    const currentFields = baselineFieldsRef.current;
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions);
+                    const nextFields = currentFields.map((field, index) => (matchesApplied(field) ? updatedAll[index] : field));
+                    baselineFieldsRef.current = nextFields;
+                    setBaselineFields(nextFields);
+                    pendingBaselineResetIdsRef.current = idSet;
+                    const bumpedKeys = nextFields.filter(matchesApplied).map(field => field.key);
+                    if (bumpedKeys.length > 0) {
+                        setUndoOverrides(prev => {
+                            let changed = false;
+                            const next = { ...prev };
+                            for (const key of bumpedKeys) {
+                                if (Object.hasOwn(next, key)) {
+                                    delete next[key];
+                                    changed = true;
+                                }
+                            }
+                            return changed ? next : prev;
+                        });
+                        setFieldRevertEpochs(prev => {
+                            const next = { ...prev };
+                            for (const key of bumpedKeys) {
+                                next[key] = (next[key] || 0) + 1;
+                            }
+                            return next;
+                        });
+                    }
+                    setSingleRevertTick(tick => tick + 1);
+                }
+            }
+            if (result.data.overview) {
+                setOverview(result.data.overview);
+                syncAdminBarMenu(result.data.overview.adminBar);
+            }
+            if (result.data.onboarding) {
+                setOnboarding(result.data.onboarding);
+            } else {
+                setOnboarding(prev => ({ ...(prev || {}), completed: true, shouldShow: false }));
+            }
+            dismissWelcome();
+            if (newlyEnabledAgent && pages.has('ai-agent/agent-model')) {
+                addToast({
+                    title: result.data.notice || '初始配置已保存',
+                    type: 'success',
+                    timeout: 6000,
+                    data: {
+                        action: {
+                            label: '配置 AI 模型',
+                            onClick: () => select('ai-agent/agent-model'),
+                        },
+                    },
+                });
+            } else if (!skipped && appliedKeys.length > 0) {
+                showSaveResult(result.data.notice || '初始配置已保存', false);
+            }
+            document.dispatchEvent(new CustomEvent('oyiso-settings-saved', { detail: { ...result.data, operation: 'complete_onboarding' } }));
+            return true;
+        } catch {
+            return false;
         } finally {
             pending.current = false;
             setSaving(false);
@@ -2214,6 +2353,7 @@ function Settings({ schema, config, form }) {
             save('save');
         };
         const onKeyDown = event => {
+            if (welcomeOpenRef.current) return;
             if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
                 setSearchOpen(prev => !prev);
@@ -2253,9 +2393,10 @@ function Settings({ schema, config, form }) {
             version={schema.version}
             select={select}
             backupUrl={backupUrl}
+            onOpenWelcome={openWelcome}
         />,
         overviewHost
-    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl]);
+    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome]);
 
     const handleOptionsRefreshed = useCallback((fieldKey, nextOptions) => {
         if (!fieldKey || !nextOptions || typeof nextOptions !== 'object') return;
@@ -2398,6 +2539,15 @@ function Settings({ schema, config, form }) {
                 activeSection={active}
                 dirtyKeys={dirtyKeys}
                 onSelect={locateSetting}
+            />
+            <SettingsWelcome
+                open={welcomeOpen}
+                version={schema.version}
+                onboarding={onboarding}
+                menu={schema.menu}
+                saving={saving}
+                onComplete={completeOnboarding}
+                onDismiss={dismissWelcome}
             />
             {navHost ? createPortal(<SidebarMenu {...navigation} updateBadge={updateBadge} />, navHost) : null}
             {overviewPortal}
