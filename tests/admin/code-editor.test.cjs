@@ -370,13 +370,22 @@ test('CodeEditor IntelliSense provides HTML tags/snippets/attrs, CSS properties,
     const scriptItem = htmlResult.list.find(item => item.label === 'script');
     assert.ok(scriptItem, 'bare "sc" must suggest script snippet');
 
-    // Verify custom VS Code item renderer output
+    // Verify custom VS Code Codicon SVG item renderer output
     const li = document.createElement('li');
     scriptItem.render(li, htmlResult, scriptItem);
-    assert.equal(li.querySelector('.oyiso-cm-hint-kind').textContent, 'Snip');
+    assert.equal(li.querySelector('.oyiso-cm-hint-icon').getAttribute('data-kind'), 'snippet');
+    assert.ok(li.querySelector('.oyiso-cm-hint-icon svg'));
     assert.equal(li.querySelector('.oyiso-cm-hint-match').textContent, 'sc');
 
+    // Unmatched plain word like "hello" must return null (never leave boosted snippets stuck open)
+    footerCm.setValue('hell');
+    footerCm.setCursor({ line: 0, ch: 4 });
+    footerCm.simulateType('o');
+    assert.equal(footerCm.hintCalls[footerCm.hintCalls.length - 1], null);
+
     // Apply snippet and verify cursor lands at $0 inside <script>
+    footerCm.setValue('sc');
+    footerCm.setCursor({ line: 0, ch: 2 });
     scriptItem.hint(footerCm, htmlResult, scriptItem);
     assert.equal(footerCm.getValue(), '<script>\n  \n</script>');
     assert.deepEqual(footerCm.getCursor(), { line: 1, ch: 2 });
@@ -388,22 +397,21 @@ test('CodeEditor IntelliSense provides HTML tags/snippets/attrs, CSS properties,
     const attrResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
     assert.ok(attrResult?.list.some(item => item.label === 'defer'), '<script d must suggest defer attribute');
 
-    // 3. CSS property completion inside <style>
+    // 3. CSS property fuzzy boundary completion inside <style> (bgc -> background-color)
     footerCm.setMockContext('css');
-    footerCm.setValue('body { ');
-    footerCm.setCursor({ line: 0, ch: 7 });
-    footerCm.simulateType('b');
-    footerCm.simulateType('a');
+    footerCm.setValue('body { bg');
+    footerCm.setCursor({ line: 0, ch: 9 });
+    footerCm.simulateType('c');
     const cssResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
-    assert.ok(cssResult?.list.some(item => item.label === 'background'), 'CSS "ba" must suggest background');
+    assert.ok(cssResult?.list.some(item => item.label === 'background-color'), 'CSS "bgc" must fuzzy-match background-color');
 
-    // 4. JS member completion after document.
+    // 4. JS member fuzzy completion after document.qs -> querySelector
     footerCm.setMockContext('javascript');
-    footerCm.setValue('document');
-    footerCm.setCursor({ line: 0, ch: 8 });
-    footerCm.simulateType('.');
+    footerCm.setValue('document.q');
+    footerCm.setCursor({ line: 0, ch: 10 });
+    footerCm.simulateType('s');
     const jsResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
-    assert.ok(jsResult?.list.some(item => item.label === 'querySelector'), 'document. must suggest querySelector');
+    assert.ok(jsResult?.list.some(item => item.label === 'querySelector'), 'document.qs must fuzzy-match querySelector');
 
     // 5. Smart Enter between matching HTML tags and brackets indents middle line & pushes closing tag down
     const enterHandler = footerCm.options.extraKeys.Enter;

@@ -450,27 +450,106 @@ const JS_MEMBER_HINTS = {
     ],
 };
 
-const KIND_BADGE = {
-    tag: { text: '<>', cls: 'is-tag' },
-    snippet: { text: 'Snip', cls: 'is-snippet' },
-    attr: { text: 'Attr', cls: 'is-attr' },
-    value: { text: 'Val', cls: 'is-value' },
-    property: { text: 'Prop', cls: 'is-prop' },
-    function: { text: 'fn', cls: 'is-fn' },
-    keyword: { text: 'Kw', cls: 'is-kw' },
-    variable: { text: 'Var', cls: 'is-var' },
-    class: { text: 'Cls', cls: 'is-cls' },
+const TEXT_PROSE_TAGS = new Set([
+    'p', 'span', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'label', 'button', 'li', 'td', 'th',
+    'title', 'textarea', 'strong', 'em', 'b', 'i', 'small', 'summary', 'blockquote', 'code', 'pre',
+]);
+
+const KIND_ICON_SVG = {
+    tag: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>',
+    snippet: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-11z"/><path d="M5 13h6" stroke-dasharray="1.5 2"/></svg>',
+    attr: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 3.2a3.3 3.3 0 0 0-4.3 4.3L2.5 10.5 5.5 13.5l3-3a3.3 3.3 0 0 0 4.3-4.3l-1.9 1.9-2-2 1.9-1.9z"/></svg>',
+    value: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M5.5 6.5h5M5.5 9.5h3.5"/></svg>',
+    property: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 3.2a3.3 3.3 0 0 0-4.3 4.3L2.5 10.5 5.5 13.5l3-3a3.3 3.3 0 0 0 4.3-4.3l-1.9 1.9-2-2 1.9-1.9z"/></svg>',
+    function: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 13 5v6l-5 2.8L3 11V5l5-2.8z"/><path d="M3 5l5 2.8L13 5M8 7.8v6"/></svg>',
+    keyword: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h7M2.5 12h9"/></svg>',
+    variable: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="11" height="8" rx="1.5"/><path d="M5.5 8h5"/></svg>',
+    class: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5 13.5 8 8 13.5 2.5 8 8 2.5z"/></svg>',
 };
 
-function scoreMatch(label, prefix) {
-    if (!prefix) return 1;
+const KIND_CLASS = {
+    tag: 'is-tag',
+    snippet: 'is-snippet',
+    attr: 'is-attr',
+    value: 'is-value',
+    property: 'is-prop',
+    function: 'is-fn',
+    keyword: 'is-kw',
+    variable: 'is-var',
+    class: 'is-cls',
+};
+
+function isWordBoundary(label, idx) {
+    if (idx === 0) return true;
+    const prev = label[idx - 1];
+    const curr = label[idx];
+    if (prev === '-' || prev === ':' || prev === '_' || prev === '.' || prev === '/') return true;
+    return prev >= 'a' && prev <= 'z' && curr >= 'A' && curr <= 'Z';
+}
+
+/**
+ * VS Code style matcher returning { score, indices } or null when unmatched.
+ * In strictPrefix mode (bare HTML tags), only startsWith matches are accepted.
+ */
+function matchLabel(label, prefix, strictPrefix = false) {
+    if (!prefix) return { score: 1, indices: [] };
     const hay = label.toLowerCase();
     const needle = prefix.toLowerCase();
-    if (hay === needle) return 100;
-    if (hay.startsWith(needle)) return 80 - Math.min(20, hay.length - needle.length);
-    const idx = hay.indexOf(needle);
-    if (idx >= 0) return 40 - Math.min(20, idx);
-    return 0;
+
+    if (hay === needle) {
+        return { score: 120, indices: Array.from({ length: needle.length }, (_, i) => i) };
+    }
+    if (hay.startsWith(needle)) {
+        return {
+            score: 95 - Math.min(20, hay.length - needle.length),
+            indices: Array.from({ length: needle.length }, (_, i) => i),
+        };
+    }
+    if (strictPrefix) return null;
+
+    // Contiguous match starting at a word boundary (e.g. 'verify' in 'meta:verify', 'radius' in 'border-radius')
+    let searchPos = hay.indexOf(needle);
+    while (searchPos >= 0) {
+        if (isWordBoundary(label, searchPos)) {
+            return {
+                score: 72 - Math.min(18, searchPos),
+                indices: Array.from({ length: needle.length }, (_, i) => searchPos + i),
+            };
+        }
+        searchPos = hay.indexOf(needle, searchPos + 1);
+    }
+
+    // VS Code fuzzy subsequence starting on a word boundary (e.g. 'qs' -> 'querySelector', 'bgc' -> 'background-color')
+    let startPos = hay.indexOf(needle[0]);
+    while (startPos >= 0 && !isWordBoundary(label, startPos)) {
+        startPos = hay.indexOf(needle[0], startPos + 1);
+    }
+    if (startPos < 0) return null;
+
+    const indices = [startPos];
+    let boundaryHits = 1;
+    let cursor = startPos + 1;
+    for (let ni = 1; ni < needle.length; ni += 1) {
+        const ch = needle[ni];
+        let pick = -1;
+        // Prefer next word-boundary occurrence first, then earliest occurrence
+        for (let hi = cursor; hi < hay.length; hi += 1) {
+            if (hay[hi] === ch) {
+                if (isWordBoundary(label, hi)) {
+                    pick = hi;
+                    boundaryHits += 1;
+                    break;
+                }
+                if (pick < 0) pick = hi;
+            }
+        }
+        if (pick < 0) return null;
+        indices.push(pick);
+        cursor = pick + 1;
+    }
+
+    const span = indices[indices.length - 1] - indices[0];
+    return { score: 52 + boundaryHits * 6 - Math.min(25, span), indices };
 }
 
 function applySnippet(cm, data, completion) {
@@ -500,31 +579,41 @@ function applySnippet(cm, data, completion) {
 
 function renderHintItem(element, _data, completion) {
     const doc = element.ownerDocument;
-    const badgeInfo = KIND_BADGE[completion.kind] || KIND_BADGE.variable;
+    const kind = completion.kind || 'variable';
 
-    const badge = doc.createElement('span');
-    badge.className = `oyiso-cm-hint-kind ${badgeInfo.cls}`;
-    badge.textContent = badgeInfo.text;
+    const iconWrap = doc.createElement('span');
+    iconWrap.className = `oyiso-cm-hint-icon ${KIND_CLASS[kind] || 'is-var'}`;
+    iconWrap.setAttribute('data-kind', kind);
+    iconWrap.setAttribute('aria-hidden', 'true');
+    iconWrap.innerHTML = KIND_ICON_SVG[kind] || KIND_ICON_SVG.variable;
 
     const labelEl = doc.createElement('span');
     labelEl.className = 'oyiso-cm-hint-label';
-    const prefix = completion.matchPrefix || '';
     const label = completion.label || completion.text || '';
-    const idx = prefix ? label.toLowerCase().indexOf(prefix.toLowerCase()) : -1;
-    if (idx >= 0 && prefix.length > 0) {
-        if (idx > 0) labelEl.appendChild(doc.createTextNode(label.slice(0, idx)));
-        const mark = doc.createElement('mark');
-        mark.className = 'oyiso-cm-hint-match';
-        mark.textContent = label.slice(idx, idx + prefix.length);
-        labelEl.appendChild(mark);
-        if (idx + prefix.length < label.length) {
-            labelEl.appendChild(doc.createTextNode(label.slice(idx + prefix.length)));
+    const matchSet = new Set(completion.matchIndices || []);
+
+    if (matchSet.size > 0) {
+        let i = 0;
+        while (i < label.length) {
+            const matched = matchSet.has(i);
+            let j = i + 1;
+            while (j < label.length && matchSet.has(j) === matched) j += 1;
+            const chunk = label.slice(i, j);
+            if (matched) {
+                const mark = doc.createElement('mark');
+                mark.className = 'oyiso-cm-hint-match';
+                mark.textContent = chunk;
+                labelEl.appendChild(mark);
+            } else {
+                labelEl.appendChild(doc.createTextNode(chunk));
+            }
+            i = j;
         }
     } else {
         labelEl.textContent = label;
     }
 
-    element.appendChild(badge);
+    element.appendChild(iconWrap);
     element.appendChild(labelEl);
 
     if (completion.detail) {
@@ -535,32 +624,32 @@ function renderHintItem(element, _data, completion) {
     }
 }
 
-function buildCompletion(entry, from, to, prefix) {
+function buildCompletion(entry, from, to, match) {
     return {
         text: entry.label,
         label: entry.label,
         kind: entry.kind || 'variable',
         detail: entry.detail || '',
         insert: entry.insert ?? entry.label,
-        matchPrefix: prefix,
+        matchIndices: match.indices,
         from,
         to,
         hint: applySnippet,
         render: renderHintItem,
-        _score: (entry.boost || 0) + scoreMatch(entry.label, prefix),
+        _score: (entry.boost || 0) + match.score,
     };
 }
 
-function finalizeList(entries, from, to, prefix, limit = 36) {
+function finalizeList(entries, from, to, prefix, { limit = 24, strictPrefix = false } = {}) {
     const seen = new Set();
     const list = [];
     for (const entry of entries) {
         const key = `${entry.kind || ''}:${entry.label}`;
         if (seen.has(key)) continue;
-        const score = (entry.boost || 0) + scoreMatch(entry.label, prefix);
-        if (prefix && score <= 0) continue;
+        const match = matchLabel(entry.label, prefix, strictPrefix);
+        if (!match) continue;
         seen.add(key);
-        list.push(buildCompletion(entry, from, to, prefix));
+        list.push(buildCompletion(entry, from, to, match));
     }
     list.sort((a, b) => b._score - a._score || a.label.localeCompare(b.label));
     if (!list.length) return null;
@@ -667,7 +756,15 @@ function getHtmlHints(cm, cur, lineBefore, token) {
         return finalizeList(entries, from, cur, prefix);
     }
 
-    // 5. Bare HTML tag / Emmet snippet without '<' (e.g., typing 'a', 'div', 'scr', 'sty', 'me', 'li', '!--')
+    // 5. Bare HTML tag / Emmet snippet without '<' (strict prefix only; suppressed inside text prose tags)
+    const parentTag = (
+        token?.state?.htmlState?.context?.tagName
+        || token?.state?.curState?.htmlState?.context?.tagName
+        || ''
+    ).toLowerCase();
+    if (parentTag && TEXT_PROSE_TAGS.has(parentTag)) {
+        return null;
+    }
     const bareMatch = lineBefore.match(/(?:^|[\s>])([a-zA-Z!][a-zA-Z0-9:!-]*)$/);
     if (bareMatch) {
         const prefix = bareMatch[1];
@@ -679,7 +776,7 @@ function getHtmlHints(cm, cur, lineBefore, token) {
         for (const [tag, insert, detail] of HTML_TAGS) {
             entries.push({ label: tag, kind: 'tag', insert, detail });
         }
-        return finalizeList(entries, from, cur, prefix);
+        return finalizeList(entries, from, cur, prefix, { strictPrefix: true });
     }
 
     return null;
