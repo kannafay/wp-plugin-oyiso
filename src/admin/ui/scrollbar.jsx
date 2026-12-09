@@ -103,18 +103,31 @@ export function useWorkspaceScrollbar(form) {
     }, [form]);
 }
 
+function joinClasses(...parts) {
+    return parts.filter(Boolean).join(' ') || undefined;
+}
+
+function setBoolAttr(node, name, active) {
+    const has = node.hasAttribute(name);
+    if (active === has) return;
+    if (active) node.setAttribute(name, 'true');
+    else node.removeAttribute(name);
+}
+
 export function OverlayScrollBox({
     as: Tag = 'div',
     className,
     viewportClassName,
     contentClassName,
     options,
+    fade = false,
     viewportRef,
     children,
     ...props
 }) {
     const hostRef = useRef(null);
     const innerViewportRef = useRef(null);
+    const instanceRef = useRef(null);
     const optionsRef = useRef(options);
     optionsRef.current = options;
 
@@ -127,18 +140,78 @@ export function OverlayScrollBox({
             { target, elements: { viewport } },
             mergeOptions(optionsRef.current)
         );
-        return () => instance.destroy();
+        instanceRef.current = instance;
+        return () => {
+            instanceRef.current = null;
+            instance.destroy();
+        };
     }, []);
 
+    useEffect(() => {
+        const viewport = innerViewportRef.current;
+        if (!viewport) return undefined;
+
+        if (!fade) {
+            setBoolAttr(viewport, 'data-fade-top', false);
+            setBoolAttr(viewport, 'data-fade-bottom', false);
+            return undefined;
+        }
+
+        const syncFade = () => {
+            const scrollTop = viewport.scrollTop;
+            const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+            setBoolAttr(viewport, 'data-fade-top', scrollTop > 1);
+            setBoolAttr(viewport, 'data-fade-bottom', viewport.clientHeight > 0 && maxScroll - scrollTop > 1);
+        };
+
+        syncFade();
+        viewport.addEventListener('scroll', syncFade, { passive: true });
+        if (typeof window !== 'undefined') {
+            window.addEventListener('resize', syncFade, { passive: true });
+        }
+
+        let ro = null;
+        if (typeof ResizeObserver === 'function') {
+            ro = new ResizeObserver(syncFade);
+            ro.observe(viewport);
+            if (viewport.firstElementChild) {
+                ro.observe(viewport.firstElementChild);
+            }
+        }
+
+        const instance = instanceRef.current;
+        const offOs = instance
+            ? instance.on({ initialized: syncFade, updated: syncFade, scroll: syncFade })
+            : null;
+
+        return () => {
+            viewport.removeEventListener('scroll', syncFade);
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('resize', syncFade);
+            }
+            ro?.disconnect();
+            if (offOs && instance && !instance.state().destroyed) {
+                offOs();
+            }
+            setBoolAttr(viewport, 'data-fade-top', false);
+            setBoolAttr(viewport, 'data-fade-bottom', false);
+        };
+    }, [fade]);
+
     return (
-        <Tag ref={hostRef} className={className} data-overlayscrollbars-initialize="" {...props}>
+        <Tag
+            ref={hostRef}
+            className={joinClasses(className, fade && 'oyiso-scroll-fade')}
+            data-overlayscrollbars-initialize=""
+            {...props}
+        >
             <div
                 ref={node => {
                     innerViewportRef.current = node;
                     if (typeof viewportRef === 'function') viewportRef(node);
                     else if (viewportRef) viewportRef.current = node;
                 }}
-                className={viewportClassName}
+                className={joinClasses(viewportClassName, fade && 'oyiso-scroll-fade-viewport')}
             >
                 {contentClassName ? <div className={contentClassName}>{children}</div> : children}
             </div>

@@ -141,6 +141,7 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
                 viewportClassName="oyiso-settings-sidebar-viewport"
                 contentClassName="oyiso-settings-sidebar-content"
                 viewportRef={viewportRef}
+                fade
             >
                 {overview ? (
                     <a

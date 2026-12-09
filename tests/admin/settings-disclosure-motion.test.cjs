@@ -1978,3 +1978,44 @@ test('sidebar pins brand title and search box outside the scrollable menu viewpo
     await settle();
     assert.equal(header.getAttribute('data-scrolled'), null);
 });
+
+test('OverlayScrollBox fade toggles top and bottom gradient mask attributes based on scroll edges', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const scrollHost = f.document.querySelector('.oyiso-settings-sidebar-scroll');
+    const viewport = f.document.querySelector('.oyiso-settings-sidebar-viewport');
+    assert.ok(scrollHost && viewport, 'sidebar scroll host and viewport should exist');
+    assert.ok(scrollHost.classList.contains('oyiso-scroll-fade'), 'fade-enabled scroll host should have oyiso-scroll-fade class');
+    assert.ok(viewport.classList.contains('oyiso-scroll-fade-viewport'), 'fade-enabled viewport should have oyiso-scroll-fade-viewport class');
+
+    let clientHeight = 400;
+    let scrollHeight = 800;
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, get: () => clientHeight });
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+
+    // 1. At top with vertical overflow: bottom fade only.
+    viewport.scrollTop = 0;
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(viewport.getAttribute('data-fade-top'), null, 'no top fade at scrollTop 0');
+    assert.equal(viewport.getAttribute('data-fade-bottom'), 'true', 'bottom fade active when content overflows below');
+
+    // 2. Scrolled to middle: both top and bottom fades active.
+    viewport.scrollTop = 120;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    assert.equal(viewport.getAttribute('data-fade-top'), 'true', 'top fade active when scrolled down');
+    assert.equal(viewport.getAttribute('data-fade-bottom'), 'true', 'bottom fade remains active in middle');
+
+    // 3. Scrolled to bottom (within 1px subpixel tolerance): top fade only.
+    viewport.scrollTop = 399.5;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    assert.equal(viewport.getAttribute('data-fade-top'), 'true', 'top fade remains active at bottom');
+    assert.equal(viewport.getAttribute('data-fade-bottom'), null, 'bottom fade clears at bottom within 1px tolerance');
+
+    // 4. No overflow: neither fade active.
+    scrollHeight = 360;
+    viewport.scrollTop = 0;
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    assert.equal(viewport.getAttribute('data-fade-top'), null, 'no top fade when content fits');
+    assert.equal(viewport.getAttribute('data-fade-bottom'), null, 'no bottom fade when content fits');
+});
