@@ -25,6 +25,7 @@ function createFakeCodeEditor(window) {
     return {
         instances,
         CodeMirror: {
+            Pass: Symbol('Pass'),
             innerMode(_mode, state) {
                 return { mode: { name: state?.innerMode || 'xml' } };
             },
@@ -118,6 +119,9 @@ function createFakeCodeEditor(window) {
                         cursor = { line: cursor.line, ch: cursor.ch + char.length };
                         emit('change', cm);
                         emit('inputRead', cm, { origin: '+input', text: [char] });
+                    },
+                    getOption(key) {
+                        return options[key];
                     },
                     setOption(key, val) {
                         options[key] = val;
@@ -400,6 +404,25 @@ test('CodeEditor IntelliSense provides HTML tags/snippets/attrs, CSS properties,
     footerCm.simulateType('.');
     const jsResult = footerCm.hintCalls[footerCm.hintCalls.length - 1];
     assert.ok(jsResult?.list.some(item => item.label === 'querySelector'), 'document. must suggest querySelector');
+
+    // 5. Smart Enter between matching HTML tags and brackets indents middle line & pushes closing tag down
+    const enterHandler = footerCm.options.extraKeys.Enter;
+    footerCm.setValue('  <div></div>');
+    footerCm.setCursor({ line: 0, ch: 7 });
+    enterHandler(footerCm);
+    assert.equal(footerCm.getValue(), '  <div>\n    \n  </div>');
+    assert.deepEqual(footerCm.getCursor(), { line: 1, ch: 4 });
+
+    footerCm.setValue('body {}');
+    footerCm.setCursor({ line: 0, ch: 6 });
+    enterHandler(footerCm);
+    assert.equal(footerCm.getValue(), 'body {\n  \n}');
+    assert.deepEqual(footerCm.getCursor(), { line: 1, ch: 2 });
+
+    // Non-matching cursor position passes through to CodeMirror default Enter
+    footerCm.setValue('const x = 1;');
+    footerCm.setCursor({ line: 0, ch: 12 });
+    assert.equal(enterHandler(footerCm), fake.CodeMirror.Pass);
 });
 
 test('CodeEditor falls back cleanly when wp.codeEditor is unavailable', async t => {

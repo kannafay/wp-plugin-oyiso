@@ -385,6 +385,45 @@ export function CodeEditor({ field, config, inputProps }) {
                         syncBodyPopupTheme(themeRef.current);
                         cm.showHint?.(hintOptions);
                     },
+                    Enter: cm => {
+                        const pass = window.wp?.CodeMirror?.Pass;
+                        if (cm.somethingSelected()) return pass;
+                        const cur = cm.getCursor();
+                        const line = cm.getLine(cur.line) || '';
+                        const before = line.slice(0, cur.ch);
+                        const after = line.slice(cur.ch);
+                        const indent = (line.match(/^[ \t]*/) || [''])[0];
+                        const unit = ' '.repeat(cm.getOption('indentUnit') || 2);
+
+                        const openTagMatch = before.match(/<([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^>]*)?>\s*$/);
+                        const closeTagMatch = after.match(/^\s*<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>/);
+                        const betweenTags = Boolean(
+                            openTagMatch
+                            && closeTagMatch
+                            && !before.trimEnd().endsWith('/>')
+                            && openTagMatch[1].toLowerCase() === closeTagMatch[1].toLowerCase()
+                        );
+
+                        const trimmedBefore = before.trimEnd();
+                        const trimmedAfter = after.trimStart();
+                        const betweenBrackets = (trimmedBefore.endsWith('{') && trimmedAfter.startsWith('}'))
+                            || (trimmedBefore.endsWith('[') && trimmedAfter.startsWith(']'))
+                            || (trimmedBefore.endsWith('(') && trimmedAfter.startsWith(')'));
+
+                        if (!betweenTags && !betweenBrackets) return pass;
+
+                        const fromCh = before.replace(/[ \t]+$/, '').length;
+                        const toCh = cur.ch + (after.length - after.replace(/^[ \t]+/, '').length);
+                        cm.operation(() => {
+                            cm.replaceRange(
+                                '\n' + indent + unit + '\n' + indent,
+                                { line: cur.line, ch: fromCh },
+                                { line: cur.line, ch: toCh },
+                                '+input'
+                            );
+                            cm.setCursor({ line: cur.line + 1, ch: indent.length + unit.length });
+                        });
+                    },
                     Tab: cm => {
                         if (cm.somethingSelected()) {
                             cm.indentSelection('add');

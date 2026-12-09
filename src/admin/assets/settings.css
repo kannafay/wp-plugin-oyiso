@@ -3238,7 +3238,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-gutter-fg: #6e7681;
     --cm-gutter-active: #c6c6c6;
     --cm-active-line: rgba(255, 255, 255, 0.045);
-    --cm-selection: rgba(38, 79, 120, 0.85);
+    --cm-selection: rgba(38, 79, 120, 0.9);
+    --cm-selection-inactive: rgba(58, 61, 65, 0.85);
     --cm-cursor: #aeafad;
     --cm-tool-fg: #a1a8b8;
     --cm-tool-hover-bg: rgba(255, 255, 255, 0.08);
@@ -3301,7 +3302,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-gutter-fg: #94a3b8;
     --cm-gutter-active: #1f2328;
     --cm-active-line: rgba(56, 88, 233, 0.045);
-    --cm-selection: rgba(56, 88, 233, 0.16);
+    --cm-selection: rgba(173, 214, 255, 0.65);
+    --cm-selection-inactive: rgba(229, 235, 241, 0.85);
     --cm-cursor: var(--oyiso-color-primary);
     --cm-tool-fg: #64748b;
     --cm-tool-hover-bg: rgba(15, 23, 42, 0.06);
@@ -3600,10 +3602,26 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-code-editor .CodeMirror-selected {
-    background: var(--cm-selection);
+    background: var(--cm-selection-inactive);
 }
 
 .oyiso-code-editor .CodeMirror-focused .CodeMirror-selected {
+    background: var(--cm-selection);
+}
+
+.oyiso-code-editor .CodeMirror ::selection,
+.oyiso-code-editor .CodeMirror-line::selection,
+.oyiso-code-editor .CodeMirror-line > span::selection,
+.oyiso-code-editor .CodeMirror-line > span > span::selection,
+.oyiso-code-editor textarea.oyiso-code-textarea::selection {
+    background: var(--cm-selection);
+}
+
+.oyiso-code-editor .CodeMirror ::-moz-selection,
+.oyiso-code-editor .CodeMirror-line::-moz-selection,
+.oyiso-code-editor .CodeMirror-line > span::-moz-selection,
+.oyiso-code-editor .CodeMirror-line > span > span::-moz-selection,
+.oyiso-code-editor textarea.oyiso-code-textarea::-moz-selection {
     background: var(--cm-selection);
 }
 
