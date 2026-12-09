@@ -460,6 +460,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
     const [focused, setFocused] = useState(false);
     const [internalCopied, setInternalCopied] = useState(false);
     const [codeValue, setCodeValue] = useState(initialValue);
+    const [savedValue, setSavedValue] = useState(initialValue);
     const [height, setHeight] = useState(resolvedHeight);
     const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
     const [stats, setStats] = useState(() => ({
@@ -535,6 +536,22 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         document.addEventListener(THEME_EVENT, onThemeSync);
         return () => document.removeEventListener(THEME_EVENT, onThemeSync);
     }, []);
+
+    useEffect(() => {
+        if (isReadOnly) return undefined;
+        function onSettingsSaved() {
+            const current = editorRef.current
+                ? editorRef.current.getValue()
+                : (textareaRef.current?.value ?? '');
+            setSavedValue(current);
+        }
+        document.addEventListener('oyiso-settings-saved', onSettingsSaved);
+        document.addEventListener('oyiso-settings-restored', onSettingsSaved);
+        return () => {
+            document.removeEventListener('oyiso-settings-saved', onSettingsSaved);
+            document.removeEventListener('oyiso-settings-restored', onSettingsSaved);
+        };
+    }, [isReadOnly]);
 
     useEffect(() => {
         syncBodyPopupTheme(theme);
@@ -1217,6 +1234,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
 
     const hasLintIssues = !isReadOnly && (lintState.errors > 0 || lintState.warnings > 0);
     const isLocked = Boolean(inputProps?.disabled || isReadOnly);
+    const isDirty = !isReadOnly && codeValue !== savedValue;
     const copied = externalCopied !== undefined ? Boolean(externalCopied) : internalCopied;
     const copyExtraProps = copyAttr ? { [copyAttr]: '' } : null;
 
@@ -1228,6 +1246,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 + (focused ? ' is-focused' : '')
                 + (fullscreen ? ' is-fullscreen' : '')
                 + (isReadOnly ? ' is-readonly' : '')
+                + (isDirty ? ' is-dirty' : '')
             }
             data-theme={theme}
             data-wrap={wrap ? 'true' : 'false'}
@@ -1242,6 +1261,11 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 <div className="oyiso-code-editor-tab">
                     <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
                     <span className="oyiso-code-editor-filename">{meta.filename}</span>
+                    {isDirty ? (
+                        <SettingsTooltip content="未保存更改">
+                            <span className="oyiso-code-editor-dirty-dot" aria-label="未保存更改" />
+                        </SettingsTooltip>
+                    ) : null}
                 </div>
 
                 <div className="oyiso-code-editor-actions">

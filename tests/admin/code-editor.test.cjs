@@ -766,3 +766,38 @@ test('CodeEditor animates chevron rotation, fold pill and code rows on fold and 
     marker.dispatchEvent(dbl);
     assert.equal(dbl.defaultPrevented, true);
 });
+
+test('CodeEditor shows VS Code dirty dot on unsaved edits and clears it on undo or save', async t => {
+    const { window, document, fake } = mountEditors(t);
+    await flush();
+
+    const shell = document.querySelector('.oyiso-code-editor');
+    const headCm = fake.instances[0].codemirror;
+    const initial = headCm.getValue();
+
+    // Clean initially
+    assert.equal(shell.classList.contains('is-dirty'), false);
+    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+
+    // Editing shows dirty dot
+    headCm.setValue(initial + '\n<!-- edited -->');
+    await flush();
+    assert.equal(shell.classList.contains('is-dirty'), true);
+    assert.ok(shell.querySelector('.oyiso-code-editor-dirty-dot'));
+
+    // Reverting content back to baseline clears dirty dot
+    headCm.setValue(initial);
+    await flush();
+    assert.equal(shell.classList.contains('is-dirty'), false);
+    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+
+    // Editing again and saving settings clears dirty dot with new baseline
+    headCm.setValue(initial + '\n<!-- saved -->');
+    await flush();
+    assert.ok(shell.querySelector('.oyiso-code-editor-dirty-dot'));
+
+    document.dispatchEvent(new window.CustomEvent('oyiso-settings-saved', { detail: { operation: 'save' } }));
+    await flush();
+    assert.equal(shell.classList.contains('is-dirty'), false);
+    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+});

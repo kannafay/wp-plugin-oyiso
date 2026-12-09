@@ -3238,6 +3238,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-border: #2a2b2c;
     --cm-border-hover: #3d3d3e;
     --cm-fg: #cccccc;
+    --cm-dirty-dot: #e6edf3;
     --cm-muted: #8b949e;
     --cm-gutter-bg: #121314;
     --cm-gutter-border: transparent;
@@ -3312,6 +3313,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-border: #d8dee4;
     --cm-border-hover: #b7c5dd;
     --cm-fg: #1f2328;
+    --cm-dirty-dot: #24292f;
     --cm-muted: #656d76;
     --cm-gutter-bg: #ffffff;
     --cm-gutter-border: transparent;
@@ -3458,6 +3460,28 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.oyiso-code-editor-dirty-dot {
+    display: inline-block;
+    inline-size: 8px;
+    block-size: 8px;
+    margin-inline-start: 2px;
+    border-radius: 999px;
+    background: var(--cm-dirty-dot);
+    flex: none;
+    animation: oyiso-dirty-dot-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes oyiso-dirty-dot-in {
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
 
 .oyiso-code-editor-lang {
