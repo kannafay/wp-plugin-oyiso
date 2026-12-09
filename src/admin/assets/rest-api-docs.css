@@ -6,22 +6,22 @@
     --rest-api-row: var(--oyiso-row-border, #eef2f8);
     --rest-api-surface: var(--oyiso-sidebar, #f7f9fc);
 
-    /* VS Code Dark+ Editor Palette */
-    --vscode-bg: #1e1e1e;
-    --vscode-bar: #252526;
-    --vscode-border: #2d2d30;
-    --vscode-gutter: #858585;
-    --vscode-fg: #d4d4d4;
-    --vscode-key: #9cdcfe;
-    --vscode-string: #ce9178;
-    --vscode-number: #b5cea8;
-    --vscode-keyword: #569cd6;
-    --vscode-command: #dcdcaa;
-    --vscode-method: #c586c0;
-    --vscode-comment: #6a9955;
+    /* VS Code Dark 2026 Editor Palette */
+    --vscode-bg: #121314;
+    --vscode-bar: #191a1b;
+    --vscode-border: #2a2b2c;
+    --vscode-gutter: #5b5c5c;
+    --vscode-fg: #e6edf3;
+    --vscode-key: #79c0ff;
+    --vscode-string: #a5d6ff;
+    --vscode-number: #79c0ff;
+    --vscode-keyword: #ff7b72;
+    --vscode-command: #d2a8ff;
+    --vscode-method: #7ee787;
+    --vscode-comment: #8b949e;
     --vscode-brace-0: #ffd700;
-    --vscode-brace-1: #da70d6;
-    --vscode-brace-2: #179fff;
+    --vscode-brace-1: #d2a8ff;
+    --vscode-brace-2: #79c0ff;
 
     container-type: inline-size;
     color: var(--rest-api-ink);
@@ -349,20 +349,27 @@
 
 .oyiso-vscode-bar {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 10px;
     min-block-size: 38px;
-    padding: 6px 12px 6px 14px;
+    padding: 5px 10px 0 8px;
     border-block-end: 1px solid var(--vscode-border);
     background: var(--vscode-bar);
 }
 
 .oyiso-vscode-tab {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-inline-size: 0;
+    margin-block-end: -1px;
+    padding: 6px 12px 7px;
+    border: 1px solid var(--vscode-border);
+    border-block-end: 1px solid var(--vscode-bg);
+    border-radius: 7px 7px 0 0;
+    background: var(--vscode-bg);
 }
 
 .oyiso-vscode-lang-icon {
@@ -403,6 +410,7 @@
     justify-content: center;
     inline-size: 28px;
     block-size: 28px;
+    margin-block-end: 5px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 6px;

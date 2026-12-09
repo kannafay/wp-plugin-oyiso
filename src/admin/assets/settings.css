@@ -3230,57 +3230,58 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-code-editor {
-    --cm-bg: #1e1e1e;
-    --cm-bar: #252526;
-    --cm-status: #181818;
-    --cm-border: #2d2d30;
-    --cm-border-hover: #3e3e42;
-    --cm-fg: #d4d4d4;
+    /* VS Code Dark 2026 (2026-dark.json) */
+    --cm-bg: #121314;
+    --cm-bar: #191a1b;
+    --cm-status: #191a1b;
+    --cm-border: #2a2b2c;
+    --cm-border-hover: #3d3d3e;
+    --cm-fg: #e6edf3;
     --cm-muted: #8b949e;
-    --cm-gutter-bg: #1e1e1e;
-    --cm-gutter-border: #2a2a2d;
-    --cm-gutter-fg: #6e7681;
-    --cm-gutter-active: #c6c6c6;
-    --cm-active-line: rgba(255, 255, 255, 0.045);
-    --cm-selection: rgba(38, 79, 120, 0.9);
-    --cm-selection-inactive: rgba(58, 61, 65, 0.85);
-    --cm-cursor: #aeafad;
-    --cm-tool-fg: #a1a8b8;
+    --cm-gutter-bg: #121314;
+    --cm-gutter-border: #222324;
+    --cm-gutter-fg: #5b5c5c;
+    --cm-gutter-active: #e6edf3;
+    --cm-active-line: #1d1e1f;
+    --cm-selection: rgba(57, 148, 188, 0.36);
+    --cm-selection-inactive: rgba(88, 96, 105, 0.34);
+    --cm-cursor: #e6edf3;
+    --cm-tool-fg: #8c8c8c;
     --cm-tool-hover-bg: rgba(255, 255, 255, 0.08);
-    --cm-tool-hover-fg: #ffffff;
-    --cm-tool-active-bg: rgba(56, 88, 233, 0.24);
-    --cm-tool-active-fg: #93b4ff;
+    --cm-tool-hover-fg: #e6edf3;
+    --cm-tool-active-bg: rgba(57, 148, 188, 0.22);
+    --cm-tool-active-fg: #79c0ff;
     --cm-badge-bg: rgba(255, 255, 255, 0.07);
-    --cm-badge-fg: #9da5b4;
-    --cm-sep: rgba(255, 255, 255, 0.1);
-    --cm-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
-    --cm-placeholder: #6a737d;
-    --cm-scroll-thumb: rgba(148, 163, 184, 0.26);
-    --cm-scroll-thumb-hover: rgba(148, 163, 184, 0.44);
-    --cm-dialog-bg: #252526;
-    --cm-dialog-input: #3c3c3c;
-    --cm-dialog-border: #454545;
+    --cm-badge-fg: #8b949e;
+    --cm-sep: #2a2b2c;
+    --cm-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+    --cm-placeholder: #5b5c5c;
+    --cm-scroll-thumb: rgba(140, 140, 140, 0.28);
+    --cm-scroll-thumb-hover: rgba(140, 140, 140, 0.48);
+    --cm-dialog-bg: #202122;
+    --cm-dialog-input: #121314;
+    --cm-dialog-border: #313132;
 
-    /* VS Code Dark+ Syntax Tokens */
-    --cm-tag: #569cd6;
-    --cm-bracket: #808080;
-    --cm-attribute: #9cdcfe;
-    --cm-string: #ce9178;
-    --cm-keyword: #c586c0;
-    --cm-atom: #569cd6;
-    --cm-number: #b5cea8;
-    --cm-def: #dcdcaa;
-    --cm-variable: #9cdcfe;
+    /* VS Code Dark 2026 Syntax Tokens */
+    --cm-tag: #7ee787;
+    --cm-bracket: #8b949e;
+    --cm-attribute: #79c0ff;
+    --cm-string: #a5d6ff;
+    --cm-keyword: #ff7b72;
+    --cm-atom: #79c0ff;
+    --cm-number: #79c0ff;
+    --cm-def: #d2a8ff;
+    --cm-variable: #e6edf3;
     --cm-type: #4ec9b0;
-    --cm-property: #9cdcfe;
-    --cm-qualifier: #d7ba7d;
-    --cm-operator: #d4d4d4;
-    --cm-meta: #569cd6;
-    --cm-comment: #6a9955;
-    --cm-error: #f48771;
-    --cm-match-bg: rgba(56, 139, 253, 0.22);
+    --cm-property: #79c0ff;
+    --cm-qualifier: #d2a8ff;
+    --cm-operator: #bbbebf;
+    --cm-meta: #79c0ff;
+    --cm-comment: #8b949e;
+    --cm-error: #ff7b72;
+    --cm-match-bg: rgba(57, 148, 188, 0.22);
     --cm-match-outline: rgba(121, 192, 255, 0.48);
-    --cm-occ-bg: rgba(255, 255, 255, 0.09);
+    --cm-occ-bg: rgba(255, 255, 255, 0.08);
 
     color-scheme: dark;
     display: flex;
@@ -3294,57 +3295,58 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-code-editor[data-theme="light"] {
+    /* VS Code Light 2026 (2026-light.json) */
     --cm-bg: #ffffff;
-    --cm-bar: #f6f8fb;
-    --cm-status: #f8fafc;
-    --cm-border: var(--oyiso-input);
+    --cm-bar: #f6f8fa;
+    --cm-status: #f6f8fa;
+    --cm-border: #d8dee4;
     --cm-border-hover: #b7c5dd;
     --cm-fg: #1f2328;
-    --cm-muted: #64748b;
-    --cm-gutter-bg: #fafbfd;
-    --cm-gutter-border: var(--oyiso-border);
-    --cm-gutter-fg: #94a3b8;
+    --cm-muted: #656d76;
+    --cm-gutter-bg: #ffffff;
+    --cm-gutter-border: #eef1f4;
+    --cm-gutter-fg: #8c959f;
     --cm-gutter-active: #1f2328;
-    --cm-active-line: rgba(56, 88, 233, 0.045);
-    --cm-selection: rgba(173, 214, 255, 0.65);
-    --cm-selection-inactive: rgba(229, 235, 241, 0.85);
-    --cm-cursor: var(--oyiso-color-primary);
-    --cm-tool-fg: #64748b;
-    --cm-tool-hover-bg: rgba(15, 23, 42, 0.06);
-    --cm-tool-hover-fg: #0f172a;
-    --cm-tool-active-bg: rgba(56, 88, 233, 0.12);
-    --cm-tool-active-fg: var(--oyiso-color-primary);
-    --cm-badge-bg: rgba(15, 23, 42, 0.06);
-    --cm-badge-fg: #475569;
-    --cm-sep: var(--oyiso-border);
+    --cm-active-line: #f6f8fa;
+    --cm-selection: rgba(9, 105, 218, 0.18);
+    --cm-selection-inactive: rgba(140, 149, 159, 0.2);
+    --cm-cursor: #0969da;
+    --cm-tool-fg: #656d76;
+    --cm-tool-hover-bg: rgba(31, 35, 40, 0.06);
+    --cm-tool-hover-fg: #1f2328;
+    --cm-tool-active-bg: rgba(9, 105, 218, 0.12);
+    --cm-tool-active-fg: #0969da;
+    --cm-badge-bg: rgba(31, 35, 40, 0.06);
+    --cm-badge-fg: #57606a;
+    --cm-sep: #d8dee4;
     --cm-shadow: 0 1px 2px rgba(20, 25, 38, 0.03);
-    --cm-placeholder: #94a3b8;
-    --cm-scroll-thumb: rgba(100, 116, 139, 0.28);
-    --cm-scroll-thumb-hover: rgba(100, 116, 139, 0.48);
-    --cm-dialog-bg: #f8fafc;
+    --cm-placeholder: #8c959f;
+    --cm-scroll-thumb: rgba(100, 116, 139, 0.26);
+    --cm-scroll-thumb-hover: rgba(100, 116, 139, 0.46);
+    --cm-dialog-bg: #f6f8fa;
     --cm-dialog-input: #ffffff;
-    --cm-dialog-border: var(--oyiso-input);
+    --cm-dialog-border: #d0d7de;
 
-    /* VS Code Light+ Syntax Tokens */
-    --cm-tag: #800000;
+    /* VS Code Light 2026 Syntax Tokens */
+    --cm-tag: #116329;
     --cm-bracket: #6e7781;
-    --cm-attribute: #e50000;
-    --cm-string: #0451a5;
-    --cm-keyword: #af00db;
-    --cm-atom: #0000ff;
-    --cm-number: #098658;
-    --cm-def: #795e26;
-    --cm-variable: #001080;
-    --cm-type: #267f99;
-    --cm-property: #001080;
-    --cm-qualifier: #800000;
+    --cm-attribute: #0550ae;
+    --cm-string: #0a3069;
+    --cm-keyword: #cf222e;
+    --cm-atom: #0550ae;
+    --cm-number: #0550ae;
+    --cm-def: #8250df;
+    --cm-variable: #1f2328;
+    --cm-type: #953800;
+    --cm-property: #0550ae;
+    --cm-qualifier: #8250df;
     --cm-operator: #1f2328;
-    --cm-meta: #0000ff;
-    --cm-comment: #008000;
-    --cm-error: #dc2626;
-    --cm-match-bg: rgba(56, 88, 233, 0.14);
-    --cm-match-outline: rgba(56, 88, 233, 0.45);
-    --cm-occ-bg: rgba(56, 88, 233, 0.1);
+    --cm-meta: #0550ae;
+    --cm-comment: #6e7781;
+    --cm-error: #cf222e;
+    --cm-match-bg: rgba(9, 105, 218, 0.14);
+    --cm-match-outline: rgba(9, 105, 218, 0.42);
+    --cm-occ-bg: rgba(9, 105, 218, 0.09);
     color-scheme: light;
 }
 
@@ -3372,24 +3374,31 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: none;
 }
 
-/* Header / Tab Bar */
+/* Header / Tab Bar (VS Code 2026 Active Tab) */
 .oyiso-code-editor-bar {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 12px;
     min-block-size: 38px;
-    padding: 5px 10px 5px 14px;
+    padding: 5px 10px 0 8px;
     border-block-end: 1px solid var(--cm-border);
     background: var(--cm-bar);
     user-select: none;
 }
 
 .oyiso-code-editor-tab {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-inline-size: 0;
+    margin-block-end: -1px;
+    padding: 6px 12px 7px;
+    border: 1px solid var(--cm-border);
+    border-block-end: 1px solid var(--cm-bg);
+    border-radius: 7px 7px 0 0;
+    background: var(--cm-bg);
 }
 
 .oyiso-code-lang-icon {
@@ -3430,6 +3439,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    padding-block-end: 5px;
     flex: none;
 }
 
@@ -4130,28 +4140,28 @@ body.oyiso-cm-popup-themed li.CodeMirror-hint-active .oyiso-cm-hint-match {
 }
 
 body.oyiso-cm-popup-dark .CodeMirror-hints {
-    border-color: #454545;
-    background: #252526;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52);
+    border-color: #313132;
+    background: #202122;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.56);
     color-scheme: dark;
 }
 
 body.oyiso-cm-popup-dark .CodeMirror-hint {
-    color: #cccccc;
+    color: #c9d1d9;
 }
 
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon { color: #75beff; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-tag { color: #75beff; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-snippet { color: #c586c0; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-attr { color: #75beff; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-value { color: #ee9d28; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-prop { color: #75beff; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-fn { color: #b180d7; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-kw { color: #c586c0; }
-body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-cls { color: #ee9d28; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon { color: #79c0ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-tag { color: #7ee787; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-snippet { color: #d2a8ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-attr { color: #79c0ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-value { color: #a5d6ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-prop { color: #79c0ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-fn { color: #d2a8ff; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-kw { color: #ff7b72; }
+body.oyiso-cm-popup-dark .oyiso-cm-hint-icon.is-cls { color: #4ec9b0; }
 
 body.oyiso-cm-popup-dark .oyiso-cm-hint-match {
-    color: #2aaaff;
+    color: #79c0ff;
 }
 
 body.oyiso-cm-popup-dark .oyiso-cm-hint-detail {
@@ -4159,7 +4169,7 @@ body.oyiso-cm-popup-dark .oyiso-cm-hint-detail {
 }
 
 body.oyiso-cm-popup-dark li.CodeMirror-hint-active {
-    background: #04395e;
+    background: #224455;
     color: #ffffff;
 }
 
@@ -4192,10 +4202,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-tooltip {
 
 body.oyiso-cm-popup-dark .CodeMirror-lint-tooltip,
 body.wp-core-ui.oyiso-cm-popup-dark .CodeMirror-lint-tooltip {
-    border-color: #454545;
-    background: #252526;
-    color: #e5e7eb;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+    border-color: #313132;
+    background: #202122;
+    color: #e6edf3;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
 }
 
 body.oyiso-cm-popup-themed .CodeMirror-lint-message-error,
