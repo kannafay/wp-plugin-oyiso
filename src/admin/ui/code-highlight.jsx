@@ -123,6 +123,55 @@ export function HighlightedCode({ code, language = 'json', className = '' }) {
     );
 }
 
+export function CodeLangIcon({ lang = 'html', className = '' }) {
+    const normalized = String(lang || 'html').trim().toLowerCase();
+    const cls = ('oyiso-code-lang-icon ' + className).trim();
+
+    if (normalized === 'html' || normalized === 'xml') {
+        return (
+            <svg className={cls} data-lang="html" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="#E44D26" d="M2 1.5h12l-1.1 11.7L8 14.7l-4.9-1.5L2 1.5z" />
+                <path fill="#F16529" d="M8 2.5v11.1l3.9-1.1.9-10H8z" />
+                <path fill="#FFFFFF" d="M4.6 4.4h6.8l-.2 1.4H6.1l.1 1.5h4.9l-.4 4.1L8 12.2l-2.7-.8-.2-2h1.4l.1 1 1.4.4 1.4-.4.2-1.7H4.9l-.3-4.3z" />
+            </svg>
+        );
+    }
+
+    if (normalized === 'css' || normalized === 'scss' || normalized === 'less') {
+        return (
+            <svg className={cls} data-lang="css" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="#264DE4" d="M2 1.5h12l-1.1 11.7L8 14.7l-4.9-1.5L2 1.5z" />
+                <path fill="#2965F1" d="M8 2.5v11.1l3.9-1.1.9-10H8z" />
+                <path fill="#FFFFFF" d="M4.6 4.4h6.8l-.6 6.8L8 12.1l-2.7-.8-.2-2h1.4l.1 1 1.4.4 1.4-.4.2-1.6H5.2l-.1-1.4h4.7l.1-1.5H4.7l-.1-1.4z" />
+            </svg>
+        );
+    }
+
+    if (normalized === 'js' || normalized === 'javascript') {
+        return (
+            <svg className={cls} data-lang="js" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="13" height="13" rx="2.2" fill="#F7DF1E" />
+                <path fill="#1E1E1E" d="M6.9 6.8v4.5c0 1.2-.7 1.8-1.9 1.8-.8 0-1.4-.3-1.8-.9l1-.7c.2.4.5.5.8.5.4 0 .6-.2.6-.7V6.8h1.3zm3.9 6.3c-1.1 0-1.9-.5-2.3-1.2l1-.7c.3.5.7.8 1.3.8.5 0 .9-.2.9-.6 0-.4-.3-.6-1.1-.9l-.4-.2c-1-.4-1.6-.9-1.6-1.9 0-1 .8-1.8 2-1.8.9 0 1.5.3 2 1.1l-1 .6c-.2-.4-.5-.6-1-.6-.4 0-.7.2-.7.6 0 .4.3.6 1 .8l.4.2c1.2.5 1.8 1 1.8 2 0 1.2-.9 1.9-2.3 1.9z" />
+            </svg>
+        );
+    }
+
+    if (normalized === 'bash' || normalized === 'sh' || normalized === 'shell') {
+        return (
+            <svg className={cls} data-lang="bash" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2.8 4.8 6.4 8l-3.6 3.2M8.2 11.4h5" />
+            </svg>
+        );
+    }
+
+    return (
+        <svg className={cls} data-lang="json" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5.8 3C4.7 3 4.2 3.7 4.2 4.7v1.7c0 .7-.4 1.3-1.2 1.6.8.3 1.2.9 1.2 1.6v1.7c0 1 .5 1.7 1.6 1.7" />
+            <path d="M10.2 3c1.1 0 1.6.7 1.6 1.7v1.7c0 .7.4 1.3 1.2 1.6-.8.3-1.2.9-1.2 1.6v1.7c0 1-.5 1.7-1.6 1.7" />
+        </svg>
+    );
+}
+
 export function VsCodeBlock({
     code,
     language = 'json',
@@ -141,7 +190,7 @@ export function VsCodeBlock({
         <div className="oyiso-vscode-block" data-language={lang}>
             <div className="oyiso-vscode-bar">
                 <div className="oyiso-vscode-tab">
-                    <span className="oyiso-vscode-lang-dot" data-lang={lang} aria-hidden="true" />
+                    <CodeLangIcon lang={lang} className="oyiso-vscode-lang-icon" />
                     <span className="oyiso-vscode-filename">{filename || `example.${lang}`}</span>
                     <span className="oyiso-vscode-lang-badge">{langLabel}</span>
                 </div>

@@ -3382,17 +3382,17 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     min-inline-size: 0;
 }
 
-.oyiso-code-editor-dot {
-    inline-size: 8px;
-    block-size: 8px;
-    border-radius: 999px;
-    background: #e34c26;
+.oyiso-code-lang-icon {
+    inline-size: 15px;
+    block-size: 15px;
     flex: none;
+    display: block;
 }
 
-.oyiso-code-editor-dot[data-lang="css"] { background: #38bdf8; }
-.oyiso-code-editor-dot[data-lang="js"] { background: #f0db4f; }
-.oyiso-code-editor-dot[data-lang="json"] { background: #cbcb41; }
+.oyiso-code-lang-icon[data-lang="json"] { color: #cbcb41; }
+.oyiso-code-lang-icon[data-lang="bash"] { color: #89e051; }
+.oyiso-code-editor[data-theme="light"] .oyiso-code-lang-icon[data-lang="json"] { color: #ca8a04; }
+.oyiso-code-editor[data-theme="light"] .oyiso-code-lang-icon[data-lang="bash"] { color: #16a34a; }
 
 .oyiso-code-editor-filename {
     color: var(--cm-fg);
@@ -3568,10 +3568,16 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     cursor: default;
 }
 
+.oyiso-code-editor .CodeMirror-linenumbers {
+    min-inline-size: 28px;
+}
+
 .oyiso-code-editor .CodeMirror-linenumber {
-    padding: 0 8px 0 6px;
+    min-inline-size: 28px;
+    padding: 0 2px 0 6px;
     color: var(--cm-gutter-fg);
     font-size: 12px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
 }
 
@@ -3632,7 +3638,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 /* Fold Gutter & Fold Marker */
 .oyiso-code-editor .CodeMirror-foldgutter {
-    inline-size: 16px;
+    inline-size: 14px;
 }
 
 .oyiso-code-editor .CodeMirror-foldgutter-open,
@@ -3681,7 +3687,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 /* Lint Gutter Markers & Wavy Underlines */
 .oyiso-code-editor .CodeMirror-lint-markers {
-    inline-size: 16px;
+    inline-size: 12px;
 }
 
 .oyiso-code-editor .CodeMirror-lint-marker-error,

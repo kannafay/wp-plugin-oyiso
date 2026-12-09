@@ -14,6 +14,7 @@ import {
     WandSparkles,
     WrapText,
 } from 'lucide-react';
+import { CodeLangIcon } from './code-highlight';
 import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
 
@@ -674,7 +675,7 @@ export function CodeEditor({ field, config, inputProps }) {
         >
             <div className="oyiso-code-editor-bar">
                 <div className="oyiso-code-editor-tab">
-                    <span className="oyiso-code-editor-dot" data-lang={meta.dot} aria-hidden="true" />
+                    <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
                     <span className="oyiso-code-editor-filename">{meta.filename}</span>
                     <span className="oyiso-code-editor-lang">{meta.lang}</span>
                 </div>

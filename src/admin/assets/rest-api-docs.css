@@ -314,19 +314,15 @@
     min-inline-size: 0;
 }
 
-.oyiso-vscode-lang-dot {
-    inline-size: 8px;
-    block-size: 8px;
-    border-radius: 999px;
-    background: #cbcb41;
+.oyiso-vscode-lang-icon {
+    inline-size: 15px;
+    block-size: 15px;
     flex: none;
+    display: block;
 }
 
-.oyiso-vscode-lang-dot[data-lang="bash"],
-.oyiso-vscode-lang-dot[data-lang="sh"],
-.oyiso-vscode-lang-dot[data-lang="shell"] {
-    background: #89e051;
-}
+.oyiso-vscode-lang-icon[data-lang="json"] { color: #cbcb41; }
+.oyiso-vscode-lang-icon[data-lang="bash"] { color: #89e051; }
 
 .oyiso-vscode-filename {
     color: #cccccc;
