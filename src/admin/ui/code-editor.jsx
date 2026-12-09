@@ -727,6 +727,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         const foldConfig = {
             rangeFinder,
             minFoldSize: 1,
+            widget: '...',
         };
 
         const instance = window.wp.codeEditor.initialize(textarea, {
