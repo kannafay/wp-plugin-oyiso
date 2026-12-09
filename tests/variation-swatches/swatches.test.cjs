@@ -775,3 +775,81 @@ test('mobile bottom-sheet body supports smooth touch drag-down at top without po
     document.dispatchEvent(makeTouch('touchend', 120, 440));
     assert.equal(modal.classList.contains('is-open'), false, 'body touch drag past threshold should dismiss sheet');
 });
+
+test('card direct add-to-cart never adds .added class or passes card button to WC added_to_cart so Blocksy-style auto-hide themes keep CTA visible', async () => {
+    const addedEvents = [];
+    const { window, document, fetchCalls } = bootDom(`
+        <div data-products="type-1">
+            <li class="product">
+                <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1876" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                    <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                        <button type="button" class="oyiso-swatch" data-value="mango" data-label="Mango" data-variation-id="9001">M</button>
+                        <button type="button" class="oyiso-swatch" data-value="cherry" data-label="Cherry" data-variation-id="9002">C</button>
+                    </div>
+                </div>
+                <div class="ct-woo-card-actions" data-add-to-cart="auto-hide">
+                    <a href="http://vape.local/product/airmez/" class="button add_to_cart_button" data-oyiso-swatch-trigger="1876" data-oyiso-swatch-mode="hybrid">Select options</a>
+                </div>
+            </li>
+        </div>
+    `, {
+        settings: { cardMode: 'hybrid', afterAddToCart: 'stay' },
+        ajaxHandler: async () => ({
+            ok: true,
+            json: async () => ({ success: true, data: { fragments: {}, cart_hash: 'abc' } }),
+        }),
+    });
+
+    // 1. Stay mode: select variation, click Add to cart -> button stays visible without `.added`
+    const cta = document.querySelector('[data-oyiso-swatch-trigger="1876"]');
+    document.querySelector('[data-value="mango"]').click();
+    assert.equal(cta.textContent.trim(), 'Add to cart');
+    cta.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(cta.classList.contains('added'), false, 'card CTA must not receive .added class (auto-hide themes set .added { display: none })');
+    assert.equal(cta.classList.contains('loading'), false);
+
+    // Selecting another swatch and adding again continues to work smoothly
+    document.querySelector('[data-value="cherry"]').click();
+    cta.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(fetchCalls.length, 2);
+    assert.equal(cta.classList.contains('added'), false);
+
+    // 2. Drawer mode: jQuery added_to_cart must pass an empty jQuery object so WC updateButton never hides or replaces the card CTA
+    const drawerEnv = bootDom(`
+        <div data-products="type-1">
+            <li class="product">
+                <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="1876" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                    <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                        <button type="button" class="oyiso-swatch" data-value="mango" data-label="Mango" data-variation-id="9001">M</button>
+                    </div>
+                </div>
+                <div class="ct-woo-card-actions" data-add-to-cart="auto-hide">
+                    <a href="http://vape.local/product/airmez/" class="button add_to_cart_button" data-oyiso-swatch-trigger="1876" data-oyiso-swatch-mode="hybrid">Select options</a>
+                </div>
+            </li>
+        </div>
+    `, {
+        settings: { cardMode: 'hybrid', afterAddToCart: 'drawer' },
+        ajaxHandler: async () => ({
+            ok: true,
+            json: async () => ({ success: true, data: { fragments: { '.cart': '<div class="cart">1</div>' }, cart_hash: 'xyz' } }),
+        }),
+    });
+    drawerEnv.window.jQuery = el => ({
+        length: el ? 1 : 0,
+        0: el || undefined,
+        trigger(name, args) {
+            if (name === 'added_to_cart') addedEvents.push(args);
+        },
+    });
+    const drawerCta = drawerEnv.document.querySelector('[data-oyiso-swatch-trigger="1876"]');
+    drawerEnv.document.querySelector('[data-value="mango"]').click();
+    drawerCta.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(addedEvents.length, 1);
+    assert.equal(addedEvents[0][2].length, 0, 'drawer added_to_cart must pass empty jQuery collection instead of card button');
+    assert.equal(drawerCta.classList.contains('added'), false);
+});

@@ -991,10 +991,12 @@
 
         if (afterMode === 'drawer') {
             if (window.jQuery) {
+                // Pass an empty jQuery collection so WC core's updateButton doesn't add `.added`
+                // (which themes like Blocksy hide via display:none) or inject a stray View Cart link on the card.
                 window.jQuery(document.body).trigger('added_to_cart', [
                     data.fragments || {},
                     data.cart_hash || '',
-                    triggerBtn ? window.jQuery(triggerBtn) : window.jQuery(),
+                    window.jQuery(),
                 ]);
             }
             // Fallback for themes / WC Blocks Mini-Cart that don't listen to jQuery added_to_cart
@@ -1591,7 +1593,6 @@
                 try {
                     const attrs = { [hybridBox.dataset.oyisoPreselectAttr]: hybridBox.dataset.oyisoPreselectVal };
                     await ajaxAddToCart(productId, readyVariationId, attrs, 1, trigger);
-                    trigger.classList.add('added');
                     if ((settings.afterAddToCart || 'stay') === 'stay') {
                         showToast(i18n.added || 'Added to cart', true);
                     }
@@ -1599,7 +1600,7 @@
                     showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                 } finally {
                     trigger.dataset.oyisoBusy = '0';
-                    trigger.classList.remove('loading');
+                    trigger.classList.remove('loading', 'added');
                 }
                 return;
             }
@@ -1618,7 +1619,6 @@
                     trigger.classList.add('loading');
                     try {
                         await ajaxAddToCart(productId, st.matched.id, st.selected, 1, trigger);
-                        trigger.classList.add('added');
                         if ((settings.afterAddToCart || 'stay') === 'stay') {
                             showToast(i18n.added || 'Added to cart', true);
                         }
@@ -1626,7 +1626,7 @@
                         showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
                     } finally {
                         trigger.dataset.oyisoBusy = '0';
-                        trigger.classList.remove('loading');
+                        trigger.classList.remove('loading', 'added');
                     }
                     return;
                 }
@@ -1958,7 +1958,6 @@
 
         try {
             await ajaxAddToCart(productId, variationId, attrs, qty, submitBtn);
-            if (submitBtn) submitBtn.classList.add('added');
             if ((settings.afterAddToCart || 'stay') === 'stay') {
                 showToast(i18n.added || 'Added to cart', true);
             }
@@ -1967,7 +1966,7 @@
         } finally {
             form.dataset.oyisoBusy = '0';
             if (submitBtn) {
-                submitBtn.classList.remove('loading');
+                submitBtn.classList.remove('loading', 'added');
             }
         }
     }, true);
