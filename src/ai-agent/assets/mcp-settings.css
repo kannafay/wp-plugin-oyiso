@@ -1,3 +1,19 @@
+.oyiso-agent-permission-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 14px;
+}
+
+.oyiso-agent-permission-heading > .description {
+    margin: 0;
+}
+
+.oyiso-agent-permission-heading > .button {
+    flex: none;
+}
+
 .oyiso-agent-permission-settings > .description {
     margin: 0 0 14px;
 }
@@ -226,6 +242,11 @@
 }
 
 @media (max-width: 782px) {
+    .oyiso-agent-permission-heading {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
     .oyiso-agent-permissions-table > thead > tr > th:first-child {
         width: 100px;
     }

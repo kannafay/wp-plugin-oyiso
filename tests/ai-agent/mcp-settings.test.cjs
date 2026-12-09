@@ -211,3 +211,77 @@ test('an individual order write grant cannot remain hidden behind an unchecked W
     f.click(f.enabled('woocommerce'));
     assert.deepEqual(f.submitted(), ['fixture-b/update'], 'enabling sources cannot restore a revoked order grant');
 });
+
+test('refresh button fetches latest tool sources while preserving unsaved local toggles', async t => {
+    const f = fixture(t);
+    const fetchCalls = [];
+    f.window.fetch = async (url, opts) => {
+        const body = opts?.body instanceof f.window.URLSearchParams
+            ? Object.fromEntries(opts.body.entries())
+            : {};
+        fetchCalls.push({ url: String(url), body });
+        return {
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    widget_data: {
+                        supported: true,
+                        settingsVersionName: 'agent_plugin_tools_version',
+                        writeOptionName: 'agent_write_tools',
+                        hasWoodmart: false,
+                        plugins: [
+                            {
+                                namespace: 'fixture-a',
+                                label: 'Fixture A',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [
+                                    { name: 'fixture-a/create', label: 'fixture-a/create', kind: '写入' },
+                                    { name: 'fixture-a/delete', label: 'fixture-a/delete', kind: '写入' },
+                                ],
+                                members: ['fixture-a'],
+                                enabledMembers: [],
+                                writes: ['fixture-a/create', 'fixture-a/delete'],
+                                grantedWrites: [],
+                            },
+                            {
+                                namespace: 'new-plugin',
+                                label: 'New Plugin',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [{ name: 'new-plugin/list', label: 'new-plugin/list', kind: '只读' }],
+                                members: ['new-plugin'],
+                                enabledMembers: [],
+                                writes: [],
+                                grantedWrites: [],
+                            },
+                        ],
+                    },
+                },
+            }),
+        };
+    };
+
+    // Unsaved local edit on fixture-a write permission before clicking Refresh
+    f.click(f.toggle('fixture-a'));
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true);
+
+    const refreshBtn = f.window.document.querySelector('[data-agent-permissions-refresh]');
+    assert.ok(refreshBtn, 'tool permissions refresh button should render');
+    refreshBtn.click();
+    for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].body.action, 'oyiso_refresh_field_options');
+    assert.equal(fetchCalls[0].body.field_id, 'agent_mcp_namespaces');
+    assert.ok(f.window.document.querySelector('[data-agent-mcp-plugin="new-plugin"]'), 'newly discovered plugin should appear after refresh');
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true, 'unsaved local toggle on existing plugin must survive refresh');
+    assert.deepEqual(f.submitted(), ['fixture-a/create', 'fixture-a/delete']);
+    assert.ok(
+        f.window.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已刷新工具列表（2 个来源，共 3 个工具）'),
+        'refreshing tool permissions should show a summary toast'
+    );
+});

@@ -56,7 +56,7 @@ Oyiso_Admin_Settings::register([
     'fields' => [
         ['type' => 'heading', 'content' => '工具权限'],
         ['id' => Oyiso_Agent_Permissions::OPTION, 'type' => 'callback', 'class' => 'hidden', 'default' => [], 'sanitize' => [Oyiso_Agent_Permissions::class, 'sanitize'], 'function' => static function (): void {}],
-        ['id' => 'agent_mcp_namespaces', 'type' => 'widget', 'widget' => 'agent-permissions', 'class' => 'oyiso-agent-tool-settings', 'default' => ['woodmart'], 'sanitize' => [Oyiso_Agent_MCP::class, 'sanitizeNamespaces'], 'widget_data' => [Oyiso_Agent_MCP::class, 'widgetData']],
+        ['id' => 'agent_mcp_namespaces', 'type' => 'widget', 'widget' => 'agent-permissions', 'refreshable' => true, 'class' => 'oyiso-agent-tool-settings', 'default' => ['woodmart'], 'sanitize' => [Oyiso_Agent_MCP::class, 'sanitizeNamespaces'], 'widget_data' => [Oyiso_Agent_MCP::class, 'widgetData']],
         ['id' => Oyiso_Agent_MCP::SETTINGS_VERSION, 'type' => 'callback', 'class' => 'hidden', 'default' => '0', 'sanitize' => [Oyiso_Agent_Config::class, 'credential'], 'function' => static function (): void {}],
     ],
 ]);

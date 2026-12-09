@@ -674,7 +674,7 @@ import {
     CheckoutMaintenanceTemplateWidget,
 } from './checkout-maintenance-widgets';
 
-export function SettingWidget({ field, revertEpoch = 0 }) {
+export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
     if (field.widget === 'telegram-test') return <TelegramTestWidget />;
     if (field.widget === 'login-unlock') return <LoginUnlockWidget />;
@@ -682,7 +682,17 @@ export function SettingWidget({ field, revertEpoch = 0 }) {
     if (field.widget === 'plugin-backup') return <PluginBackupWidget data={field.widget_data} />;
     if (field.widget === 'plugin-update') return <PluginUpdateWidget data={field.widget_data} />;
     if (field.widget === 'rest-api-docs') return <RestApiDocsWidget data={field.widget_data} />;
-    if (field.widget === 'agent-permissions') return <AgentPermissionsWidget data={field.widget_data} />;
+    if (field.widget === 'agent-permissions') {
+        return (
+            <AgentPermissionsWidget
+                data={field.widget_data}
+                field={field}
+                config={config}
+                onWidgetDataRefreshed={onWidgetDataRefreshed}
+                onNotify={onNotify}
+            />
+        );
+    }
     if (field.widget === 'agent-files') return <AgentFilesWidget />;
     if (field.widget === 'agent-providers') return <AgentProvidersWidget data={field.widget_data} />;
     if (field.widget === 'checkout-maintenance-template') return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;

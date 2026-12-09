@@ -229,6 +229,14 @@ final class SettingsTest extends TestCase
         self::assertIsArray($ok['data']['options'] ?? null);
         self::assertArrayHasKey('post', $ok['data']['options']);
 
+        $tools = $this->ajax([
+            'nonce' => $nonce,
+            'field_id' => 'agent_mcp_namespaces',
+        ], 200, Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION);
+        self::assertTrue($tools['success']);
+        self::assertIsArray($tools['data']['widget_data'] ?? null);
+        self::assertArrayHasKey('plugins', $tools['data']['widget_data']);
+
         $nonRefreshable = $this->ajax([
             'nonce' => $nonce,
             'field_id' => 'opt-gutenberg-post',

@@ -2264,6 +2264,13 @@ function Settings({ schema, config, form }) {
         )));
     }, []);
 
+    const handleWidgetDataRefreshed = useCallback((fieldKey, nextWidgetData) => {
+        if (!fieldKey || !nextWidgetData || typeof nextWidgetData !== 'object') return;
+        setBaselineFields(prev => prev.map(item => (
+            item.key === fieldKey ? { ...item, widget_data: nextWidgetData } : item
+        )));
+    }, []);
+
     const handleControlNotify = useCallback((title, type = 'success') => {
         if (!title) return;
         addToast({
@@ -2315,12 +2322,13 @@ function Settings({ schema, config, form }) {
                 config={config}
                 revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
                 onOptionsRefreshed={handleOptionsRefreshed}
+                onWidgetDataRefreshed={handleWidgetDataRefreshed}
                 onNotify={handleControlNotify}
             />,
             host,
             field.key
         );
-    }), [baselineFields, undoOverrides, fieldHosts, form, revertEpoch, fieldRevertEpochs, singleRevertTick, config, handleOptionsRefreshed, handleControlNotify]);
+    }), [baselineFields, undoOverrides, fieldHosts, form, revertEpoch, fieldRevertEpochs, singleRevertTick, config, handleOptionsRefreshed, handleWidgetDataRefreshed, handleControlNotify]);
 
     const advancedPortal = useMemo(
         () => (advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null),

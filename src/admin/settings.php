@@ -453,15 +453,22 @@ final class Oyiso_Admin_Settings
             wp_send_json_error(['error' => '未指定要刷新的设置项。'], 400);
         }
         $field = self::findFieldById($fieldId);
-        if ($field === null || empty($field['refreshable']) || !isset($field['options'])) {
-            wp_send_json_error(['error' => '该设置项不支持动态刷新选项。'], 400);
+        if ($field === null || empty($field['refreshable'])) {
+            wp_send_json_error(['error' => '该设置项不支持动态刷新。'], 400);
         }
-        $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
-        if (!is_array($options)) {
-            $options = [];
+        if (isset($field['options'])) {
+            $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
+            if (!is_array($options)) {
+                $options = [];
+            }
+            $normalized = $options !== [] && array_is_list($options) ? $options : (object) $options;
+            wp_send_json_success(['options' => $normalized]);
         }
-        $normalized = $options !== [] && array_is_list($options) ? $options : (object) $options;
-        wp_send_json_success(['options' => $normalized]);
+        if (isset($field['widget_data'])) {
+            $widgetData = is_callable($field['widget_data']) ? ($field['widget_data'])() : $field['widget_data'];
+            wp_send_json_success(['widget_data' => is_array($widgetData) ? $widgetData : []]);
+        }
+        wp_send_json_error(['error' => '该设置项没有可刷新的数据源。'], 400);
     }
 
     public static function suppressThirdPartyNotices(): void

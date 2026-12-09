@@ -1301,11 +1301,19 @@ function VariableChips({ variables, targetId, disabled = false }) {
     );
 }
 
-export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
+export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0, onOptionsRefreshed, onWidgetDataRefreshed, onNotify }) {
     const props = propsFor(field);
     let control;
     if (field.type === 'widget') {
-        control = <SettingWidget field={field} revertEpoch={revertEpoch} />;
+        control = (
+            <SettingWidget
+                field={field}
+                config={config}
+                revertEpoch={revertEpoch}
+                onWidgetDataRefreshed={onWidgetDataRefreshed}
+                onNotify={onNotify}
+            />
+        );
     } else if (field.type === 'switcher') {
         control = <Toggle field={field} onToggleChange={onToggleChange} revertEpoch={revertEpoch} />;
     } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {

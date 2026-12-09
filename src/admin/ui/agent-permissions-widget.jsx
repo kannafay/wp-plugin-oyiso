@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@base-ui/react/button';
 import { Dialog } from '@base-ui/react/dialog';
-import { X } from 'lucide-react';
-import { SettingsCheckbox } from './form-controls';
+import { RefreshCw, X } from 'lucide-react';
+import { SettingsButton, SettingsCheckbox } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 function toolKindTone(kind) {
@@ -44,17 +44,66 @@ function buildInitialRows(plugins) {
     });
 }
 
-export function AgentPermissionsWidget({ data }) {
-    const supported = data?.supported !== false;
-    const settingsVersionName = data?.settingsVersionName || 'agent_plugin_tools_version';
-    const writeOptionName = data?.writeOptionName || 'agent_write_tools';
-    const hasWoodmart = !!data?.hasWoodmart;
+function mergeRefreshedRows(freshPlugins, localEdits) {
+    return buildInitialRows(freshPlugins).map(row => {
+        const edits = localEdits.get(row.namespace);
+        if (!edits) return row;
+        let next = row;
+        if (typeof edits.pluginChecked === 'boolean') {
+            next = {
+                ...next,
+                pluginChecked: edits.pluginChecked,
+                pluginIndeterminate: false,
+                pluginPartialVisible: false,
+                enabledSet: edits.pluginChecked ? new Set(next.members) : new Set(),
+            };
+        }
+        if (typeof edits.writeChecked === 'boolean' && next.writes.length) {
+            next = {
+                ...next,
+                writeChecked: edits.writeChecked,
+                writePartialVisible: false,
+                grantedSet: edits.writeChecked ? new Set(next.writes) : new Set(),
+            };
+        }
+        return next;
+    });
+}
+
+export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefreshed, onNotify }) {
+    const [supported, setSupported] = useState(() => data?.supported !== false);
+    const [settingsVersionName, setSettingsVersionName] = useState(() => data?.settingsVersionName || 'agent_plugin_tools_version');
+    const [writeOptionName, setWriteOptionName] = useState(() => data?.writeOptionName || 'agent_write_tools');
+    const [hasWoodmart, setHasWoodmart] = useState(() => !!data?.hasWoodmart);
 
     const [rows, setRows] = useState(() => buildInitialRows(data?.plugins));
+    const [refreshing, setRefreshing] = useState(false);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [viewingNamespace, setViewingNamespace] = useState(null);
     const markerRef = useRef(null);
+    const mountedRef = useRef(true);
+    const localEditsRef = useRef(new Map());
+    const lastDataRef = useRef(data);
+    const lastRefreshedDataRef = useRef(null);
     const viewingRow = viewingNamespace ? rows.find(row => row.namespace === viewingNamespace) || null : null;
+    const canRefresh = Boolean(
+        supported
+        && field?.refreshable !== false
+        && (field?.id || 'agent_mcp_namespaces')
+        && config?.endpoint
+        && config?.nonce
+    );
+
+    if (lastDataRef.current !== data) {
+        lastDataRef.current = data;
+        if (data !== lastRefreshedDataRef.current) {
+            localEditsRef.current.clear();
+        }
+    }
+
+    useEffect(() => () => {
+        mountedRef.current = false;
+    }, []);
 
     useEffect(() => {
         if (window.location.hash === '#tab=ai-agent/agent-mcp') {
@@ -63,6 +112,8 @@ export function AgentPermissionsWidget({ data }) {
     }, []);
 
     function togglePlugin(namespace, nextChecked) {
+        const current = localEditsRef.current.get(namespace) || {};
+        localEditsRef.current.set(namespace, { ...current, pluginChecked: nextChecked });
         setRows(prev => prev.map(row => {
             if (row.namespace !== namespace) return row;
             return {
@@ -77,6 +128,8 @@ export function AgentPermissionsWidget({ data }) {
     }
 
     function toggleWrites(namespace, nextChecked) {
+        const current = localEditsRef.current.get(namespace) || {};
+        localEditsRef.current.set(namespace, { ...current, writeChecked: nextChecked });
         setRows(prev => prev.map(row => {
             if (row.namespace !== namespace || !row.writes.length) return row;
             return {
@@ -89,9 +142,60 @@ export function AgentPermissionsWidget({ data }) {
         queueMicrotask(() => notifyFormChange(markerRef.current));
     }
 
+    async function handleRefresh() {
+        if (!canRefresh || refreshing) return;
+        setRefreshing(true);
+        const body = new URLSearchParams();
+        body.set('action', config.refreshOptionsAction || 'oyiso_refresh_field_options');
+        body.set('nonce', config.nonce);
+        body.set('field_id', field?.id || 'agent_mcp_namespaces');
+        try {
+            const response = await fetch(config.endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                body,
+            });
+            const payload = await response.json().catch(() => null);
+            const freshData = payload?.data?.widget_data;
+            if (!response.ok || !payload?.success || !freshData || typeof freshData !== 'object') {
+                throw new Error(payload?.data?.error || '刷新工具权限失败，请稍后重试。');
+            }
+            if (!mountedRef.current) return;
+            const freshPlugins = Array.isArray(freshData.plugins) ? freshData.plugins : [];
+            const nextRows = mergeRefreshedRows(freshPlugins, localEditsRef.current);
+            setSupported(freshData.supported !== false);
+            if (freshData.settingsVersionName) setSettingsVersionName(freshData.settingsVersionName);
+            if (freshData.writeOptionName) setWriteOptionName(freshData.writeOptionName);
+            setHasWoodmart(!!freshData.hasWoodmart);
+            setRows(nextRows);
+            lastRefreshedDataRef.current = freshData;
+            if (field?.key) onWidgetDataRefreshed?.(field.key, freshData);
+            const totalTools = nextRows.reduce((sum, row) => sum + (Array.isArray(row.tools) ? row.tools.length : 0), 0);
+            onNotify?.(`已刷新工具列表（${nextRows.length} 个来源，共 ${totalTools} 个工具）`, 'success');
+        } catch (error) {
+            if (!mountedRef.current) return;
+            onNotify?.(error instanceof Error ? error.message : '刷新工具权限失败，请稍后重试。', 'error');
+        } finally {
+            if (mountedRef.current) setRefreshing(false);
+        }
+    }
+
     return (
         <div className="oyiso-agent oyiso-agent-mcp-settings oyiso-agent-permission-settings">
-            <p className="description">选择助手可用的工具。默认只读，按来源开启写入权限并保存，执行前仍需在对话中确认。</p>
+            <div className="oyiso-agent-permission-heading">
+                <p className="description">选择助手可用的工具。默认只读，按来源开启写入权限并保存，执行前仍需在对话中确认。</p>
+                {canRefresh ? (
+                    <SettingsButton
+                        data-agent-permissions-refresh=""
+                        aria-busy={refreshing ? 'true' : 'false'}
+                        disabled={refreshing}
+                        onClick={handleRefresh}
+                    >
+                        <RefreshCw size={13} strokeWidth={1.8} className={refreshing ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                        刷新
+                    </SettingsButton>
+                ) : null}
+            </div>
             {!supported ? (
                 <p>AI Agent 需要 WordPress 7.0 或以上版本，当前环境暂不可用。</p>
             ) : (
