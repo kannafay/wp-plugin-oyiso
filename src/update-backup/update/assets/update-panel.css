@@ -211,15 +211,15 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 14px 24px;
-    padding: 20px 22px;
+    gap: 16px 32px;
+    padding: 22px 24px;
 }
 
 .oyiso-update-overview-body {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    flex: 1 1 380px;
+    gap: 12px;
+    flex: 1 1 420px;
     min-inline-size: 0;
 }
 
@@ -227,24 +227,24 @@
     display: flex;
     align-items: flex-end;
     flex-wrap: wrap;
-    gap: 12px 22px;
+    gap: 14px 36px;
 }
 
 .oyiso-update-ver {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
-    min-inline-size: 0;
+    gap: 6px;
+    min-inline-size: 132px;
 }
 
 .oyiso-update-ver-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-block-size: 20px;
     color: var(--oyiso-muted-fg, #76829a);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1.3;
 }
@@ -261,7 +261,7 @@
 }
 
 .oyiso-update-ver strong {
-    font-size: 22px;
+    font-size: 24px;
     font-weight: 700;
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
@@ -298,7 +298,7 @@
 
 .oyiso-update-ver-sep {
     inline-size: 1px;
-    block-size: 36px;
+    block-size: 40px;
     margin-block-end: 2px;
     background: var(--oyiso-border, #e5ebf4);
     flex: none;
@@ -620,12 +620,20 @@
     color: #be123c;
 }
 
-.oyiso-update-manual-note {
+.oyiso-update-footer {
     position: relative;
     z-index: 1;
-    margin: 0;
-    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding: 11px 24px;
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+}
+
+.oyiso-update-manual-note {
+    margin: 0;
     color: var(--oyiso-muted-fg, #76829a);
     font-size: 12px;
     line-height: 1.6;
@@ -641,6 +649,24 @@
     font-size: 11.5px;
 }
 
+@container (min-width: 780px) {
+    .oyiso-update-overview-body {
+        flex-direction: row;
+        align-items: center;
+        gap: 16px 36px;
+    }
+
+    .oyiso-update-compare {
+        flex: none;
+    }
+
+    #oyiso-plugin-update-status:not(:empty) {
+        flex: 1 1 200px;
+        padding-inline-start: 32px;
+        border-inline-start: 1px solid var(--oyiso-border, #e5ebf4);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .oyiso-update-overview-wrap.has-update,
     .oyiso-update-glow-flow,
@@ -654,7 +680,7 @@
         padding: 16px 18px;
     }
 
-    .oyiso-update-manual-note {
+    .oyiso-update-footer {
         padding: 10px 18px;
     }
 }

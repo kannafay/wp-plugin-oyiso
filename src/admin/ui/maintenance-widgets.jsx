@@ -456,15 +456,6 @@ export function PluginUpdateWidget({ data }) {
                             </div>
                         </div>
                         <div className="oyiso-update-controls">
-                            <a
-                                className="oyiso-update-repository"
-                                href="https://github.com/kannafay/wp-plugin-oyiso"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                GitHub 仓库
-                                <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
-                            </a>
                             <div className="oyiso-update-actions">
                                 <SettingsButton
                                     variant="secondary"
@@ -496,9 +487,20 @@ export function PluginUpdateWidget({ data }) {
                             </div>
                         </div>
                     </div>
-                    <p className="oyiso-update-manual-note">
-                        手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
-                    </p>
+                    <div className="oyiso-update-footer">
+                        <p className="oyiso-update-manual-note">
+                            手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。
+                        </p>
+                        <a
+                            className="oyiso-update-repository"
+                            href="https://github.com/kannafay/wp-plugin-oyiso"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            GitHub 仓库
+                            <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
+                        </a>
+                    </div>
                     </section>
                 </div>
             </div>
