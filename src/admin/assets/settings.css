@@ -3741,9 +3741,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-inline-start: 2px solid var(--cm-cursor);
 }
 
-/* Fold Gutter & Fold Marker */
+/* Fold Gutter & Fold Marker (VS Code V-Chevron) */
 .oyiso-code-editor .CodeMirror-foldgutter {
-    inline-size: 14px;
+    inline-size: 16px;
 }
 
 .oyiso-code-editor .CodeMirror-foldgutter-open,
@@ -3751,10 +3751,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: flex;
     align-items: center;
     justify-content: center;
+    inline-size: 16px;
+    block-size: 1.5em;
     color: var(--cm-gutter-fg);
-    font-size: 10px;
-    line-height: 1.5;
-    opacity: 0.45;
+    cursor: pointer;
+    opacity: 0.42;
     transition: opacity 140ms ease, color 140ms ease;
 }
 
@@ -3768,12 +3769,20 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--cm-gutter-active);
 }
 
-.oyiso-code-editor .CodeMirror-foldgutter-open::after {
-    content: "\25BE";
+.oyiso-code-editor .CodeMirror-foldgutter-open::after,
+.oyiso-code-editor .CodeMirror-foldgutter-folded::after {
+    content: "";
+    display: block;
+    inline-size: 11px;
+    block-size: 11px;
+    background-color: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23000' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform 140ms ease;
 }
 
 .oyiso-code-editor .CodeMirror-foldgutter-folded::after {
-    content: "\25B8";
+    transform: rotate(-90deg);
 }
 
 .oyiso-code-editor .CodeMirror-foldmarker {
