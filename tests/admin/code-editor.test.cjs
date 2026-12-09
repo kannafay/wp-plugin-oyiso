@@ -176,8 +176,14 @@ function createFakeCodeEditor(window) {
                     triggerRenderLine(lineNo, el) {
                         const lineText = value.split(/\r?\n/)[lineNo] ?? '';
                         const handle = { text: lineText, lineNo };
-                        cm.getLineNumber = h => (h === handle ? lineNo : -1);
+                        if (!cm._handles) cm._handles = new Map();
+                        cm._handles.set(handle, lineNo);
+                        cm.getLineNumber = h => (cm._handles.has(h) ? cm._handles.get(h) : -1);
+                        if (!el.isConnected) wrapper.appendChild(el);
                         emit('renderLine', cm, handle, el);
+                    },
+                    blur() {
+                        emit('blur', cm);
                     },
                 };
 
@@ -632,20 +638,34 @@ test('CodeEditor renders VS Code indent guide markers on indented and enclosed b
     await flush();
 
     const headCm = fake.instances[0].codemirror;
-    headCm.setValue('<script>\n  document.querySelector("button");\n    const hue = 1;\n\n    return hue;\n</script>');
+    headCm.setValue('<script>\n  document.querySelector("button").addEventListener("click", () => {\n    const hue = 1;\n\n    return hue;\n  });\n</script>');
 
-    const pre0 = document.createElement('pre');
-    const pre1 = document.createElement('pre');
-    const pre2 = document.createElement('pre');
-    const pre3 = document.createElement('pre');
-    headCm.triggerRenderLine(0, pre0);
-    headCm.triggerRenderLine(1, pre1);
-    headCm.triggerRenderLine(2, pre2);
-    headCm.triggerRenderLine(3, pre3);
+    const pres = Array.from({ length: 7 }, () => document.createElement('pre'));
+    pres.forEach((pre, idx) => headCm.triggerRenderLine(idx, pre));
 
-    assert.equal(pre0.hasAttribute('data-indent-guides'), false);
-    assert.equal(pre1.getAttribute('data-indent-guides'), '1');
-    assert.equal(pre1.style.getPropertyValue('--oyiso-indent-guides'), '1');
-    assert.equal(pre2.getAttribute('data-indent-guides'), '2');
-    assert.equal(pre3.getAttribute('data-indent-guides'), '2', 'blank line between 2-indent lines inherits guide depth');
+    assert.equal(pres[0].hasAttribute('data-indent-guides'), false);
+    assert.equal(pres[1].getAttribute('data-indent-guides'), '1');
+    assert.equal(pres[1].style.getPropertyValue('--oyiso-indent-guides'), '1');
+    assert.equal(pres[2].getAttribute('data-indent-guides'), '2');
+    assert.equal(pres[3].getAttribute('data-indent-guides'), '2', 'blank line between 2-indent lines inherits guide depth');
+
+    // Focusing line 1 (opening block header) highlights child block col=1 on lines 2..4
+    headCm.focus();
+    headCm.setCursor({ line: 1, ch: 10 });
+    assert.equal(pres[1].hasAttribute('data-active-guide'), false);
+    assert.equal(pres[2].getAttribute('data-active-guide'), '1');
+    assert.equal(pres[3].getAttribute('data-active-guide'), '1');
+    assert.equal(pres[4].getAttribute('data-active-guide'), '1');
+    assert.equal(pres[5].hasAttribute('data-active-guide'), false);
+
+    // Moving cursor to closing </script> (line 6) highlights outer block col=0 on lines 1..5
+    headCm.setCursor({ line: 6, ch: 2 });
+    assert.equal(pres[1].getAttribute('data-active-guide'), '0');
+    assert.equal(pres[2].getAttribute('data-active-guide'), '0');
+    assert.equal(pres[5].getAttribute('data-active-guide'), '0');
+
+    // Blurring editor clears active indent guide highlight
+    headCm.blur();
+    assert.equal(pres[1].hasAttribute('data-active-guide'), false);
+    assert.equal(pres[2].hasAttribute('data-active-guide'), false);
 });

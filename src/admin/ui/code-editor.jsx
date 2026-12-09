@@ -44,6 +44,33 @@ function countIndentColumns(lineText, tabSize = 2) {
     return cols;
 }
 
+function getLineIndentGuides(cm, lineNo, indentUnit, tabSize, total) {
+    const lineText = typeof cm.getLine === 'function' ? (cm.getLine(lineNo) ?? '') : '';
+    if (lineText.trim().length > 0) {
+        return Math.floor(countIndentColumns(lineText, tabSize) / indentUnit);
+    }
+
+    let prevGuides = 0;
+    for (let i = lineNo - 1; i >= Math.max(0, lineNo - 20); i -= 1) {
+        const t = cm.getLine(i);
+        if (t && t.trim().length > 0) {
+            prevGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            break;
+        }
+    }
+    if (prevGuides === 0) return 0;
+
+    let nextGuides = 0;
+    for (let i = lineNo + 1; i < Math.min(total, lineNo + 20); i += 1) {
+        const t = cm.getLine(i);
+        if (t && t.trim().length > 0) {
+            nextGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            break;
+        }
+    }
+    return Math.min(prevGuides, nextGuides);
+}
+
 function resolveIndentGuides(cm, lineHandle) {
     const lineText = typeof lineHandle?.text === 'string' ? lineHandle.text : '';
     const indentUnit = Math.max(1, Number(cm.getOption?.('indentUnit')) || 2);
@@ -58,26 +85,83 @@ function resolveIndentGuides(cm, lineHandle) {
         return { guides: 0, indentUnit };
     }
 
-    const total = cm.lineCount();
-    let prevGuides = 0;
-    for (let i = lineNo - 1; i >= Math.max(0, lineNo - 20); i -= 1) {
-        const t = cm.getLine(i);
-        if (t && t.trim().length > 0) {
-            prevGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
-            break;
-        }
-    }
-    if (prevGuides === 0) return { guides: 0, indentUnit };
+    return { guides: getLineIndentGuides(cm, lineNo, indentUnit, tabSize, cm.lineCount()), indentUnit };
+}
 
-    let nextGuides = 0;
-    for (let i = lineNo + 1; i < Math.min(total, lineNo + 20); i += 1) {
+function computeActiveIndentScope(cm) {
+    if (!cm || typeof cm.getLine !== 'function' || typeof cm.lineCount !== 'function') return null;
+    const total = cm.lineCount();
+    if (total <= 0) return null;
+
+    const head = cm.getCursor?.('head');
+    const cursorLine = head ? head.line : 0;
+    if (cursorLine < 0 || cursorLine >= total) return null;
+
+    const indentUnit = Math.max(1, Number(cm.getOption?.('indentUnit')) || 2);
+    const tabSize = Math.max(1, Number(cm.getOption?.('tabSize')) || indentUnit);
+    const lineText = cm.getLine(cursorLine) ?? '';
+    const g = getLineIndentGuides(cm, cursorLine, indentUnit, tabSize, total);
+
+    let nextLine = -1;
+    for (let i = cursorLine + 1; i < Math.min(total, cursorLine + 40); i += 1) {
         const t = cm.getLine(i);
         if (t && t.trim().length > 0) {
-            nextGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            nextLine = i;
             break;
         }
     }
-    return { guides: Math.min(prevGuides, nextGuides), indentUnit };
+    const gNext = nextLine >= 0 ? getLineIndentGuides(cm, nextLine, indentUnit, tabSize, total) : 0;
+
+    let prevLine = -1;
+    for (let i = cursorLine - 1; i >= Math.max(0, cursorLine - 40); i -= 1) {
+        const t = cm.getLine(i);
+        if (t && t.trim().length > 0) {
+            prevLine = i;
+            break;
+        }
+    }
+    const gPrev = prevLine >= 0 ? getLineIndentGuides(cm, prevLine, indentUnit, tabSize, total) : 0;
+
+    let activeCol = -1;
+    let seedLine = -1;
+
+    if (gNext > g) {
+        activeCol = g;
+        seedLine = cursorLine + 1;
+    } else if (gPrev > g && /^\s*(?:[}\])]|<\/)/.test(lineText)) {
+        activeCol = g;
+        seedLine = cursorLine - 1;
+    } else if (g > 0) {
+        activeCol = g - 1;
+        seedLine = cursorLine;
+    } else {
+        return null;
+    }
+
+    if (seedLine < 0 || seedLine >= total || getLineIndentGuides(cm, seedLine, indentUnit, tabSize, total) <= activeCol) {
+        return null;
+    }
+
+    let from = seedLine;
+    while (from > 0 && getLineIndentGuides(cm, from - 1, indentUnit, tabSize, total) > activeCol) {
+        from -= 1;
+    }
+    let to = seedLine;
+    while (to + 1 < total && getLineIndentGuides(cm, to + 1, indentUnit, tabSize, total) > activeCol) {
+        to += 1;
+    }
+
+    return { col: activeCol, from, to };
+}
+
+function applyActiveGuideAttr(element, lineNo, guides, scope) {
+    if (scope && lineNo >= scope.from && lineNo <= scope.to && guides > scope.col) {
+        element.setAttribute('data-active-guide', String(scope.col));
+        element.style.setProperty('--oyiso-active-guide', String(scope.col));
+    } else {
+        element.removeAttribute('data-active-guide');
+        element.style.removeProperty('--oyiso-active-guide');
+    }
 }
 
 function readStoredTheme() {
@@ -547,17 +631,45 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         editorRef.current = editor;
         setHasCodeMirror(true);
 
+        const renderedLines = new Map();
+        let activeIndentScope = null;
+        let editorHasFocus = false;
+
+        function syncActiveIndentScope(forceFocusState) {
+            const focusedNow = typeof forceFocusState === 'boolean'
+                ? forceFocusState
+                : typeof editor.hasFocus === 'function'
+                    ? editor.hasFocus()
+                    : editorHasFocus;
+            activeIndentScope = focusedNow ? computeActiveIndentScope(editor) : null;
+
+            for (const [handle, entry] of renderedLines.entries()) {
+                const lineNo = typeof editor.getLineNumber === 'function' ? editor.getLineNumber(handle) : -1;
+                if (lineNo < 0 || !entry.el?.isConnected) {
+                    renderedLines.delete(handle);
+                    continue;
+                }
+                applyActiveGuideAttr(entry.el, lineNo, entry.guides, activeIndentScope);
+            }
+        }
+
         function onRenderLine(cm, line, element) {
             if (!element) return;
             const { guides, indentUnit } = resolveIndentGuides(cm, line);
+            const lineNo = typeof cm.getLineNumber === 'function' ? cm.getLineNumber(line) : -1;
             if (guides > 0) {
                 element.setAttribute('data-indent-guides', String(guides));
                 element.style.setProperty('--oyiso-indent-guides', String(guides));
                 element.style.setProperty('--oyiso-indent-unit', String(indentUnit));
+                renderedLines.set(line, { el: element, guides });
+                applyActiveGuideAttr(element, lineNo, guides, activeIndentScope);
             } else {
                 element.removeAttribute('data-indent-guides');
                 element.style.removeProperty('--oyiso-indent-guides');
                 element.style.removeProperty('--oyiso-indent-unit');
+                element.removeAttribute('data-active-guide');
+                element.style.removeProperty('--oyiso-active-guide');
+                renderedLines.delete(line);
             }
         }
 
@@ -572,16 +684,19 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         function updateValue() {
             if (readOnly) {
                 syncStatsFromValue(editor.getValue());
+                syncActiveIndentScope();
                 return;
             }
             editor.save();
             commitValueToForm(editor.getValue());
+            syncActiveIndentScope();
         }
 
         function updateCursor() {
             const head = editor.getCursor('head');
             const selected = editor.getSelection()?.length || 0;
             setCursor({ line: head.line + 1, col: head.ch + 1, selected });
+            syncActiveIndentScope();
         }
 
         function onInputRead(cm, change) {
@@ -592,12 +707,16 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         }
 
         function onFocus() {
+            editorHasFocus = true;
             setFocused(true);
             syncBodyPopupTheme(themeRef.current);
+            syncActiveIndentScope(true);
         }
 
         function onBlur() {
+            editorHasFocus = false;
             setFocused(false);
+            syncActiveIndentScope(false);
         }
 
         function onStartCompletion() {
@@ -639,6 +758,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         refresh();
 
         return () => {
+            renderedLines.clear();
             resizeObserver?.disconnect();
             document.removeEventListener('oyiso-settings-section', refresh);
             editor.off('renderLine', onRenderLine);
