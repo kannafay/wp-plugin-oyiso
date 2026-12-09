@@ -1951,3 +1951,30 @@ test('searchable select and compact inputs override WordPress forms.css 40px min
     assert.equal(linkStyle.minHeight, '30px');
     assert.equal(linkStyle.height, '30px');
 });
+
+test('sidebar pins brand title and search box outside the scrollable menu viewport and toggles scrolled border', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    const header = f.document.querySelector('.oyiso-settings-sidebar-header');
+    const viewport = f.document.querySelector('.oyiso-settings-sidebar-viewport');
+    assert.ok(header && viewport, 'sidebar should split pinned header and scrollable viewport');
+
+    const brand = header.querySelector('.oyiso-settings-brand-row');
+    const search = header.querySelector('.oyiso-settings-search-trigger');
+    assert.ok(brand && search, 'brand title and search trigger must reside inside pinned header');
+    assert.equal(viewport.contains(brand), false, 'brand title must stay outside scroll viewport');
+    assert.equal(viewport.contains(search), false, 'search box must stay outside scroll viewport');
+    assert.ok(viewport.querySelector('.oyiso-settings-accordion'), 'menu groups must reside inside scroll viewport');
+
+    assert.equal(header.getAttribute('data-scrolled'), null);
+    viewport.scrollTop = 48;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+    assert.equal(header.getAttribute('data-scrolled'), 'true');
+
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    await settle();
+    assert.equal(header.getAttribute('data-scrolled'), null);
+});

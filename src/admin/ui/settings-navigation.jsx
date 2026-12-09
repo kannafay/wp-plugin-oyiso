@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
@@ -67,11 +67,22 @@ function SubMenu({ pages, active, follow }) {
 export function SidebarMenu({ menu, active, select, version, overview, onOpenSearch, updateBadge }) {
     const groupId = menu.find(group => group.pages.some(page => page.id === active))?.id;
     const [expanded, setExpanded] = useState(() => (groupId ? [groupId] : []));
+    const [scrolled, setScrolled] = useState(false);
+    const viewportRef = useRef(null);
 
     useLayoutEffect(() => {
         if (!groupId) return;
         setExpanded(prev => (prev.includes(groupId) ? prev : [...prev, groupId]));
     }, [groupId]);
+
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+        const syncScrolled = () => setScrolled(viewport.scrollTop > 0);
+        syncScrolled();
+        viewport.addEventListener('scroll', syncScrolled, { passive: true });
+        return () => viewport.removeEventListener('scroll', syncScrolled);
+    }, []);
 
     function follow(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -97,81 +108,90 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
     const updateLabel = updateVersionMatch ? `新版 ${updateVersionMatch[0]}` : (updateBadge?.text || '');
 
     return (
-        <OverlayScrollBox className="oyiso-settings-sidebar" viewportClassName="oyiso-settings-sidebar-viewport" contentClassName="oyiso-settings-sidebar-content">
-            <div className="oyiso-settings-brand-row">
-                {overview ? (
-                    <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
-                        {brandContent}
-                    </a>
-                ) : (
-                    <div className="oyiso-settings-brand">{brandContent}</div>
-                )}
-                {updateBadge?.show && updateLabel ? (
-                    <SettingsTooltip content={updateBadge.text} side="bottom">
-                        <a
-                            className="oyiso-settings-brand-update"
-                            href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
-                            aria-label={updateBadge.text}
-                            onClick={event => follow(event, 'oyiso-update')}
-                        >
-                            <span className="oyiso-badge-dot" aria-hidden="true" />
-                            <span>{updateLabel}</span>
+        <div className="oyiso-settings-sidebar">
+            <div className="oyiso-settings-sidebar-header" data-scrolled={scrolled ? 'true' : undefined}>
+                <div className="oyiso-settings-brand-row">
+                    {overview ? (
+                        <a className="oyiso-settings-brand" href="#tab=overview" onClick={event => follow(event, 'overview')}>
+                            {brandContent}
                         </a>
-                    </SettingsTooltip>
-                ) : null}
+                    ) : (
+                        <div className="oyiso-settings-brand">{brandContent}</div>
+                    )}
+                    {updateBadge?.show && updateLabel ? (
+                        <SettingsTooltip content={updateBadge.text} side="bottom">
+                            <a
+                                className="oyiso-settings-brand-update"
+                                href={window.oyisoPluginUpdate?.updatePageUrl || '#tab=oyiso-update'}
+                                aria-label={updateBadge.text}
+                                onClick={event => follow(event, 'oyiso-update')}
+                            >
+                                <span className="oyiso-badge-dot" aria-hidden="true" />
+                                <span>{updateLabel}</span>
+                            </a>
+                        </SettingsTooltip>
+                    ) : null}
+                </div>
+
+                <SettingsSearchTrigger onOpen={onOpenSearch} />
             </div>
 
-            <SettingsSearchTrigger onOpen={onOpenSearch} />
-
-            {overview ? (
-                <a
-                    className="oyiso-settings-overview-link"
-                    href="#tab=overview"
-                    data-tab-id="overview"
-                    aria-current={active === 'overview' ? 'page' : undefined}
-                    onClick={event => follow(event, 'overview')}
-                >
-                    <LayoutGrid size={16} strokeWidth={1.8} aria-hidden="true" />
-                    <span>概览</span>
-                </a>
-            ) : null}
-
-            <Accordion.Root
-                className="oyiso-settings-accordion"
-                multiple={true}
-                value={expanded}
-                onValueChange={setExpanded}
+            <OverlayScrollBox
+                className="oyiso-settings-sidebar-scroll"
+                viewportClassName="oyiso-settings-sidebar-viewport"
+                contentClassName="oyiso-settings-sidebar-content"
+                viewportRef={viewportRef}
             >
-                {menu.map(group => {
-                    const Icon = categoryIcons[group.id] || Package;
-                    const pages = group.pages.length ? group.pages : [{ id: group.id, title: group.title }];
-                    return (
-                        <Accordion.Item
-                            key={group.id}
-                            value={group.id}
-                            className="oyiso-settings-nav-group"
-                            data-settings-category={group.id}
-                            data-current={group.id === groupId || undefined}
-                        >
-                            <Accordion.Header className="oyiso-settings-category-heading">
-                                <Accordion.Trigger className="oyiso-settings-category">
-                                    <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
-                                    <span className="oyiso-settings-category-label">{group.title}</span>
-                                    <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-category-chevron" aria-hidden="true" />
-                                </Accordion.Trigger>
-                            </Accordion.Header>
-                            <Accordion.Panel className="oyiso-settings-accordion-panel" keepMounted>
-                                <div className="oyiso-settings-accordion-clip">
-                                    <div className="oyiso-settings-accordion-inner">
-                                        <SubMenu pages={pages} active={active} follow={follow} />
+                {overview ? (
+                    <a
+                        className="oyiso-settings-overview-link"
+                        href="#tab=overview"
+                        data-tab-id="overview"
+                        aria-current={active === 'overview' ? 'page' : undefined}
+                        onClick={event => follow(event, 'overview')}
+                    >
+                        <LayoutGrid size={16} strokeWidth={1.8} aria-hidden="true" />
+                        <span>概览</span>
+                    </a>
+                ) : null}
+
+                <Accordion.Root
+                    className="oyiso-settings-accordion"
+                    multiple={true}
+                    value={expanded}
+                    onValueChange={setExpanded}
+                >
+                    {menu.map(group => {
+                        const Icon = categoryIcons[group.id] || Package;
+                        const pages = group.pages.length ? group.pages : [{ id: group.id, title: group.title }];
+                        return (
+                            <Accordion.Item
+                                key={group.id}
+                                value={group.id}
+                                className="oyiso-settings-nav-group"
+                                data-settings-category={group.id}
+                                data-current={group.id === groupId || undefined}
+                            >
+                                <Accordion.Header className="oyiso-settings-category-heading">
+                                    <Accordion.Trigger className="oyiso-settings-category">
+                                        <Icon size={16} strokeWidth={1.8} aria-hidden="true" />
+                                        <span className="oyiso-settings-category-label">{group.title}</span>
+                                        <ChevronDown size={14} strokeWidth={1.9} className="oyiso-settings-category-chevron" aria-hidden="true" />
+                                    </Accordion.Trigger>
+                                </Accordion.Header>
+                                <Accordion.Panel className="oyiso-settings-accordion-panel" keepMounted>
+                                    <div className="oyiso-settings-accordion-clip">
+                                        <div className="oyiso-settings-accordion-inner">
+                                            <SubMenu pages={pages} active={active} follow={follow} />
+                                        </div>
                                     </div>
-                                </div>
-                            </Accordion.Panel>
-                        </Accordion.Item>
-                    );
-                })}
-            </Accordion.Root>
-        </OverlayScrollBox>
+                                </Accordion.Panel>
+                            </Accordion.Item>
+                        );
+                    })}
+                </Accordion.Root>
+            </OverlayScrollBox>
+        </div>
     );
 }
 
