@@ -173,6 +173,12 @@ function createFakeCodeEditor(window) {
                     triggerLint(annotations) {
                         options.lint?.onUpdateLinting?.(annotations);
                     },
+                    triggerRenderLine(lineNo, el) {
+                        const lineText = value.split(/\r?\n/)[lineNo] ?? '';
+                        const handle = { text: lineText, lineNo };
+                        cm.getLineNumber = h => (h === handle ? lineNo : -1);
+                        emit('renderLine', cm, handle, el);
+                    },
                 };
 
                 innerModeMap.set(cm, true);
@@ -619,4 +625,27 @@ test('CodeEditor vertical drag resize updates CSS height smoothly via rAF withou
     assert.equal(shell.classList.contains('is-resizing'), false);
     assert.equal(shell.style.getPropertyValue('--oyiso-code-editor-height'), '420px');
     assert.equal(headCm.refreshes - refreshesBefore, 1, 'must refresh CodeMirror once on pointerup');
+});
+
+test('CodeEditor renders VS Code indent guide markers on indented and enclosed blank lines', async t => {
+    const { document, fake } = mountEditors(t);
+    await flush();
+
+    const headCm = fake.instances[0].codemirror;
+    headCm.setValue('<script>\n  document.querySelector("button");\n    const hue = 1;\n\n    return hue;\n</script>');
+
+    const pre0 = document.createElement('pre');
+    const pre1 = document.createElement('pre');
+    const pre2 = document.createElement('pre');
+    const pre3 = document.createElement('pre');
+    headCm.triggerRenderLine(0, pre0);
+    headCm.triggerRenderLine(1, pre1);
+    headCm.triggerRenderLine(2, pre2);
+    headCm.triggerRenderLine(3, pre3);
+
+    assert.equal(pre0.hasAttribute('data-indent-guides'), false);
+    assert.equal(pre1.getAttribute('data-indent-guides'), '1');
+    assert.equal(pre1.style.getPropertyValue('--oyiso-indent-guides'), '1');
+    assert.equal(pre2.getAttribute('data-indent-guides'), '2');
+    assert.equal(pre3.getAttribute('data-indent-guides'), '2', 'blank line between 2-indent lines inherits guide depth');
 });

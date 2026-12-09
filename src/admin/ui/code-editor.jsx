@@ -29,6 +29,57 @@ const DEFAULT_HEIGHT = 320;
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
 
+function countIndentColumns(lineText, tabSize = 2) {
+    let cols = 0;
+    for (let i = 0; i < lineText.length; i += 1) {
+        const ch = lineText[i];
+        if (ch === ' ') {
+            cols += 1;
+        } else if (ch === '\t') {
+            cols += tabSize - (cols % tabSize);
+        } else {
+            break;
+        }
+    }
+    return cols;
+}
+
+function resolveIndentGuides(cm, lineHandle) {
+    const lineText = typeof lineHandle?.text === 'string' ? lineHandle.text : '';
+    const indentUnit = Math.max(1, Number(cm.getOption?.('indentUnit')) || 2);
+    const tabSize = Math.max(1, Number(cm.getOption?.('tabSize')) || indentUnit);
+
+    if (lineText.trim().length > 0) {
+        return { guides: Math.floor(countIndentColumns(lineText, tabSize) / indentUnit), indentUnit };
+    }
+
+    const lineNo = typeof cm.getLineNumber === 'function' ? cm.getLineNumber(lineHandle) : -1;
+    if (lineNo < 0 || typeof cm.getLine !== 'function' || typeof cm.lineCount !== 'function') {
+        return { guides: 0, indentUnit };
+    }
+
+    const total = cm.lineCount();
+    let prevGuides = 0;
+    for (let i = lineNo - 1; i >= Math.max(0, lineNo - 20); i -= 1) {
+        const t = cm.getLine(i);
+        if (t && t.trim().length > 0) {
+            prevGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            break;
+        }
+    }
+    if (prevGuides === 0) return { guides: 0, indentUnit };
+
+    let nextGuides = 0;
+    for (let i = lineNo + 1; i < Math.min(total, lineNo + 20); i += 1) {
+        const t = cm.getLine(i);
+        if (t && t.trim().length > 0) {
+            nextGuides = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            break;
+        }
+    }
+    return { guides: Math.min(prevGuides, nextGuides), indentUnit };
+}
+
 function readStoredTheme() {
     try {
         const stored = window.localStorage?.getItem(THEME_STORAGE_KEY);
@@ -496,6 +547,22 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         editorRef.current = editor;
         setHasCodeMirror(true);
 
+        function onRenderLine(cm, line, element) {
+            if (!element) return;
+            const { guides, indentUnit } = resolveIndentGuides(cm, line);
+            if (guides > 0) {
+                element.setAttribute('data-indent-guides', String(guides));
+                element.style.setProperty('--oyiso-indent-guides', String(guides));
+                element.style.setProperty('--oyiso-indent-unit', String(indentUnit));
+            } else {
+                element.removeAttribute('data-indent-guides');
+                element.style.removeProperty('--oyiso-indent-guides');
+                element.style.removeProperty('--oyiso-indent-unit');
+            }
+        }
+
+        editor.on('renderLine', onRenderLine);
+
         const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
         const baseModeSpec = cmOverrides.mode || baseCm.mode || 'htmlmixed';
         if (ensureVsCodeOverlayMode(cmGlobal)) {
@@ -574,6 +641,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         return () => {
             resizeObserver?.disconnect();
             document.removeEventListener('oyiso-settings-section', refresh);
+            editor.off('renderLine', onRenderLine);
             editor.off('change', updateValue);
             editor.off('cursorActivity', updateCursor);
             editor.off('inputRead', onInputRead);
