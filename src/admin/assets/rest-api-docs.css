@@ -12,16 +12,16 @@
     --vscode-border: #2a2b2c;
     --vscode-gutter: #5b5c5c;
     --vscode-fg: #e6edf3;
-    --vscode-key: #79c0ff;
+    --vscode-key: #9cdcfe;
     --vscode-string: #a5d6ff;
-    --vscode-number: #79c0ff;
-    --vscode-keyword: #ff7b72;
+    --vscode-number: #b5cea8;
+    --vscode-keyword: #569cd6;
     --vscode-command: #d2a8ff;
     --vscode-method: #7ee787;
     --vscode-comment: #8b949e;
     --vscode-brace-0: #ffd700;
-    --vscode-brace-1: #d2a8ff;
-    --vscode-brace-2: #79c0ff;
+    --vscode-brace-1: #da70d6;
+    --vscode-brace-2: #179fff;
 
     container-type: inline-size;
     color: var(--rest-api-ink);
@@ -349,11 +349,11 @@
 
 .oyiso-vscode-bar {
     display: flex;
-    align-items: flex-end;
+    align-items: stretch;
     justify-content: space-between;
     gap: 10px;
     min-block-size: 38px;
-    padding: 5px 10px 0 8px;
+    padding: 0 8px 0 0;
     border-block-end: 1px solid var(--vscode-border);
     background: var(--vscode-bar);
 }
@@ -365,10 +365,11 @@
     gap: 7px;
     min-inline-size: 0;
     margin-block-end: -1px;
-    padding: 6px 12px 7px;
-    border: 1px solid var(--vscode-border);
+    padding: 0 14px;
+    border: 0;
+    border-inline-end: 1px solid var(--vscode-border);
     border-block-end: 1px solid var(--vscode-bg);
-    border-radius: 7px 7px 0 0;
+    border-radius: 0;
     background: var(--vscode-bg);
 }
 
@@ -408,9 +409,9 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    align-self: center;
     inline-size: 28px;
     block-size: 28px;
-    margin-block-end: 5px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 6px;
@@ -442,7 +443,6 @@
     display: flex;
     flex-direction: column;
     padding: 14px 12px 14px 14px;
-    border-inline-end: 1px solid var(--vscode-border);
     color: var(--vscode-gutter);
     font-family: var(--oyiso-font-mono);
     font-size: 12.5px;

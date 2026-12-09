@@ -60,7 +60,15 @@ function createFakeCodeEditor(window) {
                     indentedLines: [],
                     executedCommands: [],
                     hintCalls: [],
+                    overlays: [],
                     refreshes: 0,
+                    addOverlay(overlay) {
+                        cm.overlays.push(overlay);
+                    },
+                    removeOverlay(overlay) {
+                        const index = cm.overlays.indexOf(overlay);
+                        if (index >= 0) cm.overlays.splice(index, 1);
+                    },
                     setMockContext(modeName, tokenType = null) {
                         mockMode = modeName;
                         mockTokenType = tokenType;
@@ -461,4 +469,90 @@ test('CodeEditor falls back cleanly when wp.codeEditor is unavailable', async t 
     assert.equal(textarea.value, '');
     assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '');
     assert.equal(changed, true);
+});
+
+test('CodeEditor attaches VS Code 2026 semantic highlight overlay covering HTML, CSS, JS and brackets', async t => {
+    const { fake } = mountEditors(t);
+    await flush();
+
+    const headCm = fake.instances[0].codemirror;
+    assert.equal(headCm.overlays.length, 1);
+    const overlay = headCm.overlays[0];
+    assert.equal(overlay.name, 'oyiso-vscode-2026');
+
+    // Run the live overlay through WordPress's real CodeMirror 5 htmlmixed mode.
+    const vm = require('node:vm');
+    const cmSource = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/codemirror/codemirror.min.js'), 'utf8');
+    const sandbox = {
+        wp: {},
+        document: {
+            documentElement: { style: {} },
+            createElement: () => ({ style: {}, getContext: () => null, setAttribute() {}, appendChild() {}, getElementsByTagName: () => [] }),
+            addEventListener() {},
+            body: { appendChild() {}, removeChild() {} },
+        },
+        navigator: { userAgent: 'Mozilla/5.0', platform: 'Win32' },
+        setTimeout,
+        clearTimeout,
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    vm.runInNewContext(cmSource, sandbox);
+    const CM = sandbox.wp.CodeMirror;
+    const combined = CM.overlayMode(CM.getMode({ indentUnit: 2 }, 'htmlmixed'), overlay, true);
+    const state = CM.startState(combined);
+
+    const lines = [
+        '<!doctype html>',
+        '<html lang="zh-CN">',
+        '<style>',
+        '  body { display: grid; background: #e0f2fe; padding: 2rem; }',
+        '</style>',
+        '<script>',
+        '  document.querySelector("button").addEventListener("click", () => {',
+        '    const hue = Math.floor(Math.random() * 360);',
+        '    document.querySelector("#card").style.backgroundColor = `hsl(${hue}, 80%, 88%)`;',
+        '  });',
+        '</script>',
+    ];
+
+    const byLine = lines.map(line => {
+        const stream = new CM.StringStream(line, 2);
+        const tokens = [];
+        while (!stream.eol()) {
+            const style = combined.token(stream, state) || '';
+            if (stream.current().trim()) tokens.push([stream.current(), style]);
+            stream.start = stream.pos;
+        }
+        return tokens;
+    });
+
+    const findStyle = (lineIdx, text) => byLine[lineIdx].find(([tok]) => tok === text)?.[1] || '';
+
+    // Line 1: <!doctype html> split into punct + tag + attr + punct
+    assert.match(findStyle(0, '<!'), /oyiso-punct/);
+    assert.match(findStyle(0, 'doctype'), /oyiso-html-tag/);
+    assert.match(findStyle(0, 'html'), /oyiso-html-attr/);
+    assert.match(findStyle(0, '>'), /oyiso-punct/);
+
+    // Line 4: CSS selector tagged oyiso-css (distinct from HTML tags), atom tagged oyiso-css, braces depth 0
+    assert.match(findStyle(3, 'body'), /\btag\b.*\boyiso-css\b/);
+    assert.match(findStyle(3, 'grid'), /\batom\b.*\boyiso-css\b/);
+    assert.match(findStyle(3, '#e0f2fe'), /\batom\b.*\boyiso-css\b/);
+    assert.match(findStyle(3, '{'), /oyiso-brace-0/);
+    assert.match(findStyle(3, '}'), /oyiso-brace-0/);
+
+    // Line 5: </style> exits CSS cleanly back to HTML
+    assert.doesNotMatch(findStyle(4, 'style'), /oyiso-css/);
+
+    // Line 7-9: JS method calls, arrow =>, nested brackets, template literal ${hue}
+    assert.match(findStyle(6, 'querySelector'), /\bproperty\b.*\boyiso-fn\b/);
+    assert.match(findStyle(6, 'addEventListener'), /\bproperty\b.*\boyiso-fn\b/);
+    assert.match(findStyle(6, '=>'), /oyiso-js-arrow/);
+    assert.match(findStyle(6, '{'), /oyiso-brace-1/);
+    assert.match(findStyle(7, 'floor'), /oyiso-fn/);
+    assert.match(findStyle(7, 'random'), /oyiso-fn/);
+    assert.match(findStyle(8, '${'), /oyiso-tpl-expr/);
+    assert.match(findStyle(8, '}'), /oyiso-tpl-expr/);
+    assert.doesNotMatch(findStyle(8, 'backgroundColor'), /oyiso-fn/);
 });

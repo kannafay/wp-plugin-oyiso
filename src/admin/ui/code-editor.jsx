@@ -15,6 +15,7 @@ import {
     WrapText,
 } from 'lucide-react';
 import { CodeLangIcon } from './code-highlight';
+import { createVsCodeHighlightOverlay } from './code-highlight-overlay';
 import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
 
@@ -464,6 +465,13 @@ export function CodeEditor({ field, config, inputProps }) {
         editorRef.current = editor;
         setHasCodeMirror(true);
 
+        const highlightOverlay = typeof editor.addOverlay === 'function'
+            ? createVsCodeHighlightOverlay(cmOverrides.mode || baseCm.mode || 'htmlmixed')
+            : null;
+        if (highlightOverlay) {
+            editor.addOverlay(highlightOverlay);
+        }
+
         function updateValue() {
             editor.save();
             commitValueToForm(editor.getValue());
@@ -520,6 +528,9 @@ export function CodeEditor({ field, config, inputProps }) {
             editor.off('focus', onFocus);
             editor.off('blur', onBlur);
             editor.off('startCompletion', onStartCompletion);
+            if (highlightOverlay && typeof editor.removeOverlay === 'function') {
+                editor.removeOverlay(highlightOverlay);
+            }
             editorRef.current = null;
             if (textarea.parentNode) {
                 editor.toTextArea();
