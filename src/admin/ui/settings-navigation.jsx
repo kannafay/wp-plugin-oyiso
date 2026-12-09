@@ -196,18 +196,46 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
     );
 }
 
+function getAdminBarBottom() {
+    if (typeof document === 'undefined') return 0;
+    const bar = document.getElementById('wpadminbar');
+    if (!bar) return 0;
+    const rect = bar.getBoundingClientRect();
+    return rect.height > 0 ? Math.max(0, Math.round(rect.bottom)) : 0;
+}
+
 export function MobileSettingsMenu(props) {
     const [open, setOpen] = useState(false);
+    const [drawerTop, setDrawerTop] = useState(getAdminBarBottom);
     const drawer = useRef(null);
 
+    useLayoutEffect(() => {
+        if (!open) return undefined;
+        const syncTop = () => setDrawerTop(getAdminBarBottom());
+        syncTop();
+        window.addEventListener('scroll', syncTop, { passive: true });
+        window.addEventListener('resize', syncTop, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', syncTop);
+            window.removeEventListener('resize', syncTop);
+        };
+    }, [open]);
+
+    const handleOpenChange = nextOpen => {
+        if (nextOpen) setDrawerTop(getAdminBarBottom());
+        setOpen(nextOpen);
+    };
+
+    const drawerStyle = { '--oyiso-drawer-top': `${drawerTop}px` };
+
     return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} onOpenChange={handleOpenChange}>
             <Dialog.Trigger className="oyiso-settings-mobile-trigger" aria-label="打开菜单">
                 <Menu size={18} strokeWidth={1.8} aria-hidden="true" />
             </Dialog.Trigger>
             <Dialog.Portal>
-                <Dialog.Backdrop className="oyiso-settings-drawer-backdrop" />
-                <Dialog.Popup ref={drawer} className="oyiso-settings-drawer">
+                <Dialog.Backdrop className="oyiso-settings-drawer-backdrop" style={drawerStyle} />
+                <Dialog.Popup ref={drawer} className="oyiso-settings-drawer" style={drawerStyle}>
                     <Dialog.Title className="screen-reader-text">插件设置导航</Dialog.Title>
                     <Dialog.Close className="oyiso-settings-drawer-close" aria-label="关闭菜单">
                         <X size={16} strokeWidth={1.8} aria-hidden="true" />

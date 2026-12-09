@@ -784,21 +784,22 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-settings-drawer,
 .oyiso-settings-drawer-backdrop {
+    --oyiso-drawer-top: var(--wp-admin--admin-bar--height, 32px);
     position: fixed;
-    z-index: 100001;
+    z-index: 99980;
 }
 
 .oyiso-settings-drawer-backdrop {
-    inset: 0;
+    inset-block: var(--oyiso-drawer-top) 0;
+    inset-inline: 0;
     background: rgba(0, 0, 0, 0.36);
     transition: opacity 200ms ease;
 }
 
 .oyiso-settings-drawer {
-    inset-block: 0;
+    inset-block: var(--oyiso-drawer-top) 0;
     inset-inline-start: 0;
     inline-size: min(296px, calc(100vw - 44px));
-    block-size: 100dvh;
     background: var(--oyiso-sidebar);
     box-shadow: 0 12px 32px rgba(20, 25, 38, 0.14);
     transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -7648,6 +7649,11 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
     .oyiso-settings-content[data-fits-viewport="true"] {
         position: relative;
+    }
+
+    .oyiso-settings-drawer,
+    .oyiso-settings-drawer-backdrop {
+        --oyiso-drawer-top: 46px;
     }
 
     .oyiso-settings-drawer .oyiso-settings-search-kbd {
