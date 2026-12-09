@@ -154,6 +154,93 @@ function computeActiveIndentScope(cm) {
     return { col: activeCol, from, to };
 }
 
+function prefersReducedMotion() {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function animateFoldTransition(cm, kind, from, to) {
+    if (!cm || prefersReducedMotion()) return;
+    const fromLine = typeof from?.line === 'number' ? from.line : -1;
+    const toLine = typeof to?.line === 'number' ? to.line : fromLine;
+    if (fromLine < 0) return;
+
+    const span = Math.max(1, toLine - fromLine);
+    const lineH = (typeof cm.defaultTextHeight === 'function' ? cm.defaultTextHeight() : 0) || 21;
+    const deltaY = Math.min(span * lineH, 220);
+    const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const duration = 200;
+
+    requestAnimationFrame(() => {
+        const wrapper = cm.getWrapperElement?.();
+        if (!wrapper) return;
+
+        // 1. Animate the fold chevron arrow on `fromLine` (CodeMirror recreates the marker element on toggle)
+        const marker = cm.lineInfo?.(fromLine)?.gutterMarkers?.['CodeMirror-foldgutter'];
+        if (marker && marker.classList) {
+            const animClass = kind === 'fold' ? 'is-anim-folding' : 'is-anim-unfolding';
+            marker.classList.remove('is-anim-folding', 'is-anim-unfolding');
+            marker.classList.add(animClass);
+            window.setTimeout(() => marker.classList?.remove(animClass), 240);
+        }
+
+        const codeContainer = wrapper.querySelector('.CodeMirror-code');
+        if (!codeContainer) return;
+
+        const rows = Array.from(codeContainer.children);
+        for (const row of rows) {
+            const numText = row.querySelector?.('.CodeMirror-linenumber')?.textContent?.trim();
+            const rowLine = numText ? parseInt(numText, 10) - 1 : -1;
+            if (!Number.isFinite(rowLine) || rowLine < 0) continue;
+
+            if (typeof row.getAnimations === 'function') {
+                for (const anim of row.getAnimations()) anim.cancel();
+            }
+
+            if (kind === 'fold') {
+                if (rowLine === fromLine) {
+                    const pill = row.querySelector?.('.CodeMirror-foldmarker');
+                    if (pill && typeof pill.animate === 'function') {
+                        pill.animate(
+                            [
+                                { opacity: 0, transform: 'scale(0.72)' },
+                                { opacity: 1, transform: 'scale(1)' },
+                            ],
+                            { duration: 180, easing }
+                        );
+                    }
+                } else if (rowLine > fromLine && typeof row.animate === 'function') {
+                    row.animate(
+                        [
+                            { transform: `translateY(${deltaY}px)` },
+                            { transform: 'translateY(0)' },
+                        ],
+                        { duration, easing }
+                    );
+                }
+            } else if (rowLine > fromLine && rowLine <= toLine && typeof row.animate === 'function') {
+                const delay = Math.min((rowLine - fromLine - 1) * 14, 70);
+                row.animate(
+                    [
+                        { opacity: 0, transform: 'translateY(-8px)' },
+                        { opacity: 1, transform: 'translateY(0)' },
+                    ],
+                    { duration: 210, delay, easing, fill: 'backwards' }
+                );
+            } else if (rowLine > toLine && typeof row.animate === 'function') {
+                row.animate(
+                    [
+                        { transform: `translateY(${-deltaY}px)` },
+                        { transform: 'translateY(0)' },
+                    ],
+                    { duration, easing }
+                );
+            }
+        }
+    });
+}
+
 function applyActiveGuideAttr(element, lineNo, guides, scope) {
     if (scope && lineNo >= scope.from && lineNo <= scope.to && guides > scope.col) {
         element.setAttribute('data-active-guide', String(scope.col));
@@ -723,6 +810,16 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             syncBodyPopupTheme(themeRef.current);
         }
 
+        function onFold(cm, from, to) {
+            animateFoldTransition(cm, 'fold', from, to);
+            syncActiveIndentScope();
+        }
+
+        function onUnfold(cm, from, to) {
+            animateFoldTransition(cm, 'unfold', from, to);
+            syncActiveIndentScope();
+        }
+
         function refresh() {
             if (wrapRefEl.current?.closest('[data-section-id]:not([hidden])')) {
                 requestAnimationFrame(() => editor.refresh());
@@ -752,6 +849,8 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         editor.on('focus', onFocus);
         editor.on('blur', onBlur);
         editor.on('startCompletion', onStartCompletion);
+        editor.on('fold', onFold);
+        editor.on('unfold', onUnfold);
         document.addEventListener('oyiso-settings-section', refresh);
         syncStatsFromValue(editor.getValue());
         updateCursor();
@@ -768,6 +867,8 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             editor.off('focus', onFocus);
             editor.off('blur', onBlur);
             editor.off('startCompletion', onStartCompletion);
+            editor.off('fold', onFold);
+            editor.off('unfold', onUnfold);
             editorRef.current = null;
             if (textarea.parentNode) {
                 editor.toTextArea();

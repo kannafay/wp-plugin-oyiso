@@ -185,6 +185,9 @@ function createFakeCodeEditor(window) {
                     blur() {
                         emit('blur', cm);
                     },
+                    emitEvent(name, ...args) {
+                        emit(name, cm, ...args);
+                    },
                 };
 
                 innerModeMap.set(cm, true);
@@ -668,4 +671,64 @@ test('CodeEditor renders VS Code indent guide markers on indented and enclosed b
     headCm.blur();
     assert.equal(pres[1].hasAttribute('data-active-guide'), false);
     assert.equal(pres[2].hasAttribute('data-active-guide'), false);
+});
+
+test('CodeEditor animates chevron rotation, fold pill and code rows on fold and unfold', async t => {
+    const { window, document, fake } = mountEditors(t);
+    await flush();
+
+    window.matchMedia = () => ({ matches: false });
+    const headCm = fake.instances[0].codemirror;
+    const wrapper = headCm.getWrapperElement();
+    const code = document.createElement('div');
+    code.className = 'CodeMirror-code';
+    wrapper.appendChild(code);
+
+    const animCalls = [];
+    function makeRow(lineNo, { hasPill = false } = {}) {
+        const row = document.createElement('div');
+        const num = document.createElement('div');
+        num.className = 'CodeMirror-linenumber';
+        num.textContent = String(lineNo + 1);
+        row.appendChild(num);
+        if (hasPill) {
+            const pill = document.createElement('span');
+            pill.className = 'CodeMirror-foldmarker';
+            pill.animate = (frames, opts) => { animCalls.push({ kind: 'pill', lineNo, frames, opts }); };
+            row.appendChild(pill);
+        }
+        row.animate = (frames, opts) => { animCalls.push({ kind: 'row', lineNo, frames, opts }); };
+        code.appendChild(row);
+        return row;
+    }
+
+    const marker = document.createElement('div');
+    marker.className = 'CodeMirror-foldgutter-folded';
+    headCm.lineInfo = line => (line === 1 ? { gutterMarkers: { 'CodeMirror-foldgutter': marker } } : null);
+    headCm.defaultTextHeight = () => 21;
+
+    // Simulate fold of lines 1..3 (leaving rows 1 and 4 visible)
+    makeRow(1, { hasPill: true });
+    makeRow(4);
+    headCm.emitEvent('fold', { line: 1, ch: 7 }, { line: 3, ch: 8 });
+    await flush();
+
+    assert.equal(marker.classList.contains('is-anim-folding'), true);
+    assert.ok(animCalls.some(c => c.kind === 'pill' && c.lineNo === 1), 'fold marker pill should animate in');
+    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 4 && c.frames[0].transform === 'translateY(42px)'), 'rows below fold should glide up');
+
+    // Simulate unfold of lines 1..3 (revealing rows 2 & 3, pushing row 4 down)
+    animCalls.length = 0;
+    code.innerHTML = '';
+    marker.className = 'CodeMirror-foldgutter-open';
+    makeRow(1);
+    makeRow(2);
+    makeRow(3);
+    makeRow(4);
+    headCm.emitEvent('unfold', { line: 1, ch: 7 }, { line: 3, ch: 8 });
+    await flush();
+
+    assert.equal(marker.classList.contains('is-anim-unfolding'), true);
+    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 2 && c.frames[0].opacity === 0), 'revealed row should fade & slide in');
+    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 4 && c.frames[0].transform === 'translateY(-42px)'), 'rows below unfold should glide down');
 });
