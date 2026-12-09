@@ -5,7 +5,24 @@
     --rest-api-border: var(--oyiso-border, #e5ebf4);
     --rest-api-row: var(--oyiso-row-border, #eef2f8);
     --rest-api-surface: var(--oyiso-sidebar, #f7f9fc);
-    --rest-api-code: #0f172a;
+
+    /* VS Code Dark+ Editor Palette */
+    --vscode-bg: #1e1e1e;
+    --vscode-bar: #252526;
+    --vscode-border: #2d2d30;
+    --vscode-gutter: #858585;
+    --vscode-fg: #d4d4d4;
+    --vscode-key: #9cdcfe;
+    --vscode-string: #ce9178;
+    --vscode-number: #b5cea8;
+    --vscode-keyword: #569cd6;
+    --vscode-command: #dcdcaa;
+    --vscode-method: #c586c0;
+    --vscode-comment: #6a9955;
+    --vscode-brace-0: #ffd700;
+    --vscode-brace-1: #da70d6;
+    --vscode-brace-2: #179fff;
+
     container-type: inline-size;
     color: var(--rest-api-ink);
     overflow-wrap: anywhere;
@@ -18,6 +35,10 @@
 .oyiso-rest-api-docs [hidden] {
     display: none;
 }
+
+/* ==========================================================================
+   Unified Endpoint Hero Bar
+   ========================================================================== */
 
 .oyiso-rest-api-overview {
     display: flex;
@@ -132,18 +153,46 @@
     background: rgba(2, 132, 199, 0.1);
 }
 
-.oyiso-rest-api-layout {
-    display: grid;
-    gap: 24px;
-    margin-block-start: 20px;
-    align-items: start;
+.oyiso-mcp-status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--oyiso-radius-pill, 999px);
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--rest-api-subtle);
+    font-size: 11.5px;
+    font-weight: 500;
 }
 
-@container (min-width: 820px) {
-    .oyiso-rest-api-layout:has(.oyiso-rest-api-fields):has(.oyiso-rest-api-examples) {
-        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-        gap: 24px;
-    }
+.oyiso-mcp-status-badge[data-tone="success"] {
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+}
+
+/* ==========================================================================
+   Unified Clean Single-Column Stack
+   ========================================================================== */
+
+.oyiso-api-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-block-start: 20px;
+}
+
+.oyiso-api-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.oyiso-api-panel-head h3,
+.oyiso-rest-api-section-head h3 {
+    margin: 0;
+    color: var(--rest-api-ink);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .oyiso-rest-api-section-head {
@@ -153,8 +202,15 @@
     margin-block-end: 10px;
 }
 
-.oyiso-api-section-title-row {
+.oyiso-api-section-bar {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.oyiso-api-section-title-row {
+    display: inline-flex;
     align-items: center;
     gap: 8px;
 }
@@ -167,44 +223,193 @@
     background: var(--oyiso-muted, #f0f4fa);
     color: var(--rest-api-subtle);
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.5;
 }
 
-.oyiso-rest-api-section-head h3,
-.oyiso-rest-api-example-card h3 {
-    margin: 0;
-    color: var(--rest-api-ink);
-    font-size: 14.5px;
-    font-weight: 600;
-    line-height: 1.4;
+.oyiso-api-toggle-all {
+    padding: 3px 8px;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm, 6px);
+    background: transparent;
+    color: var(--oyiso-color-primary, #3858e9);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.oyiso-api-toggle-all:hover {
+    background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.08));
 }
 
 .oyiso-rest-api-section-intro p {
     margin: 0;
     font-size: 12.5px;
     color: var(--rest-api-muted);
+    line-height: 1.55;
 }
 
-.oyiso-rest-api-layout :is(p, li) {
-    color: var(--rest-api-subtle);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.oyiso-rest-api-layout p {
-    margin: 0 0 10px;
-}
-
-.oyiso-rest-api-layout :is(p, li) > code {
-    margin: 0;
-    padding: 2px 5px;
+.oyiso-rest-api-section-intro code,
+.oyiso-api-note-body code {
+    padding: 1px 5px;
     border: 1px solid var(--rest-api-border);
     border-radius: var(--oyiso-radius-xs, 5px);
-    color: var(--rest-api-ink);
     background: var(--rest-api-surface);
+    color: var(--rest-api-ink);
     font-size: 12px;
 }
+
+/* ==========================================================================
+   VS Code Dark+ Code Block
+   ========================================================================== */
+
+.oyiso-vscode-block {
+    overflow: hidden;
+    border: 1px solid var(--vscode-border);
+    border-radius: var(--oyiso-radius-lg, 10px);
+    background: var(--vscode-bg);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+
+.oyiso-vscode-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-block-size: 38px;
+    padding: 6px 12px 6px 14px;
+    border-block-end: 1px solid var(--vscode-border);
+    background: var(--vscode-bar);
+}
+
+.oyiso-vscode-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+}
+
+.oyiso-vscode-lang-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+    background: #cbcb41;
+    flex: none;
+}
+
+.oyiso-vscode-lang-dot[data-lang="bash"],
+.oyiso-vscode-lang-dot[data-lang="sh"],
+.oyiso-vscode-lang-dot[data-lang="shell"] {
+    background: #89e051;
+}
+
+.oyiso-vscode-filename {
+    color: #cccccc;
+    font-family: var(--oyiso-font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-vscode-lang-badge {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #9da5b4;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+}
+
+.oyiso-vscode-copy {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 28px;
+    block-size: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #a6adc8;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.oyiso-vscode-copy:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.oyiso-vscode-copy.is-copied {
+    border-color: rgba(74, 222, 128, 0.28);
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+}
+
+.oyiso-vscode-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    background: var(--vscode-bg);
+}
+
+.oyiso-vscode-gutter {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px 14px 14px;
+    border-inline-end: 1px solid var(--vscode-border);
+    color: var(--vscode-gutter);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    text-align: right;
+    user-select: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-vscode-pre {
+    overflow-x: auto;
+    margin: 0;
+    padding: 14px 18px;
+    background: transparent;
+    color: var(--vscode-fg);
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-wrap: normal;
+}
+
+.oyiso-vscode-pre code {
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.oyiso-vscode-pre .oyiso-hl-key { color: var(--vscode-key); }
+.oyiso-vscode-pre .oyiso-hl-string { color: var(--vscode-string); }
+.oyiso-vscode-pre .oyiso-hl-number { color: var(--vscode-number); }
+.oyiso-vscode-pre .oyiso-hl-keyword { color: var(--vscode-keyword); }
+.oyiso-vscode-pre .oyiso-hl-command { color: var(--vscode-command); }
+.oyiso-vscode-pre .oyiso-hl-flag { color: var(--vscode-key); }
+.oyiso-vscode-pre .oyiso-hl-method { color: var(--vscode-method); }
+.oyiso-vscode-pre .oyiso-hl-comment { color: var(--vscode-comment); font-style: italic; }
+.oyiso-vscode-pre .oyiso-hl-punct { color: var(--vscode-fg); opacity: 0.72; }
+.oyiso-vscode-pre .oyiso-hl-brace-0 { color: var(--vscode-brace-0); }
+.oyiso-vscode-pre .oyiso-hl-brace-1 { color: var(--vscode-brace-1); }
+.oyiso-vscode-pre .oyiso-hl-brace-2 { color: var(--vscode-brace-2); }
+
+/* ==========================================================================
+   Collapsible Reference Cards & Tables
+   ========================================================================== */
 
 .oyiso-rest-api-fields-card {
     overflow: hidden;
@@ -213,25 +418,25 @@
     background: var(--oyiso-bg, #fff);
 }
 
-.oyiso-rest-api-fields .oyiso-rest-api-group {
+.oyiso-rest-api-group {
     border-block-start: 1px solid var(--rest-api-row);
 }
 
-.oyiso-rest-api-fields .oyiso-rest-api-group:first-child {
+.oyiso-rest-api-group:first-child {
     border-block-start: 0;
 }
 
-.oyiso-rest-api-fields .oyiso-ui-accordion-header {
+.oyiso-rest-api-fields-card .oyiso-ui-accordion-header {
     margin: 0;
 }
 
-.oyiso-rest-api-fields .oyiso-rest-api-group-trigger {
+.oyiso-rest-api-group-trigger {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     inline-size: 100%;
-    padding: 12px 16px;
+    padding: 13px 18px;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -245,158 +450,153 @@
     transition: color 150ms ease, box-shadow 150ms ease;
 }
 
-.oyiso-rest-api-fields .oyiso-rest-api-group-trigger:hover {
+.oyiso-rest-api-group-trigger:hover {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
-.oyiso-rest-api-fields .oyiso-rest-api-group-trigger:focus-visible {
+.oyiso-rest-api-group-trigger:focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 2px var(--oyiso-color-primary, #3858e9);
 }
 
+.oyiso-api-group-title-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .oyiso-rest-api-group-body {
-    padding: 2px 16px 14px;
+    padding: 4px 18px 16px;
 }
 
 .oyiso-rest-api-group-body > p {
     margin: 0 0 10px;
     font-size: 12.5px;
     color: var(--rest-api-muted);
+    line-height: 1.55;
 }
 
-.oyiso-rest-api-fields table {
+.oyiso-rest-api-group-body table {
     inline-size: 100%;
     margin: 0;
     border-collapse: collapse;
     table-layout: fixed;
 }
 
-.oyiso-rest-api-fields :is(th, td) {
-    padding: 8px 10px 8px 0;
+.oyiso-rest-api-group-body :is(th, td) {
+    padding: 9px 12px 9px 0;
     border-block-end: 1px solid var(--rest-api-row);
     text-align: start;
     vertical-align: top;
     font-size: 13px;
+    line-height: 1.55;
+    color: var(--rest-api-subtle);
 }
 
-.oyiso-rest-api-fields tbody tr:last-child td {
+.oyiso-rest-api-group-body tbody tr:last-child td {
     border-block-end: 0;
 }
 
-.oyiso-rest-api-fields th {
+.oyiso-rest-api-group-body th {
     color: var(--rest-api-muted);
     font-size: 12px;
     font-weight: 500;
 }
 
-.oyiso-rest-api-fields th:first-child {
-    inline-size: 28%;
+.oyiso-rest-api-group-body th:nth-child(1) {
+    inline-size: 22%;
 }
 
-.oyiso-rest-api-fields td code {
+.oyiso-rest-api-group-body th:nth-child(2) {
+    inline-size: 30%;
+}
+
+.oyiso-mcp-docs .oyiso-rest-api-group-body th:nth-child(1) {
+    inline-size: 26%;
+}
+
+.oyiso-mcp-docs .oyiso-rest-api-group-body th:nth-child(2) {
+    inline-size: 14%;
+}
+
+.oyiso-rest-api-group-body td code {
     padding: 2px 5px;
+    border: 1px solid var(--rest-api-border);
     border-radius: var(--oyiso-radius-xs, 5px);
     background: var(--rest-api-surface);
     color: var(--rest-api-ink);
     font-size: 12px;
 }
 
-.oyiso-rest-api-examples {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: 18px;
-    min-inline-size: 0;
-}
-
-.oyiso-rest-api-example-card {
-    overflow: hidden;
-    border: 1px solid var(--rest-api-border);
-    border-radius: var(--oyiso-radius-lg, 10px);
-    background: var(--oyiso-bg, #fff);
-}
-
-.oyiso-api-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-block-size: 46px;
-    padding: 9px 16px;
-    border-block-end: 1px solid var(--rest-api-row);
-    background: var(--rest-api-surface);
-}
-
-.oyiso-api-card-head h3 {
-    margin: 0;
-    font-size: 13.5px;
-    font-weight: 600;
-}
-
-.oyiso-api-card-body {
-    padding: 16px;
-}
-
-.oyiso-api-card-body > :last-child {
-    margin-block-end: 0;
-}
-
-.oyiso-rest-api-examples pre {
-    overflow-x: auto;
-    margin: 0;
-    padding: 14px 16px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: var(--oyiso-radius-md, 8px);
-    background: var(--rest-api-code);
-    color: #e2e8f0;
-    font-size: 12px;
-    line-height: 1.65;
-    overflow-wrap: normal;
-}
-
-.oyiso-rest-api-examples pre code {
-    padding: 0;
-    border: 0;
-    color: inherit;
-    background: transparent;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-key {
-    color: #7dd3fc;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-string {
-    color: #86efac;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-number {
-    color: #fcd34d;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-keyword,
-.oyiso-rest-api-examples pre .oyiso-hl-flag {
-    color: #c4b5fd;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-punct {
-    color: #94a3b8;
-}
-
-.oyiso-rest-api-examples pre .oyiso-hl-comment {
-    color: #64748b;
-    font-style: italic;
-}
-
-.oyiso-rest-api-examples ul {
+.oyiso-api-note-body ul {
     margin: 0;
     padding-inline-start: 1.25em;
     list-style: disc;
+    color: var(--rest-api-subtle);
+    font-size: 13px;
+    line-height: 1.65;
 }
 
-.oyiso-rest-api-examples li + li {
+.oyiso-api-note-body li + li {
     margin-block-start: 6px;
 }
 
+/* MCP Snippet & Tool Details */
+.oyiso-mcp-docs .oyiso-settings-tabbar {
+    margin-block-end: 10px;
+}
+
+.oyiso-mcp-snippet-note {
+    margin: 0 0 10px;
+    color: var(--rest-api-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.oyiso-mcp-table-title {
+    display: block;
+    color: var(--rest-api-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.oyiso-mcp-table-desc {
+    display: block;
+    margin-block-start: 2px;
+    color: var(--rest-api-muted);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+.oyiso-mcp-tool-params {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-block-start: 6px;
+    color: var(--rest-api-muted);
+    font-size: 12px;
+}
+
+.oyiso-mcp-profile-link {
+    margin: 12px 0 0;
+}
+
+.oyiso-mcp-profile-link a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--oyiso-color-primary, #3858e9);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.oyiso-mcp-profile-link a:hover {
+    text-decoration: underline;
+}
+
+/* Manual Fallback */
 .oyiso-rest-api-source {
     padding: 16px;
     border: 1px solid var(--rest-api-border);
@@ -427,156 +627,4 @@
     block-size: 1px;
     opacity: 0;
     pointer-events: none;
-}
-
-/* ==========================================================================
-   MCP Server Documentation Panel
-   ========================================================================== */
-
-.oyiso-mcp-overview-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.oyiso-mcp-status-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: var(--oyiso-radius-pill, 999px);
-    background: var(--oyiso-muted, #f0f4fa);
-    color: var(--rest-api-subtle);
-    font-size: 11.5px;
-    font-weight: 500;
-}
-
-.oyiso-mcp-status-badge[data-tone="success"] {
-    background: rgba(16, 185, 129, 0.12);
-    color: #047857;
-}
-
-.oyiso-mcp-layout {
-    align-items: start;
-}
-
-.oyiso-mcp-catalog {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    min-inline-size: 0;
-}
-
-.oyiso-mcp-tool-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.oyiso-mcp-tool-row {
-    padding: 13px 16px;
-}
-
-.oyiso-mcp-tool-row.is-compact {
-    padding: 11px 16px;
-}
-
-.oyiso-mcp-tool-row + .oyiso-mcp-tool-row {
-    border-block-start: 1px solid var(--rest-api-row);
-}
-
-.oyiso-mcp-tool-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-block-end: 4px;
-}
-
-.oyiso-mcp-tool-name {
-    padding: 2px 6px;
-    border: 1px solid var(--rest-api-border);
-    border-radius: var(--oyiso-radius-xs, 5px);
-    background: var(--rest-api-surface);
-    color: var(--rest-api-ink);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.oyiso-mcp-resource-title {
-    color: var(--rest-api-muted);
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.oyiso-mcp-tool-title {
-    margin: 0 0 2px !important;
-    color: var(--rest-api-ink) !important;
-    font-size: 13px !important;
-    font-weight: 600;
-}
-
-.oyiso-mcp-tool-desc {
-    margin: 0 !important;
-    color: var(--rest-api-muted) !important;
-    font-size: 12.5px !important;
-    line-height: 1.55 !important;
-}
-
-.oyiso-mcp-tool-params {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    margin: 7px 0 0 !important;
-    color: var(--rest-api-muted) !important;
-    font-size: 12px !important;
-}
-
-.oyiso-mcp-tool-params code {
-    padding: 1px 5px;
-    border: 1px solid var(--rest-api-border);
-    border-radius: var(--oyiso-radius-xs, 5px);
-    background: var(--rest-api-surface);
-    color: var(--rest-api-subtle);
-    font-size: 11.5px;
-}
-
-.oyiso-mcp-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-block-end: 12px;
-}
-
-.oyiso-mcp-card-head h3 {
-    margin: 0;
-}
-
-.oyiso-mcp-docs .oyiso-settings-tabbar {
-    margin-block-end: 10px;
-}
-
-.oyiso-mcp-snippet-note {
-    margin: 0 0 10px !important;
-    color: var(--rest-api-muted) !important;
-    font-size: 12.5px !important;
-}
-
-.oyiso-mcp-profile-link {
-    margin: 12px 0 0 !important;
-}
-
-.oyiso-mcp-profile-link a {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--oyiso-color-primary, #3858e9);
-    font-size: 12.5px;
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.oyiso-mcp-profile-link a:hover {
-    text-decoration: underline;
 }

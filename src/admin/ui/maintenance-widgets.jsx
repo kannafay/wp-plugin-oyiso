@@ -12,7 +12,7 @@ import {
     Upload,
 } from 'lucide-react';
 import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsTooltip } from './form-controls';
-import { highlightCodeHtml } from './code-highlight';
+import { VsCodeBlock, highlightCodeHtml } from './code-highlight';
 
 async function postAjax(url, params) {
     const body = new URLSearchParams();
@@ -712,8 +712,23 @@ export function RestApiDocsWidget({ data }) {
     const [copiedQuickKey, setCopiedQuickKey] = useState('');
     const [manualVisible, setManualVisible] = useState(false);
     const [statusText, setStatusText] = useState('');
+    const [openGroups, setOpenGroups] = useState([]);
 
     const parsed = useMemo(() => (missing ? null : parseMarkdownReference(markdown, endpoint)), [markdown, missing, endpoint]);
+    const allGroupIds = useMemo(
+        () => (parsed ? parsed.fieldSections.flatMap(section => section.groups.map(group => group.id)) : []),
+        [parsed]
+    );
+    const allExpanded = allGroupIds.length > 0 && allGroupIds.every(id => openGroups.includes(id));
+
+    const codeExampleSections = useMemo(
+        () => (parsed ? parsed.exampleSections.filter(section => section.codeText) : []),
+        [parsed]
+    );
+    const noteExampleSections = useMemo(
+        () => (parsed ? parsed.exampleSections.filter(section => !section.codeText) : []),
+        [parsed]
+    );
 
     const copyQuick = useCallback(async (key, text) => {
         if (!text) return;
@@ -822,18 +837,46 @@ export function RestApiDocsWidget({ data }) {
                                 <span className="screen-reader-text" role="status" data-copy-status="">{statusText}</span>
                             </div>
                         </div>
-                        <div className="oyiso-rest-api-layout">
+                        <div className="oyiso-api-stack">
+                            {codeExampleSections.map((section, idx) => {
+                                const copyKey = `example-${idx}`;
+                                return (
+                                    <section key={section.title} className="oyiso-api-panel">
+                                        <div className="oyiso-api-panel-head">
+                                            <h3>{section.title}</h3>
+                                        </div>
+                                        <VsCodeBlock
+                                            code={section.codeText}
+                                            language="json"
+                                            filename="patch-settings.json"
+                                            copied={copiedQuickKey === copyKey}
+                                            onCopy={() => copyQuick(copyKey, section.codeText)}
+                                        />
+                                    </section>
+                                );
+                            })}
+
                             {parsed.fieldSections.map(section => (
                                 <section key={section.title} className="oyiso-rest-api-fields">
                                     <div className="oyiso-rest-api-section-head">
-                                        <div className="oyiso-api-section-title-row">
-                                            <h3>{section.title}</h3>
-                                            <span className="oyiso-api-count-pill">{section.groups.length} 分组</span>
+                                        <div className="oyiso-api-section-bar">
+                                            <div className="oyiso-api-section-title-row">
+                                                <h3>{section.title}</h3>
+                                                <span className="oyiso-api-count-pill">{section.groups.length} 分组</span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className="oyiso-api-toggle-all"
+                                                data-rest-api-toggle-all=""
+                                                onClick={() => setOpenGroups(allExpanded ? [] : allGroupIds)}
+                                            >
+                                                {allExpanded ? '全部收起' : '全部展开'}
+                                            </button>
                                         </div>
                                         {section.introHtml ? <div className="oyiso-rest-api-section-intro" dangerouslySetInnerHTML={{ __html: section.introHtml }} /> : null}
                                     </div>
                                     <div className="oyiso-rest-api-fields-card">
-                                        <SettingsAccordion defaultValue={section.groups[0] ? [section.groups[0].id] : []}>
+                                        <SettingsAccordion value={openGroups} onValueChange={setOpenGroups}>
                                             {section.groups.map(group => (
                                                 <SettingsAccordionItem
                                                     key={group.id}
@@ -855,36 +898,27 @@ export function RestApiDocsWidget({ data }) {
                                     </div>
                                 </section>
                             ))}
-                            {parsed.exampleSections.length ? (
-                                <div className="oyiso-rest-api-examples">
-                                    {parsed.exampleSections.map((section, idx) => {
-                                        const copyKey = `example-${idx}`;
-                                        const isCopied = copiedQuickKey === copyKey;
-                                        return (
-                                            <section key={section.title} className="oyiso-rest-api-example-card">
-                                                <div className="oyiso-api-card-head">
-                                                    <h3>{section.title}</h3>
-                                                    {section.codeText ? (
-                                                        <SettingsTooltip content={isCopied ? '已复制代码' : '复制示例代码'}>
-                                                            <SettingsButton
-                                                                variant="secondary"
-                                                                size="sm"
-                                                                iconOnly
-                                                                className={isCopied ? 'is-copied' : undefined}
-                                                                aria-label={isCopied ? '已复制代码' : '复制示例代码'}
-                                                                onClick={() => copyQuick(copyKey, section.codeText)}
-                                                            >
-                                                                {isCopied
-                                                                    ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-                                                                    : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
-                                                            </SettingsButton>
-                                                        </SettingsTooltip>
-                                                    ) : null}
-                                                </div>
-                                                <div className="oyiso-api-card-body" dangerouslySetInnerHTML={{ __html: section.bodyHtml }} />
-                                            </section>
-                                        );
-                                    })}
+
+                            {noteExampleSections.length ? (
+                                <div className="oyiso-rest-api-fields-card oyiso-api-notes-card">
+                                    <SettingsAccordion defaultValue={[]}>
+                                        {noteExampleSections.map((section, idx) => (
+                                            <SettingsAccordionItem
+                                                key={section.title}
+                                                value={`note-${idx}`}
+                                                className="oyiso-rest-api-group"
+                                                triggerClassName="oyiso-rest-api-group-trigger"
+                                                trigger={(
+                                                    <>
+                                                        <span>{section.title}</span>
+                                                        <ChevronDown size={15} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                                                    </>
+                                                )}
+                                            >
+                                                <div className="oyiso-rest-api-group-body oyiso-api-note-body" dangerouslySetInnerHTML={{ __html: section.bodyHtml }} />
+                                            </SettingsAccordionItem>
+                                        ))}
+                                    </SettingsAccordion>
                                 </div>
                             ) : null}
                         </div>

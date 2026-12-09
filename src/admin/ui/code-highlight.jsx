@@ -1,3 +1,6 @@
+import { Check, Copy } from 'lucide-react';
+import { SettingsTooltip } from './form-controls';
+
 function escapeHtml(text) {
     return String(text)
         .replace(/&/g, '&amp;')
@@ -9,6 +12,7 @@ function tokenizeJson(code) {
     const tokens = [];
     const regex = /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],:]/g;
     let lastIndex = 0;
+    let depth = 0;
     let match;
 
     while ((match = regex.exec(code)) !== null) {
@@ -29,7 +33,13 @@ function tokenizeJson(code) {
             }
         } else if (literal !== undefined) {
             tokens.push({ type: 'keyword', value: literal });
-        } else if (/^[{}\[\],:]$/.test(full)) {
+        } else if (full === '{' || full === '[') {
+            tokens.push({ type: `brace-${depth % 3}`, value: full });
+            depth += 1;
+        } else if (full === '}' || full === ']') {
+            depth = Math.max(0, depth - 1);
+            tokens.push({ type: `brace-${depth % 3}`, value: full });
+        } else if (full === ',' || full === ':') {
             tokens.push({ type: 'punct', value: full });
         } else {
             tokens.push({ type: 'number', value: full });
@@ -63,9 +73,9 @@ function tokenizeBash(code) {
         } else if (value === '\\') {
             tokens.push({ type: 'punct', value });
         } else if (/^(?:GET|POST|PATCH|PUT|DELETE|HEAD|OPTIONS)$/.test(value)) {
-            tokens.push({ type: 'number', value });
+            tokens.push({ type: 'method', value });
         } else {
-            tokens.push({ type: 'key', value });
+            tokens.push({ type: 'command', value });
         }
         lastIndex = regex.lastIndex;
     }
@@ -110,5 +120,57 @@ export function HighlightedCode({ code, language = 'json', className = '' }) {
                     : <span key={idx} className={`oyiso-hl-${token.type}`}>{token.value}</span>
             ))}
         </code>
+    );
+}
+
+export function VsCodeBlock({
+    code,
+    language = 'json',
+    filename = '',
+    copied = false,
+    onCopy,
+    copyAttr,
+}) {
+    const normalized = String(code ?? '').replace(/\r\n/g, '\n');
+    const lineCount = normalized ? normalized.split('\n').length : 1;
+    const lang = String(language || 'text').trim().toLowerCase();
+    const langLabel = lang === 'bash' || lang === 'sh' || lang === 'shell' ? 'BASH' : lang.toUpperCase();
+    const copyProps = copyAttr ? { [copyAttr]: '' } : {};
+
+    return (
+        <div className="oyiso-vscode-block" data-language={lang}>
+            <div className="oyiso-vscode-bar">
+                <div className="oyiso-vscode-tab">
+                    <span className="oyiso-vscode-lang-dot" data-lang={lang} aria-hidden="true" />
+                    <span className="oyiso-vscode-filename">{filename || `example.${lang}`}</span>
+                    <span className="oyiso-vscode-lang-badge">{langLabel}</span>
+                </div>
+                {onCopy ? (
+                    <SettingsTooltip content={copied ? '已复制代码' : '复制代码'}>
+                        <button
+                            type="button"
+                            className={'oyiso-vscode-copy' + (copied ? ' is-copied' : '')}
+                            aria-label={copied ? '已复制代码' : '复制代码'}
+                            onClick={onCopy}
+                            {...copyProps}
+                        >
+                            {copied
+                                ? <Check size={13.5} strokeWidth={2.2} aria-hidden="true" />
+                                : <Copy size={13.5} strokeWidth={1.8} aria-hidden="true" />}
+                        </button>
+                    </SettingsTooltip>
+                ) : null}
+            </div>
+            <div className="oyiso-vscode-body">
+                <div className="oyiso-vscode-gutter" aria-hidden="true">
+                    {Array.from({ length: lineCount }, (_, index) => (
+                        <span key={index}>{index + 1}</span>
+                    ))}
+                </div>
+                <pre className="oyiso-vscode-pre">
+                    <HighlightedCode code={normalized} language={lang} />
+                </pre>
+            </div>
+        </div>
     );
 }

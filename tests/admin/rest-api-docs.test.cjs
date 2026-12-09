@@ -66,7 +66,7 @@ async function clickCopy(document) {
     return button;
 }
 
-test('the README provides the endpoint, field groups and JSON example', t => {
+test('the README provides the endpoint, field groups and JSON example', async t => {
     const document = openDocs(t);
     const methods = Array.from(document.querySelectorAll('[data-method]'), code => code.textContent);
     assert.deepEqual(methods, ['GET', 'PATCH']);
@@ -77,14 +77,30 @@ test('the README provides the endpoint, field groups and JSON example', t => {
     );
     assert.deepEqual(
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
-        ['true', 'false', 'false', 'false', 'false', 'false']
+        ['false', 'false', 'false', 'false', 'false', 'false']
     );
+    document.querySelector('[data-rest-api-toggle-all]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.deepEqual(
+        groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
+        ['true', 'true', 'true', 'true', 'true', 'true']
+    );
+    document.querySelector('[data-rest-api-toggle-all]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.deepEqual(
+        groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
+        ['false', 'false', 'false', 'false', 'false', 'false']
+    );
+    const vscodeBlock = document.querySelector('.oyiso-vscode-block');
+    assert.ok(vscodeBlock, 'REST API example should render inside VS Code code block');
+    assert.ok(vscodeBlock.querySelector('.oyiso-vscode-gutter'), 'VS Code block should render line number gutter');
     const exampleCode = document.querySelector('pre code.language-json');
     const example = JSON.parse(exampleCode.textContent);
     assert.equal(example.oyiso_wc_product_table_enabled, true);
     assert.ok(exampleCode.querySelector('.oyiso-hl-key'), 'REST API JSON example should highlight property keys');
     assert.ok(exampleCode.querySelector('.oyiso-hl-keyword'), 'REST API JSON example should highlight booleans');
     assert.ok(exampleCode.querySelector('.oyiso-hl-number'), 'REST API JSON example should highlight numbers');
+    assert.ok(exampleCode.querySelector('.oyiso-hl-brace-0'), 'REST API JSON example should highlight bracket pairs');
 });
 
 test('copy for AI includes the real endpoint and the complete README reference', async t => {
@@ -184,6 +200,11 @@ test('MCP server docs widget renders tools, resources, switches client snippets 
 
     assert.equal(document.querySelector('[data-mcp-endpoint]').textContent, mcpEndpoint);
     assert.equal(document.querySelectorAll('[data-mcp-tool]').length, 2);
+    assert.equal(
+        document.querySelector('[data-mcp-section="tools"] .oyiso-rest-api-group-trigger').getAttribute('aria-expanded'),
+        'false',
+        'MCP tools section should be collapsed by default'
+    );
     assert.ok(document.body.textContent.includes('mcp-adapter 已兼容'));
 
     // Copy endpoint button
@@ -212,7 +233,8 @@ test('MCP server docs widget renders tools, resources, switches client snippets 
     await new Promise(resolve => setTimeout(resolve, 25));
     const curlCode = document.querySelector('pre code.language-bash');
     assert.ok(curlCode, 'cURL snippet should render as language-bash');
-    assert.ok(curlCode.querySelector('.oyiso-hl-key'), 'bash snippet should highlight curl command');
+    assert.ok(curlCode.querySelector('.oyiso-hl-command'), 'bash snippet should highlight curl command');
+    assert.ok(curlCode.querySelector('.oyiso-hl-method'), 'bash snippet should highlight HTTP method');
     assert.ok(curlCode.querySelector('.oyiso-hl-flag'), 'bash snippet should highlight CLI flags');
     assert.ok(curlCode.querySelector('.oyiso-hl-string'), 'bash snippet should highlight quoted args');
 });
