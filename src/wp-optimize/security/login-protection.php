@@ -352,6 +352,43 @@ final class Oyiso_Login_Protection
             }
             wp_send_json_success(['message' => '已解除该 IP 的登录限制。']);
         }
+
+        $rawKeys = $_POST['keys'] ?? null;
+        if ($rawKeys !== null) {
+            if (is_string($rawKeys)) {
+                $decoded = json_decode(wp_unslash($rawKeys), true);
+                $rawKeys = is_array($decoded) ? $decoded : [];
+            }
+            if (!is_array($rawKeys) || $rawKeys === []) {
+                wp_send_json_error(['message' => '请先选择需要解除的记录。'], 400);
+            }
+            $pattern = '/^' . preg_quote(self::PREFIX, '/') . '[a-f0-9]{64}$/D';
+            $validKeys = [];
+            foreach ($rawKeys as $candidate) {
+                if (!is_string($candidate)) {
+                    wp_send_json_error(['message' => '包含无效的记录标识。'], 400);
+                }
+                $key = trim($candidate);
+                if (!preg_match($pattern, $key)) {
+                    wp_send_json_error(['message' => '包含无效的记录标识。'], 400);
+                }
+                $validKeys[$key] = $key;
+            }
+            $validList = array_values($validKeys);
+            $placeholders = implode(', ', array_fill(0, count($validList), '%s'));
+            $deleted = $this->execute(
+                'DELETE FROM %i WHERE option_name IN (' . $placeholders . ')',
+                $this->db->options,
+                ...$validList
+            );
+            if ($deleted === false) {
+                wp_send_json_error(['message' => '解除失败，请稍后重试。'], 500);
+            }
+            wp_send_json_success([
+                'message' => sprintf('已解除所选 %d 条登录限制。', count($validList)),
+                'keys' => $validList,
+            ]);
+        }
         $deleted = $this->execute(
             'DELETE FROM %i WHERE option_name LIKE %s',
             $this->db->options,

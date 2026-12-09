@@ -11,7 +11,7 @@ import {
     RefreshCw,
     Upload,
 } from 'lucide-react';
-import { SettingsAccordion, SettingsAccordionItem, SettingsButton } from './form-controls';
+import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsTooltip } from './form-controls';
 
 async function postAjax(url, params) {
     const body = new URLSearchParams();
@@ -614,7 +614,7 @@ function nodesHtml(nodes) {
     return container.innerHTML;
 }
 
-function parseMarkdownReference(markdown) {
+function parseMarkdownReference(markdown, liveEndpoint = '') {
     if (typeof window.markdownit !== 'function') return null;
     const template = document.createElement('template');
     template.innerHTML = window.markdownit({ html: false }).render(markdown);
@@ -626,15 +626,24 @@ function parseMarkdownReference(markdown) {
         method.dataset.method = method.textContent;
     }
 
+    let endpointDisplay = liveEndpoint;
+    const firstPara = overview.querySelector(':scope > p:first-child');
+    if (firstPara && firstPara.querySelector('code')) {
+        if (!endpointDisplay) endpointDisplay = firstPara.querySelector('code').textContent || '';
+        firstPara.remove();
+    }
+
     const fieldSections = [];
     const exampleSections = [];
 
     for (const [title, ...body] of sections) {
         const [introduction, ...groups] = splitAtHeading(body, 'H4');
         if (groups.length === 0) {
+            const preNode = introduction.find(node => node.tagName === 'PRE');
             exampleSections.push({
                 title: title.textContent,
-                html: nodesHtml([title, ...introduction]),
+                bodyHtml: nodesHtml(introduction),
+                codeText: preNode ? preNode.textContent.trim() : '',
             });
             continue;
         }
@@ -650,7 +659,8 @@ function parseMarkdownReference(markdown) {
     }
 
     return {
-        overviewHtml: overview.innerHTML,
+        endpointDisplay,
+        overviewMetaHtml: overview.innerHTML,
         fieldSections,
         exampleSections,
     };
@@ -692,12 +702,23 @@ export function RestApiDocsWidget({ data }) {
 
     const manualFieldRef = useRef(null);
     const resetTimerRef = useRef(0);
+    const quickCopyTimerRef = useRef(0);
 
     const [copied, setCopied] = useState(false);
+    const [copiedQuickKey, setCopiedQuickKey] = useState('');
     const [manualVisible, setManualVisible] = useState(false);
     const [statusText, setStatusText] = useState('');
 
-    const parsed = useMemo(() => (missing ? null : parseMarkdownReference(markdown)), [markdown, missing]);
+    const parsed = useMemo(() => (missing ? null : parseMarkdownReference(markdown, endpoint)), [markdown, missing, endpoint]);
+
+    const copyQuick = useCallback(async (key, text) => {
+        if (!text) return;
+        const ok = await copyRestPromptText(text);
+        if (!ok) return;
+        window.clearTimeout(quickCopyTimerRef.current);
+        setCopiedQuickKey(key);
+        quickCopyTimerRef.current = window.setTimeout(() => setCopiedQuickKey(''), 1800);
+    }, []);
 
     const prompt = useMemo(() => [
         '请根据下面的接口说明，帮我查询或修改橘子猫头插件设置。',
@@ -741,6 +762,7 @@ export function RestApiDocsWidget({ data }) {
         return () => {
             document.removeEventListener('oyiso-rest-api-copy', onOverviewCopy);
             window.clearTimeout(resetTimerRef.current);
+            window.clearTimeout(quickCopyTimerRef.current);
         };
     }, [copyPrompt, missing]);
 
@@ -758,7 +780,29 @@ export function RestApiDocsWidget({ data }) {
                 {parsed ? (
                     <>
                         <div className="oyiso-rest-api-overview">
-                            <div className="oyiso-rest-api-overview-main" dangerouslySetInnerHTML={{ __html: parsed.overviewHtml }} />
+                            <div className="oyiso-rest-api-overview-main">
+                                {parsed.endpointDisplay ? (
+                                    <div className="oyiso-api-endpoint-line">
+                                        <code data-rest-endpoint="">{parsed.endpointDisplay}</code>
+                                        <SettingsTooltip content={copiedQuickKey === 'endpoint' ? '已复制端点' : '复制端点'}>
+                                            <SettingsButton
+                                                variant="secondary"
+                                                size="sm"
+                                                iconOnly
+                                                className={copiedQuickKey === 'endpoint' ? 'is-copied' : undefined}
+                                                data-copy-rest-endpoint=""
+                                                aria-label={copiedQuickKey === 'endpoint' ? '已复制端点' : '复制端点'}
+                                                onClick={() => copyQuick('endpoint', parsed.endpointDisplay)}
+                                            >
+                                                {copiedQuickKey === 'endpoint'
+                                                    ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                                    : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                                            </SettingsButton>
+                                        </SettingsTooltip>
+                                    </div>
+                                ) : null}
+                                <div className="oyiso-api-overview-meta" dangerouslySetInnerHTML={{ __html: parsed.overviewMetaHtml }} />
+                            </div>
                             <div className="oyiso-rest-api-overview-actions">
                                 <SettingsButton
                                     variant="primary"
@@ -778,7 +822,10 @@ export function RestApiDocsWidget({ data }) {
                             {parsed.fieldSections.map(section => (
                                 <section key={section.title} className="oyiso-rest-api-fields">
                                     <div className="oyiso-rest-api-section-head">
-                                        <h3>{section.title}</h3>
+                                        <div className="oyiso-api-section-title-row">
+                                            <h3>{section.title}</h3>
+                                            <span className="oyiso-api-count-pill">{section.groups.length} 分组</span>
+                                        </div>
                                         {section.introHtml ? <div className="oyiso-rest-api-section-intro" dangerouslySetInnerHTML={{ __html: section.introHtml }} /> : null}
                                     </div>
                                     <div className="oyiso-rest-api-fields-card">
@@ -806,9 +853,34 @@ export function RestApiDocsWidget({ data }) {
                             ))}
                             {parsed.exampleSections.length ? (
                                 <div className="oyiso-rest-api-examples">
-                                    {parsed.exampleSections.map(section => (
-                                        <section key={section.title} className="oyiso-rest-api-example-card" dangerouslySetInnerHTML={{ __html: section.html }} />
-                                    ))}
+                                    {parsed.exampleSections.map((section, idx) => {
+                                        const copyKey = `example-${idx}`;
+                                        const isCopied = copiedQuickKey === copyKey;
+                                        return (
+                                            <section key={section.title} className="oyiso-rest-api-example-card">
+                                                <div className="oyiso-api-card-head">
+                                                    <h3>{section.title}</h3>
+                                                    {section.codeText ? (
+                                                        <SettingsTooltip content={isCopied ? '已复制代码' : '复制示例代码'}>
+                                                            <SettingsButton
+                                                                variant="secondary"
+                                                                size="sm"
+                                                                iconOnly
+                                                                className={isCopied ? 'is-copied' : undefined}
+                                                                aria-label={isCopied ? '已复制代码' : '复制示例代码'}
+                                                                onClick={() => copyQuick(copyKey, section.codeText)}
+                                                            >
+                                                                {isCopied
+                                                                    ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                                                    : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                                                            </SettingsButton>
+                                                        </SettingsTooltip>
+                                                    ) : null}
+                                                </div>
+                                                <div className="oyiso-api-card-body" dangerouslySetInnerHTML={{ __html: section.bodyHtml }} />
+                                            </section>
+                                        );
+                                    })}
                                 </div>
                             ) : null}
                         </div>

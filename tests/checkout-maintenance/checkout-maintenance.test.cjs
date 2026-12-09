@@ -401,3 +401,54 @@ test('disabled maintenance and a failed status lookup do not interrupt normal ch
         } finally { page.dom.window.close(); }
     }
 });
+
+test('confirm mode intercepts classic and Blocks place-order clicks, aborts on cancel, and replays on confirm', () => {
+    for (const blocks of [false, true]) {
+        const page = setup();
+        try {
+            page.window.oyisoCheckoutMaintenance.enabled = true;
+            page.window.oyisoCheckoutMaintenance.settings = {
+                ...defaults,
+                mode: 'confirm',
+                confirm_title: 'Confirm order',
+                confirm_message: 'Review your items before submitting.',
+                confirm_button: 'Submit now',
+                confirm_cancel_button: 'Go back',
+            };
+            const form = page.document.createElement('form');
+            form.className = blocks ? 'wc-block-checkout__form' : 'checkout';
+            const orderBtn = page.document.createElement('button');
+            orderBtn.type = 'button';
+            if (blocks) orderBtn.className = 'wc-block-components-checkout-place-order-button';
+            else orderBtn.id = 'place_order';
+            let nativeClicks = 0;
+            orderBtn.addEventListener('click', () => { ++nativeClicks; });
+            form.appendChild(orderBtn);
+            page.document.body.appendChild(form);
+
+            // Initial click opens confirmation modal and blocks native click handler
+            orderBtn.click();
+            assert.equal(nativeClicks, 0);
+            assert.equal(page.dialog.open, true);
+            assert.equal(page.dialog.dataset.mode, 'confirm');
+            assert.equal(page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__title').textContent, 'Confirm order');
+            const cancelBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__cancel');
+            const confirmBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__button');
+            assert.equal(cancelBtn.hidden, false);
+            assert.equal(cancelBtn.textContent, 'Go back');
+            assert.equal(confirmBtn.textContent, 'Submit now');
+
+            // Clicking cancel closes without submitting
+            cancelBtn.click();
+            assert.equal(page.dialog.open, false);
+            assert.equal(nativeClicks, 0);
+
+            // Second click -> confirm -> closes dialog and replays native click once
+            orderBtn.click();
+            assert.equal(page.dialog.open, true);
+            confirmBtn.click();
+            assert.equal(page.dialog.open, false);
+            assert.equal(nativeClicks, 1);
+        } finally { page.dom.window.close(); }
+    }
+});

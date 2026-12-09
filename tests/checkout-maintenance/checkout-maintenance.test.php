@@ -179,7 +179,7 @@ try {
     foreach (['onerror', '<script', '<iframe', 'javascript:'] as $unsafePart) {
         $check(!str_contains($sanitized['message'], $unsafePart), 'Unsafe HTML must be removed: ' . $unsafePart);
     }
-    $check(str_contains($payload['messageHtml'], "<br />\nPlease come back later."), 'Existing plain-text messages must retain their line breaks.');
+    $check(preg_match('~<br\s*/?>\nPlease come back later\.~', $payload['messageHtml']) === 1, 'Existing plain-text messages must retain their line breaks.');
 
     $previewRequest = new WP_REST_Request('POST', '/oyiso/v1/checkout-maintenance/preview');
     $previewRequest->set_header('Content-Type', 'application/json');
@@ -254,6 +254,31 @@ try {
     $check(($ajaxSettings['accent'] ?? '') === '#2563eb', 'The real AJAX notice must carry the selected color.');
     $check(str_contains($ajaxSettings['messageHtml'] ?? '', 'AJAX &amp; HTML') && str_contains($ajaxSettings['messageHtml'] ?? '', '&lt;img'), 'Classic AJAX must preserve entities as text through JSON, notice filtering and HTML attributes.');
     $check(str_contains($ajax['messages'], '<strong>AJAX &amp; HTML</strong>'), 'The real AJAX top notice must render the same formatted HTML as the popup.');
+    // Confirm mode: allows classic and Store API checkout through while returning confirm settings via status route.
+    $options = [
+        'oyiso_wc_checkout_maintenance_enabled' => true,
+        'oyiso_wc_checkout_maintenance_options' => [
+            'mode' => 'confirm',
+            'template' => 'sheet',
+            'theme' => 'dark',
+            'accent' => '#3858e9',
+            'confirm_title' => '请核对订单信息',
+            'confirm_message' => '<p>确认收货地址无误后提交。</p><script>alert(1)</script>',
+            'confirm_button' => '确认提交',
+            'confirm_cancel_button' => '返回修改',
+        ],
+    ];
+    $confirmSettings = Oyiso_WC_Checkout_Maintenance::getSettings();
+    $check($confirmSettings['mode'] === 'confirm', 'Confirm mode must survive sanitization.');
+    $check(!str_contains($confirmSettings['confirm_message'], '<script'), 'Confirm message HTML must be sanitized.');
+    $check(Oyiso_WC_Checkout_Maintenance::isConfirmMode() && !Oyiso_WC_Checkout_Maintenance::isBlockingMode(), 'Confirm mode must not activate blocking mode.');
+    $confirmStoreReq = new WP_REST_Request('POST', '/wc/store/v1/checkout');
+    $check(Oyiso_WC_Checkout_Maintenance::validateStoreApi(null, $server, $confirmStoreReq) === null, 'Confirm mode must allow Store API checkout after user confirmation.');
+    Oyiso_WC_Checkout_Maintenance::validateClassic();
+    $confirmStatus = rest_do_request(new WP_REST_Request('GET', '/oyiso/v1/checkout-maintenance'))->get_data();
+    $check(($confirmStatus['enabled'] ?? false) === true && ($confirmStatus['settings']['mode'] ?? '') === 'confirm', 'Status route must expose confirm mode.');
+    $check(($confirmStatus['settings']['confirm_cancel_button'] ?? '') === '返回修改', 'Status route must return confirm cancel copy.');
+
     $check($countOrders() === $ordersBefore, 'Maintenance tests must not create any orders.');
 
     echo "PASS: {$assertions} checkout maintenance assertions; order count unchanged.\n";

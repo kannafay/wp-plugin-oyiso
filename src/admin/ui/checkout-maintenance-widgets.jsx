@@ -1,7 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
-import { Check, Clock, Eye, LoaderCircle, Moon, Pipette, Sun, X } from 'lucide-react';
+import { Check, Clock, Eye, HelpCircle, LoaderCircle, Moon, Pipette, RotateCcw, Sun, X } from 'lucide-react';
 import { SettingsButton, SettingsInput, SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 
 const DEFAULT_ACCENT = '#a36616';
@@ -274,7 +274,7 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
 }
 
 export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadcast = true }) {
-    const fallback = field.widget_data?.default || field.default || DEFAULT_ACCENT;
+    const fallback = normalizeMaintenanceColor(field.widget_data?.default || field.default || DEFAULT_ACCENT, DEFAULT_ACCENT);
     const presets = useMemo(
         () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
             ? field.widget_data.presets
@@ -579,6 +579,19 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                         }}
                     />
                 </div>
+                <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
+                    <SettingsButton
+                        variant="secondary"
+                        iconOnly
+                        className="oyiso-accent-reset-btn"
+                        aria-label="恢复默认颜色"
+                        data-oyiso-color-reset=""
+                        disabled={accent === fallback}
+                        onClick={() => commitColor(fallback, true)}
+                    >
+                        <RotateCcw size={14} strokeWidth={1.9} aria-hidden="true" />
+                    </SettingsButton>
+                </SettingsTooltip>
             </div>
         </div>
     );
@@ -648,12 +661,17 @@ function renderSafePreviewMessage(raw) {
 
 export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
     const defaults = useMemo(() => ({
+        mode: 'block',
         template: 'default',
         theme: 'light',
         accent: DEFAULT_ACCENT,
         title: 'Checkout is under maintenance',
         message: 'Checkout is currently under maintenance. Please try placing your order again later.',
         button: 'Got it',
+        confirm_title: 'Confirm your order',
+        confirm_message: 'Please review your order details and shipping address before submitting.',
+        confirm_button: 'Confirm order',
+        confirm_cancel_button: 'Cancel',
         ...(data?.defaults || {}),
     }), [data]);
     const templates = useMemo(
@@ -673,9 +691,14 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
 
     const readLiveSettings = useCallback(() => {
         const result = {};
-        for (const fieldName of ['template', 'theme', 'accent', 'title', 'message', 'button']) {
+        const fields = [
+            'mode', 'template', 'theme', 'accent',
+            'title', 'message', 'button',
+            'confirm_title', 'confirm_message', 'confirm_button', 'confirm_cancel_button',
+        ];
+        for (const fieldName of fields) {
             const input = document.querySelector(`[name="${settingsRoot}[${fieldName}]"]`);
-            const editor = fieldName === 'message' && input && window.tinymce && window.tinymce.get(input.id);
+            const editor = (fieldName === 'message' || fieldName === 'confirm_message') && input && window.tinymce && window.tinymce.get(input.id);
             const raw = editor && !editor.isHidden() ? editor.getContent() : input?.value;
             result[fieldName] = (typeof raw === 'string' && raw.trim()) ? raw.trim() : defaults[fieldName];
         }
@@ -687,12 +710,17 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
     const syncLive = useCallback(() => {
         const next = readLiveSettings();
         setLive(prev => (
-            prev.template === next.template
+            prev.mode === next.mode
+            && prev.template === next.template
             && prev.theme === next.theme
             && prev.accent === next.accent
             && prev.title === next.title
             && prev.message === next.message
             && prev.button === next.button
+            && prev.confirm_title === next.confirm_title
+            && prev.confirm_message === next.confirm_message
+            && prev.confirm_button === next.confirm_button
+            && prev.confirm_cancel_button === next.confirm_cancel_button
                 ? prev
                 : next
         ));
@@ -779,25 +807,38 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         };
     };
 
+    const liveIsConfirm = live.mode === 'confirm';
     const livePair = resolvePair(live);
     const liveColorVars = useMemo(() => computeColorVars(live.accent, defaults.accent), [live.accent, defaults.accent]);
-    const liveMessage = useMemo(() => renderSafePreviewMessage(live.message || defaults.message), [live.message, defaults.message]);
+    const liveTitle = liveIsConfirm ? (live.confirm_title || defaults.confirm_title) : (live.title || defaults.title);
+    const liveRawMessage = liveIsConfirm ? (live.confirm_message || defaults.confirm_message) : (live.message || defaults.message);
+    const liveMessage = useMemo(() => renderSafePreviewMessage(liveRawMessage), [liveRawMessage]);
+    const liveButton = liveIsConfirm ? (live.confirm_button || defaults.confirm_button) : (live.button || defaults.button);
+    const liveCancelButton = live.confirm_cancel_button || defaults.confirm_cancel_button;
 
     const activeContent = content || defaults;
+    const modalIsConfirm = activeContent.mode === 'confirm';
     const modalPair = resolvePair(activeContent);
-    const hasHtml = typeof activeContent.messageHtml === 'string' && activeContent.messageHtml.trim() !== '';
+    const modalTitle = modalIsConfirm ? (activeContent.confirm_title || defaults.confirm_title) : (activeContent.title || defaults.title);
+    const modalHtml = modalIsConfirm ? activeContent.confirmMessageHtml : activeContent.messageHtml;
+    const modalText = modalIsConfirm ? (activeContent.confirm_message || defaults.confirm_message) : (activeContent.message || defaults.message);
+    const modalButton = modalIsConfirm ? (activeContent.confirm_button || defaults.confirm_button) : (activeContent.button || defaults.button);
+    const modalCancelButton = activeContent.confirm_cancel_button || defaults.confirm_cancel_button;
+    const hasHtml = typeof modalHtml === 'string' && modalHtml.trim() !== '';
     const colorVars = computeColorVars(activeContent.accent, defaults.accent);
 
     return (
         <div ref={containerRef} className="oyiso-maintenance-preview-widget">
             <div
                 className="oyiso-maintenance-live-stage"
+                data-mode={liveIsConfirm ? 'confirm' : 'block'}
                 data-template={livePair.template}
                 data-theme={livePair.theme}
                 data-oyiso-maintenance-live-preview=""
             >
                 <div
                     className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-live-card"
+                    data-mode={liveIsConfirm ? 'confirm' : 'block'}
                     data-template={livePair.template}
                     data-theme={livePair.theme}
                     style={liveColorVars}
@@ -813,10 +854,12 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                         </button>
                         <div className="oyiso-checkout-maintenance-dialog__header">
                             <div className="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
-                                <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
+                                {liveIsConfirm
+                                    ? <HelpCircle size={20} strokeWidth={1.8} aria-hidden="true" />
+                                    : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                             </div>
                             <h3 className="oyiso-checkout-maintenance-dialog__title" data-oyiso-live-title="">
-                                {live.title || defaults.title}
+                                {liveTitle}
                             </h3>
                         </div>
                         <div
@@ -826,14 +869,26 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                         >
                             {liveMessage.content}
                         </div>
-                        <button
-                            type="button"
-                            className="oyiso-checkout-maintenance-dialog__button"
-                            tabIndex={-1}
-                            data-oyiso-live-button=""
-                        >
-                            {live.button || defaults.button}
-                        </button>
+                        <div className="oyiso-checkout-maintenance-dialog__actions">
+                            {liveIsConfirm ? (
+                                <button
+                                    type="button"
+                                    className="oyiso-checkout-maintenance-dialog__cancel"
+                                    tabIndex={-1}
+                                    data-oyiso-live-cancel=""
+                                >
+                                    {liveCancelButton}
+                                </button>
+                            ) : null}
+                            <button
+                                type="button"
+                                className="oyiso-checkout-maintenance-dialog__button"
+                                tabIndex={-1}
+                                data-oyiso-live-button=""
+                            >
+                                {liveButton}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -861,6 +916,7 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                     <Dialog.Backdrop className="oyiso-checkout-maintenance-backdrop" />
                     <Dialog.Popup
                         className="oyiso-checkout-maintenance-dialog oyiso-checkout-maintenance-preview-popup"
+                        data-mode={modalIsConfirm ? 'confirm' : 'block'}
                         data-template={modalPair.template}
                         data-theme={modalPair.theme}
                         style={colorVars}
@@ -873,10 +929,12 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                             </Dialog.Close>
                             <div className="oyiso-checkout-maintenance-dialog__header">
                                 <div className="oyiso-checkout-maintenance-dialog__icon" aria-hidden="true">
-                                    <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
+                                    {modalIsConfirm
+                                        ? <HelpCircle size={20} strokeWidth={1.8} aria-hidden="true" />
+                                        : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
                                 </div>
                                 <Dialog.Title id="oyiso-checkout-maintenance-preview-title" className="oyiso-checkout-maintenance-dialog__title">
-                                    {activeContent.title || defaults.title}
+                                    {modalTitle}
                                 </Dialog.Title>
                             </div>
                             {hasHtml ? (
@@ -884,7 +942,7 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                                     id="oyiso-checkout-maintenance-preview-message"
                                     className="oyiso-checkout-maintenance-dialog__message"
                                     data-format="html"
-                                    dangerouslySetInnerHTML={{ __html: activeContent.messageHtml }}
+                                    dangerouslySetInnerHTML={{ __html: modalHtml }}
                                 />
                             ) : (
                                 <div
@@ -892,12 +950,19 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
                                     className="oyiso-checkout-maintenance-dialog__message"
                                     data-format="text"
                                 >
-                                    {activeContent.message || defaults.message}
+                                    {modalText}
                                 </div>
                             )}
-                            <Dialog.Close className="oyiso-checkout-maintenance-dialog__button" data-oyiso-maintenance-close="">
-                                {activeContent.button || defaults.button}
-                            </Dialog.Close>
+                            <div className="oyiso-checkout-maintenance-dialog__actions">
+                                {modalIsConfirm ? (
+                                    <Dialog.Close className="oyiso-checkout-maintenance-dialog__cancel" data-oyiso-maintenance-cancel="">
+                                        {modalCancelButton}
+                                    </Dialog.Close>
+                                ) : null}
+                                <Dialog.Close className="oyiso-checkout-maintenance-dialog__button" data-oyiso-maintenance-close="">
+                                    {modalButton}
+                                </Dialog.Close>
+                            </div>
                         </div>
                     </Dialog.Popup>
                 </Dialog.Portal>

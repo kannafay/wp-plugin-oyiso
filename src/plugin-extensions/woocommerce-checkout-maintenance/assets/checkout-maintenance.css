@@ -35,6 +35,10 @@ html.oyiso-checkout-maintenance-open {
     --oyiso-m-muted: #9ca3af;
     --oyiso-m-close-hover: #f3f4f6;
     --oyiso-m-code-bg: #f3f4f6;
+    --oyiso-m-cancel-bg: transparent;
+    --oyiso-m-cancel-fg: #374151;
+    --oyiso-m-cancel-border: #d4d4d8;
+    --oyiso-m-cancel-hover-bg: #f4f4f5;
     --oyiso-m-btn-bg: var(--oyiso-maintenance-accent);
     --oyiso-m-btn-fg: var(--oyiso-maintenance-on-accent);
     --oyiso-m-btn-hover-bg: var(--oyiso-maintenance-accent-hover);
@@ -43,6 +47,8 @@ html.oyiso-checkout-maintenance-open {
     --oyiso-m-link: var(--oyiso-maintenance-accent);
 
     box-sizing: border-box;
+    isolation: isolate;
+    color-scheme: light;
     width: calc(100% - 36px);
     max-width: 440px;
     max-height: calc(100vh - 40px);
@@ -54,13 +60,31 @@ html.oyiso-checkout-maintenance-open {
     background: var(--oyiso-m-bg);
     color: var(--oyiso-m-ink);
     box-shadow: 0 20px 50px -12px rgb(15 23 42 / 16%), 0 2px 6px rgb(15 23 42 / 5%);
-    font-family: inherit;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.5;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-transform: none;
+    text-indent: 0;
+    text-shadow: none;
     text-align: start;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
+}
+
+.oyiso-checkout-maintenance-dialog *,
+.oyiso-checkout-maintenance-dialog *::before,
+.oyiso-checkout-maintenance-dialog *::after {
+    box-sizing: border-box;
 }
 
 .oyiso-checkout-maintenance-dialog[data-theme="dark"],
 .oyiso-checkout-maintenance-dialog[data-template="dark"] {
+    color-scheme: dark;
     --oyiso-m-bg: #141416;
     --oyiso-m-surface: #1c1d21;
     --oyiso-m-border: rgb(255 255 255 / 11%);
@@ -69,6 +93,10 @@ html.oyiso-checkout-maintenance-open {
     --oyiso-m-muted: #71717a;
     --oyiso-m-close-hover: rgb(255 255 255 / 8%);
     --oyiso-m-code-bg: rgb(255 255 255 / 8%);
+    --oyiso-m-cancel-bg: transparent;
+    --oyiso-m-cancel-fg: #e4e4e7;
+    --oyiso-m-cancel-border: rgb(255 255 255 / 18%);
+    --oyiso-m-cancel-hover-bg: rgb(255 255 255 / 8%);
     --oyiso-m-btn-bg: var(--oyiso-maintenance-dark-accent);
     --oyiso-m-btn-fg: var(--oyiso-maintenance-on-dark-accent);
     --oyiso-m-btn-hover-bg: var(--oyiso-maintenance-dark-accent-hover);
@@ -95,20 +123,40 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     max-height: calc(100dvh - 42px);
     overflow-y: auto;
     padding: 26px 28px 24px;
+    background: transparent;
+    color: inherit;
 }
 
+#oyiso-checkout-maintenance-dialog button,
 .oyiso-checkout-maintenance-dialog button {
+    appearance: none;
+    -webkit-appearance: none;
     box-sizing: border-box;
+    min-width: 0;
     min-height: 0;
+    height: auto;
     margin: 0;
     border: 0;
+    background-image: none;
     box-shadow: none;
-    font: inherit;
+    text-shadow: none;
+    text-decoration: none;
     text-transform: none;
     letter-spacing: normal;
+    font-family: inherit;
+    font-style: normal;
+    transform: none;
+    filter: none;
+    float: none;
     cursor: pointer;
 }
 
+#oyiso-checkout-maintenance-dialog button[hidden],
+.oyiso-checkout-maintenance-dialog button[hidden] {
+    display: none;
+}
+
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__close,
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__close {
     position: absolute;
     top: 18px;
@@ -125,9 +173,29 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     transition: background-color 140ms ease, color 140ms ease;
 }
 
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__close:hover,
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__close:hover {
     background: var(--oyiso-m-close-hover);
     color: var(--oyiso-m-ink);
+    border: 0;
+    box-shadow: none;
+}
+
+.oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    max-width: none;
+    fill: none;
+    stroke: currentColor;
+}
+
+.oyiso-checkout-maintenance-dialog:not([data-mode="confirm"]) .oyiso-checkout-maintenance-dialog__icon-confirm {
+    display: none;
+}
+
+.oyiso-checkout-maintenance-dialog[data-mode="confirm"] .oyiso-checkout-maintenance-dialog__icon-block {
+    display: none;
 }
 
 /* Template 1: default — 标准卡片 (Clean white/charcoal card, inline icon, right-aligned CTA) */
@@ -148,15 +216,20 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     place-items: center;
 }
 
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__title,
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__title {
     min-width: 0;
     margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: var(--oyiso-m-ink);
     font-family: inherit;
     font-size: 17px;
     font-weight: 600;
     line-height: 1.35;
     letter-spacing: -0.015em;
+    text-transform: none;
     overflow-wrap: anywhere;
 }
 
@@ -216,15 +289,57 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__message :where(pre) { white-space: pre-wrap; }
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__message :where(table) { display: block; max-width: 100%; overflow: auto; }
 
+.oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__cancel {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 88px;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 8px 18px;
+    border: 1px solid var(--oyiso-m-cancel-border);
+    border-radius: 8px;
+    background: var(--oyiso-m-cancel-bg);
+    color: var(--oyiso-m-cancel-fg);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: center;
+    overflow-wrap: anywhere;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__cancel:hover,
+.oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__cancel:hover {
+    background: var(--oyiso-m-cancel-hover-bg);
+    color: var(--oyiso-m-ink);
+    border-color: var(--oyiso-m-cancel-border);
+    box-shadow: none;
+}
+
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__button {
     position: relative;
     z-index: 1;
-    display: block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: auto;
     min-width: 104px;
     max-width: 100%;
     min-height: 38px;
-    margin-inline-start: auto;
+    margin-inline-start: 0;
     padding: 8px 20px;
     border-radius: 8px;
     background: var(--oyiso-m-btn-bg);
@@ -237,11 +352,14 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
+#oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__button:hover,
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__button:hover {
     background: var(--oyiso-m-btn-hover-bg);
     color: var(--oyiso-m-btn-hover-fg);
+    box-shadow: none;
 }
 
+#oyiso-checkout-maintenance-dialog button:focus-visible,
 .oyiso-checkout-maintenance-dialog button:focus-visible {
     outline: 2px solid var(--oyiso-m-btn-bg);
     outline-offset: 2px;
@@ -286,7 +404,15 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     margin-bottom: 26px;
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="minimal"] .oyiso-checkout-maintenance-dialog__actions {
+    width: 100%;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="minimal"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="minimal"] .oyiso-checkout-maintenance-dialog__cancel,
+#oyiso-checkout-maintenance-dialog[data-template="minimal"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="minimal"] .oyiso-checkout-maintenance-dialog__button {
+    flex: 1 1 0;
     width: 100%;
     min-height: 42px;
     margin-inline-start: 0;
@@ -325,7 +451,15 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     margin-bottom: 24px;
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="soft"] .oyiso-checkout-maintenance-dialog__actions {
+    width: 100%;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="soft"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="soft"] .oyiso-checkout-maintenance-dialog__cancel,
+#oyiso-checkout-maintenance-dialog[data-template="soft"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="soft"] .oyiso-checkout-maintenance-dialog__button {
+    flex: 1 1 0;
     width: 100%;
     min-height: 42px;
     margin-inline-start: 0;
@@ -362,8 +496,15 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     background: var(--oyiso-m-bg);
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="sheet"] .oyiso-checkout-maintenance-dialog__actions {
+    padding: 14px 24px;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="sheet"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="sheet"] .oyiso-checkout-maintenance-dialog__cancel,
+#oyiso-checkout-maintenance-dialog[data-template="sheet"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="sheet"] .oyiso-checkout-maintenance-dialog__button {
-    margin: 14px 24px 14px auto;
+    margin: 0;
     min-height: 38px;
     padding: 8px 18px;
     border-radius: 8px;
@@ -424,7 +565,15 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     line-height: 1.75;
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="editorial"] .oyiso-checkout-maintenance-dialog__actions {
+    width: 100%;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="editorial"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="editorial"] .oyiso-checkout-maintenance-dialog__cancel,
+#oyiso-checkout-maintenance-dialog[data-template="editorial"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="editorial"] .oyiso-checkout-maintenance-dialog__button {
+    flex: 1 1 0;
     width: 100%;
     min-height: 42px;
     margin-inline-start: 0;
@@ -472,8 +621,13 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     padding: 22px 24px 20px;
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="banner"] .oyiso-checkout-maintenance-dialog__actions {
+    padding: 0 24px 22px;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="banner"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="banner"] .oyiso-checkout-maintenance-dialog__button {
-    margin: 0 24px 22px auto;
+    margin: 0;
 }
 
 /* Template 7: outline — 硬边线稿 (Crisp 1.5px frame, offset shadow, outlined-to-solid CTA) */
@@ -503,10 +657,18 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     display: none;
 }
 
+#oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__cancel {
+    border: 1.5px solid var(--oyiso-m-border);
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__button {
     width: auto;
     min-width: 112px;
-    margin-inline-start: auto;
+    margin-inline-start: 0;
     border: 1.5px solid var(--oyiso-m-btn-bg);
     border-radius: 4px;
     background: transparent;
@@ -514,11 +676,13 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     font-weight: 600;
 }
 
+#oyiso-checkout-maintenance-dialog[data-template="outline"][data-theme="dark"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="outline"][data-theme="dark"] .oyiso-checkout-maintenance-dialog__button {
     border-color: color-mix(in srgb, var(--oyiso-m-btn-bg) 80%, #ffffff);
     color: color-mix(in srgb, var(--oyiso-m-btn-bg) 80%, #ffffff);
 }
 
+#oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__button:hover,
 .oyiso-checkout-maintenance-dialog[data-template="outline"] .oyiso-checkout-maintenance-dialog__button:hover {
     border-color: var(--oyiso-m-btn-bg);
     background: var(--oyiso-m-btn-bg);
@@ -563,7 +727,16 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     line-height: 1.6;
 }
 
+.oyiso-checkout-maintenance-dialog[data-template="compact"] .oyiso-checkout-maintenance-dialog__actions {
+    width: 100%;
+    gap: 8px;
+}
+
+#oyiso-checkout-maintenance-dialog[data-template="compact"] .oyiso-checkout-maintenance-dialog__cancel,
+.oyiso-checkout-maintenance-dialog[data-template="compact"] .oyiso-checkout-maintenance-dialog__cancel,
+#oyiso-checkout-maintenance-dialog[data-template="compact"] .oyiso-checkout-maintenance-dialog__button,
 .oyiso-checkout-maintenance-dialog[data-template="compact"] .oyiso-checkout-maintenance-dialog__button {
+    flex: 1 1 0;
     width: 100%;
     min-height: 36px;
     margin-inline-start: 0;
@@ -895,6 +1068,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 .oyiso-checkout-maintenance-live-card .oyiso-checkout-maintenance-dialog__close,
+.oyiso-checkout-maintenance-live-card .oyiso-checkout-maintenance-dialog__cancel,
 .oyiso-checkout-maintenance-live-card .oyiso-checkout-maintenance-dialog__button {
     pointer-events: none;
 }
@@ -952,6 +1126,19 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 .oyiso-accent-pill:focus-within {
     border-color: var(--oyiso-color-primary, #3858e9);
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.16));
+}
+
+.oyiso-settings .button.oyiso-accent-reset-btn {
+    inline-size: 34px;
+    block-size: 34px;
+    min-inline-size: 34px;
+    min-block-size: 34px;
+    color: var(--oyiso-sidebar-fg, #4c576e);
+}
+
+.oyiso-settings .button.oyiso-accent-reset-btn:disabled {
+    opacity: 0.42;
+    cursor: default;
 }
 
 .oyiso-setting .oyiso-accent-pill .oyiso-accent-pill-hex,

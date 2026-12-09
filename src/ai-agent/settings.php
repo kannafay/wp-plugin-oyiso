@@ -19,7 +19,6 @@ Oyiso_Admin_Settings::register([
             'title' => 'AI 助手配置',
             'dependency' => ['agent_enabled', '==', 'true'],
             'fields' => [
-                ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台入口', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员在前台页面唤起 AI 助手。', 'default' => false, 'desc' => '默认仅在后台加载；开启后前台页面同样可见（仅限管理员），保存并刷新页面后生效。'],
                 [
                     'type' => 'switcher',
                     'name' => 'oyiso_launcher_preference',
@@ -30,6 +29,7 @@ Oyiso_Admin_Settings::register([
                     // The browser owns this preference. Keep its input out of the settings form submission.
                     'attributes' => ['data-agent-launcher-preference' => 'only-key', 'disabled' => 'only-key'],
                 ],
+                ['id' => 'agent_frontend', 'type' => 'switcher', 'title' => '前台入口', 'class' => 'oyiso-agent-model-field', 'label' => '允许管理员在前台页面唤起 AI 助手。', 'default' => false, 'desc' => '默认仅在后台加载；开启后前台页面同样可见（仅限管理员），保存并刷新页面后生效。'],
             ],
         ],
         ['type' => 'widget', 'widget' => 'agent-providers', 'class' => 'oyiso-agent-model-providers', 'widget_data' => [Oyiso_Agent_Model_Settings::class, 'widgetData']],

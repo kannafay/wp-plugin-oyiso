@@ -217,8 +217,8 @@ test('legacy Gemini edits keep their compatible API and native protocol saves pe
     const legacy = row('legacy', { preset: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai' });
     const native = row('native', { preset: 'gemini', protocol: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta' });
     const f = fixture(t, [legacy, native], (route, options) => ({ connections: [legacy, row('native', JSON.parse(options.body))] }));
-    assert.equal(f.$('[data-provider-id="legacy"] td:nth-child(2)').textContent, 'OpenAI Compatible');
-    assert.equal(f.$('[data-provider-id="native"] td:nth-child(2)').textContent, 'Google Generative AI');
+    assert.equal(f.$('[data-provider-id="legacy"] td:nth-child(3)').textContent, 'OpenAI Compatible');
+    assert.equal(f.$('[data-provider-id="native"] td:nth-child(3)').textContent, 'Google Generative AI');
     f.click('[data-provider-id="legacy"] [data-provider-edit]');
     assert.equal(f.field('protocol').textContent.trim(), PROTOCOL_LABELS.openai_chat);
     assert.equal(f.field('url').value, legacy.url);
@@ -232,7 +232,7 @@ test('legacy Gemini edits keep their compatible API and native protocol saves pe
     assert.equal(payload.url, native.url);
     assert.equal(payload.key, '');
     assert.equal(f.calls[0].route, 'providers/native');
-    assert.equal(f.$('[data-provider-id="native"] td:nth-child(2)').textContent, 'Anthropic');
+    assert.equal(f.$('[data-provider-id="native"] td:nth-child(3)').textContent, 'Anthropic');
     f.click('[data-provider-id="native"] [data-provider-edit]');
     assert.equal(f.field('protocol').textContent.trim(), PROTOCOL_LABELS.anthropic_messages);
 });
@@ -251,7 +251,7 @@ test('a key-only connection saves without models and becomes usable after editin
     f.click('[data-provider-save]'); await settle();
     assert.equal(f.calls.length, 1); assert.deepEqual(JSON.parse(f.calls[0].options.body).models, []);
     assert.equal(f.$('[data-provider-dialog]'), null);
-    assert.match(f.$('[data-provider-id="draft"] td:nth-child(3)').textContent, /未添加模型，暂不可用/);
+    assert.match(f.$('[data-provider-id="draft"] td:nth-child(4)').textContent, /未添加模型，暂不可用/);
     f.click('[data-provider-id="draft"] [data-provider-more]'); await settle();
     assert.equal(f.$('[data-provider-test]').getAttribute('aria-disabled'), 'true');
     f.click('[data-provider-id="draft"] [data-provider-more]'); await settle();
@@ -538,4 +538,29 @@ test('retry, empty and partial lists remain usable and closing model dialog keep
     assert.ok(f.$('[data-provider-dialog]'));
     assert.equal(f.field('key').value, 'fixture-kept-key');
     assert.deepEqual(f.selectedModels(), ['kept-model']);
+});
+
+test('provider table row checkboxes and header select-all support batch deletion', async t => {
+    let remaining = [row('p1', { name: '连接一' }), row('p2', { name: '连接二' })];
+    const f = fixture(t, remaining, (route, options) => {
+        if (options?.method === 'DELETE') {
+            const id = route.replace('providers/', '');
+            remaining = remaining.filter(item => item.id !== id);
+            return { connections: remaining };
+        }
+        return { connections: remaining };
+    });
+    assert.equal(f.$('[data-provider-batch-delete]'), null);
+    f.click('[data-provider-select="p1"]');
+    assert.ok(f.$('[data-provider-batch-delete]'));
+    assert.match(f.$('[data-provider-batch-delete]').textContent, /删除所选（1）/);
+    f.click('[data-provider-select-all]');
+    assert.match(f.$('[data-provider-batch-delete]').textContent, /删除所选（2）/);
+    f.click('[data-provider-batch-delete]');
+    await settle();
+    f.click('.oyiso-settings-dialog-confirm');
+    await settle();
+    assert.equal(f.calls.filter(c => c.options?.method === 'DELETE').length, 2);
+    assert.match(f.$('[data-provider-rows]').textContent, /还没有模型提供商/);
+    assert.equal(f.$('[data-provider-batch-delete]'), null);
 });

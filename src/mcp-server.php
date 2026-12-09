@@ -237,18 +237,23 @@ final class Oyiso_MCP_Server
             'set-checkout-maintenance' => [
                 'mcpName' => 'oyiso-set-checkout-maintenance',
                 'abilityName' => 'oyiso/set-checkout-maintenance',
-                'title' => '切换或配置下单维护',
-                'description' => '快捷开启/关闭 WooCommerce 下单维护，并可同步更新弹窗模板、主题、强调色与提示文案。',
+                'title' => '切换或配置结账弹窗',
+                'description' => '快捷开启/关闭 WooCommerce 结账弹窗（支持下单维护拦截或下单前二次确认二选一），并同步更新弹窗样式与文案。',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => [
-                        'enabled' => ['type' => 'boolean', 'description' => '是否开启下单维护。'],
+                        'enabled' => ['type' => 'boolean', 'description' => '是否开启结账弹窗。'],
+                        'mode' => ['type' => 'string', 'enum' => ['block', 'confirm'], 'description' => '触发模式：block 为下单维护拦截，confirm 为下单前二次确认。'],
                         'template' => ['type' => 'string', 'enum' => $checkoutTemplates, 'description' => '弹窗模板样式。'],
                         'theme' => ['type' => 'string', 'enum' => ['light', 'dark'], 'description' => '弹窗明暗主题。'],
                         'accent' => ['type' => 'string', 'description' => '强调色 HEX 色值（如 #3858e9）。'],
-                        'title' => ['type' => 'string', 'description' => '弹窗标题。'],
-                        'message' => ['type' => 'string', 'description' => '客户提示正文（支持安全 HTML）。'],
-                        'button' => ['type' => 'string', 'description' => '确认按钮文案。'],
+                        'title' => ['type' => 'string', 'description' => '维护拦截弹窗标题。'],
+                        'message' => ['type' => 'string', 'description' => '维护拦截提示正文（支持安全 HTML）。'],
+                        'button' => ['type' => 'string', 'description' => '维护拦截关闭按钮文案。'],
+                        'confirm_title' => ['type' => 'string', 'description' => '下单前确认框标题。'],
+                        'confirm_message' => ['type' => 'string', 'description' => '下单前确认框提示正文（支持安全 HTML）。'],
+                        'confirm_button' => ['type' => 'string', 'description' => '确认提交按钮文案。'],
+                        'confirm_cancel_button' => ['type' => 'string', 'description' => '取消返回按钮文案。'],
                     ],
                     'additionalProperties' => false,
                 ],
@@ -431,6 +436,8 @@ final class Oyiso_MCP_Server
         $alerts = [];
         if ($wcActive) {
             $quickOps = is_array($settings['oyiso_wc_variation_quick_ops'] ?? null) ? $settings['oyiso_wc_variation_quick_ops'] : [];
+            $checkoutOpts = is_array($settings['oyiso_wc_checkout_maintenance_options'] ?? null) ? $settings['oyiso_wc_checkout_maintenance_options'] : [];
+            $checkoutMode = ($checkoutOpts['mode'] ?? 'block') === 'confirm' ? 'confirm' : 'block';
             $modules['woocommerce'] = [
                 'product_table_enabled' => !empty($settings['oyiso_wc_product_table_enabled']),
                 'product_table_url' => (!empty($settings['oyiso_wc_product_table_enabled']) && class_exists('Oyiso_WC_Product_Table'))
@@ -440,12 +447,13 @@ final class Oyiso_MCP_Server
                 'variation_swatches_enabled' => !empty($settings['oyiso_wc_variation_swatches_enabled']),
                 'variation_quick_ops_enabled' => count(array_filter($quickOps)),
                 'checkout_maintenance_enabled' => !empty($settings['oyiso_wc_checkout_maintenance_enabled']),
+                'checkout_dialog_mode' => $checkoutMode,
                 'shipping_maintenance_enabled' => !empty($settings['oyiso_wc_shipping_maintenance_enabled']),
                 'shipping_maintenance_rule_count' => count(is_array($settings['oyiso_wc_shipping_maintenance_rules'] ?? null) ? $settings['oyiso_wc_shipping_maintenance_rules'] : []),
                 'telegram_notify_enabled' => !empty($settings['woo_notify']),
                 'order_screenshot_archive_enabled' => !empty($settings['woo_new_order_email_html_archive']),
             ];
-            if (!empty($settings['oyiso_wc_checkout_maintenance_enabled'])) {
+            if (!empty($settings['oyiso_wc_checkout_maintenance_enabled']) && $checkoutMode === 'block') {
                 $alerts[] = ['module' => 'checkout_maintenance', 'message' => '下单维护已开启'];
             }
             if (!empty($settings['oyiso_wc_shipping_maintenance_enabled'])) {
@@ -577,7 +585,11 @@ final class Oyiso_MCP_Server
         if (array_key_exists('enabled', $arguments)) {
             $patch['oyiso_wc_checkout_maintenance_enabled'] = $arguments['enabled'];
         }
-        $optionKeys = ['template', 'theme', 'accent', 'title', 'message', 'button'];
+        $optionKeys = [
+            'mode', 'template', 'theme', 'accent',
+            'title', 'message', 'button',
+            'confirm_title', 'confirm_message', 'confirm_button', 'confirm_cancel_button',
+        ];
         $optionsPatch = [];
         foreach ($optionKeys as $key) {
             if (array_key_exists($key, $arguments)) {

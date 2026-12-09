@@ -2351,3 +2351,70 @@ test('overview renders WooCommerce store sales card, switches periods, refreshes
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1 339,00 zł'));
     assert.ok(storeCard.textContent.includes('15:28'));
 });
+
+test('grouped MultiSelect renders Combobox group labels and preserves selected array inputs', async t => {
+    const f = createFixture(t, {
+        extraFields: [{
+            key: 'oyiso-setting-grouped-multi',
+            id: 'copy_fields',
+            name: 'oyiso[copy_fields]',
+            type: 'select',
+            multiple: true,
+            title: '同步字段',
+            value: ['image', 'sku'],
+            options: {
+                '媒体与外观': { image: '封面图片', gallery: '父商品图库' },
+                '价格与库存': { price: '价格', sku: 'SKU' },
+            },
+        }],
+        extraHtml: `<div class="oyiso-setting" data-setting-id="copy_fields">
+            <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-grouped-multi"></div></div>
+        </div>`,
+    });
+    await settle();
+
+    const trigger = f.document.querySelector('.oyiso-combobox-trigger');
+    assert.ok(trigger);
+    trigger.click();
+    await settle();
+
+    const groupLabels = [...f.document.querySelectorAll('.oyiso-combobox-group-label')].map(el => el.textContent.trim());
+    assert.deepEqual(groupLabels, ['媒体与外观', '价格与库存']);
+    const hiddenValues = [...f.document.querySelectorAll('input[name="oyiso[copy_fields][]"]')].map(el => el.value);
+    assert.deepEqual(hiddenValues, ['image', 'sku']);
+});
+
+test('ProductTableRoutesWidget uses icon-only copy/open buttons and toggles copied check state', async t => {
+    let copiedText = '';
+    const f = createFixture(t, {
+        extraFields: [{
+            key: 'oyiso-setting-routes',
+            type: 'widget',
+            widget: 'product-table-routes',
+            widget_data: {
+                prettyUrl: 'http://vape.local/product-table',
+                fallbackUrl: 'http://vape.local/?oyiso_wc_product_table=1',
+                homeUrl: 'http://vape.local/',
+            },
+        }],
+        extraHtml: `<div class="oyiso-setting"><div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-routes"></div></div></div>`,
+    });
+    Object.defineProperty(f.window.navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async text => { copiedText = text; } },
+    });
+    await settle();
+
+    const rows = [...f.document.querySelectorAll('.oyiso-route-preview-row')];
+    assert.equal(rows.length, 2);
+    const copyBtn = rows[0].querySelector('button.oyiso-icon-btn');
+    const openLink = rows[0].querySelector('a.oyiso-icon-btn');
+    assert.ok(copyBtn && openLink, 'both copy and open controls should render as icon-only buttons');
+    assert.equal(copyBtn.textContent.trim(), '', 'copy button should be icon-only without text');
+    assert.equal(openLink.textContent.trim(), '', 'open link should be icon-only without text');
+
+    copyBtn.click();
+    await settle();
+    assert.equal(copiedText, 'http://vape.local/product-table');
+    assert.ok(copyBtn.classList.contains('is-copied'), 'copy button should show check/copied state after click');
+});

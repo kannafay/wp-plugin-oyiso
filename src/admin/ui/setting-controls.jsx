@@ -694,9 +694,51 @@ function resolveMultiSelected(rawValue, optionItems) {
     return values.map(value => optionItems.find(item => item.value === value) || { value, label: value });
 }
 
+function groupedChoicesFromOptions(rawOptions) {
+    const entries = Object.entries(rawOptions || {});
+    const hasGroups = entries.some(([, value]) => (
+        value && typeof value === 'object' && !Array.isArray(value) && !Object.hasOwn(value, 'label')
+    ));
+    if (!hasGroups) {
+        const flat = choicesFromOptions(rawOptions);
+        return { grouped: false, groups: [], flat };
+    }
+    const groups = [];
+    const flat = [];
+    let ungrouped = [];
+    const flushUngrouped = () => {
+        if (!ungrouped.length) return;
+        groups.push({ value: '其他', items: ungrouped });
+        ungrouped = [];
+    };
+    for (const [key, val] of entries) {
+        if (val && typeof val === 'object' && !Array.isArray(val) && !Object.hasOwn(val, 'label')) {
+            flushUngrouped();
+            const groupItems = Object.entries(val).map(([childKey, childLabel]) => {
+                if (childLabel && typeof childLabel === 'object' && Object.hasOwn(childLabel, 'label')) {
+                    return { value: childKey, label: String(childLabel.label), desc: childLabel.desc ? String(childLabel.desc) : '' };
+                }
+                return { value: childKey, label: String(childLabel), desc: '' };
+            });
+            if (groupItems.length) {
+                groups.push({ value: String(key), items: groupItems });
+                flat.push(...groupItems);
+            }
+        } else {
+            const item = val && typeof val === 'object' && Object.hasOwn(val, 'label')
+                ? { value: key, label: String(val.label), desc: val.desc ? String(val.desc) : '' }
+                : { value: key, label: String(val), desc: '' };
+            ungrouped.push(item);
+            flat.push(item);
+        }
+    }
+    flushUngrouped();
+    return { grouped: groups.length > 0, groups, flat };
+}
+
 function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
-    const [items, setItems] = useState(() => choicesFor(field));
-    const [selected, setSelected] = useState(() => resolveMultiSelected(field.value, items));
+    const [optionState, setOptionState] = useState(() => groupedChoicesFromOptions(field.options));
+    const [selected, setSelected] = useState(() => resolveMultiSelected(field.value, optionState.flat));
     const [refreshing, setRefreshing] = useState(false);
     const hidden = useRef(null);
     const chipsRef = useRef(null);
@@ -712,7 +754,7 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
 
     if (lastRevert.current !== revertEpoch) {
         lastRevert.current = revertEpoch;
-        setSelected(resolveMultiSelected(field.value, items));
+        setSelected(resolveMultiSelected(field.value, optionState.flat));
     }
 
     useLayoutEffect(() => {
@@ -740,11 +782,11 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
             }
             if (!mountedRef.current) return;
             const freshOptions = payload.data.options;
-            const freshItems = choicesFromOptions(freshOptions);
-            setItems(freshItems);
-            setSelected(prev => prev.map(item => freshItems.find(opt => opt.value === item.value) || item));
+            const freshState = groupedChoicesFromOptions(freshOptions);
+            setOptionState(freshState);
+            setSelected(prev => prev.map(item => freshState.flat.find(opt => opt.value === item.value) || item));
             onOptionsRefreshed?.(field.key, freshOptions);
-            onNotify?.(`已刷新可选项（共 ${freshItems.length} 项）`, 'success');
+            onNotify?.(`已刷新可选项（共 ${freshState.flat.length} 项）`, 'success');
         } catch (error) {
             if (!mountedRef.current) return;
             onNotify?.(error instanceof Error ? error.message : '刷新可选项失败，请稍后重试。', 'error');
@@ -755,7 +797,7 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
 
     const combobox = (
         <Combobox.Root
-            items={items}
+            items={optionState.grouped ? optionState.groups : optionState.flat}
             value={selected}
             multiple
             disabled={disabled}
@@ -792,12 +834,26 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
                         <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
                             <Combobox.Empty className="oyiso-settings-empty">{field.settings?.no_results_text || '没有匹配的选项'}</Combobox.Empty>
                             <Combobox.List>
-                                {item => (
-                                    <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
-                                        <span>{item.label}</span>
-                                        <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
-                                    </Combobox.Item>
-                                )}
+                                {optionState.grouped
+                                    ? group => (
+                                        <Combobox.Group key={group.value} items={group.items} className="oyiso-combobox-group">
+                                            <Combobox.GroupLabel className="oyiso-combobox-group-label">{group.value}</Combobox.GroupLabel>
+                                            <Combobox.Collection>
+                                                {item => (
+                                                    <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
+                                                        <span>{item.label}</span>
+                                                        <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
+                                                    </Combobox.Item>
+                                                )}
+                                            </Combobox.Collection>
+                                        </Combobox.Group>
+                                    )
+                                    : item => (
+                                        <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
+                                            <span>{item.label}</span>
+                                            <Combobox.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Combobox.ItemIndicator>
+                                        </Combobox.Item>
+                                    )}
                             </Combobox.List>
                         </OverlayScrollBox>
                     </Combobox.Popup>

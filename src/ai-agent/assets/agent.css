@@ -1460,14 +1460,15 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     align-items: center;
     justify-content: center;
     gap: 10px;
-    padding: 36px 20px;
+    padding: 40px 24px;
     color: var(--oyiso-muted-fg);
     text-align: center;
 }
-.oyiso-empty-state.is-compact { gap: 8px; padding: 26px 14px; }
-.oyiso-empty-state-art { display: block; inline-size: 64px; block-size: 52px; flex: none; }
-.oyiso-empty-state.is-compact .oyiso-empty-state-art { inline-size: 54px; block-size: 44px; }
-.oyiso-empty-state-text { margin: 0; color: var(--oyiso-muted-fg); font-size: 13px; line-height: 1.5; }
+.oyiso-empty-state.is-compact { gap: 8px; padding: 32px 18px; }
+.oyiso-empty-state-art { display: block; inline-size: 112px; block-size: 84px; flex: none; }
+.oyiso-empty-state.is-compact .oyiso-empty-state-art { inline-size: 92px; block-size: 68px; }
+.oyiso-empty-state-text { margin: 0; color: var(--oyiso-sidebar-fg, #4c576e); font-size: 13.5px; font-weight: 500; line-height: 1.5; }
+.oyiso-empty-state-desc { margin: -4px 0 0; color: var(--oyiso-muted-fg); font-size: 12.5px; line-height: 1.5; }
 .oyiso-agent-table-actions {
     display: inline-flex;
     align-items: center;

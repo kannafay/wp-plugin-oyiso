@@ -15,7 +15,7 @@ function joinClasses(...parts) {
 }
 
 export const SettingsButton = forwardRef(function SettingsButton(
-    { variant = 'default', size = 'md', className, type = 'button', ...props },
+    { variant = 'default', size = 'md', iconOnly = false, className, type = 'button', ...props },
     ref
 ) {
     const classes = joinClasses(
@@ -25,6 +25,7 @@ export const SettingsButton = forwardRef(function SettingsButton(
         variant === 'danger' && 'oyiso-button-danger',
         variant === 'link' && 'button-link',
         size === 'sm' && 'button-small',
+        iconOnly && 'oyiso-icon-btn',
         className
     );
     return <Button ref={ref} type={type} className={classes} {...props} />;

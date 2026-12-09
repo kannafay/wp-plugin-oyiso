@@ -237,18 +237,23 @@ final class Oyiso_Settings_REST
             ];
         }
 
-        $schema['oyiso_wc_checkout_maintenance_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '下单维护', 'default' => false];
+        $schema['oyiso_wc_checkout_maintenance_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '结账弹窗（维护拦截/下单确认）', 'default' => false];
         $schema[self::CHECKOUT_OPTIONS] = [
             'type' => 'object',
             'group' => 'wc_checkout_shipping',
-            'label' => '下单维护配置',
+            'label' => '结账弹窗配置',
             'properties' => [
+                'mode' => ['type' => 'enum', 'label' => '触发模式', 'enum' => ['block', 'confirm'], 'default' => $checkoutDefaults['mode']],
                 'template' => ['type' => 'enum', 'label' => '弹窗模板', 'enum' => $checkoutTemplates, 'default' => $checkoutDefaults['template']],
                 'theme' => ['type' => 'enum', 'label' => '弹窗主题', 'enum' => ['light', 'dark'], 'default' => $checkoutDefaults['theme']],
                 'accent' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => false, 'default' => $checkoutDefaults['accent']],
-                'title' => ['type' => 'string', 'label' => '弹窗标题', 'maxLength' => 300, 'default' => $checkoutDefaults['title']],
-                'message' => ['type' => 'html', 'label' => '客户提示', 'maxLength' => 8000, 'default' => $checkoutDefaults['message']],
-                'button' => ['type' => 'string', 'label' => '确认按钮文案', 'maxLength' => 120, 'default' => $checkoutDefaults['button']],
+                'title' => ['type' => 'string', 'label' => '维护弹窗标题', 'maxLength' => 300, 'default' => $checkoutDefaults['title']],
+                'message' => ['type' => 'html', 'label' => '维护提示正文', 'maxLength' => 8000, 'default' => $checkoutDefaults['message']],
+                'button' => ['type' => 'string', 'label' => '维护关闭按钮文案', 'maxLength' => 120, 'default' => $checkoutDefaults['button']],
+                'confirm_title' => ['type' => 'string', 'label' => '确认框标题', 'maxLength' => 300, 'default' => $checkoutDefaults['confirm_title']],
+                'confirm_message' => ['type' => 'html', 'label' => '确认框提示正文', 'maxLength' => 8000, 'default' => $checkoutDefaults['confirm_message']],
+                'confirm_button' => ['type' => 'string', 'label' => '确认提交文案', 'maxLength' => 120, 'default' => $checkoutDefaults['confirm_button']],
+                'confirm_cancel_button' => ['type' => 'string', 'label' => '取消按钮文案', 'maxLength' => 120, 'default' => $checkoutDefaults['confirm_cancel_button']],
             ],
         ];
         $schema['oyiso_wc_shipping_maintenance_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '运输方式维护', 'default' => false];

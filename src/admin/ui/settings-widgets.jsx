@@ -17,7 +17,7 @@ import {
     TriangleAlert,
     X,
 } from 'lucide-react';
-import { SettingsButton, SettingsEmptyState, SettingsInput } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 function useNotifyToast() {
@@ -394,6 +394,7 @@ function LoginUnlockWidget() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [items, setItems] = useState([]);
+    const [selectedKeys, setSelectedKeys] = useState([]);
     const [counts, setCounts] = useState({ locked: 0, tracking: 0 });
     const [unlockingKey, setUnlockingKey] = useState('');
     const notify = useNotifyToast();
@@ -408,7 +409,10 @@ function LoginUnlockWidget() {
                 nonce: config.nonce,
             }, 15000);
             if (ok && json?.success && json.data) {
-                setItems(Array.isArray(json.data.items) ? json.data.items : []);
+                const nextItems = Array.isArray(json.data.items) ? json.data.items : [];
+                const validSet = new Set(nextItems.map(item => item.key));
+                setItems(nextItems);
+                setSelectedKeys(prev => prev.filter(key => validSet.has(key)));
                 setCounts({
                     locked: Number(json.data.locked_count) || 0,
                     tracking: Number(json.data.tracking_count) || 0,
@@ -423,8 +427,9 @@ function LoginUnlockWidget() {
         }
     }, [config.ajaxUrl, config.nonce]);
 
-    async function handleUnlock(singleKey = '') {
+    async function handleUnlock(singleKey = '', batchKeys = null) {
         if (!config.ajaxUrl || busy || unlockingKey) return;
+        const keys = Array.isArray(batchKeys) ? batchKeys.filter(Boolean) : null;
         if (singleKey) setUnlockingKey(singleKey);
         else setBusy(true);
         try {
@@ -432,21 +437,28 @@ function LoginUnlockWidget() {
                 action: 'oyiso_unlock_login_limits',
                 nonce: config.nonce,
                 ...(singleKey ? { key: singleKey } : {}),
+                ...(keys && keys.length ? { keys: JSON.stringify(keys) } : {}),
             }, 15000);
             if (ok && json?.success) {
-                notify(responseMessage(json, singleKey ? '已解除该 IP 的登录限制。' : '已解除全部登录限制。'), 'success');
+                const fallbackMsg = singleKey
+                    ? '已解除该 IP 的登录限制。'
+                    : (keys && keys.length ? `已解除所选 ${keys.length} 条登录限制。` : '已解除全部登录限制。');
+                notify(responseMessage(json, fallbackMsg), 'success');
                 if (dialogOpen) {
-                    if (singleKey) {
+                    if (singleKey || (keys && keys.length)) {
+                        const removeSet = new Set(singleKey ? [singleKey] : keys);
                         setItems(prev => {
-                            const next = prev.filter(item => item.key !== singleKey);
+                            const next = prev.filter(item => !removeSet.has(item.key));
                             setCounts({
                                 locked: next.filter(item => item.locked).length,
                                 tracking: next.filter(item => !item.locked).length,
                             });
                             return next;
                         });
+                        setSelectedKeys(prev => prev.filter(key => !removeSet.has(key)));
                     } else {
                         setItems([]);
+                        setSelectedKeys([]);
                         setCounts({ locked: 0, tracking: 0 });
                     }
                 }
@@ -459,6 +471,17 @@ function LoginUnlockWidget() {
             setBusy(false);
             setUnlockingKey('');
         }
+    }
+
+    const allSelected = items.length > 0 && selectedKeys.length === items.length;
+    const someSelected = selectedKeys.length > 0 && selectedKeys.length < items.length;
+
+    function toggleSelectAll(checked) {
+        setSelectedKeys(checked ? items.map(item => item.key) : []);
+    }
+
+    function toggleSelectRow(key, checked) {
+        setSelectedKeys(prev => (checked ? (prev.includes(key) ? prev : [...prev, key]) : prev.filter(k => k !== key)));
     }
 
     function openDetails() {
@@ -505,6 +528,17 @@ function LoginUnlockWidget() {
                                 拦截中 <strong>{counts.locked}</strong> 个 · 失败观察中 <strong>{counts.tracking}</strong> 个
                             </span>
                             <div className="oyiso-login-details-actions">
+                                {selectedKeys.length > 0 ? (
+                                    <SettingsButton
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={busy || loading}
+                                        onClick={() => handleUnlock('', selectedKeys)}
+                                    >
+                                        <ShieldCheck size={13} strokeWidth={1.8} aria-hidden="true" />
+                                        解除所选（{selectedKeys.length}）
+                                    </SettingsButton>
+                                ) : null}
                                 <SettingsButton size="sm" variant="secondary" disabled={loading || busy} onClick={loadRecords}>
                                     <RefreshCw size={12} strokeWidth={2} className={loading ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
                                     刷新
@@ -524,6 +558,15 @@ function LoginUnlockWidget() {
                             <table className="oyiso-login-details-table">
                                 <thead>
                                     <tr>
+                                        <th className="check-column">
+                                            <SettingsCheckbox
+                                                checked={allSelected}
+                                                indeterminate={someSelected}
+                                                disabled={!items.length || busy || loading}
+                                                aria-label="全选拦截记录"
+                                                onCheckedChange={toggleSelectAll}
+                                            />
+                                        </th>
                                         <th>IP 地址</th>
                                         <th>尝试账号</th>
                                         <th>状态</th>
@@ -536,18 +579,26 @@ function LoginUnlockWidget() {
                                 <tbody>
                                     {loading && !items.length ? (
                                         <tr>
-                                            <td colSpan={7} className="oyiso-table-empty-cell">
+                                            <td colSpan={8} className="oyiso-table-empty-cell">
                                                 <SettingsEmptyState loading compact title="正在读取拦截记录…" />
                                             </td>
                                         </tr>
                                     ) : !items.length ? (
                                         <tr>
-                                            <td colSpan={7} className="oyiso-table-empty-cell">
+                                            <td colSpan={8} className="oyiso-table-empty-cell">
                                                 <SettingsEmptyState illustration="shield" compact title="当前没有被拦截或记录失败的 IP" />
                                             </td>
                                         </tr>
                                     ) : items.map(item => (
                                         <tr key={item.key}>
+                                            <td className="check-column">
+                                                <SettingsCheckbox
+                                                    checked={selectedKeys.includes(item.key)}
+                                                    disabled={busy || unlockingKey === item.key}
+                                                    aria-label={`选择 ${item.ip}`}
+                                                    onCheckedChange={checked => toggleSelectRow(item.key, checked)}
+                                                />
+                                            </td>
                                             <td className="oyiso-login-details-ip">{item.ip}</td>
                                             <td>{item.username || '—'}</td>
                                             <td>
@@ -647,25 +698,31 @@ function ProductTableRoutesWidget({ data }) {
                             readOnly
                             onClick={event => event.currentTarget.select()}
                         />
-                        <div className="oyiso-btn-group">
-                            <SettingsButton
-                                variant="secondary"
-                                onClick={() => handleCopy(row.key, row.url)}
-                            >
-                                {copiedKey === row.key
-                                    ? <Check size={13} strokeWidth={2} aria-hidden="true" />
-                                    : <Copy size={13} strokeWidth={1.8} aria-hidden="true" />}
-                                {copiedKey === row.key ? '已复制' : '复制'}
-                            </SettingsButton>
-                            <a
-                                href={row.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="button button-secondary"
-                            >
-                                <ExternalLink size={13} strokeWidth={1.8} aria-hidden="true" />
-                                查看
-                            </a>
+                        <div className="oyiso-route-preview-actions">
+                            <SettingsTooltip content={copiedKey === row.key ? '已复制' : '复制链接'}>
+                                <SettingsButton
+                                    variant="secondary"
+                                    iconOnly
+                                    className={copiedKey === row.key ? 'is-copied' : undefined}
+                                    aria-label={copiedKey === row.key ? '已复制' : '复制链接'}
+                                    onClick={() => handleCopy(row.key, row.url)}
+                                >
+                                    {copiedKey === row.key
+                                        ? <Check size={15} strokeWidth={2.2} aria-hidden="true" />
+                                        : <Copy size={15} strokeWidth={1.8} aria-hidden="true" />}
+                                </SettingsButton>
+                            </SettingsTooltip>
+                            <SettingsTooltip content="在新标签页打开">
+                                <a
+                                    href={row.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="button button-secondary oyiso-icon-btn"
+                                    aria-label="在新标签页打开"
+                                >
+                                    <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" />
+                                </a>
+                            </SettingsTooltip>
                         </div>
                     </div>
                     {row.desc ? <p className="oyiso-setting-description">{row.desc}</p> : null}

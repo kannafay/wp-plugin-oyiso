@@ -267,6 +267,29 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return self::OPTIONAL_FIELD_DEFINITIONS;
         }
 
+        public static function getGroupedOptionalFieldOptions(): array
+        {
+            return [
+                '基础信息' => [
+                    'cover' => self::OPTIONAL_FIELD_DEFINITIONS['cover'],
+                    'link' => self::OPTIONAL_FIELD_DEFINITIONS['link'],
+                    'brand' => self::OPTIONAL_FIELD_DEFINITIONS['brand'],
+                    'type' => self::OPTIONAL_FIELD_DEFINITIONS['type'],
+                    'sku' => self::OPTIONAL_FIELD_DEFINITIONS['sku'],
+                ],
+                '价格与规格' => [
+                    'regular_price' => self::OPTIONAL_FIELD_DEFINITIONS['regular_price'],
+                    'sale_price' => self::OPTIONAL_FIELD_DEFINITIONS['sale_price'],
+                    'specs' => self::OPTIONAL_FIELD_DEFINITIONS['specs'],
+                ],
+                '分类与库存' => [
+                    'categories' => self::OPTIONAL_FIELD_DEFINITIONS['categories'],
+                    'tags' => self::OPTIONAL_FIELD_DEFINITIONS['tags'],
+                    'stock_status' => self::OPTIONAL_FIELD_DEFINITIONS['stock_status'],
+                ],
+            ];
+        }
+
         public static function getSettings(): array
         {
             $options = get_option('oyiso', []);

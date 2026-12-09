@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
-import { Check, Copy, ExternalLink, Terminal } from 'lucide-react';
-import { SettingsButton, SettingsSegmentedTabs } from './form-controls';
+import { Check, Copy, ExternalLink } from 'lucide-react';
+import { SettingsButton, SettingsSegmentedTabs, SettingsTooltip } from './form-controls';
 
 async function copyMcpText(text) {
     if (navigator.clipboard?.writeText) {
@@ -117,32 +117,39 @@ export function McpServerDocsWidget({ data }) {
 
             <div className="oyiso-rest-api-overview">
                 <div className="oyiso-rest-api-overview-main">
-                    <p>
+                    <div className="oyiso-api-endpoint-line">
                         <code data-mcp-endpoint="">{endpoint}</code>
-                    </p>
-                    <ul>
-                        <li>
-                            <span data-method="POST">POST</span>
-                            <span>Streamable HTTP · JSON-RPC 2.0（MCP {protocol}）</span>
-                        </li>
-                        <li>
-                            <span className="oyiso-mcp-status-badge" data-tone={mcpAdapterActive ? 'success' : 'neutral'}>
-                                {mcpAdapterActive ? 'mcp-adapter 已兼容' : '独立端点运行'}
-                            </span>
-                        </li>
-                    </ul>
+                        <SettingsTooltip content={copiedKey === 'endpoint' ? '已复制端点' : '复制端点'}>
+                            <SettingsButton
+                                variant="secondary"
+                                size="sm"
+                                iconOnly
+                                className={copiedKey === 'endpoint' ? 'is-copied' : undefined}
+                                data-copy-mcp-endpoint=""
+                                aria-label={copiedKey === 'endpoint' ? '已复制端点' : '复制端点'}
+                                onClick={() => copyWithFeedback('endpoint', endpoint)}
+                            >
+                                {copiedKey === 'endpoint'
+                                    ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                    : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                            </SettingsButton>
+                        </SettingsTooltip>
+                    </div>
+                    <div className="oyiso-api-overview-meta">
+                        <ul>
+                            <li>
+                                <code data-method="POST">POST</code>
+                                <span>Streamable HTTP · JSON-RPC 2.0（MCP {protocol}）</span>
+                            </li>
+                            <li>
+                                <span className="oyiso-mcp-status-badge" data-tone={mcpAdapterActive ? 'success' : 'neutral'}>
+                                    {mcpAdapterActive ? 'mcp-adapter 已兼容' : '独立端点运行'}
+                                </span>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
-                <div className="oyiso-rest-api-overview-actions oyiso-mcp-overview-actions">
-                    <SettingsButton
-                        variant="secondary"
-                        data-copy-mcp-endpoint=""
-                        onClick={() => copyWithFeedback('endpoint', endpoint)}
-                    >
-                        {copiedKey === 'endpoint'
-                            ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
-                            : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
-                        <span>{copiedKey === 'endpoint' ? '已复制端点' : '复制端点'}</span>
-                    </SettingsButton>
+                <div className="oyiso-rest-api-overview-actions">
                     <SettingsButton
                         variant="primary"
                         className="oyiso-rest-api-copy"
@@ -161,7 +168,10 @@ export function McpServerDocsWidget({ data }) {
                 <div className="oyiso-mcp-catalog">
                     <section className="oyiso-rest-api-fields">
                         <div className="oyiso-rest-api-section-head">
-                            <h3>开放工具（{tools.length}）</h3>
+                            <div className="oyiso-api-section-title-row">
+                                <h3>开放工具</h3>
+                                <span className="oyiso-api-count-pill">{tools.length} 项</span>
+                            </div>
                             <div className="oyiso-rest-api-section-intro">
                                 <p>同时注册为 WordPress Abilities（oyiso/*），排除密钥、Webhook 与自定义代码。</p>
                             </div>
@@ -195,7 +205,10 @@ export function McpServerDocsWidget({ data }) {
                     {resources.length ? (
                         <section className="oyiso-rest-api-fields oyiso-mcp-resources">
                             <div className="oyiso-rest-api-section-head">
-                                <h3>只读资源（{resources.length}）</h3>
+                                <div className="oyiso-api-section-title-row">
+                                    <h3>只读资源</h3>
+                                    <span className="oyiso-api-count-pill">{resources.length} 项</span>
+                                </div>
                             </div>
                             <div className="oyiso-rest-api-fields-card">
                                 <ul className="oyiso-mcp-tool-list">
@@ -216,58 +229,68 @@ export function McpServerDocsWidget({ data }) {
 
                 <div className="oyiso-rest-api-examples">
                     <section className="oyiso-rest-api-example-card">
-                        <div className="oyiso-mcp-card-head">
+                        <div className="oyiso-api-card-head">
                             <h3>客户端接入配置</h3>
-                            <SettingsButton
-                                variant="secondary"
-                                size="sm"
-                                data-copy-mcp-snippet=""
-                                onClick={() => copyWithFeedback('snippet-' + activeSnippet.id, activeSnippet.code)}
-                            >
-                                {copiedKey === 'snippet-' + activeSnippet.id
-                                    ? <Check size={13} strokeWidth={2.2} aria-hidden="true" />
-                                    : <Terminal size={13} strokeWidth={1.8} aria-hidden="true" />}
-                                <span>{copiedKey === 'snippet-' + activeSnippet.id ? '已复制' : '复制代码'}</span>
-                            </SettingsButton>
+                            <SettingsTooltip content={copiedKey === 'snippet-' + activeSnippet.id ? '已复制代码' : '复制配置代码'}>
+                                <SettingsButton
+                                    variant="secondary"
+                                    size="sm"
+                                    iconOnly
+                                    className={copiedKey === 'snippet-' + activeSnippet.id ? 'is-copied' : undefined}
+                                    data-copy-mcp-snippet=""
+                                    aria-label={copiedKey === 'snippet-' + activeSnippet.id ? '已复制代码' : '复制配置代码'}
+                                    onClick={() => copyWithFeedback('snippet-' + activeSnippet.id, activeSnippet.code)}
+                                >
+                                    {copiedKey === 'snippet-' + activeSnippet.id
+                                        ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                        : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                                </SettingsButton>
+                            </SettingsTooltip>
                         </div>
 
-                        <SettingsSegmentedTabs
-                            keyId="oyiso-mcp-client-tabs"
-                            titles={snippets.map(item => item.title)}
-                            ariaLabel="客户端接入方式"
-                            size="sm"
-                            onValueChange={(_val, idx) => setActiveTab(idx)}
-                            renderPanel={(_tab, idx) => {
-                                const item = snippets[idx];
-                                return (
-                                    <div className="oyiso-mcp-snippet-panel">
-                                        <p className="oyiso-mcp-snippet-note">{item.note}</p>
-                                        <pre><code className={item.id === 'curl' ? 'language-bash' : 'language-json'}>{item.code}</code></pre>
-                                    </div>
-                                );
-                            }}
-                        />
+                        <div className="oyiso-api-card-body">
+                            <SettingsSegmentedTabs
+                                keyId="oyiso-mcp-client-tabs"
+                                titles={snippets.map(item => item.title)}
+                                ariaLabel="客户端接入方式"
+                                size="sm"
+                                onValueChange={(_val, idx) => setActiveTab(idx)}
+                                renderPanel={(_tab, idx) => {
+                                    const item = snippets[idx];
+                                    return (
+                                        <div className="oyiso-mcp-snippet-panel">
+                                            <p className="oyiso-mcp-snippet-note">{item.note}</p>
+                                            <pre><code className={item.id === 'curl' ? 'language-bash' : 'language-json'}>{item.code}</code></pre>
+                                        </div>
+                                    );
+                                }}
+                            />
+                        </div>
                     </section>
 
                     <section className="oyiso-rest-api-example-card">
-                        <h3>认证与安全说明</h3>
-                        <ul>
-                            <li>需要 WordPress 管理员认证（<code>manage_options</code> 权限），推荐使用 HTTPS + 应用程序密码。</li>
-                            <li>与 REST API 开关相互独立，关闭「MCP 服务接口」后独立端点与 Abilities 工具将同时停用。</li>
-                            {mcpAdapterActive && mcpAdapterEndpoint ? (
-                                <li>已检测到官方 <code>mcp-adapter</code>，本插件工具亦可通过 <code>{mcpAdapterEndpoint}</code> 发现与调用。</li>
-                            ) : (
-                                <li>如站点后续安装官方 <code>mcp-adapter</code> 插件，本插件已注册的 Abilities 会自动接入，无需额外配置。</li>
-                            )}
-                        </ul>
-                        {profileUrl ? (
-                            <p className="oyiso-mcp-profile-link">
-                                <a href={profileUrl} target="_blank" rel="noopener noreferrer">
-                                    前往生成 WordPress 应用程序密码
-                                    <ExternalLink size={12.5} strokeWidth={1.9} aria-hidden="true" />
-                                </a>
-                            </p>
-                        ) : null}
+                        <div className="oyiso-api-card-head">
+                            <h3>认证与安全说明</h3>
+                        </div>
+                        <div className="oyiso-api-card-body">
+                            <ul>
+                                <li>需要 WordPress 管理员认证（<code>manage_options</code> 权限），推荐使用 HTTPS + 应用程序密码。</li>
+                                <li>与 REST API 开关相互独立，关闭「MCP 服务接口」后独立端点与 Abilities 工具将同时停用。</li>
+                                {mcpAdapterActive && mcpAdapterEndpoint ? (
+                                    <li>已检测到官方 <code>mcp-adapter</code>，本插件工具亦可通过 <code>{mcpAdapterEndpoint}</code> 发现与调用。</li>
+                                ) : (
+                                    <li>如站点后续安装官方 <code>mcp-adapter</code> 插件，本插件已注册的 Abilities 会自动接入，无需额外配置。</li>
+                                )}
+                            </ul>
+                            {profileUrl ? (
+                                <p className="oyiso-mcp-profile-link">
+                                    <a href={profileUrl} target="_blank" rel="noopener noreferrer">
+                                        前往生成 WordPress 应用程序密码
+                                        <ExternalLink size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                                    </a>
+                                </p>
+                            ) : null}
+                        </div>
                     </section>
                 </div>
             </div>

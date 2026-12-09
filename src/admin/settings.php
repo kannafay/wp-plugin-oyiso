@@ -204,18 +204,22 @@ final class Oyiso_Admin_Settings
         $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');
 
         $maint_alerts = [];
-        foreach ([
-            '下单维护已开启' => 'oyiso_wc_checkout_maintenance_enabled',
-            '运输方式维护已开启' => 'oyiso_wc_shipping_maintenance_enabled',
-        ] as $message => $field) {
-            if ($on($field)) {
-                $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => $message];
-            }
+        $checkoutOpts = is_array($values['oyiso_wc_checkout_maintenance_options'] ?? null) ? $values['oyiso_wc_checkout_maintenance_options'] : [];
+        $checkoutMode = ($checkoutOpts['mode'] ?? 'block') === 'confirm' ? 'confirm' : 'block';
+        $checkoutBlocking = $on('oyiso_wc_checkout_maintenance_enabled') && $checkoutMode === 'block';
+        $checkoutConfirm = $on('oyiso_wc_checkout_maintenance_enabled') && $checkoutMode === 'confirm';
+        if ($checkoutBlocking) {
+            $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => '下单维护已开启'];
+        }
+        if ($on('oyiso_wc_shipping_maintenance_enabled')) {
+            $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => '运输方式维护已开启'];
         }
         $alerts = array_merge($alerts, $maint_alerts);
         $checkoutCountries = is_array($values['oyiso_wc_checkout_form_countries'] ?? null) ? array_filter($values['oyiso_wc_checkout_form_countries']) : [];
         if ($maint_alerts) {
             $setBadge('shop/checkout-shipping', '维护中', 'warning');
+        } elseif ($checkoutConfirm) {
+            $setBadge('shop/checkout-shipping', '下单确认', 'default');
         } elseif ($checkoutCountries !== []) {
             $setBadge('shop/checkout-shipping', '表单定制', 'default');
         } else {

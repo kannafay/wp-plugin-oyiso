@@ -56,10 +56,12 @@ $wc_section_fields = [
                 'fields' => [
                     [
                         'id' => 'extra_fields',
-                        'type' => 'checkbox',
+                        'type' => 'select',
+                        'multiple' => true,
                         'title' => '显示字段',
-                        'desc' => '勾选需展示的扩展数据列；商品名称列默认固定显示。',
-                        'options' => Oyiso_WC_Product_Table::getOptionalFieldOptions(),
+                        'placeholder' => '搜索并选择需要展示的数据列…',
+                        'desc' => '选择需展示的扩展数据列；商品名称列默认固定显示。',
+                        'options' => Oyiso_WC_Product_Table::getGroupedOptionalFieldOptions(),
                         'default' => [
                             'cover',
                             'link',

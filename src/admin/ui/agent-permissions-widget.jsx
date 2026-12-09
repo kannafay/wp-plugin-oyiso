@@ -126,6 +126,41 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
         queueMicrotask(() => notifyFormChange(markerRef.current));
     }
 
+    function toggleAllPlugins(nextChecked) {
+        setRows(prev => prev.map(row => {
+            const current = localEditsRef.current.get(row.namespace) || {};
+            localEditsRef.current.set(row.namespace, { ...current, pluginChecked: nextChecked });
+            return {
+                ...row,
+                pluginChecked: nextChecked,
+                pluginIndeterminate: false,
+                pluginPartialVisible: false,
+                enabledSet: nextChecked ? new Set(row.members) : new Set(),
+            };
+        }));
+        queueMicrotask(() => notifyFormChange(markerRef.current));
+    }
+
+    function toggleAllWrites(nextChecked) {
+        setRows(prev => prev.map(row => {
+            if (!row.writes.length) return row;
+            const current = localEditsRef.current.get(row.namespace) || {};
+            localEditsRef.current.set(row.namespace, { ...current, writeChecked: nextChecked });
+            return {
+                ...row,
+                writeChecked: nextChecked,
+                writePartialVisible: false,
+                grantedSet: nextChecked ? new Set(row.writes) : new Set(),
+            };
+        }));
+        queueMicrotask(() => notifyFormChange(markerRef.current));
+    }
+
+    const allPluginsChecked = rows.length > 0 && rows.every(row => row.pluginChecked && !row.pluginIndeterminate);
+    const somePluginsChecked = rows.some(row => row.pluginChecked || row.pluginIndeterminate) && !allPluginsChecked;
+    const writableRows = rows.filter(row => row.writes.length > 0);
+    const allWritesChecked = writableRows.length > 0 && writableRows.every(row => row.writeChecked && !row.writePartialVisible);
+    const someWritesChecked = writableRows.some(row => row.writeChecked || row.writePartialVisible) && !allWritesChecked;
     function toggleWrites(namespace, nextChecked) {
         const current = localEditsRef.current.get(namespace) || {};
         localEditsRef.current.set(namespace, { ...current, writeChecked: nextChecked });
@@ -215,8 +250,29 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                             <th scope="col">来源</th>
                                             <th scope="col">类型</th>
                                             <th scope="col">工具</th>
-                                            <th scope="col">启用工具</th>
-                                            <th scope="col">写入权限</th>
+                                            <th scope="col">
+                                                <label className="oyiso-table-th-check">
+                                                    <SettingsCheckbox
+                                                        checked={allPluginsChecked}
+                                                        indeterminate={somePluginsChecked}
+                                                        aria-label="全选启用工具"
+                                                        onCheckedChange={toggleAllPlugins}
+                                                    />
+                                                    <span>启用工具</span>
+                                                </label>
+                                            </th>
+                                            <th scope="col">
+                                                <label className="oyiso-table-th-check">
+                                                    <SettingsCheckbox
+                                                        checked={allWritesChecked}
+                                                        indeterminate={someWritesChecked}
+                                                        disabled={!writableRows.length}
+                                                        aria-label="全选写入权限"
+                                                        onCheckedChange={toggleAllWrites}
+                                                    />
+                                                    <span>写入权限</span>
+                                                </label>
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>

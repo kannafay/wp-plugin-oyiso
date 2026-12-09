@@ -55,6 +55,7 @@ export function AgentProvidersWidget({ data }) {
     );
 
     const [rows, setRows] = useState(() => (Array.isArray(data?.connections) ? data.connections : []));
+    const [selectedIds, setSelectedIds] = useState([]);
     const [testModels, setTestModels] = useState({});
     const [notice, setNotice] = useState({ text: '', error: false });
     const [busy, setBusy] = useState(false);
@@ -271,6 +272,7 @@ export function AgentProvidersWidget({ data }) {
             const result = await api(`providers/${row.id}`, 'DELETE');
             const nextRows = Array.isArray(result.connections) ? result.connections : [];
             setRows(nextRows);
+            setSelectedIds(prev => prev.filter(id => nextRows.some(item => item.id === id)));
             revisionRef.current += 1;
             announceModels(nextRows);
             setNotice({ text: '提供商已删除。', error: false });
@@ -281,6 +283,66 @@ export function AgentProvidersWidget({ data }) {
             setBusy(false);
         }
     }
+
+    async function handleBatchDeleteProviders() {
+        if (busyRef.current || !selectedIds.length) return;
+        const targets = rows.filter(item => selectedIds.includes(item.id));
+        if (!targets.length) return;
+        const confirmed = typeof window.oyisoSettingsConfirm === 'function'
+            ? await window.oyisoSettingsConfirm({
+                title: `删除所选 ${targets.length} 个模型提供商？`,
+                description: '将删除所选提供商及其已保存的密钥，此操作不可撤销。',
+                confirmLabel: '确认删除',
+                danger: true,
+            })
+            : window.confirm(`删除所选 ${targets.length} 个模型提供商及其已保存的密钥？`);
+        if (!confirmed) return;
+
+        busyRef.current = true;
+        setBusy(true);
+        let latestRows = rows;
+        let deletedCount = 0;
+        let lastError = '';
+        try {
+            for (const target of targets) {
+                try {
+                    const result = await api(`providers/${target.id}`, 'DELETE');
+                    if (Array.isArray(result.connections)) {
+                        latestRows = result.connections;
+                    } else {
+                        latestRows = latestRows.filter(item => item.id !== target.id);
+                    }
+                    deletedCount += 1;
+                } catch (error) {
+                    lastError = error.message || '删除失败。';
+                }
+            }
+            setRows(latestRows);
+            setSelectedIds(prev => prev.filter(id => latestRows.some(item => item.id === id)));
+            if (deletedCount > 0) {
+                revisionRef.current += 1;
+                announceModels(latestRows);
+            }
+            if (lastError) {
+                setNotice({
+                    text: deletedCount > 0 ? `已删除 ${deletedCount} 个提供商，部分删除失败：${lastError}` : lastError,
+                    error: true,
+                });
+            } else {
+                setNotice({ text: `已删除 ${deletedCount} 个提供商。`, error: false });
+            }
+        } finally {
+            busyRef.current = false;
+            setBusy(false);
+        }
+    }
+
+    const activeSelectedIds = useMemo(
+        () => selectedIds.filter(id => rows.some(item => item.id === id)),
+        [selectedIds, rows]
+    );
+    const allRowsSelected = rows.length > 0 && activeSelectedIds.length === rows.length;
+    const someRowsSelected = activeSelectedIds.length > 0 && activeSelectedIds.length < rows.length;
 
     async function handleTestConnection(row) {
         if (busyRef.current || !row.configured || !row.models?.length || testingIds.has(row.id)) return;
@@ -490,14 +552,27 @@ export function AgentProvidersWidget({ data }) {
                     <h3>模型提供商</h3>
                     <p className="description">每个连接独立保存密钥，同一家提供商可以添加多次。</p>
                 </div>
-                <SettingsButton
-                    data-provider-add=""
-                    disabled={busy}
-                    onClick={event => openProviderDialog(null, event.currentTarget)}
-                >
-                    <Plus size={14} strokeWidth={2} aria-hidden="true" />
-                    添加提供商
-                </SettingsButton>
+                <div className="oyiso-agent-settings-heading-actions">
+                    {activeSelectedIds.length > 0 ? (
+                        <SettingsButton
+                            variant="danger"
+                            data-provider-batch-delete=""
+                            disabled={busy}
+                            onClick={handleBatchDeleteProviders}
+                        >
+                            <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
+                            删除所选（{activeSelectedIds.length}）
+                        </SettingsButton>
+                    ) : null}
+                    <SettingsButton
+                        data-provider-add=""
+                        disabled={busy}
+                        onClick={event => openProviderDialog(null, event.currentTarget)}
+                    >
+                        <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                        添加提供商
+                    </SettingsButton>
+                </div>
             </div>
 
             <p
@@ -514,6 +589,16 @@ export function AgentProvidersWidget({ data }) {
                 <table className="widefat">
                     <thead>
                         <tr>
+                            <th className="check-column">
+                                <SettingsCheckbox
+                                    checked={allRowsSelected}
+                                    indeterminate={someRowsSelected}
+                                    disabled={!rows.length || busy}
+                                    data-provider-select-all=""
+                                    aria-label="全选模型提供商"
+                                    onCheckedChange={checked => setSelectedIds(checked ? rows.map(item => item.id) : [])}
+                                />
+                            </th>
                             <th>连接名称</th>
                             <th>接口协议</th>
                             <th>模型</th>
@@ -524,7 +609,7 @@ export function AgentProvidersWidget({ data }) {
                     <tbody data-provider-rows="">
                         {!rows.length ? (
                             <tr>
-                                <td colSpan={5} className="oyiso-table-empty-cell oyiso-agent-provider-empty">
+                                <td colSpan={6} className="oyiso-table-empty-cell oyiso-agent-provider-empty">
                                     <SettingsEmptyState illustration="providers" title="还没有模型提供商" />
                                 </td>
                             </tr>
@@ -536,7 +621,20 @@ export function AgentProvidersWidget({ data }) {
 
                             return (
                                 <tr key={row.id} data-provider-id={row.id}>
-                                    <td>
+                                    <td className="check-column">
+                                        <SettingsCheckbox
+                                            checked={activeSelectedIds.includes(row.id)}
+                                            disabled={busy}
+                                            data-provider-select={row.id}
+                                            aria-label={`选择 ${row.name}`}
+                                            onCheckedChange={checked => setSelectedIds(prev => (
+                                                checked
+                                                    ? (prev.includes(row.id) ? prev : [...prev, row.id])
+                                                    : prev.filter(id => id !== row.id)
+                                            ))}
+                                        />
+                                    </td>
+                                    <td className="oyiso-agent-provider-name-cell">
                                         <span className="oyiso-agent-provider-name">{row.name}</span>
                                         <SettingsTooltip content={row.url}>
                                             <span className="oyiso-agent-provider-url">{row.url}</span>

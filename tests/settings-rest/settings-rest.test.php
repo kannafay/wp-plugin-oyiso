@@ -91,7 +91,11 @@ try {
     $check($initial->get_status() === 200 && str_contains($initial->get_headers()['Cache-Control'] ?? '', 'no-store'), 'Settings responses must be readable by an administrator and uncached.');
     $settings = $initial->get_data();
     $check($settings[$variation]['oyiso_wc_quick_attributes_enabled'] === true, 'GET must normalize older switch values.');
-    $check(array_keys($settings[$maintenance]) === ['template', 'theme', 'accent', 'title', 'message', 'button'], 'GET must return all non-sensitive checkout maintenance fields.');
+    $check(array_keys($settings[$maintenance]) === [
+        'mode', 'template', 'theme', 'accent',
+        'title', 'message', 'button',
+        'confirm_title', 'confirm_message', 'confirm_button', 'confirm_cancel_button',
+    ], 'GET must return all non-sensitive checkout maintenance fields.');
     $check($settings[$maintenance]['theme'] === 'dark' && $settings[$maintenance]['template'] === 'default', 'GET must normalize legacy dark template into theme.');
     $check(array_key_exists('oyiso_wc_variation_swatches_enabled', $settings)
         && array_key_exists('opt-disable-pingback', $settings)

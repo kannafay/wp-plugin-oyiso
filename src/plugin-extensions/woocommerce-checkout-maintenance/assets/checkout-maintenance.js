@@ -10,8 +10,12 @@
     const title = dialog.querySelector('.oyiso-checkout-maintenance-dialog__title');
     const message = dialog.querySelector('.oyiso-checkout-maintenance-dialog__message');
     const button = dialog.querySelector('.oyiso-checkout-maintenance-dialog__button');
+    const cancelButton = dialog.querySelector('.oyiso-checkout-maintenance-dialog__cancel');
     const templates = Array.isArray(config.templates) ? config.templates : ['default'];
     let previousFocus = null;
+    let pendingConfirm = null;
+    let confirmedOnce = false;
+    let skipRestoreFocus = false;
 
     function normalizeColor(value) {
         if (typeof value !== 'string' || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim())) return config.defaults.accent;
@@ -54,20 +58,46 @@
         dialog.style.setProperty('--oyiso-maintenance-on-dark-accent-hover', contrastingText(darkHover));
     }
 
-    function openDialog(settings, focusOrigin) {
+    function openDialog(settings, focusOrigin, onConfirm) {
         const content = Object.assign({}, config.settings, settings);
         // Legacy/plain error payloads must not reuse HTML from the page's older settings.
         if (settings && Object.prototype.hasOwnProperty.call(settings, 'message') && !Object.prototype.hasOwnProperty.call(settings, 'messageHtml')) delete content.messageHtml;
-        title.textContent = content.title || config.defaults.title;
-        if (typeof content.messageHtml === 'string' && content.messageHtml.trim()) {
-            // Only PHP-prepared payloads reach here, including unsaved administrator previews.
-            message.innerHTML = content.messageHtml;
-            message.dataset.format = 'html';
+        if (settings && Object.prototype.hasOwnProperty.call(settings, 'confirm_message') && !Object.prototype.hasOwnProperty.call(settings, 'confirmMessageHtml')) delete content.confirmMessageHtml;
+
+        const isConfirm = content.mode === 'confirm';
+        dialog.dataset.mode = isConfirm ? 'confirm' : 'block';
+        pendingConfirm = typeof onConfirm === 'function' ? onConfirm : null;
+
+        if (isConfirm) {
+            title.textContent = content.confirm_title || config.defaults.confirm_title || 'Confirm your order';
+            if (typeof content.confirmMessageHtml === 'string' && content.confirmMessageHtml.trim()) {
+                message.innerHTML = content.confirmMessageHtml;
+                message.dataset.format = 'html';
+            } else {
+                message.textContent = content.confirm_message || config.defaults.confirm_message || '';
+                message.dataset.format = 'text';
+            }
+            button.textContent = content.confirm_button || config.defaults.confirm_button || 'Confirm order';
+            if (cancelButton) {
+                cancelButton.textContent = content.confirm_cancel_button || config.defaults.confirm_cancel_button || 'Cancel';
+                cancelButton.hidden = false;
+            }
         } else {
-            message.textContent = content.message || config.defaults.message;
-            message.dataset.format = 'text';
+            title.textContent = content.title || config.defaults.title;
+            if (typeof content.messageHtml === 'string' && content.messageHtml.trim()) {
+                // Only PHP-prepared payloads reach here, including unsaved administrator previews.
+                message.innerHTML = content.messageHtml;
+                message.dataset.format = 'html';
+            } else {
+                message.textContent = content.message || config.defaults.message;
+                message.dataset.format = 'text';
+            }
+            button.textContent = content.button || config.defaults.button;
+            if (cancelButton) {
+                cancelButton.hidden = true;
+            }
         }
-        button.textContent = content.button || config.defaults.button;
+
         let resolvedTemplate = content.template;
         let resolvedTheme = content.theme === 'dark' ? 'dark' : 'light';
         if (resolvedTemplate === 'dark' && !templates.includes('dark')) {
@@ -88,7 +118,10 @@
 
     function finishClose() {
         document.documentElement.classList.remove('oyiso-checkout-maintenance-open');
-        if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+        const restore = !skipRestoreFocus;
+        skipRestoreFocus = false;
+        pendingConfirm = null;
+        if (restore && previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
         previousFocus = null;
     }
 
@@ -102,6 +135,14 @@
 
     dialog.addEventListener('close', finishClose);
     dialog.addEventListener('click', function (event) {
+        if (event.target.closest('[data-oyiso-maintenance-confirm]') && pendingConfirm) {
+            const action = pendingConfirm;
+            pendingConfirm = null;
+            skipRestoreFocus = true;
+            closeDialog();
+            action();
+            return;
+        }
         if (event.target.closest('[data-oyiso-maintenance-close]')) closeDialog();
         else if (event.target === dialog) {
             const bounds = dialog.getBoundingClientRect();
@@ -116,7 +157,7 @@
         const notice = document.querySelector('[data-oyiso-checkout-maintenance]');
         if (!notice) return;
         try {
-            openDialog(JSON.parse(notice.getAttribute('data-oyiso-checkout-maintenance')));
+            openDialog(Object.assign({ mode: 'block' }, JSON.parse(notice.getAttribute('data-oyiso-checkout-maintenance'))));
         } catch (error) {
             // Keep WooCommerce's normal text notice when another extension changes its markup.
         }
@@ -128,7 +169,7 @@
     function showStoreApiError(error) {
         if (error && error.code === 'oyiso_checkout_maintenance') {
             const settings = error.data && error.data.oyiso_checkout_maintenance;
-            openDialog(settings || { message: error.message });
+            openDialog(settings ? Object.assign({ mode: 'block' }, settings) : { mode: 'block', message: error.message });
         }
     }
 
@@ -161,6 +202,10 @@
         });
     }
 
+    function isConfirmModeActive() {
+        return config.enabled === true && config.settings && config.settings.mode === 'confirm';
+    }
+
     let statusRequest = null;
     function checkMaintenanceStatus() {
         if (statusRequest || !config.statusUrl || typeof window.fetch !== 'function') return;
@@ -168,22 +213,60 @@
         // Ask PHP for the current state as well, without cancelling or replaying the submission.
         statusRequest = window.fetch(config.statusUrl, { credentials: 'same-origin', cache: 'no-store' })
             .then(function (response) { return response.ok ? response.json() : null; })
-            .then(function (status) { if (status && status.enabled === true) openDialog(status.settings); })
+            .then(function (status) {
+                if (!status) return;
+                if (typeof status.enabled === 'boolean') config.enabled = status.enabled;
+                if (status.settings) config.settings = status.settings;
+                if (status.enabled === true && (!status.settings || status.settings.mode !== 'confirm')) {
+                    openDialog(Object.assign({ mode: 'block' }, status.settings));
+                }
+            })
             .catch(function () { /* Normal checkout and the server submission guard still apply. */ })
             .finally(function () { statusRequest = null; });
     }
 
+    function interceptConfirmSubmit(event, replay) {
+        if (!isConfirmModeActive()) return false;
+        if (confirmedOnce) {
+            confirmedOnce = false;
+            return false;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openDialog(Object.assign({}, config.settings, { mode: 'confirm' }), event.target, function () {
+            confirmedOnce = true;
+            replay();
+            window.setTimeout(function () { confirmedOnce = false; }, 0);
+        });
+        return true;
+    }
+
     document.addEventListener('submit', function (event) {
-        if (event.target.matches('form.checkout, form.wc-block-checkout__form')) checkMaintenanceStatus();
+        if (!event.target || !event.target.matches('form.checkout, form.wc-block-checkout__form')) return;
+        if (event.target.matches('form.checkout') && isConfirmModeActive()) {
+            const form = event.target;
+            interceptConfirmSubmit(event, function () {
+                const orderBtn = form.querySelector('#place_order');
+                if (orderBtn && !orderBtn.disabled) {
+                    orderBtn.click();
+                } else if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+            });
+            return;
+        }
+        checkMaintenanceStatus();
     }, true);
 
     function readSettings() {
         const settings = {};
-        ['template', 'theme', 'accent', 'title', 'message', 'button'].forEach(function (field) {
+        ['mode', 'template', 'theme', 'accent', 'title', 'message', 'button', 'confirm_title', 'confirm_message', 'confirm_button', 'confirm_cancel_button'].forEach(function (field) {
             const input = document.querySelector('[name="' + config.settingsRoot + '[' + field + ']"]');
-            const editor = field === 'message' && input && window.tinymce && window.tinymce.get(input.id);
+            const editor = (field === 'message' || field === 'confirm_message') && input && window.tinymce && window.tinymce.get(input.id);
             const value = editor && !editor.isHidden() ? editor.getContent() : input && input.value;
-            settings[field] = value && value.trim() || config.defaults[field] || (field === 'theme' ? 'light' : '');
+            settings[field] = value && value.trim() || config.defaults[field] || (field === 'theme' ? 'light' : (field === 'mode' ? 'block' : ''));
         });
         return settings;
     }
@@ -240,8 +323,18 @@
     }
 
     document.addEventListener('click', function (event) {
-        if (event.target.closest('form.checkout #place_order, .wc-block-components-checkout-place-order-button')) checkMaintenanceStatus();
-        const preview = event.target.closest('[data-oyiso-checkout-maintenance-preview]');
+        const orderButton = event.target && event.target.closest('form.checkout #place_order, .wc-block-components-checkout-place-order-button');
+        if (orderButton) {
+            if (isConfirmModeActive()) {
+                if (orderButton.disabled || orderButton.getAttribute('aria-disabled') === 'true') return;
+                interceptConfirmSubmit(event, function () {
+                    orderButton.click();
+                });
+                return;
+            }
+            checkMaintenanceStatus();
+        }
+        const preview = event.target && event.target.closest('[data-oyiso-checkout-maintenance-preview]');
         if (preview) previewDialog(preview);
     }, true);
 }());

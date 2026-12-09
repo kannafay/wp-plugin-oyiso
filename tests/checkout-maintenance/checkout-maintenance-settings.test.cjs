@@ -172,6 +172,19 @@ test('React accent widget syncs presets, native color input, and hex text with o
     f.flush(() => { hex.focus(); hex.blur(); });
     assert.equal(native.value, defaults.accent);
     assert.equal(hex.value, defaults.accent);
+
+    // Reset icon button disables at default, enables after picking custom color, and restores default
+    const resetBtn = f.$('[data-oyiso-color-reset]');
+    assert.ok(resetBtn, 'color picker should render reset icon button');
+    assert.equal(resetBtn.disabled, true);
+    f.click(blue);
+    await settle();
+    assert.equal(resetBtn.disabled, false);
+    f.click(resetBtn);
+    await settle();
+    assert.equal(native.value, defaults.accent);
+    assert.equal(hex.value, defaults.accent);
+    assert.equal(resetBtn.disabled, true);
 });
 
 test('React preview widget reads active TinyMCE or textarea, posts to PHP, and opens Base UI preview dialog', async t => {

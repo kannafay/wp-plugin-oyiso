@@ -52,8 +52,8 @@
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
-| 下单维护开关 | `oyiso_wc_checkout_maintenance_enabled` | 布尔值 |
-| 下单维护配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent`（HEX 色值）、`title`、`message`（支持安全 HTML）、`button` |
+| 结账弹窗开关 | `oyiso_wc_checkout_maintenance_enabled` | 布尔值 |
+| 结账弹窗配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`mode`（`block` 下单维护拦截 / `confirm` 下单前二次确认）、`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent`（HEX 色值）、`title`、`message`、`button`、`confirm_title`、`confirm_message`、`confirm_button`、`confirm_cancel_button` |
 | 运输维护开关 | `oyiso_wc_shipping_maintenance_enabled` | 布尔值 |
 | 运输维护规则 | `oyiso_wc_shipping_maintenance_rules` | 对象数组：`{ method, enabled, mode: "hide"\|"disabled", message }` |
 | 结账表单国家定制 | `oyiso_wc_checkout_form_countries` | 国家代码数组（如 `["PL"]`） |

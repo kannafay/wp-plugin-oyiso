@@ -1,84 +1,129 @@
 import { LoaderCircle } from 'lucide-react';
 
 function EmptyIllustration({ kind }) {
+    const common = {
+        className: 'oyiso-empty-state-art',
+        width: 112,
+        height: 84,
+        viewBox: '0 0 112 84',
+        fill: 'none',
+        shapeRendering: 'geometricPrecision',
+        'aria-hidden': 'true',
+    };
+
     if (kind === 'conversations') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <rect x="6" y="7" width="34" height="24" rx="7" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-                <path d="M14 16H30" stroke="var(--oyiso-muted-fg, #76829a)" strokeWidth="1.6" strokeLinecap="round" strokeOpacity="0.45" />
-                <path d="M14 22H24" stroke="var(--oyiso-muted-fg, #76829a)" strokeWidth="1.6" strokeLinecap="round" strokeOpacity="0.3" />
-                <path d="M24 23C24 19.134 27.134 16 31 16H51C54.866 16 58 19.134 58 23V34C58 37.866 54.866 41 51 41H45L39 46V41H31C27.134 41 24 37.866 24 34V23Z" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" strokeLinejoin="round" />
-                <circle cx="35.5" cy="28.5" r="1.6" fill="var(--oyiso-color-primary, #3858e9)" fillOpacity="0.5" />
-                <circle cx="41" cy="28.5" r="1.6" fill="var(--oyiso-color-primary, #3858e9)" fillOpacity="0.5" />
-                <circle cx="46.5" cy="28.5" r="1.6" fill="var(--oyiso-color-primary, #3858e9)" fillOpacity="0.5" />
+            <svg {...common}>
+                <ellipse cx="56" cy="73" rx="34" ry="5" fill="#E8EEF8" />
+                <circle cx="21" cy="24" r="2.2" fill="#CBD5E1" />
+                <circle cx="92" cy="19" r="2.6" fill="#C7D7FE" />
+                <path d="M90 54L92 56L90 58L88 56L90 54Z" fill="#93C5FD" />
+                <rect x="16" y="14" width="50" height="33" rx="9" fill="#F1F5FB" stroke="#CBD5E1" strokeWidth="1.6" />
+                <path d="M26 26H52" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+                <path d="M26 34H42" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+                <path d="M40 31C40 25.477 44.477 21 50 21H82C87.523 21 92 25.477 92 31V48C92 53.523 87.523 58 82 58H72L63 66V58H50C44.477 58 40 53.523 40 48V31Z" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" strokeLinejoin="round" />
+                <circle cx="57" cy="39.5" r="2.5" fill="#3858E9" />
+                <circle cx="66" cy="39.5" r="2.5" fill="#7C94F5" />
+                <circle cx="75" cy="39.5" r="2.5" fill="#B6C6FB" />
             </svg>
         );
     }
 
     if (kind === 'files') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <path d="M10 14C10 11.7909 11.7909 10 14 10H24.5L28.5 14H50C52.2091 14 54 15.7909 54 18V38C54 40.2091 52.2091 42 50 42H14C11.7909 42 10 40.2091 10 38V14Z" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" strokeLinejoin="round" />
-                <rect x="20" y="18" width="24" height="20" rx="4" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" />
-                <path d="M26 25H38" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
-                <path d="M26 30.5H34" stroke="var(--oyiso-muted-fg, #76829a)" strokeOpacity="0.4" strokeWidth="1.6" strokeLinecap="round" />
+            <svg {...common}>
+                <ellipse cx="56" cy="73" rx="34" ry="5" fill="#E8EEF8" />
+                <circle cx="22" cy="20" r="2.2" fill="#C7D7FE" />
+                <circle cx="91" cy="24" r="2.2" fill="#CBD5E1" />
+                <path d="M21 23C21 19.686 23.686 17 27 17H42L47 22H85C88.314 22 91 24.686 91 28V58C91 61.314 88.314 64 85 64H27C23.686 64 21 61.314 21 58V23Z" fill="#EFF4FC" stroke="#CBD5E1" strokeWidth="1.6" strokeLinejoin="round" />
+                <rect x="35" y="27" width="42" height="31" rx="6" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+                <path d="M44 38H68" stroke="#3858E9" strokeWidth="2" strokeLinecap="round" />
+                <path d="M44 46H61" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="80" cy="54" r="8" fill="#EFF4FF" stroke="#3858E9" strokeWidth="1.6" />
+                <path d="M77 54H83M80 51V57" stroke="#3858E9" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
         );
     }
 
     if (kind === 'providers') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <rect x="8" y="13" width="20" height="26" rx="6" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-                <rect x="36" y="13" width="20" height="26" rx="6" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" />
-                <path d="M28 26H36" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.55" strokeWidth="1.6" strokeDasharray="2.5 2.5" strokeLinecap="round" />
-                <circle cx="18" cy="22" r="2.2" fill="var(--oyiso-muted-fg, #76829a)" fillOpacity="0.45" />
-                <path d="M14 29.5H22" stroke="var(--oyiso-muted-fg, #76829a)" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
-                <circle cx="46" cy="22" r="2.2" fill="var(--oyiso-color-primary, #3858e9)" fillOpacity="0.55" />
-                <path d="M42 29.5H50" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.35" strokeWidth="1.6" strokeLinecap="round" />
+            <svg {...common}>
+                <ellipse cx="56" cy="73" rx="36" ry="5" fill="#E8EEF8" />
+                <circle cx="56" cy="14" r="2.2" fill="#C7D7FE" />
+                <path d="M22 17L24 19L22 21L20 19L22 17Z" fill="#CBD5E1" />
+                <rect x="16" y="21" width="32" height="42" rx="8" fill="#F1F5FB" stroke="#CBD5E1" strokeWidth="1.6" />
+                <circle cx="32" cy="34" r="4.5" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.5" />
+                <path d="M24 46H40" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+                <path d="M27 53H37" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+                <path d="M48 42H64" stroke="#3858E9" strokeWidth="1.8" strokeDasharray="3.5 3.5" strokeLinecap="round" />
+                <circle cx="56" cy="42" r="3.5" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+                <rect x="64" y="21" width="32" height="42" rx="8" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+                <circle cx="80" cy="34" r="4.5" fill="#EEF2FF" stroke="#3858E9" strokeWidth="1.6" />
+                <path d="M72 46H88" stroke="#3858E9" strokeWidth="2" strokeLinecap="round" />
+                <path d="M75 53H85" stroke="#93C5FD" strokeWidth="2" strokeLinecap="round" />
             </svg>
         );
     }
 
     if (kind === 'tools') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <rect x="11" y="9" width="18" height="15" rx="4.5" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-                <rect x="35" y="9" width="18" height="15" rx="4.5" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" />
-                <rect x="11" y="28" width="18" height="15" rx="4.5" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" />
-                <rect x="35" y="28" width="18" height="15" rx="4.5" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-                <path d="M44 13.5V19.5M41 16.5H47" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
-                <circle cx="20" cy="35.5" r="2.5" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.5" strokeWidth="1.5" />
+            <svg {...common}>
+                <ellipse cx="56" cy="73" rx="34" ry="5" fill="#E8EEF8" />
+                <circle cx="19" cy="24" r="2.2" fill="#CBD5E1" />
+                <circle cx="93" cy="54" r="2.4" fill="#C7D7FE" />
+                <rect x="24" y="14" width="28" height="24" rx="7" fill="#F1F5FB" stroke="#CBD5E1" strokeWidth="1.6" />
+                <path d="M32 26H44" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+                <rect x="60" y="14" width="28" height="24" rx="7" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+                <path d="M74 21V31M69 26H79" stroke="#3858E9" strokeWidth="2" strokeLinecap="round" />
+                <rect x="24" y="44" width="28" height="24" rx="7" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+                <circle cx="38" cy="56" r="4.5" fill="#EEF2FF" stroke="#3858E9" strokeWidth="1.6" />
+                <rect x="60" y="44" width="28" height="24" rx="7" fill="#F1F5FB" stroke="#CBD5E1" strokeWidth="1.6" />
+                <path d="M68 56H80" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
             </svg>
         );
     }
 
     if (kind === 'shield') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <circle cx="32" cy="26" r="19" fill="var(--oyiso-muted, #f0f4fa)" />
-                <path d="M32 10L45 15.2V25.5C45 33.4 39.4 39.8 32 42C24.6 39.8 19 33.4 19 25.5V15.2L32 10Z" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.5" strokeWidth="1.5" strokeLinejoin="round" />
-                <path d="M26.5 26L30.2 29.7L37.8 22.1" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.65" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <svg {...common}>
+                <ellipse cx="56" cy="74" rx="30" ry="4.8" fill="#E8EEF8" />
+                <circle cx="56" cy="40" r="27" fill="#F1F5FD" />
+                <circle cx="56" cy="40" r="21" fill="#E7EEFC" />
+                <circle cx="23" cy="26" r="2.4" fill="#C7D7FE" />
+                <circle cx="90" cy="29" r="2" fill="#CBD5E1" />
+                <path d="M88 53L90.5 55.5L88 58L85.5 55.5L88 53Z" fill="#93C5FD" />
+                <path d="M56 14L77 22.2V38.6C77 51.2 68.1 61.2 56 65.2C43.9 61.2 35 51.2 35 38.6V22.2L56 14Z" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.9" strokeLinejoin="round" />
+                <path d="M56 20.5L71 26.4V38.4C71 47.7 64.5 55.2 56 58.3C47.5 55.2 41 47.7 41 38.4V26.4L56 20.5Z" fill="#F5F8FF" />
+                <path d="M47.5 39.2L53.4 45.1L65.2 33.3" stroke="#3858E9" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         );
     }
 
     if (kind === 'archive') {
         return (
-            <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-                <rect x="10" y="13" width="44" height="29" rx="7" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-                <path d="M12 29H23L26 33.5H38L41 29H52V35C52 38.3137 49.3137 41 46 41H18C14.6863 41 12 38.3137 12 35V29Z" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.5" strokeLinejoin="round" />
-                <path d="M24 21H40" stroke="var(--oyiso-muted-fg, #76829a)" strokeOpacity="0.4" strokeWidth="1.6" strokeLinecap="round" />
+            <svg {...common}>
+                <ellipse cx="56" cy="73" rx="34" ry="5" fill="#E8EEF8" />
+                <circle cx="20" cy="23" r="2.2" fill="#C7D7FE" />
+                <circle cx="92" cy="21" r="2.2" fill="#CBD5E1" />
+                <rect x="22" y="18" width="68" height="46" rx="9" fill="#EFF4FC" stroke="#CBD5E1" strokeWidth="1.6" />
+                <path d="M35 29H77" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+                <path d="M42 36H70" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+                <path d="M22 44H42L46.5 51H65.5L70 44H90V55C90 59.971 85.971 64 81 64H31C26.029 64 22 59.971 22 55V44Z" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" strokeLinejoin="round" />
+                <path d="M48 56H64" stroke="#93C5FD" strokeWidth="2" strokeLinecap="round" />
             </svg>
         );
     }
 
     return (
-        <svg className="oyiso-empty-state-art" width="64" height="52" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-            <rect x="13" y="9" width="38" height="34" rx="7" fill="var(--oyiso-muted, #f0f4fa)" stroke="var(--oyiso-input, #d4deec)" strokeWidth="1.5" />
-            <rect x="19" y="15" width="26" height="22" rx="4" fill="var(--oyiso-bg, #fff)" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.42" strokeWidth="1.5" />
-            <path d="M25 23H39" stroke="var(--oyiso-color-primary, #3858e9)" strokeOpacity="0.45" strokeWidth="1.6" strokeLinecap="round" />
-            <path d="M25 29H34" stroke="var(--oyiso-muted-fg, #76829a)" strokeOpacity="0.4" strokeWidth="1.6" strokeLinecap="round" />
+        <svg {...common}>
+            <ellipse cx="56" cy="73" rx="32" ry="5" fill="#E8EEF8" />
+            <circle cx="22" cy="22" r="2.2" fill="#CBD5E1" />
+            <circle cx="90" cy="25" r="2.5" fill="#C7D7FE" />
+            <rect x="25" y="14" width="56" height="50" rx="9" fill="#F1F5FB" stroke="#CBD5E1" strokeWidth="1.6" />
+            <rect x="33" y="22" width="46" height="38" rx="7" fill="#FFFFFF" stroke="#3858E9" strokeWidth="1.8" />
+            <path d="M43 34H69" stroke="#3858E9" strokeWidth="2" strokeLinecap="round" />
+            <path d="M43 43H63" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+            <path d="M43 51H55" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
         </svg>
     );
 }
@@ -86,6 +131,7 @@ function EmptyIllustration({ kind }) {
 export function SettingsEmptyState({
     illustration = 'default',
     title,
+    description = '',
     compact = false,
     loading = false,
     className = '',
@@ -107,6 +153,7 @@ export function SettingsEmptyState({
                 <EmptyIllustration kind={illustration} />
             )}
             <p className="oyiso-empty-state-text">{title}</p>
+            {description ? <p className="oyiso-empty-state-desc">{description}</p> : null}
         </div>
     );
 }
