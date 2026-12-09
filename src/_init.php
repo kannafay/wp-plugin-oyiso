@@ -499,6 +499,7 @@ if (is_admin()) {
     require_once __DIR__ . '/admin/admin-theme.php';
     require_once __DIR__ . '/admin/settings.php';
     require_once __DIR__ . '/admin/rest-api-docs.php';
+    require_once __DIR__ . '/admin/mcp-docs.php';
 }
 
 $dir = plugin_dir_path(__FILE__);
@@ -507,5 +508,6 @@ require_once $dir . 'code-analytics/index.php';
 require_once $dir . 'notifications/index.php';
 require_once $dir . 'plugin-extensions/index.php';
 require_once $dir . 'settings-rest.php';
+require_once $dir . 'mcp-server.php';
 require_once $dir . 'ai-agent/index.php';
 require_once $dir . 'update-backup/index.php';

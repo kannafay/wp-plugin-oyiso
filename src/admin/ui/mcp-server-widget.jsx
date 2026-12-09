@@ -1,0 +1,276 @@
+import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
+import { Check, Copy, ExternalLink, Terminal } from 'lucide-react';
+import { SettingsButton, SettingsSegmentedTabs } from './form-controls';
+
+async function copyMcpText(text) {
+    if (navigator.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // Fall through to execCommand fallback on HTTP local sites.
+        }
+    }
+    const previousFocus = document.activeElement;
+    const buffer = document.createElement('textarea');
+    buffer.className = 'oyiso-rest-api-copy-buffer';
+    buffer.value = text;
+    buffer.readOnly = true;
+    buffer.tabIndex = -1;
+    document.body.append(buffer);
+    buffer.focus({ preventScroll: true });
+    buffer.select();
+    try {
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        buffer.remove();
+        previousFocus?.focus?.({ preventScroll: true });
+    }
+}
+
+function buildSnippets(endpoint) {
+    const httpJson = JSON.stringify({
+        mcpServers: {
+            oyiso: {
+                url: endpoint,
+                headers: {
+                    Authorization: 'Basic <BASE64(用户名:应用程序密码)>',
+                },
+            },
+        },
+    }, null, 2);
+
+    const stdioJson = JSON.stringify({
+        mcpServers: {
+            oyiso: {
+                command: 'npx',
+                args: [
+                    '-y',
+                    'mcp-remote',
+                    endpoint,
+                    '--header',
+                    'Authorization: Basic <BASE64(用户名:应用程序密码)>',
+                ],
+            },
+        },
+    }, null, 2);
+
+    const curlSnippet = [
+        `curl -X POST "${endpoint}" \\`,
+        '  -u "用户名:应用程序密码" \\',
+        '  -H "Content-Type: application/json" \\',
+        '  -d \'{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}\'',
+    ].join('\n');
+
+    return [
+        { id: 'http', title: 'HTTP 客户端', note: '适用于支持 Streamable HTTP 的客户端（Cursor、Claude Code、Antigravity、VS Code 等）。', code: httpJson },
+        { id: 'remote', title: 'mcp-remote', note: '适用于仅支持 Stdio 配置的桌面端（如 Claude Desktop），需本机安装 Node.js。', code: stdioJson },
+        { id: 'curl', title: 'cURL 测试', note: '直接用 WordPress 应用程序密码验证连通性与工具列表。', code: curlSnippet },
+    ];
+}
+
+export function McpServerDocsWidget({ data }) {
+    const endpoint = String(data?.endpoint || '');
+    const protocol = String(data?.protocol || '2025-03-26');
+    const mcpAdapterActive = Boolean(data?.mcpAdapterActive);
+    const mcpAdapterEndpoint = String(data?.mcpAdapterEndpoint || '');
+    const profileUrl = String(data?.profileUrl || '');
+    const tools = Array.isArray(data?.tools) ? data.tools : [];
+    const resources = Array.isArray(data?.resources) ? data.resources : [];
+
+    const snippets = useMemo(() => buildSnippets(endpoint), [endpoint]);
+    const [activeTab, setActiveTab] = useState(0);
+    const [copiedKey, setCopiedKey] = useState('');
+    const [manualText, setManualText] = useState('');
+    const timerRef = useRef(0);
+    const manualRef = useRef(null);
+
+    const copyWithFeedback = useCallback(async (key, text) => {
+        const ok = await copyMcpText(text);
+        window.clearTimeout(timerRef.current);
+        if (ok) {
+            setManualText('');
+            setCopiedKey(key);
+            timerRef.current = window.setTimeout(() => setCopiedKey(''), 2000);
+        } else {
+            setCopiedKey('');
+            setManualText(text);
+            requestAnimationFrame(() => {
+                manualRef.current?.focus();
+                manualRef.current?.select();
+            });
+        }
+    }, []);
+
+    const activeSnippet = snippets[activeTab] || snippets[0];
+
+    return (
+        <div className="oyiso-rest-api-docs oyiso-mcp-docs" data-oyiso-mcp-docs="" data-endpoint={endpoint}>
+            {manualText ? (
+                <div className="oyiso-rest-api-manual" data-mcp-copy-manual="">
+                    <label htmlFor="oyiso-mcp-manual-copy">请手动复制以下内容</label>
+                    <textarea ref={manualRef} id="oyiso-mcp-manual-copy" rows={6} value={manualText} readOnly />
+                </div>
+            ) : null}
+
+            <div className="oyiso-rest-api-overview">
+                <div className="oyiso-rest-api-overview-main">
+                    <p>
+                        <code data-mcp-endpoint="">{endpoint}</code>
+                    </p>
+                    <ul>
+                        <li>
+                            <span data-method="POST">POST</span>
+                            <span>Streamable HTTP · JSON-RPC 2.0（MCP {protocol}）</span>
+                        </li>
+                        <li>
+                            <span className="oyiso-mcp-status-badge" data-tone={mcpAdapterActive ? 'success' : 'neutral'}>
+                                {mcpAdapterActive ? 'mcp-adapter 已兼容' : '独立端点运行'}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+                <div className="oyiso-rest-api-overview-actions oyiso-mcp-overview-actions">
+                    <SettingsButton
+                        variant="secondary"
+                        data-copy-mcp-endpoint=""
+                        onClick={() => copyWithFeedback('endpoint', endpoint)}
+                    >
+                        {copiedKey === 'endpoint'
+                            ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                            : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                        <span>{copiedKey === 'endpoint' ? '已复制端点' : '复制端点'}</span>
+                    </SettingsButton>
+                    <SettingsButton
+                        variant="primary"
+                        className="oyiso-rest-api-copy"
+                        data-copy-mcp-config=""
+                        onClick={() => copyWithFeedback('config', activeSnippet.code)}
+                    >
+                        {copiedKey === 'config'
+                            ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                            : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
+                        <span>{copiedKey === 'config' ? '已复制配置' : '复制配置'}</span>
+                    </SettingsButton>
+                </div>
+            </div>
+
+            <div className="oyiso-rest-api-layout oyiso-mcp-layout">
+                <div className="oyiso-mcp-catalog">
+                    <section className="oyiso-rest-api-fields">
+                        <div className="oyiso-rest-api-section-head">
+                            <h3>开放工具（{tools.length}）</h3>
+                            <div className="oyiso-rest-api-section-intro">
+                                <p>同时注册为 WordPress Abilities（oyiso/*），排除密钥、Webhook 与自定义代码。</p>
+                            </div>
+                        </div>
+                        <div className="oyiso-rest-api-fields-card">
+                            <ul className="oyiso-mcp-tool-list">
+                                {tools.map(tool => (
+                                    <li key={tool.name} className="oyiso-mcp-tool-row" data-mcp-tool={tool.name}>
+                                        <div className="oyiso-mcp-tool-head">
+                                            <code className="oyiso-mcp-tool-name">{tool.name}</code>
+                                            <span
+                                                className="oyiso-badge"
+                                                data-tone={tool.readonly ? 'neutral' : 'warning'}
+                                            >
+                                                {tool.readonly ? '只读' : '写入'}
+                                            </span>
+                                        </div>
+                                        <p className="oyiso-mcp-tool-title">{tool.title}</p>
+                                        <p className="oyiso-mcp-tool-desc">{tool.description}</p>
+                                        {tool.params?.length ? (
+                                            <p className="oyiso-mcp-tool-params">
+                                                参数：{tool.params.map(param => <code key={param}>{param}</code>)}
+                                            </p>
+                                        ) : null}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </section>
+
+                    {resources.length ? (
+                        <section className="oyiso-rest-api-fields oyiso-mcp-resources">
+                            <div className="oyiso-rest-api-section-head">
+                                <h3>只读资源（{resources.length}）</h3>
+                            </div>
+                            <div className="oyiso-rest-api-fields-card">
+                                <ul className="oyiso-mcp-tool-list">
+                                    {resources.map(res => (
+                                        <li key={res.uri} className="oyiso-mcp-tool-row is-compact">
+                                            <div className="oyiso-mcp-tool-head">
+                                                <code className="oyiso-mcp-tool-name">{res.uri}</code>
+                                                <span className="oyiso-mcp-resource-title">{res.title}</span>
+                                            </div>
+                                            <p className="oyiso-mcp-tool-desc">{res.description}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </section>
+                    ) : null}
+                </div>
+
+                <div className="oyiso-rest-api-examples">
+                    <section className="oyiso-rest-api-example-card">
+                        <div className="oyiso-mcp-card-head">
+                            <h3>客户端接入配置</h3>
+                            <SettingsButton
+                                variant="secondary"
+                                size="sm"
+                                data-copy-mcp-snippet=""
+                                onClick={() => copyWithFeedback('snippet-' + activeSnippet.id, activeSnippet.code)}
+                            >
+                                {copiedKey === 'snippet-' + activeSnippet.id
+                                    ? <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+                                    : <Terminal size={13} strokeWidth={1.8} aria-hidden="true" />}
+                                <span>{copiedKey === 'snippet-' + activeSnippet.id ? '已复制' : '复制代码'}</span>
+                            </SettingsButton>
+                        </div>
+
+                        <SettingsSegmentedTabs
+                            keyId="oyiso-mcp-client-tabs"
+                            titles={snippets.map(item => item.title)}
+                            ariaLabel="客户端接入方式"
+                            size="sm"
+                            onValueChange={(_val, idx) => setActiveTab(idx)}
+                            renderPanel={(_tab, idx) => {
+                                const item = snippets[idx];
+                                return (
+                                    <div className="oyiso-mcp-snippet-panel">
+                                        <p className="oyiso-mcp-snippet-note">{item.note}</p>
+                                        <pre><code className={item.id === 'curl' ? 'language-bash' : 'language-json'}>{item.code}</code></pre>
+                                    </div>
+                                );
+                            }}
+                        />
+                    </section>
+
+                    <section className="oyiso-rest-api-example-card">
+                        <h3>认证与安全说明</h3>
+                        <ul>
+                            <li>需要 WordPress 管理员认证（<code>manage_options</code> 权限），推荐使用 HTTPS + 应用程序密码。</li>
+                            <li>与 REST API 开关相互独立，关闭「MCP 服务接口」后独立端点与 Abilities 工具将同时停用。</li>
+                            {mcpAdapterActive && mcpAdapterEndpoint ? (
+                                <li>已检测到官方 <code>mcp-adapter</code>，本插件工具亦可通过 <code>{mcpAdapterEndpoint}</code> 发现与调用。</li>
+                            ) : (
+                                <li>如站点后续安装官方 <code>mcp-adapter</code> 插件，本插件已注册的 Abilities 会自动接入，无需额外配置。</li>
+                            )}
+                        </ul>
+                        {profileUrl ? (
+                            <p className="oyiso-mcp-profile-link">
+                                <a href={profileUrl} target="_blank" rel="noopener noreferrer">
+                                    前往生成 WordPress 应用程序密码
+                                    <ExternalLink size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                                </a>
+                            </p>
+                        ) : null}
+                    </section>
+                </div>
+            </div>
+        </div>
+    );
+}

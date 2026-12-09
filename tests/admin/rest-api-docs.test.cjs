@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(root, '../../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const markdown = read('README.md').split('## 设置 REST API')[1].trim();
+const markdown = read('README.md').split('## 设置 REST API')[1].split(/^##[ \t]/m)[0].trim();
 const renderer = read('src/ai-agent/assets/lib/markdown-it.min.js');
 const settingsScript = read('src/admin/assets/settings-view.js');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
@@ -71,8 +71,14 @@ test('the README provides the endpoint, field groups and JSON example', t => {
     const methods = Array.from(document.querySelectorAll('[data-method]'), code => code.textContent);
     assert.deepEqual(methods, ['GET', 'PATCH']);
     const groups = Array.from(document.querySelectorAll('.oyiso-rest-api-fields [data-rest-api-group]'));
-    assert.deepEqual(groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').textContent), ['功能开关', '变体工具', '结账维护文案']);
-    assert.deepEqual(groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')), ['true', 'false', 'false']);
+    assert.deepEqual(
+        groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').textContent),
+        ['店铺后台工具', '前台变体色块', '结账与配送', '编辑器、扩展与浏览量', '安全与自动更新', 'AI 助手基础设置']
+    );
+    assert.deepEqual(
+        groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
+        ['true', 'false', 'false', 'false', 'false', 'false']
+    );
     const example = JSON.parse(document.querySelector('pre code.language-json').textContent);
     assert.equal(example.oyiso_wc_product_table_enabled, true);
 });
@@ -119,4 +125,77 @@ test('blocked clipboard access shows a selected manual copy instead of reporting
     assert.equal(field.selectionEnd, field.value.length);
     assert.ok(field.value.includes(endpoint));
     assert.equal(button.textContent, '复制给 AI');
+});
+
+test('MCP server docs widget renders tools, resources, switches client snippets and copies config', async t => {
+    let copied = '';
+    const mcpEndpoint = 'http://vape.local/wp-json/oyiso/v1/mcp';
+    const schema = {
+        menu: [{ id: 'plugin', title: '插件管理', pages: [{ id: 'mcp-server', title: 'MCP 服务' }] }],
+        fields: [{
+            key: 'oyiso-setting-mcp',
+            type: 'widget',
+            widget: 'mcp-server-docs',
+            widget_data: {
+                endpoint: mcpEndpoint,
+                protocol: '2025-03-26',
+                mcpAdapterActive: true,
+                mcpAdapterEndpoint: 'http://vape.local/wp-json/mcp/mcp-adapter-default-server',
+                profileUrl: 'http://vape.local/wp-admin/profile.php#application-passwords-section',
+                tools: [
+                    { name: 'oyiso-get-overview', abilityName: 'oyiso/get-overview', title: '获取插件运行概览', description: '返回运行状态', readonly: true, params: [] },
+                    { name: 'oyiso-update-settings', abilityName: 'oyiso/update-settings', title: '更新插件设置', description: '局部更新设置', readonly: false, params: ['settings'] },
+                ],
+                resources: [
+                    { uri: 'oyiso://settings', name: 'settings', title: '当前插件设置', description: '当前生效设置', mimeType: 'application/json' },
+                ],
+            },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="mcp-server">
+                        <div data-setting-control="oyiso-setting-mcp"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+        </div>
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=mcp-server', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document, navigator } = window;
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'http://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async value => { copied = value; } } });
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+
+    assert.equal(document.querySelector('[data-mcp-endpoint]').textContent, mcpEndpoint);
+    assert.equal(document.querySelectorAll('[data-mcp-tool]').length, 2);
+    assert.ok(document.body.textContent.includes('mcp-adapter 已兼容'));
+
+    // Copy endpoint button
+    document.querySelector('[data-copy-mcp-endpoint]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(copied, mcpEndpoint);
+
+    // Switch snippet tab to mcp-remote and copy config
+    const remoteTab = Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === 'mcp-remote');
+    assert.ok(remoteTab);
+    remoteTab.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    document.querySelector('[data-copy-mcp-config]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const parsed = JSON.parse(copied);
+    assert.equal(parsed.mcpServers.oyiso.command, 'npx');
+    assert.ok(parsed.mcpServers.oyiso.args.includes(mcpEndpoint));
 });

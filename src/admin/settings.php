@@ -41,6 +41,7 @@ final class Oyiso_Admin_Settings
         ]],
         'plugin' => ['插件管理', [
             'rest-api' => 'REST API',
+            'mcp-server' => 'MCP 服务',
             'oyiso-backup' => '备份与恢复',
             'oyiso-update' => '检查更新',
         ]],
@@ -111,6 +112,7 @@ final class Oyiso_Admin_Settings
         foreach ([
             'ai-agent/agent-model' => 'agent_enabled',
             'rest-api' => 'oyiso_rest_api_enabled',
+            'mcp-server' => 'oyiso_mcp_enabled',
         ] as $page => $field) {
             $enabled = $on($field);
             $setBadge($page, $enabled ? '已启用' : '未启用', $enabled ? 'success' : 'neutral');

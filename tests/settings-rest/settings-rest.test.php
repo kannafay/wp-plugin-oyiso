@@ -91,16 +91,32 @@ try {
     $check($initial->get_status() === 200 && str_contains($initial->get_headers()['Cache-Control'] ?? '', 'no-store'), 'Settings responses must be readable by an administrator and uncached.');
     $settings = $initial->get_data();
     $check($settings[$variation]['oyiso_wc_quick_attributes_enabled'] === true, 'GET must normalize older switch values.');
-    $check(array_keys($settings[$maintenance]) === ['title', 'message', 'button'], 'GET must return only the allowed copy fields.');
+    $check(array_keys($settings[$maintenance]) === ['template', 'theme', 'accent', 'title', 'message', 'button'], 'GET must return all non-sensitive checkout maintenance fields.');
+    $check($settings[$maintenance]['theme'] === 'dark' && $settings[$maintenance]['template'] === 'default', 'GET must normalize legacy dark template into theme.');
+    $check(array_key_exists('oyiso_wc_variation_swatches_enabled', $settings)
+        && array_key_exists('opt-disable-pingback', $settings)
+        && array_key_exists('opt-disable-comments', $settings)
+        && array_key_exists('oyiso_content_view_metrics_options', $settings)
+        && array_key_exists('agent_enabled', $settings), 'GET must expose all non-sensitive v2 modules.');
     $check(!array_key_exists('woo_new_order_email_render_api_key', $settings)
+        && !array_key_exists('bot_token', $settings)
         && !array_key_exists('oyiso_custom_code_head', $settings)
-        && !array_key_exists('legacy_field', $settings[$variation]), 'GET must omit credentials, code and unknown settings.');
+        && !array_key_exists('oyiso_rest_api_enabled', $settings)
+        && !array_key_exists('oyiso_mcp_enabled', $settings)
+        && !array_key_exists('agent_write_tools', $settings)
+        && !array_key_exists('legacy_field', $settings[$variation]), 'GET must omit credentials, code, self-lockout switches and unknown settings.');
 
     foreach ([
         ['oyiso_wc_product_table_enabled' => true, 'woo_new_order_email_render_api_key' => 'ignored'],
+        ['oyiso_wc_product_table_enabled' => true, 'oyiso_custom_code_head' => '<script></script>'],
+        ['oyiso_wc_product_table_enabled' => true, 'oyiso_mcp_enabled' => true],
         ['oyiso_wc_product_table_enabled' => true, 'oyiso_wc_checkout_maintenance_enabled' => 'false'],
-        ['oyiso_wc_product_table_enabled' => true, $maintenance => ['template' => 'minimal']],
+        ['oyiso_wc_product_table_enabled' => true, $maintenance => ['template' => 'nonexistent']],
+        ['oyiso_wc_product_table_enabled' => true, $maintenance => ['accent' => 'not-a-color']],
         ['oyiso_wc_product_table_enabled' => true, $maintenance => ['title' => false]],
+        ['opt-login-max-attempts' => 99],
+        ['opt-disable-comments-scope' => 'invalid'],
+        ['oyiso_wc_variation_swatches_options' => ['card_mode' => 'invalid']],
         [$variation => []],
     ] as $invalid) {
         $check($patch($invalid)->get_status() === 400, 'An unsupported field or incorrect JSON type must be rejected.');
@@ -146,6 +162,38 @@ try {
     $disabled = $patch(['oyiso_wc_checkout_maintenance_enabled' => false, $maintenance => ['button' => '  ']]);
     $check($disabled->get_status() === 200 && !Oyiso_WC_Checkout_Maintenance::isEnabled(), 'A JSON false must disable the feature.');
     $check($disabled->get_data()[$maintenance]['button'] === Oyiso_WC_Checkout_Maintenance::getDefaults()['button'], 'Empty copy must use the existing default.');
+
+    // Exercise v2 modules: swatches, security bounds, comments list shrinking, shipping rules, checkout template/theme
+    $v2 = $patch([
+        'oyiso_wc_variation_swatches_enabled' => true,
+        'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_max_swatches' => 8, 'accent_color' => '#2563EB'],
+        'opt-disable-pingback' => true,
+        'opt-limit-login' => true,
+        'opt-login-max-attempts' => 7,
+        'opt-disable-comments' => true,
+        'opt-disable-comments-scope' => 'selected',
+        'opt-disable-comments-post-types' => ['post', 'page'],
+        'oyiso_wc_shipping_maintenance_enabled' => true,
+        'oyiso_wc_shipping_maintenance_rules' => [
+            ['method' => 'flat_rate:4', 'enabled' => true, 'mode' => 'disabled', 'message' => 'Temporarily paused'],
+        ],
+        $maintenance => ['template' => 'minimal', 'theme' => 'light', 'accent' => '#112233'],
+    ]);
+    $check($v2->get_status() === 200, 'v2 non-sensitive module settings must save cleanly.');
+    $v2Data = $v2->get_data();
+    $check($v2Data['oyiso_wc_variation_swatches_enabled'] === true
+        && $v2Data['oyiso_wc_variation_swatches_options']['card_mode'] === 'modal'
+        && $v2Data['oyiso_wc_variation_swatches_options']['card_max_swatches'] === 8
+        && $v2Data['oyiso_wc_variation_swatches_options']['accent_color'] === '#2563eb', 'Swatches settings must round-trip cleanly.');
+    $check($v2Data['opt-login-max-attempts'] === 7 && $v2Data['opt-disable-comments-post-types'] === ['post', 'page'], 'Security and comments settings must round-trip.');
+    $check($v2Data[$maintenance]['template'] === 'minimal' && $v2Data[$maintenance]['theme'] === 'light' && $v2Data[$maintenance]['accent'] === '#112233', 'Checkout maintenance style fields must round-trip.');
+    $check(count($v2Data['oyiso_wc_shipping_maintenance_rules']) === 1 && $v2Data['oyiso_wc_shipping_maintenance_rules'][0]['method'] === 'flat_rate:4', 'Shipping rules must round-trip.');
+
+    // Verify list replacement shrinks arrays instead of array_replace_recursive keeping old tail items
+    $shrunk = $patch(['opt-disable-comments-post-types' => ['post'], 'oyiso_wc_shipping_maintenance_rules' => []]);
+    $check($shrunk->get_status() === 200
+        && $shrunk->get_data()['opt-disable-comments-post-types'] === ['post']
+        && $shrunk->get_data()['oyiso_wc_shipping_maintenance_rules'] === [], 'List fields must replace cleanly when shrunk or emptied.');
     remove_filter('map_meta_cap', $denyUnfilteredHtml, 10);
 } finally {
     $wpdb->options = $originalTable;

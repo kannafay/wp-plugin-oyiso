@@ -33,6 +33,7 @@ const CATEGORY_ICONS = {
 const PAGE_EXTRA_KEYWORDS = {
     overview: 'overview 概览 首页 总览 状态 模块 提醒',
     'rest-api': 'rest api wp-json settings 接口 文档 端点',
+    'mcp-server': 'mcp server model context protocol claude cursor antigravity abilities 端点 外部 ai',
     'oyiso-backup': 'backup export import 备份 恢复 导出 导入 json 配置',
     'oyiso-update': 'update version changelog 检查更新 版本 更新日志',
     'ai-agent/agent-model': 'ai agent model provider api key openai claude gemini deepseek 模型 提供商 密钥 高级选项',
