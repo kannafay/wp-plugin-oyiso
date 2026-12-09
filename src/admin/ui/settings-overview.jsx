@@ -1,9 +1,218 @@
+import { useMemo, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
-import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Compass, Download, RefreshCw, Sparkles } from 'lucide-react';
+import {
+    AlertTriangle,
+    ArrowUpRight,
+    CheckCircle2,
+    ChevronDown,
+    Compass,
+    Download,
+    RefreshCw,
+    ShoppingBag,
+    Sparkles,
+    TrendingDown,
+    TrendingUp,
+} from 'lucide-react';
+import { SettingsSegmentedControl, SettingsTooltip } from './form-controls';
 import { categoryIcons } from './settings-navigation';
 
-export function SettingsOverview({ menu, data, version, backupUrl, select, onOpenWelcome }) {
-    const groups = menu.filter(group => group.id !== 'plugin');
+const PERIOD_ITEMS = [
+    { key: 'today', value: 'today', label: '今日' },
+    { key: 'days7', value: 'days7', label: '近 7 天' },
+    { key: 'month', value: 'month', label: '本月' },
+];
+
+function StoreSparkline({ daily }) {
+    const items = Array.isArray(daily) ? daily : [];
+    const maxRev = useMemo(
+        () => items.reduce((max, item) => Math.max(max, Number(item.revenue) || 0), 0),
+        [items]
+    );
+    if (!items.length) return null;
+
+    return (
+        <div className="oyiso-store-spark" aria-label="近 7 天销售趋势">
+            {items.map((item, idx) => {
+                const rev = Number(item.revenue) || 0;
+                const ratio = maxRev > 0 ? Math.max(0.14, rev / maxRev) : 0.14;
+                const isToday = idx === items.length - 1;
+                return (
+                    <SettingsTooltip
+                        key={item.date || idx}
+                        content={`${item.label}：${item.revenueFormatted}（${item.orders} 单）`}
+                        side="top"
+                    >
+                        <span
+                            className="oyiso-store-spark-bar"
+                            data-today={isToday ? 'true' : undefined}
+                            data-empty={rev <= 0 ? 'true' : undefined}
+                            style={{ '--bar-scale': ratio.toFixed(3) }}
+                        />
+                    </SettingsTooltip>
+                );
+            })}
+        </div>
+    );
+}
+
+function StoreMetricsCard({ store, refreshing, onRefresh }) {
+    const [periodKey, setPeriodKey] = useState('today');
+    const period = store.periods?.[periodKey] || store.periods?.today || {
+        revenueFormatted: '0',
+        orders: 0,
+        aovFormatted: '—',
+        deltaPct: null,
+        deltaDirection: 'flat',
+        compareLabel: '较昨日',
+    };
+    const queue = store.queue || { processing: 0, onHold: 0, pending: 0, actionable: 0 };
+    const catalog = store.catalog || { published: 0, outOfStock: 0, lowStock: 0 };
+    const links = store.links || {};
+
+    const deltaText = period.deltaPct !== null && period.deltaPct !== undefined
+        ? `${period.deltaPct > 0 ? '+' : ''}${period.deltaPct}%`
+        : period.deltaDirection === 'up'
+            ? '新增'
+            : null;
+
+    return (
+        <section className="oyiso-store-card" data-oyiso-store-overview="">
+            <div className="oyiso-store-card-head">
+                <div className="oyiso-store-card-title">
+                    <span className="oyiso-overview-group-icon" aria-hidden="true">
+                        <ShoppingBag size={14} strokeWidth={1.9} />
+                    </span>
+                    <h2>商店销售概览</h2>
+                    {store.updatedAt ? (
+                        <span className="oyiso-store-updated">
+                            {store.currency ? `${store.currency} · ` : ''}更新于 {store.updatedAt}
+                        </span>
+                    ) : null}
+                </div>
+                <div className="oyiso-store-card-controls">
+                    <SettingsSegmentedControl
+                        items={PERIOD_ITEMS}
+                        value={periodKey}
+                        onValueChange={setPeriodKey}
+                        ariaLabel="销售统计周期"
+                        size="sm"
+                    />
+                    {onRefresh ? (
+                        <SettingsTooltip content="刷新销售数据" side="bottom">
+                            <button
+                                type="button"
+                                className="oyiso-store-refresh"
+                                aria-label="刷新销售数据"
+                                disabled={refreshing}
+                                onClick={onRefresh}
+                            >
+                                <RefreshCw
+                                    size={13}
+                                    strokeWidth={1.9}
+                                    className={refreshing ? 'oyiso-settings-spinner' : undefined}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </SettingsTooltip>
+                    ) : null}
+                    {links.analytics ? (
+                        <a className="oyiso-overview-status-link" href={links.analytics}>
+                            WC 报表
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    ) : null}
+                </div>
+            </div>
+
+            <div className="oyiso-store-metrics">
+                <a className="oyiso-store-metric" href={links.orders || '#'} data-metric="revenue">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">销售额</span>
+                        {deltaText ? (
+                            <span className="oyiso-store-delta" data-direction={period.deltaDirection}>
+                                {period.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {period.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                <span>{deltaText}</span>
+                            </span>
+                        ) : null}
+                    </div>
+                    <div className="oyiso-store-metric-value-row">
+                        <strong className="oyiso-store-metric-value">{period.revenueFormatted}</strong>
+                        <StoreSparkline daily={store.daily7} />
+                    </div>
+                    <span className="oyiso-store-metric-sub">
+                        {period.compareLabel} · 含处理中与已完成
+                    </span>
+                </a>
+
+                <a className="oyiso-store-metric" href={links.orders || '#'} data-metric="orders">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">成交订单</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {period.orders}
+                        <small>单</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">
+                        客单价 {period.aovFormatted}
+                    </span>
+                </a>
+
+                <a className="oyiso-store-metric" href={links.processing || links.orders || '#'} data-metric="queue">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">待处理订单</span>
+                        {queue.actionable > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">待跟进</span>
+                        ) : (
+                            <span className="oyiso-badge" data-tone="success">已清零</span>
+                        )}
+                    </div>
+                    <strong className="oyiso-store-metric-value" data-attention={queue.actionable > 0 ? 'true' : undefined}>
+                        {queue.actionable}
+                        <small>单</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">
+                        处理中 {queue.processing} · 保留 {queue.onHold}
+                        {queue.pending > 0 ? ` · 待付款 ${queue.pending}` : ''}
+                    </span>
+                </a>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={catalog.outOfStock > 0 && links.outOfStock ? links.outOfStock : (links.products || '#')}
+                    data-metric="catalog"
+                >
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">在售商品</span>
+                        {catalog.outOfStock > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">缺货 {catalog.outOfStock}</span>
+                        ) : catalog.lowStock > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">低库存 {catalog.lowStock}</span>
+                        ) : (
+                            <span className="oyiso-badge" data-tone="success">库存正常</span>
+                        )}
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {catalog.published}
+                        <small>件</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">
+                        {catalog.outOfStock > 0
+                            ? `缺货 ${catalog.outOfStock} 件${catalog.lowStock > 0 ? ` · 低库存 ${catalog.lowStock} 件` : ''}`
+                            : catalog.lowStock > 0
+                                ? `低库存预警 ${catalog.lowStock} 件`
+                                : '已发布商品库存健康'}
+                    </span>
+                </a>
+            </div>
+        </section>
+    );
+}
+
+export function SettingsOverview({ menu, data, version, backupUrl, select, onOpenWelcome, onRefreshOverview, refreshingOverview }) {
+    const coreGroups = menu.filter(group => group.id !== 'plugin');
+    const pluginGroup = menu.find(group => group.id === 'plugin') || null;
     const pageIds = new Set(menu.flatMap(group => group.pages.map(page => page.id)));
     const alerts = (data.alerts || []).filter(alert => pageIds.has(alert.page));
 
@@ -28,6 +237,8 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
         || pageIds.has('oyiso-update')
         || pageIds.has('rest-api')
     );
+
+    const PluginIcon = pluginGroup ? categoryIcons[pluginGroup.id] : null;
 
     return (
         <div className="oyiso-settings-overview">
@@ -143,8 +354,16 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                 </div>
             ) : null}
 
+            {data.store ? (
+                <StoreMetricsCard
+                    store={data.store}
+                    refreshing={Boolean(refreshingOverview)}
+                    onRefresh={onRefreshOverview}
+                />
+            ) : null}
+
             <div className="oyiso-overview-grid">
-                {groups.map(group => {
+                {coreGroups.map(group => {
                     const Icon = categoryIcons[group.id];
                     return (
                         <section key={group.id} className="oyiso-overview-group">
@@ -179,6 +398,39 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                         </section>
                     );
                 })}
+
+                {pluginGroup && pluginGroup.pages?.length ? (
+                    <section className="oyiso-overview-group oyiso-overview-group-wide" data-overview-group="plugin">
+                        <div className="oyiso-overview-group-head">
+                            {PluginIcon ? (
+                                <span className="oyiso-overview-group-icon" aria-hidden="true">
+                                    <PluginIcon size={14} strokeWidth={1.9} />
+                                </span>
+                            ) : null}
+                            <h2>{pluginGroup.title}</h2>
+                        </div>
+                        <ul className="oyiso-overview-wide-list">
+                            {pluginGroup.pages.map(page => {
+                                const badge = resolveBadge(page.id);
+                                return (
+                                    <li key={page.id}>
+                                        <a href={'#tab=' + page.id} onClick={event => go(event, page.id)}>
+                                            <span className="oyiso-overview-row-label">{page.title}</span>
+                                            <span className="oyiso-overview-row-meta">
+                                                {badge ? (
+                                                    <small className="oyiso-badge" data-tone={badge.tone || 'neutral'}>
+                                                        {badge.label}
+                                                    </small>
+                                                ) : null}
+                                                <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-overview-row-arrow" aria-hidden="true" />
+                                            </span>
+                                        </a>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+                ) : null}
             </div>
         </div>
     );

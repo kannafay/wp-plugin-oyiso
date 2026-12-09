@@ -1061,6 +1061,7 @@ function Settings({ schema, config, form }) {
     const pageAnimRef = useRef({ exit: null, enter: null, exitingPage: null, exitingScrolled: false, contentEl: null });
     useWorkspaceScrollbar(form);
     const [saving, setSaving] = useState(false);
+    const [refreshingOverview, setRefreshingOverview] = useState(false);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
@@ -2022,6 +2023,35 @@ function Settings({ schema, config, form }) {
         setWelcomeOpen(true);
     }, []);
 
+    const refreshOverview = useCallback(async () => {
+        if (refreshingOverview || !config?.endpoint) return;
+        setRefreshingOverview(true);
+        try {
+            const values = new URLSearchParams();
+            values.set('action', config.action);
+            values.set('nonce', config.nonce);
+            values.set('operation', 'refresh_overview');
+            const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
+            let result = null;
+            try { result = await response.json(); } catch { /* ignore */ }
+            if (!response.ok || !result?.success) {
+                throw new Error(result?.data?.error || '刷新概览数据失败，请重试。');
+            }
+            if (result.data.overview) {
+                setOverview(result.data.overview);
+                syncAdminBarMenu(result.data.overview.adminBar);
+            }
+            if (result.data.onboarding) {
+                setOnboarding(result.data.onboarding);
+            }
+            showSaveResult('已刷新商店与模块数据', false);
+        } catch (error) {
+            showSaveResult(error.message || '刷新失败，请重试。', true);
+        } finally {
+            setRefreshingOverview(false);
+        }
+    }, [config, refreshingOverview]);
+
     async function completeOnboarding({ settings = {}, skipped = false, newlyEnabledAgent = false } = {}) {
         if (pending.current) return false;
         pending.current = true;
@@ -2394,9 +2424,11 @@ function Settings({ schema, config, form }) {
             select={select}
             backupUrl={backupUrl}
             onOpenWelcome={openWelcome}
+            onRefreshOverview={refreshOverview}
+            refreshingOverview={refreshingOverview}
         />,
         overviewHost
-    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome]);
+    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome, refreshOverview, refreshingOverview]);
 
     const handleOptionsRefreshed = useCallback((fieldKey, nextOptions) => {
         if (!fieldKey || !nextOptions || typeof nextOptions !== 'object') return;

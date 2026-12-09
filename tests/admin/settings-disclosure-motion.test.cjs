@@ -2232,6 +2232,9 @@ test('skipping fresh welcome onboarding persists completion with empty settings 
     assert.ok(dialog);
     const skipBtn = [...dialog.querySelectorAll('.oyiso-welcome-hero-actions button')].find(btn => btn.textContent.includes('跳过设置'));
     assert.ok(skipBtn);
+    assert.ok(skipBtn.querySelector('svg'), 'content skip button should include icon');
+    const topSkip = dialog.querySelector('.oyiso-welcome-skip-top');
+    assert.ok(topSkip && topSkip.textContent.includes('跳过设置') && topSkip.querySelector('svg'), 'top-right skip button should show 跳过设置 with icon');
     skipBtn.click();
     await settle(260);
 
@@ -2239,4 +2242,112 @@ test('skipping fresh welcome onboarding persists completion with empty settings 
     assert.equal(requests[0].operation, 'complete_onboarding');
     assert.deepEqual(requests[0].settings, {});
     assert.equal(f.document.querySelector('.oyiso-welcome-root'), null);
+});
+
+test('overview renders WooCommerce store sales card, switches periods, refreshes data, and displays plugin group statuses', async t => {
+    const f = createFixture(t, {
+        extraMenu: [
+            {
+                id: 'plugin',
+                title: '插件管理',
+                pages: [
+                    { id: 'rest-api', title: 'REST API' },
+                    { id: 'mcp-server', title: 'MCP 服务' },
+                ],
+            },
+        ],
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section><section class="oyiso-settings-section" data-section-id="rest-api" hidden></section><section class="oyiso-settings-section" data-section-id="mcp-server" hidden></section>',
+        extraSchema: {
+            overview: {
+                badges: {
+                    'rest-api': { label: '已启用', tone: 'success' },
+                    'mcp-server': { label: '未启用', tone: 'neutral' },
+                },
+                alerts: [],
+                store: {
+                    currency: 'PLN',
+                    updatedAt: '15:20',
+                    periods: {
+                        today: { revenue: 178, revenueFormatted: '178,00 zł', orders: 2, aovFormatted: '89,00 zł', deltaPct: 12.5, deltaDirection: 'up', compareLabel: '较昨日' },
+                        days7: { revenue: 1250, revenueFormatted: '1 250,00 zł', orders: 14, aovFormatted: '89,29 zł', deltaPct: -4.2, deltaDirection: 'down', compareLabel: '较前 7 天' },
+                        month: { revenue: 4900, revenueFormatted: '4 900,00 zł', orders: 52, aovFormatted: '94,23 zł', deltaPct: 18.0, deltaDirection: 'up', compareLabel: '较上月' },
+                    },
+                    daily7: [
+                        { date: '2026-12-03', label: '12/03', revenue: 120, revenueFormatted: '120,00 zł', orders: 1 },
+                        { date: '2026-12-09', label: '12/09', revenue: 178, revenueFormatted: '178,00 zł', orders: 2 },
+                    ],
+                    queue: { processing: 3, onHold: 1, pending: 0, actionable: 4 },
+                    catalog: { published: 42, outOfStock: 2, lowStock: 1 },
+                    links: {
+                        orders: 'http://vape.local/wp-admin/admin.php?page=wc-orders',
+                        processing: 'http://vape.local/wp-admin/admin.php?page=wc-orders&status=wc-processing',
+                        analytics: 'http://vape.local/wp-admin/admin.php?page=wc-admin&path=/analytics/overview',
+                        products: 'http://vape.local/wp-admin/edit.php?post_type=product',
+                        outOfStock: 'http://vape.local/wp-admin/edit.php?post_type=product&stock_status=outofstock',
+                    },
+                },
+            },
+        },
+    });
+    await settle();
+
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.ok(storeCard, 'store sales card should render when overview.store is present');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('178,00 zł'));
+    assert.ok(storeCard.querySelector('[data-metric="queue"]').textContent.includes('4'));
+    assert.ok(storeCard.querySelector('[data-metric="catalog"]').textContent.includes('缺货 2'));
+
+    // Switch period to 近 7 天
+    const days7Btn = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.trim() === '近 7 天');
+    assert.ok(days7Btn);
+    days7Btn.click();
+    await settle();
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1 250,00 zł'));
+    assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('14'));
+
+    // Plugin group wide card renders REST API & MCP badges
+    const pluginCard = f.document.querySelector('[data-overview-group="plugin"]');
+    assert.ok(pluginCard, 'plugin management wide card should render in overview grid');
+    assert.ok(pluginCard.textContent.includes('REST API') && pluginCard.textContent.includes('MCP 服务'));
+
+    // Refresh button fetches fresh overview via refresh_overview operation
+    let refreshOp = '';
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        refreshOp = params.get('operation');
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        overview: {
+                            badges: { 'rest-api': { label: '已启用', tone: 'success' }, 'mcp-server': { label: '已启用', tone: 'success' } },
+                            alerts: [],
+                            store: {
+                                currency: 'PLN',
+                                updatedAt: '15:28',
+                                periods: {
+                                    today: { revenue: 267, revenueFormatted: '267,00 zł', orders: 3, aovFormatted: '89,00 zł', deltaPct: 50, deltaDirection: 'up', compareLabel: '较昨日' },
+                                    days7: { revenue: 1339, revenueFormatted: '1 339,00 zł', orders: 15, aovFormatted: '89,27 zł', deltaPct: 5, deltaDirection: 'up', compareLabel: '较前 7 天' },
+                                    month: { revenue: 4989, revenueFormatted: '4 989,00 zł', orders: 53, aovFormatted: '94,13 zł', deltaPct: 20, deltaDirection: 'up', compareLabel: '较上月' },
+                                },
+                                daily7: [],
+                                queue: { processing: 2, onHold: 0, pending: 0, actionable: 2 },
+                                catalog: { published: 42, outOfStock: 0, lowStock: 0 },
+                                links: {},
+                            },
+                        },
+                    },
+                };
+            },
+        };
+    };
+
+    storeCard.querySelector('.oyiso-store-refresh').click();
+    await settle();
+    assert.equal(refreshOp, 'refresh_overview');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1 339,00 zł'));
+    assert.ok(storeCard.textContent.includes('15:28'));
 });

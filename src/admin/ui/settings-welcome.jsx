@@ -16,11 +16,11 @@ import {
     RefreshCw,
     ShieldCheck,
     ShieldAlert,
+    SkipForward,
     Sparkles,
     Store,
     Table2,
     Wrench,
-    X,
 } from 'lucide-react';
 import { OverlayScrollBox } from './scrollbar';
 
@@ -544,8 +544,8 @@ export function SettingsWelcome({
                         disabled={saving}
                         onClick={handleSkip}
                     >
+                        <SkipForward size={14} strokeWidth={1.9} aria-hidden="true" />
                         <span>跳过设置</span>
-                        <X size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                 </header>
 
@@ -599,7 +599,8 @@ export function SettingsWelcome({
                                             disabled={saving}
                                             onClick={handleSkip}
                                         >
-                                            跳过设置
+                                            <SkipForward size={14} strokeWidth={1.9} aria-hidden="true" />
+                                            <span>跳过设置</span>
                                         </button>
                                     </div>
 
@@ -754,7 +755,8 @@ export function SettingsWelcome({
                                     disabled={saving}
                                     onClick={handleSkip}
                                 >
-                                    跳过设置
+                                    <SkipForward size={14} strokeWidth={1.9} aria-hidden="true" />
+                                    <span>跳过设置</span>
                                 </button>
                                 <button
                                     type="button"

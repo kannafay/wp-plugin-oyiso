@@ -110,7 +110,6 @@ final class Oyiso_Admin_Settings
         };
 
         foreach ([
-            'ai-agent/agent-model' => 'agent_enabled',
             'rest-api' => 'oyiso_rest_api_enabled',
             'mcp-server' => 'oyiso_mcp_enabled',
         ] as $page => $field) {
@@ -118,27 +117,73 @@ final class Oyiso_Admin_Settings
             $setBadge($page, $enabled ? '已启用' : '未启用', $enabled ? 'success' : 'neutral');
         }
 
+        // AI 助手模型配置状态
+        $agentEnabled = $on('agent_enabled');
+        $providers = get_option('oyiso_agent_providers', []);
+        $providerCount = is_array($providers) ? count($providers) : 0;
+        if (!$agentEnabled) {
+            $setBadge('ai-agent/agent-model', '未启用', 'neutral');
+        } elseif ($providerCount > 0) {
+            $setBadge('ai-agent/agent-model', '已启用 · ' . $providerCount . ' 模型源', 'success');
+        } else {
+            $setBadge('ai-agent/agent-model', '待配置模型', 'warning');
+        }
+
+        // AI 助手个性化
+        $hasPersonalization = trim((string) ($values['agent_language'] ?? '')) !== ''
+            || trim((string) ($values['agent_reply_language'] ?? '')) !== ''
+            || (trim((string) ($values['agent_reply_detail'] ?? 'standard')) !== '' && ($values['agent_reply_detail'] ?? 'standard') !== 'standard')
+            || trim((string) ($values['agent_instructions'] ?? '')) !== '';
+        $setBadge('ai-agent/agent-personalization', $hasPersonalization ? '已定制' : '默认', $hasPersonalization ? 'default' : 'neutral');
+
+        // AI 助手工具权限
+        $write = $agentEnabled && $on('agent_write_tools');
+        $setBadge('ai-agent/agent-tools', $write ? '读写授权' : ($agentEnabled ? '仅查询' : '未启用'), $write ? 'warning' : ($agentEnabled ? 'default' : 'neutral'));
+
+        // AI 助手对话记录与附件统计
+        [$recordCount, $fileCount] = self::agentActivityCounts();
+        $setBadge('ai-agent/agent-records', $recordCount > 0 ? $recordCount . ' 条对话' : '暂无记录', $recordCount > 0 ? 'default' : 'neutral');
+        $setBadge('ai-agent/agent-files', $fileCount > 0 ? $fileCount . ' 个附件' : '暂无附件', $fileCount > 0 ? 'default' : 'neutral');
+
+        // 店铺管理
         $notify_count = (int) $on('woo_notify') + (int) $on('woo_new_order_email_html_archive');
         $setBadge('shop/order-notifications', $notify_count > 0 ? $notify_count . '/2 已启用' : '未启用', $notify_count > 0 ? 'success' : 'neutral');
 
         $third_party_count = (int) $on('opt-elementor-widgets') + (int) $on('oyiso_seopress_remove_archive_links');
         $setBadge('content/third-party', $third_party_count > 0 ? $third_party_count . '/2 已启用' : '未启用', $third_party_count > 0 ? 'success' : 'neutral');
 
-        $storefront_on = $on('oyiso_wc_variation_swatches_enabled');
-        $setBadge('shop/storefront-display', $storefront_on ? '已启用' : '未启用', $storefront_on ? 'success' : 'neutral');
+        if ($on('oyiso_wc_variation_swatches_enabled')) {
+            $swOpts = is_array($values['oyiso_wc_variation_swatches_options'] ?? null) ? $values['oyiso_wc_variation_swatches_options'] : [];
+            $cardMode = is_string($swOpts['card_mode'] ?? null) ? $swOpts['card_mode'] : 'hybrid';
+            $swLabel = match ($cardMode) {
+                'modal' => '仅弹窗',
+                'off' => '仅详情页',
+                default => '卡片+弹窗',
+            };
+            $setBadge('shop/storefront-display', $swLabel, 'success');
+        } else {
+            $setBadge('shop/storefront-display', '未启用', 'neutral');
+        }
 
         $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
             'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
             'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination',
         ]));
         $product_count = count(array_filter($variant_options)) + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
-        $setBadge('plugin-extensions/woocommerce-product-table', $product_count . '/7 已启用', $product_count > 0 ? 'success' : 'neutral');
+        $setBadge('plugin-extensions/woocommerce-product-table', $product_count > 0 ? $product_count . '/7 已启用' : '未启用', $product_count > 0 ? 'success' : 'neutral');
 
-        $setBadge(
-            'wp-optimize/gutenberg-editor',
-            $on('opt-gutenberg-post') || $on('opt-gutenberg-page') ? '经典编辑器' : '区块编辑器',
-            'neutral'
-        );
+        // 编辑器与评论
+        $classicEditor = $on('opt-gutenberg-post') || $on('opt-gutenberg-page');
+        $commentsDisabled = $on('opt-disable-comments');
+        if ($classicEditor && $commentsDisabled) {
+            $setBadge('wp-optimize/gutenberg-editor', '经典 · 禁评', 'success');
+        } elseif ($commentsDisabled) {
+            $setBadge('wp-optimize/gutenberg-editor', '已禁评论', 'success');
+        } elseif ($classicEditor) {
+            $setBadge('wp-optimize/gutenberg-editor', '经典编辑器', 'default');
+        } else {
+            $setBadge('wp-optimize/gutenberg-editor', '默认', 'neutral');
+        }
 
         $view_options = (array) ($values['oyiso_content_view_metrics_options'] ?? []);
         $views_count = 0;
@@ -147,10 +192,10 @@ final class Oyiso_Admin_Settings
                 $views_count++;
             }
         }
-        $setBadge('code-analytics/content-view-metrics', $views_count . '/3 类型', $views_count > 0 ? 'success' : 'neutral');
+        $setBadge('code-analytics/content-view-metrics', $views_count > 0 ? $views_count . '/3 统计' : '已停用', $views_count > 0 ? 'success' : 'neutral');
 
         $update_blocked = (int) $on('opt-ban-wp-core-auto-update') + (int) $on('opt-ban-wp-plugin-auto-update') + (int) $on('opt-ban-wp-theme-auto-update');
-        $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', 'neutral');
+        $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', $update_blocked > 0 ? 'default' : 'neutral');
 
         $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection');
         $setBadge('wp-optimize/security', $security_on . '/5 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
@@ -168,10 +213,25 @@ final class Oyiso_Admin_Settings
             }
         }
         $alerts = array_merge($alerts, $maint_alerts);
-        $setBadge('shop/checkout-shipping', $maint_alerts ? '维护中' : '正常', $maint_alerts ? 'warning' : 'neutral');
+        $checkoutCountries = is_array($values['oyiso_wc_checkout_form_countries'] ?? null) ? array_filter($values['oyiso_wc_checkout_form_countries']) : [];
+        if ($maint_alerts) {
+            $setBadge('shop/checkout-shipping', '维护中', 'warning');
+        } elseif ($checkoutCountries !== []) {
+            $setBadge('shop/checkout-shipping', '表单定制', 'default');
+        } else {
+            $setBadge('shop/checkout-shipping', '正常', 'neutral');
+        }
 
-        $write = $on('agent_enabled') && $on('agent_write_tools');
-        $setBadge('ai-agent/agent-tools', $write ? '读写授权' : ($on('agent_enabled') ? '仅查询' : '未启用'), $write ? 'warning' : ($on('agent_enabled') ? 'default' : 'neutral'));
+        // 插件管理（备份与更新）
+        $setBadge('oyiso-backup', '导入 / 导出', 'neutral');
+        $hasPluginUpdate = false;
+        if (class_exists('Oyiso_GitHub_Updater')) {
+            $updater = new Oyiso_GitHub_Updater();
+            $updatePayload = $updater->getHeaderBadgePayload();
+            $hasPluginUpdate = !empty($updatePayload['show']);
+        }
+        $ver = self::pluginVersion();
+        $setBadge('oyiso-update', $hasPluginUpdate ? '发现新版本' : ($ver !== '' ? 'v' . $ver : '已是最新'), $hasPluginUpdate ? 'warning' : 'neutral');
 
         $labels = array_map(static fn(array $item): string => $item['label'], $badges);
         $product_enabled = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
@@ -181,12 +241,284 @@ final class Oyiso_Admin_Settings
             'badges' => $badges,
             'alerts' => $alerts,
             'productUrl' => $product_url,
+            'store' => self::storeMetrics(),
             'adminBar' => [
                 'productTable' => [
                     'enabled' => $product_enabled,
                     'url' => $product_url,
                 ],
-                'agentEnabled' => $on('agent_enabled'),
+                'agentEnabled' => $agentEnabled,
+            ],
+        ];
+    }
+
+    /** @return array{0: int, 1: int} */
+    private static function agentActivityCounts(): array
+    {
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || !method_exists($wpdb, 'get_var') || !function_exists('get_current_user_id')) {
+            return [0, 0];
+        }
+        $userId = (int) get_current_user_id();
+        if ($userId <= 0 || empty($wpdb->posts) || empty($wpdb->postmeta)) {
+            return [0, 0];
+        }
+        $taskType = class_exists('Oyiso_Agent_Store') ? Oyiso_Agent_Store::TYPE : 'oyiso_agent_task';
+        $fileType = class_exists('Oyiso_Agent_Attachments') ? Oyiso_Agent_Attachments::TYPE : 'oyiso_agent_file';
+        $records = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'private' AND post_author = %d",
+            $taskType,
+            $userId
+        ));
+        $files = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} f INNER JOIN {$wpdb->posts} r ON r.ID = f.post_parent
+             WHERE f.post_type = %s AND f.post_status = 'private' AND f.post_author = %d
+               AND r.post_type = %s AND r.post_status = 'private' AND r.post_author = %d
+               AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = f.ID AND d.meta_key = '_oyiso_agent_file_deleted')",
+            $fileType,
+            $userId,
+            $taskType,
+            $userId
+        ));
+        return [max(0, $records), max(0, $files)];
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function storeMetrics(): ?array
+    {
+        if (!class_exists('WooCommerce') || !function_exists('current_user_can') || !current_user_can('manage_woocommerce')) {
+            return null;
+        }
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || !method_exists($wpdb, 'get_row')) {
+            return null;
+        }
+
+        $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $utc = new DateTimeZone('UTC');
+        $now = new DateTimeImmutable('now', $tz);
+        $todayStart = $now->setTime(0, 0, 0);
+        $tomorrowStart = $todayStart->modify('+1 day');
+        $yesterdayStart = $todayStart->modify('-1 day');
+        $days7Start = $todayStart->modify('-6 days');
+        $prevDays7Start = $days7Start->modify('-7 days');
+        $monthStart = $todayStart->setDate((int) $todayStart->format('Y'), (int) $todayStart->format('m'), 1);
+        $prevMonthStart = $monthStart->modify('-1 month');
+        $earliest = $prevMonthStart < $prevDays7Start ? $prevMonthStart : $prevDays7Start;
+
+        $hpos = class_exists('\Automattic\WooCommerce\Utilities\OrderUtil')
+            && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+        $ordersTable = $wpdb->prefix . 'wc_orders';
+        if ($hpos) {
+            $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ordersTable));
+            if ($exists !== $ordersTable) {
+                $hpos = false;
+            }
+        }
+
+        $fmtDate = static fn(DateTimeImmutable $dt) => $hpos
+            ? $dt->setTimezone($utc)->format('Y-m-d H:i:s')
+            : $dt->format('Y-m-d H:i:s');
+
+        $t0 = $fmtDate($todayStart);
+        $tEnd = $fmtDate($tomorrowStart);
+        $y0 = $fmtDate($yesterdayStart);
+        $d7 = $fmtDate($days7Start);
+        $pd7 = $fmtDate($prevDays7Start);
+        $m0 = $fmtDate($monthStart);
+        $pm0 = $fmtDate($prevMonthStart);
+        $minDate = $fmtDate($earliest);
+
+        // Build 7 daily buckets for sparkline
+        $dayRanges = [];
+        $dayCaseSql = [];
+        $dayParams = [];
+        for ($i = 0; $i < 7; $i++) {
+            $dayDt = $days7Start->modify('+' . $i . ' days');
+            $nextDt = $dayDt->modify('+1 day');
+            $dayRanges[] = [
+                'date' => $dayDt->format('Y-m-d'),
+                'label' => $dayDt->format('m/d'),
+                'start' => $fmtDate($dayDt),
+                'end' => $fmtDate($nextDt),
+            ];
+        }
+
+        $dateCol = $hpos ? 'o.date_created_gmt' : 'p.post_date';
+        $amountExpr = $hpos ? 'COALESCE(o.total_amount, 0)' : 'COALESCE(CAST(pm.meta_value AS DECIMAL(18,4)), 0)';
+
+        foreach ($dayRanges as $idx => $dr) {
+            $dayCaseSql[] = "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS day_{$idx}_rev";
+            $dayCaseSql[] = "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS day_{$idx}_cnt";
+            $dayParams[] = $dr['start'];
+            $dayParams[] = $dr['end'];
+            $dayParams[] = $dr['start'];
+            $dayParams[] = $dr['end'];
+        }
+
+        $selectParts = array_merge([
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS today_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS today_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS yesterday_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS yesterday_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS days7_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS days7_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS prev7_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS prev7_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS month_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS month_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS prev_month_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS prev_month_cnt",
+        ], $dayCaseSql);
+
+        $baseParams = [
+            $t0, $tEnd, $t0, $tEnd,
+            $y0, $t0, $y0, $t0,
+            $d7, $tEnd, $d7, $tEnd,
+            $pd7, $d7, $pd7, $d7,
+            $m0, $tEnd, $m0, $tEnd,
+            $pm0, $m0, $pm0, $m0,
+        ];
+        $allParams = array_merge($baseParams, $dayParams, [$minDate]);
+
+        if ($hpos) {
+            $sql = 'SELECT ' . implode(', ', $selectParts)
+                . " FROM {$ordersTable} o"
+                . " WHERE o.type = 'shop_order' AND o.status IN ('wc-processing', 'wc-completed') AND o.date_created_gmt >= %s";
+        } else {
+            $sql = 'SELECT ' . implode(', ', $selectParts)
+                . " FROM {$wpdb->posts} p"
+                . " LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_order_total'"
+                . " WHERE p.post_type = 'shop_order' AND p.post_status IN ('wc-processing', 'wc-completed') AND p.post_date >= %s";
+        }
+
+        $row = $wpdb->get_row($wpdb->prepare($sql, $allParams), ARRAY_A);
+        $row = is_array($row) ? $row : [];
+
+        // Pending / actionable orders (all time)
+        if ($hpos) {
+            $statusRows = $wpdb->get_results(
+                "SELECT status, COUNT(*) AS cnt FROM {$ordersTable} WHERE type = 'shop_order' AND status IN ('wc-processing', 'wc-on-hold', 'wc-pending') GROUP BY status",
+                ARRAY_A
+            );
+        } else {
+            $statusRows = $wpdb->get_results(
+                "SELECT post_status AS status, COUNT(*) AS cnt FROM {$wpdb->posts} WHERE post_type = 'shop_order' AND post_status IN ('wc-processing', 'wc-on-hold', 'wc-pending') GROUP BY post_status",
+                ARRAY_A
+            );
+        }
+        $statusCounts = ['wc-processing' => 0, 'wc-on-hold' => 0, 'wc-pending' => 0];
+        if (is_array($statusRows)) {
+            foreach ($statusRows as $sr) {
+                $st = (string) ($sr['status'] ?? '');
+                if (isset($statusCounts[$st])) {
+                    $statusCounts[$st] = (int) ($sr['cnt'] ?? 0);
+                }
+            }
+        }
+
+        // Catalog & stock counts
+        $publishedProducts = (int) $wpdb->get_var(
+            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'"
+        );
+        $outOfStock = 0;
+        $lowStock = 0;
+        $lowThreshold = max(0, (int) get_option('woocommerce_notify_low_stock_amount', 2));
+        $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) === $lookupTable) {
+            $stockRow = $wpdb->get_row($wpdb->prepare(
+                "SELECT
+                    SUM(CASE WHEN l.stock_status = 'outofstock' THEN 1 ELSE 0 END) AS out_cnt,
+                    SUM(CASE WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d THEN 1 ELSE 0 END) AS low_cnt
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$lookupTable} l ON l.product_id = p.ID
+                 WHERE p.post_type = 'product' AND p.post_status = 'publish'",
+                $lowThreshold
+            ), ARRAY_A);
+            if (is_array($stockRow)) {
+                $outOfStock = (int) ($stockRow['out_cnt'] ?? 0);
+                $lowStock = (int) ($stockRow['low_cnt'] ?? 0);
+            }
+        }
+
+        $formatMoney = static function (float $amount): string {
+            if (function_exists('wc_price')) {
+                $plain = html_entity_decode(wp_strip_all_tags((string) wc_price($amount)), ENT_QUOTES, 'UTF-8');
+                return trim((string) preg_replace('/\x{00a0}/u', ' ', $plain));
+            }
+            return number_format($amount, 2);
+        };
+
+        $buildPeriod = static function (float $rev, int $cnt, float $prevRev, int $prevCnt, string $compareLabel) use ($formatMoney): array {
+            $aov = $cnt > 0 ? ($rev / $cnt) : 0.0;
+            $deltaPct = null;
+            $deltaDirection = 'flat';
+            if ($prevRev > 0) {
+                $deltaPct = round((($rev - $prevRev) / $prevRev) * 100, 1);
+                $deltaDirection = $deltaPct > 0 ? 'up' : ($deltaPct < 0 ? 'down' : 'flat');
+            } elseif ($rev > 0) {
+                $deltaDirection = 'up';
+            }
+            return [
+                'revenue' => round($rev, 2),
+                'revenueFormatted' => $formatMoney($rev),
+                'orders' => $cnt,
+                'aov' => round($aov, 2),
+                'aovFormatted' => $cnt > 0 ? $formatMoney($aov) : '—',
+                'prevRevenue' => round($prevRev, 2),
+                'prevOrders' => $prevCnt,
+                'deltaPct' => $deltaPct,
+                'deltaDirection' => $deltaDirection,
+                'compareLabel' => $compareLabel,
+            ];
+        };
+
+        $daily7 = [];
+        foreach ($dayRanges as $idx => $dr) {
+            $dRev = (float) ($row["day_{$idx}_rev"] ?? 0);
+            $dCnt = (int) ($row["day_{$idx}_cnt"] ?? 0);
+            $daily7[] = [
+                'date' => $dr['date'],
+                'label' => $dr['label'],
+                'revenue' => round($dRev, 2),
+                'revenueFormatted' => $formatMoney($dRev),
+                'orders' => $dCnt,
+            ];
+        }
+
+        $ordersBase = $hpos
+            ? admin_url('admin.php?page=wc-orders')
+            : admin_url('edit.php?post_type=shop_order');
+        $processingUrl = $hpos
+            ? admin_url('admin.php?page=wc-orders&status=wc-processing')
+            : admin_url('edit.php?post_status=wc-processing&post_type=shop_order');
+
+        return [
+            'currency' => function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : '',
+            'updatedAt' => $now->format('H:i'),
+            'periods' => [
+                'today' => $buildPeriod((float) ($row['today_rev'] ?? 0), (int) ($row['today_cnt'] ?? 0), (float) ($row['yesterday_rev'] ?? 0), (int) ($row['yesterday_cnt'] ?? 0), '较昨日'),
+                'days7' => $buildPeriod((float) ($row['days7_rev'] ?? 0), (int) ($row['days7_cnt'] ?? 0), (float) ($row['prev7_rev'] ?? 0), (int) ($row['prev7_cnt'] ?? 0), '较前 7 天'),
+                'month' => $buildPeriod((float) ($row['month_rev'] ?? 0), (int) ($row['month_cnt'] ?? 0), (float) ($row['prev_month_rev'] ?? 0), (int) ($row['prev_month_cnt'] ?? 0), '较上月'),
+            ],
+            'daily7' => $daily7,
+            'queue' => [
+                'processing' => $statusCounts['wc-processing'],
+                'onHold' => $statusCounts['wc-on-hold'],
+                'pending' => $statusCounts['wc-pending'],
+                'actionable' => $statusCounts['wc-processing'] + $statusCounts['wc-on-hold'],
+            ],
+            'catalog' => [
+                'published' => $publishedProducts,
+                'outOfStock' => $outOfStock,
+                'lowStock' => $lowStock,
+            ],
+            'links' => [
+                'orders' => $ordersBase,
+                'processing' => $processingUrl,
+                'analytics' => admin_url('admin.php?page=wc-admin&path=/analytics/overview'),
+                'products' => admin_url('edit.php?post_type=product'),
+                'outOfStock' => admin_url('edit.php?post_type=product&stock_status=outofstock'),
             ],
         ];
     }
@@ -593,6 +925,13 @@ final class Oyiso_Admin_Settings
             wp_send_json_error(['error' => '设置会话已失效或权限已变更，请刷新页面。'], 403);
         }
         $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? sanitize_key(wp_unslash($_POST['operation'])) : '';
+        if ($operation === 'refresh_overview') {
+            $options = self::options();
+            wp_send_json_success([
+                'overview' => self::overview($options),
+                'onboarding' => self::onboardingState($options),
+            ]);
+        }
         $page = isset($_POST['section']) && is_string($_POST['section']) ? sanitize_text_field(wp_unslash($_POST['section'])) : '';
         $json = isset($_POST['settings']) && is_string($_POST['settings']) ? wp_unslash($_POST['settings']) : '';
         $incoming = in_array($operation, ['save', 'reset_fields', 'complete_onboarding'], true) ? json_decode($json, true) : [];
