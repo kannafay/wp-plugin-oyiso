@@ -214,6 +214,38 @@ function createIndentAwareRangeFinder(CodeMirror) {
     };
 }
 
+function findFoldMark(cm, CM, lineNo) {
+    if (!cm || !CM?.Pos || typeof cm.findMarks !== 'function') return null;
+    const marks = cm.findMarks(CM.Pos(lineNo, 0), CM.Pos(lineNo + 1, 0)) || [];
+    for (const mark of marks) {
+        if (mark?.__isFold) {
+            const pos = typeof mark.find === 'function' ? mark.find(-1) : null;
+            if (pos && pos.line === lineNo) return mark;
+        }
+    }
+    return null;
+}
+
+function toggleFoldAtLine(cm, CM, lineNo, foldConfig) {
+    if (!cm || !CM?.Pos || lineNo < 0) return false;
+    const existing = findFoldMark(cm, CM, lineNo);
+    if (existing) {
+        existing.clear();
+        return true;
+    }
+    if (typeof cm.foldCode === 'function') {
+        cm.foldCode(CM.Pos(lineNo, 0), foldConfig);
+        return true;
+    }
+    return false;
+}
+
+function resolveLineNumberFromRow(row) {
+    const numText = row?.querySelector?.('.CodeMirror-linenumber')?.textContent?.trim();
+    const parsed = numText ? parseInt(numText, 10) - 1 : -1;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : -1;
+}
+
 function animateTargets(targets, frames, options) {
     for (const el of targets) {
         if (!el || typeof el.animate !== 'function') continue;
@@ -915,7 +947,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             syncActiveIndentScope();
         }
 
-        // Prevent rapid fold/unfold clicks from triggering CodeMirror word selection or browser text selection
+        // Handle fold chevron clicks directly and block gutter/fold double-click text selection
         const cmWrapper = editor.getWrapperElement?.();
         const cmCode = cmWrapper?.querySelector?.('.CodeMirror-code');
 
@@ -926,20 +958,28 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             }
         }
 
+        function onWrapperSelectStart(event) {
+            if (event.target?.closest?.('.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt, .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded, .CodeMirror-foldmarker')) {
+                event.preventDefault();
+            }
+        }
+
         function onWrapperMouseDownCapture(event) {
+            if (event.button !== 0) return;
             const foldEl = event.target?.closest?.('.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded');
-            if (!foldEl) return;
-            event.preventDefault();
-            // Guard against CodeMirror's Math.floor(gutters.right) subpixel miss on rapid clicks
-            const guttersEl = cmWrapper?.querySelector?.('.CodeMirror-gutters');
-            if (guttersEl && event.clientX >= Math.floor(guttersEl.getBoundingClientRect().right)) {
+            if (foldEl) {
+                event.preventDefault();
                 event.stopPropagation();
                 const row = foldEl.closest('.CodeMirror-code > div');
-                const numText = row?.querySelector?.('.CodeMirror-linenumber')?.textContent?.trim();
-                const lineNo = numText ? parseInt(numText, 10) - 1 : -1;
-                if (lineNo >= 0 && typeof editor.foldCode === 'function' && cmGlobalRef?.Pos) {
-                    editor.foldCode(cmGlobalRef.Pos(lineNo, 0), foldConfig);
+                const lineNo = resolveLineNumberFromRow(row);
+                if (lineNo >= 0) {
+                    toggleFoldAtLine(editor, cmGlobalRef, lineNo, foldConfig);
                 }
+                return;
+            }
+            if (event.target?.closest?.('.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt')) {
+                event.preventDefault();
+                event.stopPropagation();
             }
         }
 
@@ -951,6 +991,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         }
 
         cmWrapper?.addEventListener('dblclick', onWrapperDblClick, true);
+        cmWrapper?.addEventListener('selectstart', onWrapperSelectStart, true);
         cmWrapper?.addEventListener('mousedown', onWrapperMouseDownCapture, true);
         cmCode?.addEventListener('mousedown', onCodeMouseDownBubble, false);
 
@@ -992,6 +1033,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
 
         return () => {
             cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
+            cmWrapper?.removeEventListener('selectstart', onWrapperSelectStart, true);
             cmWrapper?.removeEventListener('mousedown', onWrapperMouseDownCapture, true);
             cmCode?.removeEventListener('mousedown', onCodeMouseDownBubble, false);
             renderedLines.clear();

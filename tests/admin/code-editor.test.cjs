@@ -760,10 +760,40 @@ test('CodeEditor animates chevron rotation, fold pill and code rows on fold and 
     assert.equal(rf(headCm, { line: 1, ch: 0 }), undefined, 'single-line <title> must not fold');
     assert.ok(rf(headCm, { line: 2, ch: 0 }), '<style> with indented children must fold');
 
-    // Rapid dblclick on fold marker is suppressed so it never selects code text
-    wrapper.appendChild(marker);
+    // Clicking fold chevron toggles fold/unfold directly while blocking selection
+    let foldedCalls = 0;
+    let clearedCalls = 0;
+    let activeMark = null;
+    headCm.findMarks = () => (activeMark ? [activeMark] : []);
+    headCm.foldCode = pos => {
+        foldedCalls += 1;
+        activeMark = {
+            __isFold: true,
+            find: () => ({ line: pos.line, ch: 0 }),
+            clear() {
+                clearedCalls += 1;
+                activeMark = null;
+            },
+        };
+    };
+
+    const foldRow = makeRow(2);
+    const foldChevron = document.createElement('div');
+    foldChevron.className = 'CodeMirror-foldgutter-open';
+    foldRow.querySelector('.CodeMirror-gutter-wrapper').appendChild(foldChevron);
+
+    const md1 = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    foldChevron.dispatchEvent(md1);
+    assert.equal(md1.defaultPrevented, true);
+    assert.equal(foldedCalls, 1);
+
+    const md2 = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 2 });
+    foldChevron.dispatchEvent(md2);
+    assert.equal(md2.defaultPrevented, true);
+    assert.equal(clearedCalls, 1);
+
     const dbl = new window.MouseEvent('dblclick', { bubbles: true, cancelable: true });
-    marker.dispatchEvent(dbl);
+    foldChevron.dispatchEvent(dbl);
     assert.equal(dbl.defaultPrevented, true);
 });
 

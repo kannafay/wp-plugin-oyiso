@@ -3775,7 +3775,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: flex;
     align-items: center;
     justify-content: center;
-    inline-size: 16px;
+    inline-size: 100%;
     block-size: 1.5em;
     color: var(--cm-gutter-fg);
     cursor: pointer;
