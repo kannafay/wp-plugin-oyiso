@@ -1780,3 +1780,94 @@ test('multiple toasts stack with Base UI index/behind attributes, expand on hove
     assert.equal(remaining[0].style.getPropertyValue('--toast-index'), '0');
     assert.equal(remaining[0].querySelector('.oyiso-settings-toast-content').hasAttribute('data-behind'), false);
 });
+
+test('refreshable MultiSelect places refresh button to the right, fetches latest options via AJAX, and tracks dirty state cleanly', async t => {
+    const fetchCalls = [];
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-refresh-multi',
+                id: 'opt-disable-comments-post-types',
+                name: 'oyiso[opt-disable-comments-post-types]',
+                type: 'select',
+                multiple: true,
+                refreshable: true,
+                title: '',
+                label: '禁用的内容类型',
+                placeholder: '选择要禁用的内容类型',
+                value: ['post'],
+                default: [],
+                options: { post: '文章', page: '页面' },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-select" data-setting-id="opt-disable-comments-post-types">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-refresh-multi"></div>
+                </div>
+            </div>
+        `,
+    });
+
+    f.window.fetch = async (url, opts) => {
+        const body = opts?.body instanceof f.window.URLSearchParams
+            ? Object.fromEntries(opts.body.entries())
+            : {};
+        fetchCalls.push({ url: String(url), body });
+        return {
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    options: {
+                        post: '文章',
+                        page: '页面',
+                        portfolio: '作品集',
+                    },
+                },
+            }),
+        };
+    };
+
+    await settle();
+
+    const row = f.document.querySelector('[data-setting-id="opt-disable-comments-post-types"] .oyiso-combobox-row');
+    assert.ok(row, 'refreshable multi-select must render inside .oyiso-combobox-row');
+    const combobox = row.querySelector('.oyiso-combobox');
+    const refreshBtn = row.querySelector('.oyiso-combobox-refresh');
+    assert.ok(combobox && refreshBtn, 'refresh button should appear alongside combobox');
+    assert.equal(refreshBtn.getAttribute('title'), null, 'refresh button must use SettingsTooltip instead of native title');
+
+    // Clicking refresh fetches latest options via AJAX without falsely marking the form dirty
+    refreshBtn.click();
+    await settle();
+
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].body.action, 'oyiso_refresh_field_options');
+    assert.equal(fetchCalls[0].body.field_id, 'opt-disable-comments-post-types');
+    assert.equal(f.document.querySelector('.oyiso-settings-unsaved-trigger'), null, 'refreshing options must not mark form unsaved');
+    assert.ok(
+        f.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已刷新可选项（共 3 项）'),
+        'refreshing options should display a toast with updated item count'
+    );
+
+    // Opening popup shows newly fetched option and selecting it updates hidden inputs + dirty state with fresh label
+    row.querySelector('.oyiso-combobox-trigger').click();
+    await settle();
+    const options = [...f.document.querySelectorAll('.oyiso-combobox-option')];
+    const portfolioOption = options.find(el => el.textContent.includes('作品集'));
+    assert.ok(portfolioOption, 'newly fetched option should appear in combobox popup');
+    portfolioOption.click();
+    await settle();
+
+    const hiddenValues = [...f.document.querySelectorAll('input[name="oyiso[opt-disable-comments-post-types][]"]')].map(el => el.value);
+    assert.deepEqual(hiddenValues, ['post', 'portfolio']);
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'selecting refreshed option must mark form unsaved');
+    unsavedTrigger.click();
+    await settle();
+    assert.ok(
+        f.document.querySelector('.oyiso-unsaved-popover')?.textContent.includes('作品集'),
+        'unsaved changes popover should display the refreshed option label'
+    );
+});

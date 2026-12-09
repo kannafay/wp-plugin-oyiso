@@ -11,6 +11,7 @@ final class Oyiso_Admin_Settings
 {
     public const OPTION = 'oyiso';
     public const SAVE_ACTION = 'oyiso_save_settings';
+    public const REFRESH_OPTIONS_ACTION = 'oyiso_refresh_field_options';
     private static array $sections = [];
     private const FALLBACK_PRIORITY = 100;
     private const MENU = [
@@ -252,7 +253,7 @@ final class Oyiso_Admin_Settings
             }
             return $nested;
         }
-        if ($type === 'checkbox') {
+        if ($type === 'checkbox' || ($type === 'select' && !empty($field['multiple']))) {
             return [];
         }
         return '';
@@ -277,7 +278,7 @@ final class Oyiso_Admin_Settings
             return $raw;
         }
         $type = $field['type'] ?? '';
-        if ($type === 'checkbox') {
+        if ($type === 'checkbox' || ($type === 'select' && !empty($field['multiple']))) {
             if (!is_array($raw)) return [];
             return array_values(array_filter(wp_kses_post_deep($raw), static fn($item): bool => $item !== ''));
         }
@@ -408,6 +409,61 @@ final class Oyiso_Admin_Settings
         wp_send_json_success($payload);
     }
 
+    private static function findFieldInList(array $fields, string $fieldId): ?array
+    {
+        foreach ($fields as $field) {
+            if (!is_array($field)) continue;
+            if (($field['id'] ?? '') === $fieldId) {
+                return $field;
+            }
+            if (!empty($field['fields']) && is_array($field['fields'])) {
+                $found = self::findFieldInList($field['fields'], $fieldId);
+                if ($found !== null) return $found;
+            }
+            if (!empty($field['tabs']) && is_array($field['tabs'])) {
+                foreach ($field['tabs'] as $tab) {
+                    if (!empty($tab['fields']) && is_array($tab['fields'])) {
+                        $found = self::findFieldInList($tab['fields'], $fieldId);
+                        if ($found !== null) return $found;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    public static function findFieldById(string $fieldId): ?array
+    {
+        foreach (self::$sections as $section) {
+            $found = self::findFieldInList($section['fields'] ?? [], $fieldId);
+            if ($found !== null) return $found;
+        }
+        return null;
+    }
+
+    public static function ajaxRefreshOptions(): void
+    {
+        if (!oyiso_can_access_settings_page() || !check_ajax_referer(self::SAVE_ACTION, 'nonce', false)) {
+            wp_send_json_error(['error' => '设置会话已失效或权限已变更，请刷新页面。'], 403);
+        }
+        $fieldId = isset($_POST['field_id']) && is_string($_POST['field_id'])
+            ? sanitize_text_field(wp_unslash($_POST['field_id']))
+            : '';
+        if ($fieldId === '') {
+            wp_send_json_error(['error' => '未指定要刷新的设置项。'], 400);
+        }
+        $field = self::findFieldById($fieldId);
+        if ($field === null || empty($field['refreshable']) || !isset($field['options'])) {
+            wp_send_json_error(['error' => '该设置项不支持动态刷新选项。'], 400);
+        }
+        $options = is_callable($field['options']) ? ($field['options'])() : $field['options'];
+        if (!is_array($options)) {
+            $options = [];
+        }
+        $normalized = $options !== [] && array_is_list($options) ? $options : (object) $options;
+        wp_send_json_success(['options' => $normalized]);
+    }
+
     public static function suppressThirdPartyNotices(): void
     {
         $hook = is_string($GLOBALS['hook_suffix'] ?? null) ? $GLOBALS['hook_suffix'] : '';
@@ -439,6 +495,7 @@ final class Oyiso_Admin_Settings
         wp_localize_script('oyiso-settings', 'oyisoSettings', [
             'endpoint' => admin_url('admin-ajax.php'),
             'action' => self::SAVE_ACTION,
+            'refreshOptionsAction' => self::REFRESH_OPTIONS_ACTION,
             'nonce' => wp_create_nonce(self::SAVE_ACTION),
             'codeEditor' => $codeEditor,
         ]);
@@ -491,3 +548,4 @@ add_action('admin_init', [Oyiso_Admin_Settings::class, 'initialize']);
 add_action('in_admin_header', [Oyiso_Admin_Settings::class, 'suppressThirdPartyNotices'], PHP_INT_MAX);
 add_action('admin_enqueue_scripts', [Oyiso_Admin_Settings::class, 'assets'], 20);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::SAVE_ACTION, [Oyiso_Admin_Settings::class, 'ajaxSave']);
+add_action('wp_ajax_' . Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION, [Oyiso_Admin_Settings::class, 'ajaxRefreshOptions']);

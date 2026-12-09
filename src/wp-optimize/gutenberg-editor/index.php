@@ -50,27 +50,32 @@ Oyiso_Admin_Settings::register([
                     'default' => 'selected',
                     'tabs' => [
                         [
-                            'value' => 'all',
-                            'title' => '全站禁用',
-                            'desc' => '对站点全部内容类型关闭评论入口与提交表单。',
-                            'fields' => [],
-                        ],
-                        [
                             'value' => 'selected',
                             'title' => '指定内容类型',
-                            'desc' => '仅列出支持评论的内容类型；如需保留商品评价，请勿勾选商品（product）。',
+                            'desc' => '仅列出支持评论的内容类型；如需保留商品评价，请勿选择商品（product）。',
                             'fields' => [
                                 [
                                     'id' => 'opt-disable-comments-post-types',
-                                    'type' => 'checkbox',
+                                    'type' => 'select',
+                                    'multiple' => true,
+                                    'refreshable' => true,
                                     'title' => '',
                                     'label' => '禁用的内容类型',
-                                    'inline' => true,
+                                    'placeholder' => '选择要禁用的内容类型',
                                     'options' => 'Oyiso_Comments_Protection::postTypeOptions',
+                                    'settings' => [
+                                        'no_results_text' => '没有匹配的内容类型',
+                                    ],
                                     'sanitize' => [Oyiso_Comments_Protection::class, 'sanitizePostTypes'],
                                     'default' => [],
                                 ],
                             ],
+                        ],
+                        [
+                            'value' => 'all',
+                            'title' => '全站禁用',
+                            'desc' => '对站点全部内容类型关闭评论入口与提交表单。',
+                            'fields' => [],
                         ],
                     ],
                 ],

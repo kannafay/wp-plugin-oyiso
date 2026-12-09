@@ -29,7 +29,7 @@ final class SettingsTest extends TestCase
         $_REQUEST = $this->request;
     }
 
-    private function ajax(array $payload, int $status): array
+    private function ajax(array $payload, int $status, string $action = Oyiso_Admin_Settings::SAVE_ACTION): array
     {
         http_response_code(200);
         $_POST = $_REQUEST = wp_slash($payload);
@@ -39,7 +39,7 @@ final class SettingsTest extends TestCase
         add_filter('wp_die_ajax_handler', $handler);
         ob_start();
         try {
-            do_action('wp_ajax_' . Oyiso_Admin_Settings::SAVE_ACTION);
+            do_action('wp_ajax_' . $action);
             self::fail('Expected a JSON response');
         } catch (UnexpectedValueException $exception) {
             self::assertSame('AJAX completed', $exception->getMessage());
@@ -147,6 +147,23 @@ final class SettingsTest extends TestCase
 
         // Content-switching selectors use value-bound segmented tabs; pure single-choice fields use select dropdowns.
         self::assertSame('tabbed_select', $controlTypes['opt-disable-comments-scope'] ?? null);
+        $scopeControl = null;
+        $postTypesControl = null;
+        foreach ($renderer->controls() as $control) {
+            if (($control['id'] ?? '') === 'opt-disable-comments-scope') {
+                $scopeControl = $control;
+            }
+            if (($control['id'] ?? '') === 'opt-disable-comments-post-types') {
+                $postTypesControl = $control;
+            }
+        }
+        self::assertIsArray($scopeControl);
+        self::assertSame(['selected', 'all'], $scopeControl['tab_values'] ?? null);
+        self::assertSame(['指定内容类型', '全站禁用'], $scopeControl['tab_titles'] ?? null);
+        self::assertIsArray($postTypesControl);
+        self::assertSame('select', $postTypesControl['type'] ?? null);
+        self::assertTrue((bool) ($postTypesControl['multiple'] ?? false));
+        self::assertTrue((bool) ($postTypesControl['refreshable'] ?? false));
         if (isset($pages['shop/storefront-display'])) {
             self::assertSame('tabbed_select', $controlTypes['card_mode'] ?? null);
             self::assertSame('tabbed_select', $controlTypes['accent_text_mode'] ?? null);
@@ -198,5 +215,30 @@ final class SettingsTest extends TestCase
             $assertInChildren('woo_order_shipped', 'woo_order_shipped_channel');
             $assertInChildren('woo_order_shipped_channel', 'woo_order_shipped_status');
         }
+    }
+
+    public function testAjaxRefreshFieldOptionsReturnsFreshDynamicChoicesAndRejectsUnauthorizedOrStaticFields(): void
+    {
+        $nonce = wp_create_nonce(Oyiso_Admin_Settings::SAVE_ACTION);
+
+        $ok = $this->ajax([
+            'nonce' => $nonce,
+            'field_id' => 'opt-disable-comments-post-types',
+        ], 200, Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION);
+        self::assertTrue($ok['success']);
+        self::assertIsArray($ok['data']['options'] ?? null);
+        self::assertArrayHasKey('post', $ok['data']['options']);
+
+        $nonRefreshable = $this->ajax([
+            'nonce' => $nonce,
+            'field_id' => 'opt-gutenberg-post',
+        ], 400, Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION);
+        self::assertFalse($nonRefreshable['success']);
+
+        $badNonce = $this->ajax([
+            'nonce' => 'invalid',
+            'field_id' => 'opt-disable-comments-post-types',
+        ], 403, Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION);
+        self::assertFalse($badNonce['success']);
     }
 }

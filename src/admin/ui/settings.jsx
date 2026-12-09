@@ -2257,6 +2257,22 @@ function Settings({ schema, config, form }) {
         overviewHost
     ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl]);
 
+    const handleOptionsRefreshed = useCallback((fieldKey, nextOptions) => {
+        if (!fieldKey || !nextOptions || typeof nextOptions !== 'object') return;
+        setBaselineFields(prev => prev.map(item => (
+            item.key === fieldKey ? { ...item, options: nextOptions } : item
+        )));
+    }, []);
+
+    const handleControlNotify = useCallback((title, type = 'success') => {
+        if (!title) return;
+        addToast({
+            title,
+            type: type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'success',
+            timeout: type === 'error' ? 4800 : 3200,
+        });
+    }, [addToast]);
+
     const fieldPortals = useMemo(() => baselineFields.map(baseField => {
         const override = undoOverrides[baseField.key];
         const field = override ? { ...baseField, ...override } : baseField;
@@ -2271,7 +2287,7 @@ function Settings({ schema, config, form }) {
             || field.type === 'radio'
             || field.type === 'wp_editor'
             || field.type === 'rich_editor'
-            || (field.type === 'select' && !field.multiple)
+            || field.type === 'select'
             || field.type === 'cascader'
             || field.widget === 'checkout-maintenance-template'
             || field.widget === 'checkout-maintenance-accent'
@@ -2298,11 +2314,13 @@ function Settings({ schema, config, form }) {
                 field={field}
                 config={config}
                 revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
+                onOptionsRefreshed={handleOptionsRefreshed}
+                onNotify={handleControlNotify}
             />,
             host,
             field.key
         );
-    }), [baselineFields, undoOverrides, fieldHosts, form, revertEpoch, fieldRevertEpochs, singleRevertTick, config]);
+    }), [baselineFields, undoOverrides, fieldHosts, form, revertEpoch, fieldRevertEpochs, singleRevertTick, config, handleOptionsRefreshed, handleControlNotify]);
 
     const advancedPortal = useMemo(
         () => (advancedHost && advancedFields ? createPortal(<AdvancedSettings fields={advancedFields} />, advancedHost) : null),

@@ -3642,6 +3642,53 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
    Select, Combobox & Dropdown Menus (Fast Close, No Bold Selection)
    ========================================================================== */
 
+.oyiso-combobox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    inline-size: min(100%, var(--oyiso-field-width));
+}
+
+.oyiso-combobox-row .oyiso-combobox {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    inline-size: auto;
+}
+
+.oyiso-combobox-refresh {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: 36px;
+    block-size: 36px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-muted-fg);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-combobox-refresh:hover:not(:disabled) {
+    border-color: #b7c5dd;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-combobox-refresh:focus-visible {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-combobox-refresh:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .oyiso-combobox {
     display: flex;
     align-items: center;

@@ -205,7 +205,7 @@ final class Oyiso_Admin_Settings_Fields
     {
         $result = array_intersect_key($field, array_flip([
             'id', 'type', 'title', 'label', 'desc', 'placeholder', 'attributes', 'class', 'unit', 'min', 'max',
-            'step', 'default', 'multiple', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
+            'step', 'default', 'multiple', 'refreshable', 'inline', 'settings', 'button_title', 'accordion_title_prefix',
             'accordion_title_by', 'after', 'after_widget', 'widget', 'dependency', 'height', 'variables',
         ]));
         if (isset($field['options'])) {

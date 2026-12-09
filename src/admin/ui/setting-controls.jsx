@@ -6,7 +6,7 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect, SettingsTooltip } from './form-controls';
 import { RichEditor } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
@@ -442,8 +442,8 @@ function Toggle({ field, onToggleChange, revertEpoch = 0 }) {
     );
 }
 
-function choicesFor(field) {
-    return Object.entries(field.options || {}).flatMap(([value, label]) => {
+function choicesFromOptions(rawOptions) {
+    return Object.entries(rawOptions || {}).flatMap(([value, label]) => {
         if (label && typeof label === 'object') {
             if (Object.hasOwn(label, 'label')) {
                 return [{ value, label: String(label.label), desc: label.desc ? String(label.desc) : '' }];
@@ -452,6 +452,10 @@ function choicesFor(field) {
         }
         return [{ value, label: String(label), desc: '' }];
     });
+}
+
+function choicesFor(field) {
+    return choicesFromOptions(field.options);
 }
 
 function SingleSelect({ field, revertEpoch = 0 }) {
@@ -684,27 +688,86 @@ function NumericField({ field, props }) {
     );
 }
 
-function MultiSelect({ field }) {
-    const items = choicesFor(field);
-    const initial = Array.isArray(field.value) ? field.value.map(text) : [text(field.value)];
-    const values = new Set(initial.filter(Boolean));
-    const [selected, setSelected] = useState(() => [...values].map(value => items.find(item => item.value === value) || { value, label: value }));
+function resolveMultiSelected(rawValue, optionItems) {
+    const initial = Array.isArray(rawValue) ? rawValue.map(text) : [text(rawValue)];
+    const values = [...new Set(initial.filter(Boolean))];
+    return values.map(value => optionItems.find(item => item.value === value) || { value, label: value });
+}
+
+function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
+    const [items, setItems] = useState(() => choicesFor(field));
+    const [selected, setSelected] = useState(() => resolveMultiSelected(field.value, items));
+    const [refreshing, setRefreshing] = useState(false);
     const hidden = useRef(null);
     const chipsRef = useRef(null);
-    return (
+    const lastRevert = useRef(revertEpoch);
+    const pendingNotify = useRef(false);
+    const mountedRef = useRef(true);
+    const disabled = propsFor(field).disabled;
+    const canRefresh = Boolean(field.refreshable && field.id && config?.endpoint && config?.nonce);
+
+    useEffect(() => () => {
+        mountedRef.current = false;
+    }, []);
+
+    if (lastRevert.current !== revertEpoch) {
+        lastRevert.current = revertEpoch;
+        setSelected(resolveMultiSelected(field.value, items));
+    }
+
+    useLayoutEffect(() => {
+        if (!pendingNotify.current) return;
+        pendingNotify.current = false;
+        notifyChange(hidden.current);
+    }, [selected]);
+
+    async function handleRefresh() {
+        if (!canRefresh || refreshing || disabled) return;
+        setRefreshing(true);
+        const body = new URLSearchParams();
+        body.set('action', config.refreshOptionsAction || 'oyiso_refresh_field_options');
+        body.set('nonce', config.nonce);
+        body.set('field_id', field.id);
+        try {
+            const response = await fetch(config.endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                body,
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload?.success || !payload.data || typeof payload.data.options !== 'object') {
+                throw new Error(payload?.data?.error || '刷新可选项失败，请稍后重试。');
+            }
+            if (!mountedRef.current) return;
+            const freshOptions = payload.data.options;
+            const freshItems = choicesFromOptions(freshOptions);
+            setItems(freshItems);
+            setSelected(prev => prev.map(item => freshItems.find(opt => opt.value === item.value) || item));
+            onOptionsRefreshed?.(field.key, freshOptions);
+            onNotify?.(`已刷新可选项（共 ${freshItems.length} 项）`, 'success');
+        } catch (error) {
+            if (!mountedRef.current) return;
+            onNotify?.(error instanceof Error ? error.message : '刷新可选项失败，请稍后重试。', 'error');
+        } finally {
+            if (mountedRef.current) setRefreshing(false);
+        }
+    }
+
+    const combobox = (
         <Combobox.Root
             items={items}
             value={selected}
             multiple
+            disabled={disabled}
             itemToStringLabel={item => item.label}
             isItemEqualToValue={(a, b) => a.value === b.value}
             onValueChange={next => {
+                pendingNotify.current = true;
                 setSelected(next);
-                notifyChange(hidden.current);
             }}
         >
-            <input ref={hidden} type="hidden" name={field.name} value="" />
-            {selected.map(item => <input key={item.value} type="hidden" name={field.name + '[]'} value={item.value} />)}
+            <input ref={hidden} type="hidden" name={field.name} value="" disabled={disabled} />
+            {selected.map(item => <input key={item.value} type="hidden" name={field.name + '[]'} value={item.value} disabled={disabled} />)}
             <Combobox.Chips ref={chipsRef} className="oyiso-combobox">
                 {selected.map(item => (
                     <Combobox.Chip key={item.value} className="oyiso-combobox-chip" aria-label={item.label}>
@@ -715,7 +778,8 @@ function MultiSelect({ field }) {
                 <Combobox.Input
                     id={field.key}
                     className="oyiso-combobox-input"
-                    aria-labelledby={field.key + '-label'}
+                    aria-labelledby={field.title ? field.key + '-label' : undefined}
+                    aria-label={!field.title && field.label ? field.label : undefined}
                     placeholder={selected.length ? undefined : field.placeholder || '搜索并选择'}
                 />
                 <Combobox.Trigger className="oyiso-combobox-trigger" aria-label="显示选项">
@@ -723,7 +787,7 @@ function MultiSelect({ field }) {
                 </Combobox.Trigger>
             </Combobox.Chips>
             <Combobox.Portal>
-                <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8}>
+                <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8} positionMethod="fixed">
                     <Combobox.Popup className="oyiso-settings-options oyiso-settings-options-scroll">
                         <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
                             <Combobox.Empty className="oyiso-settings-empty">{field.settings?.no_results_text || '没有匹配的选项'}</Combobox.Empty>
@@ -740,6 +804,27 @@ function MultiSelect({ field }) {
                 </Combobox.Positioner>
             </Combobox.Portal>
         </Combobox.Root>
+    );
+
+    if (!canRefresh) return combobox;
+
+    return (
+        <div className="oyiso-combobox-row">
+            {combobox}
+            <SettingsTooltip content={refreshing ? '正在获取最新选项…' : '刷新可选项'}>
+                <button
+                    type="button"
+                    className="oyiso-combobox-refresh"
+                    data-setting-refresh-options={field.id}
+                    aria-label="刷新可选项"
+                    aria-busy={refreshing ? 'true' : undefined}
+                    disabled={disabled || refreshing}
+                    onClick={handleRefresh}
+                >
+                    <RefreshCw size={14} strokeWidth={1.9} className={refreshing ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+                </button>
+            </SettingsTooltip>
+        </div>
     );
 }
 
@@ -1216,7 +1301,7 @@ function VariableChips({ variables, targetId, disabled = false }) {
     );
 }
 
-export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0 }) {
+export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
     const props = propsFor(field);
     let control;
     if (field.type === 'widget') {
@@ -1236,7 +1321,17 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (field.type === 'cascader') {
         control = <CascaderField field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'select') {
-        control = field.multiple ? <MultiSelect field={field} /> : <SingleSelect field={field} revertEpoch={revertEpoch} />;
+        control = field.multiple
+            ? (
+                <MultiSelect
+                    field={field}
+                    config={config}
+                    revertEpoch={revertEpoch}
+                    onOptionsRefreshed={onOptionsRefreshed}
+                    onNotify={onNotify}
+                />
+            )
+            : <SingleSelect field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'number') {
         control = <NumericField field={field} props={props} />;
     } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
