@@ -168,6 +168,7 @@ export function CodeEditor({ field, config, inputProps }) {
 
     const hiddenRef = useRef(null);
     const wrapRefEl = useRef(null);
+    const shellRef = useRef(null);
     const surfaceRef = useRef(null);
     const hostNodeRef = useRef(null);
     const textareaRef = useRef(null);
@@ -176,6 +177,7 @@ export function CodeEditor({ field, config, inputProps }) {
     const resizeCleanupRef = useRef(null);
     const toggleFullscreenRef = useRef(null);
     const inlineHeightRef = useRef(DEFAULT_HEIGHT + 68);
+    const heightRef = useRef(height);
     const themeRef = useRef(theme);
     const wrapStateRef = useRef(wrap);
     const settingsRef = useRef({
@@ -187,6 +189,7 @@ export function CodeEditor({ field, config, inputProps }) {
         readOnly: Boolean(inputProps?.readOnly),
     });
 
+    heightRef.current = height;
     themeRef.current = theme;
     wrapStateRef.current = wrap;
     settingsRef.current = {
@@ -563,12 +566,6 @@ export function CodeEditor({ field, config, inputProps }) {
         cm.refresh();
     }, [wrap]);
 
-    useEffect(() => {
-        const cm = editorRef.current;
-        if (!cm || fullscreen) return;
-        cm.refresh();
-    }, [height, fullscreen]);
-
     const readCurrentValue = useCallback(() => {
         if (editorRef.current) return editorRef.current.getValue();
         return textareaRef.current?.value ?? '';
@@ -656,21 +653,55 @@ export function CodeEditor({ field, config, inputProps }) {
         if (fullscreen || event.button !== 0) return;
         event.preventDefault();
         resizeCleanupRef.current?.();
+        const grip = event.currentTarget;
+        const pointerId = event.pointerId;
         const startY = event.clientY;
-        const startHeight = height;
+        const startHeight = heightRef.current;
+        let currentHeight = startHeight;
+        let lastRefreshHeight = startHeight;
+        let rafId = 0;
+
+        grip?.setPointerCapture?.(pointerId);
+        shellRef.current?.classList.add('is-resizing');
+
+        function applyFrame() {
+            rafId = 0;
+            if (shellRef.current) {
+                shellRef.current.style.setProperty('--oyiso-code-editor-height', `${currentHeight}px`);
+            }
+            if (currentHeight - lastRefreshHeight >= 180) {
+                lastRefreshHeight = currentHeight;
+                editorRef.current?.refresh?.();
+            }
+        }
 
         function onMove(moveEvent) {
             const next = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(startHeight + (moveEvent.clientY - startY))));
-            setHeight(next);
+            if (next === currentHeight) return;
+            currentHeight = next;
+            if (!rafId) {
+                rafId = requestAnimationFrame(applyFrame);
+            }
         }
 
         function cleanup() {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            grip?.releasePointerCapture?.(pointerId);
+            shellRef.current?.classList.remove('is-resizing');
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', cleanup);
             window.removeEventListener('pointercancel', cleanup);
             document.body.style.userSelect = '';
             document.body.style.cursor = '';
             resizeCleanupRef.current = null;
+            if (shellRef.current) {
+                shellRef.current.style.setProperty('--oyiso-code-editor-height', `${currentHeight}px`);
+            }
+            heightRef.current = currentHeight;
+            setHeight(currentHeight);
             editorRef.current?.refresh?.();
         }
 
@@ -680,13 +711,14 @@ export function CodeEditor({ field, config, inputProps }) {
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', cleanup);
         window.addEventListener('pointercancel', cleanup);
-    }, [fullscreen, height]);
+    }, [fullscreen]);
 
     const hasLintIssues = lintState.errors > 0 || lintState.warnings > 0;
     const isLocked = Boolean(inputProps?.disabled || inputProps?.readOnly);
 
     const editorShell = (
         <div
+            ref={shellRef}
             className={'oyiso-code-editor' + (focused ? ' is-focused' : '') + (fullscreen ? ' is-fullscreen' : '')}
             data-theme={theme}
             data-wrap={wrap ? 'true' : 'false'}

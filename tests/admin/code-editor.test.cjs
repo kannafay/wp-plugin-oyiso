@@ -592,3 +592,31 @@ test('CodeEditor registers stateful VS Code 2026 overlayMode covering HTML, CSS,
     assert.match(findStyle(8, '}'), /oyiso-tpl-expr/);
     assert.doesNotMatch(findStyle(8, 'backgroundColor'), /oyiso-fn/);
 });
+
+test('CodeEditor vertical drag resize updates CSS height smoothly via rAF without per-pixel CodeMirror refresh', async t => {
+    const { window, document, fake } = mountEditors(t);
+    await flush();
+
+    const shell = document.querySelector('.oyiso-code-editor');
+    const grip = shell.querySelector('.oyiso-code-editor-resize');
+    const headCm = fake.instances[0].codemirror;
+
+    const refreshesBefore = headCm.refreshes;
+    grip.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, button: 0, clientY: 100 }));
+    assert.equal(shell.classList.contains('is-resizing'), true);
+
+    for (let step = 1; step <= 20; step += 1) {
+        window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientY: 100 + step * 5 }));
+    }
+    await flush();
+
+    assert.equal(shell.style.getPropertyValue('--oyiso-code-editor-height'), '420px');
+    assert.equal(headCm.refreshes - refreshesBefore, 0, 'dragging +100px must not spam cm.refresh() per move');
+
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true }));
+    await flush();
+
+    assert.equal(shell.classList.contains('is-resizing'), false);
+    assert.equal(shell.style.getPropertyValue('--oyiso-code-editor-height'), '420px');
+    assert.equal(headCm.refreshes - refreshesBefore, 1, 'must refresh CodeMirror once on pointerup');
+});

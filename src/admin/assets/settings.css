@@ -4066,12 +4066,17 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     font-variant-numeric: tabular-nums;
 }
 
+.oyiso-code-editor.is-resizing {
+    transition: none;
+}
+
 .oyiso-code-editor-resize {
     display: inline-block;
     inline-size: 14px;
     block-size: 14px;
     margin-inline-end: -6px;
     cursor: ns-resize;
+    touch-action: none;
     background: linear-gradient(
         135deg,
         transparent 0 42%,
