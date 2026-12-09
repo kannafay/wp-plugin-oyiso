@@ -183,7 +183,6 @@ export function VsCodeBlock({
     const normalized = String(code ?? '').replace(/\r\n/g, '\n');
     const lineCount = normalized ? normalized.split('\n').length : 1;
     const lang = String(language || 'text').trim().toLowerCase();
-    const langLabel = lang === 'bash' || lang === 'sh' || lang === 'shell' ? 'BASH' : lang.toUpperCase();
     const copyProps = copyAttr ? { [copyAttr]: '' } : {};
 
     return (
@@ -192,7 +191,6 @@ export function VsCodeBlock({
                 <div className="oyiso-vscode-tab">
                     <CodeLangIcon lang={lang} className="oyiso-vscode-lang-icon" />
                     <span className="oyiso-vscode-filename">{filename || `example.${lang}`}</span>
-                    <span className="oyiso-vscode-lang-badge">{langLabel}</span>
                 </div>
                 {onCopy ? (
                     <SettingsTooltip content={copied ? '已复制代码' : '复制代码'}>

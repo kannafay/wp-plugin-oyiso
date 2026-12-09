@@ -700,7 +700,6 @@ export function CodeEditor({ field, config, inputProps }) {
                 <div className="oyiso-code-editor-tab">
                     <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
                     <span className="oyiso-code-editor-filename">{meta.filename}</span>
-                    <span className="oyiso-code-editor-lang">{meta.lang}</span>
                 </div>
 
                 <div className="oyiso-code-editor-actions">
@@ -806,6 +805,7 @@ export function CodeEditor({ field, config, inputProps }) {
                     <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
                     <span className="oyiso-code-editor-stat">Spaces: 2</span>
                     <span className="oyiso-code-editor-stat">UTF-8</span>
+                    <span className="oyiso-code-editor-stat">{meta.lang}</span>
                     {!fullscreen ? (
                         <span
                             className="oyiso-code-editor-resize"

@@ -3231,22 +3231,23 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-code-editor {
     /* VS Code Dark 2026 (2026-dark.json) */
+    --cm-font-code: Consolas, Menlo, Monaco, "Courier New", "PingFang SC", "Microsoft YaHei", monospace;
     --cm-bg: #121314;
-    --cm-bar: #191a1b;
-    --cm-status: #191a1b;
+    --cm-bar: #202122;
+    --cm-status: #18191a;
     --cm-border: #2a2b2c;
     --cm-border-hover: #3d3d3e;
-    --cm-fg: #e6edf3;
+    --cm-fg: #cccccc;
     --cm-muted: #8b949e;
     --cm-gutter-bg: #121314;
     --cm-gutter-border: transparent;
-    --cm-gutter-fg: #5b5c5c;
-    --cm-gutter-active: #e6edf3;
-    --cm-active-line: #1d1e1f;
+    --cm-gutter-fg: #6e7681;
+    --cm-gutter-active: #cccccc;
+    --cm-active-line: #242526;
     --cm-selection: rgba(57, 148, 188, 0.36);
     --cm-selection-inactive: rgba(88, 96, 105, 0.34);
-    --cm-cursor: #e6edf3;
-    --cm-tool-fg: #8c8c8c;
+    --cm-cursor: #aeafad;
+    --cm-tool-fg: #9c9c9c;
     --cm-tool-hover-bg: rgba(255, 255, 255, 0.08);
     --cm-tool-hover-fg: #e6edf3;
     --cm-tool-active-bg: rgba(57, 148, 188, 0.22);
@@ -3279,7 +3280,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-type: #4ec9b0;
     --cm-property: #9cdcfe;
     --cm-qualifier: #d7ba7d;
-    --cm-operator: #d4d4d4;
+    --cm-operator: #cccccc;
     --cm-meta: #808080;
     --cm-comment: #8b949e;
     --cm-error: #f85149;
@@ -3304,7 +3305,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-code-editor[data-theme="light"] {
     /* VS Code Light 2026 (2026-light.json) */
     --cm-bg: #ffffff;
-    --cm-bar: #f6f8fa;
+    --cm-bar: #eceef1;
     --cm-status: #f6f8fa;
     --cm-border: #d8dee4;
     --cm-border-hover: #b7c5dd;
@@ -3314,7 +3315,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --cm-gutter-border: transparent;
     --cm-gutter-fg: #8c959f;
     --cm-gutter-active: #1f2328;
-    --cm-active-line: #f6f8fa;
+    --cm-active-line: #f3f4f6;
     --cm-selection: rgba(9, 105, 218, 0.18);
     --cm-selection-inactive: rgba(140, 149, 159, 0.2);
     --cm-cursor: #0969da;
@@ -3388,13 +3389,13 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: none;
 }
 
-/* Header / Tab Bar (VS Code 2026 Active Tab) */
+/* Header / Tab Bar (VS Code 2026 Curved Active Tab) */
 .oyiso-code-editor-bar {
     display: flex;
     align-items: stretch;
     justify-content: space-between;
     gap: 12px;
-    min-block-size: 38px;
+    min-block-size: 36px;
     padding: 0 8px 0 0;
     border-block-end: 1px solid var(--cm-border);
     background: var(--cm-bar);
@@ -3403,17 +3404,33 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-code-editor-tab {
     position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     gap: 7px;
     min-inline-size: 0;
     margin-block-end: -1px;
-    padding: 0 14px;
+    padding: 0 16px 1px 14px;
     border: 0;
-    border-inline-end: 1px solid var(--cm-border);
-    border-block-end: 1px solid var(--cm-bg);
-    border-radius: 0;
+    border-start-end-radius: 8px;
     background: var(--cm-bg);
+}
+
+.oyiso-code-editor-tab::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: -8px;
+    inline-size: 8px;
+    block-size: 8px;
+    background: radial-gradient(
+        circle at 100% 0,
+        transparent 7px,
+        var(--cm-border) 7.25px,
+        var(--cm-border) 8px,
+        var(--cm-bg) 8.25px
+    );
+    pointer-events: none;
 }
 
 .oyiso-code-lang-icon {
@@ -3430,9 +3447,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-code-editor-filename {
     color: var(--cm-fg);
-    font-family: var(--oyiso-font-mono);
-    font-size: 12px;
-    font-weight: 500;
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    font-weight: 400;
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3555,9 +3572,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-radius: 0;
     background: var(--cm-bg);
     color: var(--cm-fg);
-    font-family: var(--oyiso-font-mono);
-    font-size: 13px;
-    line-height: 1.65;
+    font-family: var(--cm-font-code);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
     box-shadow: none;
     resize: none;
 }
@@ -3585,9 +3605,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-radius: 0;
     background: var(--cm-bg);
     color: var(--cm-fg);
-    font-family: var(--oyiso-font-mono);
-    font-size: 13px;
-    line-height: 1.65;
+    font-family: var(--cm-font-code);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
     box-shadow: none;
 }
 
@@ -3617,9 +3640,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-code-editor .CodeMirror-linenumber {
     min-inline-size: 28px;
-    padding: 0 2px 0 6px;
+    padding: 0 4px 0 6px;
     color: var(--cm-gutter-fg);
-    font-size: 12px;
+    font-size: 14px;
+    font-weight: 400;
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
@@ -3648,7 +3672,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-code-editor .CodeMirror-focused .CodeMirror-activeline-gutter .CodeMirror-linenumber {
     color: var(--cm-gutter-active);
-    font-weight: 500;
 }
 
 .oyiso-code-editor .CodeMirror-selected {
@@ -3697,7 +3720,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     justify-content: center;
     color: var(--cm-gutter-fg);
     font-size: 10px;
-    line-height: 1.65;
+    line-height: 1.5;
     opacity: 0.45;
     transition: opacity 140ms ease, color 140ms ease;
 }
@@ -3748,7 +3771,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     position: relative;
     display: block;
     inline-size: 14px;
-    block-size: 1.65em;
+    block-size: 1.5em;
     background: none;
     cursor: pointer;
 }
