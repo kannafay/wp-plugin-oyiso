@@ -5134,6 +5134,11 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     padding-block: 0;
 }
 
+.oyiso-settings-block > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])).oyiso-setting-has-config {
+    padding-block: 0;
+    margin-block-start: -10px;
+}
+
 .oyiso-setting-config-head {
     position: relative;
     display: grid;
@@ -7432,7 +7437,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         grid-column: 1;
     }
 
-    .oyiso-setting-title {
+    .oyiso-setting-title,
+    .oyiso-setting-config-head > .oyiso-setting-title,
+    .oyiso-setting-switcher > .oyiso-setting-title,
+    .oyiso-setting:is(.oyiso-setting-checkbox, .oyiso-setting-radio, .oyiso-setting-button_set) > .oyiso-setting-title {
         min-block-size: 0;
     }
 
