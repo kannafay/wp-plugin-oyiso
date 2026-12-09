@@ -544,7 +544,7 @@ export function SettingsWelcome({
                         disabled={saving}
                         onClick={handleSkip}
                     >
-                        <span>{completed ? '返回设置' : '跳过引导'}</span>
+                        <span>跳过设置</span>
                         <X size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                 </header>
@@ -599,7 +599,7 @@ export function SettingsWelcome({
                                             disabled={saving}
                                             onClick={handleSkip}
                                         >
-                                            {completed ? '返回设置页' : '跳过，直接进入'}
+                                            跳过设置
                                         </button>
                                     </div>
 
@@ -754,7 +754,7 @@ export function SettingsWelcome({
                                     disabled={saving}
                                     onClick={handleSkip}
                                 >
-                                    {completed ? '取消' : '跳过'}
+                                    跳过设置
                                 </button>
                                 <button
                                     type="button"

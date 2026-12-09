@@ -2230,7 +2230,7 @@ test('skipping fresh welcome onboarding persists completion with empty settings 
 
     const dialog = f.document.querySelector('.oyiso-welcome-root');
     assert.ok(dialog);
-    const skipBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('跳过，直接进入'));
+    const skipBtn = [...dialog.querySelectorAll('.oyiso-welcome-hero-actions button')].find(btn => btn.textContent.includes('跳过设置'));
     assert.ok(skipBtn);
     skipBtn.click();
     await settle(260);
