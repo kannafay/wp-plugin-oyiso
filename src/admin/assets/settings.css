@@ -3195,115 +3195,806 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14), 0 0 0 2px #ffffff, 0 0 0 3.5px var(--oyiso-preset-ring, var(--oyiso-preset-color));
 }
 
+/* ==========================================================================
+   VS Code Workbench Code Editor (CodeMirror 5 + Dark+ / Light+)
+   ========================================================================== */
+
 .oyiso-code-editor-wrap {
-    inline-size: min(100%, var(--oyiso-field-width));
+    inline-size: 100%;
     max-inline-size: 100%;
 }
 
-.oyiso-setting-body .CodeMirror {
-    height: 200px;
-    min-block-size: 160px;
-    max-block-size: 380px;
+.oyiso-code-editor-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100190;
+    background: rgba(15, 23, 42, 0.54);
+    backdrop-filter: blur(3px);
+}
+
+.oyiso-code-editor {
+    --cm-bg: #1e1e1e;
+    --cm-bar: #252526;
+    --cm-status: #181818;
+    --cm-border: #2d2d30;
+    --cm-border-hover: #3e3e42;
+    --cm-fg: #d4d4d4;
+    --cm-muted: #8b949e;
+    --cm-gutter-bg: #1e1e1e;
+    --cm-gutter-border: #2a2a2d;
+    --cm-gutter-fg: #6e7681;
+    --cm-gutter-active: #c6c6c6;
+    --cm-active-line: rgba(255, 255, 255, 0.045);
+    --cm-selection: rgba(38, 79, 120, 0.85);
+    --cm-cursor: #aeafad;
+    --cm-tool-fg: #a1a8b8;
+    --cm-tool-hover-bg: rgba(255, 255, 255, 0.08);
+    --cm-tool-hover-fg: #ffffff;
+    --cm-tool-active-bg: rgba(56, 88, 233, 0.24);
+    --cm-tool-active-fg: #93b4ff;
+    --cm-badge-bg: rgba(255, 255, 255, 0.07);
+    --cm-badge-fg: #9da5b4;
+    --cm-sep: rgba(255, 255, 255, 0.1);
+    --cm-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+    --cm-placeholder: #6a737d;
+    --cm-scroll-thumb: rgba(148, 163, 184, 0.26);
+    --cm-scroll-thumb-hover: rgba(148, 163, 184, 0.44);
+    --cm-dialog-bg: #252526;
+    --cm-dialog-input: #3c3c3c;
+    --cm-dialog-border: #454545;
+
+    /* VS Code Dark+ Syntax Tokens */
+    --cm-tag: #569cd6;
+    --cm-bracket: #808080;
+    --cm-attribute: #9cdcfe;
+    --cm-string: #ce9178;
+    --cm-keyword: #c586c0;
+    --cm-atom: #569cd6;
+    --cm-number: #b5cea8;
+    --cm-def: #dcdcaa;
+    --cm-variable: #9cdcfe;
+    --cm-type: #4ec9b0;
+    --cm-property: #9cdcfe;
+    --cm-qualifier: #d7ba7d;
+    --cm-operator: #d4d4d4;
+    --cm-meta: #569cd6;
+    --cm-comment: #6a9955;
+    --cm-error: #f48771;
+    --cm-match-bg: rgba(56, 139, 253, 0.22);
+    --cm-match-outline: rgba(121, 192, 255, 0.48);
+    --cm-occ-bg: rgba(234, 92, 0, 0.22);
+
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--oyiso-input);
+    border: 1px solid var(--cm-border);
     border-radius: var(--oyiso-radius-lg);
-    background: var(--oyiso-bg);
-    color: var(--oyiso-fg);
-    font-family: var(--oyiso-font-mono);
-    font-size: 13px;
-    line-height: 1.6;
+    background: var(--cm-bg);
+    box-shadow: var(--cm-shadow);
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-setting-body .CodeMirror:hover:not(.CodeMirror-focused) {
-    border-color: #b7c5dd;
+.oyiso-code-editor[data-theme="light"] {
+    --cm-bg: #ffffff;
+    --cm-bar: #f6f8fb;
+    --cm-status: #f8fafc;
+    --cm-border: var(--oyiso-input);
+    --cm-border-hover: #b7c5dd;
+    --cm-fg: #1f2328;
+    --cm-muted: #64748b;
+    --cm-gutter-bg: #fafbfd;
+    --cm-gutter-border: var(--oyiso-border);
+    --cm-gutter-fg: #94a3b8;
+    --cm-gutter-active: #1f2328;
+    --cm-active-line: rgba(56, 88, 233, 0.045);
+    --cm-selection: rgba(56, 88, 233, 0.16);
+    --cm-cursor: var(--oyiso-color-primary);
+    --cm-tool-fg: #64748b;
+    --cm-tool-hover-bg: rgba(15, 23, 42, 0.06);
+    --cm-tool-hover-fg: #0f172a;
+    --cm-tool-active-bg: rgba(56, 88, 233, 0.12);
+    --cm-tool-active-fg: var(--oyiso-color-primary);
+    --cm-badge-bg: rgba(15, 23, 42, 0.06);
+    --cm-badge-fg: #475569;
+    --cm-sep: var(--oyiso-border);
+    --cm-shadow: 0 1px 2px rgba(20, 25, 38, 0.03);
+    --cm-placeholder: #94a3b8;
+    --cm-scroll-thumb: rgba(100, 116, 139, 0.28);
+    --cm-scroll-thumb-hover: rgba(100, 116, 139, 0.48);
+    --cm-dialog-bg: #f8fafc;
+    --cm-dialog-input: #ffffff;
+    --cm-dialog-border: var(--oyiso-input);
+
+    /* VS Code Light+ Syntax Tokens */
+    --cm-tag: #800000;
+    --cm-bracket: #6e7781;
+    --cm-attribute: #e50000;
+    --cm-string: #0451a5;
+    --cm-keyword: #af00db;
+    --cm-atom: #0000ff;
+    --cm-number: #098658;
+    --cm-def: #795e26;
+    --cm-variable: #001080;
+    --cm-type: #267f99;
+    --cm-property: #001080;
+    --cm-qualifier: #800000;
+    --cm-operator: #1f2328;
+    --cm-meta: #0000ff;
+    --cm-comment: #008000;
+    --cm-error: #dc2626;
+    --cm-match-bg: rgba(56, 88, 233, 0.14);
+    --cm-match-outline: rgba(56, 88, 233, 0.45);
+    --cm-occ-bg: rgba(245, 158, 11, 0.2);
 }
 
-.oyiso-setting-body .CodeMirror.CodeMirror-focused {
+.oyiso-code-editor:hover:not(.is-focused) {
+    border-color: var(--cm-border-hover);
+}
+
+.oyiso-code-editor.is-focused {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
-.oyiso-setting-body .CodeMirror-gutters {
-    border-inline-end: 1px solid var(--oyiso-border);
-    background: #fafbfd;
+.oyiso-code-editor.is-fullscreen {
+    position: fixed;
+    inset: 28px;
+    z-index: 100200;
+    border-radius: var(--oyiso-radius-xl, 12px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
 }
 
-.oyiso-setting-body .CodeMirror-linenumber {
-    padding: 0 10px 0 8px;
-    color: #94a3b8;
+/* Header / Tab Bar */
+.oyiso-code-editor-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-block-size: 38px;
+    padding: 5px 10px 5px 14px;
+    border-block-end: 1px solid var(--cm-border);
+    background: var(--cm-bar);
+    user-select: none;
+}
+
+.oyiso-code-editor-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+}
+
+.oyiso-code-editor-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+    background: #e34c26;
+    flex: none;
+}
+
+.oyiso-code-editor-dot[data-lang="css"] { background: #38bdf8; }
+.oyiso-code-editor-dot[data-lang="js"] { background: #f0db4f; }
+.oyiso-code-editor-dot[data-lang="json"] { background: #cbcb41; }
+
+.oyiso-code-editor-filename {
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-mono);
     font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.oyiso-setting-body .CodeMirror-lines {
-    padding: 8px 0;
+.oyiso-code-editor-lang {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--cm-badge-bg);
+    color: var(--cm-badge-fg);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
 }
 
-.oyiso-setting-body .CodeMirror pre.CodeMirror-line,
-.oyiso-setting-body .CodeMirror pre.CodeMirror-line-like {
-    padding: 0 12px;
+.oyiso-code-editor-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
 }
 
-.oyiso-setting-body .CodeMirror-activeline-background {
+.oyiso-code-editor-sep {
+    inline-size: 1px;
+    block-size: 14px;
+    margin: 0 4px;
+    background: var(--cm-sep);
+}
+
+.oyiso-code-editor-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 27px;
+    block-size: 27px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cm-tool-fg);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.oyiso-code-editor-tool:hover:not(:disabled) {
+    background: var(--cm-tool-hover-bg);
+    color: var(--cm-tool-hover-fg);
+}
+
+.oyiso-code-editor-tool.is-active {
+    background: var(--cm-tool-active-bg);
+    color: var(--cm-tool-active-fg);
+}
+
+.oyiso-code-editor-tool.is-copied {
+    border-color: rgba(74, 222, 128, 0.3);
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+}
+
+.oyiso-code-editor[data-theme="light"] .oyiso-code-editor-tool.is-copied {
+    border-color: rgba(22, 163, 74, 0.25);
+    background: rgba(22, 163, 74, 0.1);
+    color: #15803d;
+}
+
+.oyiso-code-editor-tool.is-danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+}
+
+.oyiso-code-editor[data-theme="light"] .oyiso-code-editor-tool.is-danger:hover:not(:disabled) {
+    color: #dc2626;
+}
+
+.oyiso-code-editor-tool:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+}
+
+.oyiso-code-editor-tool:focus-visible {
+    outline: 2px solid var(--oyiso-color-primary);
+    outline-offset: -1px;
+}
+
+/* Editor Surface & Fallback Textarea */
+.oyiso-code-editor-surface {
+    position: relative;
+    min-inline-size: 0;
+    background: var(--cm-bg);
+}
+
+.oyiso-code-editor.is-fullscreen .oyiso-code-editor-surface {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.oyiso-settings .oyiso-code-editor-surface textarea.oyiso-code-textarea {
+    display: block;
+    inline-size: 100%;
+    block-size: var(--oyiso-code-editor-height, 240px);
+    min-block-size: 180px;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--cm-bg);
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-mono);
+    font-size: 13px;
+    line-height: 1.65;
+    box-shadow: none;
+    resize: none;
+}
+
+.oyiso-settings .oyiso-code-editor-surface textarea.oyiso-code-textarea:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-settings .oyiso-code-editor-surface textarea.oyiso-code-textarea::placeholder {
+    color: var(--cm-placeholder);
+}
+
+.oyiso-code-editor.is-fullscreen .oyiso-code-editor-surface textarea.oyiso-code-textarea {
+    flex: 1 1 auto;
+    block-size: 100%;
+}
+
+/* CodeMirror Core Styling */
+.oyiso-code-editor .CodeMirror {
+    height: var(--oyiso-code-editor-height, 240px);
+    min-block-size: 180px;
+    max-block-size: 680px;
+    border: 0;
+    border-radius: 0;
+    background: var(--cm-bg);
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-mono);
+    font-size: 13px;
+    line-height: 1.65;
+    box-shadow: none;
+}
+
+.oyiso-code-editor.is-fullscreen .CodeMirror {
+    flex: 1 1 auto;
+    height: 100%;
+    max-block-size: none;
+}
+
+.oyiso-code-editor .CodeMirror-gutters {
+    border-inline-end: 1px solid var(--cm-gutter-border);
+    background: var(--cm-gutter-bg);
+}
+
+.oyiso-code-editor .CodeMirror-linenumber {
+    padding: 0 8px 0 6px;
+    color: var(--cm-gutter-fg);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-code-editor .CodeMirror-lines {
+    padding: 10px 0;
+}
+
+.oyiso-code-editor .CodeMirror pre.CodeMirror-line,
+.oyiso-code-editor .CodeMirror pre.CodeMirror-line-like {
+    padding: 0 14px;
+}
+
+.oyiso-code-editor .CodeMirror pre.CodeMirror-placeholder {
+    color: var(--cm-placeholder);
+    font-style: italic;
+}
+
+.oyiso-code-editor .CodeMirror-activeline-background {
     background: transparent;
 }
 
-.oyiso-setting-body .CodeMirror-focused .CodeMirror-activeline-background {
-    background: rgba(56, 88, 233, 0.045);
+.oyiso-code-editor .CodeMirror-focused .CodeMirror-activeline-background {
+    background: var(--cm-active-line);
 }
 
-.oyiso-setting-body .CodeMirror-focused .CodeMirror-activeline-gutter .CodeMirror-linenumber {
-    color: var(--oyiso-fg);
+.oyiso-code-editor .CodeMirror-focused .CodeMirror-activeline-gutter .CodeMirror-linenumber {
+    color: var(--cm-gutter-active);
+    font-weight: 500;
 }
 
-.oyiso-setting-body .CodeMirror-selected {
-    background: rgba(56, 88, 233, 0.14);
+.oyiso-code-editor .CodeMirror-selected {
+    background: var(--cm-selection);
 }
 
-.oyiso-setting-body .CodeMirror-cursor {
-    border-left-color: var(--oyiso-color-primary);
+.oyiso-code-editor .CodeMirror-focused .CodeMirror-selected {
+    background: var(--cm-selection);
 }
 
-.oyiso-setting-body .CodeMirror-scroll {
-    box-sizing: content-box;
-    overflow-x: hidden !important;
+.oyiso-code-editor .CodeMirror-cursor {
+    border-inline-start: 2px solid var(--cm-cursor);
 }
 
-.oyiso-setting-body :is(.CodeMirror-hscrollbar, .CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler) {
-    display: none !important;
+/* Fold Gutter & Fold Marker */
+.oyiso-code-editor .CodeMirror-foldgutter {
+    inline-size: 16px;
 }
 
-.oyiso-setting-body .CodeMirror-vscrollbar {
+.oyiso-code-editor .CodeMirror-foldgutter-open,
+.oyiso-code-editor .CodeMirror-foldgutter-folded {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cm-gutter-fg);
+    font-size: 10px;
+    line-height: 1.65;
+    opacity: 0.45;
+    transition: opacity 140ms ease, color 140ms ease;
+}
+
+.oyiso-code-editor .CodeMirror-gutters:hover .CodeMirror-foldgutter-open,
+.oyiso-code-editor .CodeMirror-foldgutter-folded {
+    opacity: 1;
+}
+
+.oyiso-code-editor .CodeMirror-foldgutter-open:hover,
+.oyiso-code-editor .CodeMirror-foldgutter-folded:hover {
+    color: var(--cm-gutter-active);
+}
+
+.oyiso-code-editor .CodeMirror-foldgutter-open::after {
+    content: "\25BE";
+}
+
+.oyiso-code-editor .CodeMirror-foldgutter-folded::after {
+    content: "\25B8";
+}
+
+.oyiso-code-editor .CodeMirror-foldmarker {
+    display: inline-block;
+    margin: 0 3px;
+    padding: 0 6px;
+    border: 1px solid var(--cm-border-hover);
+    border-radius: 4px;
+    background: var(--cm-badge-bg);
+    color: var(--cm-muted);
+    text-shadow: none;
+    font-family: var(--oyiso-font-mono);
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+/* Lint Gutter Markers & Wavy Underlines */
+.oyiso-code-editor .CodeMirror-lint-markers {
+    inline-size: 16px;
+}
+
+.oyiso-code-editor .CodeMirror-lint-marker-error,
+.oyiso-code-editor .CodeMirror-lint-marker-warning,
+.oyiso-code-editor .CodeMirror-lint-marker-multiple {
+    position: relative;
+    background: none;
+}
+
+.oyiso-code-editor .CodeMirror-lint-marker-error::after,
+.oyiso-code-editor .CodeMirror-lint-marker-warning::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+}
+
+.oyiso-code-editor .CodeMirror-lint-marker-error::after {
+    background: #f14c4c;
+    box-shadow: 0 0 0 2px rgba(241, 76, 76, 0.22);
+}
+
+.oyiso-code-editor .CodeMirror-lint-marker-warning::after {
+    background: #cca700;
+    box-shadow: 0 0 0 2px rgba(204, 167, 0, 0.22);
+}
+
+.oyiso-code-editor .CodeMirror-lint-mark-error {
+    background-image: none;
+    text-decoration: underline wavy #f14c4c;
+    text-underline-offset: 2px;
+}
+
+.oyiso-code-editor .CodeMirror-lint-mark-warning {
+    background-image: none;
+    text-decoration: underline wavy #cca700;
+    text-underline-offset: 2px;
+}
+
+/* Matching Brackets, Tags & Selection Occurrences */
+.oyiso-code-editor .CodeMirror span.CodeMirror-matchingbracket {
+    color: inherit;
+    background: var(--cm-match-bg);
+    outline: 1px solid var(--cm-match-outline);
+    border-radius: 2px;
+}
+
+.oyiso-code-editor .CodeMirror span.CodeMirror-nonmatchingbracket {
+    color: var(--cm-error);
+    background: rgba(241, 76, 76, 0.16);
+}
+
+.oyiso-code-editor .CodeMirror .CodeMirror-matchingtag {
+    background: var(--cm-match-bg);
+    border-radius: 2px;
+}
+
+.oyiso-code-editor .CodeMirror .cm-matchhighlight {
+    background: var(--cm-occ-bg);
+    border-radius: 2px;
+}
+
+/* VS Code Find Bar (Ctrl+F) */
+.oyiso-code-editor .CodeMirror-dialog {
+    position: absolute;
+    inset-inline-start: auto;
+    inset-inline-end: 12px;
+    inset-block-start: 8px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-inline-size: calc(100% - 24px);
+    padding: 6px 10px;
+    border: 1px solid var(--cm-dialog-border);
+    border-radius: 8px;
+    background: var(--cm-dialog-bg);
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.oyiso-code-editor .CodeMirror-dialog input.CodeMirror-search-field {
+    inline-size: 180px;
+    padding: 3px 8px;
+    border: 1px solid var(--cm-dialog-border);
+    border-radius: 5px;
+    background: var(--cm-dialog-input);
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.oyiso-code-editor .CodeMirror-dialog input.CodeMirror-search-field:focus {
+    outline: none;
+    border-color: var(--oyiso-color-primary);
+}
+
+.oyiso-code-editor .CodeMirror-search-hint {
+    color: var(--cm-muted);
+    font-size: 11px;
+}
+
+/* Scrollbars */
+.oyiso-code-editor .CodeMirror-scrollbar-filler,
+.oyiso-code-editor .CodeMirror-gutter-filler {
+    background: var(--cm-bg);
+}
+
+.oyiso-code-editor .CodeMirror-vscrollbar,
+.oyiso-code-editor .CodeMirror-hscrollbar {
     scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.36) transparent;
+    scrollbar-color: var(--cm-scroll-thumb) transparent;
 }
 
-.oyiso-setting-body .CodeMirror-vscrollbar::-webkit-scrollbar {
-    width: 8px;
+.oyiso-code-editor .CodeMirror-vscrollbar::-webkit-scrollbar,
+.oyiso-code-editor .CodeMirror-hscrollbar::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
 }
 
-.oyiso-setting-body .CodeMirror-vscrollbar::-webkit-scrollbar-track {
+.oyiso-code-editor .CodeMirror-vscrollbar::-webkit-scrollbar-track,
+.oyiso-code-editor .CodeMirror-hscrollbar::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.oyiso-setting-body .CodeMirror-vscrollbar::-webkit-scrollbar-thumb {
+.oyiso-code-editor .CodeMirror-vscrollbar::-webkit-scrollbar-thumb,
+.oyiso-code-editor .CodeMirror-hscrollbar::-webkit-scrollbar-thumb {
     border: 2px solid transparent;
     border-radius: 999px;
-    background: rgba(100, 116, 139, 0.36);
+    background: var(--cm-scroll-thumb);
     background-clip: content-box;
 }
 
-.oyiso-setting-body .CodeMirror-vscrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(100, 116, 139, 0.56);
+.oyiso-code-editor .CodeMirror-vscrollbar::-webkit-scrollbar-thumb:hover,
+.oyiso-code-editor .CodeMirror-hscrollbar::-webkit-scrollbar-thumb:hover {
+    background: var(--cm-scroll-thumb-hover);
     background-clip: content-box;
 }
 
-.oyiso-setting-body .CodeMirror .cm-tag { color: #2563eb; }
-.oyiso-setting-body .CodeMirror .cm-attribute { color: #0f766e; }
-.oyiso-setting-body .CodeMirror .cm-string { color: #b45309; }
-.oyiso-setting-body .CodeMirror .cm-keyword { color: #7c3aed; }
-.oyiso-setting-body .CodeMirror .cm-comment { color: #94a3b8; font-style: italic; }
-.oyiso-setting-body .CodeMirror .cm-number { color: #0284c7; }
+/* VS Code Syntax Token Colors */
+.oyiso-code-editor .CodeMirror .cm-tag { color: var(--cm-tag); }
+.oyiso-code-editor .CodeMirror .cm-bracket { color: var(--cm-bracket); }
+.oyiso-code-editor .CodeMirror .cm-attribute { color: var(--cm-attribute); }
+.oyiso-code-editor .CodeMirror .cm-string,
+.oyiso-code-editor .CodeMirror .cm-string-2 { color: var(--cm-string); }
+.oyiso-code-editor .CodeMirror .cm-keyword { color: var(--cm-keyword); }
+.oyiso-code-editor .CodeMirror .cm-atom { color: var(--cm-atom); }
+.oyiso-code-editor .CodeMirror .cm-number { color: var(--cm-number); }
+.oyiso-code-editor .CodeMirror .cm-def { color: var(--cm-def); }
+.oyiso-code-editor .CodeMirror .cm-variable,
+.oyiso-code-editor .CodeMirror .cm-variable-2 { color: var(--cm-variable); }
+.oyiso-code-editor .CodeMirror .cm-variable-3,
+.oyiso-code-editor .CodeMirror .cm-type { color: var(--cm-type); }
+.oyiso-code-editor .CodeMirror .cm-property { color: var(--cm-property); }
+.oyiso-code-editor .CodeMirror .cm-qualifier,
+.oyiso-code-editor .CodeMirror .cm-builtin { color: var(--cm-qualifier); }
+.oyiso-code-editor .CodeMirror .cm-operator { color: var(--cm-operator); }
+.oyiso-code-editor .CodeMirror .cm-meta { color: var(--cm-meta); }
+.oyiso-code-editor .CodeMirror .cm-comment { color: var(--cm-comment); font-style: italic; }
+.oyiso-code-editor .CodeMirror .cm-error { color: var(--cm-error); }
+
+/* Status Bar & Resize Grip */
+.oyiso-code-editor-status {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-block-size: 28px;
+    padding: 0 12px;
+    border-block-start: 1px solid var(--cm-border);
+    background: var(--cm-status);
+    color: var(--cm-muted);
+    font-size: 11.5px;
+    line-height: 1;
+    user-select: none;
+}
+
+.oyiso-code-editor-status-left,
+.oyiso-code-editor-status-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-inline-size: 0;
+}
+
+.oyiso-code-editor-lint-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--cm-muted);
+}
+
+.oyiso-code-editor-lint-ok svg {
+    color: #22c55e;
+}
+
+.oyiso-code-editor-lint-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+    margin-inline-start: -6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+}
+
+.oyiso-code-editor-lint-btn:hover {
+    background: var(--cm-tool-hover-bg);
+}
+
+.oyiso-code-editor-lint-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-code-editor-lint-item.is-error { color: #f87171; }
+.oyiso-code-editor-lint-item.is-warning { color: #facc15; }
+.oyiso-code-editor[data-theme="light"] .oyiso-code-editor-lint-item.is-error { color: #dc2626; }
+.oyiso-code-editor[data-theme="light"] .oyiso-code-editor-lint-item.is-warning { color: #b45309; }
+
+.oyiso-code-editor-stat {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-code-editor-resize {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: -6px;
+    cursor: ns-resize;
+    background: linear-gradient(
+        135deg,
+        transparent 0 42%,
+        var(--cm-muted) 42% 50%,
+        transparent 50% 66%,
+        var(--cm-muted) 66% 74%,
+        transparent 74%
+    );
+    opacity: 0.45;
+    transition: opacity 140ms ease;
+}
+
+.oyiso-code-editor-resize:hover {
+    opacity: 0.9;
+}
+
+/* Body-Portal Popups: Autocomplete Hints & Lint Tooltip */
+body.oyiso-cm-popup-themed .CodeMirror-hints {
+    z-index: 100300;
+    min-inline-size: 180px;
+    max-block-size: 220px;
+    padding: 4px;
+    border: 1px solid #d5dfee;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12.5px;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-hint {
+    padding: 4px 10px;
+    border-radius: 5px;
+    color: #1f2328;
+    line-height: 1.5;
+}
+
+body.oyiso-cm-popup-themed li.CodeMirror-hint-active {
+    background: var(--oyiso-color-primary, #3858e9);
+    color: #ffffff;
+}
+
+body.oyiso-cm-popup-dark .CodeMirror-hints {
+    border-color: #3e3e42;
+    background: #252526;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+body.oyiso-cm-popup-dark .CodeMirror-hint {
+    color: #d4d4d4;
+}
+
+body.oyiso-cm-popup-dark li.CodeMirror-hint-active {
+    background: #04395e;
+    color: #ffffff;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-tooltip {
+    z-index: 100300;
+    max-inline-size: 420px;
+    padding: 8px 12px;
+    border: 1px solid #d5dfee;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1f2328;
+    font-family: var(--oyiso-font-sans);
+    font-size: 12px;
+    line-height: 1.5;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+
+body.oyiso-cm-popup-dark .CodeMirror-lint-tooltip {
+    border-color: #3e3e42;
+    background: #252526;
+    color: #e5e7eb;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-error,
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning {
+    padding-inline-start: 16px;
+    background: none;
+    position: relative;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before,
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 2px;
+    inset-block-start: 6px;
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 999px;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before {
+    background: #f14c4c;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
+    background: #cca700;
+}
+
+@media (max-width: 782px) {
+    .oyiso-code-editor.is-fullscreen {
+        inset: 12px;
+    }
+
+    .oyiso-code-editor-status-right .oyiso-code-editor-stat:nth-child(n+3) {
+        display: none;
+    }
+}
 
 .oyiso-setting-unit {
     color: var(--oyiso-muted-fg);

@@ -1,0 +1,670 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import {
+    AlertCircle,
+    AlertTriangle,
+    Check,
+    CheckCircle2,
+    Copy,
+    Maximize2,
+    Minimize2,
+    Moon,
+    Search,
+    Sun,
+    Trash2,
+    WandSparkles,
+    WrapText,
+} from 'lucide-react';
+import { SettingsTooltip } from './form-controls';
+
+const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
+const THEME_EVENT = 'oyiso-code-editor-theme';
+const MIN_HEIGHT = 180;
+const MAX_HEIGHT = 680;
+const DEFAULT_HEIGHT = 240;
+
+const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
+
+function readStoredTheme() {
+    try {
+        const stored = window.localStorage?.getItem(THEME_STORAGE_KEY);
+        if (stored === 'light' || stored === 'dark') return stored;
+    } catch {
+        // Ignore storage errors in restricted environments.
+    }
+    return 'dark';
+}
+
+function persistTheme(nextTheme) {
+    try {
+        window.localStorage?.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+        // Ignore storage errors in restricted environments.
+    }
+    document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: nextTheme }));
+}
+
+function syncBodyPopupTheme(theme) {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.body.classList.add('oyiso-cm-popup-themed');
+    document.body.classList.toggle('oyiso-cm-popup-dark', theme === 'dark');
+}
+
+function resolveModeMeta(field) {
+    const rawMode = field?.settings?.mode;
+    const modeName = typeof rawMode === 'string'
+        ? rawMode.toLowerCase()
+        : typeof rawMode?.name === 'string'
+            ? rawMode.name.toLowerCase()
+            : 'htmlmixed';
+
+    let lang = 'HTML';
+    let dot = 'html';
+    let ext = 'html';
+    if (modeName.includes('css')) {
+        lang = 'CSS';
+        dot = 'css';
+        ext = 'css';
+    } else if (modeName.includes('json')) {
+        lang = 'JSON';
+        dot = 'json';
+        ext = 'json';
+    } else if (modeName.includes('javascript') || modeName === 'js') {
+        lang = 'JS';
+        dot = 'js';
+        ext = 'js';
+    }
+
+    let filename = typeof field?.settings?.filename === 'string' ? field.settings.filename.trim() : '';
+    if (!filename) {
+        const id = String(field?.id || '');
+        if (id.includes('head')) filename = `head.${ext}`;
+        else if (id.includes('footer')) filename = `footer.${ext}`;
+        else filename = `snippet.${ext}`;
+    }
+
+    const placeholder = typeof field?.settings?.placeholder === 'string'
+        ? field.settings.placeholder
+        : `<!-- 在此输入 ${lang} 代码 -->`;
+
+    return { lang, dot, filename, placeholder };
+}
+
+async function copyTextToClipboard(value) {
+    if (!value) return false;
+    if (navigator?.clipboard?.writeText) {
+        try {
+            await navigator.clipboard.writeText(value);
+            return true;
+        } catch {
+            // Fall through to execCommand fallback.
+        }
+    }
+    try {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        helper.style.pointerEvents = 'none';
+        document.body.appendChild(helper);
+        helper.select();
+        const ok = document.execCommand('copy');
+        helper.remove();
+        return ok;
+    } catch {
+        return false;
+    }
+}
+
+function EditorToolButton({ label, active = false, disabled = false, danger = false, copied = false, onClick, children }) {
+    return (
+        <SettingsTooltip content={label}>
+            <button
+                type="button"
+                className={
+                    'oyiso-code-editor-tool'
+                    + (active ? ' is-active' : '')
+                    + (danger ? ' is-danger' : '')
+                    + (copied ? ' is-copied' : '')
+                }
+                aria-label={label}
+                aria-pressed={active ? 'true' : undefined}
+                disabled={disabled}
+                onMouseDown={event => event.preventDefault()}
+                onClick={onClick}
+            >
+                {children}
+            </button>
+        </SettingsTooltip>
+    );
+}
+
+export function CodeEditor({ field, config, inputProps }) {
+    const initialValue = text(field.value);
+    const meta = useMemo(() => resolveModeMeta(field), [field]);
+
+    const [theme, setTheme] = useState(readStoredTheme);
+    const [wrap, setWrap] = useState(true);
+    const [fullscreen, setFullscreen] = useState(false);
+    const [focused, setFocused] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [height, setHeight] = useState(() => {
+        const parsed = Number(field?.settings?.height);
+        return Number.isFinite(parsed) && parsed >= MIN_HEIGHT ? Math.min(MAX_HEIGHT, parsed) : DEFAULT_HEIGHT;
+    });
+    const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
+    const [stats, setStats] = useState(() => ({
+        lines: initialValue ? initialValue.split(/\r?\n/).length : 1,
+        chars: initialValue.length,
+        empty: initialValue.trim().length === 0,
+    }));
+    const [lintState, setLintState] = useState({ errors: 0, warnings: 0, first: null });
+    const [hasCodeMirror, setHasCodeMirror] = useState(false);
+
+    const textareaRef = useRef(null);
+    const editorRef = useRef(null);
+    const copyTimerRef = useRef(0);
+    const themeRef = useRef(theme);
+    const wrapRef = useRef(wrap);
+    const settingsRef = useRef({ fieldSettings: field.settings, codeEditor: config?.codeEditor, placeholder: meta.placeholder });
+    themeRef.current = theme;
+    wrapRef.current = wrap;
+    settingsRef.current = { fieldSettings: field.settings, codeEditor: config?.codeEditor, placeholder: meta.placeholder };
+
+    useEffect(() => {
+        function onThemeSync(event) {
+            const next = event?.detail;
+            if (next === 'dark' || next === 'light') {
+                setTheme(next);
+            }
+        }
+        document.addEventListener(THEME_EVENT, onThemeSync);
+        return () => document.removeEventListener(THEME_EVENT, onThemeSync);
+    }, []);
+
+    useEffect(() => {
+        if (focused) syncBodyPopupTheme(theme);
+    }, [theme, focused]);
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    }, []);
+
+    useEffect(() => {
+        if (!fullscreen) return undefined;
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const frame = requestAnimationFrame(() => editorRef.current?.refresh?.());
+        function onKeyDown(event) {
+            if (event.key === 'Escape') {
+                const cm = editorRef.current;
+                if (cm?.state?.completionActive) return;
+                event.preventDefault();
+                setFullscreen(false);
+            }
+        }
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            cancelAnimationFrame(frame);
+            document.body.style.overflow = prevOverflow;
+            document.removeEventListener('keydown', onKeyDown);
+            requestAnimationFrame(() => editorRef.current?.refresh?.());
+        };
+    }, [fullscreen]);
+
+    const syncStatsFromValue = useCallback(value => {
+        const str = typeof value === 'string' ? value : '';
+        setStats({
+            lines: str ? str.split(/\r?\n/).length : 1,
+            chars: str.length,
+            empty: str.trim().length === 0,
+        });
+    }, []);
+
+    useLayoutEffect(() => {
+        const textarea = textareaRef.current;
+        const { codeEditor, fieldSettings, placeholder } = settingsRef.current;
+        if (!codeEditor || !window.wp?.codeEditor || !textarea) {
+            setHasCodeMirror(false);
+            return undefined;
+        }
+
+        const {
+            filename: _filename,
+            placeholder: _placeholder,
+            height: _height,
+            language: _language,
+            ...cmOverrides
+        } = fieldSettings || {};
+
+        const baseCm = codeEditor.codemirror || {};
+        const baseGutters = Array.isArray(baseCm.gutters) ? baseCm.gutters : [];
+        const gutters = Array.from(new Set([
+            ...baseGutters,
+            'CodeMirror-lint-markers',
+            'CodeMirror-linenumbers',
+            'CodeMirror-foldgutter',
+        ]));
+
+        const handleLintUpdate = annotations => {
+            const list = Array.isArray(annotations) ? annotations : [];
+            let errors = 0;
+            let warnings = 0;
+            for (const item of list) {
+                if (item?.severity === 'error') errors += 1;
+                else warnings += 1;
+            }
+            const first = list.find(item => item?.severity === 'error') || list[0] || null;
+            setLintState({ errors, warnings, first });
+        };
+
+        const lintConfig = baseCm.lint
+            ? {
+                ...(typeof baseCm.lint === 'object' ? baseCm.lint : {}),
+                onUpdateLinting: handleLintUpdate,
+            }
+            : false;
+
+        const instance = window.wp.codeEditor.initialize(textarea, {
+            ...codeEditor,
+            htmlhint: {
+                ...(codeEditor.htmlhint || {}),
+                'doctype-first': false,
+                'space-tab-mixed-disabled': false,
+            },
+            codemirror: {
+                ...baseCm,
+                lint: lintConfig,
+                indentUnit: 2,
+                tabSize: 2,
+                indentWithTabs: false,
+                lineNumbers: true,
+                lineWrapping: wrapRef.current,
+                styleActiveLine: true,
+                matchBrackets: true,
+                matchTags: { bothTags: true },
+                autoCloseBrackets: true,
+                autoCloseTags: true,
+                foldGutter: true,
+                gutters,
+                highlightSelectionMatches: { showToken: /\w/, annotateScrollbar: false },
+                placeholder,
+                ...cmOverrides,
+                extraKeys: {
+                    ...(baseCm.extraKeys || {}),
+                    Tab: cm => {
+                        if (cm.somethingSelected()) {
+                            cm.indentSelection('add');
+                        } else {
+                            cm.replaceSelection('  ', 'end', '+input');
+                        }
+                    },
+                    'Shift-Tab': cm => cm.indentSelection('subtract'),
+                    'Shift-Alt-F': cm => {
+                        cm.operation(() => {
+                            const total = cm.lineCount();
+                            for (let line = 0; line < total; line += 1) {
+                                cm.indentLine(line, 'smart');
+                            }
+                        });
+                    },
+                    F11: () => setFullscreen(prev => !prev),
+                },
+            },
+        });
+
+        const editor = instance?.codemirror;
+        if (!editor) {
+            setHasCodeMirror(false);
+            return undefined;
+        }
+        editorRef.current = editor;
+        setHasCodeMirror(true);
+
+        function updateValue() {
+            editor.save();
+            syncStatsFromValue(editor.getValue());
+            notifyChange(textarea);
+        }
+
+        function updateCursor() {
+            const head = editor.getCursor('head');
+            const selected = editor.getSelection()?.length || 0;
+            setCursor({ line: head.line + 1, col: head.ch + 1, selected });
+        }
+
+        function onFocus() {
+            setFocused(true);
+            syncBodyPopupTheme(themeRef.current);
+        }
+
+        function onBlur() {
+            setFocused(false);
+        }
+
+        function onStartCompletion() {
+            syncBodyPopupTheme(themeRef.current);
+        }
+
+        function refresh() {
+            if (textarea.closest('[data-section-id]:not([hidden])')) {
+                requestAnimationFrame(() => editor.refresh());
+            }
+        }
+
+        editor.on('change', updateValue);
+        editor.on('cursorActivity', updateCursor);
+        editor.on('focus', onFocus);
+        editor.on('blur', onBlur);
+        editor.on('startCompletion', onStartCompletion);
+        document.addEventListener('oyiso-settings-section', refresh);
+        syncStatsFromValue(editor.getValue());
+        updateCursor();
+        refresh();
+
+        return () => {
+            document.removeEventListener('oyiso-settings-section', refresh);
+            editor.off('change', updateValue);
+            editor.off('cursorActivity', updateCursor);
+            editor.off('focus', onFocus);
+            editor.off('blur', onBlur);
+            editor.off('startCompletion', onStartCompletion);
+            editorRef.current = null;
+            if (textarea.parentNode) {
+                editor.toTextArea();
+            } else {
+                editor.getWrapperElement?.()?.remove();
+            }
+        };
+    }, [field.key, syncStatsFromValue]);
+
+    useEffect(() => {
+        const cm = editorRef.current;
+        if (!cm) return;
+        cm.setOption('lineWrapping', wrap);
+        cm.refresh();
+    }, [wrap]);
+
+    useEffect(() => {
+        const cm = editorRef.current;
+        if (!cm || fullscreen) return;
+        cm.refresh();
+    }, [height, fullscreen]);
+
+    const readCurrentValue = useCallback(() => {
+        if (editorRef.current) return editorRef.current.getValue();
+        return textareaRef.current?.value ?? '';
+    }, []);
+
+    const handleFormat = useCallback(() => {
+        const cm = editorRef.current;
+        if (!cm) return;
+        cm.operation(() => {
+            if (cm.somethingSelected()) {
+                const from = cm.getCursor('from').line;
+                const to = cm.getCursor('to').line;
+                for (let line = from; line <= to; line += 1) {
+                    cm.indentLine(line, 'smart');
+                }
+            } else {
+                const total = cm.lineCount();
+                for (let line = 0; line < total; line += 1) {
+                    cm.indentLine(line, 'smart');
+                }
+            }
+        });
+        cm.focus();
+    }, []);
+
+    const handleSearch = useCallback(() => {
+        const cm = editorRef.current;
+        if (!cm) return;
+        cm.focus();
+        cm.execCommand('findPersistent');
+    }, []);
+
+    const handleCopy = useCallback(async () => {
+        const value = readCurrentValue();
+        if (!value) return;
+        const ok = await copyTextToClipboard(value);
+        if (!ok) return;
+        setCopied(true);
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    }, [readCurrentValue]);
+
+    const handleClear = useCallback(() => {
+        const cm = editorRef.current;
+        if (cm) {
+            cm.setValue('');
+            cm.focus();
+            return;
+        }
+        const el = textareaRef.current;
+        if (!el) return;
+        el.value = '';
+        syncStatsFromValue('');
+        notifyChange(el);
+        el.focus();
+    }, [syncStatsFromValue]);
+
+    const handleToggleTheme = useCallback(() => {
+        const next = theme === 'dark' ? 'light' : 'dark';
+        setTheme(next);
+        persistTheme(next);
+        syncBodyPopupTheme(next);
+    }, [theme]);
+
+    const handleJumpFirstLint = useCallback(() => {
+        const cm = editorRef.current;
+        const target = lintState.first?.from;
+        if (!cm || !target) return;
+        cm.focus();
+        cm.setCursor(target);
+        cm.scrollIntoView(target, 60);
+    }, [lintState.first]);
+
+    const handleResizePointerDown = useCallback(event => {
+        if (fullscreen || event.button !== 0) return;
+        event.preventDefault();
+        const startY = event.clientY;
+        const startHeight = height;
+
+        function onMove(moveEvent) {
+            const next = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(startHeight + (moveEvent.clientY - startY))));
+            setHeight(next);
+        }
+
+        function onUp() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+            editorRef.current?.refresh?.();
+        }
+
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'ns-resize';
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+    }, [fullscreen, height]);
+
+    const handleFallbackChange = useCallback(event => {
+        const el = event.currentTarget;
+        syncStatsFromValue(el.value);
+        notifyChange(el);
+    }, [syncStatsFromValue]);
+
+    const handleFallbackSelect = useCallback(event => {
+        const el = event.currentTarget;
+        const before = el.value.slice(0, el.selectionStart || 0);
+        const parts = before.split(/\r?\n/);
+        setCursor({
+            line: parts.length,
+            col: parts[parts.length - 1].length + 1,
+            selected: Math.max(0, (el.selectionEnd || 0) - (el.selectionStart || 0)),
+        });
+    }, []);
+
+    const hasLintIssues = lintState.errors > 0 || lintState.warnings > 0;
+
+    return (
+        <div
+            className={'oyiso-code-editor-wrap' + (fullscreen ? ' is-fullscreen' : '')}
+            data-code-editor=""
+            data-theme={theme}
+        >
+            {fullscreen ? (
+                <div
+                    className="oyiso-code-editor-backdrop"
+                    aria-hidden="true"
+                    onClick={() => setFullscreen(false)}
+                />
+            ) : null}
+
+            <div
+                className={'oyiso-code-editor' + (focused ? ' is-focused' : '') + (fullscreen ? ' is-fullscreen' : '')}
+                data-theme={theme}
+                style={!fullscreen ? { '--oyiso-code-editor-height': `${height}px` } : undefined}
+            >
+                <div className="oyiso-code-editor-bar">
+                    <div className="oyiso-code-editor-tab">
+                        <span className="oyiso-code-editor-dot" data-lang={meta.dot} aria-hidden="true" />
+                        <span className="oyiso-code-editor-filename">{meta.filename}</span>
+                        <span className="oyiso-code-editor-lang">{meta.lang}</span>
+                    </div>
+
+                    <div className="oyiso-code-editor-actions">
+                        {hasCodeMirror ? (
+                            <>
+                                <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
+                                    <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                </EditorToolButton>
+                                <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty} onClick={handleFormat}>
+                                    <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                </EditorToolButton>
+                                <EditorToolButton
+                                    label={wrap ? '关闭自动换行' : '开启自动换行'}
+                                    active={wrap}
+                                    onClick={() => setWrap(prev => !prev)}
+                                >
+                                    <WrapText size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                </EditorToolButton>
+                                <span className="oyiso-code-editor-sep" aria-hidden="true" />
+                            </>
+                        ) : null}
+
+                        <EditorToolButton
+                            label={theme === 'dark' ? '切换浅色主题' : '切换 VS Code 暗色'}
+                            onClick={handleToggleTheme}
+                        >
+                            {theme === 'dark'
+                                ? <Sun size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                : <Moon size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                        </EditorToolButton>
+
+                        <EditorToolButton
+                            label={copied ? '已复制' : '复制代码'}
+                            disabled={stats.empty}
+                            copied={copied}
+                            onClick={handleCopy}
+                        >
+                            {copied
+                                ? <Check size={13.5} strokeWidth={2.2} aria-hidden="true" />
+                                : <Copy size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                        </EditorToolButton>
+
+                        <EditorToolButton
+                            label="清空代码"
+                            danger
+                            disabled={stats.empty}
+                            onClick={handleClear}
+                        >
+                            <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                        </EditorToolButton>
+
+                        <span className="oyiso-code-editor-sep" aria-hidden="true" />
+
+                        <EditorToolButton
+                            label={fullscreen ? '退出全屏 (Esc)' : '全屏编辑 (F11)'}
+                            active={fullscreen}
+                            onClick={() => setFullscreen(prev => !prev)}
+                        >
+                            {fullscreen
+                                ? <Minimize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                : <Maximize2 size={13.5} strokeWidth={1.85} aria-hidden="true" />}
+                        </EditorToolButton>
+                    </div>
+                </div>
+
+                <div className="oyiso-code-editor-surface">
+                    <textarea
+                        ref={textareaRef}
+                        {...inputProps}
+                        className="oyiso-code-textarea"
+                        defaultValue={initialValue}
+                        placeholder={meta.placeholder}
+                        spellCheck={false}
+                        rows={10}
+                        onChange={!hasCodeMirror ? handleFallbackChange : undefined}
+                        onKeyUp={!hasCodeMirror ? handleFallbackSelect : undefined}
+                        onClick={!hasCodeMirror ? handleFallbackSelect : undefined}
+                        onFocus={!hasCodeMirror ? () => setFocused(true) : undefined}
+                        onBlur={!hasCodeMirror ? () => setFocused(false) : undefined}
+                    />
+                </div>
+
+                <div className="oyiso-code-editor-status">
+                    <div className="oyiso-code-editor-status-left">
+                        {hasLintIssues ? (
+                            <button
+                                type="button"
+                                className="oyiso-code-editor-lint-btn"
+                                data-tone={lintState.errors > 0 ? 'error' : 'warning'}
+                                onClick={handleJumpFirstLint}
+                            >
+                                {lintState.errors > 0 ? (
+                                    <span className="oyiso-code-editor-lint-item is-error">
+                                        <AlertCircle size={12} strokeWidth={2} aria-hidden="true" />
+                                        {lintState.errors}
+                                    </span>
+                                ) : null}
+                                {lintState.warnings > 0 ? (
+                                    <span className="oyiso-code-editor-lint-item is-warning">
+                                        <AlertTriangle size={12} strokeWidth={2} aria-hidden="true" />
+                                        {lintState.warnings}
+                                    </span>
+                                ) : null}
+                            </button>
+                        ) : (
+                            <span className="oyiso-code-editor-lint-ok">
+                                <CheckCircle2 size={12} strokeWidth={1.9} aria-hidden="true" />
+                                <span>{stats.empty ? '就绪' : '语法正常'}</span>
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="oyiso-code-editor-status-right">
+                        <span className="oyiso-code-editor-stat">
+                            行 {cursor.line}, 列 {cursor.col}
+                            {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
+                        </span>
+                        <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
+                        <span className="oyiso-code-editor-stat">Spaces: 2</span>
+                        <span className="oyiso-code-editor-stat">UTF-8</span>
+                        {!fullscreen ? (
+                            <span
+                                className="oyiso-code-editor-resize"
+                                role="separator"
+                                aria-orientation="horizontal"
+                                aria-label="拖拽调整编辑器高度"
+                                onPointerDown={handleResizePointerDown}
+                            />
+                        ) : null}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

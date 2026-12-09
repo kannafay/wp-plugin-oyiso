@@ -55,7 +55,8 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',
-                    'theme' => 'default',
+                    'filename' => 'head.html',
+                    'placeholder' => '<!-- 在此输入注入到 <head> 的 Meta、CSS 或统计脚本 -->',
                 ],
             ],
             [
@@ -66,7 +67,8 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',
-                    'theme' => 'default',
+                    'filename' => 'footer.html',
+                    'placeholder' => '<!-- 在此输入注入到 </body> 前的延迟脚本或 HTML -->',
                 ],
             ],
         ]

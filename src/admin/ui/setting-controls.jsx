@@ -8,6 +8,7 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect, SettingsTooltip } from './form-controls';
+import { CodeEditor } from './code-editor';
 import { RichEditor } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
@@ -884,49 +885,6 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
     );
 }
 
-function CodeEditor({ field, config }) {
-    const element = useRef(null);
-    const settingsRef = useRef({ fieldSettings: field.settings, codeEditor: config.codeEditor });
-    settingsRef.current = { fieldSettings: field.settings, codeEditor: config.codeEditor };
-    useLayoutEffect(() => {
-        const textarea = element.current;
-        const { codeEditor, fieldSettings } = settingsRef.current;
-        if (!codeEditor || !window.wp?.codeEditor || !textarea) return;
-        const editor = window.wp.codeEditor.initialize(textarea, {
-            ...codeEditor,
-            codemirror: {
-                ...codeEditor.codemirror,
-                lineWrapping: true,
-                ...fieldSettings,
-            },
-        }).codemirror;
-        function update() {
-            editor.save();
-            notifyChange(textarea);
-        }
-        function refresh() {
-            if (textarea.closest('[data-section-id]:not([hidden])')) requestAnimationFrame(() => editor.refresh());
-        }
-        editor.on('change', update);
-        document.addEventListener('oyiso-settings-section', refresh);
-        refresh();
-        return () => {
-            document.removeEventListener('oyiso-settings-section', refresh);
-            editor.off('change', update);
-            if (textarea.parentNode) {
-                editor.toTextArea();
-            } else {
-                editor.getWrapperElement?.()?.remove();
-            }
-        };
-    }, [field.key]);
-    return (
-        <div className="oyiso-code-editor-wrap">
-            <textarea ref={element} {...propsFor(field)} className="oyiso-code-textarea" defaultValue={text(field.value)} rows={12} />
-        </div>
-    );
-}
-
 export function conditions(dependency, scope) {
     if (!dependency?.length) return [];
     if (Array.isArray(dependency[0])) return dependency.map(([id, operator, value]) => [scope + '[' + id + ']', operator, value]);
@@ -1379,7 +1337,7 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (field.type === 'wp_editor' || field.type === 'rich_editor') {
         control = <RichEditor field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'code_editor') {
-        control = <CodeEditor field={field} config={config} />;
+        control = <CodeEditor field={field} config={config} inputProps={props} />;
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     } else if (field.type === 'cascader') {
