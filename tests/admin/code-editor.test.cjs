@@ -28,6 +28,14 @@ function createFakeCodeEditor(window) {
         instances,
         CodeMirror: {
             Pass: Symbol('Pass'),
+            Pos(line, ch) {
+                return { line, ch };
+            },
+            fold: {
+                auto(_cm, start) {
+                    return { from: { line: start.line, ch: 7 }, to: { line: start.line + 3, ch: 8 } };
+                },
+            },
             modes: definedModes,
             defineMode(name, factory) {
                 definedModes[name] = factory;
@@ -307,7 +315,8 @@ test('CodeEditor renders VS Code workbench, body-portal fullscreen without remou
     const headInstance = fake.instances[0];
     const headOpts = headInstance.settings.codemirror;
 
-    assert.equal(headOpts.foldGutter, true);
+    assert.equal(typeof headOpts.foldGutter?.rangeFinder, 'function');
+    assert.equal(headOpts.foldGutter?.minFoldSize, 1);
     assert.equal(headOpts.matchBrackets, true);
     assert.equal(headOpts.matchTags?.bothTags, true);
     assert.equal(headOpts.autoCloseBrackets, true);
@@ -687,17 +696,27 @@ test('CodeEditor animates chevron rotation, fold pill and code rows on fold and 
     const animCalls = [];
     function makeRow(lineNo, { hasPill = false } = {}) {
         const row = document.createElement('div');
+        const gutterWrap = document.createElement('div');
+        gutterWrap.className = 'CodeMirror-gutter-wrapper';
         const num = document.createElement('div');
         num.className = 'CodeMirror-linenumber';
         num.textContent = String(lineNo + 1);
-        row.appendChild(num);
+        gutterWrap.appendChild(num);
+        gutterWrap.animate = (frames, opts) => { animCalls.push({ kind: 'gutter', lineNo, frames, opts }); };
+        row.appendChild(gutterWrap);
+
+        const pre = document.createElement('pre');
+        pre.className = 'CodeMirror-line';
         if (hasPill) {
             const pill = document.createElement('span');
             pill.className = 'CodeMirror-foldmarker';
             pill.animate = (frames, opts) => { animCalls.push({ kind: 'pill', lineNo, frames, opts }); };
-            row.appendChild(pill);
+            pre.appendChild(pill);
         }
-        row.animate = (frames, opts) => { animCalls.push({ kind: 'row', lineNo, frames, opts }); };
+        pre.animate = (frames, opts) => { animCalls.push({ kind: 'pre', lineNo, frames, opts }); };
+        row.appendChild(pre);
+
+        row.animate = () => { throw new Error('must not animate parent row (traps gutter z-index)'); };
         code.appendChild(row);
         return row;
     }
@@ -715,7 +734,8 @@ test('CodeEditor animates chevron rotation, fold pill and code rows on fold and 
 
     assert.equal(marker.classList.contains('is-anim-folding'), true);
     assert.ok(animCalls.some(c => c.kind === 'pill' && c.lineNo === 1), 'fold marker pill should animate in');
-    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 4 && c.frames[0].transform === 'translateY(42px)'), 'rows below fold should glide up');
+    assert.ok(animCalls.some(c => c.kind === 'pre' && c.lineNo === 4 && c.frames[0].transform === 'translateY(42px)'), 'code line below fold should glide up');
+    assert.ok(animCalls.some(c => c.kind === 'gutter' && c.lineNo === 4 && c.frames[0].transform === 'translateY(42px)'), 'gutter below fold should glide up without stacking-context flicker');
 
     // Simulate unfold of lines 1..3 (revealing rows 2 & 3, pushing row 4 down)
     animCalls.length = 0;
@@ -729,6 +749,20 @@ test('CodeEditor animates chevron rotation, fold pill and code rows on fold and 
     await flush();
 
     assert.equal(marker.classList.contains('is-anim-unfolding'), true);
-    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 2 && c.frames[0].opacity === 0), 'revealed row should fade & slide in');
-    assert.ok(animCalls.some(c => c.kind === 'row' && c.lineNo === 4 && c.frames[0].transform === 'translateY(-42px)'), 'rows below unfold should glide down');
+    assert.ok(animCalls.some(c => c.kind === 'pre' && c.lineNo === 2 && c.frames[0].opacity === 0), 'revealed code line should fade & slide in');
+    assert.ok(animCalls.some(c => c.kind === 'gutter' && c.lineNo === 2 && c.frames[0].opacity === 0), 'revealed gutter line should fade & slide in');
+    assert.ok(animCalls.some(c => c.kind === 'pre' && c.lineNo === 4 && c.frames[0].transform === 'translateY(-42px)'), 'code line below unfold should glide down');
+
+    // Verify indent-aware rangeFinder only folds lines that open a deeper indent guide
+    const rf = headCm.options.foldGutter.rangeFinder;
+    headCm.setValue('<html lang="zh-CN">\n<title>Test</title>\n<style>\n  body { margin: 0; }\n</style>');
+    assert.equal(rf(headCm, { line: 0, ch: 0 }), undefined, 'unindented <html> followed by col-0 <title> must not fold');
+    assert.equal(rf(headCm, { line: 1, ch: 0 }), undefined, 'single-line <title> must not fold');
+    assert.ok(rf(headCm, { line: 2, ch: 0 }), '<style> with indented children must fold');
+
+    // Rapid dblclick on fold marker is suppressed so it never selects code text
+    wrapper.appendChild(marker);
+    const dbl = new window.MouseEvent('dblclick', { bubbles: true, cancelable: true });
+    marker.dispatchEvent(dbl);
+    assert.equal(dbl.defaultPrevented, true);
 });

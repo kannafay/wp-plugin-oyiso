@@ -160,6 +160,70 @@ function prefersReducedMotion() {
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function createIndentAwareRangeFinder(CodeMirror) {
+    return function oyisoIndentRangeFinder(cm, start) {
+        if (!cm || typeof cm.lineCount !== 'function' || typeof cm.getLine !== 'function') return undefined;
+        const total = cm.lineCount();
+        const lineNo = typeof start?.line === 'number' ? start.line : -1;
+        if (lineNo < 0 || lineNo + 1 >= total) return undefined;
+
+        const indentUnit = Math.max(1, Number(cm.getOption?.('indentUnit')) || 2);
+        const tabSize = Math.max(1, Number(cm.getOption?.('tabSize')) || indentUnit);
+        const curText = cm.getLine(lineNo) ?? '';
+        if (curText.trim().length === 0) return undefined;
+
+        const curGuides = Math.floor(countIndentColumns(curText, tabSize) / indentUnit);
+
+        // Only allow folding when the next non-empty line is more indented (matches indent guides 1:1)
+        let nextLine = -1;
+        for (let i = lineNo + 1; i < Math.min(total, lineNo + 40); i += 1) {
+            const t = cm.getLine(i);
+            if (t && t.trim().length > 0) {
+                nextLine = i;
+                break;
+            }
+        }
+        if (nextLine < 0) return undefined;
+        const nextGuides = Math.floor(countIndentColumns(cm.getLine(nextLine) ?? '', tabSize) / indentUnit);
+        if (nextGuides <= curGuides) return undefined;
+
+        const autoFold = CodeMirror?.fold?.auto;
+        if (typeof autoFold === 'function') {
+            const range = autoFold(cm, start);
+            if (range && range.to.line > range.from.line) {
+                return range;
+            }
+        }
+
+        let endLine = nextLine;
+        for (let i = nextLine + 1; i < total; i += 1) {
+            const t = cm.getLine(i);
+            if (!t || t.trim().length === 0) continue;
+            const g = Math.floor(countIndentColumns(t, tabSize) / indentUnit);
+            if (g > curGuides) {
+                endLine = i;
+            } else {
+                break;
+            }
+        }
+        if (endLine <= lineNo || typeof CodeMirror?.Pos !== 'function') return undefined;
+        return {
+            from: CodeMirror.Pos(lineNo, curText.length),
+            to: CodeMirror.Pos(endLine, (cm.getLine(endLine) ?? '').length),
+        };
+    };
+}
+
+function animateTargets(targets, frames, options) {
+    for (const el of targets) {
+        if (!el || typeof el.animate !== 'function') continue;
+        if (typeof el.getAnimations === 'function') {
+            for (const anim of el.getAnimations()) anim.cancel();
+        }
+        el.animate(frames, options);
+    }
+}
+
 function animateFoldTransition(cm, kind, from, to) {
     if (!cm || prefersReducedMotion()) return;
     const fromLine = typeof from?.line === 'number' ? from.line : -1;
@@ -188,15 +252,18 @@ function animateFoldTransition(cm, kind, from, to) {
         const codeContainer = wrapper.querySelector('.CodeMirror-code');
         if (!codeContainer) return;
 
+        // Animate `.CodeMirror-line` and `.CodeMirror-gutter-wrapper` directly instead of the parent row,
+        // so the parent row never creates a stacking context that traps gutter line numbers (z-index 4)
+        // behind `.CodeMirror-gutters` (z-index 3).
         const rows = Array.from(codeContainer.children);
         for (const row of rows) {
             const numText = row.querySelector?.('.CodeMirror-linenumber')?.textContent?.trim();
             const rowLine = numText ? parseInt(numText, 10) - 1 : -1;
             if (!Number.isFinite(rowLine) || rowLine < 0) continue;
 
-            if (typeof row.getAnimations === 'function') {
-                for (const anim of row.getAnimations()) anim.cancel();
-            }
+            const pre = row.querySelector?.('.CodeMirror-line');
+            const gutterWrap = row.querySelector?.('.CodeMirror-gutter-wrapper');
+            const targets = [pre, gutterWrap].filter(Boolean);
 
             if (kind === 'fold') {
                 if (rowLine === fromLine) {
@@ -210,8 +277,9 @@ function animateFoldTransition(cm, kind, from, to) {
                             { duration: 180, easing }
                         );
                     }
-                } else if (rowLine > fromLine && typeof row.animate === 'function') {
-                    row.animate(
+                } else if (rowLine > fromLine) {
+                    animateTargets(
+                        targets,
                         [
                             { transform: `translateY(${deltaY}px)` },
                             { transform: 'translateY(0)' },
@@ -219,17 +287,19 @@ function animateFoldTransition(cm, kind, from, to) {
                         { duration, easing }
                     );
                 }
-            } else if (rowLine > fromLine && rowLine <= toLine && typeof row.animate === 'function') {
+            } else if (rowLine > fromLine && rowLine <= toLine) {
                 const delay = Math.min((rowLine - fromLine - 1) * 14, 70);
-                row.animate(
+                animateTargets(
+                    targets,
                     [
                         { opacity: 0, transform: 'translateY(-8px)' },
                         { opacity: 1, transform: 'translateY(0)' },
                     ],
                     { duration: 210, delay, easing, fill: 'backwards' }
                 );
-            } else if (rowLine > toLine && typeof row.animate === 'function') {
-                row.animate(
+            } else if (rowLine > toLine) {
+                animateTargets(
+                    targets,
                     [
                         { transform: `translateY(${-deltaY}px)` },
                         { transform: 'translateY(0)' },
@@ -603,6 +673,13 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 closeOnUnfocus: true,
             };
 
+        const cmGlobalRef = window.wp?.CodeMirror || window.CodeMirror;
+        const rangeFinder = createIndentAwareRangeFinder(cmGlobalRef);
+        const foldConfig = {
+            rangeFinder,
+            minFoldSize: 1,
+        };
+
         const instance = window.wp.codeEditor.initialize(textarea, {
             ...codeEditor,
             htmlhint: {
@@ -624,7 +701,8 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 matchTags: { bothTags: true },
                 autoCloseBrackets: !readOnly,
                 autoCloseTags: !readOnly,
-                foldGutter: true,
+                foldGutter: foldConfig,
+                foldOptions: foldConfig,
                 gutters,
                 highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
                 placeholder: readOnly ? '' : placeholder,
@@ -820,6 +898,45 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             syncActiveIndentScope();
         }
 
+        // Prevent rapid fold/unfold clicks from triggering CodeMirror word selection or browser text selection
+        const cmWrapper = editor.getWrapperElement?.();
+        const cmCode = cmWrapper?.querySelector?.('.CodeMirror-code');
+
+        function onWrapperDblClick(event) {
+            if (event.target?.closest?.('.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt, .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded, .CodeMirror-foldmarker')) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }
+
+        function onWrapperMouseDownCapture(event) {
+            const foldEl = event.target?.closest?.('.CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded');
+            if (!foldEl) return;
+            event.preventDefault();
+            // Guard against CodeMirror's Math.floor(gutters.right) subpixel miss on rapid clicks
+            const guttersEl = cmWrapper?.querySelector?.('.CodeMirror-gutters');
+            if (guttersEl && event.clientX >= Math.floor(guttersEl.getBoundingClientRect().right)) {
+                event.stopPropagation();
+                const row = foldEl.closest('.CodeMirror-code > div');
+                const numText = row?.querySelector?.('.CodeMirror-linenumber')?.textContent?.trim();
+                const lineNo = numText ? parseInt(numText, 10) - 1 : -1;
+                if (lineNo >= 0 && typeof editor.foldCode === 'function' && cmGlobalRef?.Pos) {
+                    editor.foldCode(cmGlobalRef.Pos(lineNo, 0), foldConfig);
+                }
+            }
+        }
+
+        function onCodeMouseDownBubble(event) {
+            if (event.target?.closest?.('.CodeMirror-foldmarker')) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }
+
+        cmWrapper?.addEventListener('dblclick', onWrapperDblClick, true);
+        cmWrapper?.addEventListener('mousedown', onWrapperMouseDownCapture, true);
+        cmCode?.addEventListener('mousedown', onCodeMouseDownBubble, false);
+
         function refresh() {
             if (wrapRefEl.current?.closest('[data-section-id]:not([hidden])')) {
                 requestAnimationFrame(() => editor.refresh());
@@ -857,6 +974,9 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         refresh();
 
         return () => {
+            cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
+            cmWrapper?.removeEventListener('mousedown', onWrapperMouseDownCapture, true);
+            cmCode?.removeEventListener('mousedown', onCodeMouseDownBubble, false);
             renderedLines.clear();
             resizeObserver?.disconnect();
             document.removeEventListener('oyiso-settings-section', refresh);

@@ -3743,7 +3743,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 /* Fold Gutter & Fold Marker (VS Code V-Chevron) */
 .oyiso-code-editor .CodeMirror-foldgutter {
-    inline-size: 16px;
+    inline-size: 18px;
 }
 
 .oyiso-code-editor .CodeMirror-foldgutter-open,
@@ -3755,6 +3755,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     block-size: 1.5em;
     color: var(--cm-gutter-fg);
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
     opacity: 0.42;
     transition: opacity 140ms ease, color 140ms ease;
 }
@@ -3824,6 +3826,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     font-size: 11px;
     line-height: 1.25;
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
