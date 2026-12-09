@@ -805,31 +805,35 @@ test('CodeEditor shows VS Code dirty dot on unsaved edits and clears it on undo 
     const headCm = fake.instances[0].codemirror;
     const initial = headCm.getValue();
 
-    // Clean initially
+    // Clean initially (slot remains mounted for smooth exit transition)
     assert.equal(shell.classList.contains('is-dirty'), false);
-    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+    const slot = shell.querySelector('.oyiso-code-editor-dirty-slot');
+    assert.ok(slot);
+    assert.equal(slot.classList.contains('is-visible'), false);
+    assert.equal(slot.getAttribute('aria-hidden'), 'true');
 
     // Editing shows dirty dot
     headCm.setValue(initial + '\n<!-- edited -->');
     await flush();
     assert.equal(shell.classList.contains('is-dirty'), true);
-    assert.ok(shell.querySelector('.oyiso-code-editor-dirty-dot'));
+    assert.equal(slot.classList.contains('is-visible'), true);
+    assert.equal(slot.hasAttribute('aria-hidden'), false);
 
-    // Reverting content back to baseline clears dirty dot
+    // Reverting content back to baseline transitions dirty dot out
     headCm.setValue(initial);
     await flush();
     assert.equal(shell.classList.contains('is-dirty'), false);
-    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+    assert.equal(slot.classList.contains('is-visible'), false);
 
-    // Editing again and saving settings clears dirty dot with new baseline
+    // Editing again and saving settings transitions dirty dot out with new baseline
     headCm.setValue(initial + '\n<!-- saved -->');
     await flush();
-    assert.ok(shell.querySelector('.oyiso-code-editor-dirty-dot'));
+    assert.equal(slot.classList.contains('is-visible'), true);
 
     document.dispatchEvent(new window.CustomEvent('oyiso-settings-saved', { detail: { operation: 'save' } }));
     await flush();
     assert.equal(shell.classList.contains('is-dirty'), false);
-    assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
+    assert.equal(slot.classList.contains('is-visible'), false);
 });
 
 test('CodeEditor highlights matching JS/CSS symbol occurrences on caret without highlighting plain text, and blocks mouseup/click on fold gutter', async t => {

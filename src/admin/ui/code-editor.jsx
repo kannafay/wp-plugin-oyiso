@@ -1439,10 +1439,18 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 <div className="oyiso-code-editor-tab">
                     <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
                     <span className="oyiso-code-editor-filename">{meta.filename}</span>
-                    {isDirty ? (
-                        <SettingsTooltip content="未保存更改">
-                            <span className="oyiso-code-editor-dirty-dot" aria-label="未保存更改" />
-                        </SettingsTooltip>
+                    {!isReadOnly ? (
+                        <span
+                            className={'oyiso-code-editor-dirty-slot' + (isDirty ? ' is-visible' : '')}
+                            aria-hidden={isDirty ? undefined : 'true'}
+                        >
+                            <SettingsTooltip content="未保存更改">
+                                <span
+                                    className="oyiso-code-editor-dirty-dot"
+                                    aria-label={isDirty ? '未保存更改' : undefined}
+                                />
+                            </SettingsTooltip>
+                        </span>
                     ) : null}
                 </div>
 
