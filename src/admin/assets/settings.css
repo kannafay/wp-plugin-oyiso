@@ -1964,6 +1964,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     vertical-align: middle;
 }
 
+:is(.oyiso-settings table.widefat, .oyiso-login-details-table) .check-column > .oyiso-choice-checkbox {
+    display: grid;
+}
+
 .oyiso-table-actions {
     display: inline-flex;
     align-items: center;
@@ -4427,6 +4431,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     display: inline-grid;
     flex: none;
     place-items: center;
+    vertical-align: middle;
+    line-height: 0;
     inline-size: 16px;
     block-size: 16px;
     border: 1px solid #b5c3d9;
@@ -4435,6 +4441,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     cursor: pointer;
     outline: none;
     transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-choice-checkbox > span {
+    display: grid;
+    place-items: center;
+    line-height: 0;
 }
 
 .oyiso-setting-choice:hover :is(.oyiso-choice-checkbox, .oyiso-choice-radio):not([data-checked], [data-indeterminate], [data-disabled]),
