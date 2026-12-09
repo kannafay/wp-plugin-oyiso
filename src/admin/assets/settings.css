@@ -3565,6 +3565,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-code-editor .CodeMirror-gutters {
     border-inline-end: 1px solid var(--cm-gutter-border);
     background: var(--cm-gutter-bg);
+    cursor: default;
 }
 
 .oyiso-code-editor .CodeMirror-linenumber {
@@ -3793,6 +3794,11 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 /* Scrollbars */
 .oyiso-code-editor .CodeMirror-scroll {
     box-sizing: content-box;
+    cursor: text;
+}
+
+.oyiso-code-editor :is(.CodeMirror-dialog, .CodeMirror-vscrollbar, .CodeMirror-hscrollbar) {
+    cursor: default;
 }
 
 .oyiso-code-editor[data-wrap="true"] .CodeMirror-scroll {
