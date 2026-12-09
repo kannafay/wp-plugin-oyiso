@@ -11,12 +11,16 @@ const JS_REGEX_PREFIX_KEYWORDS = new Set([
     'return', 'throw', 'typeof', 'void', 'yield',
 ]);
 
+export const OVERLAY_MODE_NAME = 'oyiso-vscode-2026';
+
 function normalizeBaseContext(rawMode) {
     const modeName = typeof rawMode === 'string'
         ? rawMode.toLowerCase()
-        : typeof rawMode?.name === 'string'
-            ? rawMode.name.toLowerCase()
-            : 'htmlmixed';
+        : rawMode?.json
+            ? 'json'
+            : typeof rawMode?.name === 'string'
+                ? rawMode.name.toLowerCase()
+                : 'htmlmixed';
 
     if (modeName.includes('css')) return 'css';
     if (modeName.includes('json')) return 'json';
@@ -122,6 +126,40 @@ export function createVsCodeHighlightOverlay(rawMode) {
             return style;
         },
     };
+}
+
+/**
+ * Registers a stateful CodeMirror 5 overlay mode via `CodeMirror.defineMode` +
+ * `CodeMirror.overlayMode`. (CodeMirror 5's `addOverlay` throws on stateful overlays,
+ * whereas `overlayMode` natively supports stateful overlays while preserving
+ * `innerMode`, `indent`, `fold`, and lint helpers of the wrapped base mode.)
+ */
+export function ensureVsCodeOverlayMode(CodeMirror) {
+    if (!CodeMirror?.defineMode || !CodeMirror?.overlayMode || !CodeMirror?.getMode) {
+        return false;
+    }
+
+    if (!CodeMirror.modes?.[OVERLAY_MODE_NAME]) {
+        CodeMirror.defineMode(OVERLAY_MODE_NAME, (config, parserConfig) => {
+            const baseSpec = parserConfig?.baseMode || 'htmlmixed';
+            const baseMode = CodeMirror.getMode(config, baseSpec);
+            const overlay = createVsCodeHighlightOverlay(baseSpec);
+            const combined = CodeMirror.overlayMode(baseMode, overlay, true);
+
+            combined.name = baseMode.name || OVERLAY_MODE_NAME;
+            if (baseMode.helperType) combined.helperType = baseMode.helperType;
+            if (baseMode.fold) combined.fold = baseMode.fold;
+            if (baseMode.electricInput) combined.electricInput = baseMode.electricInput;
+            if (baseMode.lineComment) combined.lineComment = baseMode.lineComment;
+            if (baseMode.blockCommentStart) combined.blockCommentStart = baseMode.blockCommentStart;
+            if (baseMode.blockCommentEnd) combined.blockCommentEnd = baseMode.blockCommentEnd;
+            if (baseMode.closeBrackets) combined.closeBrackets = baseMode.closeBrackets;
+
+            return combined;
+        });
+    }
+
+    return true;
 }
 
 function nextToken(stream, state, baseIsHtml) {

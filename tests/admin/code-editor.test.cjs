@@ -22,10 +22,28 @@ function createFakeCodeEditor(window) {
     const instances = [];
     const innerModeMap = new WeakMap();
 
+    const definedModes = {};
+
     return {
         instances,
         CodeMirror: {
             Pass: Symbol('Pass'),
+            modes: definedModes,
+            defineMode(name, factory) {
+                definedModes[name] = factory;
+            },
+            getMode(config, spec) {
+                if (typeof spec === 'object' && spec && definedModes[spec.name]) {
+                    return definedModes[spec.name](config, spec);
+                }
+                if (typeof spec === 'string' && definedModes[spec]) {
+                    return definedModes[spec](config, {});
+                }
+                return { name: typeof spec === 'string' ? spec : (spec?.name || 'htmlmixed') };
+            },
+            overlayMode(base, overlay) {
+                return { base, overlay };
+            },
             innerMode(_mode, state) {
                 return { mode: { name: state?.innerMode || 'xml' } };
             },
@@ -63,6 +81,9 @@ function createFakeCodeEditor(window) {
                     overlays: [],
                     refreshes: 0,
                     addOverlay(overlay) {
+                        if (overlay?.startState) {
+                            throw new Error('Overlays may not be stateful.');
+                        }
                         cm.overlays.push(overlay);
                     },
                     removeOverlay(overlay) {
@@ -471,16 +492,18 @@ test('CodeEditor falls back cleanly when wp.codeEditor is unavailable', async t 
     assert.equal(changed, true);
 });
 
-test('CodeEditor attaches VS Code 2026 semantic highlight overlay covering HTML, CSS, JS and brackets', async t => {
+test('CodeEditor registers stateful VS Code 2026 overlayMode covering HTML, CSS, JS and brackets', async t => {
     const { fake } = mountEditors(t);
     await flush();
 
     const headCm = fake.instances[0].codemirror;
-    assert.equal(headCm.overlays.length, 1);
-    const overlay = headCm.overlays[0];
-    assert.equal(overlay.name, 'oyiso-vscode-2026');
+    assert.equal(headCm.overlays.length, 0, 'must not call addOverlay with a stateful overlay');
+    const modeOption = headCm.getOption('mode');
+    assert.equal(modeOption.name, 'oyiso-vscode-2026');
+    assert.equal(modeOption.baseMode, 'htmlmixed');
+    assert.equal(typeof fake.CodeMirror.modes['oyiso-vscode-2026'], 'function');
 
-    // Run the live overlay through WordPress's real CodeMirror 5 htmlmixed mode.
+    // Run the registered mode factory through WordPress's real CodeMirror 5 htmlmixed mode.
     const vm = require('node:vm');
     const cmSource = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/codemirror/codemirror.min.js'), 'utf8');
     const sandbox = {
@@ -499,7 +522,20 @@ test('CodeEditor attaches VS Code 2026 semantic highlight overlay covering HTML,
     sandbox.self = sandbox;
     vm.runInNewContext(cmSource, sandbox);
     const CM = sandbox.wp.CodeMirror;
-    const combined = CM.overlayMode(CM.getMode({ indentUnit: 2 }, 'htmlmixed'), overlay, true);
+
+    // Extract the overlay object from the registered factory and register the exact same factory on real CM
+    const modePair = fake.CodeMirror.modes['oyiso-vscode-2026']({ indentUnit: 2 }, { name: 'oyiso-vscode-2026', baseMode: 'htmlmixed' });
+    const overlay = modePair.overlay;
+    assert.equal(overlay.name, 'oyiso-vscode-2026');
+
+    CM.defineMode('oyiso-vscode-2026', (config, parserConfig) => {
+        const baseMode = CM.getMode(config, parserConfig?.baseMode || 'htmlmixed');
+        const combined = CM.overlayMode(baseMode, overlay, true);
+        combined.name = baseMode.name || 'oyiso-vscode-2026';
+        return combined;
+    });
+
+    const combined = CM.getMode({ indentUnit: 2 }, { name: 'oyiso-vscode-2026', baseMode: 'htmlmixed' });
     const state = CM.startState(combined);
 
     const lines = [

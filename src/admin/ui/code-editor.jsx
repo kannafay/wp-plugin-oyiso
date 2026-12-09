@@ -15,7 +15,7 @@ import {
     WrapText,
 } from 'lucide-react';
 import { CodeLangIcon } from './code-highlight';
-import { createVsCodeHighlightOverlay } from './code-highlight-overlay';
+import { ensureVsCodeOverlayMode, OVERLAY_MODE_NAME } from './code-highlight-overlay';
 import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
 
@@ -465,11 +465,10 @@ export function CodeEditor({ field, config, inputProps }) {
         editorRef.current = editor;
         setHasCodeMirror(true);
 
-        const highlightOverlay = typeof editor.addOverlay === 'function'
-            ? createVsCodeHighlightOverlay(cmOverrides.mode || baseCm.mode || 'htmlmixed')
-            : null;
-        if (highlightOverlay) {
-            editor.addOverlay(highlightOverlay);
+        const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
+        const baseModeSpec = cmOverrides.mode || baseCm.mode || 'htmlmixed';
+        if (ensureVsCodeOverlayMode(cmGlobal)) {
+            editor.setOption('mode', { name: OVERLAY_MODE_NAME, baseMode: baseModeSpec });
         }
 
         function updateValue() {
@@ -528,9 +527,6 @@ export function CodeEditor({ field, config, inputProps }) {
             editor.off('focus', onFocus);
             editor.off('blur', onBlur);
             editor.off('startCompletion', onStartCompletion);
-            if (highlightOverlay && typeof editor.removeOverlay === 'function') {
-                editor.removeOverlay(highlightOverlay);
-            }
             editorRef.current = null;
             if (textarea.parentNode) {
                 editor.toTextArea();
