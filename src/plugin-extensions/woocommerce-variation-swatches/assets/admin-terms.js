@@ -29,9 +29,12 @@
             if (!attachment || !attachment.id) return;
             var url = (attachment.sizes && attachment.sizes.thumbnail && attachment.sizes.thumbnail.url) || attachment.url;
             $wrap.find('input[name="oyiso_swatch_image"]').val(attachment.id);
-            $wrap.find('[data-oyiso-swatch-preview]').html(
-                '<img src="' + String(url).replace(/"/g, '&quot;') + '" alt="" style="width:100%;height:100%;object-fit:cover;" />'
-            );
+            var $img = $('<img>', { src: String(url || ''), alt: '' }).css({
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover'
+            });
+            $wrap.find('[data-oyiso-swatch-preview]').empty().append($img);
             $wrap.find('[data-oyiso-swatch-remove]').show();
         });
 
@@ -44,5 +47,21 @@
         $wrap.find('input[name="oyiso_swatch_image"]').val('');
         $wrap.find('[data-oyiso-swatch-preview]').empty();
         $(this).hide();
+    });
+
+    // Reset custom swatch fields after WordPress AJAX-creates a new attribute term on edit-tags.php
+    $(document).ajaxSuccess(function (_event, xhr, settings) {
+        if (!settings || typeof settings.data !== 'string') return;
+        if (settings.data.indexOf('action=add-tag') === -1) return;
+        if (xhr && typeof xhr.responseText === 'string' && xhr.responseText.indexOf('<wp_error') !== -1) return;
+
+        var $form = $('#addtag');
+        if (!$form.length) return;
+        $form.find('input[name="oyiso_swatch_image"]').val('');
+        $form.find('[data-oyiso-swatch-preview]').empty();
+        $form.find('[data-oyiso-swatch-remove]').hide();
+        $form.find('#oyiso_swatch_color, #oyiso_swatch_color_secondary').val('');
+        $form.find('[data-oyiso-color-picker="oyiso_swatch_color"]').val('#111827');
+        $form.find('[data-oyiso-color-picker="oyiso_swatch_color_secondary"]').val('#e5e7eb');
     });
 })(jQuery);

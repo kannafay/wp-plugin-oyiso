@@ -43,7 +43,12 @@
         }
         const promise = fetch(`${cfg.restUrl}${productId}`, { credentials: 'same-origin' })
             .then(async res => {
-                const data = await res.json();
+                let data = null;
+                try {
+                    data = await res.json();
+                } catch {
+                    data = null;
+                }
                 if (!res.ok || !data || !data.product_id) {
                     throw new Error((data && data.message) || i18n.loadError || 'Unable to load product options.');
                 }
@@ -60,6 +65,7 @@
     hydratePreloadedProducts();
 
     let toastTimer = null;
+    let modalRequestSeq = 0;
     let modalState = {
         open: false,
         loading: false,
@@ -70,6 +76,19 @@
         qty: 1,
         opener: null,
     };
+
+    function closestEl(target, selector) {
+        return target && typeof target.closest === 'function' ? target.closest(selector) : null;
+    }
+
+    function syncSwatchTooltip(btn, available) {
+        if (!btn || !btn.hasAttribute('data-oyiso-tooltip')) return;
+        const baseLabel = btn.getAttribute('data-label') || btn.getAttribute('aria-label') || btn.getAttribute('data-value') || '';
+        if (!baseLabel) return;
+        const isOos = !available || btn.classList.contains('is-oos');
+        const nextTip = isOos ? `${baseLabel} (${i18n.outOfStock || 'Out of stock'})` : baseLabel;
+        btn.setAttribute('data-oyiso-tooltip', nextTip);
+    }
 
     function escHtml(str) {
         return String(str ?? '')
@@ -161,7 +180,7 @@
 
     document.addEventListener('pointerdown', e => {
         lastPointerType = e.pointerType || 'mouse';
-        if (!e.target.closest('[data-oyiso-tooltip]')) {
+        if (!closestEl(e.target, '[data-oyiso-tooltip]')) {
             hideTooltip(true);
         }
     }, true);
@@ -356,25 +375,26 @@
     document.addEventListener('pointerover', e => {
         if (e.pointerType === 'touch') return;
         lastPointerType = e.pointerType || 'mouse';
-        const btn = e.target.closest('[data-oyiso-tooltip]');
+        const btn = closestEl(e.target, '[data-oyiso-tooltip]');
         if (btn) showTooltip(btn);
     });
     document.addEventListener('pointerout', e => {
         if (e.pointerType === 'touch') return;
-        const btn = e.target.closest('[data-oyiso-tooltip]');
-        if (btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
+        const btn = closestEl(e.target, '[data-oyiso-tooltip]');
+        const stillInside = Boolean(btn && e.relatedTarget && e.relatedTarget.nodeType && btn.contains(e.relatedTarget));
+        if (btn && !stillInside) {
             hideTooltip(false);
         }
     });
     document.addEventListener('focusin', e => {
         if (isTouchInteraction()) return;
-        const btn = e.target.closest('[data-oyiso-tooltip]');
+        const btn = closestEl(e.target, '[data-oyiso-tooltip]');
         if (btn) showTooltip(btn);
     });
     document.addEventListener('focusout', e => {
         if (isTouchInteraction()) return;
         if (tipActiveEl && tipActiveEl.matches && tipActiveEl.matches(':hover')) return;
-        if (e.target.closest('[data-oyiso-tooltip]')) hideTooltip(true);
+        if (closestEl(e.target, '[data-oyiso-tooltip]')) hideTooltip(true);
     });
     window.addEventListener('scroll', () => hideTooltip(true), true);
 
@@ -489,6 +509,7 @@
                 btn.classList.toggle('is-unavailable', !isAvailable);
                 btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
                 btn.disabled = !isAvailable;
+                syncSwatchTooltip(btn, isAvailable);
                 if (isSelected) {
                     selectedLabel = btn.getAttribute('data-label') || val;
                 }
@@ -548,7 +569,7 @@
 
             // Prevent clicking <label for="pa_xxx"> from focusing/opening the hidden native <select>
             form.addEventListener('click', e => {
-                const label = e.target.closest('th.label label[for], td.label label[for]');
+                const label = closestEl(e.target, 'th.label label[for], td.label label[for]');
                 if (!label) return;
                 const row = label.closest('tr');
                 if (row && row.querySelector('.oyiso-swatch-field')) {
@@ -574,7 +595,7 @@
     }
 
     document.addEventListener('click', e => {
-        const swatch = e.target.closest('.oyiso-swatches--single .oyiso-swatch');
+        const swatch = closestEl(e.target, '.oyiso-swatches--single .oyiso-swatch');
         if (!swatch || swatch.disabled) return;
         e.preventDefault();
         handleSwatchClickTooltip(swatch);
@@ -582,6 +603,11 @@
         const field = swatch.closest('.oyiso-swatch-field');
         const select = field ? field.querySelector('select') : null;
         if (!select) return;
+
+        const form = field.closest('form.variations_form');
+        if (form && form.dataset.oyisoSwatchesBound !== '1') {
+            initSingleProductForms();
+        }
 
         const val = swatch.getAttribute('data-value') || '';
         const nextVal = select.value === val ? '' : val;
@@ -592,7 +618,7 @@
         } else {
             select.dispatchEvent(new Event('change', { bubbles: true }));
         }
-        syncSingleForm(field.closest('form.variations_form'));
+        syncSingleForm(form);
     });
 
     // -------------------------------------------------------------------------
@@ -667,11 +693,19 @@
         const img = findCardImage(card);
         if (!img) return;
 
-        if (!img.dataset.oyisoOrigSrc) {
+        if (!('oyisoOrigSrc' in img.dataset)) {
             img.dataset.oyisoOrigSrc = img.getAttribute('src') || '';
             img.dataset.oyisoOrigSrcset = img.getAttribute('srcset') || '';
             img.dataset.oyisoOrigSizes = img.getAttribute('sizes') || '';
         }
+
+        const picture = typeof img.closest === 'function' ? img.closest('picture') : null;
+        const sources = picture ? Array.from(picture.querySelectorAll('source')) : [];
+        sources.forEach(source => {
+            if (!('oyisoOrigSrcset' in source.dataset)) {
+                source.dataset.oyisoOrigSrcset = source.getAttribute('srcset') || '';
+            }
+        });
 
         if (!src) {
             img.setAttribute('src', img.dataset.oyisoOrigSrc);
@@ -679,20 +713,28 @@
             else img.removeAttribute('srcset');
             if (img.dataset.oyisoOrigSizes) img.setAttribute('sizes', img.dataset.oyisoOrigSizes);
             else img.removeAttribute('sizes');
+            sources.forEach(source => {
+                if (source.dataset.oyisoOrigSrcset) source.setAttribute('srcset', source.dataset.oyisoOrigSrcset);
+                else source.removeAttribute('srcset');
+            });
             return;
         }
 
+        sources.forEach(source => {
+            source.removeAttribute('srcset');
+        });
         img.setAttribute('src', src);
         if (srcset) img.setAttribute('srcset', srcset);
         else img.removeAttribute('srcset');
         if (sizes) img.setAttribute('sizes', sizes);
+        else img.removeAttribute('sizes');
     }
 
     function swapCardPrice(card, priceHtml) {
         if (!card) return;
         const priceEl = findCardPrice(card);
         if (!priceEl) return;
-        if (!priceEl.dataset.oyisoOrigHtml) {
+        if (!('oyisoOrigHtml' in priceEl.dataset)) {
             priceEl.dataset.oyisoOrigHtml = priceEl.innerHTML;
         }
         priceEl.innerHTML = priceHtml || priceEl.dataset.oyisoOrigHtml;
@@ -744,6 +786,7 @@
                 btn.classList.toggle('is-unavailable', !avail);
                 btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
                 btn.disabled = !avail;
+                syncSwatchTooltip(btn, avail);
                 if (isSelected) label = btn.getAttribute('data-label') || val;
             });
 
@@ -756,7 +799,12 @@
 
         if (st.matched) {
             if (st.matched.image) swapCardImage(card, st.matched.image, st.matched.srcset, st.matched.sizes);
-            if (st.matched.price_html) swapCardPrice(card, st.matched.price_html);
+            swapCardPrice(card, st.matched.price_html || '');
+        } else if (card) {
+            const priceEl = findCardPrice(card);
+            if (priceEl && ('oyisoOrigHtml' in priceEl.dataset)) {
+                swapCardPrice(card, '');
+            }
         }
 
         const cta = findCardButton(card, st.productId);
@@ -774,7 +822,7 @@
     // Hybrid & Inline card swatch clicks
     document.addEventListener('click', e => {
         // Inline expand +N
-        const expandBtn = e.target.closest('[data-oyiso-inline-expand]');
+        const expandBtn = closestEl(e.target, '[data-oyiso-inline-expand]');
         if (expandBtn) {
             e.preventDefault();
             const group = expandBtn.closest('.oyiso-swatches');
@@ -792,7 +840,7 @@
         }
 
         // Hybrid card swatch click: toggle preview image, preselect for modal, and switch CTA to Add to cart on single-attribute products
-        const hybridSwatch = e.target.closest('.oyiso-swatches--card .oyiso-swatch[data-value]');
+        const hybridSwatch = closestEl(e.target, '.oyiso-swatches--card .oyiso-swatch[data-value]');
         if (hybridSwatch) {
             e.preventDefault();
             handleSwatchClickTooltip(hybridSwatch);
@@ -832,7 +880,7 @@
                     hybridSwatch.getAttribute('data-sizes') || ''
                 );
                 const priceHtml = hybridSwatch.getAttribute('data-price-html') || '';
-                if (priceHtml) swapCardPrice(card, priceHtml);
+                swapCardPrice(card, priceHtml);
 
                 const variationId = parseInt(hybridSwatch.getAttribute('data-variation-id') || '0', 10);
                 const isOos = hybridSwatch.classList.contains('is-oos') || hybridSwatch.classList.contains('is-unavailable');
@@ -854,7 +902,7 @@
         }
 
         // Inline card swatch click
-        const inlineSwatch = e.target.closest('.oyiso-swatches--card-inline .oyiso-swatch[data-value]');
+        const inlineSwatch = closestEl(e.target, '.oyiso-swatches--card-inline .oyiso-swatch[data-value]');
         if (inlineSwatch && !inlineSwatch.disabled) {
             e.preventDefault();
             handleSwatchClickTooltip(inlineSwatch);
@@ -883,8 +931,18 @@
         }
     });
 
-    // Initialize any pre-selected inline cards
-    document.querySelectorAll('.oyiso-card-swatches--inline').forEach(syncInlineCard);
+    function initInlineCards() {
+        document.querySelectorAll('.oyiso-card-swatches--inline').forEach(container => {
+            if (container.dataset.oyisoInlineInit === '1') return;
+            container.dataset.oyisoInlineInit = '1';
+            syncInlineCard(container);
+        });
+    }
+
+    function initDynamicElements() {
+        initSingleProductForms();
+        initInlineCards();
+    }
 
     // -------------------------------------------------------------------------
     // 6. AJAX Add to Cart + WC Classic & Block Cart Sync
@@ -950,7 +1008,12 @@
             credentials: 'same-origin',
             body: formData,
         });
-        const json = await res.json();
+        let json = null;
+        try {
+            json = await res.json();
+        } catch {
+            json = null;
+        }
         if (!res.ok || !json || !json.success) {
             throw new Error((json && json.data && json.data.message) || i18n.loadError || 'Add to cart failed.');
         }
@@ -961,13 +1024,18 @@
         // Always update classic fragments in DOM quietly so mini-cart counts/items stay accurate
         if (data.fragments && typeof data.fragments === 'object') {
             Object.entries(data.fragments).forEach(([selector, html]) => {
-                document.querySelectorAll(selector).forEach(node => {
-                    const tmp = document.createElement('div');
-                    tmp.innerHTML = html;
-                    if (tmp.firstElementChild) {
-                        node.replaceWith(tmp.firstElementChild);
-                    }
-                });
+                if (typeof html !== 'string') return;
+                try {
+                    document.querySelectorAll(selector).forEach(node => {
+                        const tmp = document.createElement('div');
+                        tmp.innerHTML = html;
+                        if (tmp.firstElementChild) {
+                            node.replaceWith(tmp.firstElementChild);
+                        }
+                    });
+                } catch {
+                    // Ignore third-party non-CSS fragment keys (e.g. jQuery-only selectors)
+                }
             });
         }
 
@@ -1058,7 +1126,7 @@
             inner = `<span class="oyiso-swatch__text">${escHtml(term.label)}</span>`;
         }
 
-        return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
+        return `<button type="button" class="${classes.join(' ')}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" aria-label="${escHtml(term.label)}" data-oyiso-modal-swatch="${escHtml(attrKey)}" data-value="${escHtml(term.slug)}" data-label="${escHtml(term.label)}"${tipAttr}${isUnavailable ? ' disabled' : ''}>${inner}</button>`;
     }
 
     const CLOSE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
@@ -1328,6 +1396,7 @@
                     btn.classList.toggle('is-unavailable', !avail);
                     btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
                     btn.disabled = !avail;
+                    syncSwatchTooltip(btn, avail);
                 });
             });
 
@@ -1412,6 +1481,7 @@
     }
 
     function closeModal() {
+        modalRequestSeq += 1;
         hideTooltip(true);
         modalState.open = false;
         modalState.submitting = false;
@@ -1438,6 +1508,7 @@
     }
 
     async function openModalForProduct(productId, preselect, opener) {
+        const requestToken = ++modalRequestSeq;
         hideTooltip(true);
         hydratePreloadedProducts();
         const cached = productCache.get(productId) || null;
@@ -1461,14 +1532,14 @@
         try {
             product = await fetchProductData(productId);
         } catch (err) {
-            if (!modalState.open) return;
+            if (!modalState.open || requestToken !== modalRequestSeq) return;
             modalState.loading = false;
             modalState.error = err.message || i18n.loadError || 'Unable to load product options.';
             renderModal();
             return;
         }
 
-        if (!modalState.open) return;
+        if (!modalState.open || requestToken !== modalRequestSeq) return;
 
         modalState.loading = false;
         modalState.product = product;
@@ -1478,7 +1549,7 @@
 
     // Background prefetch for dynamically inserted AJAX product cards not present in initial preload JSON
     document.addEventListener('pointerenter', e => {
-        const trigger = e.target && e.target.closest ? e.target.closest('[data-oyiso-swatch-trigger]') : null;
+        const trigger = closestEl(e.target, '[data-oyiso-swatch-trigger]');
         if (!trigger) return;
         const pid = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
         if (pid > 0 && !productCache.has(pid) && !pendingFetches.has(pid)) {
@@ -1489,14 +1560,14 @@
     // Trigger click handling (toast cart drawer, cards CTA, +N overflow, modal internals)
     document.addEventListener('click', async e => {
         // Close toast
-        if (e.target.closest('[data-oyiso-toast-close]')) {
+        if (closestEl(e.target, '[data-oyiso-toast-close]')) {
             e.preventDefault();
             hideToast();
             return;
         }
 
         // Toast "View cart" link: open theme side-cart drawer when available instead of navigating away
-        const toastCartLink = e.target.closest('[data-oyiso-toast-cart]');
+        const toastCartLink = closestEl(e.target, '[data-oyiso-toast-cart]');
         if (toastCartLink) {
             if (openThemeCartDrawer()) {
                 e.preventDefault();
@@ -1506,14 +1577,14 @@
         }
 
         // Close modal
-        if (e.target.closest('[data-oyiso-modal-close]')) {
+        if (closestEl(e.target, '[data-oyiso-modal-close]')) {
             e.preventDefault();
             closeModal();
             return;
         }
 
         // Modal swatch click
-        const modalSwatch = e.target.closest('[data-oyiso-modal-swatch]');
+        const modalSwatch = closestEl(e.target, '[data-oyiso-modal-swatch]');
         if (modalSwatch && !modalSwatch.disabled && modalState.product) {
             e.preventDefault();
             handleSwatchClickTooltip(modalSwatch);
@@ -1535,7 +1606,7 @@
         }
 
         // Modal quantity click
-        const qtyBtn = e.target.closest('[data-oyiso-modal-qty]');
+        const qtyBtn = closestEl(e.target, '[data-oyiso-modal-qty]');
         if (qtyBtn && !qtyBtn.disabled) {
             e.preventDefault();
             const delta = parseInt(qtyBtn.getAttribute('data-oyiso-modal-qty') || '0', 10);
@@ -1545,32 +1616,39 @@
         }
 
         // Modal submit Add to Cart
-        const submitBtn = e.target.closest('[data-oyiso-modal-submit]');
+        const submitBtn = closestEl(e.target, '[data-oyiso-modal-submit]');
         if (submitBtn && !submitBtn.disabled && modalState.product && !modalState.submitting) {
             e.preventDefault();
             const matched = findExactVariation(modalState.product.variations || [], modalState.product.attributes || [], modalState.selected);
             if (!matched) return;
 
+            const submitToken = modalRequestSeq;
             modalState.submitting = true;
             modalState.error = '';
             renderModal();
 
             try {
                 await ajaxAddToCart(modalState.product.product_id, matched.variation_id, modalState.selected, modalState.qty, submitBtn);
-                closeModal();
+                if (modalState.open && submitToken === modalRequestSeq) {
+                    closeModal();
+                }
                 if ((settings.afterAddToCart || 'stay') === 'stay') {
                     showToast(i18n.added || 'Added to cart', true);
                 }
             } catch (err) {
-                modalState.submitting = false;
-                modalState.error = err.message || i18n.loadError || 'Add to cart failed.';
-                renderModal();
+                if (modalState.open && submitToken === modalRequestSeq) {
+                    modalState.submitting = false;
+                    modalState.error = err.message || i18n.loadError || 'Add to cart failed.';
+                    renderModal();
+                } else {
+                    showToast(err.message || i18n.loadError || 'Add to cart failed.', false);
+                }
             }
             return;
         }
 
         // Product card CTA / +N trigger
-        const trigger = e.target.closest('[data-oyiso-swatch-trigger]');
+        const trigger = closestEl(e.target, '[data-oyiso-swatch-trigger]');
         if (!trigger) return;
 
         const productId = parseInt(trigger.getAttribute('data-oyiso-swatch-trigger') || '0', 10);
@@ -1674,19 +1752,19 @@
     }
 
     document.addEventListener('input', e => {
-        const input = e.target.closest('[data-oyiso-modal-qty-val]');
+        const input = closestEl(e.target, '[data-oyiso-modal-qty-val]');
         if (!input) return;
         commitModalQtyInput(input, false);
     });
 
     document.addEventListener('blur', e => {
-        const input = e.target.closest('[data-oyiso-modal-qty-val]');
+        const input = closestEl(e.target, '[data-oyiso-modal-qty-val]');
         if (!input) return;
         commitModalQtyInput(input, true);
     }, true);
 
     document.addEventListener('keydown', e => {
-        const input = e.target.closest && e.target.closest('[data-oyiso-modal-qty-val]');
+        const input = closestEl(e.target, '[data-oyiso-modal-qty-val]');
         if (input) {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -1824,7 +1902,7 @@
 
     document.addEventListener('click', e => {
         if (suppressBodyClickUntil && Date.now() < suppressBodyClickUntil) {
-            if (e.target && e.target.closest && e.target.closest('.oyiso-swatch-modal__body')) {
+            if (closestEl(e.target, '.oyiso-swatch-modal__body')) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
             }
@@ -1971,12 +2049,20 @@
         }
     }, true);
 
-    // Boot single product forms immediately & again on DOMContentLoaded for late-parsed forms
-    initSingleProductForms();
+    // Boot single product forms & inline cards immediately, on DOMContentLoaded, and after AJAX / Quick View updates
+    initDynamicElements();
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
             hydratePreloadedProducts();
-            initSingleProductForms();
+            initDynamicElements();
         });
     }
+    if (window.jQuery) {
+        window.jQuery(document).on(
+            'wc_variation_form quick-view-displayed wood-images-loaded wdShopPageInit facetwp-loaded post-load',
+            initDynamicElements
+        );
+    }
+    document.addEventListener('wc_variation_form', initDynamicElements);
+    document.addEventListener('blocksy:frontend:init', initDynamicElements);
 })();

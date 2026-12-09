@@ -726,7 +726,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             $updatedButton = self::injectTriggerAttributes($blockContent, $postId, $mode);
             $swatchesMarkup = '';
-            if (empty(self::$renderedInLoop[$postId])) {
+            if (!empty(self::$renderedInLoop[$postId])) {
+                // Consume the classic-loop dedup flag for this card so a second card for the same product still renders swatches.
+                unset(self::$renderedInLoop[$postId]);
+            } else {
                 $swatchesMarkup = self::buildCardSwatchesMarkup($productObj, $settings);
             }
 

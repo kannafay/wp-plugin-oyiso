@@ -853,3 +853,241 @@ test('card direct add-to-cart never adds .added class or passes card button to W
     assert.equal(addedEvents[0][2].length, 0, 'drawer added_to_cart must pass empty jQuery collection instead of card button');
     assert.equal(drawerCta.classList.contains('added'), false);
 });
+
+test('stale REST fetch for earlier product does not overwrite newly opened modal', async () => {
+    let resolveSlowA;
+    const slowPromiseA = new Promise(resolve => { resolveSlowA = resolve; });
+    const productA = {
+        product_id: 101,
+        title: 'Slow Product A',
+        permalink: 'http://vape.local/product/a/',
+        price_html: '$10.00',
+        sku: 'SKU-A',
+        image: '',
+        attributes: [],
+        variations: [],
+    };
+    const productB = {
+        product_id: 102,
+        title: 'Fast Product B',
+        permalink: 'http://vape.local/product/b/',
+        price_html: '$20.00',
+        sku: 'SKU-B',
+        image: '',
+        attributes: [],
+        variations: [],
+    };
+
+    const { document } = bootDom(`
+        <li class="product"><a href="#" data-oyiso-swatch-trigger="101" data-oyiso-swatch-mode="modal">Open A</a></li>
+        <li class="product"><a href="#" data-oyiso-swatch-trigger="102" data-oyiso-swatch-mode="modal">Open B</a></li>
+    `, {
+        onFetch: async url => {
+            if (url.includes('/product/101')) {
+                await slowPromiseA;
+                return { ok: true, json: async () => productA };
+            }
+            return { ok: true, json: async () => productB };
+        },
+    });
+
+    // Open A (slow), close it, then open B (fast)
+    document.querySelector('[data-oyiso-swatch-trigger="101"]').click();
+    document.querySelector('[data-oyiso-modal-close]').click();
+    document.querySelector('[data-oyiso-swatch-trigger="102"]').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    const modal = document.getElementById('oyiso-swatch-modal');
+    assert.equal(modal.querySelector('#oyiso-swatch-modal-title').textContent, 'Fast Product B');
+
+    // Now resolve A's late response -> must NOT overwrite Product B
+    resolveSlowA();
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(modal.querySelector('#oyiso-swatch-modal-title').textContent, 'Fast Product B');
+});
+
+test('card cover swap clears and restores <picture><source srcset> and clears stale hybrid price', () => {
+    const { document } = bootDom(`
+        <li class="product">
+            <picture>
+                <source srcset="http://vape.local/base.webp 1x" type="image/webp" />
+                <img class="wp-post-image" src="http://vape.local/base.jpg" srcset="http://vape.local/base-300.jpg 300w" sizes="300px" />
+            </picture>
+            <span class="price">$10.00 – $20.00</span>
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="501" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch" data-value="priced" data-label="Priced" data-variation-id="601" data-image="http://vape.local/v1.jpg" data-price-html="$15.00">P</button>
+                    <button type="button" class="oyiso-swatch" data-value="unpriced" data-label="Unpriced" data-variation-id="602" data-image="http://vape.local/v2.jpg">U</button>
+                </div>
+            </div>
+        </li>
+    `);
+
+    const source = document.querySelector('picture source');
+    const img = document.querySelector('.wp-post-image');
+    const price = document.querySelector('.price');
+    const pricedBtn = document.querySelector('[data-value="priced"]');
+    const unpricedBtn = document.querySelector('[data-value="unpriced"]');
+
+    pricedBtn.click();
+    assert.equal(img.getAttribute('src'), 'http://vape.local/v1.jpg');
+    assert.equal(source.hasAttribute('srcset'), false, '<source srcset> must be cleared while showing variation image');
+    assert.equal(price.innerHTML, '$15.00');
+
+    // Switching to variation without data-price-html must restore base price instead of keeping stale $15.00
+    unpricedBtn.click();
+    assert.equal(img.getAttribute('src'), 'http://vape.local/v2.jpg');
+    assert.equal(price.innerHTML, '$10.00 – $20.00');
+
+    // Deselecting restores original <img> and <source srcset>
+    unpricedBtn.click();
+    assert.equal(img.getAttribute('src'), 'http://vape.local/base.jpg');
+    assert.equal(source.getAttribute('srcset'), 'http://vape.local/base.webp 1x');
+});
+
+test('modal swatch tooltip updates with Out of stock status when combination becomes unavailable', () => {
+    const preloaded = {
+        '777': {
+            product_id: 777,
+            title: 'Two-Attr Product',
+            permalink: 'http://vape.local/product/two/',
+            price_html: '$30.00',
+            sku: 'TWO',
+            image: '',
+            attributes: [
+                {
+                    name: 'pa_color',
+                    key: 'attribute_pa_color',
+                    label: 'Color',
+                    style: 'color',
+                    radius: 8,
+                    default: '',
+                    terms: [
+                        { slug: 'red', label: 'Red', image: '', color: '#ef4444', color_secondary: '' },
+                        { slug: 'blue', label: 'Blue', image: '', color: '#3b82f6', color_secondary: '' },
+                    ],
+                },
+                {
+                    name: 'pa_size',
+                    key: 'attribute_pa_size',
+                    label: 'Size',
+                    style: 'label',
+                    radius: 8,
+                    default: '',
+                    terms: [
+                        { slug: 's', label: 'Small', image: '', color: '', color_secondary: '' },
+                        { slug: 'l', label: 'Large', image: '', color: '', color_secondary: '' },
+                    ],
+                },
+            ],
+            variations: [
+                { variation_id: 701, attributes: { attribute_pa_color: 'red', attribute_pa_size: 's' }, price_html: '$30.00', sku: 'R-S', image: '', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+                { variation_id: 702, attributes: { attribute_pa_color: 'blue', attribute_pa_size: 's' }, price_html: '$30.00', sku: 'B-S', image: '', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+                { variation_id: 703, attributes: { attribute_pa_color: 'blue', attribute_pa_size: 'l' }, price_html: '$32.00', sku: 'B-L', image: '', in_stock: true, is_purchasable: true, availability_html: 'In stock', min_qty: 1, max_qty: 10 },
+                { variation_id: 704, attributes: { attribute_pa_color: 'red', attribute_pa_size: 'l' }, price_html: '$32.00', sku: 'R-L', image: '', in_stock: false, is_purchasable: true, availability_html: 'Out of stock', min_qty: 1, max_qty: 10 },
+            ],
+        },
+    };
+
+    const { document } = bootDom(`
+        <a href="#" data-oyiso-swatch-trigger="777" data-oyiso-swatch-mode="modal">Select</a>
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+    `);
+
+    document.querySelector('[data-oyiso-swatch-trigger="777"]').click();
+    const modal = document.getElementById('oyiso-swatch-modal');
+    const redBtn = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_color"][data-value="red"]');
+    const largeBtn = modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_size"][data-value="l"]');
+
+    assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red');
+
+    largeBtn.click();
+    assert.equal(redBtn.disabled, true);
+    assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red (Out of stock)');
+
+    largeBtn.click();
+    assert.equal(redBtn.disabled, false);
+    assert.equal(redBtn.getAttribute('data-oyiso-tooltip'), 'Red');
+});
+
+test('non-element event targets (document / text node) and invalid fragment selectors do not throw', async () => {
+    const { window, document } = bootDom(`
+        <li class="product">
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="999" data-oyiso-mode="hybrid" data-oyiso-single-attr="1">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch" data-value="mint" data-label="Mint" data-variation-id="909">M</button>
+                </div>
+            </div>
+            <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="999" data-oyiso-swatch-mode="hybrid">Select options</a>
+        </li>
+    `, {
+        onFetch: async () => ({
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    cart_hash: 'h-invalid-frag',
+                    fragments: {
+                        'div.widget_shopping_cart_content:first': '<div>broken-jquery-selector</div>',
+                    },
+                },
+            }),
+        }),
+    });
+
+    // Dispatching events directly on document (no .closest method) must not throw
+    assert.doesNotThrow(() => {
+        document.dispatchEvent(new window.Event('click', { bubbles: true }));
+        document.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+        document.dispatchEvent(new window.Event('pointerover', { bubbles: true }));
+        document.dispatchEvent(new window.Event('pointerout', { bubbles: true }));
+        document.dispatchEvent(new window.Event('focusin', { bubbles: true }));
+        document.dispatchEvent(new window.Event('focusout', { bubbles: true }));
+        document.dispatchEvent(new window.Event('input', { bubbles: true }));
+        document.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    });
+
+    // Invalid CSS fragment selector from a third-party plugin must not break add-to-cart completion
+    document.querySelector('[data-value="mint"]').click();
+    document.querySelector('.add_to_cart_button').click();
+    await new Promise(r => setTimeout(r, 15));
+
+    const toast = document.getElementById('oyiso-swatch-toast');
+    assert.ok(toast && toast.classList.contains('is-visible'));
+    assert.ok(toast.textContent.includes('Added to cart'));
+});
+
+test('dynamically injected single product form initializes on wc_variation_form event', () => {
+    const { window, document } = bootDom('<div id="quick-view-host"></div>');
+
+    document.getElementById('quick-view-host').innerHTML = `
+        <form class="variations_form">
+            <table class="variations">
+                <tr>
+                    <th class="label"><label for="pa_color">Color</label></th>
+                    <td class="value">
+                        <div class="oyiso-swatch-field" data-oyiso-swatch-field="attribute_pa_color">
+                            <select id="pa_color" name="attribute_pa_color">
+                                <option value="">Choose</option>
+                                <option value="black">Black</option>
+                            </select>
+                            <div class="oyiso-swatches oyiso-swatches--single" data-oyiso-attr="attribute_pa_color">
+                                <button type="button" class="oyiso-swatch" data-value="black" data-label="Black">Black</button>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </form>
+    `;
+
+    document.dispatchEvent(new window.CustomEvent('wc_variation_form', { bubbles: true }));
+
+    const form = document.querySelector('form.variations_form');
+    assert.equal(form.dataset.oyisoSwatchesBound, '1');
+    assert.equal(document.querySelector('table.variations').classList.contains('oyiso-variations-table'), true);
+
+    document.querySelector('[data-value="black"]').click();
+    assert.equal(document.getElementById('pa_color').value, 'black');
+    assert.equal(document.querySelector('.oyiso-swatch-selected-label').textContent, 'Black');
+});

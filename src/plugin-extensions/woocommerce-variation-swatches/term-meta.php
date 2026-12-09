@@ -21,7 +21,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
             add_action('woocommerce_after_add_attribute_fields', [self::class, 'renderAddAttributeFields']);
             add_action('woocommerce_after_edit_attribute_fields', [self::class, 'renderEditAttributeFields']);
             add_action('woocommerce_attribute_added', [self::class, 'saveAttributeConfig'], 10, 2);
-            add_action('woocommerce_attribute_updated', [self::class, 'saveAttributeConfig'], 10, 2);
+            add_action('woocommerce_attribute_updated', [self::class, 'saveAttributeConfig'], 10, 3);
             add_action('woocommerce_attribute_deleted', [self::class, 'deleteAttributeConfig'], 10, 3);
 
             add_action('admin_init', [self::class, 'registerTaxonomyHooks']);
@@ -190,7 +190,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
         }
 
         /** @param array<string, mixed> $data */
-        public static function saveAttributeConfig(int $id, array $data): void
+        public static function saveAttributeConfig(int $id, array $data, ?string $oldSlug = null): void
         {
             if (!current_user_can('manage_product_terms')) {
                 return;
@@ -204,6 +204,19 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
                 $taxonomy = wc_attribute_taxonomy_name($attrName);
             }
             if ($taxonomy === '') {
+                return;
+            }
+
+            $oldTaxonomy = is_string($oldSlug) && $oldSlug !== '' ? wc_attribute_taxonomy_name($oldSlug) : '';
+            $configs = self::getAttributeConfigs();
+
+            // Do not wipe saved swatch config when an attribute is updated programmatically outside the WP admin form.
+            if (!isset($_POST['oyiso_swatch_style']) && !isset($_POST['oyiso_swatch_radius'])) {
+                if ($oldTaxonomy !== '' && $oldTaxonomy !== $taxonomy && isset($configs[$oldTaxonomy])) {
+                    $configs[$taxonomy] = $configs[$oldTaxonomy];
+                    unset($configs[$oldTaxonomy]);
+                    update_option(self::OPTION_ATTR_CONFIGS, $configs, false);
+                }
                 return;
             }
 
@@ -221,7 +234,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
                 ? (string) max(0, min(999, (int) $radiusRaw))
                 : '';
 
-            $configs = self::getAttributeConfigs();
+            if ($oldTaxonomy !== '' && $oldTaxonomy !== $taxonomy) {
+                unset($configs[$oldTaxonomy]);
+            }
             if ($styleRaw === '' && $radius === '') {
                 unset($configs[$taxonomy]);
             } else {

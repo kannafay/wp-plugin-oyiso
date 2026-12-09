@@ -199,6 +199,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
         /**
          * Map each attribute option value -> best variation image URLs + availability.
          *
+         * Also captures a `__wildcard__` entry (key `''`) when WooCommerce variations use
+         * "Any <attribute>" so card swatches and stock resolution handle wildcard variations accurately.
+         *
          * @return array<string, array{thumb: string, catalog: string, srcset: string, sizes: string, in_stock: bool, price_html: string, variation_id: int}>
          */
         public static function buildAttributeValueMap(WC_Product_Variable $product, string $attributeName, string $swatchSize = 'thumbnail'): array
@@ -210,10 +213,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
 
             foreach ($variations as $v) {
                 $val = $v['attributes'][$attrKey] ?? '';
-                if ($val === '') {
-                    continue;
-                }
-
                 $isAvailable = $v['in_stock'] && $v['is_purchasable'];
                 $hasOwnImage = $v['image_id'] > 0 && $v['image_id'] !== $parentImageId;
 
@@ -307,6 +306,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 }
             }
 
+            $wildcard = $valueMap[''] ?? null;
             $terms = [];
             foreach ($orderedOptions as $opt) {
                 $opt = (string) $opt;
@@ -328,9 +328,26 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     $label = html_entity_decode($opt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
 
-                $mapped = $valueMap[$opt] ?? null;
-                $thumb = $customImage !== '' ? $customImage : ($mapped['thumb'] ?? '');
-                $catalog = $mapped['catalog'] ?? $thumb;
+                $specific = $valueMap[$opt] ?? null;
+                $effective = $specific;
+                if ($wildcard !== null) {
+                    if ($effective === null) {
+                        $effective = $wildcard;
+                    } elseif (!$effective['in_stock'] && $wildcard['in_stock']) {
+                        $effective = [
+                            'thumb' => $effective['thumb'] !== '' ? $effective['thumb'] : $wildcard['thumb'],
+                            'catalog' => $effective['catalog'] !== '' ? $effective['catalog'] : $wildcard['catalog'],
+                            'srcset' => $effective['srcset'] !== '' ? $effective['srcset'] : $wildcard['srcset'],
+                            'sizes' => $effective['sizes'] !== '' ? $effective['sizes'] : $wildcard['sizes'],
+                            'in_stock' => true,
+                            'price_html' => $wildcard['price_html'] !== '' ? $wildcard['price_html'] : $effective['price_html'],
+                            'variation_id' => $wildcard['variation_id'],
+                        ];
+                    }
+                }
+
+                $thumb = $customImage !== '' ? $customImage : ($effective['thumb'] ?? '');
+                $catalog = $effective['catalog'] ?? $thumb;
 
                 $terms[] = [
                     'slug' => $opt,
@@ -339,11 +356,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     'color_secondary' => $colorSecondary,
                     'image' => $thumb,
                     'catalog_image' => $catalog,
-                    'catalog_srcset' => $mapped['srcset'] ?? '',
-                    'catalog_sizes' => $mapped['sizes'] ?? '',
-                    'in_stock' => $mapped !== null ? $mapped['in_stock'] : true,
-                    'price_html' => $mapped['price_html'] ?? '',
-                    'variation_id' => $mapped !== null ? (int) $mapped['variation_id'] : 0,
+                    'catalog_srcset' => $effective['srcset'] ?? '',
+                    'catalog_sizes' => $effective['sizes'] ?? '',
+                    'in_stock' => $effective !== null ? $effective['in_stock'] : false,
+                    'price_html' => $effective['price_html'] ?? '',
+                    'variation_id' => $effective !== null ? (int) $effective['variation_id'] : 0,
                 ];
             }
 
