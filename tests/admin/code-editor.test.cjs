@@ -278,7 +278,7 @@ test('CodeEditor renders VS Code workbench, body-portal fullscreen without remou
     const editors = document.querySelectorAll('.oyiso-code-editor');
     assert.equal(editors.length, 2);
     assert.equal(editors[0].getAttribute('data-theme'), 'dark');
-    assert.equal(editors[0].getAttribute('data-wrap'), 'true');
+    assert.equal(editors[0].getAttribute('data-wrap'), 'false');
     assert.equal(editors[0].querySelector('.oyiso-code-editor-filename').textContent, 'head.html');
     assert.equal(editors[1].querySelector('.oyiso-code-editor-filename').textContent, 'footer.html');
     assert.match(editors[0].querySelector('.oyiso-code-editor-status').textContent, /共 3 行/);
@@ -297,10 +297,10 @@ test('CodeEditor renders VS Code workbench, body-portal fullscreen without remou
     editors[0].querySelector('button[aria-label="自动缩进 (Shift+Alt+F)"]').click();
     assert.deepEqual(headInstance.codemirror.indentedLines, [0, 1, 2]);
 
-    editors[0].querySelector('button[aria-label="关闭自动换行"]').click();
+    editors[0].querySelector('button[aria-label="开启自动换行"]').click();
     await flush();
-    assert.equal(headInstance.codemirror.options.lineWrapping, false);
-    assert.equal(editors[0].getAttribute('data-wrap'), 'false');
+    assert.equal(headInstance.codemirror.options.lineWrapping, true);
+    assert.equal(editors[0].getAttribute('data-wrap'), 'true');
 
     editors[0].querySelector('button[aria-label="复制代码"]').click();
     await flush();

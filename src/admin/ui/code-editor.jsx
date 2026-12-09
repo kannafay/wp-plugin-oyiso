@@ -146,7 +146,7 @@ export function CodeEditor({ field, config, inputProps }) {
     const meta = useMemo(() => resolveModeMeta(field), [field]);
 
     const [theme, setTheme] = useState(readStoredTheme);
-    const [wrap, setWrap] = useState(true);
+    const [wrap, setWrap] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
     const [focused, setFocused] = useState(false);
     const [copied, setCopied] = useState(false);
