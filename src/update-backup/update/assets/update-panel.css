@@ -677,10 +677,54 @@
 
 @container (max-width: 640px) {
     .oyiso-update-overview-main {
-        padding: 16px 18px;
+        padding: 16px 14px;
+        gap: 14px;
+    }
+
+    .oyiso-update-overview-body {
+        flex: 1 1 100%;
+    }
+
+    .oyiso-update-compare {
+        gap: 12px 18px;
+    }
+
+    .oyiso-update-ver {
+        min-inline-size: 0;
+        flex: 1 1 104px;
+    }
+
+    .oyiso-update-ver strong {
+        font-size: 20px;
+    }
+
+    .oyiso-update-ver-sep {
+        block-size: 32px;
+    }
+
+    .oyiso-update-controls {
+        inline-size: 100%;
+        justify-content: space-between;
+    }
+
+    .oyiso-update-disabled-wrap {
+        flex-wrap: wrap;
+    }
+
+    .oyiso-update-release-trigger {
+        padding: 12px 14px;
+        gap: 8px;
+    }
+
+    .oyiso-update-release-body {
+        padding: 4px 14px 14px 28px;
+    }
+
+    .oyiso-update-skeleton-row {
+        padding: 13px 14px;
     }
 
     .oyiso-update-footer {
-        padding: 10px 18px;
+        padding: 10px 14px;
     }
 }

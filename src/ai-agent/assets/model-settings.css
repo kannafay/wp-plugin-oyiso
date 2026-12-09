@@ -56,6 +56,7 @@
 
 .oyiso-agent-provider-table {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-lg, 10px);
     background: var(--oyiso-bg, #fff);
@@ -710,7 +711,8 @@
 
 @media (max-width: 782px) {
     .oyiso-agent-settings-heading {
-        gap: 12px;
+        flex-wrap: wrap;
+        gap: 10px 12px;
     }
 
     .oyiso-agent-settings-heading > button {
@@ -721,7 +723,79 @@
         grid-template-columns: 1fr;
     }
 
+    .oyiso-agent-provider-fields :is(input:not([type="checkbox"]), select) {
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 14px;
+        line-height: 1.45;
+    }
+
+    .oyiso-agent-model-dialog input[data-model-search] {
+        height: 38px;
+        min-height: 38px;
+        padding: 0 12px;
+        font-size: 14px;
+    }
+
+    .oyiso-agent-provider-dialog-footer .button {
+        min-height: 34px;
+        height: 34px;
+        margin-bottom: 0;
+        padding: 0 14px;
+        font-size: 13px;
+        line-height: 1;
+    }
+
     .oyiso-agent-provider-dialog {
         max-height: calc(100dvh - 32px);
+    }
+}
+
+@media (max-width: 600px) {
+    #oyiso-agent-advanced-fields {
+        padding-inline: 12px;
+    }
+
+    .oyiso-agent-provider-table table:not(:has(.oyiso-agent-provider-empty)) {
+        min-inline-size: 560px;
+    }
+
+    .oyiso-agent-provider-table :is(th, td) {
+        padding: 10px;
+    }
+
+    .oyiso-agent-provider-table .check-column {
+        padding: 10px 0 10px 10px;
+    }
+
+    .oyiso-agent-provider-dialog {
+        max-width: calc(100vw - 20px);
+        max-height: calc(100dvh - 20px);
+        border-radius: var(--oyiso-radius-lg, 10px);
+    }
+
+    .oyiso-agent-provider-dialog-heading {
+        padding: 14px 16px;
+    }
+
+    .oyiso-agent-provider-dialog-body {
+        max-height: calc(100dvh - 136px);
+    }
+
+    .oyiso-agent-dialog-body-content {
+        padding: 14px 16px;
+    }
+
+    .oyiso-agent-provider-dialog-footer {
+        flex-wrap: wrap;
+        padding: 10px 16px;
+    }
+
+    .oyiso-agent-model-footer-status {
+        flex: 1 1 100%;
+    }
+
+    .oyiso-agent-model-footer-actions {
+        flex-wrap: wrap;
     }
 }

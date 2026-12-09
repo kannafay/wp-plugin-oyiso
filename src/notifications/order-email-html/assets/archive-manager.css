@@ -66,6 +66,7 @@
     display: flex;
     width: min(1160px, 100%);
     height: min(760px, calc(100vh - 48px));
+    height: min(760px, calc(100dvh - 48px));
     min-height: 520px;
     flex-direction: column;
     overflow: hidden;
@@ -83,7 +84,9 @@
 .oyiso-archive-modal.is-fullscreen .oyiso-archive-dialog {
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     min-height: 100vh;
+    min-height: 100dvh;
     border: 0;
     border-radius: 0;
 }
@@ -671,6 +674,7 @@
 
     .oyiso-archive-dialog {
         height: calc(100vh - 24px);
+        height: calc(100dvh - 24px);
         min-height: 0;
     }
 
@@ -695,9 +699,35 @@
 }
 
 @media (max-width: 600px) {
+    .oyiso-archive-modal {
+        padding: 8px;
+    }
+
+    .oyiso-archive-dialog {
+        height: calc(100dvh - 16px);
+        border-radius: var(--oyiso-radius-lg);
+    }
+
     .oyiso-archive-header,
     .oyiso-archive-footer {
-        padding: 12px;
+        padding: 10px 12px;
+        gap: 8px 12px;
+    }
+
+    .oyiso-archive-footer {
+        flex-wrap: wrap;
+        padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .oyiso-archive-footer-actions {
+        margin-inline-start: auto;
+    }
+
+    .oyiso-archive-sidebar {
+        height: 190px;
+        min-height: 150px;
+        max-height: 190px;
+        flex-basis: 190px;
     }
 
     .oyiso-archive-preview-toolbar {
@@ -708,5 +738,13 @@
 
     .oyiso-archive-record-meta {
         flex-basis: 100%;
+    }
+
+    .oyiso-archive-tabs-root {
+        margin-left: 0;
+    }
+
+    .oyiso-archive-image-preview {
+        padding: 12px;
     }
 }

@@ -1198,6 +1198,35 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@media (max-width: 782px) {
+    .oyiso-settings .button.oyiso-accent-reset-btn {
+        inline-size: 34px;
+        block-size: 34px;
+        min-inline-size: 34px;
+        min-block-size: 34px;
+        padding: 0;
+        margin-bottom: 0;
+    }
+
+    .oyiso-setting .oyiso-accent-pill .oyiso-accent-pill-hex {
+        height: 30px;
+        min-height: 0;
+        padding: 0;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+}
+
+@media (max-width: 600px) {
+    .oyiso-maintenance-live-stage {
+        padding: 16px 12px;
+    }
+
+    .oyiso-maintenance-accent-row {
+        gap: 10px;
+    }
+}
+
 @media (max-width: 480px) {
     .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__content { padding: 24px 22px 20px; }
     .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__title { font-size: 16px; }
