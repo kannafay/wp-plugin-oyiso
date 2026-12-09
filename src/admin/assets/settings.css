@@ -3941,7 +3941,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: rgba(241, 76, 76, 0.16);
 }
 
-.oyiso-code-editor .CodeMirror .CodeMirror-matchingtag {
+.oyiso-code-editor .CodeMirror .CodeMirror-matchingtag,
+.oyiso-code-editor .CodeMirror .oyiso-cm-symbol-occ {
     background: var(--cm-match-bg);
     border-radius: 2px;
 }

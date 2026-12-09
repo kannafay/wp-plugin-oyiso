@@ -831,3 +831,46 @@ test('CodeEditor shows VS Code dirty dot on unsaved edits and clears it on undo 
     assert.equal(shell.classList.contains('is-dirty'), false);
     assert.equal(shell.querySelector('.oyiso-code-editor-dirty-dot'), null);
 });
+
+test('CodeEditor highlights matching JS/CSS symbol occurrences on caret without highlighting plain text, and blocks mouseup/click on fold gutter', async t => {
+    const { window, document, fake } = mountEditors(t);
+    await flush();
+
+    const headCm = fake.instances[0].codemirror;
+    const marked = [];
+    const linesTokens = [
+        [{ start: 0, end: 8, string: 'document', type: 'variable' }, { start: 9, end: 22, string: 'querySelector', type: 'property oyiso-fn' }],
+        [{ start: 0, end: 13, string: 'querySelector', type: 'property oyiso-fn' }],
+        [{ start: 0, end: 5, string: 'hello', type: null }],
+    ];
+    headCm.setValue('document.querySelector("a")\nquerySelector("b")\nhello');
+    headCm.getLineTokens = lineNo => linesTokens[lineNo] || [];
+    headCm.getTokenAt = pos => {
+        const list = linesTokens[pos.line] || [];
+        return list.find(tok => pos.ch >= tok.start && pos.ch <= tok.end) || { start: pos.ch, end: pos.ch, string: '', type: null };
+    };
+    headCm.markText = (from, to, opts) => {
+        const entry = { from, to, opts, cleared: false, clear() { entry.cleared = true; } };
+        marked.push(entry);
+        return entry;
+    };
+
+    headCm.focus();
+    headCm.setCursor({ line: 0, ch: 14 });
+    const activeMarks = marked.filter(m => !m.cleared && m.opts.className === 'oyiso-cm-symbol-occ');
+    assert.equal(activeMarks.length, 2, 'caret on querySelector highlights both JS symbol occurrences');
+    assert.deepEqual(activeMarks.map(m => m.from.line), [0, 1]);
+
+    // Moving caret onto plain text clears marks and adds none
+    headCm.setCursor({ line: 2, ch: 2 });
+    assert.equal(marked.filter(m => !m.cleared).length, 0, 'plain text must not trigger symbol occurrence highlight');
+
+    // mouseup / click on fold gutter chevron does not bubble out to document (prevents selection popup extensions)
+    let docMouseUpFired = false;
+    document.addEventListener('mouseup', () => { docMouseUpFired = true; });
+    const chevron = document.createElement('div');
+    chevron.className = 'CodeMirror-foldgutter-open';
+    headCm.getWrapperElement().appendChild(chevron);
+    chevron.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+    assert.equal(docMouseUpFired, false);
+});

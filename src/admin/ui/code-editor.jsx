@@ -214,6 +214,45 @@ function createIndentAwareRangeFinder(CodeMirror) {
     };
 }
 
+const SYMBOL_TOKEN_RE = /\b(?:variable|variable-2|variable-3|def|property|attribute|qualifier|builtin|oyiso-fn)\b/;
+const EXCLUDED_OCC_TOKEN_RE = /\b(?:comment|string|string-2|number|keyword|operator|meta|bracket)\b/;
+const IDENT_WORD_RE = /^[a-zA-Z_$][\w$-]{1,}$/;
+
+function isHighlightableSymbolToken(token) {
+    if (!token || !token.type || !IDENT_WORD_RE.test(token.string || '')) return false;
+    if (EXCLUDED_OCC_TOKEN_RE.test(token.type)) return false;
+    if (SYMBOL_TOKEN_RE.test(token.type)) return true;
+    // Allow CSS element selectors (tag + oyiso-css) while skipping HTML tags (handled by matchTags)
+    return /\btag\b/.test(token.type) && /\boyiso-css\b/.test(token.type);
+}
+
+function findSymbolAtCursor(cm) {
+    if (!cm || typeof cm.getTokenAt !== 'function') return null;
+    const head = cm.getCursor?.('head');
+    if (!head) return null;
+    let tok = cm.getTokenAt(head);
+    if (isHighlightableSymbolToken(tok) && head.ch >= tok.start && head.ch <= tok.end) {
+        return { word: tok.string, isCss: /\boyiso-css\b/.test(tok.type) };
+    }
+    const lineText = cm.getLine?.(head.line) ?? '';
+    if (head.ch < lineText.length) {
+        tok = cm.getTokenAt({ line: head.line, ch: head.ch + 1 });
+        if (isHighlightableSymbolToken(tok) && head.ch >= tok.start && head.ch <= tok.end) {
+            return { word: tok.string, isCss: /\boyiso-css\b/.test(tok.type) };
+        }
+    }
+    return null;
+}
+
+function clearAccidentalDomSelection(wrapper) {
+    if (typeof window === 'undefined' || !wrapper) return;
+    const sel = window.getSelection?.();
+    if (!sel || sel.isCollapsed) return;
+    if (wrapper.contains(sel.anchorNode) || wrapper.contains(sel.focusNode)) {
+        sel.removeAllRanges();
+    }
+}
+
 function findFoldMark(cm, CM, lineNo) {
     if (!cm || !CM?.Pos || typeof cm.findMarks !== 'function') return null;
     const marks = cm.findMarks(CM.Pos(lineNo, 0), CM.Pos(lineNo + 1, 0)) || [];
@@ -849,6 +888,66 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         const renderedLines = new Map();
         let activeIndentScope = null;
         let editorHasFocus = false;
+        let symbolMarks = [];
+        let lastSymbolKey = '';
+
+        function clearSymbolOccurrences() {
+            if (symbolMarks.length > 0) {
+                for (const mark of symbolMarks) {
+                    mark.clear?.();
+                }
+                symbolMarks = [];
+            }
+            lastSymbolKey = '';
+        }
+
+        function syncSymbolOccurrences(forceFocusState) {
+            const focusedNow = typeof forceFocusState === 'boolean'
+                ? forceFocusState
+                : typeof editor.hasFocus === 'function'
+                    ? editor.hasFocus()
+                    : editorHasFocus;
+
+            if (!focusedNow || editor.somethingSelected?.() || typeof editor.getLineTokens !== 'function' || typeof editor.markText !== 'function') {
+                clearSymbolOccurrences();
+                return;
+            }
+
+            const symbol = findSymbolAtCursor(editor);
+            if (!symbol) {
+                clearSymbolOccurrences();
+                return;
+            }
+
+            const total = editor.lineCount?.() || 0;
+            const head = editor.getCursor?.('head');
+            const key = `${symbol.word}:${symbol.isCss ? 'css' : 'code'}:${total}:${head?.line ?? 0}`;
+            if (key === lastSymbolKey) return;
+
+            clearSymbolOccurrences();
+            lastSymbolKey = key;
+
+            const startLine = total > 400 ? Math.max(0, (head?.line || 0) - 150) : 0;
+            const endLine = total > 400 ? Math.min(total, (head?.line || 0) + 150) : total;
+
+            editor.operation(() => {
+                for (let lineNo = startLine; lineNo < endLine; lineNo += 1) {
+                    const tokens = editor.getLineTokens(lineNo) || [];
+                    for (const tok of tokens) {
+                        if (tok.string !== symbol.word) continue;
+                        if (!isHighlightableSymbolToken(tok)) continue;
+                        const tokIsCss = /\boyiso-css\b/.test(tok.type);
+                        if (tokIsCss !== symbol.isCss) continue;
+                        const mark = editor.markText(
+                            { line: lineNo, ch: tok.start },
+                            { line: lineNo, ch: tok.end },
+                            { className: 'oyiso-cm-symbol-occ' }
+                        );
+                        if (mark) symbolMarks.push(mark);
+                    }
+                }
+            });
+        }
 
         function syncActiveIndentScope(forceFocusState) {
             const focusedNow = typeof forceFocusState === 'boolean'
@@ -900,11 +999,13 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             if (readOnly) {
                 syncStatsFromValue(editor.getValue());
                 syncActiveIndentScope();
+                syncSymbolOccurrences();
                 return;
             }
             editor.save();
             commitValueToForm(editor.getValue());
             syncActiveIndentScope();
+            syncSymbolOccurrences();
         }
 
         function updateCursor() {
@@ -912,6 +1013,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             const selected = editor.getSelection()?.length || 0;
             setCursor({ line: head.line + 1, col: head.ch + 1, selected });
             syncActiveIndentScope();
+            syncSymbolOccurrences();
         }
 
         function onInputRead(cm, change) {
@@ -926,12 +1028,14 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             setFocused(true);
             syncBodyPopupTheme(themeRef.current);
             syncActiveIndentScope(true);
+            syncSymbolOccurrences(true);
         }
 
         function onBlur() {
             editorHasFocus = false;
             setFocused(false);
             syncActiveIndentScope(false);
+            clearSymbolOccurrences();
         }
 
         function onStartCompletion() {
@@ -941,27 +1045,47 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         function onFold(cm, from, to) {
             animateFoldTransition(cm, 'fold', from, to);
             syncActiveIndentScope();
+            syncSymbolOccurrences();
+            if (!cm.somethingSelected?.()) {
+                clearAccidentalDomSelection(cm.getWrapperElement?.());
+            }
         }
 
         function onUnfold(cm, from, to) {
             animateFoldTransition(cm, 'unfold', from, to);
             syncActiveIndentScope();
+            syncSymbolOccurrences();
+            if (!cm.somethingSelected?.()) {
+                clearAccidentalDomSelection(cm.getWrapperElement?.());
+            }
         }
 
-        // Handle fold chevron clicks directly and block gutter/fold double-click text selection
+        // Handle fold chevron clicks directly and block gutter/fold events from leaking to
+        // CodeMirror word-selection or external selection-popup tools (e.g. 划词翻译/工具).
         const cmWrapper = editor.getWrapperElement?.();
         const cmCode = cmWrapper?.querySelector?.('.CodeMirror-code');
+        const GUTTER_OR_FOLD_SEL = '.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt, .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded, .CodeMirror-foldmarker';
 
         function onWrapperDblClick(event) {
-            if (event.target?.closest?.('.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt, .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded, .CodeMirror-foldmarker')) {
+            if (event.target?.closest?.(GUTTER_OR_FOLD_SEL)) {
                 event.preventDefault();
                 event.stopPropagation();
             }
         }
 
         function onWrapperSelectStart(event) {
-            if (event.target?.closest?.('.CodeMirror-gutters, .CodeMirror-gutter-wrapper, .CodeMirror-gutter-elt, .CodeMirror-foldgutter-open, .CodeMirror-foldgutter-folded, .CodeMirror-foldmarker')) {
+            if (event.target?.closest?.(GUTTER_OR_FOLD_SEL)) {
                 event.preventDefault();
+            }
+        }
+
+        function onWrapperMouseUpOrClickCapture(event) {
+            if (event.target?.closest?.(GUTTER_OR_FOLD_SEL)) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!editor.somethingSelected?.()) {
+                    clearAccidentalDomSelection(cmWrapper);
+                }
             }
         }
 
@@ -975,6 +1099,9 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 const lineNo = resolveLineNumberFromRow(row);
                 if (lineNo >= 0) {
                     toggleFoldAtLine(editor, cmGlobalRef, lineNo, foldConfig);
+                    if (!editor.somethingSelected?.()) {
+                        clearAccidentalDomSelection(cmWrapper);
+                    }
                 }
                 return;
             }
@@ -988,12 +1115,17 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
             if (event.target?.closest?.('.CodeMirror-foldmarker')) {
                 event.preventDefault();
                 event.stopPropagation();
+                if (!editor.somethingSelected?.()) {
+                    clearAccidentalDomSelection(cmWrapper);
+                }
             }
         }
 
         cmWrapper?.addEventListener('dblclick', onWrapperDblClick, true);
         cmWrapper?.addEventListener('selectstart', onWrapperSelectStart, true);
         cmWrapper?.addEventListener('mousedown', onWrapperMouseDownCapture, true);
+        cmWrapper?.addEventListener('mouseup', onWrapperMouseUpOrClickCapture, true);
+        cmWrapper?.addEventListener('click', onWrapperMouseUpOrClickCapture, true);
         cmCode?.addEventListener('mousedown', onCodeMouseDownBubble, false);
 
         function refresh() {
@@ -1033,9 +1165,12 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         refresh();
 
         return () => {
+            clearSymbolOccurrences();
             cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
             cmWrapper?.removeEventListener('selectstart', onWrapperSelectStart, true);
             cmWrapper?.removeEventListener('mousedown', onWrapperMouseDownCapture, true);
+            cmWrapper?.removeEventListener('mouseup', onWrapperMouseUpOrClickCapture, true);
+            cmWrapper?.removeEventListener('click', onWrapperMouseUpOrClickCapture, true);
             cmCode?.removeEventListener('mousedown', onCodeMouseDownBubble, false);
             renderedLines.clear();
             resizeObserver?.disconnect();
