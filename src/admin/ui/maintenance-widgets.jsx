@@ -837,88 +837,94 @@ export function RestApiDocsWidget({ data }) {
                                 <span className="screen-reader-text" role="status" data-copy-status="">{statusText}</span>
                             </div>
                         </div>
-                        <div className="oyiso-api-stack">
-                            {codeExampleSections.map((section, idx) => {
-                                const copyKey = `example-${idx}`;
-                                return (
-                                    <section key={section.title} className="oyiso-api-panel">
-                                        <div className="oyiso-api-panel-head">
-                                            <h3>{section.title}</h3>
-                                        </div>
-                                        <VsCodeBlock
-                                            code={section.codeText}
-                                            language="json"
-                                            filename="patch-settings.json"
-                                            copied={copiedQuickKey === copyKey}
-                                            onCopy={() => copyQuick(copyKey, section.codeText)}
-                                        />
-                                    </section>
-                                );
-                            })}
-
-                            {parsed.fieldSections.map(section => (
-                                <section key={section.title} className="oyiso-rest-api-fields">
-                                    <div className="oyiso-rest-api-section-head">
-                                        <div className="oyiso-api-section-bar">
-                                            <div className="oyiso-api-section-title-row">
-                                                <h3>{section.title}</h3>
-                                                <span className="oyiso-api-count-pill">{section.groups.length} 分组</span>
+                        <div className="oyiso-api-columns">
+                            <div className="oyiso-api-col-main">
+                                {parsed.fieldSections.map(section => (
+                                    <section key={section.title} className="oyiso-rest-api-fields">
+                                        <div className="oyiso-rest-api-section-head">
+                                            <div className="oyiso-api-section-bar">
+                                                <div className="oyiso-api-section-title-row">
+                                                    <h3>{section.title}</h3>
+                                                    <span className="oyiso-api-count-pill">{section.groups.length} 分组</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-api-toggle-all"
+                                                    data-rest-api-toggle-all=""
+                                                    onClick={() => setOpenGroups(allExpanded ? [] : allGroupIds)}
+                                                >
+                                                    {allExpanded ? '全部收起' : '全部展开'}
+                                                </button>
                                             </div>
-                                            <button
-                                                type="button"
-                                                className="oyiso-api-toggle-all"
-                                                data-rest-api-toggle-all=""
-                                                onClick={() => setOpenGroups(allExpanded ? [] : allGroupIds)}
-                                            >
-                                                {allExpanded ? '全部收起' : '全部展开'}
-                                            </button>
+                                            {section.introHtml ? <div className="oyiso-rest-api-section-intro" dangerouslySetInnerHTML={{ __html: section.introHtml }} /> : null}
                                         </div>
-                                        {section.introHtml ? <div className="oyiso-rest-api-section-intro" dangerouslySetInnerHTML={{ __html: section.introHtml }} /> : null}
-                                    </div>
-                                    <div className="oyiso-rest-api-fields-card">
-                                        <SettingsAccordion value={openGroups} onValueChange={setOpenGroups}>
-                                            {section.groups.map(group => (
+                                        <div className="oyiso-rest-api-fields-card">
+                                            <SettingsAccordion value={openGroups} onValueChange={setOpenGroups}>
+                                                {section.groups.map(group => (
+                                                    <SettingsAccordionItem
+                                                        key={group.id}
+                                                        value={group.id}
+                                                        className="oyiso-rest-api-group"
+                                                        triggerClassName="oyiso-rest-api-group-trigger"
+                                                        data-rest-api-group=""
+                                                        trigger={(
+                                                            <>
+                                                                <span>{group.title}</span>
+                                                                <ChevronDown size={15} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
+                                                            </>
+                                                        )}
+                                                    >
+                                                        <div className="oyiso-rest-api-group-body" dangerouslySetInnerHTML={{ __html: group.html }} />
+                                                    </SettingsAccordionItem>
+                                                ))}
+                                            </SettingsAccordion>
+                                        </div>
+                                    </section>
+                                ))}
+
+                                {noteExampleSections.length ? (
+                                    <div className="oyiso-rest-api-fields-card oyiso-api-notes-card">
+                                        <SettingsAccordion defaultValue={[]}>
+                                            {noteExampleSections.map((section, idx) => (
                                                 <SettingsAccordionItem
-                                                    key={group.id}
-                                                    value={group.id}
+                                                    key={section.title}
+                                                    value={`note-${idx}`}
                                                     className="oyiso-rest-api-group"
                                                     triggerClassName="oyiso-rest-api-group-trigger"
-                                                    data-rest-api-group=""
                                                     trigger={(
                                                         <>
-                                                            <span>{group.title}</span>
+                                                            <span>{section.title}</span>
                                                             <ChevronDown size={15} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
                                                         </>
                                                     )}
                                                 >
-                                                    <div className="oyiso-rest-api-group-body" dangerouslySetInnerHTML={{ __html: group.html }} />
+                                                    <div className="oyiso-rest-api-group-body oyiso-api-note-body" dangerouslySetInnerHTML={{ __html: section.bodyHtml }} />
                                                 </SettingsAccordionItem>
                                             ))}
                                         </SettingsAccordion>
                                     </div>
-                                </section>
-                            ))}
+                                ) : null}
+                            </div>
 
-                            {noteExampleSections.length ? (
-                                <div className="oyiso-rest-api-fields-card oyiso-api-notes-card">
-                                    <SettingsAccordion defaultValue={[]}>
-                                        {noteExampleSections.map((section, idx) => (
-                                            <SettingsAccordionItem
-                                                key={section.title}
-                                                value={`note-${idx}`}
-                                                className="oyiso-rest-api-group"
-                                                triggerClassName="oyiso-rest-api-group-trigger"
-                                                trigger={(
-                                                    <>
-                                                        <span>{section.title}</span>
-                                                        <ChevronDown size={15} strokeWidth={1.9} className="oyiso-settings-disclosure-chevron" aria-hidden="true" />
-                                                    </>
-                                                )}
-                                            >
-                                                <div className="oyiso-rest-api-group-body oyiso-api-note-body" dangerouslySetInnerHTML={{ __html: section.bodyHtml }} />
-                                            </SettingsAccordionItem>
-                                        ))}
-                                    </SettingsAccordion>
+                            {codeExampleSections.length ? (
+                                <div className="oyiso-api-col-side">
+                                    {codeExampleSections.map((section, idx) => {
+                                        const copyKey = `example-${idx}`;
+                                        return (
+                                            <section key={section.title} className="oyiso-api-panel">
+                                                <div className="oyiso-api-panel-head">
+                                                    <h3>{section.title}</h3>
+                                                </div>
+                                                <VsCodeBlock
+                                                    code={section.codeText}
+                                                    language="json"
+                                                    filename="patch-settings.json"
+                                                    copied={copiedQuickKey === copyKey}
+                                                    onCopy={() => copyQuick(copyKey, section.codeText)}
+                                                />
+                                            </section>
+                                        );
+                                    })}
                                 </div>
                             ) : null}
                         </div>
