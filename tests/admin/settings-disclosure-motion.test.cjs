@@ -1727,3 +1727,56 @@ test('settings UI uses Base UI SettingsTooltip instead of native title attribute
     assert.ok(f.document.querySelector('.oyiso-settings-menu'), 'clicking Tooltip-wrapped Menu.Trigger must still open the menu');
     assert.equal(f.document.querySelector('.oyiso-settings-tooltip'), null, 'clicking Menu.Trigger should dismiss its tooltip');
 });
+
+test('multiple toasts stack with Base UI index/behind attributes, expand on hover, and promote smoothly on close', async t => {
+    const f = createFixture(t);
+    await settle();
+
+    // Modify two distinct settings so reverting each spawns two stacked toasts.
+    const switchBtn = f.document.querySelector('#oyiso-setting-2');
+    const radioCards = [...f.document.querySelectorAll('.oyiso-radio-card .oyiso-choice-radio')];
+    switchBtn.click();
+    radioCards[1].click();
+    await settle();
+
+    const unsavedTrigger = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger);
+    unsavedTrigger.click();
+    await settle();
+
+    const revertButtons = [...f.document.querySelectorAll('.oyiso-unsaved-item-revert')];
+    assert.equal(revertButtons.length, 2);
+    revertButtons[0].click();
+    await settle();
+    revertButtons[1].click();
+    await settle();
+
+    const viewport = f.document.querySelector('.oyiso-settings-toasts');
+    assert.ok(viewport);
+    const toasts = [...viewport.querySelectorAll('.oyiso-settings-toast')];
+    assert.equal(toasts.length, 2, 'reverting two settings should stack two toasts');
+    assert.equal(toasts[0].style.getPropertyValue('--toast-index'), '0');
+    assert.equal(toasts[1].style.getPropertyValue('--toast-index'), '1');
+    assert.equal(toasts[0].querySelector('.oyiso-settings-toast-content').hasAttribute('data-behind'), false);
+    assert.equal(toasts[1].querySelector('.oyiso-settings-toast-content').hasAttribute('data-behind'), true);
+
+    // Hovering viewport expands the stack so all toasts fan out cleanly, and leaving folds it back.
+    toasts[0].dispatchEvent(new f.window.MouseEvent('mouseover', { bubbles: true }));
+    await settle();
+    assert.equal(viewport.hasAttribute('data-expanded'), true);
+    assert.equal(toasts[0].hasAttribute('data-expanded'), true);
+    assert.equal(toasts[1].hasAttribute('data-expanded'), true);
+    assert.equal(toasts[1].querySelector('.oyiso-settings-toast-content').hasAttribute('data-expanded'), true);
+
+    toasts[0].dispatchEvent(new f.window.MouseEvent('mouseout', { bubbles: true, relatedTarget: f.document.body }));
+    await settle();
+    assert.equal(viewport.hasAttribute('data-expanded'), false);
+
+    // Closing the frontmost toast promotes the behind toast smoothly to index 0.
+    toasts[0].querySelector('.oyiso-settings-toast-close').click();
+    await settle();
+    const remaining = [...viewport.querySelectorAll('.oyiso-settings-toast')];
+    assert.equal(remaining.length, 1);
+    assert.equal(remaining[0].style.getPropertyValue('--toast-index'), '0');
+    assert.equal(remaining[0].querySelector('.oyiso-settings-toast-content').hasAttribute('data-behind'), false);
+});

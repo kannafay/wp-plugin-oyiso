@@ -882,7 +882,7 @@ function SettingsToasts() {
     const { toasts, close } = Toast.useToastManager();
     return (
         <Toast.Portal>
-            <Toast.Viewport className="oyiso-settings-toasts">
+            <Toast.Viewport className="oyiso-settings-toasts" aria-label="操作通知">
                 {toasts.map(toast => {
                     const Icon = toast.type === 'error'
                         ? CircleAlert
@@ -891,7 +891,12 @@ function SettingsToasts() {
                             : Check;
                     const action = toast.data?.action || null;
                     return (
-                        <Toast.Root key={toast.id} toast={toast} className="oyiso-settings-toast">
+                        <Toast.Root
+                            key={toast.id}
+                            toast={toast}
+                            swipeDirection={['right', 'down']}
+                            className="oyiso-settings-toast"
+                        >
                             <Toast.Content className="oyiso-settings-toast-content">
                                 <Icon size={15} strokeWidth={2.3} className="oyiso-settings-toast-icon" aria-hidden="true" />
                                 <div className="oyiso-settings-toast-body">
