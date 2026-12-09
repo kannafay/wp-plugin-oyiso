@@ -3687,14 +3687,27 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 /* Lint Gutter Markers & Wavy Underlines */
 .oyiso-code-editor .CodeMirror-lint-markers {
-    inline-size: 12px;
+    inline-size: 14px;
 }
 
+.wrap .oyiso-code-editor .CodeMirror-lint-marker-error,
+.wrap .oyiso-code-editor .CodeMirror-lint-marker-warning,
+.wrap .oyiso-code-editor .CodeMirror-lint-marker-multiple,
 .oyiso-code-editor .CodeMirror-lint-marker-error,
 .oyiso-code-editor .CodeMirror-lint-marker-warning,
 .oyiso-code-editor .CodeMirror-lint-marker-multiple {
     position: relative;
+    display: block;
+    inline-size: 14px;
+    block-size: 1.65em;
     background: none;
+    cursor: pointer;
+}
+
+.wrap .oyiso-code-editor [class*="CodeMirror-lint-marker"]::before,
+.oyiso-code-editor [class*="CodeMirror-lint-marker"]::before {
+    content: none;
+    display: none;
 }
 
 .oyiso-code-editor .CodeMirror-lint-marker-error::after,
@@ -3707,27 +3720,33 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     block-size: 7px;
     border-radius: 999px;
     transform: translate(-50%, -50%);
+    transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
 .oyiso-code-editor .CodeMirror-lint-marker-error::after {
-    background: #f14c4c;
-    box-shadow: 0 0 0 2px rgba(241, 76, 76, 0.22);
+    background: #ef4444;
+    box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.2);
 }
 
 .oyiso-code-editor .CodeMirror-lint-marker-warning::after {
-    background: #cca700;
-    box-shadow: 0 0 0 2px rgba(204, 167, 0, 0.22);
+    background: #eab308;
+    box-shadow: 0 0 0 2.5px rgba(234, 179, 8, 0.22);
+}
+
+.oyiso-code-editor .CodeMirror-lint-marker-error:hover::after,
+.oyiso-code-editor .CodeMirror-lint-marker-warning:hover::after {
+    transform: translate(-50%, -50%) scale(1.18);
 }
 
 .oyiso-code-editor .CodeMirror-lint-mark-error {
     background-image: none;
-    text-decoration: underline wavy #f14c4c;
+    text-decoration: underline wavy #ef4444;
     text-underline-offset: 2px;
 }
 
 .oyiso-code-editor .CodeMirror-lint-mark-warning {
     background-image: none;
-    text-decoration: underline wavy #cca700;
+    text-decoration: underline wavy #eab308;
     text-underline-offset: 2px;
 }
 
@@ -4132,51 +4151,85 @@ body.oyiso-cm-popup-dark li.CodeMirror-hint-active .oyiso-cm-hint-detail {
     color: rgba(255, 255, 255, 0.78);
 }
 
-body.oyiso-cm-popup-themed .CodeMirror-lint-tooltip {
+body.oyiso-cm-popup-themed .CodeMirror-lint-tooltip,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-tooltip {
     z-index: 100030;
-    max-inline-size: 420px;
-    padding: 8px 12px;
+    max-inline-size: min(440px, calc(100vw - 24px));
+    padding: 6px 8px;
     border: 1px solid #d5dfee;
     border-radius: 8px;
     background: #ffffff;
     color: #1f2328;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 12px;
-    line-height: 1.5;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+    font-size: 12.5px;
+    line-height: 1.55;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
 }
 
-body.oyiso-cm-popup-dark .CodeMirror-lint-tooltip {
-    border-color: #3e3e42;
+body.oyiso-cm-popup-dark .CodeMirror-lint-tooltip,
+body.wp-core-ui.oyiso-cm-popup-dark .CodeMirror-lint-tooltip {
+    border-color: #454545;
     background: #252526;
     color: #e5e7eb;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
 }
 
 body.oyiso-cm-popup-themed .CodeMirror-lint-message-error,
-body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning {
-    padding-inline-start: 16px;
-    background: none;
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-error,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning {
     position: relative;
+    margin: 0;
+    padding: 4px 6px 4px 24px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.55;
+    word-break: break-word;
+}
+
+body.oyiso-cm-popup-themed .CodeMirror-lint-tooltip > div + div,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-tooltip > div + div {
+    margin-block-start: 4px;
+    padding-block-start: 8px;
+    border-block-start: 1px solid #eef2f8;
+}
+
+body.oyiso-cm-popup-dark .CodeMirror-lint-tooltip > div + div,
+body.wp-core-ui.oyiso-cm-popup-dark .CodeMirror-lint-tooltip > div + div {
+    border-block-start-color: #3a3a3d;
 }
 
 body.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before,
-body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     content: "";
     position: absolute;
-    inset-inline-start: 2px;
+    inset-inline-start: 4px;
     inset-block-start: 6px;
-    inline-size: 7px;
-    block-size: 7px;
-    border-radius: 999px;
+    inline-size: 14px;
+    block-size: 14px;
+    font: initial;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 14px 14px;
 }
 
-body.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before {
-    background: #f14c4c;
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-error::before {
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='%23ef4444' fill-opacity='0.14' stroke='%23ef4444' stroke-width='1.4'/%3E%3Cpath d='M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5' stroke='%23ef4444' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
-body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
-    background: #cca700;
+body.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before,
+body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M8 2.2L14.2 13H1.8L8 2.2z' fill='%23f59e0b' fill-opacity='0.14' stroke='%23eab308' stroke-width='1.35' stroke-linejoin='round'/%3E%3Cpath d='M8 6.2v3.2M8 11.4h.01' stroke='%23eab308' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 @media (max-width: 782px) {

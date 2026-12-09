@@ -226,8 +226,8 @@ export function CodeEditor({ field, config, inputProps }) {
     }, []);
 
     useEffect(() => {
-        if (focused || fullscreen) syncBodyPopupTheme(theme);
-    }, [theme, focused, fullscreen]);
+        syncBodyPopupTheme(theme);
+    }, [theme]);
 
     useEffect(() => () => {
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
