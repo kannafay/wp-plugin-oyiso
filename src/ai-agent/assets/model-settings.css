@@ -206,7 +206,7 @@
 }
 
 .oyiso-agent-provider-dialog::backdrop {
-    background: rgba(15, 23, 42, 0.4);
+    background: rgba(0, 0, 0, 0.45);
 }
 
 .oyiso-settings-dialog-backdrop.oyiso-agent-provider-backdrop {
@@ -226,7 +226,7 @@
 
 .oyiso-settings-dialog-backdrop.oyiso-agent-model-backdrop {
     z-index: 100008;
-    background: rgba(15, 23, 42, 0.24);
+    background: rgba(0, 0, 0, 0.28);
 }
 
 .oyiso-agent-model-popup {
@@ -524,7 +524,7 @@
 }
 
 .oyiso-agent-model-dialog::backdrop {
-    background: rgba(15, 23, 42, 0.24);
+    background: rgba(0, 0, 0, 0.28);
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-provider-dialog-body > div > .description {

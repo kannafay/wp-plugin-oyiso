@@ -723,7 +723,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 .oyiso-swatch-modal__backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(15, 23, 42, 0.5);
+    background: rgba(0, 0, 0, 0.5);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     opacity: 0;

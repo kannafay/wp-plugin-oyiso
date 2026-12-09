@@ -6,7 +6,7 @@
 .oyiso-modal-native.is-open::backdrop { opacity: 1; }
 .oyiso-confirm-dialog { position: fixed; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #e5ebf4; border-radius: var(--oyiso-radius-xl, 12px); background: #fff; color: #141926; box-sizing: border-box; overflow: hidden; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
 .oyiso-confirm-dialog[open] { display: flex; flex-direction: column; }
-.oyiso-confirm-backdrop { position: fixed; inset: 0; z-index: 100020; background: rgba(15, 23, 42, 0.42); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); transition: opacity 200ms ease; }
+.oyiso-confirm-backdrop { position: fixed; inset: 0; z-index: 100020; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); transition: opacity 200ms ease; }
 .oyiso-confirm-popup { position: fixed; inset: 0; margin: auto; z-index: 100021; display: flex; flex-direction: column; height: fit-content; transition: opacity 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
 .oyiso-confirm-backdrop:is([data-starting-style], [data-ending-style]),
 .oyiso-confirm-popup:is([data-starting-style], [data-ending-style]) { opacity: 0; }
@@ -14,7 +14,7 @@
 @keyframes oyiso-agent-dialog-spin { to { transform: rotate(360deg); } }
 .oyiso-confirm-dialog .oyiso-agent-spinner { animation: oyiso-agent-dialog-spin 720ms linear infinite; }
 .oyiso-confirm-dialog [hidden] { display: none !important; }
-.oyiso-confirm-dialog::backdrop { background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(2px); }
+.oyiso-confirm-dialog::backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); }
 .oyiso-confirm-dialog__heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #e5ebf4; background: #fff; }
 .oyiso-confirm-dialog__heading h2 { margin: 0; color: #141926; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
 .oyiso-confirm-dialog .oyiso-confirm-dialog__close,

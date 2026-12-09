@@ -160,7 +160,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             align-items: center;
             justify-content: center;
             padding: 20px;
-            background: rgba(15, 23, 42, 0.4);
+            background: rgba(0, 0, 0, 0.45);
             box-sizing: border-box;
         }
         .oyiso-admin-update-modal-backdrop.is-open {

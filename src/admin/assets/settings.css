@@ -789,7 +789,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 .oyiso-settings-drawer-backdrop {
     inset: 0;
-    background: rgba(15, 23, 42, 0.34);
+    background: rgba(0, 0, 0, 0.36);
     transition: opacity 200ms ease;
 }
 
@@ -3225,7 +3225,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: rgba(15, 23, 42, 0.56);
+    background: rgba(0, 0, 0, 0.56);
     backdrop-filter: blur(4px);
 }
 
@@ -6296,7 +6296,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-settings-dialog-backdrop {
     inset: 0;
-    background: rgba(15, 23, 42, 0.42);
+    background: rgba(0, 0, 0, 0.45);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
 }

@@ -139,7 +139,7 @@ body .oyiso-coupons-theme-dark .oyiso-coupons .oyiso-coupon-card__copy-button.is
 }
 
 .oyiso-coupons-theme-dark .oyiso-scope-dialog__backdrop {
-    background: rgba(6, 10, 16, 0.68);
+    background: rgba(0, 0, 0, 0.68);
 }
 
 .oyiso-coupons-theme-dark .oyiso-scope-dialog__panel {
@@ -3246,7 +3246,7 @@ body.oyiso-scope-dialog-open {
 .oyiso-scope-dialog__backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(20, 16, 13, 0.5);
+    background: rgba(0, 0, 0, 0.5);
 }
 
 .oyiso-scope-dialog__panel {
