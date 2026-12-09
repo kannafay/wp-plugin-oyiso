@@ -181,9 +181,9 @@
     align-items: start;
 }
 
-@container (min-width: 900px) {
+@container (min-width: 860px) {
     .oyiso-api-columns {
-        grid-template-columns: minmax(0, 1fr) clamp(360px, 34%, 460px);
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     }
 }
 
