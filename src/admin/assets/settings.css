@@ -3516,8 +3516,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-code-editor-surface textarea.oyiso-code-textarea {
     display: block;
     inline-size: 100%;
-    block-size: var(--oyiso-code-editor-height, 240px);
-    min-block-size: 180px;
+    block-size: var(--oyiso-code-editor-height, 320px);
+    min-block-size: 200px;
     margin: 0;
     padding: 12px 16px;
     border: 0;
@@ -3547,9 +3547,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
 /* CodeMirror Core Styling */
 .oyiso-code-editor .CodeMirror {
-    height: var(--oyiso-code-editor-height, 240px);
-    min-block-size: 180px;
-    max-block-size: 680px;
+    height: var(--oyiso-code-editor-height, 320px);
+    min-block-size: 200px;
+    max-block-size: 760px;
     border: 0;
     border-radius: 0;
     background: var(--cm-bg);
@@ -3570,6 +3570,14 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     border-inline-end: 1px solid var(--cm-gutter-border);
     background: var(--cm-gutter-bg);
     cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.oyiso-code-editor .CodeMirror-gutter-wrapper,
+.oyiso-code-editor .CodeMirror-gutter-elt {
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 .oyiso-code-editor .CodeMirror-linenumbers {
@@ -3620,20 +3628,26 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: var(--cm-selection);
 }
 
-.oyiso-code-editor .CodeMirror ::selection,
 .oyiso-code-editor .CodeMirror-line::selection,
-.oyiso-code-editor .CodeMirror-line > span::selection,
-.oyiso-code-editor .CodeMirror-line > span > span::selection,
+.oyiso-code-editor .CodeMirror-line ::selection,
 .oyiso-code-editor textarea.oyiso-code-textarea::selection {
     background: var(--cm-selection);
 }
 
-.oyiso-code-editor .CodeMirror ::-moz-selection,
 .oyiso-code-editor .CodeMirror-line::-moz-selection,
-.oyiso-code-editor .CodeMirror-line > span::-moz-selection,
-.oyiso-code-editor .CodeMirror-line > span > span::-moz-selection,
+.oyiso-code-editor .CodeMirror-line ::-moz-selection,
 .oyiso-code-editor textarea.oyiso-code-textarea::-moz-selection {
     background: var(--cm-selection);
+}
+
+.oyiso-code-editor .CodeMirror-gutter-wrapper::selection,
+.oyiso-code-editor .CodeMirror-gutter-wrapper ::selection {
+    background: transparent;
+}
+
+.oyiso-code-editor .CodeMirror-gutter-wrapper::-moz-selection,
+.oyiso-code-editor .CodeMirror-gutter-wrapper ::-moz-selection {
+    background: transparent;
 }
 
 .oyiso-code-editor .CodeMirror-cursor {

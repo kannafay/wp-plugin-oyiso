@@ -20,9 +20,9 @@ import { SettingsTooltip } from './form-controls';
 
 const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
 const THEME_EVENT = 'oyiso-code-editor-theme';
-const MIN_HEIGHT = 180;
-const MAX_HEIGHT = 680;
-const DEFAULT_HEIGHT = 240;
+const MIN_HEIGHT = 200;
+const MAX_HEIGHT = 760;
+const DEFAULT_HEIGHT = 320;
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -172,6 +172,8 @@ export function CodeEditor({ field, config, inputProps }) {
     const textareaRef = useRef(null);
     const editorRef = useRef(null);
     const copyTimerRef = useRef(0);
+    const resizeCleanupRef = useRef(null);
+    const toggleFullscreenRef = useRef(null);
     const inlineHeightRef = useRef(DEFAULT_HEIGHT + 68);
     const themeRef = useRef(theme);
     const wrapStateRef = useRef(wrap);
@@ -231,6 +233,7 @@ export function CodeEditor({ field, config, inputProps }) {
 
     useEffect(() => () => {
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        resizeCleanupRef.current?.();
     }, []);
 
     useEffect(() => {
@@ -241,6 +244,7 @@ export function CodeEditor({ field, config, inputProps }) {
             if (event.key === 'Escape') {
                 const cm = editorRef.current;
                 if (cm?.state?.completionActive) return;
+                if (cm?.getWrapperElement?.()?.querySelector('.CodeMirror-dialog')) return;
                 event.preventDefault();
                 setFullscreen(false);
             }
@@ -382,6 +386,7 @@ export function CodeEditor({ field, config, inputProps }) {
                 ...cmOverrides,
                 extraKeys: {
                     ...(baseCm.extraKeys || {}),
+                    ...(cmOverrides.extraKeys || {}),
                     'Ctrl-Space': cm => {
                         syncBodyPopupTheme(themeRef.current);
                         cm.showHint?.(hintOptions);
@@ -441,7 +446,7 @@ export function CodeEditor({ field, config, inputProps }) {
                             }
                         });
                     },
-                    F11: () => setFullscreen(prev => !prev),
+                    F11: () => toggleFullscreenRef.current?.(),
                 },
             },
         });
@@ -629,6 +634,7 @@ export function CodeEditor({ field, config, inputProps }) {
             return !prev;
         });
     }, []);
+    toggleFullscreenRef.current = handleToggleFullscreen;
 
     const handleJumpFirstLint = useCallback(() => {
         const cm = editorRef.current;
@@ -642,6 +648,7 @@ export function CodeEditor({ field, config, inputProps }) {
     const handleResizePointerDown = useCallback(event => {
         if (fullscreen || event.button !== 0) return;
         event.preventDefault();
+        resizeCleanupRef.current?.();
         const startY = event.clientY;
         const startHeight = height;
 
@@ -650,21 +657,26 @@ export function CodeEditor({ field, config, inputProps }) {
             setHeight(next);
         }
 
-        function onUp() {
+        function cleanup() {
             window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointerup', cleanup);
+            window.removeEventListener('pointercancel', cleanup);
             document.body.style.userSelect = '';
             document.body.style.cursor = '';
+            resizeCleanupRef.current = null;
             editorRef.current?.refresh?.();
         }
 
+        resizeCleanupRef.current = cleanup;
         document.body.style.userSelect = 'none';
         document.body.style.cursor = 'ns-resize';
         window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointerup', cleanup);
+        window.addEventListener('pointercancel', cleanup);
     }, [fullscreen, height]);
 
     const hasLintIssues = lintState.errors > 0 || lintState.warnings > 0;
+    const isLocked = Boolean(inputProps?.disabled || inputProps?.readOnly);
 
     const editorShell = (
         <div
@@ -686,7 +698,7 @@ export function CodeEditor({ field, config, inputProps }) {
                             <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
                                 <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
                             </EditorToolButton>
-                            <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty} onClick={handleFormat}>
+                            <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty || isLocked} onClick={handleFormat}>
                                 <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
                             </EditorToolButton>
                             <EditorToolButton
@@ -723,7 +735,7 @@ export function CodeEditor({ field, config, inputProps }) {
                     <EditorToolButton
                         label="清空代码"
                         danger
-                        disabled={stats.empty}
+                        disabled={stats.empty || isLocked}
                         onClick={handleClear}
                     >
                         <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />

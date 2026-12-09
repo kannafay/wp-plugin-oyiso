@@ -2385,6 +2385,7 @@ function Settings({ schema, config, form }) {
         const onKeyDown = event => {
             if (welcomeOpenRef.current) return;
             if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+                if (document.querySelector('.oyiso-code-editor-portal')) return;
                 event.preventDefault();
                 setSearchOpen(prev => !prev);
             }

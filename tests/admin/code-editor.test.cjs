@@ -279,6 +279,7 @@ test('CodeEditor renders VS Code workbench, body-portal fullscreen without remou
     assert.equal(editors.length, 2);
     assert.equal(editors[0].getAttribute('data-theme'), 'dark');
     assert.equal(editors[0].getAttribute('data-wrap'), 'false');
+    assert.equal(editors[0].style.getPropertyValue('--oyiso-code-editor-height'), '320px');
     assert.equal(editors[0].querySelector('.oyiso-code-editor-filename').textContent, 'head.html');
     assert.equal(editors[1].querySelector('.oyiso-code-editor-filename').textContent, 'footer.html');
     assert.match(editors[0].querySelector('.oyiso-code-editor-status').textContent, /共 3 行/);
@@ -340,6 +341,15 @@ test('CodeEditor renders VS Code workbench, body-portal fullscreen without remou
     await flush();
     assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '<meta name="test" content="1">');
     assert.ok(formChangeCount >= 1);
+
+    // Pressing Escape while Ctrl+F find dialog is open must NOT close fullscreen
+    const fakeDialog = document.createElement('div');
+    fakeDialog.className = 'CodeMirror-dialog';
+    cmWrapper.appendChild(fakeDialog);
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    assert.ok(document.body.querySelector(':scope > .oyiso-code-editor-portal'), 'Escape should defer to open find dialog');
+    fakeDialog.remove();
 
     // Clicking exit fullscreen inside portal (React synthetic event!) restores editor inline
     portal.querySelector('button[aria-label="退出全屏 (Esc)"]').click();
