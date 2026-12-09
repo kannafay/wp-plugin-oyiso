@@ -361,6 +361,32 @@
     background: transparent;
 }
 
+.oyiso-rest-api-examples pre .oyiso-hl-key {
+    color: #7dd3fc;
+}
+
+.oyiso-rest-api-examples pre .oyiso-hl-string {
+    color: #86efac;
+}
+
+.oyiso-rest-api-examples pre .oyiso-hl-number {
+    color: #fcd34d;
+}
+
+.oyiso-rest-api-examples pre .oyiso-hl-keyword,
+.oyiso-rest-api-examples pre .oyiso-hl-flag {
+    color: #c4b5fd;
+}
+
+.oyiso-rest-api-examples pre .oyiso-hl-punct {
+    color: #94a3b8;
+}
+
+.oyiso-rest-api-examples pre .oyiso-hl-comment {
+    color: #64748b;
+    font-style: italic;
+}
+
 .oyiso-rest-api-examples ul {
     margin: 0;
     padding-inline-start: 1.25em;

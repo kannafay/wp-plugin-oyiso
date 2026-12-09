@@ -12,6 +12,7 @@ import {
     Upload,
 } from 'lucide-react';
 import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsTooltip } from './form-controls';
+import { highlightCodeHtml } from './code-highlight';
 
 async function postAjax(url, params) {
     const body = new URLSearchParams();
@@ -617,7 +618,10 @@ function nodesHtml(nodes) {
 function parseMarkdownReference(markdown, liveEndpoint = '') {
     if (typeof window.markdownit !== 'function') return null;
     const template = document.createElement('template');
-    template.innerHTML = window.markdownit({ html: false }).render(markdown);
+    template.innerHTML = window.markdownit({
+        html: false,
+        highlight: (str, lang) => (lang ? highlightCodeHtml(str, lang) : ''),
+    }).render(markdown);
 
     const [overviewNodes, ...sections] = splitAtHeading(template.content.children, 'H3');
     const overview = document.createElement('div');

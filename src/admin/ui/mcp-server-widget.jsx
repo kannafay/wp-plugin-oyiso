@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import { SettingsButton, SettingsSegmentedTabs, SettingsTooltip } from './form-controls';
+import { HighlightedCode } from './code-highlight';
 
 async function copyMcpText(text) {
     if (navigator.clipboard?.writeText) {
@@ -260,7 +261,7 @@ export function McpServerDocsWidget({ data }) {
                                     return (
                                         <div className="oyiso-mcp-snippet-panel">
                                             <p className="oyiso-mcp-snippet-note">{item.note}</p>
-                                            <pre><code className={item.id === 'curl' ? 'language-bash' : 'language-json'}>{item.code}</code></pre>
+                                            <pre><HighlightedCode code={item.code} language={item.id === 'curl' ? 'bash' : 'json'} /></pre>
                                         </div>
                                     );
                                 }}

@@ -79,8 +79,12 @@ test('the README provides the endpoint, field groups and JSON example', t => {
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
         ['true', 'false', 'false', 'false', 'false', 'false']
     );
-    const example = JSON.parse(document.querySelector('pre code.language-json').textContent);
+    const exampleCode = document.querySelector('pre code.language-json');
+    const example = JSON.parse(exampleCode.textContent);
     assert.equal(example.oyiso_wc_product_table_enabled, true);
+    assert.ok(exampleCode.querySelector('.oyiso-hl-key'), 'REST API JSON example should highlight property keys');
+    assert.ok(exampleCode.querySelector('.oyiso-hl-keyword'), 'REST API JSON example should highlight booleans');
+    assert.ok(exampleCode.querySelector('.oyiso-hl-number'), 'REST API JSON example should highlight numbers');
 });
 
 test('copy for AI includes the real endpoint and the complete README reference', async t => {
@@ -198,4 +202,17 @@ test('MCP server docs widget renders tools, resources, switches client snippets 
     const parsed = JSON.parse(copied);
     assert.equal(parsed.mcpServers.oyiso.command, 'npx');
     assert.ok(parsed.mcpServers.oyiso.args.includes(mcpEndpoint));
+    assert.ok(document.querySelector('pre code.language-json .oyiso-hl-key'), 'MCP JSON snippet should highlight keys');
+    assert.ok(document.querySelector('pre code.language-json .oyiso-hl-string'), 'MCP JSON snippet should highlight strings');
+
+    // Switch snippet tab to cURL 测试 and verify bash highlighting
+    const curlTab = Array.from(document.querySelectorAll('[role="tab"]')).find(tab => tab.textContent.trim() === 'cURL 测试');
+    assert.ok(curlTab);
+    curlTab.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const curlCode = document.querySelector('pre code.language-bash');
+    assert.ok(curlCode, 'cURL snippet should render as language-bash');
+    assert.ok(curlCode.querySelector('.oyiso-hl-key'), 'bash snippet should highlight curl command');
+    assert.ok(curlCode.querySelector('.oyiso-hl-flag'), 'bash snippet should highlight CLI flags');
+    assert.ok(curlCode.querySelector('.oyiso-hl-string'), 'bash snippet should highlight quoted args');
 });
