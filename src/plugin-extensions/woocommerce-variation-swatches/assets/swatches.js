@@ -825,17 +825,24 @@
         const expandBtn = closestEl(e.target, '[data-oyiso-inline-expand]');
         if (expandBtn) {
             e.preventDefault();
+            hideTooltip(true);
             const group = expandBtn.closest('.oyiso-swatches');
             if (!group) return;
             const expanded = expandBtn.getAttribute('aria-expanded') === 'true';
+            const nextExpanded = !expanded;
             group.querySelectorAll('[data-oyiso-collapsed]').forEach(el => {
-                el.classList.toggle('is-collapsed', expanded);
+                el.classList.toggle('is-collapsed', !nextExpanded);
             });
-            expandBtn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+            expandBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
             if (!expandBtn.dataset.oyisoCountLabel) {
                 expandBtn.dataset.oyisoCountLabel = expandBtn.textContent.trim();
             }
-            expandBtn.textContent = expanded ? expandBtn.dataset.oyisoCountLabel : (i18n.less || 'Less');
+            const nextTip = nextExpanded ? (i18n.less || 'Less') : (i18n.more || 'More');
+            expandBtn.textContent = nextExpanded ? (i18n.less || 'Less') : expandBtn.dataset.oyisoCountLabel;
+            expandBtn.setAttribute('aria-label', nextTip);
+            if (expandBtn.hasAttribute('data-oyiso-tooltip')) {
+                expandBtn.setAttribute('data-oyiso-tooltip', nextTip);
+            }
             return;
         }
 

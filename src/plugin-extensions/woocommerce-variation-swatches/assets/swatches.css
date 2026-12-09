@@ -426,25 +426,47 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     white-space: nowrap;
 }
 
-/* Overflow +N button: exact 1:1 square for single digit, expands naturally for 2+ digits */
+/* Overflow +N chip: soft tinted surface, optically inset beside swatches, adapts to light/dark themes */
 .oyiso-swatches .oyiso-swatch--more {
     width: auto !important;
-    min-width: var(--oyiso-card-swatch-size) !important;
-    height: var(--oyiso-card-swatch-size) !important;
+    min-width: calc(var(--oyiso-swatch-size) - 6px) !important;
+    height: calc(var(--oyiso-swatch-size) - 6px) !important;
     padding: 0 7px !important;
     white-space: nowrap !important;
-    font-size: 12px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    letter-spacing: -0.01em !important;
+    font-variant-numeric: tabular-nums;
     color: inherit !important;
-    background: transparent !important;
-    border-color: currentColor !important;
-    border-color: color-mix(in srgb, currentColor 30%, transparent) !important;
+    background: rgba(15, 23, 42, 0.05) !important;
+    background: color-mix(in srgb, currentColor 6.5%, transparent) !important;
+    border-color: rgba(15, 23, 42, 0.1) !important;
+    border-color: color-mix(in srgb, currentColor 12%, transparent) !important;
+}
+
+.oyiso-swatches--card .oyiso-swatch--more,
+.oyiso-swatches--card-inline .oyiso-swatch--more {
+    min-width: calc(var(--oyiso-card-swatch-size) - 4px) !important;
+    height: calc(var(--oyiso-card-swatch-size) - 4px) !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more[aria-expanded="true"] {
+    padding: 0 9px !important;
 }
 
 .oyiso-swatches .oyiso-swatch--more:hover:not(:disabled) {
-    border-color: currentColor !important;
-    border-color: color-mix(in srgb, currentColor 65%, transparent) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent) !important;
+    background: rgba(15, 23, 42, 0.1) !important;
+    background: color-mix(in srgb, currentColor 12%, transparent) !important;
+    border-color: rgba(15, 23, 42, 0.22) !important;
+    border-color: color-mix(in srgb, currentColor 24%, transparent) !important;
+    box-shadow: none !important;
     transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more:active:not(:disabled) {
+    background: rgba(15, 23, 42, 0.14) !important;
+    background: color-mix(in srgb, currentColor 16%, transparent) !important;
 }
 
 .oyiso-swatches .oyiso-swatch--more:focus-visible {

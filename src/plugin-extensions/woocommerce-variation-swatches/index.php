@@ -785,11 +785,13 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 $descriptor = $primary;
                 $descriptor['terms'] = $shown;
 
+                $moreLabel = oyiso_t('Select options');
                 $extraButton = $overflow > 0
                     ? sprintf(
-                        '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s">+%d</button>',
+                        '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s"%s>+%d</button>',
                         $productId,
-                        esc_attr(oyiso_t('Select options')),
+                        esc_attr($moreLabel),
+                        $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($moreLabel) . '"' : '',
                         $overflow
                     )
                     : '';
@@ -916,8 +918,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             if ($hiddenCount > 0) {
+                $expandLabel = oyiso_t('More');
                 $buttons .= sprintf(
-                    '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-inline-expand aria-expanded="false">+%d</button>',
+                    '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-inline-expand aria-expanded="false" aria-label="%s"%s>+%d</button>',
+                    esc_attr($expandLabel),
+                    $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($expandLabel) . '"' : '',
                     $hiddenCount
                 );
             }

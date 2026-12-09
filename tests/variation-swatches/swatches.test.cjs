@@ -44,6 +44,7 @@ function bootDom(html, overrides = {}) {
             chooseOptions: 'Please select options',
             loading: 'Loading options…',
             close: 'Close',
+            more: 'More',
             less: 'Less',
         },
     };
@@ -1090,4 +1091,32 @@ test('dynamically injected single product form initializes on wc_variation_form 
     document.querySelector('[data-value="black"]').click();
     assert.equal(document.getElementById('pa_color').value, 'black');
     assert.equal(document.querySelector('.oyiso-swatch-selected-label').textContent, 'Black');
+});
+
+test('inline +N expand chip toggles collapsed swatches, aria-label and tooltip text', () => {
+    const { document } = bootDom(`
+        <div id="oyiso-swatch-tooltip" class="oyiso-swatch-tooltip" role="tooltip" aria-hidden="true"></div>
+        <div class="oyiso-swatches oyiso-swatches--card-inline">
+            <button type="button" class="oyiso-swatch" data-value="a">A</button>
+            <button type="button" class="oyiso-swatch is-collapsed" data-value="b" data-oyiso-collapsed="1">B</button>
+            <button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-inline-expand aria-expanded="false" aria-label="More" data-oyiso-tooltip="More">+1</button>
+        </div>
+    `);
+
+    const btn = document.querySelector('.oyiso-swatch--more');
+    const hidden = document.querySelector('[data-value="b"]');
+
+    btn.click();
+    assert.equal(btn.getAttribute('aria-expanded'), 'true');
+    assert.equal(btn.textContent, 'Less');
+    assert.equal(btn.getAttribute('aria-label'), 'Less');
+    assert.equal(btn.getAttribute('data-oyiso-tooltip'), 'Less');
+    assert.equal(hidden.classList.contains('is-collapsed'), false);
+
+    btn.click();
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+    assert.equal(btn.textContent, '+1');
+    assert.equal(btn.getAttribute('aria-label'), 'More');
+    assert.equal(btn.getAttribute('data-oyiso-tooltip'), 'More');
+    assert.equal(hidden.classList.contains('is-collapsed'), true);
 });
