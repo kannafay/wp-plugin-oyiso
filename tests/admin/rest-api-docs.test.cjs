@@ -205,7 +205,8 @@ test('MCP server docs widget renders tools, resources, switches client snippets 
         'false',
         'MCP tools section should be collapsed by default'
     );
-    assert.ok(document.body.textContent.includes('mcp-adapter 已兼容'));
+    assert.equal(document.querySelector('[data-mcp-adapter-status]').getAttribute('data-mcp-adapter-status'), 'active');
+    assert.ok(document.body.textContent.includes('WP 适配器已启用'));
 
     // Copy endpoint button
     document.querySelector('[data-copy-mcp-endpoint]').click();
@@ -237,4 +238,140 @@ test('MCP server docs widget renders tools, resources, switches client snippets 
     assert.ok(curlCode.querySelector('.oyiso-hl-method'), 'bash snippet should highlight HTTP method');
     assert.ok(curlCode.querySelector('.oyiso-hl-flag'), 'bash snippet should highlight CLI flags');
     assert.ok(curlCode.querySelector('.oyiso-hl-string'), 'bash snippet should highlight quoted args');
+});
+
+test('MCP adapter button shows install/activate states and updates status in place via AJAX', async t => {
+    const mcpEndpoint = 'http://vape.local/wp-json/oyiso/v1/mcp';
+    const requests = [];
+    const schema = {
+        menu: [{ id: 'mcp-server', title: 'MCP 服务', pages: [{ id: 'mcp-server', title: 'MCP 服务' }] }],
+        fields: [{
+            key: 'oyiso-setting-mcp',
+            type: 'widget',
+            widget: 'mcp-server-docs',
+            widget_data: {
+                endpoint: mcpEndpoint,
+                protocol: '2025-03-26',
+                mcpAdapterActive: false,
+                mcpAdapter: {
+                    status: 'not_installed',
+                    active: false,
+                    installed: false,
+                    version: '',
+                    canInstall: true,
+                    canActivate: true,
+                    pluginsUrl: 'http://vape.local/wp-admin/plugins.php?s=mcp-adapter',
+                    downloadUrl: 'https://wordpress.org/plugins/mcp-adapter/',
+                    ajaxAction: 'oyiso_manage_mcp_adapter',
+                    nonce: 'adapter-nonce-1',
+                },
+                mcpAdapterEndpoint: 'http://vape.local/wp-json/mcp/mcp-adapter-default-server',
+                tools: [],
+                resources: [],
+            },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="mcp-server">
+                        <div data-setting-control="oyiso-setting-mcp"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+        </div>
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=mcp-server', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document } = window;
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'http://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
+    window.fetch = async (url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push({ url, action: params.get('action'), nonce: params.get('nonce'), intent: params.get('intent') });
+        if (params.get('intent') === 'install') {
+            // Simulate installed-not-active first, then activate next
+            return {
+                ok: true,
+                async json() {
+                    return {
+                        success: true,
+                        data: {
+                            message: 'WP 适配器已安装',
+                            adapter: {
+                                status: 'installed',
+                                active: false,
+                                installed: true,
+                                version: '0.7.2',
+                                canInstall: true,
+                                canActivate: true,
+                                pluginsUrl: 'http://vape.local/wp-admin/plugins.php?s=mcp-adapter',
+                                ajaxAction: 'oyiso_manage_mcp_adapter',
+                                nonce: 'adapter-nonce-1',
+                            },
+                        },
+                    };
+                },
+            };
+        }
+        return {
+            ok: true,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        message: 'WP 适配器已启用',
+                        adapter: {
+                            status: 'active',
+                            active: true,
+                            installed: true,
+                            version: '0.7.2',
+                            canInstall: true,
+                            canActivate: true,
+                            pluginsUrl: 'http://vape.local/wp-admin/plugins.php?s=mcp-adapter',
+                            ajaxAction: 'oyiso_manage_mcp_adapter',
+                            nonce: 'adapter-nonce-1',
+                        },
+                    },
+                };
+            },
+        };
+    };
+
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+
+    // 1. Initial not_installed state
+    assert.equal(document.querySelector('[data-mcp-adapter-status]').getAttribute('data-mcp-adapter-status'), 'not_installed');
+    const installBtn = document.querySelector('[data-mcp-adapter-action="install"]');
+    assert.ok(installBtn);
+    assert.match(installBtn.textContent, /安装 WP 适配器/);
+
+    // 2. Click install -> transitions to installed (inactive)
+    installBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 35));
+    assert.equal(requests[0].action, 'oyiso_manage_mcp_adapter');
+    assert.equal(requests[0].nonce, 'adapter-nonce-1');
+    assert.equal(requests[0].intent, 'install');
+    assert.equal(document.querySelector('[data-mcp-adapter-status]').getAttribute('data-mcp-adapter-status'), 'installed');
+    assert.match(document.querySelector('[data-mcp-adapter-status]').textContent, /未启用.*v0\.7\.2/);
+
+    // 3. Click activate -> transitions to active
+    const activateBtn = document.querySelector('[data-mcp-adapter-action="activate"]');
+    assert.ok(activateBtn);
+    assert.match(activateBtn.textContent, /启用 WP 适配器/);
+    activateBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 35));
+    assert.equal(requests[1].intent, 'activate');
+    assert.equal(document.querySelector('[data-mcp-adapter-status]').getAttribute('data-mcp-adapter-status'), 'active');
+    assert.match(document.querySelector('[data-mcp-adapter-status]').textContent, /已启用.*v0\.7\.2/);
+    assert.ok(document.querySelector('[data-mcp-adapter-action="manage"]'));
 });

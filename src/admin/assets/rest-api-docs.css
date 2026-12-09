@@ -87,6 +87,7 @@
 .oyiso-rest-api-overview-actions {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     flex: none;
 }
@@ -97,14 +98,31 @@
     margin-block-end: 12px;
 }
 
-.oyiso-rest-api-docs .oyiso-rest-api-copy:not([hidden]) {
+.oyiso-rest-api-docs .oyiso-rest-api-copy:not([hidden]),
+.oyiso-rest-api-docs .oyiso-mcp-adapter-btn:not([hidden]) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-inline-size: 110px;
     min-block-size: 36px;
     border-radius: var(--oyiso-radius-md, 8px);
+    text-decoration: none;
+}
+
+.oyiso-rest-api-docs .oyiso-rest-api-copy:not([hidden]) {
+    min-inline-size: 110px;
+}
+
+.oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active {
+    color: #047857;
+    border-color: rgba(16, 185, 129, 0.34);
+    background: rgba(16, 185, 129, 0.06);
+}
+
+.oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active:hover {
+    color: #065f46;
+    border-color: rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.11);
 }
 
 .oyiso-rest-api-overview p {
@@ -156,7 +174,8 @@
 .oyiso-mcp-status-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    gap: 6px;
+    padding: 2px 9px;
     border-radius: var(--oyiso-radius-pill, 999px);
     background: var(--oyiso-muted, #f0f4fa);
     color: var(--rest-api-subtle);
@@ -164,9 +183,41 @@
     font-weight: 500;
 }
 
+.oyiso-mcp-status-dot {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 999px;
+    background: #94a3b8;
+    flex: none;
+}
+
 .oyiso-mcp-status-badge[data-tone="success"] {
     background: rgba(16, 185, 129, 0.12);
     color: #047857;
+}
+
+.oyiso-mcp-status-badge[data-tone="success"] .oyiso-mcp-status-dot {
+    background: #10b981;
+}
+
+.oyiso-mcp-status-badge[data-tone="warning"] {
+    background: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+}
+
+.oyiso-mcp-status-badge[data-tone="warning"] .oyiso-mcp-status-dot {
+    background: #f59e0b;
+}
+
+.oyiso-mcp-adapter-notice {
+    margin: 2px 0 0;
+    color: var(--rest-api-subtle);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.oyiso-mcp-adapter-notice.is-error {
+    color: #dc2626;
 }
 
 /* ==========================================================================

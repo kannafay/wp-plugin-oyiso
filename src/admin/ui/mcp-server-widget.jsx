@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from '@wordpress/element';
-import { Check, ChevronDown, Copy, ExternalLink } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Copy, Download, ExternalLink, LoaderCircle, Power } from 'lucide-react';
 import {
     SettingsAccordion,
     SettingsAccordionItem,
@@ -99,22 +99,92 @@ function buildSnippets(endpoint) {
     ];
 }
 
-export function McpServerDocsWidget({ data }) {
+function normalizeAdapterState(data) {
+    const raw = data?.mcpAdapter && typeof data.mcpAdapter === 'object' ? data.mcpAdapter : null;
+    const active = Boolean(raw ? raw.active : data?.mcpAdapterActive);
+    const installed = Boolean(raw ? raw.installed : active);
+    const status = raw?.status === 'active' || raw?.status === 'installed' || raw?.status === 'not_installed'
+        ? raw.status
+        : (active ? 'active' : (installed ? 'installed' : 'not_installed'));
+    return {
+        status,
+        active,
+        installed,
+        version: String(raw?.version || ''),
+        pluginFile: String(raw?.pluginFile || ''),
+        canInstall: Boolean(raw?.canInstall),
+        canActivate: Boolean(raw?.canActivate),
+        pluginsUrl: String(raw?.pluginsUrl || ''),
+        downloadUrl: String(raw?.downloadUrl || 'https://wordpress.org/plugins/mcp-adapter/'),
+        ajaxAction: String(raw?.ajaxAction || 'oyiso_manage_mcp_adapter'),
+        nonce: String(raw?.nonce || ''),
+    };
+}
+
+export function McpServerDocsWidget({ data, config, onNotify }) {
     const endpoint = String(data?.endpoint || '');
     const protocol = String(data?.protocol || '2025-03-26');
-    const mcpAdapterActive = Boolean(data?.mcpAdapterActive);
     const mcpAdapterEndpoint = String(data?.mcpAdapterEndpoint || '');
     const profileUrl = String(data?.profileUrl || '');
     const tools = Array.isArray(data?.tools) ? data.tools : [];
     const resources = Array.isArray(data?.resources) ? data.resources : [];
+    const ajaxEndpoint = String(config?.endpoint || window.oyisoSettings?.endpoint || '');
 
     const snippets = useMemo(() => buildSnippets(endpoint), [endpoint]);
     const [activeTab, setActiveTab] = useState(0);
     const [copiedKey, setCopiedKey] = useState('');
     const [manualText, setManualText] = useState('');
     const [openPanels, setOpenPanels] = useState([]);
+    const [adapter, setAdapter] = useState(() => normalizeAdapterState(data));
+    const [adapterBusy, setAdapterBusy] = useState(false);
+    const [adapterNotice, setAdapterNotice] = useState({ text: '', error: false });
     const timerRef = useRef(0);
     const manualRef = useRef(null);
+    const mcpAdapterActive = adapter.active;
+
+    const handleAdapterAction = useCallback(async intent => {
+        if (adapterBusy || !ajaxEndpoint || !adapter.nonce) return;
+        setAdapterBusy(true);
+        setAdapterNotice({ text: '', error: false });
+        try {
+            const body = new URLSearchParams({
+                action: adapter.ajaxAction || 'oyiso_manage_mcp_adapter',
+                nonce: adapter.nonce,
+                intent,
+            });
+            const response = await fetch(ajaxEndpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                cache: 'no-store',
+                body,
+            });
+            let payload = null;
+            try {
+                payload = await response.json();
+            } catch {
+                payload = null;
+            }
+            const nextRaw = payload?.data?.adapter;
+            if (nextRaw && typeof nextRaw === 'object') {
+                setAdapter(prev => ({ ...prev, ...normalizeAdapterState({ mcpAdapter: nextRaw }) }));
+            }
+            if (!response.ok || !payload?.success) {
+                const errMsg = payload?.data?.message || '操作失败，请稍后重试。';
+                setAdapterNotice({ text: errMsg, error: true });
+                onNotify?.(errMsg, 'error');
+                return;
+            }
+            const okMsg = payload?.data?.message || 'WP 适配器状态已更新。';
+            setAdapterNotice({ text: '', error: false });
+            onNotify?.(okMsg, 'success');
+        } catch {
+            const errMsg = '网络请求失败，请检查网络连接后重试。';
+            setAdapterNotice({ text: errMsg, error: true });
+            onNotify?.(errMsg, 'error');
+        } finally {
+            setAdapterBusy(false);
+        }
+    }, [adapter, adapterBusy, ajaxEndpoint, onNotify]);
 
     const allPanelIds = useMemo(
         () => ['tools', ...(resources.length ? ['resources'] : []), 'auth'],
@@ -177,14 +247,90 @@ export function McpServerDocsWidget({ data }) {
                                 <span>Streamable HTTP · JSON-RPC 2.0（MCP {protocol}）</span>
                             </li>
                             <li>
-                                <span className="oyiso-mcp-status-badge" data-tone={mcpAdapterActive ? 'success' : 'neutral'}>
-                                    {mcpAdapterActive ? 'mcp-adapter 已兼容' : '独立端点运行'}
+                                <span
+                                    className="oyiso-mcp-status-badge"
+                                    data-mcp-adapter-status={adapter.status}
+                                    data-tone={adapter.active ? 'success' : (adapter.installed ? 'warning' : 'neutral')}
+                                >
+                                    <span className="oyiso-mcp-status-dot" aria-hidden="true" />
+                                    {adapter.active
+                                        ? `WP 适配器已启用${adapter.version ? ` · v${adapter.version}` : ''}`
+                                        : (adapter.installed
+                                            ? `WP 适配器已安装 · 未启用${adapter.version ? `（v${adapter.version}）` : ''}`
+                                            : '未安装 WP 适配器 · 独立端点运行')}
                                 </span>
                             </li>
                         </ul>
                     </div>
+                    {adapterNotice.text ? (
+                        <p
+                            className={'oyiso-mcp-adapter-notice' + (adapterNotice.error ? ' is-error' : '')}
+                            data-mcp-adapter-notice=""
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {adapterNotice.text}
+                        </p>
+                    ) : null}
                 </div>
                 <div className="oyiso-rest-api-overview-actions">
+                    {adapter.active ? (
+                        adapter.pluginsUrl ? (
+                            <SettingsTooltip content={`MCP Adapter${adapter.version ? ` v${adapter.version}` : ''} 已启用 · 点击前往插件管理`}>
+                                <a
+                                    className="button button-secondary oyiso-mcp-adapter-btn is-active"
+                                    href={adapter.pluginsUrl}
+                                    data-mcp-adapter-action="manage"
+                                >
+                                    <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />
+                                    <span>管理 WP 适配器</span>
+                                </a>
+                            </SettingsTooltip>
+                        ) : null
+                    ) : adapter.installed ? (
+                        <SettingsTooltip content={adapter.canActivate ? '已检测到本地安装的 MCP Adapter，点击立即启用' : '当前账号无权启用插件'}>
+                            <SettingsButton
+                                variant="secondary"
+                                className="oyiso-mcp-adapter-btn"
+                                data-mcp-adapter-action="activate"
+                                disabled={adapterBusy || !adapter.canActivate || !ajaxEndpoint || !adapter.nonce}
+                                onClick={() => handleAdapterAction('activate')}
+                            >
+                                {adapterBusy
+                                    ? <LoaderCircle size={14} strokeWidth={2} className="oyiso-settings-spinner" aria-hidden="true" />
+                                    : <Power size={14} strokeWidth={1.9} aria-hidden="true" />}
+                                <span>{adapterBusy ? '启用中…' : '启用 WP 适配器'}</span>
+                            </SettingsButton>
+                        </SettingsTooltip>
+                    ) : (adapter.canInstall && ajaxEndpoint && adapter.nonce ? (
+                        <SettingsTooltip content="一键安装并启用官方 WordPress MCP Adapter 插件">
+                            <SettingsButton
+                                variant="secondary"
+                                className="oyiso-mcp-adapter-btn"
+                                data-mcp-adapter-action="install"
+                                disabled={adapterBusy}
+                                onClick={() => handleAdapterAction('install')}
+                            >
+                                {adapterBusy
+                                    ? <LoaderCircle size={14} strokeWidth={2} className="oyiso-settings-spinner" aria-hidden="true" />
+                                    : <Download size={14} strokeWidth={1.9} aria-hidden="true" />}
+                                <span>{adapterBusy ? '安装中…' : '安装 WP 适配器'}</span>
+                            </SettingsButton>
+                        </SettingsTooltip>
+                    ) : (
+                        <SettingsTooltip content="当前环境不支持在线安装，前往官方页面获取 MCP Adapter">
+                            <a
+                                className="button button-secondary oyiso-mcp-adapter-btn"
+                                href={adapter.downloadUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-mcp-adapter-action="download"
+                            >
+                                <ExternalLink size={13.5} strokeWidth={1.9} aria-hidden="true" />
+                                <span>安装 WP 适配器</span>
+                            </a>
+                        </SettingsTooltip>
+                    ))}
                     <SettingsButton
                         variant="primary"
                         className="oyiso-rest-api-copy"
@@ -330,8 +476,10 @@ export function McpServerDocsWidget({ data }) {
                                             <li>与 REST API 开关相互独立，关闭「MCP 服务接口」后独立端点与 Abilities 工具将同时停用。</li>
                                             {mcpAdapterActive && mcpAdapterEndpoint ? (
                                                 <li>已检测到官方 <code>mcp-adapter</code>，本插件工具亦可通过 <code>{mcpAdapterEndpoint}</code> 发现与调用。</li>
+                                            ) : adapter.installed ? (
+                                                <li>已检测到本地安装 <code>mcp-adapter</code>（尚未启用），点击上方「启用 WP 适配器」即可将本插件 Abilities 接入官方适配器。</li>
                                             ) : (
-                                                <li>如站点后续安装官方 <code>mcp-adapter</code> 插件，本插件已注册的 Abilities 会自动接入，无需额外配置。</li>
+                                                <li>如站点安装并启用官方 <code>mcp-adapter</code> 插件，本插件已注册的 Abilities 会自动接入，无需额外配置。</li>
                                             )}
                                         </ul>
                                         {profileUrl ? (
