@@ -375,7 +375,7 @@ export function CodeEditor({ field, config, inputProps }) {
                 autoCloseTags: true,
                 foldGutter: true,
                 gutters,
-                highlightSelectionMatches: { showToken: /\w/, annotateScrollbar: false },
+                highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
                 placeholder,
                 readOnly: disabled || readOnly ? true : false,
                 ...cmOverrides,
