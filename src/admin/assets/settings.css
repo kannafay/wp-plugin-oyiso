@@ -1992,7 +1992,8 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     padding: 12px 18px 0;
 }
 

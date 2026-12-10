@@ -346,12 +346,16 @@ final class Oyiso_Admin_Settings
         $dayRanges = [];
         $dayCaseSql = [];
         $dayParams = [];
+        $dayDateToIdx = [];
         for ($i = 0; $i < 30; $i++) {
             $dayDt = $days30Start->modify('+' . $i . ' days');
             $nextDt = $dayDt->modify('+1 day');
+            $dateStr = $dayDt->format('Y-m-d');
+            $dayDateToIdx[$dateStr] = $i;
             $dayRanges[] = [
-                'date' => $dayDt->format('Y-m-d'),
+                'date' => $dateStr,
                 'label' => $dayDt->format('m/d'),
+                'fullLabel' => $dateStr,
                 'start' => $fmtDate($dayDt),
                 'end' => $fmtDate($nextDt),
             ];
@@ -500,25 +504,234 @@ final class Oyiso_Admin_Settings
         }
         $daily7 = array_slice($daily30, -7);
 
-        // Product sales quantity ranking & daily per-product breakdown for 7-day and 30-day windows
-        $topProducts7 = [];
-        $topProducts30 = [];
-        $totalQty7 = 0;
-        $totalQty30 = 0;
-        $emptyDailyDays = static function (int $startIdx) use ($dayRanges): array {
-            $days = [];
-            for ($i = $startIdx; $i < 30; $i++) {
-                $days[] = [
-                    'date' => $dayRanges[$i]['date'],
-                    'label' => $dayRanges[$i]['label'],
-                    'totalQty' => 0,
-                    'items' => [],
+        // Weekly (12 Mon-Sun weeks), Monthly (12 months), Yearly, and All-Time analytics
+        $tzOffset = $now->getOffset();
+        $dow = (int) $todayStart->format('N');
+        $thisWeekStart = $todayStart->modify('-' . ($dow - 1) . ' days');
+        $weeks12Start = $thisWeekStart->modify('-11 weeks');
+        $w12 = $fmtDate($weeks12Start);
+
+        $weekRanges = [];
+        $dayToWeekIdx = [];
+        for ($w = 0; $w < 12; $w++) {
+            $wStart = $weeks12Start->modify('+' . $w . ' weeks');
+            $wEndIncl = $wStart->modify('+6 days');
+            $wNext = $wStart->modify('+7 days');
+            $weekRanges[] = [
+                'key' => $wStart->format('Y-m-d'),
+                'label' => $wStart->format('m/d'),
+                'fullLabel' => $wStart->format('Y-m-d') . ' ~ ' . $wEndIncl->format('m-d'),
+                'start' => $fmtDate($wStart),
+                'end' => $fmtDate($wNext),
+            ];
+            for ($d = 0; $d < 7; $d++) {
+                $dayToWeekIdx[$wStart->modify('+' . $d . ' days')->format('Y-m-d')] = $w;
+            }
+        }
+
+        // Weekly order revenue & counts (12 weeks)
+        $weekRevByIdx = array_fill(0, 12, 0.0);
+        $weekCntByIdx = array_fill(0, 12, 0);
+        $weekSelect = [];
+        $weekParams = [];
+        foreach ($weekRanges as $wIdx => $wr) {
+            $weekSelect[] = "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS w_{$wIdx}_rev";
+            $weekSelect[] = "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS w_{$wIdx}_cnt";
+            $weekParams[] = $wr['start'];
+            $weekParams[] = $wr['end'];
+            $weekParams[] = $wr['start'];
+            $weekParams[] = $wr['end'];
+        }
+        $weekParams[] = $w12;
+        $weekParams[] = $tEnd;
+        if ($hpos) {
+            $weekSql = 'SELECT ' . implode(', ', $weekSelect)
+                . " FROM {$ordersTable} o"
+                . " WHERE o.type = 'shop_order' AND o.status IN ('wc-processing', 'wc-completed') AND o.date_created_gmt >= %s AND o.date_created_gmt < %s";
+        } else {
+            $weekSql = 'SELECT ' . implode(', ', $weekSelect)
+                . " FROM {$wpdb->posts} p"
+                . " LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_order_total'"
+                . " WHERE p.post_type = 'shop_order' AND p.post_status IN ('wc-processing', 'wc-completed') AND p.post_date >= %s AND p.post_date < %s";
+        }
+        $weekRow = $wpdb->get_row($wpdb->prepare($weekSql, $weekParams), ARRAY_A);
+        if (is_array($weekRow)) {
+            for ($wIdx = 0; $wIdx < 12; $wIdx++) {
+                $weekRevByIdx[$wIdx] = (float) ($weekRow["w_{$wIdx}_rev"] ?? 0);
+                $weekCntByIdx[$wIdx] = (int) ($weekRow["w_{$wIdx}_cnt"] ?? 0);
+            }
+        }
+
+        // All-time monthly order revenue & counts (feeds months12, yearly, and all-time cumulative)
+        $ordersByYm = [];
+        if (method_exists($wpdb, 'get_results')) {
+            if ($hpos) {
+                $ymExpr = 'LEFT(DATE_ADD(o.date_created_gmt, INTERVAL %d SECOND), 7)';
+                $monthlyOrdersSql = "SELECT {$ymExpr} AS ym, COUNT(*) AS cnt, SUM({$amountExpr}) AS rev
+                     FROM {$ordersTable} o
+                     WHERE o.type = 'shop_order' AND o.status IN ('wc-processing', 'wc-completed')
+                     GROUP BY ym
+                     ORDER BY ym ASC";
+                $monthlyOrderRows = $wpdb->get_results($wpdb->prepare($monthlyOrdersSql, $tzOffset), ARRAY_A);
+            } else {
+                $monthlyOrdersSql = "SELECT LEFT(p.post_date, 7) AS ym, COUNT(*) AS cnt, SUM({$amountExpr}) AS rev
+                     FROM {$wpdb->posts} p
+                     LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_order_total'
+                     WHERE p.post_type = 'shop_order' AND p.post_status IN ('wc-processing', 'wc-completed')
+                     GROUP BY ym
+                     ORDER BY ym ASC";
+                $monthlyOrderRows = $wpdb->get_results($monthlyOrdersSql, ARRAY_A);
+            }
+            if (is_array($monthlyOrderRows)) {
+                foreach ($monthlyOrderRows as $mr) {
+                    $ym = trim((string) ($mr['ym'] ?? ''));
+                    if (preg_match('/^\d{4}-\d{2}$/', $ym)) {
+                        $ordersByYm[$ym] = [
+                            'rev' => (float) ($mr['rev'] ?? 0),
+                            'cnt' => max(0, (int) ($mr['cnt'] ?? 0)),
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Build 12 monthly buckets
+        $months12Start = $monthStart->modify('-11 months');
+        $monthRanges = [];
+        $ymToMonthIdx = [];
+        $monthRevByIdx = array_fill(0, 12, 0.0);
+        $monthCntByIdx = array_fill(0, 12, 0);
+        for ($m = 0; $m < 12; $m++) {
+            $mDt = $months12Start->modify('+' . $m . ' months');
+            $ym = $mDt->format('Y-m');
+            $ymToMonthIdx[$ym] = $m;
+            $label = ($m === 0 || $mDt->format('m') === '01')
+                ? $mDt->format('y/m')
+                : ($mDt->format('n') . '月');
+            $monthRanges[] = [
+                'key' => $ym,
+                'label' => $label,
+                'fullLabel' => $mDt->format('Y年n月'),
+            ];
+            if (isset($ordersByYm[$ym])) {
+                $monthRevByIdx[$m] = $ordersByYm[$ym]['rev'];
+                $monthCntByIdx[$m] = $ordersByYm[$ym]['cnt'];
+            }
+        }
+
+        // Build yearly buckets (at least last 3 years or from earliest order year)
+        $currentYear = (int) $now->format('Y');
+        $earliestYear = $currentYear - 2;
+        $earliestYm = $monthStart->modify('-5 months')->format('Y-m');
+        foreach (array_keys($ordersByYm) as $ym) {
+            $y = (int) substr($ym, 0, 4);
+            if ($y >= 2000 && $y < $earliestYear) {
+                $earliestYear = $y;
+            }
+            if ($ym < $earliestYm) {
+                $earliestYm = $ym;
+            }
+        }
+
+        $yearRanges = [];
+        $yearToIdx = [];
+        for ($y = $earliestYear; $y <= $currentYear; $y++) {
+            $yStr = (string) $y;
+            $yearToIdx[$yStr] = count($yearRanges);
+            $yearRanges[] = [
+                'key' => $yStr,
+                'label' => $yStr . '年',
+                'fullLabel' => $yStr . ' 年',
+            ];
+        }
+        $yearRevByIdx = array_fill(0, count($yearRanges), 0.0);
+        $yearCntByIdx = array_fill(0, count($yearRanges), 0);
+        foreach ($ordersByYm as $ym => $vals) {
+            $yStr = substr($ym, 0, 4);
+            if (isset($yearToIdx[$yStr])) {
+                $yIdx = $yearToIdx[$yStr];
+                $yearRevByIdx[$yIdx] += $vals['rev'];
+                $yearCntByIdx[$yIdx] += $vals['cnt'];
+            }
+        }
+
+        // Build all-time cumulative buckets (monthly if <= 36 months span, otherwise yearly)
+        $currentYm = $monthStart->format('Y-m');
+        $allStartDt = DateTimeImmutable::createFromFormat('Y-m-d', $earliestYm . '-01', $tz) ?: $monthStart->modify('-5 months');
+        $monthSpan = (($currentYear - (int) $allStartDt->format('Y')) * 12) + ((int) $monthStart->format('m') - (int) $allStartDt->format('m')) + 1;
+        $allUseYearly = $monthSpan > 36;
+        $allRanges = [];
+        $allKeyToIdx = [];
+        if ($allUseYearly) {
+            $allRanges = $yearRanges;
+            $allKeyToIdx = $yearToIdx;
+            $allRevByIdx = $yearRevByIdx;
+            $allCntByIdx = $yearCntByIdx;
+        } else {
+            $cursor = $allStartDt;
+            while ($cursor->format('Y-m') <= $currentYm) {
+                $ym = $cursor->format('Y-m');
+                $idx = count($allRanges);
+                $allKeyToIdx[$ym] = $idx;
+                $label = ($idx === 0 || $cursor->format('m') === '01')
+                    ? $cursor->format('y/m')
+                    : ($cursor->format('n') . '月');
+                $allRanges[] = [
+                    'key' => $ym,
+                    'label' => $label,
+                    'fullLabel' => $cursor->format('Y年n月'),
+                ];
+                $cursor = $cursor->modify('+1 month');
+            }
+            $allRevByIdx = array_fill(0, count($allRanges), 0.0);
+            $allCntByIdx = array_fill(0, count($allRanges), 0);
+            foreach ($ordersByYm as $ym => $vals) {
+                if (isset($allKeyToIdx[$ym])) {
+                    $allRevByIdx[$allKeyToIdx[$ym]] = $vals['rev'];
+                    $allCntByIdx[$allKeyToIdx[$ym]] = $vals['cnt'];
+                }
+            }
+        }
+
+        // Product sales quantities: Query A (last 12 weeks by day -> days7/days30/weeks12) + Query B (all-time by month -> months12/yearly/all)
+        $prodByDay30 = [];
+        $prodByWeek12 = [];
+        $prodByMonth12 = [];
+        $prodByYear = [];
+        $prodByAll = [];
+
+        $normalizeProdRow = static function (array $r): ?array {
+            $q = max(0, (int) ($r['qty'] ?? 0));
+            if ($q <= 0) {
+                return null;
+            }
+            $rev = max(0.0, (float) ($r['rev'] ?? 0));
+            $pid = max(0, (int) ($r['product_id'] ?? 0));
+            $rawName = trim((string) ($r['product_name'] ?? ''));
+            if ($rawName !== '' && function_exists('wp_strip_all_tags')) {
+                $rawName = wp_strip_all_tags($rawName);
+            }
+            $name = $rawName !== '' ? html_entity_decode($rawName, ENT_QUOTES, 'UTF-8') : '(未知商品)';
+            $url = $pid > 0 && function_exists('admin_url') ? admin_url('post.php?post=' . $pid . '&action=edit') : '';
+            $key = $pid > 0 ? 'p_' . $pid : 'n_' . substr(md5($name), 0, 8);
+            return ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => $q, 'revenue' => $rev, 'url' => $url];
+        };
+
+        $addProdBucket = static function (array &$map, int $bucketIdx, array $item): void {
+            $k = $item['key'];
+            if (!isset($map[$bucketIdx][$k])) {
+                $map[$bucketIdx][$k] = [
+                    'key' => $k,
+                    'productId' => $item['productId'],
+                    'name' => $item['name'],
+                    'qty' => 0,
+                    'revenue' => 0.0,
+                    'url' => $item['url'],
                 ];
             }
-            return $days;
+            $map[$bucketIdx][$k]['qty'] += $item['qty'];
+            $map[$bucketIdx][$k]['revenue'] += $item['revenue'];
         };
-        $dailyProducts7 = ['series' => [], 'days' => $emptyDailyDays(23)];
-        $dailyProducts30 = ['series' => [], 'days' => $emptyDailyDays(0)];
 
         $orderItemsTable = $wpdb->prefix . 'woocommerce_order_items';
         $orderItemMetaTable = $wpdb->prefix . 'woocommerce_order_itemmeta';
@@ -527,18 +740,10 @@ final class Oyiso_Admin_Settings
             && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemsTable)) === $orderItemsTable
             && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemMetaTable)) === $orderItemMetaTable
         ) {
-            $dayIdxCases = [];
-            $dayIdxParams = [];
-            foreach ($dayRanges as $idx => $dr) {
-                $dayIdxCases[] = "WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN " . (int) $idx;
-                $dayIdxParams[] = $dr['start'];
-                $dayIdxParams[] = $dr['end'];
-            }
-            $dayIdxExpr = 'CASE ' . implode(' ', $dayIdxCases) . ' ELSE -1 END';
-
+            // Query A: Last 12 weeks by local day (powers days7, days30, weeks12)
             if ($hpos) {
-                $rankingSql = "SELECT
-                        ({$dayIdxExpr}) AS day_idx,
+                $dailyProdSql = "SELECT
+                        LEFT(DATE_ADD(o.date_created_gmt, INTERVAL %d SECOND), 10) AS day_date,
                         CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
                         COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
                         SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
@@ -555,10 +760,11 @@ final class Oyiso_Admin_Settings
                      LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
                      LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
                      WHERE oi.order_item_type = 'line_item'
-                     GROUP BY day_idx, product_id, prod.post_title";
+                     GROUP BY day_date, product_id, prod.post_title";
+                $dailyProdRows = $wpdb->get_results($wpdb->prepare($dailyProdSql, $tzOffset, $w12, $tEnd), ARRAY_A);
             } else {
-                $rankingSql = "SELECT
-                        ({$dayIdxExpr}) AS day_idx,
+                $dailyProdSql = "SELECT
+                        LEFT(p.post_date, 10) AS day_date,
                         CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
                         COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
                         SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
@@ -575,147 +781,330 @@ final class Oyiso_Admin_Settings
                      LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
                      LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
                      WHERE oi.order_item_type = 'line_item'
-                     GROUP BY day_idx, product_id, prod.post_title";
+                     GROUP BY day_date, product_id, prod.post_title";
+                $dailyProdRows = $wpdb->get_results($wpdb->prepare($dailyProdSql, $w12, $tEnd), ARRAY_A);
             }
-            $rankingRows = $wpdb->get_results($wpdb->prepare($rankingSql, array_merge($dayIdxParams, [$d30, $tEnd])), ARRAY_A);
-            if (is_array($rankingRows)) {
-                $totals7 = [];
-                $totals30 = [];
-                $perDay = [];
 
-                foreach ($rankingRows as $r) {
-                    $dayIdx = (int) ($r['day_idx'] ?? -1);
-                    if ($dayIdx < 0 || $dayIdx >= 30) {
+            if (is_array($dailyProdRows)) {
+                foreach ($dailyProdRows as $r) {
+                    $item = $normalizeProdRow($r);
+                    if ($item === null) {
                         continue;
                     }
-                    $q = max(0, (int) ($r['qty'] ?? 0));
-                    if ($q <= 0) {
-                        continue;
+                    $dayStr = trim((string) ($r['day_date'] ?? ''));
+                    if (isset($dayDateToIdx[$dayStr])) {
+                        $addProdBucket($prodByDay30, $dayDateToIdx[$dayStr], $item);
                     }
-                    $rev = max(0.0, (float) ($r['rev'] ?? 0));
-                    $pid = max(0, (int) ($r['product_id'] ?? 0));
-                    $rawName = trim((string) ($r['product_name'] ?? ''));
-                    if ($rawName !== '' && function_exists('wp_strip_all_tags')) {
-                        $rawName = wp_strip_all_tags($rawName);
+                    if (isset($dayToWeekIdx[$dayStr])) {
+                        $addProdBucket($prodByWeek12, $dayToWeekIdx[$dayStr], $item);
                     }
-                    $name = $rawName !== '' ? html_entity_decode($rawName, ENT_QUOTES, 'UTF-8') : '(未知商品)';
-                    $url = $pid > 0 && function_exists('admin_url') ? admin_url('post.php?post=' . $pid . '&action=edit') : '';
-                    $key = $pid > 0 ? 'p_' . $pid : 'n_' . substr(md5($name), 0, 8);
-
-                    $totalQty30 += $q;
-                    if (!isset($totals30[$key])) {
-                        $totals30[$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0, 'url' => $url];
-                    }
-                    $totals30[$key]['qty'] += $q;
-                    $totals30[$key]['revenue'] += $rev;
-
-                    if ($dayIdx >= 23) {
-                        $totalQty7 += $q;
-                        if (!isset($totals7[$key])) {
-                            $totals7[$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0, 'url' => $url];
-                        }
-                        $totals7[$key]['qty'] += $q;
-                        $totals7[$key]['revenue'] += $rev;
-                    }
-
-                    if (!isset($perDay[$dayIdx][$key])) {
-                        $perDay[$dayIdx][$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0];
-                    }
-                    $perDay[$dayIdx][$key]['qty'] += $q;
-                    $perDay[$dayIdx][$key]['revenue'] += $rev;
                 }
+            }
 
-                $sortRank = static fn(array $a, array $b): int => ($b['qty'] <=> $a['qty']) ?: ($b['revenue'] <=> $a['revenue']);
+            // Query B: All-time by local month (powers months12, yearly, all-time)
+            if ($hpos) {
+                $monthlyProdSql = "SELECT
+                        LEFT(DATE_ADD(o.date_created_gmt, INTERVAL %d SECOND), 7) AS ym,
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$ordersTable} o
+                        ON o.id = oi.order_id
+                       AND o.type = 'shop_order'
+                       AND o.status IN ('wc-processing', 'wc-completed')
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY ym, product_id, prod.post_title";
+                $monthlyProdRows = $wpdb->get_results($wpdb->prepare($monthlyProdSql, $tzOffset), ARRAY_A);
+            } else {
+                $monthlyProdSql = "SELECT
+                        LEFT(p.post_date, 7) AS ym,
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$wpdb->posts} p
+                        ON p.ID = oi.order_id
+                       AND p.post_type = 'shop_order'
+                       AND p.post_status IN ('wc-processing', 'wc-completed')
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY ym, product_id, prod.post_title";
+                $monthlyProdRows = $wpdb->get_results($monthlyProdSql, ARRAY_A);
+            }
 
-                $formatTop = static function (array $totals) use ($sortRank, $formatMoney): array {
-                    $list = array_values($totals);
-                    usort($list, $sortRank);
-                    return array_map(static fn(array $item): array => [
-                        'key' => $item['key'],
-                        'productId' => $item['productId'],
-                        'name' => $item['name'],
-                        'qty' => $item['qty'],
-                        'revenue' => round($item['revenue'], 2),
-                        'revenueFormatted' => $formatMoney($item['revenue']),
-                        'url' => $item['url'],
-                    ], array_slice($list, 0, 8));
-                };
+            if (is_array($monthlyProdRows)) {
+                foreach ($monthlyProdRows as $r) {
+                    $item = $normalizeProdRow($r);
+                    if ($item === null) {
+                        continue;
+                    }
+                    $ym = trim((string) ($r['ym'] ?? ''));
+                    if (isset($ymToMonthIdx[$ym])) {
+                        $addProdBucket($prodByMonth12, $ymToMonthIdx[$ym], $item);
+                    }
+                    $yStr = substr($ym, 0, 4);
+                    if (isset($yearToIdx[$yStr])) {
+                        $addProdBucket($prodByYear, $yearToIdx[$yStr], $item);
+                    }
+                    $allKey = $allUseYearly ? $yStr : $ym;
+                    if (isset($allKeyToIdx[$allKey])) {
+                        $addProdBucket($prodByAll, $allKeyToIdx[$allKey], $item);
+                    }
+                }
+            }
+        }
 
-                $buildDailyProducts = static function (int $startIdx, array $totals) use ($dayRanges, $perDay, $sortRank, $formatMoney): array {
-                    $sorted = array_values($totals);
-                    usort($sorted, $sortRank);
-                    $topSeries = array_slice($sorted, 0, 6);
-                    $restSeries = array_slice($sorted, 6);
+        $sortRank = static fn(array $a, array $b): int => ($b['qty'] <=> $a['qty']) ?: ($b['revenue'] <=> $a['revenue']);
 
-                    $series = [];
-                    $seriesMap = [];
-                    foreach ($topSeries as $item) {
-                        $seriesMap[$item['key']] = true;
-                        $series[] = [
-                            'key' => $item['key'],
+        $buildAnalyticsView = static function (
+            array $buckets,
+            array $revByIdx,
+            array $cntByIdx,
+            array $prodByIdx,
+            string $rangeSpan,
+            bool $cumulative = false
+        ) use ($sortRank, $formatMoney): array {
+            $totals = [];
+            $totalQty = 0;
+            $bucketCount = count($buckets);
+            for ($i = 0; $i < $bucketCount; $i++) {
+                foreach ($prodByIdx[$i] ?? [] as $k => $item) {
+                    $totalQty += $item['qty'];
+                    if (!isset($totals[$k])) {
+                        $totals[$k] = [
+                            'key' => $k,
                             'productId' => $item['productId'],
                             'name' => $item['name'],
-                            'totalQty' => $item['qty'],
+                            'qty' => 0,
+                            'revenue' => 0.0,
                             'url' => $item['url'],
                         ];
                     }
-                    $hasOther = count($restSeries) > 0;
-                    if ($hasOther) {
-                        $otherQty = 0;
-                        foreach ($restSeries as $item) {
-                            $otherQty += $item['qty'];
-                        }
-                        $series[] = [
-                            'key' => 'other',
-                            'productId' => 0,
-                            'name' => '其他商品',
-                            'totalQty' => $otherQty,
-                            'url' => '',
-                        ];
-                    }
+                    $totals[$k]['qty'] += $item['qty'];
+                    $totals[$k]['revenue'] += $item['revenue'];
+                }
+            }
 
-                    $days = [];
-                    for ($i = $startIdx; $i < 30; $i++) {
-                        $entry = [
-                            'date' => $dayRanges[$i]['date'],
-                            'label' => $dayRanges[$i]['label'],
-                            'totalQty' => 0,
-                            'items' => [],
-                        ];
-                        foreach ($series as $s) {
-                            $entry[$s['key']] = 0;
-                        }
-                        $dayItems = array_values($perDay[$i] ?? []);
-                        usort($dayItems, $sortRank);
-                        foreach ($dayItems as $di) {
-                            $bucketKey = isset($seriesMap[$di['key']]) ? $di['key'] : ($hasOther ? 'other' : $di['key']);
-                            if (array_key_exists($bucketKey, $entry)) {
-                                $entry[$bucketKey] += $di['qty'];
-                            }
-                            $entry['totalQty'] += $di['qty'];
-                            $entry['items'][] = [
-                                'key' => $bucketKey,
+            $sorted = array_values($totals);
+            usort($sorted, $sortRank);
+
+            $topProducts = array_map(static fn(array $item): array => [
+                'key' => $item['key'],
+                'productId' => $item['productId'],
+                'name' => $item['name'],
+                'qty' => $item['qty'],
+                'sharePct' => $totalQty > 0 ? round(($item['qty'] / $totalQty) * 100, 1) : 0.0,
+                'revenue' => round($item['revenue'], 2),
+                'revenueFormatted' => $formatMoney($item['revenue']),
+                'url' => $item['url'],
+            ], array_slice($sorted, 0, 8));
+
+            $topSeries = array_slice($sorted, 0, 6);
+            $restSeries = array_slice($sorted, 6);
+            $series = [];
+            $seriesMap = [];
+            foreach ($topSeries as $item) {
+                $seriesMap[$item['key']] = true;
+                $series[] = [
+                    'key' => $item['key'],
+                    'productId' => $item['productId'],
+                    'name' => $item['name'],
+                    'totalQty' => $item['qty'],
+                    'revenueFormatted' => $formatMoney($item['revenue']),
+                    'url' => $item['url'],
+                ];
+            }
+            $hasOther = count($restSeries) > 0;
+            if ($hasOther) {
+                $otherQty = 0;
+                $otherRev = 0.0;
+                foreach ($restSeries as $item) {
+                    $otherQty += $item['qty'];
+                    $otherRev += $item['revenue'];
+                }
+                $series[] = [
+                    'key' => 'other',
+                    'productId' => 0,
+                    'name' => '其他商品',
+                    'totalQty' => $otherQty,
+                    'revenueFormatted' => $formatMoney($otherRev),
+                    'url' => '',
+                ];
+            }
+
+            $points = [];
+            $productBuckets = [];
+            $totalRev = 0.0;
+            $totalOrders = 0;
+            $runningRev = 0.0;
+            $runningOrders = 0;
+            $runningQty = 0;
+            $runningProd = [];
+
+            for ($i = 0; $i < $bucketCount; $i++) {
+                $b = $buckets[$i];
+                $r = (float) ($revByIdx[$i] ?? 0.0);
+                $c = max(0, (int) ($cntByIdx[$i] ?? 0));
+                $totalRev += $r;
+                $totalOrders += $c;
+                $runningRev += $r;
+                $runningOrders += $c;
+
+                $pointRev = $cumulative ? $runningRev : $r;
+                $pointOrders = $cumulative ? $runningOrders : $c;
+                $point = [
+                    'key' => $b['key'] ?? ($b['date'] ?? (string) $i),
+                    'date' => $b['fullLabel'] ?? ($b['date'] ?? $b['label']),
+                    'label' => $b['label'],
+                    'revenue' => round($pointRev, 2),
+                    'revenueFormatted' => $formatMoney($pointRev),
+                    'orders' => $pointOrders,
+                ];
+                if ($cumulative) {
+                    $point['periodRevenue'] = round($r, 2);
+                    $point['periodRevenueFormatted'] = $formatMoney($r);
+                    $point['periodOrders'] = $c;
+                }
+                $points[] = $point;
+
+                $entry = [
+                    'key' => $point['key'],
+                    'date' => $point['date'],
+                    'label' => $b['label'],
+                    'totalQty' => 0,
+                    'items' => [],
+                ];
+                foreach ($series as $s) {
+                    $entry[$s['key']] = 0;
+                }
+
+                if ($cumulative) {
+                    foreach ($prodByIdx[$i] ?? [] as $k => $di) {
+                        $runningQty += $di['qty'];
+                        if (!isset($runningProd[$k])) {
+                            $runningProd[$k] = [
+                                'key' => $k,
                                 'productId' => $di['productId'],
                                 'name' => $di['name'],
-                                'qty' => $di['qty'],
-                                'revenueFormatted' => $formatMoney($di['revenue']),
+                                'qty' => 0,
+                                'revenue' => 0.0,
                             ];
                         }
-                        $days[] = $entry;
+                        $runningProd[$k]['qty'] += $di['qty'];
+                        $runningProd[$k]['revenue'] += $di['revenue'];
                     }
+                    $activeItems = array_values($runningProd);
+                    $entry['totalQty'] = $runningQty;
+                } else {
+                    $activeItems = array_values($prodByIdx[$i] ?? []);
+                }
 
-                    return [
-                        'series' => $series,
-                        'days' => $days,
+                usort($activeItems, $sortRank);
+                foreach ($activeItems as $di) {
+                    $bucketKey = isset($seriesMap[$di['key']]) ? $di['key'] : ($hasOther ? 'other' : $di['key']);
+                    if (array_key_exists($bucketKey, $entry)) {
+                        $entry[$bucketKey] += $di['qty'];
+                    }
+                    if (!$cumulative) {
+                        $entry['totalQty'] += $di['qty'];
+                    }
+                    $entry['items'][] = [
+                        'key' => $bucketKey,
+                        'productId' => $di['productId'],
+                        'name' => $di['name'],
+                        'qty' => $di['qty'],
+                        'revenueFormatted' => $formatMoney($di['revenue']),
                     ];
-                };
+                }
+                $productBuckets[] = $entry;
+            }
 
-                $topProducts7 = $formatTop($totals7);
-                $topProducts30 = $formatTop($totals30);
-                $dailyProducts7 = $buildDailyProducts(23, $totals7);
-                $dailyProducts30 = $buildDailyProducts(0, $totals30);
+            return [
+                'rangeSpan' => $rangeSpan,
+                'cumulative' => $cumulative,
+                'points' => $points,
+                'totalRevenue' => round($totalRev, 2),
+                'totalRevenueFormatted' => $formatMoney($totalRev),
+                'totalOrders' => $totalOrders,
+                'totalQty' => $totalQty,
+                'topProducts' => $topProducts,
+                'productSeries' => $series,
+                'productBuckets' => $productBuckets,
+            ];
+        };
+
+        $day30RevByIdx = array_map(static fn(array $d): float => (float) $d['revenue'], $daily30);
+        $day30CntByIdx = array_map(static fn(array $d): int => (int) $d['orders'], $daily30);
+        $day7Ranges = array_slice($dayRanges, -7);
+        $day7RevByIdx = array_slice($day30RevByIdx, -7);
+        $day7CntByIdx = array_slice($day30CntByIdx, -7);
+        $prodByDay7 = [];
+        for ($i = 0; $i < 7; $i++) {
+            if (isset($prodByDay30[$i + 23])) {
+                $prodByDay7[$i] = $prodByDay30[$i + 23];
             }
         }
+
+        $analyticsDays7 = $buildAnalyticsView(
+            $day7Ranges,
+            $day7RevByIdx,
+            $day7CntByIdx,
+            $prodByDay7,
+            $day7Ranges[0]['label'] . ' – ' . $day7Ranges[6]['label']
+        );
+        $analyticsDays30 = $buildAnalyticsView(
+            $dayRanges,
+            $day30RevByIdx,
+            $day30CntByIdx,
+            $prodByDay30,
+            $dayRanges[0]['label'] . ' – ' . $dayRanges[29]['label']
+        );
+        $analyticsWeeks12 = $buildAnalyticsView(
+            $weekRanges,
+            $weekRevByIdx,
+            $weekCntByIdx,
+            $prodByWeek12,
+            '近 12 周 · ' . $weekRanges[0]['label'] . ' – ' . $weekRanges[11]['label']
+        );
+        $analyticsMonths12 = $buildAnalyticsView(
+            $monthRanges,
+            $monthRevByIdx,
+            $monthCntByIdx,
+            $prodByMonth12,
+            '近 12 个月 · ' . $monthRanges[0]['key'] . ' – ' . $monthRanges[11]['key']
+        );
+        $analyticsYearly = $buildAnalyticsView(
+            $yearRanges,
+            $yearRevByIdx,
+            $yearCntByIdx,
+            $prodByYear,
+            '历年 · ' . $yearRanges[0]['key'] . ' – ' . $yearRanges[count($yearRanges) - 1]['key']
+        );
+        $analyticsAll = $buildAnalyticsView(
+            $allRanges,
+            $allRevByIdx,
+            $allCntByIdx,
+            $prodByAll,
+            '全部历史累计 · ' . $allRanges[0]['key'] . ' 至今',
+            true
+        );
+
+        $topProducts7 = $analyticsDays7['topProducts'];
+        $topProducts30 = $analyticsDays30['topProducts'];
+        $totalQty7 = $analyticsDays7['totalQty'];
+        $totalQty30 = $analyticsDays30['totalQty'];
+        $dailyProducts7 = ['series' => $analyticsDays7['productSeries'], 'days' => $analyticsDays7['productBuckets']];
+        $dailyProducts30 = ['series' => $analyticsDays30['productSeries'], 'days' => $analyticsDays30['productBuckets']];
 
         $ordersBase = $hpos
             ? admin_url('admin.php?page=wc-orders')
@@ -770,6 +1159,14 @@ final class Oyiso_Admin_Settings
             'dailyProducts' => [
                 'days7' => $dailyProducts7,
                 'days30' => $dailyProducts30,
+            ],
+            'analytics' => [
+                'days7' => $analyticsDays7,
+                'days30' => $analyticsDays30,
+                'weeks12' => $analyticsWeeks12,
+                'months12' => $analyticsMonths12,
+                'yearly' => $analyticsYearly,
+                'all' => $analyticsAll,
             ],
             'queue' => [
                 'processing' => $statusCounts['wc-processing'],

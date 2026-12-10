@@ -2721,6 +2721,140 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
                             days: dailyProductsDays30,
                         },
                     },
+                    analytics: {
+                        days7: {
+                            rangeSpan: '12/04 – 12/10',
+                            cumulative: false,
+                            points: daily7,
+                            totalRevenue: 1400,
+                            totalRevenueFormatted: '1,400.00 zł',
+                            totalOrders: 14,
+                            totalQty: 9,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 6, sharePct: 66.7, revenue: 900, revenueFormatted: '900.00 zł', url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 3, sharePct: 33.3, revenue: 500, revenueFormatted: '500.00 zł', url: '#edit-12' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 6, url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', totalQty: 3, url: '#edit-12' },
+                            ],
+                            productBuckets: dailyProductsDays7,
+                        },
+                        days30: {
+                            rangeSpan: '11/11 – 12/10',
+                            cumulative: false,
+                            points: daily30,
+                            totalRevenue: 1860,
+                            totalRevenueFormatted: '1,860.00 zł',
+                            totalOrders: 37,
+                            totalQty: 42,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 20, sharePct: 47.6, revenue: 3000, revenueFormatted: '3,000.00 zł', url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 14, sharePct: 33.3, revenue: 1600, revenueFormatted: '1,600.00 zł', url: '#edit-12' },
+                                { key: 'p_13', productId: 13, name: 'Ice Grape', qty: 8, sharePct: 19.0, revenue: 800, revenueFormatted: '800.00 zł', url: '#edit-13' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 20, url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', totalQty: 14, url: '#edit-12' },
+                                { key: 'p_13', productId: 13, name: 'Ice Grape', totalQty: 8, url: '#edit-13' },
+                            ],
+                            productBuckets: dailyProductsDays30,
+                        },
+                        weeks12: {
+                            rangeSpan: '近 12 周 · 09/21 – 12/07',
+                            cumulative: false,
+                            points: [
+                                { key: '2026-11-30', date: '2026-11-30 ~ 12-06', label: '11/30', revenue: 2100, revenueFormatted: '2,100.00 zł', orders: 18 },
+                                { key: '2026-12-07', date: '2026-12-07 ~ 12-13', label: '12/07', revenue: 1400, revenueFormatted: '1,400.00 zł', orders: 14 },
+                            ],
+                            totalRevenue: 3500,
+                            totalRevenueFormatted: '3,500.00 zł',
+                            totalOrders: 32,
+                            totalQty: 88,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 50, sharePct: 56.8, revenue: 2200, revenueFormatted: '2,200.00 zł', url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 38, sharePct: 43.2, revenue: 1300, revenueFormatted: '1,300.00 zł', url: '#edit-12' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 50, url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', totalQty: 38, url: '#edit-12' },
+                            ],
+                            productBuckets: [
+                                { key: '2026-11-30', date: '2026-11-30 ~ 12-06', label: '11/30', totalQty: 52, p_11: 30, p_12: 22, items: [] },
+                                { key: '2026-12-07', date: '2026-12-07 ~ 12-13', label: '12/07', totalQty: 36, p_11: 20, p_12: 16, items: [] },
+                            ],
+                        },
+                        months12: {
+                            rangeSpan: '近 12 个月 · 2026-01 – 2026-12',
+                            cumulative: false,
+                            points: [
+                                { key: '2026-11', date: '2026年11月', label: '11月', revenue: 8000, revenueFormatted: '8,000.00 zł', orders: 70 },
+                                { key: '2026-12', date: '2026年12月', label: '12月', revenue: 4000, revenueFormatted: '4,000.00 zł', orders: 35 },
+                            ],
+                            totalRevenue: 12000,
+                            totalRevenueFormatted: '12,000.00 zł',
+                            totalOrders: 105,
+                            totalQty: 260,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 160, sharePct: 61.5, revenue: 8000, revenueFormatted: '8,000.00 zł', url: '#edit-11' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 160, url: '#edit-11' },
+                            ],
+                            productBuckets: [
+                                { key: '2026-11', date: '2026年11月', label: '11月', totalQty: 170, p_11: 110, items: [] },
+                                { key: '2026-12', date: '2026年12月', label: '12月', totalQty: 90, p_11: 50, items: [] },
+                            ],
+                        },
+                        yearly: {
+                            rangeSpan: '历年 · 2024 – 2026',
+                            cumulative: false,
+                            points: [
+                                { key: '2024', date: '2024 年', label: '2024年', revenue: 20000, revenueFormatted: '20,000.00 zł', orders: 200 },
+                                { key: '2025', date: '2025 年', label: '2025年', revenue: 35000, revenueFormatted: '35,000.00 zł', orders: 340 },
+                                { key: '2026', date: '2026 年', label: '2026年', revenue: 45000, revenueFormatted: '45,000.00 zł', orders: 420 },
+                            ],
+                            totalRevenue: 100000,
+                            totalRevenueFormatted: '100,000.00 zł',
+                            totalOrders: 960,
+                            totalQty: 2400,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 1500, sharePct: 62.5, revenue: 60000, revenueFormatted: '60,000.00 zł', url: '#edit-11' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 1500, url: '#edit-11' },
+                            ],
+                            productBuckets: [
+                                { key: '2024', date: '2024 年', label: '2024年', totalQty: 500, p_11: 300, items: [] },
+                                { key: '2025', date: '2025 年', label: '2025年', totalQty: 900, p_11: 550, items: [] },
+                                { key: '2026', date: '2026 年', label: '2026年', totalQty: 1000, p_11: 650, items: [] },
+                            ],
+                        },
+                        all: {
+                            rangeSpan: '全部历史累计 · 2024 至今',
+                            cumulative: true,
+                            points: [
+                                { key: '2024', date: '2024 年', label: '2024年', revenue: 20000, revenueFormatted: '20,000.00 zł', orders: 200, periodRevenueFormatted: '20,000.00 zł', periodOrders: 200 },
+                                { key: '2025', date: '2025 年', label: '2025年', revenue: 55000, revenueFormatted: '55,000.00 zł', orders: 540, periodRevenueFormatted: '35,000.00 zł', periodOrders: 340 },
+                                { key: '2026', date: '2026 年', label: '2026年', revenue: 100000, revenueFormatted: '100,000.00 zł', orders: 960, periodRevenueFormatted: '45,000.00 zł', periodOrders: 420 },
+                            ],
+                            totalRevenue: 100000,
+                            totalRevenueFormatted: '100,000.00 zł',
+                            totalOrders: 960,
+                            totalQty: 2400,
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 1500, sharePct: 62.5, revenue: 60000, revenueFormatted: '60,000.00 zł', url: '#edit-11' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 1500, revenueFormatted: '60,000.00 zł', url: '#edit-11' },
+                            ],
+                            productBuckets: [
+                                { key: '2024', date: '2024 年', label: '2024年', totalQty: 500, p_11: 300, items: [] },
+                                { key: '2025', date: '2025 年', label: '2025年', totalQty: 1400, p_11: 850, items: [] },
+                                { key: '2026', date: '2026 年', label: '2026年', totalQty: 2400, p_11: 1500, items: [] },
+                            ],
+                        },
+                    },
                     queue: { processing: 1, onHold: 0, pending: 0, actionable: 1 },
                     catalog: { published: 5, outOfStock: 0, lowStock: 0 },
                     links: { orders: '#orders' },
@@ -2798,6 +2932,35 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 3 · 共 42 件'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Ice Grape'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"] [data-product-key="p_13"]'), '30-day daily product legend includes Ice Grape');
+
+    // Switch through 按周 / 按月 / 按年 / 总计
+    const pickRange = label => [...chartsWrap.querySelectorAll('.oyiso-sales-charts-toolbar button')].find(btn => btn.textContent.trim() === label);
+    pickRange('按周').click();
+    await settle();
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'weeks12');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每周销售额'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('每周各产品销量'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('共 88 件'));
+
+    pickRange('按月').click();
+    await settle();
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'months12');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每月销售额'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('共 260 件'));
+
+    pickRange('按年').click();
+    await settle();
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'yearly');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每年销售额'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('每年各产品销量'));
+
+    pickRange('总计').click();
+    await settle();
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'all');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('累计销售额'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('100,000.00 zł'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('产品总销量排名'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('各产品累计销量'));
 
     // Auto-refresh defaults to 5s and lets the user switch and persist interval
     const autoBtn = f.document.querySelector('[data-auto-refresh-trigger]');

@@ -39,10 +39,82 @@ const PERIOD_ITEMS = [
     { key: 'month', value: 'month', label: '本月' },
 ];
 
-const CHART_RANGE_ITEMS = [
-    { key: 'days7', value: 'days7', label: '近 7 天' },
-    { key: 'days30', value: 'days30', label: '近 30 天' },
-];
+const CHART_RANGE_ORDER = ['days7', 'days30', 'weeks12', 'months12', 'yearly', 'all'];
+
+const CHART_RANGE_META = {
+    days7: {
+        label: '7天',
+        revenueTitle: '每日销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '每日各产品销量',
+        emptyRange: '近 7 天',
+        bucketTotalLabel: '当日合计',
+        emptyBucketLabel: '当日无商品成交',
+        emptyFocusedSuffix: '当日无成交',
+        minTickGap: 12,
+        maxBarSize: 34,
+    },
+    days30: {
+        label: '30天',
+        revenueTitle: '每日销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '每日各产品销量',
+        emptyRange: '近 30 天',
+        bucketTotalLabel: '当日合计',
+        emptyBucketLabel: '当日无商品成交',
+        emptyFocusedSuffix: '当日无成交',
+        minTickGap: 28,
+        maxBarSize: 18,
+    },
+    weeks12: {
+        label: '按周',
+        revenueTitle: '每周销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '每周各产品销量',
+        emptyRange: '近 12 周',
+        bucketTotalLabel: '当周合计',
+        emptyBucketLabel: '当周无商品成交',
+        emptyFocusedSuffix: '当周无成交',
+        minTickGap: 18,
+        maxBarSize: 28,
+    },
+    months12: {
+        label: '按月',
+        revenueTitle: '每月销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '每月各产品销量',
+        emptyRange: '近 12 个月',
+        bucketTotalLabel: '当月合计',
+        emptyBucketLabel: '当月无商品成交',
+        emptyFocusedSuffix: '当月无成交',
+        minTickGap: 14,
+        maxBarSize: 28,
+    },
+    yearly: {
+        label: '按年',
+        revenueTitle: '每年销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '每年各产品销量',
+        emptyRange: '历年',
+        bucketTotalLabel: '当年合计',
+        emptyBucketLabel: '当年无商品成交',
+        emptyFocusedSuffix: '当年无成交',
+        minTickGap: 8,
+        maxBarSize: 44,
+    },
+    all: {
+        label: '总计',
+        revenueTitle: '累计销售额',
+        rankingTitle: '产品总销量排名',
+        productsTitle: '各产品累计销量',
+        emptyRange: '全部历史',
+        bucketTotalLabel: '累计合计',
+        emptyBucketLabel: '暂无累计成交',
+        emptyFocusedSuffix: '暂无累计成交',
+        minTickGap: 18,
+        maxBarSize: 26,
+    },
+};
 
 const AUTO_REFRESH_OPTIONS = [
     { value: 5, label: '每 5 秒', shortLabel: '5s' },
@@ -55,6 +127,13 @@ const AUTO_REFRESH_OPTIONS = [
 const REVENUE_CHART_CONFIG = {
     revenue: {
         label: '销售额',
+        color: 'var(--oyiso-chart-1, #3858e9)',
+    },
+};
+
+const CUMULATIVE_REVENUE_CHART_CONFIG = {
+    revenue: {
+        label: '累计销售额',
         color: 'var(--oyiso-chart-1, #3858e9)',
     },
 };
@@ -97,14 +176,14 @@ function truncateLabel(text, max = 14) {
     return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
 }
 
-function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSeries }) {
+function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSeries, rangeMeta, cumulative }) {
     if (!active || !Array.isArray(payload) || !payload.length) {
         return null;
     }
-    const day = payload[0]?.payload;
-    if (!day) return null;
+    const bucket = payload[0]?.payload;
+    if (!bucket) return null;
 
-    const allItems = Array.isArray(day.items) ? day.items : [];
+    const allItems = Array.isArray(bucket.items) ? bucket.items : [];
     let visibleItems = allItems;
     if (focusedKey) {
         visibleItems = allItems.filter(item => item.key === focusedKey);
@@ -114,12 +193,15 @@ function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSe
     const hidden = visibleItems.slice(10);
     const hiddenQty = hidden.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
     const focusedTotal = focusedKey
-        ? (Number(day[focusedKey]) || visibleItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
-        : (Number(day.totalQty) || 0);
+        ? (Number(bucket[focusedKey]) || visibleItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
+        : (Number(bucket.totalQty) || 0);
+    const header = cumulative
+        ? `截至 ${bucket.date || bucket.label}`
+        : (bucket.date || bucket.label);
 
     return (
         <div className="oyiso-chart-tooltip">
-            <div className="oyiso-chart-tooltip-label">{day.date || day.label}</div>
+            <div className="oyiso-chart-tooltip-label">{header}</div>
             <div className="oyiso-chart-tooltip-list">
                 {shown.length ? (
                     <>
@@ -145,7 +227,7 @@ function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSe
                         ) : null}
                         <div className="oyiso-chart-tooltip-row oyiso-chart-tooltip-row--extra">
                             <span className="oyiso-chart-tooltip-name">
-                                {focusedSeries ? focusedSeries.name : '当日合计'}
+                                {focusedSeries ? focusedSeries.name : (rangeMeta?.bucketTotalLabel || '合计')}
                             </span>
                             <span className="oyiso-chart-tooltip-value">{focusedTotal} 件</span>
                         </div>
@@ -153,7 +235,9 @@ function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSe
                 ) : (
                     <div className="oyiso-chart-tooltip-row">
                         <span className="oyiso-chart-tooltip-name">
-                            {focusedSeries ? `${focusedSeries.name} 当日无成交` : '当日无商品成交'}
+                            {focusedSeries
+                                ? `${focusedSeries.name} ${rangeMeta?.emptyFocusedSuffix || '无成交'}`
+                                : (rangeMeta?.emptyBucketLabel || '无商品成交')}
                         </span>
                         <span className="oyiso-chart-tooltip-value">0 件</span>
                     </div>
@@ -161,6 +245,44 @@ function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSe
             </div>
         </div>
     );
+}
+
+function buildLegacyRangeView(store, key) {
+    const daily30 = Array.isArray(store.daily30) && store.daily30.length
+        ? store.daily30
+        : (Array.isArray(store.daily7) ? store.daily7 : []);
+    const daily7 = Array.isArray(store.daily7) && store.daily7.length
+        ? store.daily7
+        : daily30.slice(-7);
+    const points = key === 'days30' ? daily30 : daily7;
+    const rawTop = key === 'days30'
+        ? (Array.isArray(store.topProducts?.days30) ? store.topProducts.days30 : [])
+        : (Array.isArray(store.topProducts?.days7) ? store.topProducts.days7 : []);
+    const rawDailyProd = key === 'days30' ? store.dailyProducts?.days30 : store.dailyProducts?.days7;
+    let totalRevenue = 0;
+    let totalOrders = 0;
+    for (const p of points) {
+        totalRevenue += Number(p.revenue) || 0;
+        totalOrders += Number(p.orders) || 0;
+    }
+    const totalQty = key === 'days30'
+        ? (Number(store.topProducts?.totalQty30) || rawTop.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
+        : (Number(store.topProducts?.totalQty7) || rawTop.reduce((sum, item) => sum + (Number(item.qty) || 0), 0));
+    const rangeSpan = points.length >= 2 ? `${points[0].label} – ${points[points.length - 1].label}` : '';
+    return {
+        rangeSpan,
+        cumulative: false,
+        points,
+        totalRevenue,
+        totalRevenueFormatted: key === 'days7' ? store.periods?.days7?.revenueFormatted || '' : '',
+        totalOrders,
+        totalQty,
+        topProducts: rawTop,
+        productSeries: Array.isArray(rawDailyProd?.series) ? rawDailyProd.series : [],
+        productBuckets: Array.isArray(rawDailyProd?.days) && rawDailyProd.days.length
+            ? rawDailyProd.days
+            : points.map(day => ({ date: day.date, label: day.label, totalQty: 0, items: [] })),
+    };
 }
 
 function SalesChartsPanel({ store }) {
@@ -180,71 +302,66 @@ function SalesChartsPanel({ store }) {
         return () => window.clearTimeout(timer);
     }, [animateCharts]);
 
-    const daily30 = useMemo(
-        () => (Array.isArray(store.daily30) && store.daily30.length
-            ? store.daily30
-            : (Array.isArray(store.daily7) ? store.daily7 : [])),
-        [store.daily30, store.daily7]
-    );
-    const daily7 = useMemo(
-        () => (Array.isArray(store.daily7) && store.daily7.length
-            ? store.daily7
-            : daily30.slice(-7)),
-        [store.daily7, daily30]
-    );
+    const availableRangeItems = useMemo(() => {
+        const keys = store.analytics && typeof store.analytics === 'object'
+            ? CHART_RANGE_ORDER.filter(key => Boolean(store.analytics[key]))
+            : ['days7', 'days30'];
+        const resolved = keys.length ? keys : ['days7', 'days30'];
+        return resolved.map(key => ({
+            key,
+            value: key,
+            label: CHART_RANGE_META[key]?.label || key,
+        }));
+    }, [store.analytics]);
 
-    const activeDaily = chartRange === 'days30' ? daily30 : daily7;
-    const maxRevenue = useMemo(
-        () => activeDaily.reduce((max, item) => Math.max(max, Number(item.revenue) || 0), 0),
-        [activeDaily]
-    );
-    const windowSummary = useMemo(() => {
-        let rev = 0;
-        let orders = 0;
-        for (const item of activeDaily) {
-            rev += Number(item.revenue) || 0;
-            orders += Number(item.orders) || 0;
+    const activeRangeKey = availableRangeItems.some(item => item.value === chartRange)
+        ? chartRange
+        : availableRangeItems[0].value;
+    const rangeMeta = CHART_RANGE_META[activeRangeKey] || CHART_RANGE_META.days7;
+
+    const activeView = useMemo(() => {
+        if (store.analytics && store.analytics[activeRangeKey]) {
+            return store.analytics[activeRangeKey];
         }
-        return { revenue: rev, orders };
-    }, [activeDaily]);
+        return buildLegacyRangeView(store, activeRangeKey);
+    }, [store, activeRangeKey]);
 
-    const rawProducts = chartRange === 'days30'
-        ? (Array.isArray(store.topProducts?.days30) ? store.topProducts.days30 : [])
-        : (Array.isArray(store.topProducts?.days7) ? store.topProducts.days7 : []);
+    const activePoints = useMemo(
+        () => (Array.isArray(activeView?.points) ? activeView.points : []),
+        [activeView]
+    );
+    const maxRevenue = useMemo(
+        () => activePoints.reduce((max, item) => Math.max(max, Number(item.revenue) || 0), 0),
+        [activePoints]
+    );
 
-    const rankingData = useMemo(
-        () => rawProducts.map(item => ({
+    const rankingData = useMemo(() => {
+        const list = Array.isArray(activeView?.topProducts) ? activeView.topProducts : [];
+        return list.map(item => ({
             ...item,
             qty: Number(item.qty) || 0,
             shortName: truncateLabel(item.name, 14),
-        })),
-        [rawProducts]
-    );
+        }));
+    }, [activeView]);
 
-    const totalQty = chartRange === 'days30'
-        ? (Number(store.topProducts?.totalQty30) || rankingData.reduce((sum, item) => sum + item.qty, 0))
-        : (Number(store.topProducts?.totalQty7) || rankingData.reduce((sum, item) => sum + item.qty, 0));
-
-    const activeDailyProducts = chartRange === 'days30'
-        ? store.dailyProducts?.days30
-        : store.dailyProducts?.days7;
+    const totalQty = Number(activeView?.totalQty) || rankingData.reduce((sum, item) => sum + item.qty, 0);
 
     const productSeries = useMemo(
-        () => (Array.isArray(activeDailyProducts?.series) ? activeDailyProducts.series : []),
-        [activeDailyProducts]
+        () => (Array.isArray(activeView?.productSeries) ? activeView.productSeries : []),
+        [activeView]
     );
 
-    const dailyProductDays = useMemo(() => {
-        if (Array.isArray(activeDailyProducts?.days) && activeDailyProducts.days.length) {
-            return activeDailyProducts.days;
+    const productBuckets = useMemo(() => {
+        if (Array.isArray(activeView?.productBuckets) && activeView.productBuckets.length) {
+            return activeView.productBuckets;
         }
-        return activeDaily.map(day => ({
-            date: day.date,
-            label: day.label,
+        return activePoints.map(point => ({
+            date: point.date,
+            label: point.label,
             totalQty: 0,
             items: [],
         }));
-    }, [activeDailyProducts, activeDaily]);
+    }, [activeView, activePoints]);
 
     const { dailyProductsConfig, dailyProductColorMap } = useMemo(() => {
         const cfg = {};
@@ -266,29 +383,32 @@ function SalesChartsPanel({ store }) {
     const visibleSeries = activeFocusedKey
         ? productSeries.filter(item => item.key === activeFocusedKey)
         : productSeries;
-    const maxDailyProductQty = useMemo(() => {
-        return dailyProductDays.reduce((max, day) => {
-            const val = activeFocusedKey ? (Number(day[activeFocusedKey]) || 0) : (Number(day.totalQty) || 0);
+    const maxBucketProductQty = useMemo(() => {
+        return productBuckets.reduce((max, bucket) => {
+            const val = activeFocusedKey ? (Number(bucket[activeFocusedKey]) || 0) : (Number(bucket.totalQty) || 0);
             return Math.max(max, val);
         }, 0);
-    }, [dailyProductDays, activeFocusedKey]);
+    }, [productBuckets, activeFocusedKey]);
 
-    if (!daily30.length && !rankingData.length && !store.topProducts) {
+    const hasAnyData = activePoints.length > 0 || rankingData.length > 0 || Boolean(store.topProducts) || Boolean(store.analytics);
+    if (!hasAnyData) {
         return null;
     }
 
     const symbol = store.currencySymbol || '';
     const position = store.currencyPosition || 'left';
-    const rangeSpan = activeDaily.length >= 2
-        ? `${activeDaily[0].label} – ${activeDaily[activeDaily.length - 1].label}`
-        : '';
-    const rangeLabel = chartRange === 'days30' ? '近 30 天' : '近 7 天';
+    const isCumulative = Boolean(activeView?.cumulative);
+    const rangeSpan = activeView?.rangeSpan
+        || (activePoints.length >= 2 ? `${activePoints[0].label} – ${activePoints[activePoints.length - 1].label}` : '');
+    const totalOrders = Number(activeView?.totalOrders) || 0;
+    const revenueChartConfig = isCumulative ? CUMULATIVE_REVENUE_CHART_CONFIG : REVENUE_CHART_CONFIG;
 
     const formatWindowTotal = () => {
-        if (chartRange === 'days7' && store.periods?.days7?.revenueFormatted) {
-            return store.periods.days7.revenueFormatted;
+        if (activeView?.totalRevenueFormatted) {
+            return activeView.totalRevenueFormatted;
         }
-        const rounded = windowSummary.revenue.toLocaleString(undefined, {
+        const totalRev = Number(activeView?.totalRevenue) || 0;
+        const rounded = totalRev.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
         });
@@ -303,14 +423,14 @@ function SalesChartsPanel({ store }) {
     const barSize = rankingData.length >= 7 ? 16 : 20;
 
     return (
-        <div className="oyiso-sales-charts-wrap" data-oyiso-sales-charts="" data-chart-range={chartRange}>
+        <div className="oyiso-sales-charts-wrap" data-oyiso-sales-charts="" data-chart-range={activeRangeKey}>
             <div className="oyiso-sales-charts-toolbar">
                 <span className="oyiso-sales-charts-range">{rangeSpan}</span>
                 <SettingsSegmentedControl
-                    items={CHART_RANGE_ITEMS}
-                    value={chartRange}
+                    items={availableRangeItems}
+                    value={activeRangeKey}
                     onValueChange={setChartRange}
-                    ariaLabel="销售图表时间范围"
+                    ariaLabel="销售图表统计周期"
                     size="sm"
                 />
             </div>
@@ -318,13 +438,13 @@ function SalesChartsPanel({ store }) {
             <div className="oyiso-sales-charts-grid">
                 <div className="oyiso-sales-chart-panel" data-sales-chart="revenue">
                     <div className="oyiso-sales-chart-head">
-                        <span className="oyiso-sales-chart-title">每日销售额</span>
+                        <span className="oyiso-sales-chart-title">{rangeMeta.revenueTitle}</span>
                         <span className="oyiso-sales-chart-summary">
-                            {formatWindowTotal()} · {windowSummary.orders} 单
+                            {formatWindowTotal()} · {totalOrders} 单
                         </span>
                     </div>
-                    <ChartContainer id="sales-revenue" config={REVENUE_CHART_CONFIG} height={224}>
-                        <AreaChart data={activeDaily} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                    <ChartContainer id="sales-revenue" config={revenueChartConfig} height={224}>
+                        <AreaChart data={activePoints} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                             <defs>
                                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="var(--color-revenue)" stopOpacity={0.32} />
@@ -337,7 +457,7 @@ function SalesChartsPanel({ store }) {
                                 tickLine={false}
                                 axisLine={false}
                                 tickMargin={8}
-                                minTickGap={chartRange === 'days30' ? 28 : 12}
+                                minTickGap={rangeMeta.minTickGap}
                             />
                             <YAxis
                                 tickLine={false}
@@ -352,9 +472,26 @@ function SalesChartsPanel({ store }) {
                                 content={
                                     <ChartTooltipContent
                                         indicator="dot"
-                                        labelFormatter={(_, payload) => payload?.[0]?.payload?.date || ''}
+                                        labelFormatter={(_, payload) => {
+                                            const d = payload?.[0]?.payload?.date || '';
+                                            return isCumulative && d ? `截至 ${d}` : d;
+                                        }}
                                         valueFormatter={(value, _, item) => item?.payload?.revenueFormatted || formatCompactMoney(value, symbol, position)}
-                                        extraLines={point => (point ? [{ label: '成交订单', value: `${point.orders ?? 0} 单` }] : [])}
+                                        extraLines={point => {
+                                            if (!point) return [];
+                                            if (isCumulative) {
+                                                const lines = [];
+                                                if (point.periodRevenueFormatted) {
+                                                    lines.push({
+                                                        label: '当期新增',
+                                                        value: `${point.periodRevenueFormatted}（${point.periodOrders ?? 0} 单）`,
+                                                    });
+                                                }
+                                                lines.push({ label: '累计订单', value: `${point.orders ?? 0} 单` });
+                                                return lines;
+                                            }
+                                            return [{ label: '成交订单', value: `${point.orders ?? 0} 单` }];
+                                        }}
                                     />
                                 }
                             />
@@ -374,7 +511,7 @@ function SalesChartsPanel({ store }) {
 
                 <div className="oyiso-sales-chart-panel" data-sales-chart="products">
                     <div className="oyiso-sales-chart-head">
-                        <span className="oyiso-sales-chart-title">产品销量排名</span>
+                        <span className="oyiso-sales-chart-title">{rangeMeta.rankingTitle}</span>
                         <span className="oyiso-sales-chart-summary">
                             {rankingData.length ? `TOP ${rankingData.length} · 共 ${totalQty} 件` : '共 0 件'}
                         </span>
@@ -403,9 +540,17 @@ function SalesChartsPanel({ store }) {
                                             indicator="dot"
                                             labelFormatter={(_, payload) => payload?.[0]?.payload?.name || ''}
                                             valueFormatter={value => `${value} 件`}
-                                            extraLines={point => (point?.revenueFormatted
-                                                ? [{ label: '商品销售额', value: point.revenueFormatted }]
-                                                : [])}
+                                            extraLines={point => {
+                                                if (!point) return [];
+                                                const lines = [];
+                                                if (typeof point.sharePct === 'number' && point.sharePct > 0) {
+                                                    lines.push({ label: '销量占比', value: `${point.sharePct}%` });
+                                                }
+                                                if (point.revenueFormatted) {
+                                                    lines.push({ label: '商品销售额', value: point.revenueFormatted });
+                                                }
+                                                return lines;
+                                            }}
                                         />
                                     }
                                 />
@@ -434,7 +579,7 @@ function SalesChartsPanel({ store }) {
                         </ChartContainer>
                     ) : (
                         <div className="oyiso-sales-chart-empty" data-sales-chart-empty="products">
-                            <span>{rangeLabel}暂无商品成交</span>
+                            <span>{rangeMeta.emptyRange}暂无商品成交</span>
                         </div>
                     )}
                 </div>
@@ -442,10 +587,10 @@ function SalesChartsPanel({ store }) {
 
             <div className="oyiso-sales-chart-panel oyiso-sales-chart-panel--full" data-sales-chart="daily-products">
                 <div className="oyiso-sales-chart-head">
-                    <span className="oyiso-sales-chart-title">每日各产品销量</span>
+                    <span className="oyiso-sales-chart-title">{rangeMeta.productsTitle}</span>
                     <span className="oyiso-sales-chart-summary">
                         {focusedSeries
-                            ? `${focusedSeries.name} · 共 ${focusedSeries.totalQty} 件`
+                            ? `${focusedSeries.name} · 共 ${focusedSeries.totalQty} 件${focusedSeries.revenueFormatted ? ` · ${focusedSeries.revenueFormatted}` : ''}`
                             : productSeries.length
                                 ? `${productSeries.length} 项分组 · 共 ${totalQty} 件`
                                 : '共 0 件'}
@@ -454,7 +599,7 @@ function SalesChartsPanel({ store }) {
 
                 {productSeries.length ? (
                     <>
-                        <div className="oyiso-chart-legend" role="group" aria-label="按产品筛选每日销量">
+                        <div className="oyiso-chart-legend" role="group" aria-label="按产品筛选销量">
                             {activeFocusedKey ? (
                                 <button
                                     type="button"
@@ -490,14 +635,14 @@ function SalesChartsPanel({ store }) {
                             })}
                         </div>
                         <ChartContainer id="sales-daily-products" config={dailyProductsConfig} height={210}>
-                            <BarChart data={dailyProductDays} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                            <BarChart data={productBuckets} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
                                 <XAxis
                                     dataKey="label"
                                     tickLine={false}
                                     axisLine={false}
                                     tickMargin={8}
-                                    minTickGap={chartRange === 'days30' ? 28 : 12}
+                                    minTickGap={rangeMeta.minTickGap}
                                 />
                                 <YAxis
                                     tickLine={false}
@@ -505,7 +650,7 @@ function SalesChartsPanel({ store }) {
                                     tickMargin={6}
                                     width={42}
                                     allowDecimals={false}
-                                    domain={maxDailyProductQty > 0 ? [0, 'auto'] : [0, 5]}
+                                    domain={maxBucketProductQty > 0 ? [0, 'auto'] : [0, 5]}
                                     tickFormatter={value => `${value}`}
                                 />
                                 <ChartTooltip
@@ -515,6 +660,8 @@ function SalesChartsPanel({ store }) {
                                             colorMap={dailyProductColorMap}
                                             focusedKey={activeFocusedKey}
                                             focusedSeries={focusedSeries}
+                                            rangeMeta={rangeMeta}
+                                            cumulative={isCumulative}
                                         />
                                     }
                                 />
@@ -531,7 +678,7 @@ function SalesChartsPanel({ store }) {
                                             stroke={isSingle ? 'none' : '#ffffff'}
                                             strokeWidth={isSingle ? 0 : 1}
                                             radius={isSingle || isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                                            maxBarSize={chartRange === 'days30' ? 18 : 34}
+                                            maxBarSize={rangeMeta.maxBarSize}
                                             isAnimationActive={animateCharts}
                                             animationDuration={420}
                                         />
@@ -542,7 +689,7 @@ function SalesChartsPanel({ store }) {
                     </>
                 ) : (
                     <div className="oyiso-sales-chart-empty oyiso-sales-chart-empty--compact" data-sales-chart-empty="daily-products">
-                        <span>{rangeLabel}暂无每日产品销量数据</span>
+                        <span>{rangeMeta.emptyRange}暂无产品销量数据</span>
                     </div>
                 )}
             </div>
