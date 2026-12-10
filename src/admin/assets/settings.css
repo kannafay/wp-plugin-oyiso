@@ -5276,13 +5276,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-setting-config-body {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 0 24px;
+    grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
-}
-
-.oyiso-setting-config-body > .oyiso-setting-attached-config {
-    grid-column: 2;
 }
 
 .oyiso-setting-has-config .oyiso-dependent-disclosure-panel > .oyiso-settings-collapsible-clip {
@@ -5448,6 +5443,16 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-dependent-disclosure-panel .oyiso-setting {
     grid-template-columns: 150px minmax(0, 1fr);
     gap: 8px 18px;
+}
+
+:where(.oyiso-setting-config-body) .oyiso-dependent-disclosure-panel .oyiso-setting {
+    grid-template-columns: 203px minmax(0, 1fr);
+    gap: 8px 24px;
+}
+
+:where(.oyiso-setting-config-body .oyiso-dependent-disclosure-panel) .oyiso-setting-group-body > .oyiso-setting {
+    grid-template-columns: 188px minmax(0, 1fr);
+    gap: 8px 24px;
 }
 
 .oyiso-dependent-disclosure-panel .oyiso-setting:has(> .oyiso-setting-body:only-child) {
@@ -7521,14 +7526,6 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         gap: 10px;
         margin-inline: -12px;
         padding-inline: 12px;
-    }
-
-    .oyiso-setting-config-body {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .oyiso-setting-config-body > .oyiso-setting-attached-config {
-        grid-column: 1;
     }
 
     .oyiso-setting-title,
