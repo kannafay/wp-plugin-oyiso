@@ -2424,30 +2424,41 @@ test('overview renders product and post insight cards alongside 3-column sales m
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
 
-    // Sales card drops duplicate catalog tile and renders 3 columns when products card is active
+    // Sales tab renders 3 columns by default (no duplicate catalog tile) with segmented switchers for 商品 / 文章
     const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
     assert.ok(storeCard);
     assert.equal(storeCard.querySelector('.oyiso-store-metrics').getAttribute('data-columns'), '3');
     assert.equal(storeCard.querySelector('[data-metric="catalog"]'), null);
+    assert.equal(storeCard.querySelector('[data-oyiso-products-overview]'), null);
 
-    // Product insight card renders published, stock alerts, and views
-    const productsCard = f.document.querySelector('[data-oyiso-products-overview]');
-    assert.ok(productsCard, 'product insight card should render');
-    assert.ok(productsCard.textContent.includes('缺货 1'));
-    assert.ok(productsCard.querySelector('[data-metric="products-published"]').textContent.includes('5'));
-    assert.ok(productsCard.querySelector('[data-metric="products-published"]').textContent.includes('草稿 2'));
-    assert.ok(productsCard.querySelector('[data-metric="products-stock"]').textContent.includes('3'));
-    assert.ok(productsCard.querySelector('[data-metric="products-views"]').textContent.includes('1,280'));
-    assert.ok(productsCard.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
+    // Switch to 商品 tab
+    const productsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('商品'));
+    assert.ok(productsTab, 'should provide 商品 tab');
+    productsTab.click();
+    await settle();
 
-    // Post insight card renders published posts, pages, pending comments badge, and views
-    const postsCard = f.document.querySelector('[data-oyiso-posts-overview]');
-    assert.ok(postsCard, 'post insight card should render');
-    assert.ok(postsCard.textContent.includes('待审评论 4'));
-    assert.ok(postsCard.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
-    assert.ok(postsCard.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
-    assert.ok(postsCard.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
-    assert.ok(postsCard.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));
+    const productsPanel = storeCard.querySelector('[data-oyiso-products-overview]');
+    assert.ok(productsPanel, 'product panel should render on 商品 tab');
+    assert.ok(productsPanel.textContent.includes('缺货 1'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('5'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('草稿 2'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-stock"]').textContent.includes('3'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('1,280'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
+
+    // Switch to 文章 tab
+    const postsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('文章'));
+    assert.ok(postsTab, 'should provide 文章 tab');
+    postsTab.click();
+    await settle();
+
+    const postsPanel = storeCard.querySelector('[data-oyiso-posts-overview]');
+    assert.ok(postsPanel, 'post panel should render on 文章 tab');
+    assert.ok(postsPanel.textContent.includes('待审评论 4'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));
 });
 
 test('grouped MultiSelect renders Combobox group labels and preserves selected array inputs', async t => {
