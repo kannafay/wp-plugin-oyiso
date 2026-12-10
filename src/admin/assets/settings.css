@@ -207,7 +207,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
     --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Oyiso Sans", "Oyiso YaHei", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-    --oyiso-content-max: 1140px;
+    --oyiso-content-max: none;
     --oyiso-field-width: 680px;
 
     color: var(--oyiso-fg);
