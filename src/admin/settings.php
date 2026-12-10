@@ -500,11 +500,26 @@ final class Oyiso_Admin_Settings
         }
         $daily7 = array_slice($daily30, -7);
 
-        // Product sales quantity ranking for 7-day and 30-day windows
+        // Product sales quantity ranking & daily per-product breakdown for 7-day and 30-day windows
         $topProducts7 = [];
         $topProducts30 = [];
         $totalQty7 = 0;
         $totalQty30 = 0;
+        $emptyDailyDays = static function (int $startIdx) use ($dayRanges): array {
+            $days = [];
+            for ($i = $startIdx; $i < 30; $i++) {
+                $days[] = [
+                    'date' => $dayRanges[$i]['date'],
+                    'label' => $dayRanges[$i]['label'],
+                    'totalQty' => 0,
+                    'items' => [],
+                ];
+            }
+            return $days;
+        };
+        $dailyProducts7 = ['series' => [], 'days' => $emptyDailyDays(23)];
+        $dailyProducts30 = ['series' => [], 'days' => $emptyDailyDays(0)];
+
         $orderItemsTable = $wpdb->prefix . 'woocommerce_order_items';
         $orderItemMetaTable = $wpdb->prefix . 'woocommerce_order_itemmeta';
         if (
@@ -512,14 +527,22 @@ final class Oyiso_Admin_Settings
             && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemsTable)) === $orderItemsTable
             && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemMetaTable)) === $orderItemMetaTable
         ) {
+            $dayIdxCases = [];
+            $dayIdxParams = [];
+            foreach ($dayRanges as $idx => $dr) {
+                $dayIdxCases[] = "WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN " . (int) $idx;
+                $dayIdxParams[] = $dr['start'];
+                $dayIdxParams[] = $dr['end'];
+            }
+            $dayIdxExpr = 'CASE ' . implode(' ', $dayIdxCases) . ' ELSE -1 END';
+
             if ($hpos) {
                 $rankingSql = "SELECT
+                        ({$dayIdxExpr}) AS day_idx,
                         CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
                         COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
-                        SUM(CASE WHEN o.date_created_gmt >= %s THEN COALESCE(CAST(qty.meta_value AS SIGNED), 0) ELSE 0 END) AS qty_7d,
-                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty_30d,
-                        SUM(CASE WHEN o.date_created_gmt >= %s THEN COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0) ELSE 0 END) AS rev_7d,
-                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev_30d
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
                      FROM {$orderItemsTable} oi
                      INNER JOIN {$ordersTable} o
                         ON o.id = oi.order_id
@@ -532,15 +555,14 @@ final class Oyiso_Admin_Settings
                      LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
                      LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
                      WHERE oi.order_item_type = 'line_item'
-                     GROUP BY CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED), prod.post_title";
+                     GROUP BY day_idx, product_id, prod.post_title";
             } else {
                 $rankingSql = "SELECT
+                        ({$dayIdxExpr}) AS day_idx,
                         CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
                         COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
-                        SUM(CASE WHEN p.post_date >= %s THEN COALESCE(CAST(qty.meta_value AS SIGNED), 0) ELSE 0 END) AS qty_7d,
-                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty_30d,
-                        SUM(CASE WHEN p.post_date >= %s THEN COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0) ELSE 0 END) AS rev_7d,
-                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev_30d
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
                      FROM {$orderItemsTable} oi
                      INNER JOIN {$wpdb->posts} p
                         ON p.ID = oi.order_id
@@ -553,13 +575,24 @@ final class Oyiso_Admin_Settings
                      LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
                      LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
                      WHERE oi.order_item_type = 'line_item'
-                     GROUP BY CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED), prod.post_title";
+                     GROUP BY day_idx, product_id, prod.post_title";
             }
-            $rankingRows = $wpdb->get_results($wpdb->prepare($rankingSql, $d7, $d7, $d30, $tEnd), ARRAY_A);
+            $rankingRows = $wpdb->get_results($wpdb->prepare($rankingSql, array_merge($dayIdxParams, [$d30, $tEnd])), ARRAY_A);
             if (is_array($rankingRows)) {
-                $bucket7 = [];
-                $bucket30 = [];
+                $totals7 = [];
+                $totals30 = [];
+                $perDay = [];
+
                 foreach ($rankingRows as $r) {
+                    $dayIdx = (int) ($r['day_idx'] ?? -1);
+                    if ($dayIdx < 0 || $dayIdx >= 30) {
+                        continue;
+                    }
+                    $q = max(0, (int) ($r['qty'] ?? 0));
+                    if ($q <= 0) {
+                        continue;
+                    }
+                    $rev = max(0.0, (float) ($r['rev'] ?? 0));
                     $pid = max(0, (int) ($r['product_id'] ?? 0));
                     $rawName = trim((string) ($r['product_name'] ?? ''));
                     if ($rawName !== '' && function_exists('wp_strip_all_tags')) {
@@ -567,40 +600,120 @@ final class Oyiso_Admin_Settings
                     }
                     $name = $rawName !== '' ? html_entity_decode($rawName, ENT_QUOTES, 'UTF-8') : '(未知商品)';
                     $url = $pid > 0 && function_exists('admin_url') ? admin_url('post.php?post=' . $pid . '&action=edit') : '';
+                    $key = $pid > 0 ? 'p_' . $pid : 'n_' . substr(md5($name), 0, 8);
 
-                    $q7 = max(0, (int) ($r['qty_7d'] ?? 0));
-                    $r7 = max(0.0, (float) ($r['rev_7d'] ?? 0));
-                    if ($q7 > 0) {
-                        $totalQty7 += $q7;
-                        $bucket7[] = [
-                            'productId' => $pid,
-                            'name' => $name,
-                            'qty' => $q7,
-                            'revenue' => round($r7, 2),
-                            'revenueFormatted' => $formatMoney($r7),
-                            'url' => $url,
-                        ];
+                    $totalQty30 += $q;
+                    if (!isset($totals30[$key])) {
+                        $totals30[$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0, 'url' => $url];
+                    }
+                    $totals30[$key]['qty'] += $q;
+                    $totals30[$key]['revenue'] += $rev;
+
+                    if ($dayIdx >= 23) {
+                        $totalQty7 += $q;
+                        if (!isset($totals7[$key])) {
+                            $totals7[$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0, 'url' => $url];
+                        }
+                        $totals7[$key]['qty'] += $q;
+                        $totals7[$key]['revenue'] += $rev;
                     }
 
-                    $q30 = max(0, (int) ($r['qty_30d'] ?? 0));
-                    $r30 = max(0.0, (float) ($r['rev_30d'] ?? 0));
-                    if ($q30 > 0) {
-                        $totalQty30 += $q30;
-                        $bucket30[] = [
-                            'productId' => $pid,
-                            'name' => $name,
-                            'qty' => $q30,
-                            'revenue' => round($r30, 2),
-                            'revenueFormatted' => $formatMoney($r30),
-                            'url' => $url,
-                        ];
+                    if (!isset($perDay[$dayIdx][$key])) {
+                        $perDay[$dayIdx][$key] = ['key' => $key, 'productId' => $pid, 'name' => $name, 'qty' => 0, 'revenue' => 0.0];
                     }
+                    $perDay[$dayIdx][$key]['qty'] += $q;
+                    $perDay[$dayIdx][$key]['revenue'] += $rev;
                 }
+
                 $sortRank = static fn(array $a, array $b): int => ($b['qty'] <=> $a['qty']) ?: ($b['revenue'] <=> $a['revenue']);
-                usort($bucket7, $sortRank);
-                usort($bucket30, $sortRank);
-                $topProducts7 = array_slice($bucket7, 0, 8);
-                $topProducts30 = array_slice($bucket30, 0, 8);
+
+                $formatTop = static function (array $totals) use ($sortRank, $formatMoney): array {
+                    $list = array_values($totals);
+                    usort($list, $sortRank);
+                    return array_map(static fn(array $item): array => [
+                        'key' => $item['key'],
+                        'productId' => $item['productId'],
+                        'name' => $item['name'],
+                        'qty' => $item['qty'],
+                        'revenue' => round($item['revenue'], 2),
+                        'revenueFormatted' => $formatMoney($item['revenue']),
+                        'url' => $item['url'],
+                    ], array_slice($list, 0, 8));
+                };
+
+                $buildDailyProducts = static function (int $startIdx, array $totals) use ($dayRanges, $perDay, $sortRank, $formatMoney): array {
+                    $sorted = array_values($totals);
+                    usort($sorted, $sortRank);
+                    $topSeries = array_slice($sorted, 0, 6);
+                    $restSeries = array_slice($sorted, 6);
+
+                    $series = [];
+                    $seriesMap = [];
+                    foreach ($topSeries as $item) {
+                        $seriesMap[$item['key']] = true;
+                        $series[] = [
+                            'key' => $item['key'],
+                            'productId' => $item['productId'],
+                            'name' => $item['name'],
+                            'totalQty' => $item['qty'],
+                            'url' => $item['url'],
+                        ];
+                    }
+                    $hasOther = count($restSeries) > 0;
+                    if ($hasOther) {
+                        $otherQty = 0;
+                        foreach ($restSeries as $item) {
+                            $otherQty += $item['qty'];
+                        }
+                        $series[] = [
+                            'key' => 'other',
+                            'productId' => 0,
+                            'name' => '其他商品',
+                            'totalQty' => $otherQty,
+                            'url' => '',
+                        ];
+                    }
+
+                    $days = [];
+                    for ($i = $startIdx; $i < 30; $i++) {
+                        $entry = [
+                            'date' => $dayRanges[$i]['date'],
+                            'label' => $dayRanges[$i]['label'],
+                            'totalQty' => 0,
+                            'items' => [],
+                        ];
+                        foreach ($series as $s) {
+                            $entry[$s['key']] = 0;
+                        }
+                        $dayItems = array_values($perDay[$i] ?? []);
+                        usort($dayItems, $sortRank);
+                        foreach ($dayItems as $di) {
+                            $bucketKey = isset($seriesMap[$di['key']]) ? $di['key'] : ($hasOther ? 'other' : $di['key']);
+                            if (array_key_exists($bucketKey, $entry)) {
+                                $entry[$bucketKey] += $di['qty'];
+                            }
+                            $entry['totalQty'] += $di['qty'];
+                            $entry['items'][] = [
+                                'key' => $bucketKey,
+                                'productId' => $di['productId'],
+                                'name' => $di['name'],
+                                'qty' => $di['qty'],
+                                'revenueFormatted' => $formatMoney($di['revenue']),
+                            ];
+                        }
+                        $days[] = $entry;
+                    }
+
+                    return [
+                        'series' => $series,
+                        'days' => $days,
+                    ];
+                };
+
+                $topProducts7 = $formatTop($totals7);
+                $topProducts30 = $formatTop($totals30);
+                $dailyProducts7 = $buildDailyProducts(23, $totals7);
+                $dailyProducts30 = $buildDailyProducts(0, $totals30);
             }
         }
 
@@ -640,7 +753,7 @@ final class Oyiso_Admin_Settings
                 ? html_entity_decode((string) get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8')
                 : '',
             'currencyPosition' => (string) get_option('woocommerce_currency_pos', 'left'),
-            'updatedAt' => $now->format('H:i'),
+            'updatedAt' => $now->format('H:i:s'),
             'periods' => [
                 'today' => $buildPeriod((float) ($row['today_rev'] ?? 0), (int) ($row['today_cnt'] ?? 0), (float) ($row['yesterday_rev'] ?? 0), (int) ($row['yesterday_cnt'] ?? 0), '较昨日'),
                 'days7' => $buildPeriod((float) ($row['days7_rev'] ?? 0), (int) ($row['days7_cnt'] ?? 0), (float) ($row['prev7_rev'] ?? 0), (int) ($row['prev7_cnt'] ?? 0), '较前 7 天'),
@@ -653,6 +766,10 @@ final class Oyiso_Admin_Settings
                 'days30' => $topProducts30,
                 'totalQty7' => $totalQty7,
                 'totalQty30' => $totalQty30,
+            ],
+            'dailyProducts' => [
+                'days7' => $dailyProducts7,
+                'days30' => $dailyProducts30,
             ],
             'queue' => [
                 'processing' => $statusCounts['wc-processing'],
@@ -980,7 +1097,7 @@ final class Oyiso_Admin_Settings
             : $publishedUrl;
 
         return [
-            'updatedAt' => $now->format('H:i'),
+            'updatedAt' => $now->format('H:i:s'),
             'published' => max(0, (int) ($countsRow['posts_published'] ?? 0)),
             'draft' => max(0, (int) ($countsRow['posts_draft'] ?? 0)),
             'pending' => max(0, (int) ($countsRow['posts_pending'] ?? 0)),
@@ -1054,7 +1171,7 @@ final class Oyiso_Admin_Settings
             : $publishedUrl;
 
         return [
-            'updatedAt' => $now->format('H:i'),
+            'updatedAt' => $now->format('H:i:s'),
             'published' => max(0, (int) ($countsRow['pages_published'] ?? 0)),
             'draft' => max(0, (int) ($countsRow['pages_draft'] ?? 0)),
             'pending' => max(0, (int) ($countsRow['pages_pending'] ?? 0)),

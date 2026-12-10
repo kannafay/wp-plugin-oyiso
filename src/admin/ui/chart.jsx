@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useMemo } from '@wordpress/element';
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ResponsiveContainer, Tooltip } from 'recharts';
 
 const ChartContext = createContext(null);
@@ -16,13 +16,34 @@ export function ChartContainer({
     config = {},
     className = '',
     height = 224,
-    initialWidth = 480,
     style,
     children,
     ...props
 }) {
     const uniqueId = useId();
     const chartId = `chart-${(id || uniqueId).replace(/:/g, '')}`;
+    const hostRef = useRef(null);
+    const [measuredWidth, setMeasuredWidth] = useState(0);
+
+    useLayoutEffect(() => {
+        const node = hostRef.current;
+        if (!node) return undefined;
+
+        const measure = () => {
+            // Keep the last positive width while hidden (e.g. switching sidebar pages or tabs)
+            // so Recharts never unmounts the SVG or replays its intro draw animation.
+            const next = Math.round(node.clientWidth || 0);
+            if (next > 0) {
+                setMeasuredWidth(prev => (prev === next ? prev : next));
+            }
+        };
+
+        measure();
+        if (typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
 
     const cssVars = useMemo(() => {
         const vars = {};
@@ -42,19 +63,17 @@ export function ChartContainer({
     return (
         <ChartContext.Provider value={{ config }}>
             <div
+                ref={hostRef}
                 data-chart={chartId}
                 className={className ? `oyiso-chart ${className}` : 'oyiso-chart'}
                 style={mergedStyle}
                 {...props}
             >
-                <ResponsiveContainer
-                    width="100%"
-                    height={height}
-                    minWidth={0}
-                    initialDimension={{ width: initialWidth, height }}
-                >
-                    {children}
-                </ResponsiveContainer>
+                {measuredWidth > 0 ? (
+                    <ResponsiveContainer width={measuredWidth} height={height}>
+                        {children}
+                    </ResponsiveContainer>
+                ) : null}
             </div>
         </ChartContext.Provider>
     );

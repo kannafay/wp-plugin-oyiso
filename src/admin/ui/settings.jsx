@@ -15,6 +15,21 @@ import { SettingsWelcome } from './settings-welcome';
 import { ArchiveManagerModal } from './archive-manager-modal';
 import { OverlayScrollBox, useWorkspaceScrollbar } from './scrollbar';
 
+const OVERVIEW_AUTO_REFRESH_KEY = 'oyiso_overview_auto_refresh_sec';
+const OVERVIEW_AUTO_REFRESH_ALLOWED = new Set([0, 5, 10, 30, 60]);
+
+function readOverviewAutoRefresh() {
+    try {
+        const raw = window.localStorage?.getItem(OVERVIEW_AUTO_REFRESH_KEY);
+        if (raw === null || raw === undefined || raw === '') return 5;
+        const parsed = Number(raw);
+        if (Number.isInteger(parsed) && OVERVIEW_AUTO_REFRESH_ALLOWED.has(parsed)) {
+            return parsed;
+        }
+    } catch { /* ignore storage errors */ }
+    return 5;
+}
+
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
     return (
         <div className="oyiso-settings-actions">
@@ -1062,6 +1077,10 @@ function Settings({ schema, config, form }) {
     useWorkspaceScrollbar(form);
     const [saving, setSaving] = useState(false);
     const [refreshingOverview, setRefreshingOverview] = useState(false);
+    const refreshingOverviewRef = useRef(false);
+    const mountedRef = useRef(true);
+    const [autoRefreshSeconds, setAutoRefreshSeconds] = useState(readOverviewAutoRefresh);
+    useEffect(() => () => { mountedRef.current = false; }, []);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
@@ -2023,9 +2042,19 @@ function Settings({ schema, config, form }) {
         setWelcomeOpen(true);
     }, []);
 
-    const refreshOverview = useCallback(async () => {
-        if (refreshingOverview || !config?.endpoint) return;
-        setRefreshingOverview(true);
+    const handleAutoRefreshChange = useCallback(nextSeconds => {
+        const parsed = Number(nextSeconds);
+        const value = Number.isInteger(parsed) && OVERVIEW_AUTO_REFRESH_ALLOWED.has(parsed) ? parsed : 5;
+        setAutoRefreshSeconds(value);
+        try {
+            window.localStorage?.setItem(OVERVIEW_AUTO_REFRESH_KEY, String(value));
+        } catch { /* ignore storage errors */ }
+    }, []);
+
+    const refreshOverview = useCallback(async ({ silent = false } = {}) => {
+        if (refreshingOverviewRef.current || !config?.endpoint) return;
+        refreshingOverviewRef.current = true;
+        if (!silent) setRefreshingOverview(true);
         try {
             const values = new URLSearchParams();
             values.set('action', config.action);
@@ -2034,6 +2063,7 @@ function Settings({ schema, config, form }) {
             const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
             let result = null;
             try { result = await response.json(); } catch { /* ignore */ }
+            if (!mountedRef.current) return;
             if (!response.ok || !result?.success) {
                 throw new Error(result?.data?.error || '刷新概览数据失败，请重试。');
             }
@@ -2044,13 +2074,62 @@ function Settings({ schema, config, form }) {
             if (result.data.onboarding) {
                 setOnboarding(result.data.onboarding);
             }
-            showSaveResult('已刷新商店与模块数据', false);
+            if (!silent) {
+                showSaveResult('已刷新商店与模块数据', false);
+            }
         } catch (error) {
-            showSaveResult(error.message || '刷新失败，请重试。', true);
+            if (mountedRef.current && !silent) {
+                showSaveResult(error.message || '刷新失败，请重试。', true);
+            }
         } finally {
-            setRefreshingOverview(false);
+            refreshingOverviewRef.current = false;
+            if (mountedRef.current && !silent) {
+                setRefreshingOverview(false);
+            }
         }
-    }, [config, refreshingOverview]);
+    }, [config]);
+
+    useEffect(() => {
+        if (!overviewHost || active !== 'overview' || welcomeOpen || autoRefreshSeconds <= 0 || !config?.endpoint) {
+            return undefined;
+        }
+        let cancelled = false;
+        let timerId = 0;
+
+        const schedule = () => {
+            if (cancelled) return;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            timerId = window.setTimeout(async () => {
+                timerId = 0;
+                if (cancelled) return;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                if (!pending.current && !refreshingOverviewRef.current) {
+                    await refreshOverview({ silent: true });
+                }
+                schedule();
+            }, autoRefreshSeconds * 1000);
+        };
+
+        const onVisibilityChange = () => {
+            if (cancelled) return;
+            if (document.visibilityState === 'hidden') {
+                if (timerId) {
+                    window.clearTimeout(timerId);
+                    timerId = 0;
+                }
+            } else if (!timerId) {
+                schedule();
+            }
+        };
+
+        schedule();
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => {
+            cancelled = true;
+            if (timerId) window.clearTimeout(timerId);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
+    }, [overviewHost, active, welcomeOpen, autoRefreshSeconds, config?.endpoint, refreshOverview]);
 
     async function completeOnboarding({ settings = {}, skipped = false, newlyEnabledAgent = false } = {}) {
         if (pending.current) return false;
@@ -2427,9 +2506,11 @@ function Settings({ schema, config, form }) {
             onOpenWelcome={openWelcome}
             onRefreshOverview={refreshOverview}
             refreshingOverview={refreshingOverview}
+            autoRefreshSeconds={autoRefreshSeconds}
+            onAutoRefreshChange={handleAutoRefreshChange}
         />,
         overviewHost
-    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome, refreshOverview, refreshingOverview]);
+    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome, refreshOverview, refreshingOverview, autoRefreshSeconds, handleAutoRefreshChange]);
 
     const handleOptionsRefreshed = useCallback((fieldKey, nextOptions) => {
         if (!fieldKey || !nextOptions || typeof nextOptions !== 'object') return;

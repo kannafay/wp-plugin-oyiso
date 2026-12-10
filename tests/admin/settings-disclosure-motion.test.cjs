@@ -2620,7 +2620,7 @@ test('ProductTableRoutesWidget uses icon-only copy/open buttons and toggles copi
     assert.ok(copyBtn.classList.contains('is-copied'), 'copy button should show check/copied state after click');
 });
 
-test('overview sales charts render shadcn area and product ranking bar charts with 7d/30d switching', async t => {
+test('overview sales charts render shadcn area, ranking, daily product sales, skip redraw on menu switch, and configure auto-refresh', async t => {
     const daily30 = Array.from({ length: 30 }, (_, idx) => {
         const day = idx + 1;
         const label = day <= 20 ? `11/${String(day + 10).padStart(2, '0')}` : `12/${String(day - 20).padStart(2, '0')}`;
@@ -2636,8 +2636,38 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
     });
     const daily7 = daily30.slice(-7);
 
+    const dailyProductsDays7 = daily7.map((d, idx) => ({
+        date: d.date,
+        label: d.label,
+        totalQty: idx === 6 ? 5 : 1,
+        p_11: idx === 6 ? 3 : 1,
+        p_12: idx === 6 ? 2 : 0,
+        items: idx === 6
+            ? [
+                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 3, revenueFormatted: '450.00 zł' },
+                { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 2, revenueFormatted: '300.00 zł' },
+            ]
+            : [{ key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 1, revenueFormatted: '150.00 zł' }],
+    }));
+
+    const dailyProductsDays30 = daily30.map((d, idx) => ({
+        date: d.date,
+        label: d.label,
+        totalQty: idx >= 23 ? 3 : 1,
+        p_11: 1,
+        p_12: idx >= 23 ? 1 : 0,
+        p_13: idx >= 23 ? 1 : 0,
+        items: [
+            { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 1, revenueFormatted: '150.00 zł' },
+            ...(idx >= 23 ? [
+                { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 1, revenueFormatted: '120.00 zł' },
+                { key: 'p_13', productId: 13, name: 'Ice Grape', qty: 1, revenueFormatted: '100.00 zł' },
+            ] : []),
+        ],
+    }));
+
     const f = createFixture(t, {
-        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section><section class="oyiso-settings-section" data-section-id="shop/storefront-display" hidden></section>',
         extraSchema: {
             menu: [
                 {
@@ -2653,7 +2683,7 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
                     currency: 'PLN',
                     currencySymbol: 'zł',
                     currencyPosition: 'right_space',
-                    updatedAt: '15:40',
+                    updatedAt: '15:40:00',
                     periods: {
                         today: { revenue: 350, revenueFormatted: '350.00 zł', orders: 2, aovFormatted: '175.00 zł', deltaPct: 16.7, deltaDirection: 'up', compareLabel: '较昨日' },
                         days7: { revenue: 1400, revenueFormatted: '1,400.00 zł', orders: 14, aovFormatted: '100.00 zł', deltaPct: 12, deltaDirection: 'up', compareLabel: '较前 7 天' },
@@ -2663,16 +2693,33 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
                     daily30,
                     topProducts: {
                         days7: [
-                            { productId: 11, name: 'Mint Pod Kit', qty: 6, revenue: 900, revenueFormatted: '900.00 zł', url: '#edit-11' },
-                            { productId: 12, name: 'Mango Refill', qty: 3, revenue: 500, revenueFormatted: '500.00 zł', url: '#edit-12' },
+                            { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 6, revenue: 900, revenueFormatted: '900.00 zł', url: '#edit-11' },
+                            { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 3, revenue: 500, revenueFormatted: '500.00 zł', url: '#edit-12' },
                         ],
                         days30: [
-                            { productId: 11, name: 'Mint Pod Kit', qty: 20, revenue: 3000, revenueFormatted: '3,000.00 zł', url: '#edit-11' },
-                            { productId: 12, name: 'Mango Refill', qty: 14, revenue: 1600, revenueFormatted: '1,600.00 zł', url: '#edit-12' },
-                            { productId: 13, name: 'Ice Grape', qty: 8, revenue: 800, revenueFormatted: '800.00 zł', url: '#edit-13' },
+                            { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 20, revenue: 3000, revenueFormatted: '3,000.00 zł', url: '#edit-11' },
+                            { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 14, revenue: 1600, revenueFormatted: '1,600.00 zł', url: '#edit-12' },
+                            { key: 'p_13', productId: 13, name: 'Ice Grape', qty: 8, revenue: 800, revenueFormatted: '800.00 zł', url: '#edit-13' },
                         ],
                         totalQty7: 9,
                         totalQty30: 42,
+                    },
+                    dailyProducts: {
+                        days7: {
+                            series: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 6, url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', totalQty: 3, url: '#edit-12' },
+                            ],
+                            days: dailyProductsDays7,
+                        },
+                        days30: {
+                            series: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 20, url: '#edit-11' },
+                                { key: 'p_12', productId: 12, name: 'Mango Refill', totalQty: 14, url: '#edit-12' },
+                                { key: 'p_13', productId: 13, name: 'Ice Grape', totalQty: 8, url: '#edit-13' },
+                            ],
+                            days: dailyProductsDays30,
+                        },
                     },
                     queue: { processing: 1, onHold: 0, pending: 0, actionable: 1 },
                     catalog: { published: 5, outOfStock: 0, lowStock: 0 },
@@ -2684,11 +2731,17 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
 
     Object.defineProperty(f.window.HTMLElement.prototype, 'clientWidth', {
         configurable: true,
-        get() { return this.classList?.contains('recharts-responsive-container') ? 540 : 0; },
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 540;
+        },
     });
     Object.defineProperty(f.window.HTMLElement.prototype, 'clientHeight', {
         configurable: true,
-        get() { return this.classList?.contains('recharts-responsive-container') ? 224 : 0; },
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 224;
+        },
     });
 
     f.window.location.hash = '#tab=overview';
@@ -2701,10 +2754,38 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
     assert.ok(chartsWrap, 'sales charts container renders inside sales overview');
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'days7', 'defaults to 7-day chart range');
     assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('12/04 – 12/10'));
-    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface'), 'renders Recharts SVG area chart');
-    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"] svg.recharts-surface'), 'renders Recharts SVG horizontal bar chart');
+
+    const revSvg = chartsWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface');
+    const rankSvg = chartsWrap.querySelector('[data-sales-chart="products"] svg.recharts-surface');
+    const dailyProdSvg = chartsWrap.querySelector('[data-sales-chart="daily-products"] svg.recharts-surface');
+    assert.ok(revSvg, 'renders Recharts SVG area chart');
+    assert.ok(rankSvg, 'renders Recharts SVG horizontal bar chart');
+    assert.ok(dailyProdSvg, 'renders Recharts SVG daily per-product stacked bar chart');
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 2 · 共 9 件'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Mint Pod Kit'));
+
+    // Switching sidebar menus away and back preserves the exact mounted SVG without unmounting/redrawing
+    f.window.location.hash = '#tab=shop/storefront-display';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    await settle();
+    f.triggerResizeAll();
+    await settle();
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    await settle();
+    f.triggerResizeAll();
+    await settle();
+
+    assert.equal(chartsWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface'), revSvg, 'revenue chart SVG stays mounted across menu switches');
+    assert.equal(chartsWrap.querySelector('[data-sales-chart="daily-products"] svg.recharts-surface'), dailyProdSvg, 'daily product chart SVG stays mounted across menu switches');
+
+    // Interactive product legend focuses a single product
+    const mintPill = chartsWrap.querySelector('[data-sales-chart="daily-products"] [data-product-key="p_11"]');
+    assert.ok(mintPill, 'legend pill exists for top product');
+    mintPill.click();
+    await settle();
+    assert.equal(mintPill.getAttribute('data-active'), 'true');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('Mint Pod Kit · 共 6 件'));
 
     // Switch chart range to 近 30 天
     const range30Btn = [...chartsWrap.querySelectorAll('.oyiso-sales-charts-toolbar button')].find(btn => btn.textContent.includes('30'));
@@ -2716,4 +2797,27 @@ test('overview sales charts render shadcn area and product ranking bar charts wi
     assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('11/11 – 12/10'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 3 · 共 42 件'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Ice Grape'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"] [data-product-key="p_13"]'), '30-day daily product legend includes Ice Grape');
+
+    // Auto-refresh defaults to 5s and lets the user switch and persist interval
+    const autoBtn = f.document.querySelector('[data-auto-refresh-trigger]');
+    assert.ok(autoBtn, 'auto-refresh control renders in overview card header');
+    assert.equal(autoBtn.getAttribute('data-active'), 'true');
+    assert.ok(autoBtn.textContent.includes('5s'));
+    autoBtn.click();
+    await settle();
+    const opt10 = f.document.querySelector('[data-auto-refresh-option="10"]');
+    assert.ok(opt10, '10s auto-refresh menu option renders');
+    opt10.click();
+    await settle();
+    assert.ok(autoBtn.textContent.includes('10s'));
+    assert.equal(f.window.localStorage.getItem('oyiso_overview_auto_refresh_sec'), '10');
+
+    autoBtn.click();
+    await settle();
+    const optOff = f.document.querySelector('[data-auto-refresh-option="0"]');
+    optOff.click();
+    await settle();
+    assert.equal(autoBtn.getAttribute('data-active'), 'false');
+    assert.equal(f.window.localStorage.getItem('oyiso_overview_auto_refresh_sec'), '0');
 });

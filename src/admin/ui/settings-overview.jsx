@@ -1,5 +1,6 @@
-import { useId, useMemo, useState } from '@wordpress/element';
+import { useEffect, useId, useMemo, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
+import { Menu } from '@base-ui/react/menu';
 import {
     Area,
     AreaChart,
@@ -13,6 +14,7 @@ import {
 import {
     AlertTriangle,
     ArrowUpRight,
+    Check,
     CheckCircle2,
     ChevronDown,
     Compass,
@@ -42,6 +44,14 @@ const CHART_RANGE_ITEMS = [
     { key: 'days30', value: 'days30', label: '近 30 天' },
 ];
 
+const AUTO_REFRESH_OPTIONS = [
+    { value: 5, label: '每 5 秒', shortLabel: '5s' },
+    { value: 10, label: '每 10 秒', shortLabel: '10s' },
+    { value: 30, label: '每 30 秒', shortLabel: '30s' },
+    { value: 60, label: '每 1 分钟', shortLabel: '1m' },
+    { value: 0, label: '关闭自动刷新', shortLabel: '关闭' },
+];
+
 const REVENUE_CHART_CONFIG = {
     revenue: {
         label: '销售额',
@@ -55,6 +65,16 @@ const RANKING_CHART_CONFIG = {
         color: 'var(--oyiso-chart-2, #4f6ef7)',
     },
 };
+
+const DAILY_PRODUCT_COLORS = [
+    'var(--oyiso-chart-1, #3858e9)',
+    'var(--oyiso-chart-3, #0ea5e9)',
+    'var(--oyiso-chart-4, #10b981)',
+    'var(--oyiso-chart-5, #f59e0b)',
+    'var(--oyiso-chart-6, #8b5cf6)',
+    'var(--oyiso-chart-7, #ec4899)',
+];
+const OTHER_PRODUCT_COLOR = '#94a3b8';
 
 function formatCompactMoney(value, symbol = '', position = 'left') {
     const num = Number(value) || 0;
@@ -77,10 +97,88 @@ function truncateLabel(text, max = 14) {
     return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
 }
 
+function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSeries }) {
+    if (!active || !Array.isArray(payload) || !payload.length) {
+        return null;
+    }
+    const day = payload[0]?.payload;
+    if (!day) return null;
+
+    const allItems = Array.isArray(day.items) ? day.items : [];
+    let visibleItems = allItems;
+    if (focusedKey) {
+        visibleItems = allItems.filter(item => item.key === focusedKey);
+    }
+
+    const shown = visibleItems.slice(0, 10);
+    const hidden = visibleItems.slice(10);
+    const hiddenQty = hidden.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    const focusedTotal = focusedKey
+        ? (Number(day[focusedKey]) || visibleItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
+        : (Number(day.totalQty) || 0);
+
+    return (
+        <div className="oyiso-chart-tooltip">
+            <div className="oyiso-chart-tooltip-label">{day.date || day.label}</div>
+            <div className="oyiso-chart-tooltip-list">
+                {shown.length ? (
+                    <>
+                        {shown.map((item, idx) => (
+                            <div key={`${item.key}-${item.productId || idx}`} className="oyiso-chart-tooltip-row">
+                                <span className="oyiso-chart-tooltip-name">
+                                    <span
+                                        className="oyiso-chart-tooltip-indicator"
+                                        data-indicator="dot"
+                                        style={{ '--indicator-color': colorMap[item.key] || OTHER_PRODUCT_COLOR }}
+                                        aria-hidden="true"
+                                    />
+                                    <span className="oyiso-chart-tooltip-item-label">{item.name}</span>
+                                </span>
+                                <span className="oyiso-chart-tooltip-value">{item.qty} 件</span>
+                            </div>
+                        ))}
+                        {hidden.length ? (
+                            <div className="oyiso-chart-tooltip-row">
+                                <span className="oyiso-chart-tooltip-name">其他 {hidden.length} 款</span>
+                                <span className="oyiso-chart-tooltip-value">{hiddenQty} 件</span>
+                            </div>
+                        ) : null}
+                        <div className="oyiso-chart-tooltip-row oyiso-chart-tooltip-row--extra">
+                            <span className="oyiso-chart-tooltip-name">
+                                {focusedSeries ? focusedSeries.name : '当日合计'}
+                            </span>
+                            <span className="oyiso-chart-tooltip-value">{focusedTotal} 件</span>
+                        </div>
+                    </>
+                ) : (
+                    <div className="oyiso-chart-tooltip-row">
+                        <span className="oyiso-chart-tooltip-name">
+                            {focusedSeries ? `${focusedSeries.name} 当日无成交` : '当日无商品成交'}
+                        </span>
+                        <span className="oyiso-chart-tooltip-value">0 件</span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 function SalesChartsPanel({ store }) {
     const [chartRange, setChartRange] = useState('days7');
+    const [focusedProductKey, setFocusedProductKey] = useState(null);
     const rawGradientId = useId();
     const gradientId = `oyiso-sales-fill-${rawGradientId.replace(/:/g, '')}`;
+
+    const reducedMotion = typeof window !== 'undefined'
+        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const [animateCharts, setAnimateCharts] = useState(!reducedMotion);
+
+    // Only animate the initial page-load draw; never replay intro sweep on menu switches or auto-refresh polls.
+    useEffect(() => {
+        if (!animateCharts) return undefined;
+        const timer = window.setTimeout(() => setAnimateCharts(false), 650);
+        return () => window.clearTimeout(timer);
+    }, [animateCharts]);
 
     const daily30 = useMemo(
         () => (Array.isArray(store.daily30) && store.daily30.length
@@ -127,6 +225,54 @@ function SalesChartsPanel({ store }) {
         ? (Number(store.topProducts?.totalQty30) || rankingData.reduce((sum, item) => sum + item.qty, 0))
         : (Number(store.topProducts?.totalQty7) || rankingData.reduce((sum, item) => sum + item.qty, 0));
 
+    const activeDailyProducts = chartRange === 'days30'
+        ? store.dailyProducts?.days30
+        : store.dailyProducts?.days7;
+
+    const productSeries = useMemo(
+        () => (Array.isArray(activeDailyProducts?.series) ? activeDailyProducts.series : []),
+        [activeDailyProducts]
+    );
+
+    const dailyProductDays = useMemo(() => {
+        if (Array.isArray(activeDailyProducts?.days) && activeDailyProducts.days.length) {
+            return activeDailyProducts.days;
+        }
+        return activeDaily.map(day => ({
+            date: day.date,
+            label: day.label,
+            totalQty: 0,
+            items: [],
+        }));
+    }, [activeDailyProducts, activeDaily]);
+
+    const { dailyProductsConfig, dailyProductColorMap } = useMemo(() => {
+        const cfg = {};
+        const colors = {};
+        productSeries.forEach((item, idx) => {
+            const color = item.key === 'other'
+                ? OTHER_PRODUCT_COLOR
+                : DAILY_PRODUCT_COLORS[idx % DAILY_PRODUCT_COLORS.length];
+            cfg[item.key] = { label: item.name, color };
+            colors[item.key] = color;
+        });
+        return { dailyProductsConfig: cfg, dailyProductColorMap: colors };
+    }, [productSeries]);
+
+    const activeFocusedKey = productSeries.some(item => item.key === focusedProductKey) ? focusedProductKey : null;
+    const focusedSeries = activeFocusedKey
+        ? productSeries.find(item => item.key === activeFocusedKey) || null
+        : null;
+    const visibleSeries = activeFocusedKey
+        ? productSeries.filter(item => item.key === activeFocusedKey)
+        : productSeries;
+    const maxDailyProductQty = useMemo(() => {
+        return dailyProductDays.reduce((max, day) => {
+            const val = activeFocusedKey ? (Number(day[activeFocusedKey]) || 0) : (Number(day.totalQty) || 0);
+            return Math.max(max, val);
+        }, 0);
+    }, [dailyProductDays, activeFocusedKey]);
+
     if (!daily30.length && !rankingData.length && !store.topProducts) {
         return null;
     }
@@ -136,8 +282,6 @@ function SalesChartsPanel({ store }) {
     const rangeSpan = activeDaily.length >= 2
         ? `${activeDaily[0].label} – ${activeDaily[activeDaily.length - 1].label}`
         : '';
-    const reducedMotion = typeof window !== 'undefined'
-        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const rangeLabel = chartRange === 'days30' ? '近 30 天' : '近 7 天';
 
     const formatWindowTotal = () => {
@@ -179,7 +323,7 @@ function SalesChartsPanel({ store }) {
                             {formatWindowTotal()} · {windowSummary.orders} 单
                         </span>
                     </div>
-                    <ChartContainer id="sales-revenue" config={REVENUE_CHART_CONFIG} height={224} initialWidth={540}>
+                    <ChartContainer id="sales-revenue" config={REVENUE_CHART_CONFIG} height={224}>
                         <AreaChart data={activeDaily} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                             <defs>
                                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -221,7 +365,7 @@ function SalesChartsPanel({ store }) {
                                 stroke="var(--color-revenue)"
                                 strokeWidth={2}
                                 activeDot={{ r: 4, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
-                                isAnimationActive={!reducedMotion}
+                                isAnimationActive={animateCharts}
                                 animationDuration={420}
                             />
                         </AreaChart>
@@ -236,7 +380,7 @@ function SalesChartsPanel({ store }) {
                         </span>
                     </div>
                     {rankingData.length ? (
-                        <ChartContainer id="sales-products" config={RANKING_CHART_CONFIG} height={barHeight} initialWidth={380}>
+                        <ChartContainer id="sales-products" config={RANKING_CHART_CONFIG} height={barHeight}>
                             <BarChart
                                 data={rankingData}
                                 layout="vertical"
@@ -270,7 +414,7 @@ function SalesChartsPanel({ store }) {
                                     fill="var(--color-qty)"
                                     radius={[0, 5, 5, 0]}
                                     barSize={barSize}
-                                    isAnimationActive={!reducedMotion}
+                                    isAnimationActive={animateCharts}
                                     animationDuration={420}
                                     className="oyiso-chart-rank-bar"
                                     onClick={entry => {
@@ -294,6 +438,113 @@ function SalesChartsPanel({ store }) {
                         </div>
                     )}
                 </div>
+            </div>
+
+            <div className="oyiso-sales-chart-panel oyiso-sales-chart-panel--full" data-sales-chart="daily-products">
+                <div className="oyiso-sales-chart-head">
+                    <span className="oyiso-sales-chart-title">每日各产品销量</span>
+                    <span className="oyiso-sales-chart-summary">
+                        {focusedSeries
+                            ? `${focusedSeries.name} · 共 ${focusedSeries.totalQty} 件`
+                            : productSeries.length
+                                ? `${productSeries.length} 项分组 · 共 ${totalQty} 件`
+                                : '共 0 件'}
+                    </span>
+                </div>
+
+                {productSeries.length ? (
+                    <>
+                        <div className="oyiso-chart-legend" role="group" aria-label="按产品筛选每日销量">
+                            {activeFocusedKey ? (
+                                <button
+                                    type="button"
+                                    className="oyiso-chart-legend-pill oyiso-chart-legend-pill--all"
+                                    onClick={() => setFocusedProductKey(null)}
+                                >
+                                    全部
+                                </button>
+                            ) : null}
+                            {productSeries.map(seriesItem => {
+                                const isFocused = activeFocusedKey === seriesItem.key;
+                                const isDimmed = Boolean(activeFocusedKey) && !isFocused;
+                                return (
+                                    <button
+                                        key={seriesItem.key}
+                                        type="button"
+                                        className="oyiso-chart-legend-pill"
+                                        data-product-key={seriesItem.key}
+                                        data-active={isFocused ? 'true' : undefined}
+                                        data-dimmed={isDimmed ? 'true' : undefined}
+                                        aria-pressed={isFocused}
+                                        onClick={() => setFocusedProductKey(prev => (prev === seriesItem.key ? null : seriesItem.key))}
+                                    >
+                                        <span
+                                            className="oyiso-chart-legend-dot"
+                                            style={{ backgroundColor: dailyProductColorMap[seriesItem.key] || OTHER_PRODUCT_COLOR }}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="oyiso-chart-legend-label">{truncateLabel(seriesItem.name, 16)}</span>
+                                        <span className="oyiso-chart-legend-count">{seriesItem.totalQty}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <ChartContainer id="sales-daily-products" config={dailyProductsConfig} height={210}>
+                            <BarChart data={dailyProductDays} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                                <XAxis
+                                    dataKey="label"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={8}
+                                    minTickGap={chartRange === 'days30' ? 28 : 12}
+                                />
+                                <YAxis
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={6}
+                                    width={42}
+                                    allowDecimals={false}
+                                    domain={maxDailyProductQty > 0 ? [0, 'auto'] : [0, 5]}
+                                    tickFormatter={value => `${value}`}
+                                />
+                                <ChartTooltip
+                                    cursor={{ fill: 'rgba(56, 88, 233, 0.05)', radius: 4 }}
+                                    content={
+                                        <DailyProductsTooltip
+                                            colorMap={dailyProductColorMap}
+                                            focusedKey={activeFocusedKey}
+                                            focusedSeries={focusedSeries}
+                                        />
+                                    }
+                                />
+                                {visibleSeries.map((seriesItem, idx) => {
+                                    const isSingle = visibleSeries.length === 1;
+                                    const isTop = idx === visibleSeries.length - 1;
+                                    return (
+                                        <Bar
+                                            key={seriesItem.key}
+                                            dataKey={seriesItem.key}
+                                            name={seriesItem.name}
+                                            stackId="daily-products"
+                                            fill={`var(--color-${seriesItem.key})`}
+                                            stroke={isSingle ? 'none' : '#ffffff'}
+                                            strokeWidth={isSingle ? 0 : 1}
+                                            radius={isSingle || isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+                                            maxBarSize={chartRange === 'days30' ? 18 : 34}
+                                            isAnimationActive={animateCharts}
+                                            animationDuration={420}
+                                        />
+                                    );
+                                })}
+                            </BarChart>
+                        </ChartContainer>
+                    </>
+                ) : (
+                    <div className="oyiso-sales-chart-empty oyiso-sales-chart-empty--compact" data-sales-chart-empty="daily-products">
+                        <span>{rangeLabel}暂无每日产品销量数据</span>
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -701,7 +952,62 @@ function PagesMetricsPanel({ pages, onGo }) {
     );
 }
 
-function SiteDataCard({ store, products, posts, pages, refreshing, onRefresh, onGo }) {
+function AutoRefreshControl({ value = 5, onChange }) {
+    const current = AUTO_REFRESH_OPTIONS.find(opt => opt.value === value) || AUTO_REFRESH_OPTIONS[0];
+    const active = current.value > 0;
+
+    return (
+        <Menu.Root modal={false}>
+            <SettingsTooltip content="自动拉取频率" side="bottom">
+                <Menu.Trigger
+                    className="oyiso-store-autorefresh"
+                    data-active={active ? 'true' : 'false'}
+                    data-auto-refresh-trigger=""
+                    aria-label="自动刷新频率"
+                >
+                    <span className="oyiso-store-autorefresh-dot" aria-hidden="true" />
+                    <span>{active ? `自动 ${current.shortLabel}` : '自动关闭'}</span>
+                    <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
+                </Menu.Trigger>
+            </SettingsTooltip>
+            <Menu.Portal>
+                <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={12}>
+                    <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu oyiso-store-autorefresh-menu">
+                        {AUTO_REFRESH_OPTIONS.map(option => {
+                            const selected = option.value === current.value;
+                            return (
+                                <Menu.Item
+                                    key={option.value}
+                                    className="oyiso-settings-popup-item oyiso-store-autorefresh-item"
+                                    data-auto-refresh-option={String(option.value)}
+                                    data-selected={selected ? 'true' : undefined}
+                                    onClick={() => onChange(option.value)}
+                                >
+                                    <span>{option.label}</span>
+                                    {selected ? (
+                                        <Check size={13} strokeWidth={2.2} className="oyiso-store-autorefresh-check" aria-hidden="true" />
+                                    ) : null}
+                                </Menu.Item>
+                            );
+                        })}
+                    </Menu.Popup>
+                </Menu.Positioner>
+            </Menu.Portal>
+        </Menu.Root>
+    );
+}
+
+function SiteDataCard({
+    store,
+    products,
+    posts,
+    pages,
+    refreshing,
+    onRefresh,
+    autoRefreshSeconds = 5,
+    onAutoRefreshChange,
+    onGo,
+}) {
     const productsAlerts = Number(products?.stockAlerts ?? ((Number(products?.outOfStock) || 0) + (Number(products?.lowStock) || 0))) || 0;
     const postsAlerts = posts && !posts.commentsDisabled ? (Number(posts.pendingComments) || 0) : 0;
 
@@ -778,14 +1084,18 @@ function SiteDataCard({ store, products, posts, pages, refreshing, onRefresh, on
                     </a>
                 ) : null}
 
+                {onAutoRefreshChange ? (
+                    <AutoRefreshControl value={autoRefreshSeconds} onChange={onAutoRefreshChange} />
+                ) : null}
+
                 {onRefresh ? (
-                    <SettingsTooltip content="刷新概览数据" side="bottom">
+                    <SettingsTooltip content="立即刷新概览数据" side="bottom">
                         <button
                             type="button"
                             className="oyiso-store-refresh"
                             aria-label="刷新概览数据"
                             disabled={refreshing}
-                            onClick={onRefresh}
+                            onClick={() => onRefresh()}
                         >
                             <RefreshCw
                                 size={13}
@@ -898,7 +1208,18 @@ function OverviewRowStatus({ badge }) {
     );
 }
 
-export function SettingsOverview({ menu, data, version, backupUrl, select, onOpenWelcome, onRefreshOverview, refreshingOverview }) {
+export function SettingsOverview({
+    menu,
+    data,
+    version,
+    backupUrl,
+    select,
+    onOpenWelcome,
+    onRefreshOverview,
+    refreshingOverview,
+    autoRefreshSeconds = 5,
+    onAutoRefreshChange,
+}) {
     const visibleGroups = menu.filter(group => group.pages?.length);
     const environmentItems = Array.isArray(data.environment?.items) ? data.environment.items : [];
     const pageIds = new Set(menu.flatMap(group => group.pages.map(page => page.id)));
@@ -1047,6 +1368,8 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                     pages={data.pages}
                     refreshing={Boolean(refreshingOverview)}
                     onRefresh={onRefreshOverview}
+                    autoRefreshSeconds={autoRefreshSeconds}
+                    onAutoRefreshChange={onAutoRefreshChange}
                     onGo={go}
                 />
             ) : null}
