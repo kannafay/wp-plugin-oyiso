@@ -1,0 +1,306 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const repo = path.resolve(__dirname, '../..');
+const modalsBundle = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.js'), 'utf8');
+const splitBridge = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-split/assets/split.js'), 'utf8');
+const imageMatchBridge = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-inline/assets/image-match.js'), 'utf8');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
+const jquery = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/jquery/jquery.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
+async function flush() {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, 15));
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+}
+
+function setReactInput(window, element, value) {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(element, value);
+    element.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
+function createEnv(t, html, extraSetup) {
+    const dom = new JSDOM(html, { url: 'https://vape.local/wp-admin/edit.php?post_type=product', runScripts: 'outside-only' });
+    const { window } = dom;
+    const errors = [];
+    window.addEventListener('error', event => errors.push(event.error));
+    const channels = [];
+    window.MessageChannel = class extends globalThis.MessageChannel {
+        constructor() {
+            super();
+            this.port1.unref?.();
+            this.port2.unref?.();
+            channels.push(this);
+        }
+    };
+    window.requestAnimationFrame = cb => window.setTimeout(() => cb(Date.now()), 0);
+    window.cancelAnimationFrame = id => window.clearTimeout(id);
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+
+    window.eval(jquery);
+    for (const script of reactScripts) {
+        window.eval(script);
+    }
+
+    const $ = window.jQuery;
+    const requests = [];
+    $.ajaxTransport('+*', options => {
+        const request = { options, aborted: false };
+        requests.push(request);
+        return {
+            send(headers, complete) {
+                request.reply = (body, status = 200) => complete(
+                    status,
+                    status === 200 ? 'OK' : 'Error',
+                    { text: JSON.stringify(body) },
+                    'Content-Type: application/json\r\n'
+                );
+            },
+            abort() { request.aborted = true; },
+        };
+    });
+
+    window.eval(modalsBundle);
+    extraSetup?.(window, $);
+
+    t.after(() => {
+        window.oyisoWcModals?.closeAll?.();
+        channels.forEach(ch => { ch.port1.close(); ch.port2.close(); });
+        window.close();
+        assert.deepEqual(errors, []);
+    });
+
+    return { window, $, requests };
+}
+
+test('all modal backdrops across plugin stylesheets use neutral non-blurred rgba(0, 0, 0, 0.36)', () => {
+    const cssFiles = [
+        'src/admin/assets/admin-theme.css',
+        'src/admin/assets/modals.css',
+        'src/admin/assets/settings.css',
+        'src/ai-agent/assets/agent.css',
+        'src/ai-agent/assets/model-settings.css',
+        'src/notifications/order-email-html/assets/archive-manager.css',
+        'src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css',
+        'src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css',
+        'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css',
+    ];
+
+    const backdropBlocks = [
+        ['src/admin/assets/modals.css', /\.oyiso-confirm-backdrop\s*\{[^}]+\}/],
+        ['src/admin/assets/modals.css', /\.oyiso-confirm-dialog::backdrop\s*\{[^}]+\}/],
+        ['src/admin/assets/settings.css', /\.oyiso-settings-dialog-backdrop\s*\{[^}]+\}/],
+        ['src/admin/assets/settings.css', /\.oyiso-code-editor-backdrop\s*\{[^}]+\}/],
+        ['src/notifications/order-email-html/assets/archive-manager.css', /\.oyiso-archive-backdrop\s*\{[^}]+\}/],
+        ['src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css', /\.oyiso-checkout-maintenance-backdrop\s*\{[^}]+\}/],
+        ['src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css', /dialog\.oyiso-checkout-maintenance-dialog::backdrop\s*\{[^}]+\}/],
+        ['src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css', /\.oyiso-swatch-modal__backdrop\s*\{[^}]+\}/],
+        ['src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css', /\.oyiso-wc-modal-backdrop\s*\{[^}]+\}/],
+    ];
+
+    const themeCss = fs.readFileSync(path.join(repo, cssFiles[0]), 'utf8');
+    assert.match(themeCss, /--oyiso-modal-backdrop:\s*rgba\(0,\s*0,\s*0,\s*0\.36\)/);
+
+    for (const [file, pattern] of backdropBlocks) {
+        const css = fs.readFileSync(path.join(repo, file), 'utf8');
+        const match = css.match(pattern);
+        assert.ok(match, `expected backdrop rule in ${file}`);
+        assert.doesNotMatch(match[0], /backdrop-filter\s*:/i, `backdrop rule in ${file} must not blur`);
+        assert.match(match[0], /rgba\(0,\s*0,\s*0,\s*0\.36\)/, `backdrop rule in ${file} must use neutral 0.36 scrim`);
+    }
+});
+
+test('VariationSplitModal handles empty selection and runs sequential split with progress and completion', async t => {
+    const env = createEnv(
+        t,
+        `<div class="wrap">` +
+        `<select id="bulk-action-selector-top"><option value="oyiso_split_variations" selected>拆分</option></select>` +
+        `<input type="submit" id="doaction" value="应用">` +
+        `<table><tbody id="the-list">` +
+        `<tr><th class="check-column"><input type="checkbox" value="101"></th></tr>` +
+        `<tr><th class="check-column"><input type="checkbox" value="102"></th></tr>` +
+        `</tbody></table></div>`,
+        window => {
+            window.oyisoSplitConfig = {
+                nonce: 'split-nonce',
+                action: 'oyiso_wc_variation_split',
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                bulkActionKey: 'oyiso_split_variations',
+            };
+            window.eval(splitBridge);
+        }
+    );
+
+    // 1. Clicking bulk action with nothing checked shows clean empty modal (not alert)
+    env.$('#doaction').trigger('click');
+    await flush();
+    assert.ok(env.window.document.querySelector('#oyiso-split-modal'));
+    assert.match(env.$('#oyiso-split-modal').text(), /请先勾选/);
+    env.window.document.querySelector('#oyiso-split-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.window.document.querySelector('#oyiso-split-modal'), null);
+
+    // 2. Check two products and execute sequential split (reversed order: 102 then 101)
+    env.$('input[value="101"], input[value="102"]').prop('checked', true);
+    env.$('#doaction').trigger('click');
+    await flush();
+    assert.match(env.$('#oyiso-split-modal').text(), /即将拆分 2 个产品/);
+
+    env.window.document.querySelector('#oyiso-split-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 1);
+    assert.equal(new URLSearchParams(env.requests[0].options.data).get('product_id'), '102');
+    env.requests[0].reply({ success: true, data: { message: '产品「A」拆分完成：成功 2 个，跳过 0 个，失败 0 个', errors: [] } });
+    await flush();
+
+    assert.equal(env.requests.length, 2);
+    assert.equal(new URLSearchParams(env.requests[1].options.data).get('product_id'), '101');
+    env.requests[1].reply({ success: true, data: { message: '产品「B」拆分完成：成功 1 个，跳过 0 个，失败 0 个', errors: [] } });
+    await flush();
+
+    const text = env.$('#oyiso-split-modal').text();
+    assert.match(text, /2 \/ 2 \(100%\)/);
+    assert.match(text, /全部完成/);
+    assert.match(text, /刷新页面/);
+});
+
+test('SkuConfirmModal renders live single preview and supports nested AlertDialog deletion', async t => {
+    const env = createEnv(t, `<input id="_sku" value="VAPE" />`);
+    let locked = 0;
+    let unlocked = 0;
+    let appliedResults = null;
+
+    env.window.oyisoWcModals.openSkuConfirm({
+        title: '生成变体 SKU（#55）',
+        message: '确认为当前变体生成 SKU？',
+        mode: 'all',
+        variationId: 55,
+        hasSku: true,
+        attrValues: ['Blue Razz Ice'],
+        config: {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'sku-nonce',
+            generate_sku_action: 'gen_sku',
+            clear_covers_action: 'clear_covers',
+        },
+        bridge: {
+            getProductId: () => 99,
+            getParentSku: () => 'VAPE',
+            lockEditor: () => { locked += 1; },
+            unlockEditor: () => { unlocked += 1; },
+            resetBulkDropdown: () => {},
+            onSkuResults: results => { appliedResults = results; },
+        },
+    });
+    await flush();
+
+    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'VAPE-BLUE-RAZZ-ICE');
+
+    // Changing prefix & enabling abbreviation updates preview live
+    setReactInput(env.window, env.window.document.querySelector('#oyiso-vi-sku-prefix'), 'PRO');
+    await flush();
+    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'PRO-BLUE-RAZZ-ICE');
+
+    env.window.document.querySelector('#oyiso-vi-sku-use-abbr').click();
+    await flush();
+    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'PRO-BRI');
+
+    // Clicking "删除 SKU" opens nested AlertDialog and executes mode=clear
+    env.window.document.querySelector('.oyiso-wc-btn--danger-ghost').click();
+    await flush();
+    const alertDialog = env.window.document.querySelector('.oyiso-wc-modal-alert');
+    assert.ok(alertDialog, 'nested delete alert dialog should open');
+    assert.match(alertDialog.textContent, /删除变体 SKU（#55）/);
+
+    alertDialog.querySelector('.oyiso-wc-btn--danger').click();
+    await flush();
+    assert.equal(locked, 1);
+    assert.equal(env.requests.length, 1);
+    assert.equal(new URLSearchParams(env.requests[0].options.data).get('mode'), 'clear');
+
+    env.requests[0].reply({ success: true, data: { message: '已删除该变体 SKU', results: [{ variation_id: 55, sku: '' }] } });
+    await flush();
+    assert.equal(unlocked, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(appliedResults)), [{ variation_id: 55, sku: '' }]);
+    assert.match(env.$('#oyiso-vi-sku-modal').text(), /已删除该变体 SKU/);
+});
+
+test('ImageMatchModal mounts native trigger button, scans matches, and applies selected covers', async t => {
+    const env = createEnv(
+        t,
+        `<input id="post_ID" value="88" />` +
+        `<div id="product_images_container"><ul class="product_images"><li class="image" data-attachment_id="701"></li></ul></div>` +
+        `<div id="variable_product_options">` +
+        `<div class="toolbar-top"><button type="button" class="button add_variation_manually">添加</button></div>` +
+        `<div class="woocommerce_variation"><input class="variable_post_id" value="201" /><input class="upload_image_id" value="0" />` +
+        `<a class="upload_image_button"><img src="" /></a><span class="oyiso-vi-thumb"><img src="" /></span></div></div>`,
+        window => {
+            window.oyisoVariationImageMatch = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                nonce: 'vim-nonce',
+                preview_action: 'vim_preview',
+                apply_action: 'vim_apply',
+            };
+            window.eval(imageMatchBridge);
+        }
+    );
+
+    await flush();
+    const launchBtn = env.window.document.querySelector('.oyiso-vim-launch');
+    assert.ok(launchBtn, 'native trigger button should remain mounted');
+    assert.equal(launchBtn.classList.contains('button'), true);
+
+    env.$(launchBtn).trigger('click');
+    await flush();
+    assert.ok(env.window.document.querySelector('#oyiso-vim-modal'));
+    assert.equal(env.requests.length, 1);
+
+    env.requests[0].reply({
+        success: true,
+        data: {
+            attribute: 'pa_flavour',
+            attributes: [{ id: 'pa_flavour', label: 'Flavour' }],
+            gallery: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg' }],
+            rows: [{
+                id: 201,
+                label: 'Mango',
+                value: 'Mango',
+                separator_invalid: false,
+                current_image_id: 0,
+                current_image_url: '',
+                current_gallery_ids: [],
+                candidates: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg', ambiguous: false }],
+                suggested_image_id: 701,
+            }],
+        },
+    });
+    await flush();
+
+    const modalText = env.$('#oyiso-vim-modal').text();
+    assert.match(modalText, /Mango/);
+    assert.match(modalText, /已选择 1 \/ 1 个变体/);
+
+    // Apply cover
+    env.window.document.querySelector('#oyiso-vim-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 2);
+    assert.equal(new URLSearchParams(env.requests[1].options.data).get('action'), 'vim_apply');
+
+    env.requests[1].reply({
+        success: true,
+        data: {
+            results: [{ variation_id: 201, success: true, message: '封面已保存', image_id: 701, url: 'https://example.com/mango.jpg', gallery_ids: [701], gallery_html: '' }],
+        },
+    });
+    await flush();
+    assert.equal(env.$('.upload_image_id').val(), '701');
+    assert.match(env.$('#oyiso-vim-modal').text(), /已保存 1 个封面/);
+});

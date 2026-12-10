@@ -71,10 +71,14 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 return;
             }
 
+            if (class_exists('Oyiso_WC_Admin_Modals')) {
+                Oyiso_WC_Admin_Modals::enqueue();
+            }
+
             wp_enqueue_script(
                 'oyiso-woocommerce-variation-split',
                 plugins_url('assets/split.js', __FILE__),
-                ['jquery'],
+                ['jquery', 'oyiso-wc-admin-modals'],
                 (string) filemtime(__DIR__ . '/assets/split.js'),
                 true
             );

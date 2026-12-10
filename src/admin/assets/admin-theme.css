@@ -16,41 +16,42 @@ body {
     --oyiso-radius-lg: 10px;
     --oyiso-radius-xl: 12px;
     --oyiso-radius-pill: 999px;
+    --oyiso-modal-backdrop: rgba(0, 0, 0, 0.36);
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */
-:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview, .oyiso-wc-modal-popup) {
     --wp-admin-theme-color: var(--oyiso-color-primary);
     --wp-admin-theme-color--rgb: var(--oyiso-admin-theme-color-rgb);
     --wp-admin-theme-color-darker-10: var(--oyiso-color-primary-hover);
     --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-active);
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: var(--oyiso-color-primary);
     border-color: var(--oyiso-color-primary);
     background: #fff;
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: var(--oyiso-color-primary-hover);
     border-color: var(--oyiso-color-primary-hover);
     background: var(--oyiso-color-primary-soft);
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: #fff;
     border-color: var(--oyiso-color-primary);
     background: var(--oyiso-color-primary);
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: #fff;
     border-color: var(--oyiso-color-primary-hover);
     background: var(--oyiso-color-primary-hover);
 }
 
-:is(.oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
+:is(.oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
     outline: 2px solid var(--oyiso-color-primary) !important;
     outline-offset: 2px;
     box-shadow: none;

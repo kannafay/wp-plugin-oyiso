@@ -1,0 +1,149 @@
+import { createRoot, flushSync, useSyncExternalStore } from '@wordpress/element';
+import { ImageMatchModal } from './image-match-modal';
+import { QuickAttributesModal } from './quick-attributes-modal';
+import { SkuConfirmModal } from './sku-confirm-modal';
+import { VariationSplitModal } from './variation-split-modal';
+
+function syncUpdate(fn) {
+    if (typeof flushSync === 'function') {
+        try {
+            flushSync(fn);
+            return;
+        } catch {
+            // Fall through when called inside an active React render
+        }
+    }
+    fn();
+}
+
+function createModalStore() {
+    let seq = 0;
+    let state = {
+        quickAttributes: null,
+        imageMatch: null,
+        skuConfirm: null,
+        variationSplit: null,
+    };
+    const listeners = new Set();
+
+    const notify = () => {
+        syncUpdate(() => {
+            listeners.forEach(listener => listener());
+        });
+    };
+
+    const setSlot = (slot, payload) => {
+        state = {
+            ...state,
+            [slot]: payload ? { ...payload, id: ++seq } : null,
+        };
+        notify();
+    };
+
+    return {
+        getSnapshot: () => state,
+        subscribe: listener => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        openQuickAttributes(payload) {
+            setSlot('quickAttributes', payload);
+        },
+        closeQuickAttributes() {
+            setSlot('quickAttributes', null);
+        },
+        openImageMatch(payload) {
+            setSlot('imageMatch', payload);
+        },
+        closeImageMatch() {
+            setSlot('imageMatch', null);
+        },
+        openSkuConfirm(payload) {
+            setSlot('skuConfirm', payload);
+        },
+        closeSkuConfirm() {
+            setSlot('skuConfirm', null);
+        },
+        openVariationSplit(payload) {
+            setSlot('variationSplit', payload);
+        },
+        closeVariationSplit() {
+            setSlot('variationSplit', null);
+        },
+        closeAll() {
+            state = {
+                quickAttributes: null,
+                imageMatch: null,
+                skuConfirm: null,
+                variationSplit: null,
+            };
+            notify();
+        },
+    };
+}
+
+const store = createModalStore();
+
+function WcAdminModalsHost() {
+    const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+    return (
+        <>
+            <QuickAttributesModal
+                session={state.quickAttributes}
+                onClose={store.closeQuickAttributes}
+            />
+            <ImageMatchModal
+                session={state.imageMatch}
+                onClose={store.closeImageMatch}
+            />
+            <SkuConfirmModal
+                session={state.skuConfirm}
+                onClose={store.closeSkuConfirm}
+            />
+            <VariationSplitModal
+                session={state.variationSplit}
+                onClose={store.closeVariationSplit}
+            />
+        </>
+    );
+}
+
+let mountedRoot = null;
+
+function ensureMounted() {
+    if (mountedRoot || typeof document === 'undefined' || !document.body) {
+        return;
+    }
+    let container = document.getElementById('oyiso-wc-modals-root');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'oyiso-wc-modals-root';
+        document.body.appendChild(container);
+    }
+    mountedRoot = createRoot(container);
+    syncUpdate(() => {
+        mountedRoot.render(<WcAdminModalsHost />);
+    });
+}
+
+window.oyisoWcModals = {
+    openQuickAttributes(payload) {
+        ensureMounted();
+        store.openQuickAttributes(payload);
+    },
+    openImageMatch(payload) {
+        ensureMounted();
+        store.openImageMatch(payload);
+    },
+    openSkuConfirm(payload) {
+        ensureMounted();
+        store.openSkuConfirm(payload);
+    },
+    openVariationSplit(payload) {
+        ensureMounted();
+        store.openVariationSplit(payload);
+    },
+    closeAll() {
+        store.closeAll();
+    },
+};

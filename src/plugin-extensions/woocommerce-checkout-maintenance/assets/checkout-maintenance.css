@@ -108,8 +108,7 @@ html.oyiso-checkout-maintenance-open {
 }
 
 dialog.oyiso-checkout-maintenance-dialog::backdrop {
-    background: rgb(0 0 0 / 48%);
-    backdrop-filter: blur(3px);
+    background: rgba(0, 0, 0, 0.36);
 }
 
 .oyiso-checkout-maintenance-dialog[open] {
@@ -753,8 +752,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     position: fixed;
     inset: 0;
     z-index: 100010;
-    background: rgb(0 0 0 / 48%);
-    backdrop-filter: blur(3px);
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
     transition: opacity 180ms ease;
 }
 

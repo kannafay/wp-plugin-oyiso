@@ -4,9 +4,25 @@ const path = require('node:path');
 const { build } = require('esbuild');
 
 const repo = path.resolve(__dirname, '..');
-const settings = process.argv[2] === 'settings';
-const entry = settings ? 'src/admin/ui/settings.jsx' : 'src/ai-agent/ui/agent-shell.jsx';
-const bundle = settings ? 'src/admin/assets/settings-view' : 'src/ai-agent/assets/agent-shell';
+const TARGETS = {
+  agent: {
+    entry: 'src/ai-agent/ui/agent-shell.jsx',
+    bundle: 'src/ai-agent/assets/agent-shell',
+  },
+  settings: {
+    entry: 'src/admin/ui/settings.jsx',
+    bundle: 'src/admin/assets/settings-view',
+    copyOverlayScrollbars: true,
+  },
+  'wc-modals': {
+    entry: 'src/plugin-extensions/wc-admin-modals/ui/index.jsx',
+    bundle: 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals',
+  },
+};
+const targetKey = process.argv[2] && TARGETS[process.argv[2]] ? process.argv[2] : 'agent';
+const target = TARGETS[targetKey];
+const entry = target.entry;
+const bundle = target.bundle;
 const output = bundle + '.js';
 const runtime = {
   '@wordpress/element': ['wp-element', 'wp.element'],
@@ -70,7 +86,7 @@ async function buildAgentShell() {
     fs.writeFile(path.join(repo, bundle + '.asset.php'), manifest),
     fs.writeFile(path.join(repo, bundle + '.LICENSE.txt'), licenses.join('\n\n') + '\n'),
   ];
-  if (settings) {
+  if (target.copyOverlayScrollbars) {
     writes.push(fs.copyFile(
       path.join(repo, 'node_modules/overlayscrollbars/styles/overlayscrollbars.min.css'),
       path.join(repo, 'src/admin/assets/overlayscrollbars.min.css')

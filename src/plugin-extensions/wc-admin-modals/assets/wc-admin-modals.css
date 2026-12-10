@@ -1,0 +1,1318 @@
+/* ==========================================================================
+   Oyiso WooCommerce Admin Modals — Unified WordPress 7.0 Editorial System
+   ========================================================================== */
+
+@keyframes oyiso-wc-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Neutral non-blurred modal backdrop matching mobile drawer & settings dialogs */
+.oyiso-wc-modal-backdrop,
+.oyiso-wc-modal-popup {
+    position: fixed;
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-wc-modal-backdrop {
+    inset: 0;
+    z-index: 100010;
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
+}
+
+.oyiso-wc-modal-backdrop.is-inert {
+    z-index: 100000;
+}
+
+.oyiso-wc-modal-popup {
+    --oyiso-bg: #ffffff;
+    --oyiso-fg: #141926;
+    --oyiso-sidebar: #f7f9fc;
+    --oyiso-sidebar-fg: #4c576e;
+    --oyiso-muted: #f0f4fa;
+    --oyiso-muted-fg: #76829a;
+    --oyiso-border: #e5ebf4;
+    --oyiso-row-border: #edf1f7;
+    --oyiso-input: #d4deec;
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-destructive: #dc2626;
+    --oyiso-destructive-hover: #b91c1c;
+    --oyiso-success: #16a34a;
+    --oyiso-radius-xs: 5px;
+    --oyiso-radius-sm: 6px;
+    --oyiso-radius-md: 8px;
+    --oyiso-radius-lg: 10px;
+    --oyiso-radius-xl: 12px;
+    --oyiso-settings-easing: cubic-bezier(0.32, 0.72, 0, 1);
+    --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+
+    inset: 0;
+    margin: auto;
+    z-index: 100011;
+    display: flex;
+    flex-direction: column;
+    inline-size: min(560px, calc(100vw - 32px));
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 32px);
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-xl);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 14px rgba(15, 23, 42, 0.06);
+    box-sizing: border-box;
+    font-family: var(--oyiso-font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.oyiso-wc-modal-popup *,
+.oyiso-wc-modal-popup *::before,
+.oyiso-wc-modal-popup *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-wc-modal-popup--sm {
+    inline-size: min(440px, calc(100vw - 32px));
+}
+
+.oyiso-wc-modal-popup--md {
+    inline-size: min(560px, calc(100vw - 32px));
+}
+
+.oyiso-wc-modal-popup--lg {
+    inline-size: min(620px, calc(100vw - 32px));
+}
+
+.oyiso-wc-modal-popup--xl {
+    inline-size: min(980px, calc(100vw - 32px));
+    max-block-size: calc(100dvh - 32px);
+}
+
+.oyiso-wc-modal-popup.is-inert {
+    z-index: 100001;
+}
+
+.oyiso-wc-alert-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100020;
+    background: rgba(0, 0, 0, 0.24);
+    transition: opacity 160ms ease;
+}
+
+.oyiso-wc-modal-alert {
+    z-index: 100021;
+}
+
+.oyiso-wc-modal-backdrop:is([data-starting-style], [data-ending-style]),
+.oyiso-wc-alert-backdrop:is([data-starting-style], [data-ending-style]),
+.oyiso-wc-modal-popup:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+}
+
+.oyiso-wc-modal-popup:is([data-starting-style], [data-ending-style]) {
+    transform: translateY(6px) scale(0.98);
+}
+
+/* Header */
+.oyiso-wc-modal-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-block-end: 1px solid var(--oyiso-border);
+    background: var(--oyiso-bg);
+}
+
+.oyiso-wc-modal-title {
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--oyiso-fg);
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.oyiso-wc-modal-header-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.oyiso-wc-modal-close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 30px;
+    block-size: 30px;
+    margin: -4px -6px -4px 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-wc-modal-close:hover:not(:disabled) {
+    color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-wc-modal-close:focus-visible {
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-close:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* Body */
+.oyiso-wc-modal-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: 18px 20px;
+    overflow-y: auto;
+}
+
+.oyiso-wc-modal-body--flex {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+}
+
+.oyiso-wc-modal-desc {
+    margin: 0;
+    color: var(--oyiso-sidebar-fg);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+}
+
+/* Footer */
+.oyiso-wc-modal-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px;
+    border-block-start: 1px solid var(--oyiso-border);
+    background: #fafbfd;
+}
+
+.oyiso-wc-modal-footer-meta {
+    margin-inline-end: auto;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-modal-footer-start {
+    margin-inline-end: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Spinner */
+.oyiso-wc-spinner {
+    flex: none;
+    animation: oyiso-wc-spin 720ms linear infinite;
+}
+
+/* Buttons (fully self-contained inside modal so WP common.css never interferes) */
+.oyiso-wc-modal-popup .oyiso-wc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    block-size: 32px;
+    min-block-size: 32px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+    color: var(--oyiso-fg);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.04);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--sm {
+    block-size: 28px;
+    min-block-size: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    border-radius: var(--oyiso-radius-sm);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn:hover:not(:disabled) {
+    border-color: #bdc9de;
+    background: #ffffff;
+    color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--primary {
+    border-color: transparent;
+    background: var(--oyiso-color-primary, #3858e9);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.24);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--primary:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--oyiso-color-primary, #3858e9);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--danger {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.22);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--danger:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #ffffff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.15), 0 2px 6px rgba(220, 38, 38, 0.26);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--danger-ghost {
+    border-color: #fecaca;
+    background: #ffffff;
+    color: var(--oyiso-destructive);
+    box-shadow: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--danger-ghost:hover:not(:disabled) {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: var(--oyiso-destructive-hover);
+    box-shadow: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--oyiso-sidebar-fg);
+    box-shadow: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn--ghost:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+    box-shadow: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-btn:disabled {
+    border-color: transparent;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+    box-shadow: none;
+    cursor: default;
+}
+
+/* Form inputs & selects inside modals */
+.oyiso-wc-modal-popup .oyiso-wc-input,
+.oyiso-wc-modal-popup .oyiso-wc-textarea,
+.oyiso-wc-modal-popup .oyiso-wc-select {
+    inline-size: 100%;
+    margin: 0;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+    color: var(--oyiso-fg);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.03);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-input,
+.oyiso-wc-modal-popup .oyiso-wc-select {
+    block-size: 34px;
+    min-block-size: 34px;
+    padding: 0 11px;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-select {
+    inline-size: auto;
+    max-inline-size: 100%;
+    padding-inline-end: 28px;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-textarea {
+    display: block;
+    min-block-size: 112px;
+    padding: 10px 12px;
+    resize: vertical;
+}
+
+.oyiso-wc-modal-popup :is(.oyiso-wc-input, .oyiso-wc-textarea, .oyiso-wc-select):focus {
+    border-color: var(--oyiso-color-primary, #3858e9);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-popup :is(.oyiso-wc-input, .oyiso-wc-textarea, .oyiso-wc-select):disabled {
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-muted-fg);
+    cursor: not-allowed;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-input[aria-invalid="true"] {
+    border-color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.oyiso-wc-search-icon {
+    position: absolute;
+    inset-inline-start: 11px;
+    color: var(--oyiso-muted-fg);
+    pointer-events: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-input.oyiso-wc-search-input {
+    padding-inline-start: 33px;
+    padding-inline-end: 30px;
+}
+
+.oyiso-wc-search-clear {
+    position: absolute;
+    inset-inline-end: 6px;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 22px;
+    block-size: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-wc-search-clear:hover {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+
+/* Unified Base UI Checkbox (matching settings.css) */
+.oyiso-wc-modal-popup .oyiso-choice-checkbox {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    vertical-align: middle;
+    line-height: 0;
+    inline-size: 16px;
+    block-size: 16px;
+    padding: 0;
+    border: 1px solid #b5c3d9;
+    border-radius: var(--oyiso-radius-xs);
+    background: var(--oyiso-bg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox > span {
+    display: grid;
+    place-items: center;
+    line-height: 0;
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox:hover:not([data-checked], [data-indeterminate], [data-disabled]) {
+    border-color: #8b9ebe;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.7);
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox:is([data-checked], [data-indeterminate]) {
+    border-color: var(--oyiso-color-primary, #3858e9);
+    background: var(--oyiso-color-primary, #3858e9);
+    color: #ffffff;
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox svg {
+    display: block;
+    inline-size: 11px;
+    block-size: 11px;
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-popup .oyiso-choice-checkbox[data-disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.oyiso-wc-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    line-height: 1.45;
+    cursor: pointer;
+    user-select: none;
+}
+
+.oyiso-wc-checkbox-label.is-disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Unified Sliding Segmented Control (matching settings.css) */
+.oyiso-wc-modal-popup .oyiso-segmented {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 2px;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    padding: 3px;
+    border-radius: calc(var(--oyiso-radius-sm) + 3px);
+    background: var(--oyiso-muted);
+    scrollbar-width: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented::-webkit-scrollbar {
+    display: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-slider {
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 0;
+    z-index: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.07);
+    pointer-events: none;
+    will-change: transform, width;
+    transition:
+        transform 260ms var(--oyiso-settings-easing),
+        width 260ms var(--oyiso-settings-easing);
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-slider.is-instant {
+    transition: none;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    block-size: 29px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-sidebar-fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms ease, opacity 150ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item:hover:not(:disabled) {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item > svg {
+    flex: none;
+    color: var(--oyiso-muted-fg);
+    transition: color 160ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item:is(:hover, [data-pressed], [aria-selected="true"]):not(:disabled) > svg {
+    color: currentColor;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item:is([data-pressed], [aria-selected="true"]):not(:disabled) {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Unified OverlayScrollbars theme inside WC modals */
+.oyiso-wc-modal-popup .os-theme-oyiso {
+    --os-size: 10px;
+    --os-padding-perpendicular: 2px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: rgba(100, 116, 139, 0.34);
+    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
+    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-min-size: 36px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Tool 1: Quick Attributes Modal
+   ========================================================================== */
+
+.oyiso-wc-qa-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.oyiso-wc-qa-preview {
+    min-block-size: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    line-height: 1.6;
+    word-break: break-word;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.oyiso-wc-qa-preview.oyiso-qa-preview-active {
+    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 24%, var(--oyiso-border));
+    background: #f8faff;
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-qa-preview.oyiso-qa-preview-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-wc-qa-preview.oyiso-qa-preview-error {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-qa-preview-head {
+    margin: 0 0 4px;
+    font-weight: 600;
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-qa-preview-line {
+    margin: 2px 0 0;
+}
+
+.oyiso-wc-qa-preview-line.is-new {
+    color: #15803d;
+}
+
+.oyiso-wc-qa-preview-line.is-reuse {
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-qa-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.oyiso-wc-qa-count {
+    margin-inline-start: auto;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-qa-count.is-error {
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-qa-list-box {
+    block-size: 248px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+}
+
+.oyiso-wc-qa-list-viewport {
+    max-block-size: 246px;
+}
+
+.oyiso-wc-qa-list-content {
+    padding: 4px;
+}
+
+.oyiso-wc-qa-term-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: var(--oyiso-radius-sm);
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 120ms ease;
+}
+
+.oyiso-wc-qa-term-item:hover {
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-qa-term-item.is-selected {
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, #ffffff);
+}
+
+.oyiso-wc-qa-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-block-size: 236px;
+    padding: 20px;
+    color: var(--oyiso-muted-fg);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* ==========================================================================
+   Tool 2: Variation Image Match Modal
+   ========================================================================== */
+
+.oyiso-wc-vim-source-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-source-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.oyiso-wc-vim-source-hint {
+    margin: 0;
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.oyiso-wc-vim-media-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.oyiso-wc-vim-media-count {
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-vim-thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-block-size: 92px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.oyiso-wc-vim-thumbs li {
+    margin: 0;
+    line-height: 0;
+}
+
+.oyiso-wc-vim-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+}
+
+.oyiso-wc-vim-attr-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.oyiso-wc-vim-attr-field .oyiso-wc-select {
+    min-inline-size: 150px;
+}
+
+.oyiso-wc-vim-hint-inline {
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+}
+
+.oyiso-wc-vim-controls-end {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-wc-vim-sep-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: #fafbfd;
+}
+
+.oyiso-wc-vim-sep-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--oyiso-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.oyiso-wc-vim-sep-label .oyiso-wc-input {
+    inline-size: 132px;
+    block-size: 30px;
+    min-block-size: 30px;
+}
+
+.oyiso-wc-vim-sep-hint {
+    flex: 1 1 240px;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.oyiso-wc-vim-sep-hint code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+    font-size: 11.5px;
+}
+
+.oyiso-wc-vim-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.oyiso-wc-vim-banner.is-error {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-vim-table-box {
+    flex: 1 1 auto;
+    min-block-size: 220px;
+    max-block-size: min(460px, calc(100dvh - 380px));
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: #ffffff;
+}
+
+.oyiso-wc-vim-table-viewport {
+    max-block-size: inherit;
+}
+
+.oyiso-wc-vim-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.oyiso-wc-vim-table th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding: 10px 12px;
+    border-block-end: 1px solid var(--oyiso-border);
+    background: #fafbfd;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+}
+
+.oyiso-wc-vim-table td {
+    padding: 10px 12px;
+    border-block-start: 1px solid var(--oyiso-row-border);
+    color: var(--oyiso-fg);
+    vertical-align: middle;
+}
+
+.oyiso-wc-vim-table tbody tr:first-child td {
+    border-block-start: 0;
+}
+
+.oyiso-wc-vim-table tbody tr:hover:not(.is-empty-row) td {
+    background: #fafbfd;
+}
+
+.oyiso-wc-vim-check-col {
+    inline-size: 40px;
+    text-align: center;
+}
+
+.oyiso-wc-vim-name {
+    display: block;
+    color: var(--oyiso-fg);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.oyiso-wc-vim-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-block-start: 3px;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+}
+
+.oyiso-wc-vim-status.is-error {
+    color: var(--oyiso-destructive);
+    font-weight: 500;
+}
+
+.oyiso-wc-vim-status.is-success {
+    color: #15803d;
+    font-weight: 500;
+}
+
+.oyiso-wc-vim-thumb {
+    display: block;
+    inline-size: 40px;
+    block-size: 40px;
+    flex: none;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-sm);
+    object-fit: cover;
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-thumb-placeholder {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    flex: none;
+    border: 1px dashed var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-wc-vim-target {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 0;
+}
+
+.oyiso-wc-vim-target .oyiso-wc-select {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 280px;
+}
+
+.oyiso-wc-vim-empty-cell {
+    padding: 44px 20px !important;
+    text-align: center;
+}
+
+.oyiso-wc-vim-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-wc-vim-empty-state strong {
+    color: var(--oyiso-fg);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.oyiso-wc-vim-empty-state p {
+    margin: 0;
+    max-inline-size: 420px;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+/* ==========================================================================
+   Tool 3: SKU / Cover Confirm Modal
+   ========================================================================== */
+
+.oyiso-wc-sku-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.oyiso-wc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.oyiso-wc-field-label {
+    color: var(--oyiso-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.oyiso-wc-sku-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-sku-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.oyiso-wc-sku-preview-single {
+    display: block;
+    padding: 0;
+    background: transparent;
+    color: var(--oyiso-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.oyiso-wc-sku-preview-empty {
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    font-weight: 400;
+}
+
+.oyiso-wc-sku-preview-scroll {
+    max-block-size: 200px;
+}
+
+.oyiso-wc-sku-preview-viewport {
+    max-block-size: 200px;
+}
+
+.oyiso-wc-sku-preview-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oyiso-wc-sku-preview-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 4px 8px;
+    border-radius: var(--oyiso-radius-xs);
+    background: #ffffff;
+    border: 1px solid var(--oyiso-row-border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.oyiso-wc-sku-preview-id {
+    flex: none;
+    color: var(--oyiso-muted-fg);
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-sku-preview-val {
+    color: var(--oyiso-fg);
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.oyiso-wc-result-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.oyiso-wc-result-card.is-success {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.oyiso-wc-result-card.is-error {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-result-card svg {
+    flex: none;
+    margin-block-start: 2px;
+}
+
+/* ==========================================================================
+   Tool 4: Variation Split Progress Modal
+   ========================================================================== */
+
+.oyiso-wc-split-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.oyiso-wc-split-progress-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-split-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-split-progress-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--oyiso-fg);
+    font-weight: 500;
+}
+
+.oyiso-wc-split-progress-count {
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-wc-split-track {
+    position: relative;
+    block-size: 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.oyiso-wc-split-bar {
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--oyiso-color-primary, #3858e9);
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-wc-split-bar.is-done {
+    background: var(--oyiso-success);
+}
+
+.oyiso-wc-split-bar.is-stopped {
+    background: #d97706;
+}
+
+.oyiso-wc-split-log-box {
+    block-size: 210px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+}
+
+.oyiso-wc-split-log-viewport {
+    max-block-size: 208px;
+}
+
+.oyiso-wc-split-log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+.oyiso-wc-split-log-entry {
+    color: var(--oyiso-sidebar-fg);
+    word-break: break-word;
+}
+
+.oyiso-wc-split-log-entry.is-success {
+    color: #15803d;
+}
+
+.oyiso-wc-split-log-entry.is-error {
+    color: var(--oyiso-destructive);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 782px) {
+    .oyiso-wc-modal-popup .oyiso-wc-btn {
+        block-size: 34px;
+        min-block-size: 34px;
+        padding: 0 14px;
+        font-size: 13px;
+    }
+
+    .oyiso-wc-modal-popup .oyiso-wc-btn--sm {
+        block-size: 30px;
+        min-block-size: 30px;
+        padding: 0 10px;
+    }
+
+    .oyiso-wc-modal-popup .oyiso-wc-input,
+    .oyiso-wc-modal-popup .oyiso-wc-select {
+        block-size: 36px;
+        min-block-size: 36px;
+        font-size: 13.5px;
+    }
+}
+
+@media (max-width: 600px) {
+    .oyiso-wc-modal-popup {
+        inline-size: calc(100vw - 20px);
+        max-block-size: calc(100dvh - 20px);
+        border-radius: var(--oyiso-radius-lg);
+    }
+
+    .oyiso-wc-modal-header {
+        padding: 14px 16px;
+    }
+
+    .oyiso-wc-modal-body {
+        padding: 14px 16px;
+    }
+
+    .oyiso-wc-modal-footer {
+        flex-wrap: wrap;
+        padding: 10px 16px;
+    }
+
+    .oyiso-wc-vim-controls-end {
+        margin-inline-start: 0;
+    }
+
+    .oyiso-wc-vim-table-box {
+        max-block-size: min(380px, calc(100dvh - 420px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-wc-modal-backdrop,
+    .oyiso-wc-alert-backdrop,
+    .oyiso-wc-modal-popup,
+    .oyiso-wc-modal-popup .oyiso-segmented-slider,
+    .oyiso-wc-split-bar,
+    .oyiso-wc-spinner {
+        transition: none;
+        animation: none;
+    }
+}

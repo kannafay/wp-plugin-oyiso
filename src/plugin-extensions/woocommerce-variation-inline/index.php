@@ -34,10 +34,9 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 }
             }
 
-            // SKU 生成 AJAX 与确认弹窗：批量操作或变体快速编辑任一开启即可用
+            // SKU 生成 AJAX：批量操作或变体快速编辑任一开启即可用
             if (self::isEnabled() || self::isSkuBatchEnabled()) {
                 add_action('wp_ajax_' . self::AJAX_GENERATE_SKU, [__CLASS__, 'ajaxGenerateSku']);
-                add_action('admin_footer', [__CLASS__, 'renderSkuConfirmTemplate']);
             }
         }
 
@@ -76,11 +75,14 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             }
 
             wp_enqueue_media();
+            if (class_exists('Oyiso_WC_Admin_Modals')) {
+                Oyiso_WC_Admin_Modals::enqueue();
+            }
             wp_enqueue_script(
                 'oyiso-wc-variation-inline',
-                plugins_url('assets/variation-inline.js?v=' . filemtime(__DIR__ . '/assets/variation-inline.js'), __FILE__),
-                ['jquery', 'wp-mediaelement'],
-                filemtime(__DIR__ . '/assets/variation-inline.js'),
+                plugins_url('assets/variation-inline.js', __FILE__),
+                ['jquery', 'wp-mediaelement', 'oyiso-wc-admin-modals'],
+                (string) filemtime(__DIR__ . '/assets/variation-inline.js'),
                 true
             );
 
@@ -119,11 +121,14 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 return;
             }
 
+            if (class_exists('Oyiso_WC_Admin_Modals')) {
+                Oyiso_WC_Admin_Modals::enqueue();
+            }
             wp_enqueue_script(
                 'oyiso-wc-variation-inline',
                 plugins_url('assets/variation-inline.js', __FILE__),
-                ['jquery', 'wp-mediaelement'],
-                filemtime(__DIR__ . '/assets/variation-inline.js'),
+                ['jquery', 'wp-mediaelement', 'oyiso-wc-admin-modals'],
+                (string) filemtime(__DIR__ . '/assets/variation-inline.js'),
                 true
             );
 
@@ -414,55 +419,6 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             }
 
             return implode('-', $groups);
-        }
-
-        public static function renderSkuConfirmTemplate(): void
-        {
-            $screen = get_current_screen();
-            if (!$screen || $screen->post_type !== 'product' || !in_array($screen->base, ['post', 'edit'], true)) {
-                return;
-            }
-            ?>
-            <div id="oyiso-vi-sku-modal" class="oyiso-vi-sku-modal-backdrop" style="display:none;">
-                <div class="oyiso-vi-sku-modal-content">
-                    <div class="oyiso-vi-sku-modal-header">
-                        <h2 id="oyiso-vi-sku-modal-title">确认操作</h2>
-                        <button type="button" class="oyiso-vi-sku-modal-close">&times;</button>
-                    </div>
-                    <div class="oyiso-vi-sku-modal-body">
-                        <p id="oyiso-vi-sku-modal-message"></p>
-                        <div class="oyiso-vi-sku-prefix-field" style="display:none;">
-                            <label for="oyiso-vi-sku-prefix">SKU 前缀（留空默认用父产品 SKU，父产品无 SKU 则无前缀）</label>
-                            <input type="text" id="oyiso-vi-sku-prefix" class="oyiso-vi-sku-prefix-input" placeholder="例：VAPE-100" />
-                        </div>
-                        <label class="oyiso-vi-sku-abbr-field" style="display:none;">
-                            <input type="checkbox" id="oyiso-vi-sku-use-abbr" />
-                            <span>启用缩写：属性值按每个单词首字母生成，特殊字符作为分隔</span>
-                        </label>
-                        <div class="oyiso-vi-sku-preview" style="display:none;">
-                            <span class="oyiso-vi-sku-preview-label">生成预览</span>
-                            <code class="oyiso-vi-sku-preview-value"></code>
-                        </div>
-                    </div>
-                    <div class="oyiso-vi-sku-modal-footer">
-                        <button type="button" class="button oyiso-vi-sku-modal-delete" style="display:none;">删除 SKU</button>
-                        <span class="spinner oyiso-vi-sku-modal-spinner" style="float:none;margin:0 6px 0 0;"></span>
-                        <button type="button" class="button oyiso-vi-sku-modal-cancel">取消</button>
-                        <button type="button" class="button button-primary oyiso-vi-sku-modal-do">确认</button>
-                    </div>
-                    <div class="oyiso-vi-sku-confirm" style="display:none;">
-                        <div class="oyiso-vi-sku-confirm-box">
-                            <h2>删除变体 SKU</h2>
-                            <p>确认删除当前变体 SKU？此操作不可撤销。</p>
-                            <div class="oyiso-vi-sku-confirm-footer">
-                                <button type="button" class="button oyiso-vi-sku-confirm-cancel">取消</button>
-                                <button type="button" class="button oyiso-vi-sku-confirm-ok">确认删除</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <?php
         }
     }
 }

@@ -6,12 +6,24 @@ const { JSDOM } = require('jsdom');
 
 const repo = path.resolve(__dirname, '../..');
 const moduleRoot = path.join(repo, 'src/plugin-extensions/woocommerce-quick-attributes');
-const source = fs.readFileSync(path.join(moduleRoot, 'assets/quick-attributes.js'), 'utf8');
-const markup = fs.readFileSync(path.join(moduleRoot, 'index.php'), 'utf8').match(/<div id="oyiso-qa-modal"[\s\S]*?(?=\s*<\?php)/)[0];
+const bridgeSource = fs.readFileSync(path.join(moduleRoot, 'assets/quick-attributes.js'), 'utf8');
+const modalsBundle = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.js'), 'utf8');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const jquery = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/jquery/jquery.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
 const flavour = { id: 12, name: 'CHUPPA CHUPPS STRAWBERRY', new: false };
 const added = terms => ({ success: true, data: { terms } });
+
+async function flush() {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, 15));
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+}
 
 function clock(window) {
     let now = 0;
@@ -38,13 +50,44 @@ function clock(window) {
     };
 }
 
+function setReactValue(window, element, value) {
+    const proto = element.tagName === 'TEXTAREA'
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, value);
+    element.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
 function fixture(t) {
-    const dom = new JSDOM(`<button class="oyiso-qa-btn" data-taxonomy="pa_flavour" data-label="Flavour" data-idx="0">Flavour</button><button class="oyiso-qa-btn" data-taxonomy="pa_size" data-label="Size" data-idx="1">Size</button><select multiple class="attribute_values" data-taxonomy="pa_flavour"><option value="11" selected>Lemon</option></select><select multiple class="attribute_values" data-taxonomy="pa_size"></select>${markup}`, { url: 'https://vape.local/wp-admin/post.php', runScripts: 'outside-only' });
+    const dom = new JSDOM(
+        `<button class="oyiso-qa-btn" data-taxonomy="pa_flavour" data-label="Flavour" data-idx="0">Flavour</button>` +
+        `<button class="oyiso-qa-btn" data-taxonomy="pa_size" data-label="Size" data-idx="1">Size</button>` +
+        `<select multiple class="attribute_values" data-taxonomy="pa_flavour"><option value="11" selected>Lemon</option></select>` +
+        `<select multiple class="attribute_values" data-taxonomy="pa_size"></select>`,
+        { url: 'https://vape.local/wp-admin/post.php', runScripts: 'outside-only' }
+    );
     const { window } = dom;
     const errors = [];
     window.addEventListener('error', event => errors.push(event.error));
+    const channels = [];
+    window.MessageChannel = class extends globalThis.MessageChannel {
+        constructor() {
+            super();
+            this.port1.unref?.();
+            this.port2.unref?.();
+            channels.push(this);
+        }
+    };
+    window.requestAnimationFrame = cb => window.setTimeout(() => cb(Date.now()), 0);
+    window.cancelAnimationFrame = id => window.clearTimeout(id);
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+
     const timers = clock(window);
     window.eval(jquery);
+    for (const script of reactScripts) {
+        window.eval(script);
+    }
+
     const $ = window.jQuery;
     const requests = [];
     $.ajaxTransport('+*', options => {
@@ -58,49 +101,101 @@ function fixture(t) {
             abort() { request.aborted = true; },
         };
     });
-    window.oyisoQAConfig = { ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php', nonce: 'fixture-nonce', action: 'add', previewAction: 'preview', getTermsAction: 'terms' };
-    window.eval(source);
-    t.after(() => { window.close(); assert.deepEqual(errors, []); });
+
+    window.oyisoQAConfig = {
+        ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+        nonce: 'fixture-nonce',
+        action: 'add',
+        previewAction: 'preview',
+        getTermsAction: 'terms',
+    };
+
+    window.eval(modalsBundle);
+    window.eval(bridgeSource);
+
+    t.after(() => {
+        window.oyisoWcModals?.closeAll?.();
+        channels.forEach(ch => { ch.port1.close(); ch.port2.close(); });
+        window.close();
+        assert.deepEqual(errors, []);
+    });
+
+    const isOpen = () => Boolean(window.document.querySelector('#oyiso-qa-modal'));
+
     return {
-        $, requests, timers,
-        open(taxonomy = 'pa_flavour') { $(`.oyiso-qa-btn[data-taxonomy="${taxonomy}"]`).trigger('click'); },
-        submit(value = flavour.name) { $('#oyiso-qa-modal-textarea').val(value); $('.oyiso-qa-modal-do').trigger('click'); },
+        window,
+        $,
+        requests,
+        timers,
+        isOpen,
+        async open(taxonomy = 'pa_flavour') {
+            $(`.oyiso-qa-btn[data-taxonomy="${taxonomy}"]`).trigger('click');
+            await flush();
+        },
+        async type(value) {
+            const area = window.document.querySelector('#oyiso-qa-modal-textarea');
+            assert.ok(area, 'textarea must be mounted');
+            setReactValue(window, area, value);
+            await flush();
+        },
+        async click(selector) {
+            const el = window.document.querySelector(selector);
+            assert.ok(el, `element ${selector} must exist`);
+            el.click();
+            await flush();
+        },
+        async submit(value = flavour.name) {
+            if (value !== undefined) {
+                await this.type(value);
+            }
+            await this.click('.oyiso-qa-modal-do');
+        },
     };
 }
 
 function assertIdle(f) {
-    assert.equal(f.$('.oyiso-qa-modal-do').prop('disabled'), false);
-    assert.equal(f.$('.oyiso-qa-modal-spinner').hasClass('is-active'), false);
-    assert.equal(f.$('.oyiso-qa-tab:disabled').length, 0);
-    assert.equal(f.$('#oyiso-qa-modal-textarea').prop('disabled'), false);
+    const doBtn = f.window.document.querySelector('.oyiso-qa-modal-do');
+    if (doBtn) {
+        assert.equal(doBtn.disabled, false);
+        assert.equal(f.window.document.querySelector('.oyiso-qa-modal-spinner'), null);
+        assert.equal(f.window.document.querySelectorAll('.oyiso-qa-tab:disabled').length, 0);
+        const area = f.window.document.querySelector('#oyiso-qa-modal-textarea');
+        if (area) assert.equal(area.disabled, false);
+    }
 }
 
-test('a normal reuse preserves selected terms, avoids duplicate submissions, and closes with idle controls', t => {
+test('a normal reuse preserves selected terms, avoids duplicate submissions, and closes with idle controls', async t => {
     const f = fixture(t);
-    f.open(); f.submit(); f.$('.oyiso-qa-modal-do').trigger('click');
+    await f.open();
+    await f.submit();
+    await f.click('.oyiso-qa-modal-do');
     assert.equal(f.requests.length, 1);
     assert.equal(new URLSearchParams(f.requests[0].options.data).get('taxonomy'), 'pa_flavour');
     f.requests[0].reply(added([flavour]));
+    await flush();
     assert.deepEqual(Array.from(f.$('.attribute_values[data-taxonomy="pa_flavour"]').val()), ['11', '12']);
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), false);
+    assert.equal(f.isOpen(), false);
     assertIdle(f);
 });
 
-test('a stalled submission times out, restores controls, and can be retried successfully', t => {
+test('a stalled submission times out, restores controls, and can be retried successfully', async t => {
     const f = fixture(t);
-    f.open(); f.submit();
-    assert.equal(f.$('.oyiso-qa-modal-do').prop('disabled'), true);
-    assert.equal(f.$('.oyiso-qa-modal-spinner').hasClass('is-active'), true);
+    await f.open();
+    await f.submit();
+    assert.equal(f.window.document.querySelector('.oyiso-qa-modal-do').disabled, true);
+    assert.ok(f.window.document.querySelector('.oyiso-qa-modal-spinner'));
     f.timers.advance(30000);
+    await flush();
     assertIdle(f);
     assert.equal(f.requests[0].aborted, true);
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /超时/);
-    f.submit(); f.requests[1].reply(added([flavour]));
-    assertIdle(f);
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), false);
+    await f.submit();
+    f.requests[1].reply(added([flavour]));
+    await flush();
+    assert.equal(f.isOpen(), false);
 });
 
-test('HTTP failures and invalid responses leave the modal open with a visible error and usable controls', t => {
+test('HTTP failures and invalid responses leave the modal open with a visible error and usable controls', async t => {
     const f = fixture(t);
     const failures = [
         request => request.reply({ success: false, data: { message: '权限不足' } }, 403),
@@ -113,137 +208,172 @@ test('HTTP failures and invalid responses leave the modal open with a visible er
         request => request.reply(added([null])),
     ];
     for (const fail of failures) {
-        f.open(); f.submit();
+        await f.open();
+        await f.submit();
         assert.doesNotThrow(() => fail(f.requests.at(-1)));
+        await flush();
         assertIdle(f);
-        assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), true);
+        assert.equal(f.isOpen(), true);
         assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-error'), true);
     }
     assert.equal(f.$.active, 0);
 });
 
-test('a failing change listener cannot strand a new-value submission or prevent a later retry', t => {
+test('a failing change listener cannot strand a new-value submission or prevent a later retry', async t => {
     const f = fixture(t);
     const select = f.$('.attribute_values[data-taxonomy="pa_flavour"]');
     select.on('change.fixture', () => { throw new Error('another plugin failed'); });
-    f.open(); f.submit();
+    await f.open();
+    await f.submit();
     assert.doesNotThrow(() => f.requests[0].reply(added([flavour])));
+    await flush();
     assertIdle(f);
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), true);
+    assert.equal(f.isOpen(), true);
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-error'), true);
     assert.equal(f.$.active, 0);
     select.off('.fixture');
-    f.submit(); f.requests[1].reply(added([flavour]));
+    await f.submit();
+    f.requests[1].reply(added([flavour]));
+    await flush();
     assert.equal(select.find('option[value="12"]').length, 1);
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), false);
-    assertIdle(f);
+    assert.equal(f.isOpen(), false);
 });
 
-test('existing-value selection also recovers from a change listener exception without losing the checks', t => {
+test('existing-value selection also recovers from a change listener exception without losing the checks', async t => {
     const f = fixture(t);
-    f.open(); f.$('.oyiso-qa-tab[data-tab="existing"]').trigger('click');
+    await f.open();
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
     f.requests[0].reply({ success: true, data: { terms: [flavour] } });
-    f.$('.oyiso-qa-term-check').prop('checked', true);
+    await flush();
+    await f.click('.oyiso-qa-term-check');
     const select = f.$('.attribute_values[data-taxonomy="pa_flavour"]');
     select.on('change.fixture', () => { throw new Error('another plugin failed'); });
-    assert.doesNotThrow(() => f.$('.oyiso-qa-modal-do').trigger('click'));
+    await f.click('.oyiso-qa-modal-do');
     assertIdle(f);
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), true);
-    assert.equal(f.$('.oyiso-qa-term-check:checked').length, 1);
+    assert.equal(f.isOpen(), true);
+    assert.equal(f.window.document.querySelectorAll('.oyiso-qa-term-check[data-checked]').length, 1);
     assert.match(f.$('.oyiso-qa-term-count').text(), /失败/);
-    select.off('.fixture'); f.$('.oyiso-qa-modal-do').trigger('click');
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), false);
-    assertIdle(f);
+    select.off('.fixture');
+    await f.click('.oyiso-qa-modal-do');
+    assert.equal(f.isOpen(), false);
 });
 
-test('synchronous AJAX setup errors restore the submission controls', t => {
+test('synchronous AJAX setup errors restore the submission controls', async t => {
     const f = fixture(t);
     f.$.ajax = () => { throw new Error('AJAX setup failed'); };
-    f.open();
-    assert.doesNotThrow(() => f.submit());
+    await f.open();
+    await f.submit();
     assertIdle(f);
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-error'), true);
 });
 
-test('a global beforeSend cancellation cannot leave the submit button busy', t => {
+test('a global beforeSend cancellation cannot leave the submit button busy', async t => {
     const f = fixture(t);
     f.$.ajaxPrefilter(options => { options.beforeSend = () => false; });
-    f.open(); f.submit();
+    await f.open();
+    await f.submit();
     assert.equal(f.requests.length, 0);
     assert.equal(f.$.active, 0);
     assertIdle(f);
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-error'), true);
 });
 
-test('cancelling and immediately reopening aborts the old request and isolates the new submission', t => {
+test('cancelling and immediately reopening aborts the old request and isolates the new submission', async t => {
     const f = fixture(t);
-    f.open(); f.submit();
+    await f.open();
+    await f.submit();
     const old = f.requests[0];
-    f.$('.oyiso-qa-modal-cancel').trigger('click');
+    await f.click('.oyiso-qa-modal-cancel');
     assert.equal(old.aborted, true);
-    assertIdle(f);
-    f.open('pa_size'); f.submit('Large');
+    assert.equal(f.isOpen(), false);
+
+    await f.open('pa_size');
+    await f.submit('Large');
     // A late callback must not modify a newer modal session or release its busy state.
     old.options.success(added([flavour]));
     old.options.error({}, 'error');
     f.timers.advance(250);
-    assert.equal(f.$('#oyiso-qa-modal').css('display'), 'flex');
-    assert.equal(f.$('#oyiso-qa-modal').hasClass('is-open'), true);
-    assert.equal(f.$('.oyiso-qa-modal-do').prop('disabled'), true);
+    await flush();
+    assert.equal(f.isOpen(), true);
+    assert.equal(f.window.document.querySelector('.oyiso-qa-modal-do').disabled, true);
     assert.deepEqual(Array.from(f.$('.attribute_values[data-taxonomy="pa_flavour"]').val()), ['11']);
+
     f.requests[1].reply(added([{ id: 30, name: 'Large' }]));
+    await flush();
     assert.deepEqual(Array.from(f.$('.attribute_values[data-taxonomy="pa_size"]').val()), ['30']);
-    assertIdle(f);
+    assert.equal(f.isOpen(), false);
 });
 
-test('a submission cancels pending previews so late preview results cannot replace its failure message', t => {
+test('a submission cancels pending previews so late preview results cannot replace its failure message', async t => {
     const f = fixture(t);
-    f.open(); f.$('#oyiso-qa-modal-textarea').val(flavour.name).trigger('input'); f.timers.advance(200);
+    await f.open();
+    await f.type(flavour.name);
+    f.timers.advance(200);
+    await flush();
     const preview = f.requests[0];
-    f.$('.oyiso-qa-modal-do').trigger('click');
+    await f.click('.oyiso-qa-modal-do');
     assert.equal(preview.aborted, true);
     f.requests[1].reply({ success: false, data: { message: '添加失败，请重试。' } });
+    await flush();
     preview.options.success({ success: true, data: { total: 1, new_vals: [], existing: [flavour] } });
+    await flush();
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /添加失败/);
     assertIdle(f);
 });
 
-test('preview and existing-term requests time out with visible errors and no lingering loading indicator', t => {
+test('preview and existing-term requests time out with visible errors and no lingering loading indicator', async t => {
     const f = fixture(t);
-    f.open(); f.$('#oyiso-qa-modal-textarea').val(flavour.name).trigger('input'); f.timers.advance(200);
+    await f.open();
+    await f.type(flavour.name);
+    f.timers.advance(200);
+    await flush();
     f.timers.advance(30000);
+    await flush();
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-loading'), false);
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /超时/);
-    f.$('.oyiso-qa-tab[data-tab="existing"]').trigger('click'); f.timers.advance(30000);
-    assert.equal(f.$('.oyiso-qa-term-list .spinner').length, 0);
+
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
+    f.timers.advance(30000);
+    await flush();
+    assert.equal(f.window.document.querySelector('.oyiso-qa-term-list .oyiso-wc-spinner'), null);
     assert.match(f.$('.oyiso-qa-term-list').text(), /超时/);
     assertIdle(f);
 });
 
-test('editing or closing cancels obsolete preview work before another attribute is opened', t => {
+test('editing or closing cancels obsolete preview work before another attribute is opened', async t => {
     const f = fixture(t);
-    f.open(); f.$('#oyiso-qa-modal-textarea').val('Old').trigger('input'); f.timers.advance(200);
+    await f.open();
+    await f.type('Old');
+    f.timers.advance(200);
+    await flush();
     const old = f.requests[0];
-    f.$('#oyiso-qa-modal-textarea').val('New').trigger('input');
+    await f.type('New');
     assert.equal(old.aborted, true);
-    f.$('.oyiso-qa-modal-cancel').trigger('click');
-    f.open('pa_size'); f.timers.advance(250);
+    await f.click('.oyiso-qa-modal-cancel');
+    await f.open('pa_size');
+    f.timers.advance(250);
+    await flush();
     assert.equal(f.requests.length, 1);
     old.options.success({ success: true, data: { total: 1, new_vals: ['Old'], existing: [] } });
+    await flush();
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /输入后/);
-    assert.equal(f.$('#oyiso-qa-modal').css('display'), 'flex');
+    assert.equal(f.isOpen(), true);
     assertIdle(f);
 });
 
-test('switching tabs aborts hidden requests and starts a fresh preview when returning', t => {
+test('switching tabs aborts hidden requests and starts a fresh preview when returning', async t => {
     const f = fixture(t);
-    f.open(); f.$('#oyiso-qa-modal-textarea').val(flavour.name).trigger('input'); f.timers.advance(200);
-    f.$('.oyiso-qa-tab[data-tab="existing"]').trigger('click');
+    await f.open();
+    await f.type(flavour.name);
+    f.timers.advance(200);
+    await flush();
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
     assert.equal(f.requests[0].aborted, true);
-    f.$('.oyiso-qa-tab[data-tab="new"]').trigger('click');
+    await f.click('.oyiso-qa-tab[data-tab="new"]');
     assert.equal(f.requests[1].aborted, true);
     assert.equal(f.requests.length, 3);
     f.requests[2].reply({ success: true, data: { total: 1, new_vals: [], existing: [flavour] } });
+    await flush();
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-loading'), false);
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /复用 1 个/);
     assertIdle(f);

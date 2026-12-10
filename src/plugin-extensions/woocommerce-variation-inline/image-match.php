@@ -27,8 +27,6 @@ final class Oyiso_WC_Variation_Image_Match
             return;
         }
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAssets']);
-        add_action('admin_footer-post.php', [self::class, 'renderTemplate']);
-        add_action('admin_footer-post-new.php', [self::class, 'renderTemplate']);
         add_action('wp_ajax_' . self::PREVIEW_ACTION, [self::class, 'ajaxPreview']);
         add_action('wp_ajax_' . self::APPLY_ACTION, [self::class, 'ajaxApply']);
     }
@@ -51,8 +49,10 @@ final class Oyiso_WC_Variation_Image_Match
             return;
         }
         wp_enqueue_media();
-        wp_enqueue_script('oyiso-variation-image-match', plugins_url('assets/image-match.js', __FILE__), ['jquery', 'media-views'], (string) filemtime(__DIR__ . '/assets/image-match.js'), true);
-        wp_enqueue_style('oyiso-variation-image-match', plugins_url('assets/image-match.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/image-match.css'));
+        if (class_exists('Oyiso_WC_Admin_Modals')) {
+            Oyiso_WC_Admin_Modals::enqueue();
+        }
+        wp_enqueue_script('oyiso-variation-image-match', plugins_url('assets/image-match.js', __FILE__), ['jquery', 'media-views', 'oyiso-wc-admin-modals'], (string) filemtime(__DIR__ . '/assets/image-match.js'), true);
         wp_localize_script('oyiso-variation-image-match', 'oyisoVariationImageMatch', [
             'ajaxurl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce(self::NONCE),
@@ -405,74 +405,6 @@ final class Oyiso_WC_Variation_Image_Match
             wp_send_json_error(['message' => $results->get_error_message()]);
         }
         wp_send_json_success(['results' => $results]);
-    }
-
-    public static function renderTemplate(): void
-    {
-        $screen = get_current_screen();
-        if (!$screen || $screen->post_type !== 'product') {
-            return;
-        }
-        ?>
-        <div id="oyiso-vim-modal" class="oyiso-vim-backdrop" hidden>
-            <div class="oyiso-vim-dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-vim-title" tabindex="-1">
-                <div class="oyiso-vim-header">
-                    <h2 id="oyiso-vim-title">匹配变体封面</h2>
-                    <button type="button" class="oyiso-vim-close" aria-label="关闭">&times;</button>
-                </div>
-                <div class="oyiso-vim-body">
-                    <div class="oyiso-vim-source-tabs" role="tablist" aria-label="匹配图片来源">
-                        <button type="button" id="oyiso-vim-tab-gallery" role="tab" aria-selected="true" aria-controls="oyiso-vim-source-gallery" data-source="gallery">产品画廊</button>
-                        <button type="button" id="oyiso-vim-tab-media" role="tab" aria-selected="false" aria-controls="oyiso-vim-source-media" data-source="media" tabindex="-1">媒体库选图</button>
-                    </div>
-                    <div id="oyiso-vim-source-gallery" class="oyiso-vim-source-panel" role="tabpanel" aria-labelledby="oyiso-vim-tab-gallery">
-                        <p>使用右侧产品画廊中的图片，按文件名匹配变体属性值。</p>
-                    </div>
-                    <div id="oyiso-vim-source-media" class="oyiso-vim-source-panel" role="tabpanel" aria-labelledby="oyiso-vim-tab-media" hidden>
-                        <p>先从媒体库多选图片，仅用选中的图片匹配，无需添加到产品画廊。</p>
-                        <div class="oyiso-vim-media-actions">
-                            <button type="button" class="button oyiso-vim-select-media">选择图片</button>
-                            <span class="oyiso-vim-media-count" role="status" aria-live="polite">尚未选择图片</span>
-                            <button type="button" class="button-link oyiso-vim-clear-media" hidden>清空</button>
-                        </div>
-                        <ul class="oyiso-vim-selected-images" aria-label="用于匹配的所选图片" hidden></ul>
-                    </div>
-                    <div class="oyiso-vim-controls">
-                        <label for="oyiso-vim-attribute">匹配属性
-                            <select id="oyiso-vim-attribute"></select>
-                        </label>
-                        <label class="oyiso-vim-overwrite-label"><input type="checkbox" id="oyiso-vim-overwrite"> 覆盖已有封面</label>
-                        <div class="oyiso-vim-multi-flavor-control">
-                            <label><input type="checkbox" id="oyiso-vim-multi-flavor" aria-describedby="oyiso-vim-multi-flavor-hint"> 多口味</label>
-                            <span id="oyiso-vim-multi-flavor-hint">（多口味无法匹配时开启）</span>
-                        </div>
-                        <button type="button" class="button oyiso-vim-rescan">重新识别</button>
-                    </div>
-                    <div class="oyiso-vim-multi-flavor-settings" hidden>
-                        <label for="oyiso-vim-separator">自定义分隔符
-                            <input type="text" id="oyiso-vim-separator" placeholder="留空使用预设" autocomplete="off" aria-describedby="oyiso-vim-separator-hint oyiso-vim-message" disabled>
-                        </label>
-                        <span id="oyiso-vim-separator-hint">预设 <code>/</code>、<code>|</code>、<code>+</code>、<code>&amp;</code>、<code>,</code>、<code>;</code>、<code>、</code>（含全角）；填写后仅按该分隔符拆分，无法拆分时不自动匹配。口味组合顺序不限。</span>
-                    </div>
-                    <p id="oyiso-vim-message" role="status" aria-live="polite"></p>
-                    <div class="oyiso-vim-table-wrap">
-                        <table class="widefat oyiso-vim-table">
-                            <thead><tr>
-                                <td class="check-column"><input type="checkbox" id="oyiso-vim-select-all" aria-label="选择全部可应用的变体"></td>
-                                <th scope="col">变体</th><th scope="col">当前封面</th><th scope="col">选择封面</th>
-                            </tr></thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="oyiso-vim-footer">
-                    <span id="oyiso-vim-selection-count"></span>
-                    <button type="button" class="button oyiso-vim-cancel">取消</button>
-                    <button type="button" class="button button-primary oyiso-vim-apply" disabled>批量应用并保存</button>
-                </div>
-            </div>
-        </div>
-        <?php
     }
 }
 

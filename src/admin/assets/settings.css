@@ -799,7 +799,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-drawer-backdrop {
     inset-block: var(--oyiso-drawer-top) 0;
     inset-inline: 0;
-    background: rgba(0, 0, 0, 0.36);
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
     transition: opacity 200ms ease;
 }
 
@@ -3774,8 +3774,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: rgba(0, 0, 0, 0.56);
-    backdrop-filter: blur(4px);
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
 }
 
 .oyiso-code-editor {
@@ -7182,9 +7181,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-settings-dialog-backdrop {
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
 }
 
 .oyiso-settings-dialog {

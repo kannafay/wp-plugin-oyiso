@@ -31,6 +31,7 @@ const includes = [
 const excludes = [
   'src/ai-agent/ui/**',
   'src/admin/ui/**',
+  'src/plugin-extensions/wc-admin-modals/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
   'samples/**',
@@ -54,7 +55,7 @@ function runI18nBuild() {
   }
 }
 
-for (const ui of ['agent', 'settings']) {
+for (const ui of ['agent', 'settings', 'wc-modals']) {
   const result = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js'), ui], {
     cwd: repoRoot,
     stdio: 'inherit',

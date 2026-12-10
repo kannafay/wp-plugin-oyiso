@@ -1,0 +1,574 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { ListChecks, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
+import { SettingsSegmentedControl } from '../../../admin/ui/segmented-tabs';
+import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
+
+const PREVIEW_HINT = '输入后此处将显示哪些值新建、哪些复用';
+
+function validTerms(terms) {
+    return Array.isArray(terms) && terms.every(term => (
+        term && /^[1-9]\d*$/.test(String(term.id)) && typeof term.name === 'string'
+    ));
+}
+
+export function QuickAttributesModal({ session, onClose }) {
+    const open = Boolean(session);
+    const [tab, setTab] = useState('new');
+    const [text, setText] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+    const [preview, setPreview] = useState({ status: 'hint', data: null, message: PREVIEW_HINT });
+    const [termsLoading, setTermsLoading] = useState(false);
+    const [termsError, setTermsError] = useState('');
+    const [terms, setTerms] = useState([]);
+    const [selectedIds, setSelectedIds] = useState(() => new Set());
+    const [search, setSearch] = useState('');
+    const [existingError, setExistingError] = useState('');
+
+    const textareaRef = useRef(null);
+    const sessionRef = useRef(session);
+    sessionRef.current = session;
+    const submittingRef = useRef(submitting);
+    submittingRef.current = submitting;
+    const tabRef = useRef(tab);
+    tabRef.current = tab;
+    const textRef = useRef(text);
+    textRef.current = text;
+
+    const cachedTermsRef = useRef(null);
+    const previewTimerRef = useRef(null);
+    const requestsRef = useRef({ preview: null, terms: null, submit: null });
+
+    const cancelRequest = useCallback(type => {
+        const req = requestsRef.current[type];
+        requestsRef.current[type] = null;
+        if (req) req.abort();
+    }, []);
+
+    const cancelPreview = useCallback(() => {
+        if (previewTimerRef.current) {
+            clearTimeout(previewTimerRef.current);
+            previewTimerRef.current = null;
+        }
+        cancelRequest('preview');
+    }, [cancelRequest]);
+
+    const resetAllWork = useCallback(() => {
+        cancelPreview();
+        cancelRequest('terms');
+        cancelRequest('submit');
+        cachedTermsRef.current = null;
+    }, [cancelPreview, cancelRequest]);
+
+    const runPreview = useCallback((rawValue, activeSession) => {
+        cancelPreview();
+        const curSession = activeSession || sessionRef.current;
+        if (!curSession || submittingRef.current || tabRef.current !== 'new') {
+            return;
+        }
+        const raw = String(rawValue ?? textRef.current ?? '').trim();
+        if (!raw || !curSession.taxonomy) {
+            setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
+            return;
+        }
+
+        setPreview({ status: 'loading', data: null, message: '正在查询...' });
+        const sessionId = curSession.id;
+        const req = sendAjax({
+            url: curSession.config.ajaxurl,
+            timeout: 30000,
+            data: {
+                action: curSession.config.previewAction,
+                nonce: curSession.config.nonce,
+                taxonomy: curSession.taxonomy,
+                values: raw,
+            },
+        });
+        requestsRef.current.preview = req;
+
+        req.promise.then(result => {
+            if (requestsRef.current.preview !== req || sessionRef.current?.id !== sessionId) {
+                return;
+            }
+            requestsRef.current.preview = null;
+            if (result.aborted) return;
+
+            if (!result.ok) {
+                setPreview({
+                    status: 'error',
+                    data: null,
+                    message: requestErrorMessage(result.xhr, result.status, '预览失败，请重试。'),
+                });
+                return;
+            }
+            const resp = result.resp;
+            if (!resp || !resp.success || !resp.data || !Array.isArray(resp.data.new_vals) || !validTerms(resp.data.existing)) {
+                setPreview({
+                    status: 'error',
+                    data: null,
+                    message: responseMessage(resp, '预览失败，请重试。'),
+                });
+                return;
+            }
+            setPreview({ status: 'active', data: resp.data, message: '' });
+        });
+    }, [cancelPreview]);
+
+    const fetchTerms = useCallback(activeSession => {
+        const curSession = activeSession || sessionRef.current;
+        if (!curSession?.taxonomy) return;
+
+        if (cachedTermsRef.current && cachedTermsRef.current.taxonomy === curSession.taxonomy) {
+            setTerms(cachedTermsRef.current.terms);
+            setTermsLoading(false);
+            setTermsError('');
+            return;
+        }
+
+        cancelRequest('terms');
+        setTermsLoading(true);
+        setTermsError('');
+        setTerms([]);
+
+        const sessionId = curSession.id;
+        const taxonomy = curSession.taxonomy;
+        const req = sendAjax({
+            url: curSession.config.ajaxurl,
+            timeout: 30000,
+            data: {
+                action: curSession.config.getTermsAction,
+                nonce: curSession.config.nonce,
+                taxonomy,
+            },
+        });
+        requestsRef.current.terms = req;
+
+        req.promise.then(result => {
+            if (requestsRef.current.terms !== req || sessionRef.current?.id !== sessionId) {
+                return;
+            }
+            requestsRef.current.terms = null;
+            setTermsLoading(false);
+            if (result.aborted) return;
+
+            if (!result.ok) {
+                setTermsError(requestErrorMessage(result.xhr, result.status, '获取失败，请重试。'));
+                return;
+            }
+            const resp = result.resp;
+            if (!resp || !resp.success || !resp.data || !validTerms(resp.data.terms)) {
+                setTermsError(responseMessage(resp, '获取失败，请重试。'));
+                return;
+            }
+            cachedTermsRef.current = { taxonomy, terms: resp.data.terms };
+            setTerms(resp.data.terms);
+        });
+    }, [cancelRequest]);
+
+    // Reset state cleanly on every new modal session or close
+    useEffect(() => {
+        resetAllWork();
+        setTab('new');
+        tabRef.current = 'new';
+        setText('');
+        textRef.current = '';
+        setSubmitting(false);
+        submittingRef.current = false;
+        setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
+        setTermsLoading(false);
+        setTermsError('');
+        setTerms([]);
+        setSelectedIds(new Set());
+        setSearch('');
+        setExistingError('');
+
+        if (!session) return undefined;
+        const timer = window.setTimeout(() => {
+            textareaRef.current?.focus({ preventScroll: true });
+        }, 60);
+        return () => clearTimeout(timer);
+    }, [session?.id, resetAllWork]);
+
+    useEffect(() => resetAllWork, [resetAllWork]);
+
+    const handleClose = useCallback(() => {
+        resetAllWork();
+        setSubmitting(false);
+        submittingRef.current = false;
+        onClose?.();
+    }, [resetAllWork, onClose]);
+
+    const handleTabChange = useCallback(nextTab => {
+        if (submittingRef.current || nextTab === tabRef.current) return;
+        cancelPreview();
+        cancelRequest('terms');
+        setTab(nextTab);
+        tabRef.current = nextTab;
+        setExistingError('');
+
+        if (nextTab === 'existing') {
+            fetchTerms(sessionRef.current);
+        } else {
+            runPreview(textRef.current, sessionRef.current);
+            window.setTimeout(() => {
+                textareaRef.current?.focus({ preventScroll: true });
+            }, 60);
+        }
+    }, [cancelPreview, cancelRequest, fetchTerms, runPreview]);
+
+    const handleTextChange = event => {
+        const nextValue = event.target.value;
+        setText(nextValue);
+        textRef.current = nextValue;
+        cancelPreview();
+        if (!nextValue.trim()) {
+            setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
+            return;
+        }
+        previewTimerRef.current = window.setTimeout(() => {
+            previewTimerRef.current = null;
+            runPreview(nextValue, sessionRef.current);
+        }, 200);
+    };
+
+    const handleTextBlur = () => {
+        if (previewTimerRef.current) {
+            runPreview(textRef.current, sessionRef.current);
+        }
+    };
+
+    const filteredTerms = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        if (!q) return terms;
+        return terms.filter(term => term.name.toLowerCase().includes(q));
+    }, [terms, search]);
+
+    const toggleTerm = useCallback((termId, checked) => {
+        const id = String(termId);
+        setExistingError('');
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            if (checked) next.add(id);
+            else next.delete(id);
+            return next;
+        });
+    }, []);
+
+    const handleSelectAll = () => {
+        setExistingError('');
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            filteredTerms.forEach(term => next.add(String(term.id)));
+            return next;
+        });
+    };
+
+    const handleDeselectAll = () => {
+        setExistingError('');
+        if (!search.trim()) {
+            setSelectedIds(new Set());
+            return;
+        }
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            filteredTerms.forEach(term => next.delete(String(term.id)));
+            return next;
+        });
+    };
+
+    const handleSubmit = () => {
+        const curSession = sessionRef.current;
+        if (submittingRef.current || !curSession?.taxonomy) {
+            return;
+        }
+
+        if (tabRef.current === 'existing') {
+            const chosen = terms.filter(term => selectedIds.has(String(term.id)));
+            if (!chosen.length) return;
+            setSubmitting(true);
+            submittingRef.current = true;
+            setExistingError('');
+            try {
+                curSession.applyTerms(curSession.taxonomy, chosen);
+                handleClose();
+            } catch {
+                setExistingError('更新属性选项失败，请重试。');
+            } finally {
+                setSubmitting(false);
+                submittingRef.current = false;
+            }
+            return;
+        }
+
+        const raw = String(textRef.current || '').trim();
+        if (!raw) return;
+
+        cancelPreview();
+        setSubmitting(true);
+        submittingRef.current = true;
+        const sessionId = curSession.id;
+        const taxonomy = curSession.taxonomy;
+
+        const req = sendAjax({
+            url: curSession.config.ajaxurl,
+            timeout: 30000,
+            data: {
+                action: curSession.config.action,
+                nonce: curSession.config.nonce,
+                taxonomy,
+                values: raw,
+            },
+        });
+        requestsRef.current.submit = req;
+
+        req.promise.then(result => {
+            if (requestsRef.current.submit !== req || sessionRef.current?.id !== sessionId) {
+                return;
+            }
+            requestsRef.current.submit = null;
+            if (result.aborted) {
+                setSubmitting(false);
+                submittingRef.current = false;
+                return;
+            }
+
+            if (!result.ok) {
+                setPreview({
+                    status: 'error',
+                    data: null,
+                    message: requestErrorMessage(result.xhr, result.status, '请求失败，请重试。'),
+                });
+                setSubmitting(false);
+                submittingRef.current = false;
+                return;
+            }
+
+            const resp = result.resp;
+            if (!resp || !resp.success || !resp.data || !validTerms(resp.data.terms) || !resp.data.terms.length) {
+                setPreview({
+                    status: 'error',
+                    data: null,
+                    message: responseMessage(resp, '未获取到有效的属性值，请重试。'),
+                });
+                setSubmitting(false);
+                submittingRef.current = false;
+                return;
+            }
+
+            try {
+                curSession.applyTerms(taxonomy, resp.data.terms);
+                handleClose();
+            } catch {
+                setPreview({
+                    status: 'error',
+                    data: null,
+                    message: '更新属性选项失败，请重试。',
+                });
+                setSubmitting(false);
+                submittingRef.current = false;
+            }
+        });
+    };
+
+    const tabItems = useMemo(() => [
+        {
+            value: 'new',
+            label: '新增',
+            icon: <Plus size={14} strokeWidth={2} aria-hidden="true" />,
+            disabled: submitting,
+            itemProps: { className: 'oyiso-qa-tab', 'data-tab': 'new' },
+        },
+        {
+            value: 'existing',
+            label: '选择已有',
+            icon: <ListChecks size={14} strokeWidth={2} aria-hidden="true" />,
+            disabled: submitting,
+            itemProps: { className: 'oyiso-qa-tab', 'data-tab': 'existing' },
+        },
+    ], [submitting]);
+
+    const previewClassName = joinClasses(
+        'oyiso-wc-qa-preview',
+        preview.status === 'hint' && 'oyiso-qa-preview-hint',
+        preview.status === 'loading' && 'oyiso-qa-preview-loading',
+        preview.status === 'active' && 'oyiso-qa-preview-active',
+        preview.status === 'error' && 'oyiso-qa-preview-error'
+    );
+
+    const title = session
+        ? `快速添加属性值 — ${session.label || session.taxonomy}`
+        : '快速添加属性值';
+
+    return (
+        <WcModalDialog
+            open={open}
+            onRequestClose={handleClose}
+            title={title}
+            size="lg"
+            id="oyiso-qa-modal"
+            className="oyiso-wc-qa-dialog"
+            footer={(
+                <>
+                    <button
+                        type="button"
+                        className="oyiso-wc-btn oyiso-qa-modal-cancel"
+                        onClick={handleClose}
+                    >
+                        取消
+                    </button>
+                    <button
+                        type="button"
+                        className="oyiso-wc-btn oyiso-wc-btn--primary oyiso-qa-modal-do"
+                        disabled={submitting}
+                        onClick={handleSubmit}
+                    >
+                        {submitting ? (
+                            <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner oyiso-qa-modal-spinner is-active" aria-hidden="true" />
+                        ) : null}
+                        {submitting ? '正在添加…' : '确定添加'}
+                    </button>
+                </>
+            )}
+        >
+            <div className="oyiso-wc-qa-stack">
+                <SettingsSegmentedControl
+                    items={tabItems}
+                    value={tab}
+                    onValueChange={handleTabChange}
+                    ariaLabel="添加属性值方式"
+                />
+
+                {tab === 'new' ? (
+                    <div className="oyiso-wc-qa-stack" role="tabpanel">
+                        <p className="oyiso-wc-modal-desc">粘贴属性值，支持逗号（含中文逗号）、竖线（|）或换行分隔。</p>
+                        <textarea
+                            ref={textareaRef}
+                            id="oyiso-qa-modal-textarea"
+                            className="oyiso-wc-textarea"
+                            rows={6}
+                            value={text}
+                            disabled={submitting}
+                            placeholder={'例：\n红色,蓝色\n绿色|黑色\n白色'}
+                            onChange={handleTextChange}
+                            onBlur={handleTextBlur}
+                        />
+                        <div id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
+                            {preview.status === 'loading' ? (
+                                <>
+                                    <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                    <span>正在查询...</span>
+                                </>
+                            ) : preview.status === 'active' && preview.data ? (
+                                <>
+                                    <p className="oyiso-wc-qa-preview-head">预览（共 {preview.data.total} 个）</p>
+                                    {preview.data.new_vals.length > 0 ? (
+                                        <p className="oyiso-wc-qa-preview-line is-new">
+                                            新建 {preview.data.new_vals.length} 个：{preview.data.new_vals.join(', ')}
+                                        </p>
+                                    ) : null}
+                                    {preview.data.existing.length > 0 ? (
+                                        <p className="oyiso-wc-qa-preview-line is-reuse">
+                                            复用 {preview.data.existing.length} 个：{preview.data.existing.map(item => item.name).join(', ')}
+                                        </p>
+                                    ) : null}
+                                </>
+                            ) : (
+                                preview.message
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="oyiso-wc-qa-stack" role="tabpanel">
+                        <p className="oyiso-wc-modal-desc">勾选已有的属性值，一次性批量添加到当前产品。</p>
+                        <div className="oyiso-wc-search-wrap">
+                            <Search size={14} strokeWidth={2} className="oyiso-wc-search-icon" aria-hidden="true" />
+                            <input
+                                type="text"
+                                className="oyiso-wc-input oyiso-wc-search-input oyiso-qa-term-search"
+                                value={search}
+                                placeholder="搜索属性值…"
+                                aria-label="搜索属性值"
+                                disabled={submitting}
+                                onChange={event => setSearch(event.target.value)}
+                            />
+                            {search ? (
+                                <button
+                                    type="button"
+                                    className="oyiso-wc-search-clear"
+                                    aria-label="清除搜索"
+                                    onClick={() => setSearch('')}
+                                >
+                                    <X size={12.5} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                            ) : null}
+                        </div>
+                        <div className="oyiso-wc-qa-toolbar">
+                            <button
+                                type="button"
+                                className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-select-all"
+                                disabled={submitting || termsLoading || !filteredTerms.length}
+                                onClick={handleSelectAll}
+                            >
+                                全选
+                            </button>
+                            <button
+                                type="button"
+                                className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-deselect-all"
+                                disabled={submitting || termsLoading || !selectedIds.size}
+                                onClick={handleDeselectAll}
+                            >
+                                取消全选
+                            </button>
+                            <span className={joinClasses('oyiso-wc-qa-count oyiso-qa-term-count', existingError && 'is-error')}>
+                                {existingError
+                                    ? existingError
+                                    : termsLoading
+                                        ? ''
+                                        : selectedIds.size > 0
+                                            ? `已选 ${selectedIds.size} / 共 ${terms.length} 个`
+                                            : `共 ${terms.length} 个`}
+                            </span>
+                        </div>
+                        <OverlayScrollBox
+                            className="oyiso-wc-qa-list-box oyiso-qa-term-list"
+                            viewportClassName="oyiso-wc-qa-list-viewport"
+                            contentClassName="oyiso-wc-qa-list-content"
+                        >
+                            {termsLoading ? (
+                                <div className="oyiso-wc-qa-empty">
+                                    <LoaderCircle size={18} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                    <span>正在加载属性值…</span>
+                                </div>
+                            ) : termsError ? (
+                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">{termsError}</div>
+                            ) : !terms.length ? (
+                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">该属性下暂无值</div>
+                            ) : !filteredTerms.length ? (
+                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">没有匹配的属性值</div>
+                            ) : (
+                                filteredTerms.map(term => {
+                                    const id = String(term.id);
+                                    const checked = selectedIds.has(id);
+                                    return (
+                                        <label
+                                            key={id}
+                                            className={joinClasses('oyiso-wc-qa-term-item oyiso-qa-term-item', checked && 'is-selected')}
+                                        >
+                                            <WcCheckbox
+                                                className="oyiso-qa-term-check"
+                                                checked={checked}
+                                                disabled={submitting}
+                                                onCheckedChange={nextChecked => toggleTerm(id, Boolean(nextChecked))}
+                                            />
+                                            <span>{term.name}</span>
+                                        </label>
+                                    );
+                                })
+                            )}
+                        </OverlayScrollBox>
+                    </div>
+                )}
+            </div>
+        </WcModalDialog>
+    );
+}

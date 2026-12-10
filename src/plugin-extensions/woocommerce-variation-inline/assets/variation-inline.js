@@ -501,7 +501,6 @@
         // 点击 SKU 徽章：仅为当前变体生成（直接绑定，避免被 .oyiso-vi-inline 的 stopPropagation 截断）
         $variation.find('.oyiso-vi-sku-status').on('click', function (e) {
             e.stopPropagation();
-            if (!$skuModal.length) return;
 
             var $el = $(this);
             var $tip = $el.data('tip');
@@ -512,16 +511,14 @@
 
             var hasSku = !!$el.data('sku');
 
-            showSkuModal(
-                '生成变体 SKU（#' + variationId + '）',
-                '确认为当前变体生成 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。',
-                'all',
-                variationId,
-                getVariationAttrValues($variation)
-            );
-
-            // 已有 SKU 才显示删除按钮
-            $skuModal.find('.oyiso-vi-sku-modal-delete').toggle(hasSku);
+            openSkuModal({
+                title: '生成变体 SKU（#' + variationId + '）',
+                message: '确认为当前变体生成 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。',
+                mode: 'all',
+                variationId: variationId,
+                hasSku: hasSku,
+                attrValues: getVariationAttrValues($variation),
+            });
         });
 
         // 初始化 lastSavedValues，防止首次失焦重复保存
@@ -816,18 +813,7 @@
     }
 
 
-                // 自定义确认弹窗
-    var $skuModal = $('#oyiso-vi-sku-modal');
-    var $skuModalTitle = $('#oyiso-vi-sku-modal-title');
-    var $skuModalMsg = $('#oyiso-vi-sku-modal-message');
-    var skuRequestRunning = false;
-    var skuPreviewAttrs = [];
-    var skuPreviewRows = [];
-    var skuPreviewLoaded = false;
-    var skuPreviewMessage = '';
-    var skuPreviewTimer = null;
-    var skuPreviewRequest = null;
-
+    // SKU / 清除封面确认弹窗桥接（React + Base UI）
     function getVariationAttrValues($variation) {
         var attrValues = [];
 
@@ -846,237 +832,14 @@
         return textarea.value;
     }
 
-    // 近似后端 sanitize_title：小写、空格/下划线/特殊字符转连字符（保留中文）
-    function slugifyAttr(v) {
-        return decodeHtmlEntities(v).toLowerCase()
-            .replace(/[\s_]+/g, '-')
-            .replace(/[^a-z0-9一-鿿-]+/g, '-')
-            .replace(/-+/g, '-')
-            .replace(/^-+|-+$/g, '');
-    }
-
-    function abbreviateSkuAttr(value) {
-        var groups = [];
-        var parts = decodeHtmlEntities(value).split(/[&+\/|,，、;；]+/);
-
-        $.each(parts, function(_, part) {
-            var initials = [];
-            var words = part.split(/[^A-Za-z0-9\u4e00-\u9fff]+/);
-
-            $.each(words, function(__, word) {
-                var chars = Array.from(word || '');
-                if (chars.length) {
-                    var initial = slugifyAttr(chars[0]);
-                    if (initial) initials.push(initial);
-                }
-            });
-
-            var group = initials.join('');
-            if (group) groups.push(group);
-        });
-
-        return groups.join('-');
-    }
-
-    function buildSkuFromAttrs(attrs) {
-        var prefix = ($('#oyiso-vi-sku-prefix').val() || '').trim();
-        var parentSku = ($('#_sku').val() || '').trim();
-        var base = prefix || parentSku;
-        var useAbbr = $('#oyiso-vi-sku-use-abbr').is(':checked');
-        var attrParts = $.map(attrs || [], function(value) {
-            return useAbbr ? abbreviateSkuAttr(value) : slugifyAttr(value);
-        });
-        var attrPart = $.grep(attrParts, function(value) { return !!value; }).join('-');
-        var sku;
-        if (base) { sku = attrPart ? base + '-' + attrPart : base; }
-        else { sku = attrPart; }
-
-        return sku.replace(/^[-\s]+|[-\s]+$/g, '').toUpperCase();
-    }
-
-    // 实时计算预览 SKU：base(前缀，留空用父SKU) + 属性值，大写
-    function renderSkuPreview() {
-        var sku = buildSkuFromAttrs(skuPreviewAttrs);
-
-        var $val = $('.oyiso-vi-sku-preview-value');
-        if (sku) {
-            $val.text(sku).removeClass('oyiso-vi-sku-preview-empty');
-        } else {
-            $val.text('（缺少属性值，无法生成）').addClass('oyiso-vi-sku-preview-empty');
-        }
-    }
-
-    function setSkuPreviewLoading() {
-        $('.oyiso-vi-sku-preview').show();
-        $('.oyiso-vi-sku-preview-value')
-            .text('正在生成预览...')
-            .addClass('oyiso-vi-sku-preview-empty');
-    }
-
-    function renderSkuPreviewList(results, message) {
-        var $val = $('.oyiso-vi-sku-preview-value');
-        $val.empty().removeClass('oyiso-vi-sku-preview-empty');
-
-        if (!results || !results.length) {
-            $val.text(message || '没有可处理的变体').addClass('oyiso-vi-sku-preview-empty');
-            return;
-        }
-
-        $.each(results, function(_, item) {
-            var sku = item.attrs && item.attrs.length ? buildSkuFromAttrs(item.attrs) : (item.sku || '');
-            $('<span class="oyiso-vi-sku-preview-row"></span>')
-                .append($('<span class="oyiso-vi-sku-preview-id"></span>').text('#' + item.variation_id))
-                .append($('<span class="oyiso-vi-sku-preview-sku"></span>').text(sku))
-                .appendTo($val);
-        });
-    }
-
-    function requestSkuPreview() {
-        var mode = $skuModal.data('mode');
-        var variationId = $skuModal.data('variation') || 0;
-
-        if (!mode || mode === 'clear' || variationId) {
-            return;
-        }
-
-        clearTimeout(skuPreviewTimer);
-        skuPreviewTimer = setTimeout(function() {
-            var prefix = $('#oyiso-vi-sku-prefix').val().trim();
-            var useAbbr = $('#oyiso-vi-sku-use-abbr').is(':checked') ? '1' : '';
-
-            if (skuPreviewRequest && skuPreviewRequest.readyState !== 4) {
-                skuPreviewRequest.abort();
-            }
-
-            setSkuPreviewLoading();
-            skuPreviewRequest = $.ajax({
-                url: config.ajaxurl,
-                type: 'POST',
-                data: {
-                    action: config.generate_sku_action,
-                    nonce: config.nonce,
-                    product_id: getProductId(),
-                    mode: mode,
-                    prefix: prefix,
-                    use_abbr: useAbbr,
-                    preview: '1'
-                },
-                success: function(resp) {
-                    if (resp && resp.success) {
-                        skuPreviewRows = resp.data.results || [];
-                        skuPreviewLoaded = true;
-                        skuPreviewMessage = resp.data.message || '';
-                        renderSkuPreviewList(skuPreviewRows, skuPreviewMessage);
-                    } else {
-                        skuPreviewRows = [];
-                        skuPreviewLoaded = false;
-                        skuPreviewMessage = '';
-                        renderSkuPreviewList([], resp && resp.data ? resp.data.message : '预览生成失败');
-                    }
-                },
-                error: function(xhr, status) {
-                    if (status !== 'abort') {
-                        renderSkuPreviewList([], '预览生成失败');
-                    }
-                }
-            });
-        }, 200);
-    }
-
-    function updateSkuPreview() {
-        if ($skuModal.data('previewRemote')) {
-            if (skuPreviewLoaded) {
-                renderSkuPreviewList(skuPreviewRows, skuPreviewMessage);
-            } else {
-                requestSkuPreview();
-            }
-            return;
-        }
-
-        renderSkuPreview();
-    }
-
-    function showSkuModal(title, msg, mode, variationId, attrValues) {
-        resetSkuModal();
-        $skuModalTitle.text(title);
-        $skuModalMsg.text(msg);
-        $skuModal.data('mode', mode);
-        $skuModal.data('variation', variationId || 0);
-        $skuModal.toggleClass('is-batch', !variationId);
-        $skuModal.data('previewRemote', false);
-
-        var clearing = mode === 'clear' || mode === 'clear_covers';
-        // SKU 生成选项仅用于生成操作。
-        if (clearing) {
-            $('.oyiso-vi-sku-prefix-field').hide();
-            $('.oyiso-vi-sku-abbr-field').hide();
-        } else {
-            $('.oyiso-vi-sku-prefix-field').show().find('input').val('');
-            $('.oyiso-vi-sku-abbr-field').show().find('input').prop('checked', false);
-        }
-
-        // 生成预览：单个变体本地实时算；批量操作走后端，返回全部目标变体。
-        if (!clearing && $.isArray(attrValues) && attrValues.length) {
-            skuPreviewAttrs = attrValues;
-            $('.oyiso-vi-sku-preview').show();
-            renderSkuPreview();
-        } else if (!clearing) {
-            skuPreviewAttrs = [];
-            $skuModal.data('previewRemote', true);
-            setSkuPreviewLoading();
-            requestSkuPreview();
-        } else {
-            skuPreviewAttrs = [];
-            skuPreviewRows = [];
-            skuPreviewLoaded = false;
-            skuPreviewMessage = '';
-            $('.oyiso-vi-sku-preview').hide();
-        }
-
-        $skuModal.css('display', 'flex');
-        $skuModal[0].offsetHeight;
-        $skuModal.addClass('is-open');
-    }
-
-    function closeSkuModal() {
-        if (skuRequestRunning) {
-            return;
-        }
-        $skuModal.removeClass('is-open');
-        setTimeout(function() { $skuModal.css('display', 'none'); }, 200);
-        $('select.variation_actions, #field_to_edit').val($('select.variation_actions option:first').val());
-    }
-
-    function resetSkuModal() {
-        skuRequestRunning = false;
-        $skuModal.removeClass('is-loading is-result is-error');
-        $skuModal.find('.oyiso-vi-sku-modal-spinner').removeClass('is-active');
-        $skuModal.find('.oyiso-vi-sku-modal-close').prop('disabled', false);
-        $skuModal.find('.oyiso-vi-sku-modal-footer button').prop('disabled', false);
-        $skuModal.find('.oyiso-vi-sku-modal-cancel').text('取消').show();
-        $skuModal.find('.oyiso-vi-sku-modal-do').text('确认').show();
-        $skuModal.find('.oyiso-vi-sku-modal-delete').hide();
-        $skuModal.find('.oyiso-vi-sku-confirm').removeClass('is-open').css('display', 'none');
-        $('.oyiso-vi-sku-abbr-field, .oyiso-vi-sku-preview').hide();
-        $('#oyiso-vi-sku-prefix, #oyiso-vi-sku-use-abbr').prop('disabled', false);
-        $skuModal.removeData('previewRemote');
-        skuPreviewRows = [];
-        skuPreviewLoaded = false;
-        skuPreviewMessage = '';
-        clearTimeout(skuPreviewTimer);
-        if (skuPreviewRequest && skuPreviewRequest.readyState !== 4) {
-            skuPreviewRequest.abort();
-        }
-    }
-
     function lockVariationEditor() {
-        if (document.activeElement) {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
             document.activeElement.blur();
         }
 
         $('#variable_product_options')
             .find('input, select, textarea, button')
-            .each(function() {
+            .each(function () {
                 var $el = $(this);
                 if (!$el.prop('disabled')) {
                     $el.attr('data-oyiso-sku-locked', '1').prop('disabled', true);
@@ -1092,33 +855,12 @@
             .removeAttr('data-oyiso-sku-locked');
     }
 
-    function setSkuModalLoading() {
-        skuRequestRunning = true;
-        lockVariationEditor();
-        $skuModal.addClass('is-loading').removeClass('is-result is-error');
-        $skuModal.find('.oyiso-vi-sku-modal-spinner').addClass('is-active');
-        $skuModal.find('.oyiso-vi-sku-modal-close, .oyiso-vi-sku-modal-cancel').prop('disabled', true);
-        $skuModal.find('.oyiso-vi-sku-modal-do').prop('disabled', true).text('处理中...');
-        $('#oyiso-vi-sku-prefix, #oyiso-vi-sku-use-abbr').prop('disabled', true);
-    }
-
-    function setSkuModalResult(success, message, title) {
-        skuRequestRunning = false;
-        unlockVariationEditor();
-        $skuModal.removeClass('is-loading').addClass('is-result').toggleClass('is-error', !success);
-        $skuModal.find('.oyiso-vi-sku-modal-spinner').removeClass('is-active');
-        $skuModal.find('.oyiso-vi-sku-modal-close').prop('disabled', false);
-        $skuModal.find('.oyiso-vi-sku-modal-cancel').prop('disabled', false).text('关闭').show();
-        $skuModal.find('.oyiso-vi-sku-modal-do').hide();
-        $skuModal.find('.oyiso-vi-sku-modal-delete').hide();
-        $('.oyiso-vi-sku-prefix-field, .oyiso-vi-sku-abbr-field, .oyiso-vi-sku-preview').hide();
-        $('#oyiso-vi-sku-prefix, #oyiso-vi-sku-use-abbr').prop('disabled', false);
-        $skuModalTitle.text(title || (success ? 'SKU 操作完成' : 'SKU 操作失败'));
-        $skuModalMsg.text(message);
+    function resetBulkDropdown() {
+        $('select.variation_actions, #field_to_edit').val($('select.variation_actions option:first').val());
     }
 
     function coverVariationRow(id) {
-        return $('#variable_product_options .woocommerce_variation').filter(function() {
+        return $('#variable_product_options .woocommerce_variation').filter(function () {
             return Number($(this).find('.variable_post_id').val()) === Number(id);
         });
     }
@@ -1156,160 +898,65 @@
         if (!dirty) savedVariationStates[result.variation_id] = variationState($row);
     }
 
-    async function requestCoverClear(data) {
-        var response = await $.ajax({
-            url: config.ajaxurl,
-            type: 'POST',
-            dataType: 'json',
-            data: $.extend({action: config.clear_covers_action, nonce: config.nonce, product_id: getProductId()}, data)
-        });
-        if (!response || !response.success) {
-            throw new Error(response && response.data ? response.data.message : '清除失败，请重试。');
-        }
-        return response.data;
-    }
-
-    async function submitCoverClear() {
-        if (skuRequestRunning) return;
-        setSkuModalLoading();
-        var cleared = 0;
-        var failed = 0;
-        var skipped = 0;
-        var pending = 0;
-        var processed = 0;
-        var selections = [];
-        var requestError = '';
-        try {
-            if (Object.keys(saveTimers).length || Object.keys(saveQueues).length) {
-                throw new Error('请等待当前快速编辑保存完成，再重试。');
-            }
-            var preview = await requestCoverClear({preview: '1'});
-            preview.rows.forEach(function(row) {
-                if (pendingCoverChange(row)) pending++;
-                else if (!row.image_id) skipped++;
-                else selections.push({variation_id: row.variation_id, expected_image_id: row.image_id});
-            });
-            for (var start = 0; start < selections.length; start += 20) {
-                $skuModalMsg.text('正在清除封面：' + processed + ' / ' + selections.length);
-                var response = await requestCoverClear({selections: JSON.stringify(selections.slice(start, start + 20))});
-                response.results.forEach(function(result) {
-                    if (result.success) {
-                        cleared++;
-                        syncClearedCover(result);
-                    } else failed++;
-                    processed++;
-                });
-            }
-        } catch (error) {
-            requestError = (error.responseJSON && error.responseJSON.data && error.responseJSON.data.message) || error.message || '网络错误，请重试。';
-        }
-        var remaining = failed + selections.length - processed;
-        var message = '已清除 ' + cleared + ' 个变体封面';
-        if (skipped) message += '，' + skipped + ' 个未设置封面';
-        if (pending) message += '，' + pending + ' 个有未保存的图片修改，已跳过';
-        if (remaining) message += '，' + remaining + ' 个未清除';
-        if (requestError) message += '。' + requestError;
-        var success = !requestError && !remaining && !pending;
-        setSkuModalResult(success, message, success ? '封面清除完成' : '封面清除未全部完成');
-        refreshVariationSaveButtons();
-    }
-
-    if ((enableInline || enableBulkActions) && $skuModal.length) {
-        $skuModal.on('click', '.oyiso-vi-sku-modal-close, .oyiso-vi-sku-modal-cancel', closeSkuModal);
-        $skuModal.on('click', function(e) {
-            if (e.target === this) closeSkuModal();
-        });
-
-        // 前缀/缩写选项实时刷新预览（纯前端，无需防抖）
-        $skuModal.on('input change', '#oyiso-vi-sku-prefix, #oyiso-vi-sku-use-abbr', updateSkuPreview);
-
-        // 删除 SKU：打开叠加确认层（不替换主弹窗，取消后主弹窗仍在）
-        $skuModal.on('click', '.oyiso-vi-sku-modal-delete', function() {
-            var vid = $skuModal.data('variation') || 0;
-            if (!vid) return;
-            $skuModal.find('.oyiso-vi-sku-confirm-box h2').text('删除变体 SKU（#' + vid + '）');
-            // 禁用底层按钮，避免透过半透明层误触
-            $skuModal.find('.oyiso-vi-sku-modal-footer button').prop('disabled', true);
-            $skuModal.find('.oyiso-vi-sku-confirm').css('display', 'flex');
-            $skuModal.find('.oyiso-vi-sku-confirm')[0].offsetHeight;
-            $skuModal.find('.oyiso-vi-sku-confirm').addClass('is-open');
-        });
-
-        // 叠加层取消：仅关闭叠加层
-        $skuModal.on('click', '.oyiso-vi-sku-confirm-cancel', function() {
-            var $c = $skuModal.find('.oyiso-vi-sku-confirm');
-            $c.removeClass('is-open');
-            setTimeout(function() { $c.css('display', 'none'); }, 150);
-            $skuModal.find('.oyiso-vi-sku-modal-footer button').prop('disabled', false);
-        });
-
-        // 叠加层确认删除：执行 clear
-        $skuModal.on('click', '.oyiso-vi-sku-confirm-ok', function() {
-            $skuModal.find('.oyiso-vi-sku-confirm').removeClass('is-open').css('display', 'none');
-            submitSkuOp('clear');
-        });
-
-        $skuModal.on('click', '.oyiso-vi-sku-modal-do', function() {
-            var m = $skuModal.data('mode');
-            if (!m) return;
-            if (m === 'clear_covers') submitCoverClear();
-            else submitSkuOp(m);
-        });
-
-        function submitSkuOp(m) {
-            var prefix = $('#oyiso-vi-sku-prefix').val().trim();
-            var useAbbr = $('#oyiso-vi-sku-use-abbr').is(':checked') ? '1' : '';
-            var variationId = $skuModal.data('variation') || 0;
-            setSkuModalLoading();
-
-            $.ajax({
-                url: config.ajaxurl,
-                type: 'POST',
-                data: {
-                    action: config.generate_sku_action,
-                    nonce: config.nonce,
-                    product_id: getProductId(),
-                    mode: m,
-                    prefix: prefix,
-                    use_abbr: useAbbr,
-                    variation_id: variationId,
-                },
-                success: function(resp) {
-                    if (resp.success) {
-                        // 更新内联 SKU 显示
-                        if (resp.data.results) {
-                            $.each(resp.data.results, function(i, item) {
-                                var $inline = $('.oyiso-vi-inline[data-variation="' + item.variation_id + '"]');
-                                var $s = $inline.find('.oyiso-vi-sku-status');
-                                if ($s.length) {
-                                    $s.text('SKU')
-                                        .attr('data-sku', item.sku || '')
-                                        .data('sku', item.sku || '')
-                                        .show()
-                                        .toggleClass('oyiso-vi-sku-status-set', !!item.sku)
-                                        .toggleClass('oyiso-vi-sku-status-empty', !item.sku);
-                                }
-                            });
-                        }
-                        try { var pg = parseInt($('.variations-pagenav .page-selector').val()) || 1; $('.variations-pagenav .page-selector').val(pg).trigger('change'); } catch(e) {}
-                        setSkuModalResult(true, resp.data.message || '操作完成', variationId ? (m === 'clear' ? '删除完成' : '生成完成') : null);
-                    } else {
-                        setSkuModalResult(false, resp.data.message || '未知错误', variationId ? (m === 'clear' ? '删除失败' : '生成失败') : null);
-                    }
-                },
-                error: function() {
-                    setSkuModalResult(false, '网络错误');
-                },
-                complete: function() {
-                    $('select.variation_actions, #field_to_edit').val($('select.variation_actions option:first').val());
+    function applySkuResults(results) {
+        if (Array.isArray(results)) {
+            $.each(results, function (_, item) {
+                var $inline = $('.oyiso-vi-inline[data-variation="' + item.variation_id + '"]');
+                var $s = $inline.find('.oyiso-vi-sku-status');
+                if ($s.length) {
+                    $s.text('SKU')
+                        .attr('data-sku', item.sku || '')
+                        .data('sku', item.sku || '')
+                        .show()
+                        .toggleClass('oyiso-vi-sku-status-set', !!item.sku)
+                        .toggleClass('oyiso-vi-sku-status-empty', !item.sku);
                 }
             });
         }
+        try {
+            var pg = parseInt($('.variations-pagenav .page-selector').val(), 10) || 1;
+            $('.variations-pagenav .page-selector').val(pg).trigger('change');
+        } catch (e) {}
+    }
 
+    var skuModalBridge = {
+        getProductId: getProductId,
+        getParentSku: function () {
+            return ($('#_sku').val() || '').trim();
+        },
+        lockEditor: lockVariationEditor,
+        unlockEditor: unlockVariationEditor,
+        resetBulkDropdown: resetBulkDropdown,
+        onSkuResults: applySkuResults,
+        hasPendingInlineSaves: function () {
+            return Object.keys(saveTimers).length > 0 || Object.keys(saveQueues).length > 0;
+        },
+        isPendingCoverChange: pendingCoverChange,
+        syncClearedCover: syncClearedCover,
+        refreshVariationSaveButtons: refreshVariationSaveButtons,
+    };
+
+    function openSkuModal(options) {
+        if (!window.oyisoWcModals || typeof window.oyisoWcModals.openSkuConfirm !== 'function') {
+            return;
+        }
+        window.oyisoWcModals.openSkuConfirm({
+            title: options.title,
+            message: options.message,
+            mode: options.mode,
+            variationId: options.variationId || 0,
+            hasSku: !!options.hasSku,
+            attrValues: options.attrValues || [],
+            config: config,
+            bridge: skuModalBridge,
+        });
+    }
+
+    if (enableBulkActions) {
         // 多功能批量操作（capture phase 拦截 WC 之前）。
-        var oyisoBulkBox = enableBulkActions ? document.querySelector('#variable_product_options') : null;
+        var oyisoBulkBox = document.querySelector('#variable_product_options');
         if (oyisoBulkBox) {
-            oyisoBulkBox.addEventListener('change', function(e) {
+            oyisoBulkBox.addEventListener('change', function (e) {
                 var target = e.target;
                 if (!target || !target.matches('#field_to_edit, select.variation_actions')) return;
                 var action = target.value;
@@ -1332,10 +979,16 @@
                     clear_covers: '确认清除当前产品全部变体的独立封面？清除后立即保存。'
                 };
 
-                showSkuModal('确认操作 - ' + titles[mode], messages[mode], mode);
+                openSkuModal({
+                    title: '确认操作 - ' + titles[mode],
+                    message: messages[mode],
+                    mode: mode,
+                    variationId: 0,
+                    hasSku: false,
+                    attrValues: [],
+                });
             }, true); // capture phase
         }
-
     }
 
 

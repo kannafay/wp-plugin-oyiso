@@ -1796,7 +1796,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     margin: 0;
     padding: 0;
     border: 0;
-    background: rgba(0, 0, 0, 0.36);
+    background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
     opacity: 0;
     pointer-events: none;
     touch-action: none;
