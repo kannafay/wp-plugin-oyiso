@@ -50,8 +50,11 @@ function buildSkuFromAttrs(attrs, prefix, parentSku, useAbbr) {
 
 export function SkuConfirmModal({ session, onClose }) {
     const open = Boolean(session);
-    const mode = session?.mode || '';
-    const variationId = Number(session?.variationId || 0);
+    const lastSessionRef = useRef(null);
+    if (session) lastSessionRef.current = session;
+    const displaySession = session || lastSessionRef.current;
+    const mode = displaySession?.mode || '';
+    const variationId = Number(displaySession?.variationId || 0);
     const clearing = mode === 'clear' || mode === 'clear_covers';
     const isSingle = variationId > 0;
     const isGenerate = !clearing;
@@ -364,9 +367,9 @@ export function SkuConfirmModal({ session, onClose }) {
         }
     };
 
-    const displayTitle = resultState?.title || session?.title || '确认操作';
-    const displayMessage = progressMessage || session?.message || '';
-    const showDeleteBtn = !resultState && isSingle && Boolean(session?.hasSku);
+    const displayTitle = resultState?.title || displaySession?.title || '确认操作';
+    const displayMessage = progressMessage || displaySession?.message || '';
+    const showDeleteBtn = !resultState && isSingle && Boolean(displaySession?.hasSku);
 
     return (
         <>

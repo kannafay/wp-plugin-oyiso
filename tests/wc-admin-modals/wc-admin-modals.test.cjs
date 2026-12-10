@@ -304,3 +304,139 @@ test('ImageMatchModal mounts native trigger button, scans matches, and applies s
     assert.equal(env.$('.upload_image_id').val(), '701');
     assert.match(env.$('#oyiso-vim-modal').text(), /已保存 1 个封面/);
 });
+
+test('QuickAttributesModal animates tab cross-slide + width/height transitions and syncs footer button state & count', async t => {
+    const env = createEnv(t, `<select multiple class="attribute_values" data-taxonomy="pa_flavour"></select>`);
+    const animations = [];
+    let rectSize = { width: 580, height: 240 };
+
+    env.window.oyisoWcModals.openQuickAttributes({
+        taxonomy: 'pa_flavour',
+        label: 'Flavors',
+        idx: 0,
+        config: {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'qa-nonce',
+            action: 'add',
+            previewAction: 'preview',
+            getTermsAction: 'terms',
+        },
+        applyTerms: () => {},
+    });
+    await flush();
+
+    const doBtn = env.window.document.querySelector('.oyiso-qa-modal-do');
+    assert.equal(doBtn.disabled, true, 'primary button is disabled when textarea is empty');
+    assert.equal(doBtn.textContent.trim(), '确定添加');
+
+    // Type value -> button enables immediately; preview reply updates live count on button
+    const area = env.window.document.querySelector('#oyiso-qa-modal-textarea');
+    Object.getOwnPropertyDescriptor(env.window.HTMLTextAreaElement.prototype, 'value').set.call(area, 'Mango, Peach');
+    area.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    await flush();
+    assert.equal(doBtn.disabled, false, 'primary button enables as soon as text is entered');
+
+    await new Promise(resolve => setTimeout(resolve, 230));
+    await flush();
+    assert.equal(env.requests.length, 1);
+    env.requests[0].reply({ success: true, data: { total: 2, new_vals: ['Mango', 'Peach'], existing: [] } });
+    await flush();
+    assert.equal(doBtn.textContent.trim(), '确定添加（2）');
+
+    // Instrument WAAPI animate() & dynamic bounding rects on tab panels
+    const panelsWrap = env.window.document.querySelector('[data-settings-tab-panels="oyiso-wc-qa"]');
+    const panels = Array.from(panelsWrap.querySelectorAll('[data-settings-tab="oyiso-wc-qa"]'));
+    assert.equal(panels.length, 2, 'both tab panels remain mounted for animated switching');
+
+    const attachAnim = (el, role) => {
+        el.animate = (keyframes, opts) => {
+            const listeners = new Map();
+            const anim = {
+                role,
+                keyframes,
+                opts,
+                cancelled: false,
+                cancel() { this.cancelled = true; },
+                addEventListener(name, fn) { listeners.set(name, fn); },
+                finish() { listeners.get('finish')?.(); },
+            };
+            animations.push(anim);
+            return anim;
+        };
+    };
+    attachAnim(panelsWrap, 'wrap');
+    attachAnim(panels[0], 'panel-0');
+    attachAnim(panels[1], 'panel-1');
+
+    let measureCall = 0;
+    panelsWrap.getBoundingClientRect = () => {
+        measureCall += 1;
+        return measureCall === 1
+            ? { width: rectSize.width, height: rectSize.height }
+            : { width: 600, height: 360 };
+    };
+
+    // Switch to existing tab -> animates wrap width/height + panel exit/enter, and disables footer CTA until checked
+    env.window.document.querySelector('.oyiso-qa-tab[data-tab="existing"]').click();
+    await flush();
+
+    const wrapAnim = animations.find(a => a.role === 'wrap');
+    assert.ok(wrapAnim, 'outer panel wrapper runs WAAPI size animation');
+    assert.deepEqual(JSON.parse(JSON.stringify(wrapAnim.keyframes)), [
+        { height: '240px', width: '580px' },
+        { height: '360px', width: '600px' },
+    ]);
+    assert.ok(animations.some(a => a.role === 'panel-0' && a.keyframes[1].transform === 'translate3d(-16px, 0, 0)'));
+    assert.ok(animations.some(a => a.role === 'panel-1' && a.keyframes[0].transform === 'translate3d(16px, 0, 0)'));
+
+    assert.equal(doBtn.disabled, true, 'footer CTA syncs to disabled on existing tab with 0 selected');
+    assert.equal(doBtn.textContent.trim(), '确定添加');
+
+    env.requests[1].reply({ success: true, data: { terms: [{ id: 1, name: 'Mango' }] } });
+    await flush();
+    env.window.document.querySelector('.oyiso-qa-term-check').click();
+    await flush();
+    assert.equal(doBtn.disabled, false);
+    assert.equal(doBtn.textContent.trim(), '确定添加（1）');
+});
+
+test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scrollbar styles & gutters', async t => {
+    const themeCss = fs.readFileSync(path.join(repo, 'src/admin/assets/admin-theme.css'), 'utf8');
+    const modalCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css'), 'utf8');
+    assert.match(themeCss, /--oyiso-scrollbar-thumb:\s*rgba\(100,\s*116,\s*139,\s*0\.34\)/);
+    assert.match(themeCss, /\.os-theme-oyiso\s*\{/);
+    assert.match(modalCss, /\.oyiso-wc-qa-list-box:has\(>\s*\.os-scrollbar-vertical\.os-scrollbar-visible\)\s*\.oyiso-wc-qa-list-content/);
+    assert.match(modalCss, /@media\s*\(max-width:\s*782px\)/);
+
+    const env = createEnv(t, `<div></div>`);
+    env.window.matchMedia = query => ({
+        matches: /max-width:\s*782px/.test(query),
+        addEventListener() {},
+        removeEventListener() {},
+    });
+
+    env.window.oyisoWcModals.openVariationSplit({
+        productIds: [],
+        config: { ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php', nonce: 'n', action: 'a' },
+    });
+    await flush();
+
+    const popup = env.window.document.querySelector('#oyiso-split-modal');
+    const handle = popup.querySelector('.oyiso-wc-modal-sheet-handle');
+    assert.ok(handle, 'renders mobile bottom-sheet drag handle');
+    popup.getBoundingClientRect = () => ({ width: 390, height: 320, top: 400, left: 0, right: 390, bottom: 720 });
+
+    const firePointer = (target, type, clientY) => {
+        const event = new env.window.MouseEvent(type, { bubbles: true, cancelable: true, clientY, button: 0 });
+        Object.defineProperty(event, 'pointerId', { value: 1 });
+        target.dispatchEvent(event);
+    };
+
+    // Drag down past dismiss threshold closes sheet cleanly
+    firePointer(handle, 'pointerdown', 410);
+    firePointer(handle, 'pointermove', 560);
+    assert.equal(popup.classList.contains('is-sheet-dragging'), true);
+    firePointer(handle, 'pointerup', 560);
+    await flush();
+    assert.equal(env.window.document.querySelector('#oyiso-split-modal'), null, 'sheet dismisses on downward drag');
+});

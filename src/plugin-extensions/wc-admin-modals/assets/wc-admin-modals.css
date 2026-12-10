@@ -118,6 +118,20 @@
     transform: translateY(6px) scale(0.98);
 }
 
+/* Mobile bottom-sheet drag handle (hidden on desktop) */
+.oyiso-wc-modal-sheet-handle {
+    display: none;
+}
+
+.oyiso-wc-modal-sheet-grabber {
+    display: block;
+    inline-size: 38px;
+    block-size: 4px;
+    border-radius: 999px;
+    background: rgba(20, 25, 38, 0.18);
+    transition: inline-size 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
 /* Header */
 .oyiso-wc-modal-header {
     display: flex;
@@ -183,6 +197,7 @@
     flex: 1 1 auto;
     min-block-size: 0;
     padding: 18px 20px;
+    overflow-x: hidden;
     overflow-y: auto;
 }
 
@@ -239,8 +254,8 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    block-size: 32px;
-    min-block-size: 32px;
+    block-size: 34px;
+    min-block-size: 34px;
     margin: 0;
     padding: 0 14px;
     border: 1px solid var(--oyiso-input);
@@ -253,10 +268,10 @@
     line-height: 1;
     white-space: nowrap;
     text-decoration: none;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.04);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
     cursor: pointer;
     outline: none;
-    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
 }
 
 .oyiso-wc-modal-popup .oyiso-wc-btn--sm {
@@ -589,6 +604,41 @@
     cursor: not-allowed;
 }
 
+/* Animated Tab Panels & Grid Disclosure */
+.oyiso-wc-modal-popup .oyiso-settings-tab-panels {
+    position: relative;
+    display: flow-root;
+    min-inline-size: 0;
+    overflow-x: clip;
+}
+
+.oyiso-wc-modal-popup .oyiso-settings-tab-content {
+    display: flow-root;
+}
+
+.oyiso-wc-modal-popup .oyiso-settings-tab-content[hidden] {
+    display: none;
+}
+
+.oyiso-wc-collapsible {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+        grid-template-rows 240ms var(--oyiso-settings-easing),
+        opacity 180ms ease;
+}
+
+.oyiso-wc-collapsible.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.oyiso-wc-collapsible-clip {
+    overflow: hidden;
+    min-block-size: 0;
+}
+
 /* Unified OverlayScrollbars theme inside WC modals */
 .oyiso-wc-modal-popup .os-theme-oyiso {
     --os-size: 10px;
@@ -596,9 +646,9 @@
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: rgba(100, 116, 139, 0.34);
-    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
-    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;
@@ -699,6 +749,10 @@
     padding: 4px;
 }
 
+.oyiso-wc-qa-list-box:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-qa-list-content {
+    padding-inline-end: 14px;
+}
+
 .oyiso-wc-qa-term-item {
     display: flex;
     align-items: center;
@@ -753,6 +807,16 @@
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
+}
+
+.oyiso-wc-vim-source-panels {
+    margin: 0;
+}
+
+.oyiso-wc-vim-source-panel-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 .oyiso-wc-vim-source-hint {
@@ -896,6 +960,10 @@
 
 .oyiso-wc-vim-table-viewport {
     max-block-size: inherit;
+}
+
+.oyiso-wc-vim-table-box:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-vim-table :is(th, td):last-child {
+    padding-inline-end: 18px;
 }
 
 .oyiso-wc-vim-table {
@@ -1102,6 +1170,10 @@
     gap: 4px;
 }
 
+.oyiso-wc-sku-preview-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-sku-preview-list {
+    padding-inline-end: 12px;
+}
+
 .oyiso-wc-sku-preview-row {
     display: flex;
     align-items: baseline;
@@ -1240,6 +1312,10 @@
     line-height: 1.55;
 }
 
+.oyiso-wc-split-log-box:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-split-log-list {
+    padding-inline-end: 16px;
+}
+
 .oyiso-wc-split-log-entry {
     color: var(--oyiso-sidebar-fg);
     word-break: break-word;
@@ -1253,38 +1329,79 @@
     color: var(--oyiso-destructive);
 }
 
-/* Mobile responsiveness */
+/* Mobile bottom sheet (<= 782px) */
 @media (max-width: 782px) {
-    .oyiso-wc-modal-popup .oyiso-wc-btn {
-        block-size: 34px;
-        min-block-size: 34px;
-        padding: 0 14px;
-        font-size: 13px;
+    .oyiso-wc-modal-backdrop,
+    .oyiso-wc-alert-backdrop {
+        transition: opacity 280ms var(--oyiso-settings-easing);
     }
 
-    .oyiso-wc-modal-popup .oyiso-wc-btn--sm {
-        block-size: 30px;
-        min-block-size: 30px;
-        padding: 0 10px;
-    }
-
-    .oyiso-wc-modal-popup .oyiso-wc-input,
-    .oyiso-wc-modal-popup .oyiso-wc-select {
-        block-size: 36px;
-        min-block-size: 36px;
-        font-size: 13.5px;
-    }
-}
-
-@media (max-width: 600px) {
     .oyiso-wc-modal-popup {
-        inline-size: calc(100vw - 20px);
-        max-block-size: calc(100dvh - 20px);
-        border-radius: var(--oyiso-radius-lg);
+        --oyiso-sheet-overscroll: 48px;
+        --oyiso-sheet-top: max(56px, calc(env(safe-area-inset-top, 0px) + 48px), 8dvh);
+        inset: auto 0 calc(-1 * var(--oyiso-sheet-overscroll)) 0;
+        margin: 0;
+        inline-size: 100%;
+        max-inline-size: 100vw;
+        max-block-size: calc(100dvh - var(--oyiso-sheet-top) + var(--oyiso-sheet-overscroll));
+        padding-block-end: var(--oyiso-sheet-overscroll);
+        border-inline: 0;
+        border-block-end: 0;
+        border-radius: 20px 20px 0 0;
+        box-shadow: none;
+        overscroll-behavior: contain;
+        transition: transform 320ms var(--oyiso-settings-easing);
+    }
+
+    .oyiso-wc-modal-popup:is([data-starting-style], [data-ending-style]) {
+        opacity: 1;
+        transform: translate3d(0, calc(100% - var(--oyiso-sheet-overscroll)), 0);
+    }
+
+    .oyiso-wc-modal-popup.is-sheet-dragging,
+    .oyiso-wc-modal-backdrop.is-sheet-dragging,
+    .oyiso-wc-alert-backdrop.is-sheet-dragging {
+        transition: none !important;
+    }
+
+    .oyiso-wc-modal-popup.is-sheet-snapping {
+        transition: transform 320ms var(--oyiso-settings-easing);
+    }
+
+    .oyiso-wc-modal-backdrop.is-sheet-snapping,
+    .oyiso-wc-alert-backdrop.is-sheet-snapping {
+        transition: opacity 320ms var(--oyiso-settings-easing);
+    }
+
+    .oyiso-wc-modal-sheet-handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        padding: 10px 0 4px;
+        background: var(--oyiso-bg);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
     }
 
     .oyiso-wc-modal-header {
-        padding: 14px 16px;
+        padding: 6px 16px 12px;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .oyiso-wc-modal-popup.is-sheet-dragging .oyiso-wc-modal-sheet-handle,
+    .oyiso-wc-modal-popup.is-sheet-dragging .oyiso-wc-modal-header {
+        cursor: grabbing;
+    }
+
+    .oyiso-wc-modal-popup.is-sheet-dragging .oyiso-wc-modal-sheet-grabber {
+        inline-size: 44px;
+        background: rgba(20, 25, 38, 0.34);
     }
 
     .oyiso-wc-modal-body {
@@ -1293,7 +1410,28 @@
 
     .oyiso-wc-modal-footer {
         flex-wrap: wrap;
-        padding: 10px 16px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .oyiso-wc-modal-popup .oyiso-wc-btn {
+        block-size: 36px;
+        min-block-size: 36px;
+        padding: 0 14px;
+        font-size: 13.5px;
+    }
+
+    .oyiso-wc-modal-popup .oyiso-wc-btn--sm {
+        block-size: 30px;
+        min-block-size: 30px;
+        padding: 0 10px;
+        font-size: 12.5px;
+    }
+
+    .oyiso-wc-modal-popup .oyiso-wc-input,
+    .oyiso-wc-modal-popup .oyiso-wc-select {
+        block-size: 36px;
+        min-block-size: 36px;
+        font-size: 13.5px;
     }
 
     .oyiso-wc-vim-controls-end {
@@ -1309,10 +1447,12 @@
     .oyiso-wc-modal-backdrop,
     .oyiso-wc-alert-backdrop,
     .oyiso-wc-modal-popup,
+    .oyiso-wc-modal-sheet-grabber,
     .oyiso-wc-modal-popup .oyiso-segmented-slider,
+    .oyiso-wc-collapsible,
     .oyiso-wc-split-bar,
     .oyiso-wc-spinner {
-        transition: none;
+        transition: none !important;
         animation: none;
     }
 }

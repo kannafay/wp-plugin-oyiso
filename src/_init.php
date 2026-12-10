@@ -250,17 +250,17 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             display: flex;
             justify-content: flex-end;
             gap: 8px;
-            padding: 14px 22px;
-            border-top: 1px solid #eef2f8;
-            background: #fff;
+            padding: 12px 20px;
+            border-top: 1px solid #e5ebf4;
+            background: #fafbfd;
         }
         .oyiso-admin-update-modal__footer .button,
         .oyiso-admin-update-modal__footer .button-primary {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-height: 32px;
-            height: 32px;
+            min-height: 34px;
+            height: 34px;
             margin: 0;
             padding: 0 14px;
             border: 1px solid #d4deec;
@@ -274,6 +274,29 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             text-decoration: none;
             box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
             transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+        }
+        @media (max-width: 782px) {
+            .oyiso-admin-update-modal-backdrop {
+                align-items: flex-end;
+                padding: 0;
+            }
+            .oyiso-admin-update-modal {
+                width: 100%;
+                max-width: 100vw;
+                border-inline: 0;
+                border-bottom: 0;
+                border-radius: 20px 20px 0 0;
+                box-shadow: none;
+            }
+            .oyiso-admin-update-modal__footer {
+                padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            }
+            .oyiso-admin-update-modal__footer .button,
+            .oyiso-admin-update-modal__footer .button-primary {
+                min-height: 36px;
+                height: 36px;
+                font-size: 13.5px;
+            }
         }
         .oyiso-admin-update-modal__footer .button {
             background: #fff;

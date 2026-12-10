@@ -87,9 +87,9 @@ body:has(.oyiso-settings) #wpbody-content > .is-dismissible {
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: rgba(100, 116, 139, 0.34);
-    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
-    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;
@@ -5457,6 +5457,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     position: relative;
     display: flow-root;
     min-inline-size: 0;
+    overflow-x: clip;
 }
 
 .oyiso-settings-tab-content {
@@ -6559,6 +6560,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     padding: 4px;
 }
 
+.oyiso-select-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-select-scroll-content {
+    padding-inline-end: 14px;
+}
+
 .oyiso-settings-select-searchable {
     min-inline-size: min(max(240px, var(--anchor-width)), var(--available-width));
 }
@@ -7317,6 +7322,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-login-details-table-viewport {
     max-block-size: inherit;
+}
+
+.oyiso-login-details-table-wrap:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-login-details-table :is(th, td):last-child {
+    padding-inline-end: 20px;
 }
 
 .oyiso-login-details-table {
@@ -8351,6 +8360,45 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         padding: 0 8px;
         font-size: 13px;
     }
+
+    .oyiso-settings-dialog:not(.oyiso-command-dialog),
+    .oyiso-login-details-dialog,
+    .oyiso-agent-file-preview-popup {
+        inset: auto 0 0 0;
+        margin: 0;
+        inline-size: 100%;
+        max-inline-size: 100vw;
+        max-block-size: calc(100dvh - max(56px, calc(env(safe-area-inset-top, 0px) + 48px)));
+        border-inline: 0;
+        border-block-end: 0;
+        border-radius: 20px 20px 0 0;
+        box-shadow: none;
+        transition: transform 300ms var(--oyiso-settings-easing, cubic-bezier(0.32, 0.72, 0, 1));
+    }
+
+    .oyiso-settings-dialog:not(.oyiso-command-dialog):is([data-starting-style], [data-ending-style]) {
+        opacity: 1;
+        transform: translate3d(0, 100%, 0);
+    }
+
+    .oyiso-settings-dialog-head {
+        padding: 16px 16px 12px;
+    }
+
+    .oyiso-settings-dialog-body {
+        padding: 14px 16px;
+    }
+
+    .oyiso-settings-dialog-footer {
+        flex-wrap: wrap;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .oyiso-settings-dialog-cancel,
+    .oyiso-settings-dialog-confirm {
+        block-size: 36px;
+        font-size: 13.5px;
+    }
 }
 
 @media (max-width: 600px) {
@@ -8362,30 +8410,6 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     #oyiso-settings-app {
         position: sticky;
         inset-block-start: 0;
-    }
-
-    .oyiso-settings-dialog {
-        inline-size: min(440px, calc(100vw - 20px));
-        max-block-size: calc(100dvh - 20px);
-        border-radius: var(--oyiso-radius-lg);
-    }
-
-    .oyiso-settings-dialog-head {
-        padding: 14px 16px;
-    }
-
-    .oyiso-settings-dialog-body {
-        padding: 14px 16px;
-    }
-
-    .oyiso-settings-dialog-footer {
-        flex-wrap: wrap;
-        padding: 10px 16px;
-    }
-
-    .oyiso-login-details-dialog,
-    .oyiso-agent-file-preview-popup {
-        inline-size: calc(100vw - 20px);
     }
 
     .oyiso-login-details-toolbar {

@@ -263,7 +263,7 @@ test('storefront theme styles cannot resize assistant controls or hide disclosur
         assert.equal(css('#frontend-dialog-fixture .oyiso-confirm-dialog__close', 'min-height'), '0px');
         assert.equal(css('#frontend-dialog-fixture .oyiso-confirm-dialog__close', 'font-size'), '20px');
         assert.equal(css('#frontend-dialog-fixture .oyiso-confirm-dialog__close', 'background-color'), 'rgba(0, 0, 0, 0)');
-        assert.equal(css('#frontend-dialog-fixture .button-primary', 'min-height'), '32px');
+        assert.equal(css('#frontend-dialog-fixture .button-primary', 'min-height'), '34px');
         f.$('[data-agent-settings-toggle]').click();
         assert.equal(css('[data-agent-settings-toggle]', 'background-color'), 'rgb(240, 244, 250)');
         assert.equal(css('[data-agent-new]', 'height'), '32px');

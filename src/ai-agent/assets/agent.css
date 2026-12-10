@@ -1972,9 +1972,9 @@ body.oyiso-agent-sheet-open {
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
-    --os-handle-bg: rgba(100, 116, 139, 0.34);
-    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
-    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
     --os-handle-min-size: 36px;
     --os-handle-perpendicular-size: 6px;
     --os-handle-perpendicular-size-hover: 6px;

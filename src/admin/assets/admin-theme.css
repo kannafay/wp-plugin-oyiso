@@ -17,6 +17,253 @@ body {
     --oyiso-radius-xl: 12px;
     --oyiso-radius-pill: 999px;
     --oyiso-modal-backdrop: rgba(0, 0, 0, 0.36);
+    --oyiso-scrollbar-thumb: rgba(100, 116, 139, 0.34);
+    --oyiso-scrollbar-thumb-hover: rgba(100, 116, 139, 0.56);
+    --oyiso-scrollbar-thumb-active: rgba(71, 85, 105, 0.72);
+}
+
+/* Unified OverlayScrollbars theme across all admin pages & portals */
+.os-theme-oyiso {
+    --os-size: 10px;
+    --os-padding-perpendicular: 2px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    --os-handle-min-size: 36px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}
+
+/* Match native scrollbars inside Oyiso admin modals, panels, and textareas to .os-theme-oyiso */
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-track,
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    background-clip: content-box;
+    min-height: 36px;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-thumb:hover {
+    background: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    background-clip: content-box;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table
+)::-webkit-scrollbar-thumb:active {
+    background: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    background-clip: content-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    :is(
+        .oyiso-settings,
+        .oyiso-settings-dialog,
+        .oyiso-confirm-dialog,
+        .oyiso-archive-modal,
+        .oyiso-admin-update-modal,
+        #oyiso-agent-panel,
+        .oyiso-agent-file-preview,
+        .oyiso-wc-modal-popup,
+        .oyiso-agent-provider-dialog,
+        .oyiso-agent-model-dialog
+    ) :is(
+        textarea,
+        .oyiso-wc-modal-body,
+        .oyiso-wc-vim-thumbs,
+        .oyiso-settings-dialog-body,
+        .oyiso-confirm-dialog__body,
+        .oyiso-agent-provider-dialog-body,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-file-preview-content,
+        .oyiso-agent-attachments,
+        .oyiso-agent-scroll,
+        .oyiso-agent-markdown-table
+    ) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
+    }
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */

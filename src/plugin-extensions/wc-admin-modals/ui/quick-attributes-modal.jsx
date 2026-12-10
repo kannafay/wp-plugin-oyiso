@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ListChecks, LoaderCircle, Plus, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { SettingsSegmentedControl } from '../../../admin/ui/segmented-tabs';
+import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
 
 const PREVIEW_HINT = '输入后此处将显示哪些值新建、哪些复用';
@@ -26,6 +26,10 @@ export function QuickAttributesModal({ session, onClose }) {
     const [existingError, setExistingError] = useState('');
 
     const textareaRef = useRef(null);
+    const panelsWrapRef = useRef(null);
+    const lastSessionRef = useRef(null);
+    if (session) lastSessionRef.current = session;
+    const displaySession = session || lastSessionRef.current;
     const sessionRef = useRef(session);
     sessionRef.current = session;
     const submittingRef = useRef(submitting);
@@ -165,8 +169,8 @@ export function QuickAttributesModal({ session, onClose }) {
         });
     }, [cancelRequest]);
 
-    // Reset state cleanly on every new modal session or close
-    useEffect(() => {
+    // Reset state cleanly before paint on every new modal session or close
+    useLayoutEffect(() => {
         resetAllWork();
         setTab('new');
         tabRef.current = 'new';
@@ -188,6 +192,15 @@ export function QuickAttributesModal({ session, onClose }) {
         }, 60);
         return () => clearTimeout(timer);
     }, [session?.id, resetAllWork]);
+
+    const tabIndex = tab === 'existing' ? 1 : 0;
+    useAnimatedTabPanels({
+        keyId: 'oyiso-wc-qa',
+        active: tabIndex,
+        panelsWrapRef,
+        panelCount: 2,
+        resetKey: session?.id || 0,
+    });
 
     useEffect(() => resetAllWork, [resetAllWork]);
 
@@ -395,8 +408,20 @@ export function QuickAttributesModal({ session, onClose }) {
         preview.status === 'error' && 'oyiso-qa-preview-error'
     );
 
-    const title = session
-        ? `快速添加属性值 — ${session.label || session.taxonomy}`
+    const canSubmit = tab === 'existing'
+        ? selectedIds.size > 0
+        : text.trim().length > 0;
+    const submitCount = tab === 'existing'
+        ? selectedIds.size
+        : (preview.status === 'active' && preview.data?.total > 0 ? preview.data.total : 0);
+    const submitLabel = submitting
+        ? '正在添加…'
+        : submitCount > 0
+            ? `确定添加（${submitCount}）`
+            : '确定添加';
+
+    const title = displaySession
+        ? `快速添加属性值 — ${displaySession.label || displaySession.taxonomy}`
         : '快速添加属性值';
 
     return (
@@ -419,13 +444,13 @@ export function QuickAttributesModal({ session, onClose }) {
                     <button
                         type="button"
                         className="oyiso-wc-btn oyiso-wc-btn--primary oyiso-qa-modal-do"
-                        disabled={submitting}
+                        disabled={submitting || !canSubmit}
                         onClick={handleSubmit}
                     >
                         {submitting ? (
                             <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner oyiso-qa-modal-spinner is-active" aria-hidden="true" />
                         ) : null}
-                        {submitting ? '正在添加…' : '确定添加'}
+                        {submitLabel}
                     </button>
                 </>
             )}
@@ -438,136 +463,154 @@ export function QuickAttributesModal({ session, onClose }) {
                     ariaLabel="添加属性值方式"
                 />
 
-                {tab === 'new' ? (
-                    <div className="oyiso-wc-qa-stack" role="tabpanel">
-                        <p className="oyiso-wc-modal-desc">粘贴属性值，支持逗号（含中文逗号）、竖线（|）或换行分隔。</p>
-                        <textarea
-                            ref={textareaRef}
-                            id="oyiso-qa-modal-textarea"
-                            className="oyiso-wc-textarea"
-                            rows={6}
-                            value={text}
-                            disabled={submitting}
-                            placeholder={'例：\n红色,蓝色\n绿色|黑色\n白色'}
-                            onChange={handleTextChange}
-                            onBlur={handleTextBlur}
-                        />
-                        <div id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
-                            {preview.status === 'loading' ? (
-                                <>
-                                    <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
-                                    <span>正在查询...</span>
-                                </>
-                            ) : preview.status === 'active' && preview.data ? (
-                                <>
-                                    <p className="oyiso-wc-qa-preview-head">预览（共 {preview.data.total} 个）</p>
-                                    {preview.data.new_vals.length > 0 ? (
-                                        <p className="oyiso-wc-qa-preview-line is-new">
-                                            新建 {preview.data.new_vals.length} 个：{preview.data.new_vals.join(', ')}
-                                        </p>
-                                    ) : null}
-                                    {preview.data.existing.length > 0 ? (
-                                        <p className="oyiso-wc-qa-preview-line is-reuse">
-                                            复用 {preview.data.existing.length} 个：{preview.data.existing.map(item => item.name).join(', ')}
-                                        </p>
-                                    ) : null}
-                                </>
-                            ) : (
-                                preview.message
-                            )}
+                <div
+                    ref={panelsWrapRef}
+                    className="oyiso-settings-tab-panels"
+                    data-settings-tab-panels="oyiso-wc-qa"
+                >
+                    <div
+                        className="oyiso-settings-tab-content"
+                        role="tabpanel"
+                        data-settings-tab="oyiso-wc-qa"
+                        data-tab-index={0}
+                    >
+                        <div className="oyiso-wc-qa-stack">
+                            <p className="oyiso-wc-modal-desc">粘贴属性值，支持逗号（含中文逗号）、竖线（|）或换行分隔。</p>
+                            <textarea
+                                ref={textareaRef}
+                                id="oyiso-qa-modal-textarea"
+                                className="oyiso-wc-textarea"
+                                rows={6}
+                                value={text}
+                                disabled={submitting}
+                                placeholder={'例：\n红色,蓝色\n绿色|黑色\n白色'}
+                                onChange={handleTextChange}
+                                onBlur={handleTextBlur}
+                            />
+                            <div id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
+                                {preview.status === 'loading' ? (
+                                    <>
+                                        <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                        <span>正在查询...</span>
+                                    </>
+                                ) : preview.status === 'active' && preview.data ? (
+                                    <>
+                                        <p className="oyiso-wc-qa-preview-head">预览（共 {preview.data.total} 个）</p>
+                                        {preview.data.new_vals.length > 0 ? (
+                                            <p className="oyiso-wc-qa-preview-line is-new">
+                                                新建 {preview.data.new_vals.length} 个：{preview.data.new_vals.join(', ')}
+                                            </p>
+                                        ) : null}
+                                        {preview.data.existing.length > 0 ? (
+                                            <p className="oyiso-wc-qa-preview-line is-reuse">
+                                                复用 {preview.data.existing.length} 个：{preview.data.existing.map(item => item.name).join(', ')}
+                                            </p>
+                                        ) : null}
+                                    </>
+                                ) : (
+                                    preview.message
+                                )}
+                            </div>
                         </div>
                     </div>
-                ) : (
-                    <div className="oyiso-wc-qa-stack" role="tabpanel">
-                        <p className="oyiso-wc-modal-desc">勾选已有的属性值，一次性批量添加到当前产品。</p>
-                        <div className="oyiso-wc-search-wrap">
-                            <Search size={14} strokeWidth={2} className="oyiso-wc-search-icon" aria-hidden="true" />
-                            <input
-                                type="text"
-                                className="oyiso-wc-input oyiso-wc-search-input oyiso-qa-term-search"
-                                value={search}
-                                placeholder="搜索属性值…"
-                                aria-label="搜索属性值"
-                                disabled={submitting}
-                                onChange={event => setSearch(event.target.value)}
-                            />
-                            {search ? (
+
+                    <div
+                        className="oyiso-settings-tab-content"
+                        role="tabpanel"
+                        data-settings-tab="oyiso-wc-qa"
+                        data-tab-index={1}
+                    >
+                        <div className="oyiso-wc-qa-stack">
+                            <p className="oyiso-wc-modal-desc">勾选已有的属性值，一次性批量添加到当前产品。</p>
+                            <div className="oyiso-wc-search-wrap">
+                                <Search size={14} strokeWidth={2} className="oyiso-wc-search-icon" aria-hidden="true" />
+                                <input
+                                    type="text"
+                                    className="oyiso-wc-input oyiso-wc-search-input oyiso-qa-term-search"
+                                    value={search}
+                                    placeholder="搜索属性值…"
+                                    aria-label="搜索属性值"
+                                    disabled={submitting}
+                                    onChange={event => setSearch(event.target.value)}
+                                />
+                                {search ? (
+                                    <button
+                                        type="button"
+                                        className="oyiso-wc-search-clear"
+                                        aria-label="清除搜索"
+                                        onClick={() => setSearch('')}
+                                    >
+                                        <X size={12.5} strokeWidth={2} aria-hidden="true" />
+                                    </button>
+                                ) : null}
+                            </div>
+                            <div className="oyiso-wc-qa-toolbar">
                                 <button
                                     type="button"
-                                    className="oyiso-wc-search-clear"
-                                    aria-label="清除搜索"
-                                    onClick={() => setSearch('')}
+                                    className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-select-all"
+                                    disabled={submitting || termsLoading || !filteredTerms.length}
+                                    onClick={handleSelectAll}
                                 >
-                                    <X size={12.5} strokeWidth={2} aria-hidden="true" />
+                                    全选
                                 </button>
-                            ) : null}
-                        </div>
-                        <div className="oyiso-wc-qa-toolbar">
-                            <button
-                                type="button"
-                                className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-select-all"
-                                disabled={submitting || termsLoading || !filteredTerms.length}
-                                onClick={handleSelectAll}
+                                <button
+                                    type="button"
+                                    className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-deselect-all"
+                                    disabled={submitting || termsLoading || !selectedIds.size}
+                                    onClick={handleDeselectAll}
+                                >
+                                    取消全选
+                                </button>
+                                <span className={joinClasses('oyiso-wc-qa-count oyiso-qa-term-count', existingError && 'is-error')}>
+                                    {existingError
+                                        ? existingError
+                                        : termsLoading
+                                            ? ''
+                                            : selectedIds.size > 0
+                                                ? `已选 ${selectedIds.size} / 共 ${terms.length} 个`
+                                                : `共 ${terms.length} 个`}
+                                </span>
+                            </div>
+                            <OverlayScrollBox
+                                className="oyiso-wc-qa-list-box oyiso-qa-term-list"
+                                viewportClassName="oyiso-wc-qa-list-viewport"
+                                contentClassName="oyiso-wc-qa-list-content"
                             >
-                                全选
-                            </button>
-                            <button
-                                type="button"
-                                className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-deselect-all"
-                                disabled={submitting || termsLoading || !selectedIds.size}
-                                onClick={handleDeselectAll}
-                            >
-                                取消全选
-                            </button>
-                            <span className={joinClasses('oyiso-wc-qa-count oyiso-qa-term-count', existingError && 'is-error')}>
-                                {existingError
-                                    ? existingError
-                                    : termsLoading
-                                        ? ''
-                                        : selectedIds.size > 0
-                                            ? `已选 ${selectedIds.size} / 共 ${terms.length} 个`
-                                            : `共 ${terms.length} 个`}
-                            </span>
+                                {termsLoading ? (
+                                    <div className="oyiso-wc-qa-empty">
+                                        <LoaderCircle size={18} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                        <span>正在加载属性值…</span>
+                                    </div>
+                                ) : termsError ? (
+                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">{termsError}</div>
+                                ) : !terms.length ? (
+                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">该属性下暂无值</div>
+                                ) : !filteredTerms.length ? (
+                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">没有匹配的属性值</div>
+                                ) : (
+                                    filteredTerms.map(term => {
+                                        const id = String(term.id);
+                                        const checked = selectedIds.has(id);
+                                        return (
+                                            <label
+                                                key={id}
+                                                className={joinClasses('oyiso-wc-qa-term-item oyiso-qa-term-item', checked && 'is-selected')}
+                                            >
+                                                <WcCheckbox
+                                                    className="oyiso-qa-term-check"
+                                                    checked={checked}
+                                                    disabled={submitting}
+                                                    onCheckedChange={nextChecked => toggleTerm(id, Boolean(nextChecked))}
+                                                />
+                                                <span>{term.name}</span>
+                                            </label>
+                                        );
+                                    })
+                                )}
+                            </OverlayScrollBox>
                         </div>
-                        <OverlayScrollBox
-                            className="oyiso-wc-qa-list-box oyiso-qa-term-list"
-                            viewportClassName="oyiso-wc-qa-list-viewport"
-                            contentClassName="oyiso-wc-qa-list-content"
-                        >
-                            {termsLoading ? (
-                                <div className="oyiso-wc-qa-empty">
-                                    <LoaderCircle size={18} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
-                                    <span>正在加载属性值…</span>
-                                </div>
-                            ) : termsError ? (
-                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">{termsError}</div>
-                            ) : !terms.length ? (
-                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">该属性下暂无值</div>
-                            ) : !filteredTerms.length ? (
-                                <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">没有匹配的属性值</div>
-                            ) : (
-                                filteredTerms.map(term => {
-                                    const id = String(term.id);
-                                    const checked = selectedIds.has(id);
-                                    return (
-                                        <label
-                                            key={id}
-                                            className={joinClasses('oyiso-wc-qa-term-item oyiso-qa-term-item', checked && 'is-selected')}
-                                        >
-                                            <WcCheckbox
-                                                className="oyiso-qa-term-check"
-                                                checked={checked}
-                                                disabled={submitting}
-                                                onCheckedChange={nextChecked => toggleTerm(id, Boolean(nextChecked))}
-                                            />
-                                            <span>{term.name}</span>
-                                        </label>
-                                    );
-                                })
-                            )}
-                        </OverlayScrollBox>
                     </div>
-                )}
+                </div>
             </div>
         </WcModalDialog>
     );

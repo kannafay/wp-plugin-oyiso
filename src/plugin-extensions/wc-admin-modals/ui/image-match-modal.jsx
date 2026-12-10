@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { FolderOpen, Image as ImageIcon, Images, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { SettingsSegmentedControl } from '../../../admin/ui/segmented-tabs';
+import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
 
 function ImageThumb({ url, alt, placeholderLabel }) {
@@ -91,6 +91,16 @@ export function ImageMatchModal({ session, onClose }) {
     const scanRequestRef = useRef(null);
     const mediaFrameRef = useRef(null);
     const selectMediaBtnRef = useRef(null);
+    const sourcePanelsRef = useRef(null);
+
+    const sourceIndex = source === 'media' ? 1 : 0;
+    useAnimatedTabPanels({
+        keyId: 'oyiso-wc-vim-source',
+        active: sourceIndex,
+        panelsWrapRef: sourcePanelsRef,
+        panelCount: 2,
+        resetKey: session?.id || 0,
+    });
 
     const getMatchingIds = useCallback((nextSource = sourceRef.current, nextMedia = mediaImagesRef.current) => {
         if (nextSource === 'media') {
@@ -588,7 +598,11 @@ export function ImageMatchModal({ session, onClose }) {
                             onClick={handleApply}
                         >
                             {busy ? <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" /> : null}
-                            {busy ? '正在应用…' : '批量应用并保存'}
+                            {busy
+                                ? '正在应用…'
+                                : selectedEligibleIds.length > 0
+                                    ? `批量应用并保存（${selectedEligibleIds.length}）`
+                                    : '批量应用并保存'}
                         </button>
                     ) : null}
                 </>
@@ -602,52 +616,72 @@ export function ImageMatchModal({ session, onClose }) {
                         onValueChange={handleSourceChange}
                         ariaLabel="匹配图片来源"
                     />
-                    <p className="oyiso-wc-vim-source-hint">
-                        {source === 'gallery'
-                            ? '使用右侧产品画廊中的图片，按文件名匹配变体属性值。'
-                            : '从媒体库多选图片用于匹配，无需添加到产品画廊。'}
-                    </p>
                 </div>
 
-                {source === 'media' ? (
-                    <>
-                        <div className="oyiso-wc-vim-media-row">
-                            <button
-                                ref={selectMediaBtnRef}
-                                type="button"
-                                className="oyiso-wc-btn oyiso-wc-btn--sm"
-                                disabled={loading || busy}
-                                onClick={handleSelectMedia}
-                            >
-                                <FolderOpen size={13.5} strokeWidth={2} aria-hidden="true" />
-                                {mediaImages.length ? '重新选择图片' : '选择图片'}
-                            </button>
-                            <span className="oyiso-wc-vim-media-count" role="status" aria-live="polite">
-                                {mediaImages.length ? `已选择 ${mediaImages.length} 张图片` : '尚未选择图片'}
-                            </span>
-                            {mediaImages.length > 0 ? (
+                <div
+                    ref={sourcePanelsRef}
+                    className="oyiso-settings-tab-panels oyiso-wc-vim-source-panels"
+                    data-settings-tab-panels="oyiso-wc-vim-source"
+                >
+                    <div
+                        className="oyiso-settings-tab-content"
+                        role="tabpanel"
+                        data-settings-tab="oyiso-wc-vim-source"
+                        data-tab-index={0}
+                    >
+                        <p className="oyiso-wc-vim-source-hint">
+                            使用右侧产品画廊中的图片，按文件名匹配变体属性值。
+                        </p>
+                    </div>
+
+                    <div
+                        className="oyiso-settings-tab-content"
+                        role="tabpanel"
+                        data-settings-tab="oyiso-wc-vim-source"
+                        data-tab-index={1}
+                    >
+                        <div className="oyiso-wc-vim-source-panel-stack">
+                            <p className="oyiso-wc-vim-source-hint">
+                                从媒体库多选图片用于匹配，无需添加到产品画廊。
+                            </p>
+                            <div className="oyiso-wc-vim-media-row">
                                 <button
+                                    ref={selectMediaBtnRef}
                                     type="button"
-                                    className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-wc-btn--ghost"
+                                    className="oyiso-wc-btn oyiso-wc-btn--sm"
                                     disabled={loading || busy}
-                                    onClick={handleClearMedia}
+                                    onClick={handleSelectMedia}
                                 >
-                                    <Trash2 size={13} strokeWidth={1.9} aria-hidden="true" />
-                                    清空
+                                    <FolderOpen size={13.5} strokeWidth={2} aria-hidden="true" />
+                                    {mediaImages.length ? '重新选择图片' : '选择图片'}
                                 </button>
+                                <span className="oyiso-wc-vim-media-count" role="status" aria-live="polite">
+                                    {mediaImages.length ? `已选择 ${mediaImages.length} 张图片` : '尚未选择图片'}
+                                </span>
+                                {mediaImages.length > 0 ? (
+                                    <button
+                                        type="button"
+                                        className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-wc-btn--ghost"
+                                        disabled={loading || busy}
+                                        onClick={handleClearMedia}
+                                    >
+                                        <Trash2 size={13} strokeWidth={1.9} aria-hidden="true" />
+                                        清空
+                                    </button>
+                                ) : null}
+                            </div>
+                            {mediaImages.length > 0 ? (
+                                <ul className="oyiso-wc-vim-thumbs" aria-label="用于匹配的所选图片">
+                                    {mediaImages.map(item => (
+                                        <li key={item.id}>
+                                            <ImageThumb url={item.url} alt={item.filename} placeholderLabel={item.filename} />
+                                        </li>
+                                    ))}
+                                </ul>
                             ) : null}
                         </div>
-                        {mediaImages.length > 0 ? (
-                            <ul className="oyiso-wc-vim-thumbs" aria-label="用于匹配的所选图片">
-                                {mediaImages.map(item => (
-                                    <li key={item.id}>
-                                        <ImageThumb url={item.url} alt={item.filename} placeholderLabel={item.filename} />
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : null}
-                    </>
-                ) : null}
+                    </div>
+                </div>
             </div>
 
             <div className="oyiso-wc-vim-controls">
@@ -708,38 +742,41 @@ export function ImageMatchModal({ session, onClose }) {
                 </div>
             </div>
 
-            {multiFlavor ? (
-                <div className="oyiso-wc-vim-sep-bar">
-                    <label className="oyiso-wc-vim-sep-label" htmlFor="oyiso-vim-separator">
-                        <span>自定义分隔符</span>
-                        <input
-                            id="oyiso-vim-separator"
-                            type="text"
-                            className="oyiso-wc-input"
-                            value={separator}
-                            placeholder="留空使用预设"
-                            autoComplete="off"
-                            disabled={loading || busy}
-                            aria-invalid={separatorInvalidAll ? 'true' : 'false'}
-                            onChange={event => {
-                                const val = event.target.value;
-                                setSeparator(val);
-                                separatorRef.current = val;
-                            }}
-                            onBlur={() => runScan()}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    runScan();
-                                }
-                            }}
-                        />
-                    </label>
-                    <span className="oyiso-wc-vim-sep-hint">
-                        预设 <code>/</code>、<code>|</code>、<code>+</code>、<code>&amp;</code>、<code>,</code>、<code>;</code>、<code>、</code>（含全角）；填写后仅按该分隔符拆分，组合顺序不限。
-                    </span>
+            <div className={joinClasses('oyiso-wc-collapsible', multiFlavor && 'is-open')} aria-hidden={!multiFlavor}>
+                <div className="oyiso-wc-collapsible-clip">
+                    <div className="oyiso-wc-vim-sep-bar">
+                        <label className="oyiso-wc-vim-sep-label" htmlFor="oyiso-vim-separator">
+                            <span>自定义分隔符</span>
+                            <input
+                                id="oyiso-vim-separator"
+                                type="text"
+                                className="oyiso-wc-input"
+                                value={separator}
+                                placeholder="留空使用预设"
+                                autoComplete="off"
+                                disabled={!multiFlavor || loading || busy}
+                                tabIndex={multiFlavor ? undefined : -1}
+                                aria-invalid={separatorInvalidAll ? 'true' : 'false'}
+                                onChange={event => {
+                                    const val = event.target.value;
+                                    setSeparator(val);
+                                    separatorRef.current = val;
+                                }}
+                                onBlur={() => { if (multiFlavor) runScan(); }}
+                                onKeyDown={event => {
+                                    if (event.key === 'Enter') {
+                                        event.preventDefault();
+                                        runScan();
+                                    }
+                                }}
+                            />
+                        </label>
+                        <span className="oyiso-wc-vim-sep-hint">
+                            预设 <code>/</code>、<code>|</code>、<code>+</code>、<code>&amp;</code>、<code>,</code>、<code>;</code>、<code>、</code>（含全角）；填写后仅按该分隔符拆分，组合顺序不限。
+                        </span>
+                    </div>
                 </div>
-            ) : null}
+            </div>
 
             {banner.text ? (
                 <p className={joinClasses('oyiso-wc-vim-banner', banner.error && 'is-error')} role="status" aria-live="polite">

@@ -1,4 +1,4 @@
-import { useEffect } from '@wordpress/element';
+import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Dialog } from '@base-ui/react/dialog';
@@ -112,7 +112,6 @@ export function sendAjax({ url, data, timeout = 30000 }) {
             return;
         }
 
-        // Fetch fallback when jQuery is not loaded
         const body = new URLSearchParams();
         for (const [key, value] of Object.entries(data || {})) {
             if (value === undefined || value === null) continue;
@@ -162,9 +161,181 @@ export function sendAjax({ url, data, timeout = 30000 }) {
     return { promise, abort };
 }
 
+function sheetRubberBand(rawDy) {
+    if (rawDy >= 0) return rawDy;
+    const pull = -rawDy;
+    return -Math.round((pull * 34) / (pull + 68) * 10) / 10;
+}
+
 /**
- * Shared Base UI Dialog shell matching Oyiso Settings' editorial dialog framing
- * and neutral non-blurred backdrop (`rgba(0, 0, 0, 0.36)`).
+ * Mobile bottom-sheet pointer drag-to-dismiss hook (active <= 782px).
+ * Matches AI Assistant's silky upward rubber-band pull, backdrop opacity fade,
+ * velocity/distance dismiss, and smooth snap-back.
+ */
+function useSheetDrag({ open, disabled, popupRef, backdropRef, onDismiss }) {
+    const dragRef = useRef(null);
+    const snapTimerRef = useRef(0);
+
+    const clearInlineDragStyles = useCallback(() => {
+        if (snapTimerRef.current) {
+            clearTimeout(snapTimerRef.current);
+            snapTimerRef.current = 0;
+        }
+        const popup = popupRef.current;
+        const backdrop = backdropRef.current;
+        if (popup) {
+            popup.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            popup.style.transform = '';
+        }
+        if (backdrop) {
+            backdrop.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            backdrop.style.opacity = '';
+        }
+    }, [popupRef, backdropRef]);
+
+    useEffect(() => {
+        if (!open) {
+            dragRef.current = null;
+            clearInlineDragStyles();
+        }
+        return clearInlineDragStyles;
+    }, [open, clearInlineDragStyles]);
+
+    const onHandlePointerDown = useCallback(event => {
+        if (disabled || !open) return;
+        if (event.button !== undefined && event.button !== 0) return;
+        if (typeof window === 'undefined' || !window.matchMedia?.('(max-width: 782px)').matches) return;
+        if (event.target?.closest?.('button, a, input, select, textarea')) return;
+
+        const popup = popupRef.current;
+        if (!popup) return;
+
+        if (snapTimerRef.current) {
+            clearTimeout(snapTimerRef.current);
+            snapTimerRef.current = 0;
+        }
+        popup.classList.remove('is-sheet-snapping');
+        backdropRef.current?.classList.remove('is-sheet-snapping');
+
+        const rect = popup.getBoundingClientRect();
+        const visibleHeight = Math.max(180, rect.height - 48);
+        const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+
+        dragRef.current = {
+            id: event.pointerId,
+            startY: event.clientY,
+            lastY: event.clientY,
+            lastTime: now,
+            velocityY: 0,
+            offset: 0,
+            sheetHeight: visibleHeight,
+            moved: false,
+            target: event.currentTarget,
+        };
+
+        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    }, [disabled, open, popupRef, backdropRef]);
+
+    useEffect(() => {
+        if (!open) return undefined;
+
+        const onPointerMove = event => {
+            const drag = dragRef.current;
+            if (!drag || event.pointerId !== drag.id) return;
+            const dy = event.clientY - drag.startY;
+            if (!drag.moved && Math.abs(dy) < 4) return;
+            drag.moved = true;
+            event.preventDefault();
+
+            const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const dt = now - drag.lastTime;
+            if (dt >= 4) {
+                const instant = (event.clientY - drag.lastY) / dt;
+                drag.velocityY = drag.velocityY * 0.35 + instant * 0.65;
+                drag.lastY = event.clientY;
+                drag.lastTime = now;
+            }
+
+            drag.offset = sheetRubberBand(dy);
+            const popup = popupRef.current;
+            const backdrop = backdropRef.current;
+            if (popup) {
+                popup.classList.add('is-sheet-dragging');
+                popup.style.transform = `translate3d(0, ${drag.offset.toFixed(1)}px, 0)`;
+            }
+            if (backdrop) {
+                backdrop.classList.add('is-sheet-dragging');
+                const ratio = drag.offset <= 0
+                    ? 1
+                    : Math.max(0.15, 1 - (drag.offset / drag.sheetHeight) * 0.85);
+                backdrop.style.opacity = String(ratio);
+            }
+        };
+
+        const finishDrag = (event, cancelled = false) => {
+            const drag = dragRef.current;
+            if (!drag || (event && event.pointerId !== drag.id)) return;
+            dragRef.current = null;
+            if (drag.target?.hasPointerCapture?.(drag.id)) {
+                try { drag.target.releasePointerCapture(drag.id); } catch { /* ignore */ }
+            }
+
+            const popup = popupRef.current;
+            const backdrop = backdropRef.current;
+            if (!drag.moved) {
+                popup?.classList.remove('is-sheet-dragging');
+                backdrop?.classList.remove('is-sheet-dragging');
+                return;
+            }
+
+            const now = event && Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const velocity = now - drag.lastTime > 100 ? 0 : drag.velocityY;
+            const threshold = Math.min(120, drag.sheetHeight * 0.28);
+            const shouldDismiss = !cancelled && drag.offset > 0 && (drag.offset >= threshold || (drag.offset >= 28 && velocity > 0.45));
+
+            popup?.classList.remove('is-sheet-dragging');
+            backdrop?.classList.remove('is-sheet-dragging');
+
+            if (shouldDismiss) {
+                if (popup) popup.style.transform = '';
+                if (backdrop) backdrop.style.opacity = '';
+                onDismiss?.();
+                return;
+            }
+
+            if (popup) {
+                popup.classList.add('is-sheet-snapping');
+                popup.style.transform = 'translate3d(0, 0, 0)';
+            }
+            if (backdrop) {
+                backdrop.classList.add('is-sheet-snapping');
+                backdrop.style.opacity = '1';
+            }
+            snapTimerRef.current = window.setTimeout(() => {
+                snapTimerRef.current = 0;
+                clearInlineDragStyles();
+            }, 340);
+        };
+
+        const onUp = event => finishDrag(event, false);
+        const onCancel = event => finishDrag(event, true);
+
+        document.addEventListener('pointermove', onPointerMove, { passive: false });
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onCancel);
+        return () => {
+            document.removeEventListener('pointermove', onPointerMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onCancel);
+        };
+    }, [open, popupRef, backdropRef, onDismiss, clearInlineDragStyles]);
+
+    return onHandlePointerDown;
+}
+
+/**
+ * Shared Base UI Dialog shell matching Oyiso Settings' editorial dialog framing,
+ * neutral non-blurred backdrop (`rgba(0, 0, 0, 0.36)`), and mobile bottom-sheet behavior.
  */
 export function WcModalDialog({
     open,
@@ -183,6 +354,17 @@ export function WcModalDialog({
     headerExtra = null,
     children,
 }) {
+    const popupRef = useRef(null);
+    const backdropRef = useRef(null);
+
+    const handleSheetPointerDown = useSheetDrag({
+        open,
+        disabled: busy || inert,
+        popupRef,
+        backdropRef,
+        onDismiss: onRequestClose,
+    });
+
     // Support Escape key even when `modal={false}` (e.g. ImageMatch allowing wp.media overlay)
     useEffect(() => {
         if (!open || modal) return undefined;
@@ -210,6 +392,7 @@ export function WcModalDialog({
         >
             <Dialog.Portal>
                 <Dialog.Backdrop
+                    ref={backdropRef}
                     className={joinClasses(
                         'oyiso-wc-modal-backdrop',
                         inert && 'is-inert',
@@ -218,6 +401,7 @@ export function WcModalDialog({
                     onClick={!modal ? () => { if (!busy && !inert) onRequestClose?.(); } : undefined}
                 />
                 <Dialog.Popup
+                    ref={popupRef}
                     id={id}
                     aria-hidden={inert ? 'true' : undefined}
                     inert={inert ? '' : undefined}
@@ -228,7 +412,17 @@ export function WcModalDialog({
                         className
                     )}
                 >
-                    <div className="oyiso-wc-modal-header">
+                    <div
+                        className="oyiso-wc-modal-sheet-handle"
+                        aria-hidden="true"
+                        onPointerDown={handleSheetPointerDown}
+                    >
+                        <span className="oyiso-wc-modal-sheet-grabber" />
+                    </div>
+                    <div
+                        className="oyiso-wc-modal-header"
+                        onPointerDown={handleSheetPointerDown}
+                    >
                         <Dialog.Title id={titleId} className="oyiso-wc-modal-title">
                             {title}
                         </Dialog.Title>
@@ -271,6 +465,17 @@ export function WcAlertDialog({
     busy = false,
     onConfirm,
 }) {
+    const popupRef = useRef(null);
+    const backdropRef = useRef(null);
+
+    const handleSheetPointerDown = useSheetDrag({
+        open,
+        disabled: busy,
+        popupRef,
+        backdropRef,
+        onDismiss: () => onOpenChange?.(false),
+    });
+
     return (
         <AlertDialog.Root
             open={open}
@@ -280,9 +485,22 @@ export function WcAlertDialog({
             }}
         >
             <AlertDialog.Portal>
-                <AlertDialog.Backdrop className="oyiso-wc-alert-backdrop" />
-                <AlertDialog.Popup className="oyiso-wc-modal-popup oyiso-wc-modal-popup--sm oyiso-wc-modal-alert">
-                    <div className="oyiso-wc-modal-header">
+                <AlertDialog.Backdrop ref={backdropRef} className="oyiso-wc-alert-backdrop" />
+                <AlertDialog.Popup
+                    ref={popupRef}
+                    className="oyiso-wc-modal-popup oyiso-wc-modal-popup--sm oyiso-wc-modal-alert"
+                >
+                    <div
+                        className="oyiso-wc-modal-sheet-handle"
+                        aria-hidden="true"
+                        onPointerDown={handleSheetPointerDown}
+                    >
+                        <span className="oyiso-wc-modal-sheet-grabber" />
+                    </div>
+                    <div
+                        className="oyiso-wc-modal-header"
+                        onPointerDown={handleSheetPointerDown}
+                    >
                         <AlertDialog.Title className="oyiso-wc-modal-title">
                             {title}
                         </AlertDialog.Title>

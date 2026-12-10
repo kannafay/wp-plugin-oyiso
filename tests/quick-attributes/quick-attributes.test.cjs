@@ -153,10 +153,10 @@ function fixture(t) {
     };
 }
 
-function assertIdle(f) {
+function assertIdle(f, { expectDisabled = false } = {}) {
     const doBtn = f.window.document.querySelector('.oyiso-qa-modal-do');
     if (doBtn) {
-        assert.equal(doBtn.disabled, false);
+        assert.equal(doBtn.disabled, expectDisabled);
         assert.equal(f.window.document.querySelector('.oyiso-qa-modal-spinner'), null);
         assert.equal(f.window.document.querySelectorAll('.oyiso-qa-tab:disabled').length, 0);
         const area = f.window.document.querySelector('#oyiso-qa-modal-textarea');
@@ -337,7 +337,7 @@ test('preview and existing-term requests time out with visible errors and no lin
     await flush();
     assert.equal(f.window.document.querySelector('.oyiso-qa-term-list .oyiso-wc-spinner'), null);
     assert.match(f.$('.oyiso-qa-term-list').text(), /超时/);
-    assertIdle(f);
+    assertIdle(f, { expectDisabled: true });
 });
 
 test('editing or closing cancels obsolete preview work before another attribute is opened', async t => {
@@ -358,7 +358,7 @@ test('editing or closing cancels obsolete preview work before another attribute 
     await flush();
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /输入后/);
     assert.equal(f.isOpen(), true);
-    assertIdle(f);
+    assertIdle(f, { expectDisabled: true });
 });
 
 test('switching tabs aborts hidden requests and starts a fresh preview when returning', async t => {

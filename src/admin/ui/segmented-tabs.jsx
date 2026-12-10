@@ -115,8 +115,9 @@ export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
  * so React commits and mid-transition re-renders (e.g. sliding thumb updates) never
  * mutate panel visibility before `fromHeight` is measured or abort exit motion.
  */
-export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0 }) {
+export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0, resetKey = 0 }) {
     const displayedTab = useRef(active);
+    const lastResetKey = useRef(resetKey);
     const resolvedWrapRef = useRef(null);
     const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
 
@@ -124,18 +125,24 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         const panelsWrap = panelsWrapRef?.current
             || document.querySelector(`[data-settings-tab-panels="${escapeAttr(keyId)}"]`);
         resolvedWrapRef.current = panelsWrap;
-        if (!panelsWrap) return undefined;
+        const resetChanged = lastResetKey.current !== resetKey;
+        lastResetKey.current = resetKey;
+        if (!panelsWrap) {
+            displayedTab.current = active;
+            return undefined;
+        }
 
         const panels = Array.from(panelsWrap.children).filter(
             node => node.dataset?.settingsTab === keyId
         );
         const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
         const state = animStateRef.current;
-        const shownIndex = displayedTab.current;
+        const shownIndex = resetChanged ? active : displayedTab.current;
         const shownPanel = byIndex(shownIndex);
         const nextPanel = byIndex(active);
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const canAnimate = !reducedMotion
+            && !resetChanged
             && shownIndex !== active
             && shownPanel !== null
             && nextPanel !== null
@@ -143,8 +150,10 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
             && typeof nextPanel.animate === 'function'
             && typeof shownPanel.animate === 'function';
 
-        // Measure live visual height BEFORE cancelling in-flight transitions or swapping hidden state.
-        const fromHeight = canAnimate ? panelsWrap.getBoundingClientRect().height : 0;
+        // Measure live visual dimensions BEFORE cancelling in-flight transitions or swapping hidden state.
+        const fromRect = canAnimate ? panelsWrap.getBoundingClientRect() : null;
+        const fromHeight = fromRect ? fromRect.height : 0;
+        const fromWidth = fromRect ? fromRect.width : 0;
 
         if (state.height) {
             const anim = state.height;
@@ -179,7 +188,7 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
 
         const dir = active > shownIndex ? 1 : -1;
 
-        // Pin outgoing panel out of flow while incoming panel establishes the exact target height.
+        // Pin outgoing panel out of flow while incoming panel establishes the exact target dimensions.
         for (const panel of panels) {
             clearExitingStyles(panel);
             const idx = Number(panel.dataset.tabIndex);
@@ -187,33 +196,44 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         }
         shownPanel.style.position = 'absolute';
         shownPanel.style.inset = '0 0 auto 0';
-        shownPanel.style.width = '100%';
+        shownPanel.style.width = fromWidth > 0 ? `${fromWidth}px` : '100%';
         shownPanel.style.pointerEvents = 'none';
         state.exitingPanel = shownPanel;
         displayedTab.current = active;
 
-        const toHeight = panelsWrap.getBoundingClientRect().height;
+        const toRect = panelsWrap.getBoundingClientRect();
+        const toHeight = toRect.height;
+        const toWidth = toRect.width;
+        const animateHeight = (fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5;
+        const animateWidth = (fromWidth > 0 || toWidth > 0) && Math.abs(toWidth - fromWidth) > 0.5;
         panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
 
-        // All 3 motions (segmented pill, outer height, and cross-slide panels) run in lockstep.
-        if ((fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5) {
+        // All 3 motions (segmented pill, outer height/width, and cross-slide panels) run in lockstep.
+        if (animateHeight || animateWidth) {
+            const fromFrame = {};
+            const toFrame = {};
+            if (animateHeight) {
+                fromFrame.height = `${fromHeight}px`;
+                toFrame.height = `${toHeight}px`;
+            }
+            if (animateWidth) {
+                fromFrame.width = `${fromWidth}px`;
+                toFrame.width = `${toWidth}px`;
+            }
             panelsWrap.style.overflow = 'hidden';
-            const heightAnim = panelsWrap.animate(
-                [
-                    { height: `${fromHeight}px` },
-                    { height: `${toHeight}px` },
-                ],
+            const sizeAnim = panelsWrap.animate(
+                [fromFrame, toFrame],
                 { duration: TAB_HEIGHT_DURATION, easing: TAB_MOTION_EASING }
             );
-            state.height = heightAnim;
-            const clearHeight = () => {
-                if (state.height === heightAnim) {
+            state.height = sizeAnim;
+            const clearSize = () => {
+                if (state.height === sizeAnim) {
                     state.height = null;
                     panelsWrap.style.overflow = '';
                 }
             };
-            heightAnim.addEventListener('finish', clearHeight, { once: true });
-            heightAnim.addEventListener('cancel', clearHeight, { once: true });
+            sizeAnim.addEventListener('finish', clearSize, { once: true });
+            sizeAnim.addEventListener('cancel', clearSize, { once: true });
         }
 
         const exitAnim = shownPanel.animate(
@@ -250,7 +270,7 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         enterAnim.addEventListener('cancel', clearEnter, { once: true });
 
         return undefined;
-    }, [active, keyId, panelsWrapRef, panelCount]);
+    }, [active, keyId, panelsWrapRef, panelCount, resetKey]);
 
     useEffect(() => () => {
         const state = animStateRef.current;

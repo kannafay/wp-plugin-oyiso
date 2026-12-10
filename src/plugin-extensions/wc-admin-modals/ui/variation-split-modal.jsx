@@ -5,7 +5,10 @@ import { WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendA
 
 export function VariationSplitModal({ session, onClose }) {
     const open = Boolean(session);
-    const productIds = Array.isArray(session?.productIds) ? session.productIds : [];
+    const lastSessionRef = useRef(null);
+    if (session) lastSessionRef.current = session;
+    const displaySession = session || lastSessionRef.current;
+    const productIds = Array.isArray(displaySession?.productIds) ? displaySession.productIds : [];
     const total = productIds.length;
 
     const [phase, setPhase] = useState('ready'); // 'empty' | 'ready' | 'running' | 'stopped' | 'done'
