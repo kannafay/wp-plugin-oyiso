@@ -248,6 +248,7 @@ final class Oyiso_Admin_Settings
             'store' => self::storeMetrics(),
             'products' => self::productMetrics($values),
             'posts' => self::contentMetrics($values),
+            'pages' => self::pageMetrics($values),
             'environment' => self::environmentMetrics(),
             'adminBar' => [
                 'productTable' => [
@@ -734,6 +735,69 @@ final class Oyiso_Admin_Settings
         ];
     }
 
+    /** @return array<string, mixed>|null */
+    private static function latestEntry(
+        object $wpdb,
+        string $postType,
+        string $status,
+        DateTimeImmutable $now,
+        DateTimeZone $tz,
+        string $orderColumn = 'post_date'
+    ): ?array {
+        if (!method_exists($wpdb, 'get_row') || !method_exists($wpdb, 'prepare') || empty($wpdb->posts)) {
+            return null;
+        }
+        $column = $orderColumn === 'post_modified' ? 'post_modified' : 'post_date';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT ID, post_title, {$column} AS entry_date
+             FROM {$wpdb->posts}
+             WHERE post_type = %s AND post_status = %s
+             ORDER BY {$column} DESC, ID DESC
+             LIMIT 1",
+            $postType,
+            $status
+        ), ARRAY_A);
+        if (!is_array($row) || empty($row['ID'])) {
+            return null;
+        }
+        $id = (int) $row['ID'];
+        $rawTitle = trim((string) ($row['post_title'] ?? ''));
+        if ($rawTitle !== '') {
+            if (function_exists('wp_strip_all_tags')) {
+                $rawTitle = wp_strip_all_tags($rawTitle);
+            }
+            $title = html_entity_decode($rawTitle, ENT_QUOTES, 'UTF-8');
+        } else {
+            $title = '(无标题)';
+        }
+        $dateRaw = trim((string) ($row['entry_date'] ?? ''));
+        $dateShort = '';
+        $dateFull = '';
+        if ($dateRaw !== '' && $dateRaw !== '0000-00-00 00:00:00') {
+            try {
+                $dt = new DateTimeImmutable($dateRaw, $tz);
+                $dateFull = $dt->format('Y-m-d H:i');
+                $dateShort = $dt->format('Y') === $now->format('Y')
+                    ? $dt->format('m-d H:i')
+                    : $dt->format('Y-m-d');
+            } catch (Throwable) {
+                $dateFull = $dateRaw;
+                $dateShort = $dateRaw;
+            }
+        }
+        $editUrl = function_exists('get_edit_post_link') ? (string) get_edit_post_link($id, 'raw') : '';
+        if ($editUrl === '' && function_exists('admin_url')) {
+            $editUrl = admin_url('post.php?post=' . $id . '&action=edit');
+        }
+        return [
+            'id' => $id,
+            'title' => $title,
+            'date' => $dateShort,
+            'dateFull' => $dateFull,
+            'url' => $editUrl,
+        ];
+    }
+
     /** @param array<string, mixed> $values
      *  @return array<string, mixed>|null
      */
@@ -755,20 +819,21 @@ final class Oyiso_Admin_Settings
 
         $countsRow = $wpdb->get_row($wpdb->prepare(
             "SELECT
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' THEN 1 ELSE 0 END) AS posts_published,
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'draft' THEN 1 ELSE 0 END) AS posts_draft,
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'pending' THEN 1 ELSE 0 END) AS posts_pending,
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'future' THEN 1 ELSE 0 END) AS posts_scheduled,
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent7,
-                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent30,
-                SUM(CASE WHEN post_type = 'page' AND post_status = 'publish' THEN 1 ELSE 0 END) AS pages_published,
-                SUM(CASE WHEN post_type = 'page' AND post_status = 'draft' THEN 1 ELSE 0 END) AS pages_draft
+                SUM(CASE WHEN post_status = 'publish' THEN 1 ELSE 0 END) AS posts_published,
+                SUM(CASE WHEN post_status = 'draft' THEN 1 ELSE 0 END) AS posts_draft,
+                SUM(CASE WHEN post_status = 'pending' THEN 1 ELSE 0 END) AS posts_pending,
+                SUM(CASE WHEN post_status = 'future' THEN 1 ELSE 0 END) AS posts_scheduled,
+                SUM(CASE WHEN post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent7,
+                SUM(CASE WHEN post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent30
              FROM {$wpdb->posts}
-             WHERE post_type IN ('post', 'page') AND post_status IN ('publish', 'draft', 'pending', 'future')",
+             WHERE post_type = 'post' AND post_status IN ('publish', 'draft', 'pending', 'future')",
             $days7Start,
             $days30Start
         ), ARRAY_A);
         $countsRow = is_array($countsRow) ? $countsRow : [];
+
+        $latestPublished = self::latestEntry($wpdb, 'post', 'publish', $now, $tz, 'post_date');
+        $latestScheduled = self::latestEntry($wpdb, 'post', 'future', $now, $tz, 'post_date');
 
         $commentsDisabled = !empty($values['opt-disable-comments']);
         $pendingComments = 0;
@@ -787,7 +852,7 @@ final class Oyiso_Admin_Settings
 
         $allUrl = admin_url('edit.php');
         $publishedUrl = admin_url('edit.php?post_status=publish');
-        $pagesUrl = admin_url('edit.php?post_type=page');
+        $scheduledUrl = admin_url('edit.php?post_status=future');
         $commentsUrl = admin_url('edit-comments.php?comment_status=moderated');
         $viewsUrl = $viewsColumn
             ? admin_url('edit.php?orderby=oyiso_view_count&order=desc')
@@ -801,8 +866,8 @@ final class Oyiso_Admin_Settings
             'scheduled' => max(0, (int) ($countsRow['posts_scheduled'] ?? 0)),
             'recent7d' => max(0, (int) ($countsRow['posts_recent7'] ?? 0)),
             'recent30d' => max(0, (int) ($countsRow['posts_recent30'] ?? 0)),
-            'pagesPublished' => max(0, (int) ($countsRow['pages_published'] ?? 0)),
-            'pagesDraft' => max(0, (int) ($countsRow['pages_draft'] ?? 0)),
+            'latestPublished' => $latestPublished,
+            'latestScheduled' => $latestScheduled,
             'pendingComments' => $pendingComments,
             'commentsDisabled' => $commentsDisabled,
             'viewsEnabled' => $viewsEnabled,
@@ -813,8 +878,78 @@ final class Oyiso_Admin_Settings
             'links' => [
                 'all' => $allUrl,
                 'published' => $publishedUrl,
-                'pages' => $pagesUrl,
+                'scheduled' => $scheduledUrl,
                 'comments' => $commentsUrl,
+                'views' => $viewsUrl,
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $values
+     *  @return array<string, mixed>|null
+     */
+    public static function pageMetrics(array $values = []): ?array
+    {
+        if (!function_exists('current_user_can') || !(current_user_can('manage_options') || current_user_can('edit_pages'))) {
+            return null;
+        }
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || !method_exists($wpdb, 'get_row') || empty($wpdb->posts)) {
+            return null;
+        }
+
+        $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $now = new DateTimeImmutable('now', $tz);
+        $todayStart = $now->setTime(0, 0, 0);
+
+        $countsRow = $wpdb->get_row(
+            "SELECT
+                SUM(CASE WHEN post_status = 'publish' THEN 1 ELSE 0 END) AS pages_published,
+                SUM(CASE WHEN post_status = 'draft' THEN 1 ELSE 0 END) AS pages_draft,
+                SUM(CASE WHEN post_status = 'pending' THEN 1 ELSE 0 END) AS pages_pending,
+                SUM(CASE WHEN post_status = 'future' THEN 1 ELSE 0 END) AS pages_scheduled
+             FROM {$wpdb->posts}
+             WHERE post_type = 'page' AND post_status IN ('publish', 'draft', 'pending', 'future')",
+            ARRAY_A
+        );
+        $countsRow = is_array($countsRow) ? $countsRow : [];
+
+        $latestPublished = self::latestEntry($wpdb, 'page', 'publish', $now, $tz, 'post_date');
+        $latestDraft = self::latestEntry($wpdb, 'page', 'draft', $now, $tz, 'post_modified');
+
+        $viewOpts = is_array($values['oyiso_content_view_metrics_options'] ?? null) ? $values['oyiso_content_view_metrics_options'] : [];
+        $viewsEnabled = !array_key_exists('oyiso_content_view_metrics_page_enabled', $viewOpts)
+            ? true
+            : !empty($viewOpts['oyiso_content_view_metrics_page_enabled']);
+        $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_page_show_column']);
+        $views = self::viewMetricsSummary('page', $todayStart);
+
+        $allUrl = admin_url('edit.php?post_type=page');
+        $publishedUrl = admin_url('edit.php?post_type=page&post_status=publish');
+        $draftUrl = admin_url('edit.php?post_type=page&post_status=draft');
+        $scheduledUrl = admin_url('edit.php?post_type=page&post_status=future');
+        $viewsUrl = $viewsColumn
+            ? admin_url('edit.php?post_type=page&orderby=oyiso_view_count&order=desc')
+            : $publishedUrl;
+
+        return [
+            'updatedAt' => $now->format('H:i'),
+            'published' => max(0, (int) ($countsRow['pages_published'] ?? 0)),
+            'draft' => max(0, (int) ($countsRow['pages_draft'] ?? 0)),
+            'pending' => max(0, (int) ($countsRow['pages_pending'] ?? 0)),
+            'scheduled' => max(0, (int) ($countsRow['pages_scheduled'] ?? 0)),
+            'latestPublished' => $latestPublished,
+            'latestDraft' => $latestDraft,
+            'viewsEnabled' => $viewsEnabled,
+            'viewsTotal' => $views['total'],
+            'viewsTotalFormatted' => $views['totalFormatted'],
+            'views7d' => $views['recent7d'],
+            'views7dFormatted' => $views['recent7dFormatted'],
+            'links' => [
+                'all' => $allUrl,
+                'published' => $publishedUrl,
+                'draft' => $draftUrl,
+                'scheduled' => $scheduledUrl,
                 'views' => $viewsUrl,
             ],
         ];
@@ -834,6 +969,25 @@ final class Oyiso_Admin_Settings
 
         $phpVer = PHP_VERSION;
         $phpTone = version_compare($phpVer, '8.1', '<') ? 'warning' : 'neutral';
+
+        global $wpdb;
+        $dbLabel = '—';
+        if (isset($wpdb) && is_object($wpdb)) {
+            $dbVer = method_exists($wpdb, 'db_version') ? trim((string) $wpdb->db_version()) : '';
+            $dbInfo = method_exists($wpdb, 'db_server_info') ? trim((string) $wpdb->db_server_info()) : '';
+            if ($dbInfo === '' && method_exists($wpdb, 'get_var')) {
+                $dbInfo = trim((string) $wpdb->get_var('SELECT VERSION()'));
+            }
+            if ($dbVer === '' && $dbInfo !== '' && preg_match('/\d+(?:\.\d+)+/', $dbInfo, $match)) {
+                $dbVer = $match[0];
+            }
+            if ($dbVer !== '') {
+                $engine = stripos($dbInfo, 'mariadb') !== false
+                    ? 'MariaDB'
+                    : (stripos($dbInfo, 'sqlite') !== false ? 'SQLite' : 'MySQL');
+                $dbLabel = $engine . ' ' . $dbVer;
+            }
+        }
 
         $themeName = '';
         if (function_exists('wp_get_theme')) {
@@ -869,6 +1023,13 @@ final class Oyiso_Admin_Settings
                     'label' => 'PHP',
                     'value' => $phpVer,
                     'tone' => $phpTone,
+                    'url' => $siteHealthUrl,
+                ],
+                [
+                    'id' => 'database',
+                    'label' => '数据库',
+                    'value' => $dbLabel,
+                    'tone' => 'neutral',
                     'url' => $siteHealthUrl,
                 ],
                 [

@@ -8,6 +8,7 @@ import {
     Compass,
     Download,
     FileText,
+    LayoutTemplate,
     Package,
     RefreshCw,
     Server,
@@ -268,54 +269,97 @@ function ProductsMetricsPanel({ products, onGo }) {
     );
 }
 
+function MetricLatestRow({ item, emptyLabel, dataRole }) {
+    if (!item || !item.title) {
+        return (
+            <span className="oyiso-store-metric-latest-empty" data-latest={dataRole}>
+                {emptyLabel}
+            </span>
+        );
+    }
+    const tooltip = item.dateFull ? `${item.title}（${item.dateFull}）` : item.title;
+    const content = (
+        <>
+            <span className="oyiso-store-metric-latest-tag">最新</span>
+            <span className="oyiso-store-metric-latest-title">{item.title}</span>
+            {item.date ? <span className="oyiso-store-metric-latest-date">{item.date}</span> : null}
+        </>
+    );
+    if (item.url) {
+        return (
+            <SettingsTooltip content={tooltip} side="bottom">
+                <a className="oyiso-store-metric-latest" href={item.url} data-latest={dataRole}>
+                    {content}
+                </a>
+            </SettingsTooltip>
+        );
+    }
+    return (
+        <SettingsTooltip content={tooltip} side="bottom">
+            <span className="oyiso-store-metric-latest" data-latest={dataRole}>
+                {content}
+            </span>
+        </SettingsTooltip>
+    );
+}
+
 function PostsMetricsPanel({ posts, onGo }) {
     const links = posts.links || {};
     const draft = Number(posts.draft) || 0;
     const pending = Number(posts.pending) || 0;
     const scheduled = Number(posts.scheduled) || 0;
-    const recent30d = Number(posts.recent30d) || 0;
-    const pagesDraft = Number(posts.pagesDraft) || 0;
     const pendingComments = Number(posts.pendingComments) || 0;
     const viewsEnabled = posts.viewsEnabled !== false;
 
-    const postSubParts = [`草稿 ${draft}`, `计划 ${scheduled}`];
-    if (pending > 0) postSubParts.push(`待审 ${pending}`);
-
-    const pagesSub = pagesDraft > 0
-        ? `草稿 ${pagesDraft}`
-        : recent30d > 0
-            ? `近 30 天文章 +${recent30d}`
-            : '已发布页面';
+    const publishedMeta = [`草稿 ${draft}`];
+    if (pending > 0) publishedMeta.push(`待审 ${pending}`);
 
     return (
         <div className="oyiso-store-metrics" data-columns="3" data-oyiso-posts-overview="">
-            <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="posts-published">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">已发布文章</span>
-                    {!posts.commentsDisabled && pendingComments > 0 ? (
-                        <span className="oyiso-badge" data-tone="warning">待审评论 {pendingComments}</span>
-                    ) : (
-                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    )}
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {posts.published ?? 0}
-                    <small>篇</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">{postSubParts.join(' · ')}</span>
-            </a>
+            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-published">
+                <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">已发布文章</span>
+                        {!posts.commentsDisabled && pendingComments > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">待审评论 {pendingComments}</span>
+                        ) : (
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        )}
+                    </div>
+                    <div className="oyiso-store-metric-value-row">
+                        <strong className="oyiso-store-metric-value">
+                            {posts.published ?? 0}
+                            <small>篇</small>
+                        </strong>
+                        <span className="oyiso-store-metric-meta">{publishedMeta.join(' · ')}</span>
+                    </div>
+                </a>
+                <MetricLatestRow
+                    item={posts.latestPublished}
+                    emptyLabel="暂无已发布文章"
+                    dataRole="posts-published"
+                />
+            </div>
 
-            <a className="oyiso-store-metric" href={links.pages || '#'} data-metric="posts-pages">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">独立页面</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {posts.pagesPublished ?? 0}
-                    <small>个</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">{pagesSub}</span>
-            </a>
+            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-scheduled">
+                <a className="oyiso-store-metric-main" href={links.scheduled || links.all || '#'}>
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">计划文章</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <div className="oyiso-store-metric-value-row">
+                        <strong className="oyiso-store-metric-value">
+                            {scheduled}
+                            <small>篇</small>
+                        </strong>
+                    </div>
+                </a>
+                <MetricLatestRow
+                    item={posts.latestScheduled}
+                    emptyLabel="暂无计划文章"
+                    dataRole="posts-scheduled"
+                />
+            </div>
 
             <a
                 className="oyiso-store-metric"
@@ -339,7 +383,83 @@ function PostsMetricsPanel({ posts, onGo }) {
     );
 }
 
-function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
+function PagesMetricsPanel({ pages, onGo }) {
+    const links = pages.links || {};
+    const draft = Number(pages.draft) || 0;
+    const pending = Number(pages.pending) || 0;
+    const scheduled = Number(pages.scheduled) || 0;
+    const viewsEnabled = pages.viewsEnabled !== false;
+
+    const draftMeta = [];
+    if (scheduled > 0) draftMeta.push(`计划 ${scheduled}`);
+    if (pending > 0) draftMeta.push(`待审 ${pending}`);
+
+    return (
+        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-pages-overview="">
+            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-published">
+                <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">已发布页面</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <div className="oyiso-store-metric-value-row">
+                        <strong className="oyiso-store-metric-value">
+                            {pages.published ?? 0}
+                            <small>个</small>
+                        </strong>
+                    </div>
+                </a>
+                <MetricLatestRow
+                    item={pages.latestPublished}
+                    emptyLabel="暂无已发布页面"
+                    dataRole="pages-published"
+                />
+            </div>
+
+            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-draft">
+                <a className="oyiso-store-metric-main" href={links.draft || links.all || '#'}>
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">草稿页面</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <div className="oyiso-store-metric-value-row">
+                        <strong className="oyiso-store-metric-value">
+                            {draft}
+                            <small>个</small>
+                        </strong>
+                        {draftMeta.length ? <span className="oyiso-store-metric-meta">{draftMeta.join(' · ')}</span> : null}
+                    </div>
+                </a>
+                <MetricLatestRow
+                    item={pages.latestDraft}
+                    emptyLabel="暂无草稿页面"
+                    dataRole="pages-draft"
+                />
+            </div>
+
+            <a
+                className="oyiso-store-metric"
+                href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                data-metric="pages-views"
+            >
+                <div className="oyiso-store-metric-head">
+                    <span className="oyiso-store-metric-label">页面浏览</span>
+                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                </div>
+                <strong className="oyiso-store-metric-value">
+                    {pages.viewsTotalFormatted ?? String(pages.viewsTotal ?? 0)}
+                    <small>次</small>
+                </strong>
+                <span className="oyiso-store-metric-sub">
+                    {viewsEnabled ? `近 7 天 +${pages.views7dFormatted ?? String(pages.views7d ?? 0)}` : '未开启统计'}
+                </span>
+            </a>
+        </div>
+    );
+}
+
+function SiteDataCard({ store, products, posts, pages, refreshing, onRefresh, onGo }) {
     const productsAlerts = Number(products?.stockAlerts ?? ((Number(products?.outOfStock) || 0) + (Number(products?.lowStock) || 0))) || 0;
     const postsAlerts = posts && !posts.commentsDisabled ? (Number(posts.pendingComments) || 0) : 0;
 
@@ -372,21 +492,30 @@ function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
                     : '文章',
             });
         }
+        if (pages) {
+            list.push({
+                value: 'pages',
+                title: '页面',
+                icon: <LayoutTemplate size={13.5} strokeWidth={1.9} aria-hidden="true" />,
+            });
+        }
         return list;
-    }, [store, products, posts, productsAlerts, postsAlerts]);
+    }, [store, products, posts, pages, productsAlerts, postsAlerts]);
 
     const [periodKey, setPeriodKey] = useState('today');
 
     if (!tabs.length) return null;
 
-    const updatedAt = store?.updatedAt || posts?.updatedAt || '';
+    const updatedAt = store?.updatedAt || posts?.updatedAt || pages?.updatedAt || '';
 
     const renderHeadControls = activeKey => {
         const rightLink = activeKey === 'sales'
             ? (store?.links?.analytics ? { href: store.links.analytics, label: 'WC 报表' } : null)
             : activeKey === 'products'
                 ? (products?.links?.all ? { href: products.links.all, label: '全部商品' } : null)
-                : (posts?.links?.all ? { href: posts.links.all, label: '全部文章' } : null);
+                : activeKey === 'pages'
+                    ? (pages?.links?.all ? { href: pages.links.all, label: '全部页面' } : null)
+                    : (posts?.links?.all ? { href: posts.links.all, label: '全部文章' } : null);
 
         return (
             <div className="oyiso-store-card-controls">
@@ -446,17 +575,27 @@ function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
         if (tabValue === 'posts' && posts) {
             return <PostsMetricsPanel posts={posts} onGo={onGo} />;
         }
+        if (tabValue === 'pages' && pages) {
+            return <PagesMetricsPanel pages={pages} onGo={onGo} />;
+        }
         return null;
     };
 
     if (tabs.length === 1) {
         const only = tabs[0];
+        const singleTitle = only.value === 'sales'
+            ? '商店销售概览'
+            : only.value === 'products'
+                ? '商品情况'
+                : only.value === 'pages'
+                    ? '页面情况'
+                    : '文章情况';
         return (
             <section className="oyiso-store-card" data-oyiso-store-overview="">
                 <div className="oyiso-store-card-head">
                     <div className="oyiso-store-card-title">
                         <span className="oyiso-overview-group-icon" aria-hidden="true">{only.icon}</span>
-                        <h2>{only.value === 'sales' ? '商店销售概览' : only.value === 'products' ? '商品情况' : '文章情况'}</h2>
+                        <h2>{singleTitle}</h2>
                         {updatedAt ? (
                             <span className="oyiso-store-updated">
                                 {only.value === 'sales' && store?.currency ? `${store.currency} · ` : ''}更新于 {updatedAt}
@@ -658,11 +797,12 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                 </div>
             )}
 
-            {data.store || data.products || data.posts ? (
+            {data.store || data.products || data.posts || data.pages ? (
                 <SiteDataCard
                     store={data.store}
                     products={data.products}
                     posts={data.posts}
+                    pages={data.pages}
                     refreshing={Boolean(refreshingOverview)}
                     onRefresh={onRefreshOverview}
                     onGo={go}

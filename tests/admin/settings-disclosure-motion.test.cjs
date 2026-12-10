@@ -2402,11 +2402,23 @@ test('overview renders product and post insight cards alongside 3-column sales m
                     published: 14,
                     draft: 3,
                     pending: 0,
-                    scheduled: 1,
+                    scheduled: 2,
                     recent7d: 2,
                     recent30d: 5,
-                    pagesPublished: 7,
-                    pagesDraft: 1,
+                    latestPublished: {
+                        id: 101,
+                        title: '新品指南：如何选择口感',
+                        date: '12-10 14:20',
+                        dateFull: '2026-12-10 14:20',
+                        url: '#edit-post-101',
+                    },
+                    latestScheduled: {
+                        id: 102,
+                        title: '圣诞季促销预告',
+                        date: '12-18 09:00',
+                        dateFull: '2026-12-18 09:00',
+                        url: '#edit-post-102',
+                    },
                     pendingComments: 4,
                     commentsDisabled: false,
                     viewsEnabled: true,
@@ -2414,13 +2426,41 @@ test('overview renders product and post insight cards alongside 3-column sales m
                     viewsTotalFormatted: '1.25万',
                     views7d: 420,
                     views7dFormatted: '420',
-                    links: { all: '#all-posts', published: '#pub-posts', pages: '#pages', comments: '#comments', views: '#post-views' },
+                    links: { all: '#all-posts', published: '#pub-posts', scheduled: '#scheduled-posts', comments: '#comments', views: '#post-views' },
+                },
+                pages: {
+                    updatedAt: '12:07',
+                    published: 7,
+                    draft: 2,
+                    pending: 0,
+                    scheduled: 0,
+                    latestPublished: {
+                        id: 201,
+                        title: '关于我们',
+                        date: '12-08 11:00',
+                        dateFull: '2026-12-08 11:00',
+                        url: '#edit-page-201',
+                    },
+                    latestDraft: {
+                        id: 202,
+                        title: '冬季活动落地页',
+                        date: '12-09 18:10',
+                        dateFull: '2026-12-09 18:10',
+                        url: '#edit-page-202',
+                    },
+                    viewsEnabled: true,
+                    viewsTotal: 3420,
+                    viewsTotalFormatted: '3,420',
+                    views7d: 185,
+                    views7dFormatted: '185',
+                    links: { all: '#all-pages', published: '#pub-pages', draft: '#draft-pages', scheduled: '#scheduled-pages', views: '#page-views' },
                 },
                 environment: {
                     items: [
                         { id: 'wordpress', label: 'WordPress', value: 'v7.0', tone: 'neutral', url: '#updates' },
                         { id: 'woocommerce', label: 'WooCommerce', value: 'v9.8.1', tone: 'success', url: '#wc-status' },
                         { id: 'php', label: 'PHP', value: '8.3.12', tone: 'neutral', url: '#site-health' },
+                        { id: 'database', label: '数据库', value: 'MySQL 8.0.36', tone: 'neutral', url: '#site-health' },
                         { id: 'theme', label: '当前主题', value: 'Woodmart', tone: 'neutral', url: '#themes' },
                     ],
                 },
@@ -2432,7 +2472,7 @@ test('overview renders product and post insight cards alongside 3-column sales m
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
 
-    // Sales tab renders 3 columns by default (no duplicate catalog tile) with SettingsSegmentedTabs + icons for 销售 / 商品 / 文章
+    // Sales tab renders 3 columns by default (no duplicate catalog tile) with SettingsSegmentedTabs + icons for 销售 / 商品 / 文章 / 页面
     const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
     assert.ok(storeCard);
     assert.equal(storeCard.querySelector('.oyiso-store-metrics').getAttribute('data-columns'), '3');
@@ -2440,14 +2480,17 @@ test('overview renders product and post insight cards alongside 3-column sales m
     assert.ok(storeCard.querySelector('[data-settings-tab-panels="oyiso-overview-data"]'), 'uses shared SettingsSegmentedTabs panel container');
     const productsPanelWrap = storeCard.querySelector('[data-oyiso-products-overview]').closest('[data-settings-tab]');
     const postsPanelWrap = storeCard.querySelector('[data-oyiso-posts-overview]').closest('[data-settings-tab]');
+    const pagesPanelWrap = storeCard.querySelector('[data-oyiso-pages-overview]').closest('[data-settings-tab]');
     assert.equal(productsPanelWrap.hidden, true, 'inactive 商品 tab panel starts hidden');
     assert.equal(postsPanelWrap.hidden, true, 'inactive 文章 tab panel starts hidden');
+    assert.equal(pagesPanelWrap.hidden, true, 'inactive 页面 tab panel starts hidden');
 
     // Switch to 商品 tab
     const salesTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('销售'));
     const productsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('商品'));
     const postsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('文章'));
-    assert.ok(salesTab?.querySelector('svg') && productsTab?.querySelector('svg') && postsTab?.querySelector('svg'), 'all three domain tabs render icons');
+    const pagesTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('页面'));
+    assert.ok(salesTab?.querySelector('svg') && productsTab?.querySelector('svg') && postsTab?.querySelector('svg') && pagesTab?.querySelector('svg'), 'all four domain tabs render icons');
     productsTab.click();
     await settle();
 
@@ -2460,7 +2503,7 @@ test('overview renders product and post insight cards alongside 3-column sales m
     assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('1,280'));
     assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
 
-    // Switch to 文章 tab
+    // Switch to 文章 tab: 已发布文章 / 计划文章 / 文章浏览 with separate latest entries
     postsTab.click();
     await settle();
 
@@ -2468,17 +2511,36 @@ test('overview renders product and post insight cards alongside 3-column sales m
     const postsPanel = storeCard.querySelector('[data-oyiso-posts-overview]');
     assert.ok(postsPanel.textContent.includes('待审评论 4'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
-    assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('草稿 3 · 计划 1'));
-    assert.ok(postsPanel.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('草稿 3'));
+    assert.ok(postsPanel.querySelector('[data-latest="posts-published"]').textContent.includes('新品指南：如何选择口感'));
+    assert.equal(postsPanel.querySelector('[data-latest="posts-published"]').getAttribute('href'), '#edit-post-101');
+    assert.ok(postsPanel.querySelector('[data-metric="posts-scheduled"]').textContent.includes('2'));
+    assert.ok(postsPanel.querySelector('[data-latest="posts-scheduled"]').textContent.includes('圣诞季促销预告'));
+    assert.equal(postsPanel.querySelector('[data-latest="posts-scheduled"]').getAttribute('href'), '#edit-post-102');
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));
 
-    // Environment card renders as a standard 1-column card in the 3x2 grid
+    // Switch to 页面 tab: 已发布页面 / 草稿页面 / 页面浏览
+    pagesTab.click();
+    await settle();
+
+    assert.equal(pagesPanelWrap.hidden, false, 'page panel becomes visible on 页面 tab');
+    const pagesPanel = storeCard.querySelector('[data-oyiso-pages-overview]');
+    assert.ok(pagesPanel.querySelector('[data-metric="pages-published"]').textContent.includes('7'));
+    assert.ok(pagesPanel.querySelector('[data-latest="pages-published"]').textContent.includes('关于我们'));
+    assert.equal(pagesPanel.querySelector('[data-latest="pages-published"]').getAttribute('href'), '#edit-page-201');
+    assert.ok(pagesPanel.querySelector('[data-metric="pages-draft"]').textContent.includes('2'));
+    assert.ok(pagesPanel.querySelector('[data-latest="pages-draft"]').textContent.includes('冬季活动落地页'));
+    assert.ok(pagesPanel.querySelector('[data-metric="pages-views"]').textContent.includes('3,420'));
+    assert.ok(pagesPanel.querySelector('[data-metric="pages-views"]').textContent.includes('+185'));
+
+    // Environment card renders as a standard 1-column card in the 3x2 grid including database
     const envCard = f.document.querySelector('[data-overview-group="environment"]');
     assert.ok(envCard, 'environment card should render in overview grid');
     assert.equal(envCard.classList.contains('oyiso-overview-group-wide'), false);
     assert.ok(envCard.textContent.includes('WordPress') && envCard.textContent.includes('v7.0'));
     assert.ok(envCard.textContent.includes('WooCommerce') && envCard.textContent.includes('v9.8.1'));
+    assert.ok(envCard.textContent.includes('数据库') && envCard.textContent.includes('MySQL 8.0.36'));
     assert.ok(envCard.textContent.includes('Woodmart'));
 });
 
