@@ -1,5 +1,15 @@
-import { useMemo, useState } from '@wordpress/element';
+import { useId, useMemo, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
+import {
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    CartesianGrid,
+    LabelList,
+    XAxis,
+    YAxis,
+} from 'recharts';
 import {
     AlertTriangle,
     ArrowUpRight,
@@ -17,6 +27,7 @@ import {
     TrendingDown,
     TrendingUp,
 } from 'lucide-react';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from './chart';
 import { SettingsSegmentedControl, SettingsSegmentedTabs, SettingsTooltip } from './form-controls';
 import { categoryIcons } from './settings-navigation';
 
@@ -26,35 +37,264 @@ const PERIOD_ITEMS = [
     { key: 'month', value: 'month', label: '本月' },
 ];
 
-function StoreSparkline({ daily }) {
-    const items = Array.isArray(daily) ? daily : [];
-    const maxRev = useMemo(
-        () => items.reduce((max, item) => Math.max(max, Number(item.revenue) || 0), 0),
-        [items]
+const CHART_RANGE_ITEMS = [
+    { key: 'days7', value: 'days7', label: '近 7 天' },
+    { key: 'days30', value: 'days30', label: '近 30 天' },
+];
+
+const REVENUE_CHART_CONFIG = {
+    revenue: {
+        label: '销售额',
+        color: 'var(--oyiso-chart-1, #3858e9)',
+    },
+};
+
+const RANKING_CHART_CONFIG = {
+    qty: {
+        label: '销售数量',
+        color: 'var(--oyiso-chart-2, #4f6ef7)',
+    },
+};
+
+function formatCompactMoney(value, symbol = '', position = 'left') {
+    const num = Number(value) || 0;
+    const abs = Math.abs(num);
+    let text;
+    if (abs >= 1000000) text = `${(num / 1000000).toFixed(abs >= 10000000 ? 0 : 1).replace(/\.0$/, '')}M`;
+    else if (abs >= 1000) text = `${(num / 1000).toFixed(abs >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+    else text = Number.isInteger(num) ? String(num) : num.toFixed(0);
+    if (!symbol) return text;
+    if (position === 'right') return `${text}${symbol}`;
+    if (position === 'right_space') return `${text} ${symbol}`;
+    if (position === 'left_space') return `${symbol} ${text}`;
+    return `${symbol}${text}`;
+}
+
+function truncateLabel(text, max = 14) {
+    const str = String(text || '').trim();
+    if (!str) return '—';
+    const chars = Array.from(str);
+    return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
+}
+
+function SalesChartsPanel({ store }) {
+    const [chartRange, setChartRange] = useState('days7');
+    const rawGradientId = useId();
+    const gradientId = `oyiso-sales-fill-${rawGradientId.replace(/:/g, '')}`;
+
+    const daily30 = useMemo(
+        () => (Array.isArray(store.daily30) && store.daily30.length
+            ? store.daily30
+            : (Array.isArray(store.daily7) ? store.daily7 : [])),
+        [store.daily30, store.daily7]
     );
-    if (!items.length) return null;
+    const daily7 = useMemo(
+        () => (Array.isArray(store.daily7) && store.daily7.length
+            ? store.daily7
+            : daily30.slice(-7)),
+        [store.daily7, daily30]
+    );
+
+    const activeDaily = chartRange === 'days30' ? daily30 : daily7;
+    const maxRevenue = useMemo(
+        () => activeDaily.reduce((max, item) => Math.max(max, Number(item.revenue) || 0), 0),
+        [activeDaily]
+    );
+    const windowSummary = useMemo(() => {
+        let rev = 0;
+        let orders = 0;
+        for (const item of activeDaily) {
+            rev += Number(item.revenue) || 0;
+            orders += Number(item.orders) || 0;
+        }
+        return { revenue: rev, orders };
+    }, [activeDaily]);
+
+    const rawProducts = chartRange === 'days30'
+        ? (Array.isArray(store.topProducts?.days30) ? store.topProducts.days30 : [])
+        : (Array.isArray(store.topProducts?.days7) ? store.topProducts.days7 : []);
+
+    const rankingData = useMemo(
+        () => rawProducts.map(item => ({
+            ...item,
+            qty: Number(item.qty) || 0,
+            shortName: truncateLabel(item.name, 14),
+        })),
+        [rawProducts]
+    );
+
+    const totalQty = chartRange === 'days30'
+        ? (Number(store.topProducts?.totalQty30) || rankingData.reduce((sum, item) => sum + item.qty, 0))
+        : (Number(store.topProducts?.totalQty7) || rankingData.reduce((sum, item) => sum + item.qty, 0));
+
+    if (!daily30.length && !rankingData.length && !store.topProducts) {
+        return null;
+    }
+
+    const symbol = store.currencySymbol || '';
+    const position = store.currencyPosition || 'left';
+    const rangeSpan = activeDaily.length >= 2
+        ? `${activeDaily[0].label} – ${activeDaily[activeDaily.length - 1].label}`
+        : '';
+    const reducedMotion = typeof window !== 'undefined'
+        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const rangeLabel = chartRange === 'days30' ? '近 30 天' : '近 7 天';
+
+    const formatWindowTotal = () => {
+        if (chartRange === 'days7' && store.periods?.days7?.revenueFormatted) {
+            return store.periods.days7.revenueFormatted;
+        }
+        const rounded = windowSummary.revenue.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        if (!symbol) return rounded;
+        if (position === 'right') return `${rounded}${symbol}`;
+        if (position === 'right_space') return `${rounded} ${symbol}`;
+        if (position === 'left_space') return `${symbol} ${rounded}`;
+        return `${symbol}${rounded}`;
+    };
+
+    const barHeight = 224;
+    const barSize = rankingData.length >= 7 ? 16 : 20;
 
     return (
-        <div className="oyiso-store-spark" aria-label="近 7 天销售趋势">
-            {items.map((item, idx) => {
-                const rev = Number(item.revenue) || 0;
-                const ratio = maxRev > 0 ? Math.max(0.14, rev / maxRev) : 0.14;
-                const isToday = idx === items.length - 1;
-                return (
-                    <SettingsTooltip
-                        key={item.date || idx}
-                        content={`${item.label}：${item.revenueFormatted}（${item.orders} 单）`}
-                        side="top"
-                    >
-                        <span
-                            className="oyiso-store-spark-bar"
-                            data-today={isToday ? 'true' : undefined}
-                            data-empty={rev <= 0 ? 'true' : undefined}
-                            style={{ '--bar-scale': ratio.toFixed(3) }}
-                        />
-                    </SettingsTooltip>
-                );
-            })}
+        <div className="oyiso-sales-charts-wrap" data-oyiso-sales-charts="" data-chart-range={chartRange}>
+            <div className="oyiso-sales-charts-toolbar">
+                <span className="oyiso-sales-charts-range">{rangeSpan}</span>
+                <SettingsSegmentedControl
+                    items={CHART_RANGE_ITEMS}
+                    value={chartRange}
+                    onValueChange={setChartRange}
+                    ariaLabel="销售图表时间范围"
+                    size="sm"
+                />
+            </div>
+
+            <div className="oyiso-sales-charts-grid">
+                <div className="oyiso-sales-chart-panel" data-sales-chart="revenue">
+                    <div className="oyiso-sales-chart-head">
+                        <span className="oyiso-sales-chart-title">每日销售额</span>
+                        <span className="oyiso-sales-chart-summary">
+                            {formatWindowTotal()} · {windowSummary.orders} 单
+                        </span>
+                    </div>
+                    <ChartContainer id="sales-revenue" config={REVENUE_CHART_CONFIG} height={224} initialWidth={540}>
+                        <AreaChart data={activeDaily} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                            <defs>
+                                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="var(--color-revenue)" stopOpacity={0.32} />
+                                    <stop offset="95%" stopColor="var(--color-revenue)" stopOpacity={0.02} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                            <XAxis
+                                dataKey="label"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                minTickGap={chartRange === 'days30' ? 28 : 12}
+                            />
+                            <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={6}
+                                width={54}
+                                domain={maxRevenue > 0 ? [0, 'auto'] : [0, 100]}
+                                tickFormatter={value => formatCompactMoney(value, symbol, position)}
+                            />
+                            <ChartTooltip
+                                cursor={{ stroke: 'var(--oyiso-border, #d8e1ee)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                                content={
+                                    <ChartTooltipContent
+                                        indicator="dot"
+                                        labelFormatter={(_, payload) => payload?.[0]?.payload?.date || ''}
+                                        valueFormatter={(value, _, item) => item?.payload?.revenueFormatted || formatCompactMoney(value, symbol, position)}
+                                        extraLines={point => (point ? [{ label: '成交订单', value: `${point.orders ?? 0} 单` }] : [])}
+                                    />
+                                }
+                            />
+                            <Area
+                                dataKey="revenue"
+                                type="monotone"
+                                fill={`url(#${gradientId})`}
+                                stroke="var(--color-revenue)"
+                                strokeWidth={2}
+                                activeDot={{ r: 4, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
+                                isAnimationActive={!reducedMotion}
+                                animationDuration={420}
+                            />
+                        </AreaChart>
+                    </ChartContainer>
+                </div>
+
+                <div className="oyiso-sales-chart-panel" data-sales-chart="products">
+                    <div className="oyiso-sales-chart-head">
+                        <span className="oyiso-sales-chart-title">产品销量排名</span>
+                        <span className="oyiso-sales-chart-summary">
+                            {rankingData.length ? `TOP ${rankingData.length} · 共 ${totalQty} 件` : '共 0 件'}
+                        </span>
+                    </div>
+                    {rankingData.length ? (
+                        <ChartContainer id="sales-products" config={RANKING_CHART_CONFIG} height={barHeight} initialWidth={380}>
+                            <BarChart
+                                data={rankingData}
+                                layout="vertical"
+                                margin={{ top: 4, right: 44, left: 0, bottom: 4 }}
+                            >
+                                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                                <XAxis type="number" hide domain={[0, 'dataMax']} />
+                                <YAxis
+                                    dataKey="shortName"
+                                    type="category"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    width={116}
+                                    tickMargin={8}
+                                />
+                                <ChartTooltip
+                                    cursor={{ fill: 'rgba(56, 88, 233, 0.05)', radius: 6 }}
+                                    content={
+                                        <ChartTooltipContent
+                                            indicator="dot"
+                                            labelFormatter={(_, payload) => payload?.[0]?.payload?.name || ''}
+                                            valueFormatter={value => `${value} 件`}
+                                            extraLines={point => (point?.revenueFormatted
+                                                ? [{ label: '商品销售额', value: point.revenueFormatted }]
+                                                : [])}
+                                        />
+                                    }
+                                />
+                                <Bar
+                                    dataKey="qty"
+                                    fill="var(--color-qty)"
+                                    radius={[0, 5, 5, 0]}
+                                    barSize={barSize}
+                                    isAnimationActive={!reducedMotion}
+                                    animationDuration={420}
+                                    className="oyiso-chart-rank-bar"
+                                    onClick={entry => {
+                                        const url = entry?.url || entry?.payload?.url;
+                                        if (url) window.location.href = url;
+                                    }}
+                                >
+                                    <LabelList
+                                        dataKey="qty"
+                                        position="right"
+                                        offset={8}
+                                        className="oyiso-chart-bar-label"
+                                        formatter={value => `${value} 件`}
+                                    />
+                                </Bar>
+                            </BarChart>
+                        </ChartContainer>
+                    ) : (
+                        <div className="oyiso-sales-chart-empty" data-sales-chart-empty="products">
+                            <span>{rangeLabel}暂无商品成交</span>
+                        </div>
+                    )}
+                </div>
+            </div>
         </div>
     );
 }
@@ -79,26 +319,26 @@ function SalesMetricsPanel({ store, periodKey, showCatalog }) {
             : null;
 
     return (
-        <div className="oyiso-store-metrics" data-columns={showCatalog ? '4' : '3'}>
-            <a className="oyiso-store-metric" href={links.revenue || links.orders || '#'} data-metric="revenue">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">销售额</span>
-                    {deltaText ? (
-                        <span className="oyiso-store-delta" data-direction={period.deltaDirection}>
-                            {period.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
-                            {period.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
-                            <span>{deltaText}</span>
-                        </span>
-                    ) : null}
-                </div>
-                <div className="oyiso-store-metric-value-row">
+        <>
+            <div className="oyiso-store-metrics" data-columns={showCatalog ? '4' : '3'}>
+                <a className="oyiso-store-metric" href={links.revenue || links.orders || '#'} data-metric="revenue">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">销售额</span>
+                        {deltaText ? (
+                            <span className="oyiso-store-delta" data-direction={period.deltaDirection}>
+                                {period.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {period.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                <span>{deltaText}</span>
+                            </span>
+                        ) : (
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        )}
+                    </div>
                     <strong className="oyiso-store-metric-value">{period.revenueFormatted}</strong>
-                    <StoreSparkline daily={store.daily7} />
-                </div>
-                <span className="oyiso-store-metric-sub">
-                    {period.compareLabel} · 含处理中与已完成
-                </span>
-            </a>
+                    <span className="oyiso-store-metric-sub">
+                        {period.compareLabel} · 含处理中与已完成
+                    </span>
+                </a>
 
             <a className="oyiso-store-metric" href={links.ordersReport || links.orders || '#'} data-metric="orders">
                 <div className="oyiso-store-metric-head">
@@ -180,7 +420,9 @@ function SalesMetricsPanel({ store, periodKey, showCatalog }) {
                     </span>
                 </a>
             ) : null}
-        </div>
+            </div>
+            <SalesChartsPanel store={store} />
+        </>
     );
 }
 

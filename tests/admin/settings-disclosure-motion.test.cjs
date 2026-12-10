@@ -222,6 +222,13 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
                 }
             }
         },
+        triggerResizeAll() {
+            for (const ro of roCallbacks) {
+                if (ro.targets.size) {
+                    ro.callback([...ro.targets].map(target => ({ target })));
+                }
+            }
+        },
         setScrollY(next) { scrollY = next; },
         getScrollY: () => scrollY,
         scrollCalls,
@@ -2471,6 +2478,8 @@ test('overview renders product and post insight cards alongside 3-column sales m
     f.window.location.hash = '#tab=overview';
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
+    f.triggerResizeAll();
+    await settle();
 
     // Sales tab renders 3 columns by default (no duplicate catalog tile) with SettingsSegmentedTabs + icons for 销售 / 商品 / 文章 / 页面
     const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
@@ -2609,4 +2618,102 @@ test('ProductTableRoutesWidget uses icon-only copy/open buttons and toggles copi
     await settle();
     assert.equal(copiedText, 'http://vape.local/product-table');
     assert.ok(copyBtn.classList.contains('is-copied'), 'copy button should show check/copied state after click');
+});
+
+test('overview sales charts render shadcn area and product ranking bar charts with 7d/30d switching', async t => {
+    const daily30 = Array.from({ length: 30 }, (_, idx) => {
+        const day = idx + 1;
+        const label = day <= 20 ? `11/${String(day + 10).padStart(2, '0')}` : `12/${String(day - 20).padStart(2, '0')}`;
+        const date = day <= 20 ? `2026-11-${String(day + 10).padStart(2, '0')}` : `2026-12-${String(day - 20).padStart(2, '0')}`;
+        const rev = idx >= 23 ? (idx - 22) * 50 : 20;
+        return {
+            date,
+            label,
+            revenue: rev,
+            revenueFormatted: `${rev.toFixed(2)} zł`,
+            orders: idx >= 23 ? 2 : 1,
+        };
+    });
+    const daily7 = daily30.slice(-7);
+
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            menu: [
+                {
+                    id: 'shop',
+                    title: '店铺管理',
+                    pages: [{ id: 'shop/storefront-display', title: '前台展示' }],
+                },
+            ],
+            overview: {
+                badges: {},
+                alerts: [],
+                store: {
+                    currency: 'PLN',
+                    currencySymbol: 'zł',
+                    currencyPosition: 'right_space',
+                    updatedAt: '15:40',
+                    periods: {
+                        today: { revenue: 350, revenueFormatted: '350.00 zł', orders: 2, aovFormatted: '175.00 zł', deltaPct: 16.7, deltaDirection: 'up', compareLabel: '较昨日' },
+                        days7: { revenue: 1400, revenueFormatted: '1,400.00 zł', orders: 14, aovFormatted: '100.00 zł', deltaPct: 12, deltaDirection: 'up', compareLabel: '较前 7 天' },
+                        month: { revenue: 1860, revenueFormatted: '1,860.00 zł', orders: 37, aovFormatted: '50.27 zł', deltaPct: 8, deltaDirection: 'up', compareLabel: '较上月' },
+                    },
+                    daily7,
+                    daily30,
+                    topProducts: {
+                        days7: [
+                            { productId: 11, name: 'Mint Pod Kit', qty: 6, revenue: 900, revenueFormatted: '900.00 zł', url: '#edit-11' },
+                            { productId: 12, name: 'Mango Refill', qty: 3, revenue: 500, revenueFormatted: '500.00 zł', url: '#edit-12' },
+                        ],
+                        days30: [
+                            { productId: 11, name: 'Mint Pod Kit', qty: 20, revenue: 3000, revenueFormatted: '3,000.00 zł', url: '#edit-11' },
+                            { productId: 12, name: 'Mango Refill', qty: 14, revenue: 1600, revenueFormatted: '1,600.00 zł', url: '#edit-12' },
+                            { productId: 13, name: 'Ice Grape', qty: 8, revenue: 800, revenueFormatted: '800.00 zł', url: '#edit-13' },
+                        ],
+                        totalQty7: 9,
+                        totalQty30: 42,
+                    },
+                    queue: { processing: 1, onHold: 0, pending: 0, actionable: 1 },
+                    catalog: { published: 5, outOfStock: 0, lowStock: 0 },
+                    links: { orders: '#orders' },
+                },
+            },
+        },
+    });
+
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() { return this.classList?.contains('recharts-responsive-container') ? 540 : 0; },
+    });
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientHeight', {
+        configurable: true,
+        get() { return this.classList?.contains('recharts-responsive-container') ? 224 : 0; },
+    });
+
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    await settle();
+    f.triggerResizeAll();
+    await settle();
+
+    const chartsWrap = f.document.querySelector('[data-oyiso-sales-charts]');
+    assert.ok(chartsWrap, 'sales charts container renders inside sales overview');
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'days7', 'defaults to 7-day chart range');
+    assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('12/04 – 12/10'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface'), 'renders Recharts SVG area chart');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"] svg.recharts-surface'), 'renders Recharts SVG horizontal bar chart');
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 2 · 共 9 件'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Mint Pod Kit'));
+
+    // Switch chart range to 近 30 天
+    const range30Btn = [...chartsWrap.querySelectorAll('.oyiso-sales-charts-toolbar button')].find(btn => btn.textContent.includes('30'));
+    assert.ok(range30Btn, '30-day range toggle button exists');
+    range30Btn.click();
+    await settle();
+
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'days30');
+    assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('11/11 – 12/10'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 3 · 共 42 件'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Ice Grape'));
 });

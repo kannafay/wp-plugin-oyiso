@@ -172,6 +172,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --oyiso-color-primary-hover: #2444d6;
     --oyiso-color-primary-active: #1d39be;
     --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-chart-1: #3858e9;
+    --oyiso-chart-2: #4f6ef7;
     --oyiso-ring: rgba(56, 88, 233, 0.22);
 
     --oyiso-bg: #ffffff;
@@ -1805,6 +1807,194 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 
 .oyiso-store-spark-bar:hover {
     background: var(--oyiso-color-primary);
+}
+
+/* Shadcn / Recharts Overview Charts */
+.oyiso-chart {
+    inline-size: 100%;
+    block-size: var(--oyiso-chart-height, 224px);
+    min-inline-size: 0;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-chart .recharts-wrapper,
+.oyiso-chart .recharts-surface {
+    outline: none;
+}
+
+.oyiso-chart .recharts-cartesian-axis-tick text {
+    fill: var(--oyiso-muted-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 11.5px;
+}
+
+.oyiso-chart .recharts-cartesian-grid line {
+    stroke: var(--oyiso-row-border);
+}
+
+.oyiso-chart-bar-label {
+    fill: var(--oyiso-sidebar-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-chart-rank-bar {
+    cursor: pointer;
+}
+
+.oyiso-chart-tooltip {
+    min-inline-size: 152px;
+    max-inline-size: 260px;
+    padding: 8px 10px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-bg);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+    color: var(--oyiso-fg);
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.oyiso-chart-tooltip-label {
+    margin-block-end: 6px;
+    color: var(--oyiso-fg);
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-chart-tooltip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oyiso-chart-tooltip-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.oyiso-chart-tooltip-row--extra {
+    padding-block-start: 4px;
+    border-block-start: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-chart-tooltip-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--oyiso-muted-fg);
+    white-space: nowrap;
+}
+
+.oyiso-chart-tooltip-indicator {
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 2.5px;
+    background: var(--indicator-color, var(--oyiso-color-primary));
+}
+
+.oyiso-chart-tooltip-indicator[data-indicator="line"] {
+    inline-size: 3px;
+    block-size: 12px;
+    border-radius: 999px;
+}
+
+.oyiso-chart-tooltip-value {
+    color: var(--oyiso-fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.oyiso-sales-charts-wrap {
+    border-block-start: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-sales-charts-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px 0;
+}
+
+.oyiso-sales-charts-range {
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-sales-charts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+
+.oyiso-sales-chart-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-inline-size: 0;
+    padding: 12px 18px 16px;
+}
+
+.oyiso-sales-chart-panel + .oyiso-sales-chart-panel {
+    border-inline-start: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-sales-chart-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    min-inline-size: 0;
+}
+
+.oyiso-sales-chart-title {
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.oyiso-sales-chart-summary {
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.oyiso-sales-chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 224px;
+    border: 1px dashed var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: #fafbfd;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+}
+
+@container oyiso-overview (max-width: 900px) {
+    .oyiso-sales-charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oyiso-sales-chart-panel + .oyiso-sales-chart-panel {
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--oyiso-row-border);
+    }
 }
 
 @container oyiso-settings (max-width: 960px) {
@@ -7782,6 +7972,14 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     .oyiso-store-metric-latest,
     .oyiso-store-metric-latest-empty {
         padding: 3px 14px 13px;
+    }
+
+    .oyiso-sales-charts-toolbar {
+        padding: 10px 14px 0;
+    }
+
+    .oyiso-sales-chart-panel {
+        padding: 10px 14px 14px;
     }
 
     .oyiso-overview-group {

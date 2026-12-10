@@ -310,9 +310,13 @@ final class Oyiso_Admin_Settings
         $yesterdayStart = $todayStart->modify('-1 day');
         $days7Start = $todayStart->modify('-6 days');
         $prevDays7Start = $days7Start->modify('-7 days');
+        $days30Start = $todayStart->modify('-29 days');
         $monthStart = $todayStart->setDate((int) $todayStart->format('Y'), (int) $todayStart->format('m'), 1);
         $prevMonthStart = $monthStart->modify('-1 month');
         $earliest = $prevMonthStart < $prevDays7Start ? $prevMonthStart : $prevDays7Start;
+        if ($days30Start < $earliest) {
+            $earliest = $days30Start;
+        }
 
         $hpos = class_exists('\Automattic\WooCommerce\Utilities\OrderUtil')
             && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
@@ -333,16 +337,17 @@ final class Oyiso_Admin_Settings
         $y0 = $fmtDate($yesterdayStart);
         $d7 = $fmtDate($days7Start);
         $pd7 = $fmtDate($prevDays7Start);
+        $d30 = $fmtDate($days30Start);
         $m0 = $fmtDate($monthStart);
         $pm0 = $fmtDate($prevMonthStart);
         $minDate = $fmtDate($earliest);
 
-        // Build 7 daily buckets for sparkline
+        // Build 30 daily buckets for charts (7-day view slices the last 7)
         $dayRanges = [];
         $dayCaseSql = [];
         $dayParams = [];
-        for ($i = 0; $i < 7; $i++) {
-            $dayDt = $days7Start->modify('+' . $i . ' days');
+        for ($i = 0; $i < 30; $i++) {
+            $dayDt = $days30Start->modify('+' . $i . ' days');
             $nextDt = $dayDt->modify('+1 day');
             $dayRanges[] = [
                 'date' => $dayDt->format('Y-m-d'),
@@ -481,17 +486,122 @@ final class Oyiso_Admin_Settings
             ];
         };
 
-        $daily7 = [];
+        $daily30 = [];
         foreach ($dayRanges as $idx => $dr) {
             $dRev = (float) ($row["day_{$idx}_rev"] ?? 0);
             $dCnt = (int) ($row["day_{$idx}_cnt"] ?? 0);
-            $daily7[] = [
+            $daily30[] = [
                 'date' => $dr['date'],
                 'label' => $dr['label'],
                 'revenue' => round($dRev, 2),
                 'revenueFormatted' => $formatMoney($dRev),
                 'orders' => $dCnt,
             ];
+        }
+        $daily7 = array_slice($daily30, -7);
+
+        // Product sales quantity ranking for 7-day and 30-day windows
+        $topProducts7 = [];
+        $topProducts30 = [];
+        $totalQty7 = 0;
+        $totalQty30 = 0;
+        $orderItemsTable = $wpdb->prefix . 'woocommerce_order_items';
+        $orderItemMetaTable = $wpdb->prefix . 'woocommerce_order_itemmeta';
+        if (
+            method_exists($wpdb, 'get_results')
+            && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemsTable)) === $orderItemsTable
+            && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $orderItemMetaTable)) === $orderItemMetaTable
+        ) {
+            if ($hpos) {
+                $rankingSql = "SELECT
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(CASE WHEN o.date_created_gmt >= %s THEN COALESCE(CAST(qty.meta_value AS SIGNED), 0) ELSE 0 END) AS qty_7d,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty_30d,
+                        SUM(CASE WHEN o.date_created_gmt >= %s THEN COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0) ELSE 0 END) AS rev_7d,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev_30d
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$ordersTable} o
+                        ON o.id = oi.order_id
+                       AND o.type = 'shop_order'
+                       AND o.status IN ('wc-processing', 'wc-completed')
+                       AND o.date_created_gmt >= %s
+                       AND o.date_created_gmt < %s
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED), prod.post_title";
+            } else {
+                $rankingSql = "SELECT
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(CASE WHEN p.post_date >= %s THEN COALESCE(CAST(qty.meta_value AS SIGNED), 0) ELSE 0 END) AS qty_7d,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty_30d,
+                        SUM(CASE WHEN p.post_date >= %s THEN COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0) ELSE 0 END) AS rev_7d,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev_30d
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$wpdb->posts} p
+                        ON p.ID = oi.order_id
+                       AND p.post_type = 'shop_order'
+                       AND p.post_status IN ('wc-processing', 'wc-completed')
+                       AND p.post_date >= %s
+                       AND p.post_date < %s
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED), prod.post_title";
+            }
+            $rankingRows = $wpdb->get_results($wpdb->prepare($rankingSql, $d7, $d7, $d30, $tEnd), ARRAY_A);
+            if (is_array($rankingRows)) {
+                $bucket7 = [];
+                $bucket30 = [];
+                foreach ($rankingRows as $r) {
+                    $pid = max(0, (int) ($r['product_id'] ?? 0));
+                    $rawName = trim((string) ($r['product_name'] ?? ''));
+                    if ($rawName !== '' && function_exists('wp_strip_all_tags')) {
+                        $rawName = wp_strip_all_tags($rawName);
+                    }
+                    $name = $rawName !== '' ? html_entity_decode($rawName, ENT_QUOTES, 'UTF-8') : '(未知商品)';
+                    $url = $pid > 0 && function_exists('admin_url') ? admin_url('post.php?post=' . $pid . '&action=edit') : '';
+
+                    $q7 = max(0, (int) ($r['qty_7d'] ?? 0));
+                    $r7 = max(0.0, (float) ($r['rev_7d'] ?? 0));
+                    if ($q7 > 0) {
+                        $totalQty7 += $q7;
+                        $bucket7[] = [
+                            'productId' => $pid,
+                            'name' => $name,
+                            'qty' => $q7,
+                            'revenue' => round($r7, 2),
+                            'revenueFormatted' => $formatMoney($r7),
+                            'url' => $url,
+                        ];
+                    }
+
+                    $q30 = max(0, (int) ($r['qty_30d'] ?? 0));
+                    $r30 = max(0.0, (float) ($r['rev_30d'] ?? 0));
+                    if ($q30 > 0) {
+                        $totalQty30 += $q30;
+                        $bucket30[] = [
+                            'productId' => $pid,
+                            'name' => $name,
+                            'qty' => $q30,
+                            'revenue' => round($r30, 2),
+                            'revenueFormatted' => $formatMoney($r30),
+                            'url' => $url,
+                        ];
+                    }
+                }
+                $sortRank = static fn(array $a, array $b): int => ($b['qty'] <=> $a['qty']) ?: ($b['revenue'] <=> $a['revenue']);
+                usort($bucket7, $sortRank);
+                usort($bucket30, $sortRank);
+                $topProducts7 = array_slice($bucket7, 0, 8);
+                $topProducts30 = array_slice($bucket30, 0, 8);
+            }
         }
 
         $ordersBase = $hpos
@@ -526,6 +636,10 @@ final class Oyiso_Admin_Settings
 
         return [
             'currency' => function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : '',
+            'currencySymbol' => function_exists('get_woocommerce_currency_symbol')
+                ? html_entity_decode((string) get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8')
+                : '',
+            'currencyPosition' => (string) get_option('woocommerce_currency_pos', 'left'),
             'updatedAt' => $now->format('H:i'),
             'periods' => [
                 'today' => $buildPeriod((float) ($row['today_rev'] ?? 0), (int) ($row['today_cnt'] ?? 0), (float) ($row['yesterday_rev'] ?? 0), (int) ($row['yesterday_cnt'] ?? 0), '较昨日'),
@@ -533,6 +647,13 @@ final class Oyiso_Admin_Settings
                 'month' => $buildPeriod((float) ($row['month_rev'] ?? 0), (int) ($row['month_cnt'] ?? 0), (float) ($row['prev_month_rev'] ?? 0), (int) ($row['prev_month_cnt'] ?? 0), '较上月'),
             ],
             'daily7' => $daily7,
+            'daily30' => $daily30,
+            'topProducts' => [
+                'days7' => $topProducts7,
+                'days30' => $topProducts30,
+                'totalQty7' => $totalQty7,
+                'totalQty30' => $totalQty30,
+            ],
             'queue' => [
                 'processing' => $statusCounts['wc-processing'],
                 'onHold' => $statusCounts['wc-on-hold'],
