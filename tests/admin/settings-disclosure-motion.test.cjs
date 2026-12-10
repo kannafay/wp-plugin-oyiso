@@ -2468,6 +2468,7 @@ test('overview renders product and post insight cards alongside 3-column sales m
     const postsPanel = storeCard.querySelector('[data-oyiso-posts-overview]');
     assert.ok(postsPanel.textContent.includes('待审评论 4'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
+    assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('草稿 3 · 计划 1'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));

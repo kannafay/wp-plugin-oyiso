@@ -273,17 +273,13 @@ function PostsMetricsPanel({ posts, onGo }) {
     const draft = Number(posts.draft) || 0;
     const pending = Number(posts.pending) || 0;
     const scheduled = Number(posts.scheduled) || 0;
-    const recent7d = Number(posts.recent7d) || 0;
     const recent30d = Number(posts.recent30d) || 0;
     const pagesDraft = Number(posts.pagesDraft) || 0;
     const pendingComments = Number(posts.pendingComments) || 0;
     const viewsEnabled = posts.viewsEnabled !== false;
 
-    const postSubParts = [`草稿 ${draft}`];
+    const postSubParts = [`草稿 ${draft}`, `计划 ${scheduled}`];
     if (pending > 0) postSubParts.push(`待审 ${pending}`);
-    else if (scheduled > 0) postSubParts.push(`定时 ${scheduled}`);
-    else if (recent7d > 0) postSubParts.push(`近 7 天 +${recent7d}`);
-    else if (recent30d > 0) postSubParts.push(`近 30 天 +${recent30d}`);
 
     const pagesSub = pagesDraft > 0
         ? `草稿 ${pagesDraft}`
