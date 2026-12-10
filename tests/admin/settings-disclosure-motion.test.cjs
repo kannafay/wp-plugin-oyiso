@@ -2416,6 +2416,14 @@ test('overview renders product and post insight cards alongside 3-column sales m
                     views7dFormatted: '420',
                     links: { all: '#all-posts', published: '#pub-posts', pages: '#pages', comments: '#comments', views: '#post-views' },
                 },
+                environment: {
+                    items: [
+                        { id: 'wordpress', label: 'WordPress', value: 'v7.0', tone: 'neutral', url: '#updates' },
+                        { id: 'woocommerce', label: 'WooCommerce', value: 'v9.8.1', tone: 'success', url: '#wc-status' },
+                        { id: 'php', label: 'PHP', value: '8.3.12', tone: 'neutral', url: '#site-health' },
+                        { id: 'theme', label: '当前主题', value: 'Woodmart', tone: 'neutral', url: '#themes' },
+                    ],
+                },
             },
         },
     });
@@ -2463,6 +2471,14 @@ test('overview renders product and post insight cards alongside 3-column sales m
     assert.ok(postsPanel.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));
+
+    // Environment card renders as a standard 1-column card in the 3x2 grid
+    const envCard = f.document.querySelector('[data-overview-group="environment"]');
+    assert.ok(envCard, 'environment card should render in overview grid');
+    assert.equal(envCard.classList.contains('oyiso-overview-group-wide'), false);
+    assert.ok(envCard.textContent.includes('WordPress') && envCard.textContent.includes('v7.0'));
+    assert.ok(envCard.textContent.includes('WooCommerce') && envCard.textContent.includes('v9.8.1'));
+    assert.ok(envCard.textContent.includes('Woodmart'));
 });
 
 test('grouped MultiSelect renders Combobox group labels and preserves selected array inputs', async t => {

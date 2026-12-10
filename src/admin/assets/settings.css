@@ -1735,41 +1735,16 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     }
 }
 
-/* Responsive 3-Column Bento Module Cards (3 cols >=960px, 2 cols 681-959px, 1 col <=680px) */
+/* Responsive Symmetric Module Grid (3x2 >=960px, 2x3 681-959px, 1x6 <=680px) */
 .oyiso-overview-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
 
-.oyiso-overview-group-wide {
-    grid-column: 1 / -1;
-}
-
-.oyiso-overview-group-wide .oyiso-overview-wide-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 24px;
-    row-gap: 2px;
-}
-
 @container oyiso-overview (min-width: 960px) {
     .oyiso-overview-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .oyiso-overview-group-wide {
-        grid-column: span 2;
-    }
-}
-
-@container oyiso-overview (max-width: 680px) {
-    .oyiso-overview-group-wide {
-        grid-column: auto;
-    }
-
-    .oyiso-overview-group-wide .oyiso-overview-wide-list {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -1822,7 +1797,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     margin: 0;
 }
 
-.oyiso-overview-group a {
+.oyiso-overview-group a,
+.oyiso-overview-row-static {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1835,6 +1811,9 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     font-size: 13px;
     font-weight: 500;
     text-decoration: none;
+}
+
+.oyiso-overview-group a {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
     transition: color 160ms ease, box-shadow 160ms ease;
 }
@@ -1862,11 +1841,18 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-inline-size: 160px;
     color: var(--oyiso-muted-fg);
     font-size: 12px;
     font-weight: 450;
+    font-variant-numeric: tabular-nums;
     line-height: 1.4;
     white-space: nowrap;
+}
+
+.oyiso-overview-state > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .oyiso-overview-state[data-tone="success"],

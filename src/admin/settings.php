@@ -248,6 +248,7 @@ final class Oyiso_Admin_Settings
             'store' => self::storeMetrics(),
             'products' => self::productMetrics($values),
             'posts' => self::contentMetrics($values),
+            'environment' => self::environmentMetrics(),
             'adminBar' => [
                 'productTable' => [
                     'enabled' => $product_enabled,
@@ -815,6 +816,68 @@ final class Oyiso_Admin_Settings
                 'pages' => $pagesUrl,
                 'comments' => $commentsUrl,
                 'views' => $viewsUrl,
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function environmentMetrics(): array
+    {
+        global $wp_version;
+        $wpVer = function_exists('get_bloginfo') ? (string) get_bloginfo('version') : '';
+        if ($wpVer === '' && isset($wp_version) && is_string($wp_version)) {
+            $wpVer = $wp_version;
+        }
+
+        $wcActive = class_exists('WooCommerce');
+        $wcVer = $wcActive && defined('WC_VERSION') ? (string) WC_VERSION : '';
+
+        $phpVer = PHP_VERSION;
+        $phpTone = version_compare($phpVer, '8.1', '<') ? 'warning' : 'neutral';
+
+        $themeName = '';
+        if (function_exists('wp_get_theme')) {
+            $theme = wp_get_theme();
+            if (is_object($theme) && method_exists($theme, 'get')) {
+                $themeName = trim((string) $theme->get('Name'));
+            }
+        }
+
+        $siteHealthUrl = function_exists('admin_url') ? admin_url('site-health.php?tab=debug') : '';
+        $updatesUrl = function_exists('admin_url') ? admin_url('update-core.php') : '';
+        $wcStatusUrl = $wcActive && function_exists('admin_url') ? admin_url('admin.php?page=wc-status') : '';
+        $themesUrl = function_exists('admin_url') ? admin_url('themes.php') : '';
+
+        return [
+            'items' => [
+                [
+                    'id' => 'wordpress',
+                    'label' => 'WordPress',
+                    'value' => $wpVer !== '' ? 'v' . $wpVer : '—',
+                    'tone' => 'neutral',
+                    'url' => $updatesUrl,
+                ],
+                [
+                    'id' => 'woocommerce',
+                    'label' => 'WooCommerce',
+                    'value' => $wcActive ? ($wcVer !== '' ? 'v' . $wcVer : '已启用') : '未安装',
+                    'tone' => $wcActive ? 'success' : 'neutral',
+                    'url' => $wcStatusUrl,
+                ],
+                [
+                    'id' => 'php',
+                    'label' => 'PHP',
+                    'value' => $phpVer,
+                    'tone' => $phpTone,
+                    'url' => $siteHealthUrl,
+                ],
+                [
+                    'id' => 'theme',
+                    'label' => '当前主题',
+                    'value' => $themeName !== '' ? $themeName : '—',
+                    'tone' => 'neutral',
+                    'url' => $themesUrl,
+                ],
             ],
         ];
     }

@@ -10,6 +10,7 @@ import {
     FileText,
     Package,
     RefreshCw,
+    Server,
     ShoppingBag,
     Sparkles,
     TrendingDown,
@@ -521,8 +522,8 @@ function OverviewRowStatus({ badge }) {
 }
 
 export function SettingsOverview({ menu, data, version, backupUrl, select, onOpenWelcome, onRefreshOverview, refreshingOverview }) {
-    const coreGroups = menu.filter(group => group.id !== 'plugin');
-    const pluginGroup = menu.find(group => group.id === 'plugin') || null;
+    const visibleGroups = menu.filter(group => group.pages?.length);
+    const environmentItems = Array.isArray(data.environment?.items) ? data.environment.items : [];
     const pageIds = new Set(menu.flatMap(group => group.pages.map(page => page.id)));
     const alerts = (data.alerts || []).filter(alert => pageIds.has(alert.page));
 
@@ -586,8 +587,6 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
             ) : null}
         </div>
     ) : null;
-
-    const PluginIcon = pluginGroup ? categoryIcons[pluginGroup.id] : null;
 
     return (
         <div className="oyiso-settings-overview">
@@ -675,10 +674,10 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
             ) : null}
 
             <div className="oyiso-overview-grid">
-                {coreGroups.map(group => {
+                {visibleGroups.map(group => {
                     const Icon = categoryIcons[group.id];
                     return (
-                        <section key={group.id} className="oyiso-overview-group">
+                        <section key={group.id} className="oyiso-overview-group" data-overview-group={group.id}>
                             <div className="oyiso-overview-group-head">
                                 {Icon ? (
                                     <span className="oyiso-overview-group-icon" aria-hidden="true">
@@ -707,28 +706,35 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                     );
                 })}
 
-                {pluginGroup && pluginGroup.pages?.length ? (
-                    <section className="oyiso-overview-group oyiso-overview-group-wide" data-overview-group="plugin">
+                {environmentItems.length ? (
+                    <section className="oyiso-overview-group" data-overview-group="environment">
                         <div className="oyiso-overview-group-head">
-                            {PluginIcon ? (
-                                <span className="oyiso-overview-group-icon" aria-hidden="true">
-                                    <PluginIcon size={14} strokeWidth={1.85} />
-                                </span>
-                            ) : null}
-                            <h2>{pluginGroup.title}</h2>
+                            <span className="oyiso-overview-group-icon" aria-hidden="true">
+                                <Server size={14} strokeWidth={1.85} />
+                            </span>
+                            <h2>运行环境</h2>
                         </div>
-                        <ul className="oyiso-overview-wide-list">
-                            {pluginGroup.pages.map(page => {
-                                const badge = resolveBadge(page.id);
+                        <ul>
+                            {environmentItems.map(item => {
+                                const status = { label: item.value, tone: item.tone || 'neutral' };
                                 return (
-                                    <li key={page.id}>
-                                        <a href={'#tab=' + page.id} onClick={event => go(event, page.id)}>
-                                            <span className="oyiso-overview-row-label">{page.title}</span>
-                                            <span className="oyiso-overview-row-meta">
-                                                <OverviewRowStatus badge={badge} />
-                                                <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-overview-row-arrow" aria-hidden="true" />
-                                            </span>
-                                        </a>
+                                    <li key={item.id || item.label}>
+                                        {item.url ? (
+                                            <a href={item.url}>
+                                                <span className="oyiso-overview-row-label">{item.label}</span>
+                                                <span className="oyiso-overview-row-meta">
+                                                    <OverviewRowStatus badge={status} />
+                                                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-overview-row-arrow" aria-hidden="true" />
+                                                </span>
+                                            </a>
+                                        ) : (
+                                            <div className="oyiso-overview-row-static">
+                                                <span className="oyiso-overview-row-label">{item.label}</span>
+                                                <span className="oyiso-overview-row-meta">
+                                                    <OverviewRowStatus badge={status} />
+                                                </span>
+                                            </div>
+                                        )}
                                     </li>
                                 );
                             })}
