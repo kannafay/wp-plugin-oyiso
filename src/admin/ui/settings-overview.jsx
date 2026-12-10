@@ -7,12 +7,15 @@ import {
     ChevronDown,
     Compass,
     Download,
+    FileText,
+    Package,
     RefreshCw,
+    ShoppingBag,
     Sparkles,
     TrendingDown,
     TrendingUp,
 } from 'lucide-react';
-import { SettingsSegmentedControl, SettingsTooltip } from './form-controls';
+import { SettingsSegmentedControl, SettingsSegmentedTabs, SettingsTooltip } from './form-controls';
 import { categoryIcons } from './settings-navigation';
 
 const PERIOD_ITEMS = [
@@ -74,7 +77,7 @@ function SalesMetricsPanel({ store, periodKey, showCatalog }) {
             : null;
 
     return (
-        <div className="oyiso-store-metrics oyiso-overview-panel-fade" data-columns={showCatalog ? '4' : '3'}>
+        <div className="oyiso-store-metrics" data-columns={showCatalog ? '4' : '3'}>
             <a className="oyiso-store-metric" href={links.revenue || links.orders || '#'} data-metric="revenue">
                 <div className="oyiso-store-metric-head">
                     <span className="oyiso-store-metric-label">销售额</span>
@@ -211,7 +214,7 @@ function ProductsMetricsPanel({ products, onGo }) {
             : (links.published || links.all || '#');
 
     return (
-        <div className="oyiso-store-metrics oyiso-overview-panel-fade" data-columns="3" data-oyiso-products-overview="">
+        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-products-overview="">
             <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="products-published">
                 <div className="oyiso-store-metric-head">
                     <span className="oyiso-store-metric-label">在售商品</span>
@@ -288,7 +291,7 @@ function PostsMetricsPanel({ posts, onGo }) {
             : '已发布页面';
 
     return (
-        <div className="oyiso-store-metrics oyiso-overview-panel-fade" data-columns="3" data-oyiso-posts-overview="">
+        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-posts-overview="">
             <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="posts-published">
                 <div className="oyiso-store-metric-head">
                     <span className="oyiso-store-metric-label">已发布文章</span>
@@ -346,12 +349,17 @@ function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
     const tabs = useMemo(() => {
         const list = [];
         if (store) {
-            list.push({ key: 'sales', value: 'sales', label: '销售' });
+            list.push({
+                value: 'sales',
+                title: '销售',
+                icon: <ShoppingBag size={13.5} strokeWidth={1.9} aria-hidden="true" />,
+            });
         }
         if (products) {
             list.push({
-                key: 'products',
                 value: 'products',
+                title: '商品',
+                icon: <Package size={13.5} strokeWidth={1.9} aria-hidden="true" />,
                 label: productsAlerts > 0
                     ? <span className="oyiso-overview-tab-label">商品<span className="oyiso-overview-tab-dot" aria-hidden="true" /></span>
                     : '商品',
@@ -359,8 +367,9 @@ function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
         }
         if (posts) {
             list.push({
-                key: 'posts',
                 value: 'posts',
+                title: '文章',
+                icon: <FileText size={13.5} strokeWidth={1.9} aria-hidden="true" />,
                 label: postsAlerts > 0
                     ? <span className="oyiso-overview-tab-label">文章<span className="oyiso-overview-tab-dot" aria-hidden="true" /></span>
                     : '文章',
@@ -369,104 +378,127 @@ function SiteDataCard({ store, products, posts, refreshing, onRefresh, onGo }) {
         return list;
     }, [store, products, posts, productsAlerts, postsAlerts]);
 
-    const defaultTab = tabs[0]?.value || 'sales';
-    const [tabKey, setTabKey] = useState(defaultTab);
     const [periodKey, setPeriodKey] = useState('today');
-    const activeTab = tabs.some(item => item.value === tabKey) ? tabKey : defaultTab;
 
     if (!tabs.length) return null;
 
     const updatedAt = store?.updatedAt || posts?.updatedAt || '';
-    const rightLink = activeTab === 'sales'
-        ? (store?.links?.analytics ? { href: store.links.analytics, label: 'WC 报表' } : null)
-        : activeTab === 'products'
-            ? (products?.links?.all ? { href: products.links.all, label: '全部商品' } : null)
-            : (posts?.links?.all ? { href: posts.links.all, label: '全部文章' } : null);
+
+    const renderHeadControls = activeKey => {
+        const rightLink = activeKey === 'sales'
+            ? (store?.links?.analytics ? { href: store.links.analytics, label: 'WC 报表' } : null)
+            : activeKey === 'products'
+                ? (products?.links?.all ? { href: products.links.all, label: '全部商品' } : null)
+                : (posts?.links?.all ? { href: posts.links.all, label: '全部文章' } : null);
+
+        return (
+            <div className="oyiso-store-card-controls">
+                {activeKey === 'sales' && store ? (
+                    <SettingsSegmentedControl
+                        items={PERIOD_ITEMS}
+                        value={periodKey}
+                        onValueChange={setPeriodKey}
+                        ariaLabel="销售统计周期"
+                        size="sm"
+                    />
+                ) : null}
+
+                {activeKey === 'posts' && postsAlerts > 0 && posts?.links?.comments ? (
+                    <a className="oyiso-overview-status-link" href={posts.links.comments}>
+                        审核评论 ({postsAlerts})
+                        <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                    </a>
+                ) : null}
+
+                {onRefresh ? (
+                    <SettingsTooltip content="刷新概览数据" side="bottom">
+                        <button
+                            type="button"
+                            className="oyiso-store-refresh"
+                            aria-label="刷新概览数据"
+                            disabled={refreshing}
+                            onClick={onRefresh}
+                        >
+                            <RefreshCw
+                                size={13}
+                                strokeWidth={1.9}
+                                className={refreshing ? 'oyiso-settings-spinner' : undefined}
+                                aria-hidden="true"
+                            />
+                        </button>
+                    </SettingsTooltip>
+                ) : null}
+
+                {rightLink ? (
+                    <a className="oyiso-overview-status-link" href={rightLink.href}>
+                        {rightLink.label}
+                        <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                    </a>
+                ) : null}
+            </div>
+        );
+    };
+
+    const renderPanelContent = tabValue => {
+        if (tabValue === 'sales' && store) {
+            return <SalesMetricsPanel store={store} periodKey={periodKey} showCatalog={!products} />;
+        }
+        if (tabValue === 'products' && products) {
+            return <ProductsMetricsPanel products={products} onGo={onGo} />;
+        }
+        if (tabValue === 'posts' && posts) {
+            return <PostsMetricsPanel posts={posts} onGo={onGo} />;
+        }
+        return null;
+    };
+
+    if (tabs.length === 1) {
+        const only = tabs[0];
+        return (
+            <section className="oyiso-store-card" data-oyiso-store-overview="">
+                <div className="oyiso-store-card-head">
+                    <div className="oyiso-store-card-title">
+                        <span className="oyiso-overview-group-icon" aria-hidden="true">{only.icon}</span>
+                        <h2>{only.value === 'sales' ? '商店销售概览' : only.value === 'products' ? '商品情况' : '文章情况'}</h2>
+                        {updatedAt ? (
+                            <span className="oyiso-store-updated">
+                                {only.value === 'sales' && store?.currency ? `${store.currency} · ` : ''}更新于 {updatedAt}
+                            </span>
+                        ) : null}
+                    </div>
+                    {renderHeadControls(only.value)}
+                </div>
+                {renderPanelContent(only.value)}
+            </section>
+        );
+    }
 
     return (
         <section className="oyiso-store-card" data-oyiso-store-overview="">
-            <div className="oyiso-store-card-head">
-                <div className="oyiso-store-card-title">
-                    {tabs.length > 1 ? (
-                        <SettingsSegmentedControl
-                            items={tabs}
-                            value={activeTab}
-                            onValueChange={setTabKey}
-                            ariaLabel="概览数据分类"
-                            size="sm"
-                        />
-                    ) : (
-                        <h2>{activeTab === 'sales' ? '商店销售概览' : activeTab === 'products' ? '商品情况' : '文章情况'}</h2>
-                    )}
-                    {updatedAt ? (
-                        <span className="oyiso-store-updated">
-                            {activeTab === 'sales' && store?.currency ? `${store.currency} · ` : ''}更新于 {updatedAt}
-                        </span>
-                    ) : null}
-                </div>
-
-                <div className="oyiso-store-card-controls">
-                    {activeTab === 'sales' && store ? (
-                        <div className="oyiso-period-tabs" role="tablist" aria-label="销售统计周期">
-                            {PERIOD_ITEMS.map(item => (
-                                <button
-                                    key={item.key}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={periodKey === item.value ? 'true' : 'false'}
-                                    className="oyiso-period-tab"
-                                    onClick={() => setPeriodKey(item.value)}
-                                >
-                                    {item.label}
-                                </button>
-                            ))}
+            <SettingsSegmentedTabs
+                keyId="oyiso-overview-data"
+                tabs={tabs}
+                value={tabs[0].value}
+                ariaLabel="概览数据分类"
+                size="md"
+                renderBar={(tabBar, activeIdx) => {
+                    const activeKey = tabs[activeIdx]?.value || tabs[0].value;
+                    return (
+                        <div className="oyiso-store-card-head">
+                            <div className="oyiso-store-card-title">
+                                {tabBar}
+                                {updatedAt ? (
+                                    <span className="oyiso-store-updated">
+                                        {activeKey === 'sales' && store?.currency ? `${store.currency} · ` : ''}更新于 {updatedAt}
+                                    </span>
+                                ) : null}
+                            </div>
+                            {renderHeadControls(activeKey)}
                         </div>
-                    ) : null}
-
-                    {activeTab === 'posts' && postsAlerts > 0 && posts?.links?.comments ? (
-                        <a className="oyiso-overview-status-link" href={posts.links.comments}>
-                            审核评论 ({postsAlerts})
-                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
-                        </a>
-                    ) : null}
-
-                    {onRefresh ? (
-                        <SettingsTooltip content="刷新概览数据" side="bottom">
-                            <button
-                                type="button"
-                                className="oyiso-store-refresh"
-                                aria-label="刷新概览数据"
-                                disabled={refreshing}
-                                onClick={onRefresh}
-                            >
-                                <RefreshCw
-                                    size={13}
-                                    strokeWidth={1.9}
-                                    className={refreshing ? 'oyiso-settings-spinner' : undefined}
-                                    aria-hidden="true"
-                                />
-                            </button>
-                        </SettingsTooltip>
-                    ) : null}
-
-                    {rightLink ? (
-                        <a className="oyiso-overview-status-link" href={rightLink.href}>
-                            {rightLink.label}
-                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
-                        </a>
-                    ) : null}
-                </div>
-            </div>
-
-            {activeTab === 'sales' && store ? (
-                <SalesMetricsPanel key="sales" store={store} periodKey={periodKey} showCatalog={!products} />
-            ) : null}
-            {activeTab === 'products' && products ? (
-                <ProductsMetricsPanel key="products" products={products} onGo={onGo} />
-            ) : null}
-            {activeTab === 'posts' && posts ? (
-                <PostsMetricsPanel key="posts" posts={posts} onGo={onGo} />
-            ) : null}
+                    );
+                }}
+                renderPanel={tab => renderPanelContent(tab.value)}
+            />
         </section>
     );
 }

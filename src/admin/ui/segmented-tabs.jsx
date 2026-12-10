@@ -372,6 +372,9 @@ export function SettingsSegmentedTabs({
     size = 'md',
     onValueChange = null,
     renderPanel = null,
+    renderBar = null,
+    barClassName = '',
+    panelsClassName = '',
 }) {
     const resolvedTitles = useMemo(() => (
         Array.isArray(tabs)
@@ -426,13 +429,17 @@ export function SettingsSegmentedTabs({
         onValueChange?.(nextValue, nextIndex);
     };
 
-    const controlItems = useMemo(() => resolvedTitles.map((title, index) => ({
-        key: selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`,
-        id: `${keyId}-tab-${index}`,
-        value: index,
-        label: title,
-        controls: `${keyId}-panel-${index}`,
-    })), [keyId, resolvedTitles, resolvedValues, selectable]);
+    const controlItems = useMemo(() => resolvedTitles.map((title, index) => {
+        const tab = Array.isArray(tabs) ? tabs[index] : null;
+        return {
+            key: selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`,
+            id: `${keyId}-tab-${index}`,
+            value: index,
+            label: tab?.label ?? title,
+            icon: tab?.icon ?? null,
+            controls: `${keyId}-panel-${index}`,
+        };
+    }), [keyId, tabs, resolvedTitles, resolvedValues, selectable]);
 
     const tabBar = (
         <SettingsSegmentedControl
@@ -461,8 +468,10 @@ export function SettingsSegmentedTabs({
 
     return (
         <>
-            <div className="oyiso-settings-tabbar">{tabBar}</div>
-            <div ref={panelsWrapRef} className="oyiso-settings-tab-panels" data-settings-tab-panels={keyId}>
+            {typeof renderBar === 'function'
+                ? renderBar(tabBar, active)
+                : <div className={joinClasses('oyiso-settings-tabbar', barClassName)}>{tabBar}</div>}
+            <div ref={panelsWrapRef} className={joinClasses('oyiso-settings-tab-panels', panelsClassName)} data-settings-tab-panels={keyId}>
                 {panelItems.map((tab, index) => (
                     <div
                         key={selectable ? `${resolvedValues[index]}-${index}` : `${tab?.title ?? index}-${index}`}

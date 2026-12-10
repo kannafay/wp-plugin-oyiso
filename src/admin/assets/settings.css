@@ -1550,67 +1550,6 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     flex: none;
 }
 
-.oyiso-period-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-}
-
-.oyiso-period-tab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    block-size: 26px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--oyiso-radius-sm);
-    background: transparent;
-    color: var(--oyiso-muted-fg);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease;
-}
-
-.oyiso-period-tab:hover {
-    color: var(--oyiso-fg);
-    background: var(--oyiso-sidebar);
-}
-
-.oyiso-period-tab[aria-selected="true"] {
-    background: var(--oyiso-muted);
-    color: var(--oyiso-fg);
-    font-weight: 600;
-}
-
-.oyiso-period-tab:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--oyiso-ring);
-}
-
-.oyiso-overview-panel-fade {
-    animation: oyiso-overview-fade 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes oyiso-overview-fade {
-    from {
-        opacity: 0;
-        transform: translateY(2px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .oyiso-overview-panel-fade {
-        animation: none;
-    }
-}
-
 .oyiso-store-metric {
     display: flex;
     flex-direction: column;
@@ -5152,6 +5091,16 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-segmented-item:hover:not(:disabled) {
     color: var(--oyiso-fg, #141926);
+}
+
+.oyiso-segmented-item > svg {
+    flex: none;
+    color: var(--oyiso-muted-fg, #76829a);
+    transition: color 160ms ease;
+}
+
+.oyiso-segmented-item:is(:hover, [data-pressed], [aria-selected="true"]):not(:disabled) > svg {
+    color: currentColor;
 }
 
 .oyiso-segmented-item:is([data-pressed], [aria-selected="true"]):not(:disabled) {

@@ -2424,21 +2424,27 @@ test('overview renders product and post insight cards alongside 3-column sales m
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
 
-    // Sales tab renders 3 columns by default (no duplicate catalog tile) with segmented switchers for 商品 / 文章
+    // Sales tab renders 3 columns by default (no duplicate catalog tile) with SettingsSegmentedTabs + icons for 销售 / 商品 / 文章
     const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
     assert.ok(storeCard);
     assert.equal(storeCard.querySelector('.oyiso-store-metrics').getAttribute('data-columns'), '3');
     assert.equal(storeCard.querySelector('[data-metric="catalog"]'), null);
-    assert.equal(storeCard.querySelector('[data-oyiso-products-overview]'), null);
+    assert.ok(storeCard.querySelector('[data-settings-tab-panels="oyiso-overview-data"]'), 'uses shared SettingsSegmentedTabs panel container');
+    const productsPanelWrap = storeCard.querySelector('[data-oyiso-products-overview]').closest('[data-settings-tab]');
+    const postsPanelWrap = storeCard.querySelector('[data-oyiso-posts-overview]').closest('[data-settings-tab]');
+    assert.equal(productsPanelWrap.hidden, true, 'inactive 商品 tab panel starts hidden');
+    assert.equal(postsPanelWrap.hidden, true, 'inactive 文章 tab panel starts hidden');
 
     // Switch to 商品 tab
+    const salesTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('销售'));
     const productsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('商品'));
-    assert.ok(productsTab, 'should provide 商品 tab');
+    const postsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('文章'));
+    assert.ok(salesTab?.querySelector('svg') && productsTab?.querySelector('svg') && postsTab?.querySelector('svg'), 'all three domain tabs render icons');
     productsTab.click();
     await settle();
 
+    assert.equal(productsPanelWrap.hidden, false, 'product panel becomes visible on 商品 tab');
     const productsPanel = storeCard.querySelector('[data-oyiso-products-overview]');
-    assert.ok(productsPanel, 'product panel should render on 商品 tab');
     assert.ok(productsPanel.textContent.includes('缺货 1'));
     assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('5'));
     assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('草稿 2'));
@@ -2447,13 +2453,11 @@ test('overview renders product and post insight cards alongside 3-column sales m
     assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
 
     // Switch to 文章 tab
-    const postsTab = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.includes('文章'));
-    assert.ok(postsTab, 'should provide 文章 tab');
     postsTab.click();
     await settle();
 
+    assert.equal(postsPanelWrap.hidden, false, 'post panel becomes visible on 文章 tab');
     const postsPanel = storeCard.querySelector('[data-oyiso-posts-overview]');
-    assert.ok(postsPanel, 'post panel should render on 文章 tab');
     assert.ok(postsPanel.textContent.includes('待审评论 4'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
     assert.ok(postsPanel.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
