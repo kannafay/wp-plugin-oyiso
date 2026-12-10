@@ -1673,7 +1673,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     }
 }
 
-/* 2-Column Independent Module Cards */
+/* Responsive 3-Column Bento Module Cards (3 cols >=960px, 2 cols 681-959px, 1 col <=680px) */
 .oyiso-overview-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1691,7 +1691,21 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     row-gap: 2px;
 }
 
-@container oyiso-settings (max-width: 720px) {
+@container oyiso-overview (min-width: 960px) {
+    .oyiso-overview-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .oyiso-overview-group-wide {
+        grid-column: span 2;
+    }
+}
+
+@container oyiso-overview (max-width: 680px) {
+    .oyiso-overview-group-wide {
+        grid-column: auto;
+    }
+
     .oyiso-overview-group-wide .oyiso-overview-wide-list {
         grid-template-columns: minmax(0, 1fr);
     }
