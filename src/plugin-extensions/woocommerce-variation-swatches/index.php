@@ -5,7 +5,6 @@ declare(strict_types=1);
 defined('ABSPATH') || exit;
 
 require_once dirname(__DIR__, 2) . '/i18n.php';
-require_once __DIR__ . '/term-meta.php';
 require_once __DIR__ . '/data.php';
 
 if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
@@ -26,8 +25,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
         public static function init(): void
         {
-            Oyiso_WC_Variation_Swatches_Term_Meta::init();
-
             add_action('rest_api_init', [self::class, 'registerRestRoutes']);
             add_action('wp_ajax_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);
             add_action('wp_ajax_nopriv_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);
@@ -198,7 +195,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             $style = is_string($value['default_style'] ?? null) ? trim($value['default_style']) : '';
-            if (in_array($style, ['auto_image', 'image_label', 'color', 'label'], true)) {
+            if (in_array($style, ['auto_image', 'image_label', 'label'], true)) {
                 $out['default_style'] = $style;
             }
 

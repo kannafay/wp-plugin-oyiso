@@ -298,20 +298,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
             $terms = [];
             foreach ($orderedOptions as $opt) {
                 $opt = (string) $opt;
-                $label = $opt;
-                $color = '';
-                $colorSecondary = '';
-                $customImage = '';
-
                 if ($isTax && isset($termsBySlug[$opt])) {
-                    $termObj = $termsBySlug[$opt];
-                    $label = html_entity_decode($termObj->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    if (class_exists('Oyiso_WC_Variation_Swatches_Term_Meta')) {
-                        $meta = Oyiso_WC_Variation_Swatches_Term_Meta::getTermMeta((int) $termObj->term_id, $swatchSize);
-                        $color = $meta['color'];
-                        $colorSecondary = $meta['color_secondary'];
-                        $customImage = $meta['image_url'];
-                    }
+                    $label = html_entity_decode($termsBySlug[$opt]->name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 } else {
                     $label = html_entity_decode($opt, ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
@@ -334,14 +322,14 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                     }
                 }
 
-                $thumb = $customImage !== '' ? $customImage : ($effective['thumb'] ?? '');
+                $thumb = $effective['thumb'] ?? '';
                 $catalog = $effective['catalog'] ?? $thumb;
 
                 $terms[] = [
                     'slug' => $opt,
                     'label' => $label,
-                    'color' => $color,
-                    'color_secondary' => $colorSecondary,
+                    'color' => '',
+                    'color_secondary' => '',
                     'image' => $thumb,
                     'catalog_image' => $catalog,
                     'catalog_srcset' => $effective['srcset'] ?? '',

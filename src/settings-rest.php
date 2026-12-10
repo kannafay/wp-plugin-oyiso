@@ -224,7 +224,7 @@ final class Oyiso_Settings_REST
                     'after_add_to_cart' => ['type' => 'enum', 'label' => '加购后行为', 'enum' => ['stay', 'drawer', 'redirect'], 'default' => (string) $swatchesDefaults['after_add_to_cart']],
                     'show_tooltip' => ['type' => 'bool', 'label' => '悬停名称浮层', 'default' => (bool) $swatchesDefaults['show_tooltip']],
                     'tooltip_font_size' => ['type' => 'int', 'label' => '浮层提示字号（px）', 'min' => 10, 'max' => 20, 'default' => (int) $swatchesDefaults['tooltip_font_size']],
-                    'default_style' => ['type' => 'enum', 'label' => '默认属性样式', 'enum' => ['auto_image', 'image_label', 'color', 'label'], 'default' => (string) $swatchesDefaults['default_style']],
+                    'default_style' => ['type' => 'enum', 'label' => '默认属性样式', 'enum' => ['auto_image', 'image_label', 'label'], 'default' => (string) $swatchesDefaults['default_style']],
                     'swatch_image_size' => ['type' => 'enum', 'label' => '变体图片尺寸', 'enum' => $imageSizes !== [] ? $imageSizes : ['thumbnail'], 'default' => (string) $swatchesDefaults['swatch_image_size']],
                     'oos_behavior' => ['type' => 'enum', 'label' => '缺货样式', 'enum' => ['cross', 'blur', 'hide'], 'default' => (string) $swatchesDefaults['oos_behavior']],
                     'border_radius' => ['type' => 'int', 'label' => '色块圆角（px）', 'min' => 0, 'max' => 999, 'default' => (int) $swatchesDefaults['border_radius']],

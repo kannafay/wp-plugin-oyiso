@@ -125,7 +125,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'id' => 'show_tooltip',
                                 'type' => 'switcher',
                                 'title' => '悬停名称浮层',
-                                'label' => '鼠标悬停在图片块或颜色块上时，在页面顶层显示完整名称（自动防卡片裁切）。',
+                                'label' => '鼠标悬停在图片块上时，在页面顶层显示完整名称（自动防卡片裁切）。',
                                 'default' => $defaults['show_tooltip'],
                             ],
                             [
@@ -152,7 +152,6 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'options' => [
                                     'auto_image' => '自动变体图',
                                     'image_label' => '图 + 文字',
-                                    'color' => '颜色块',
                                     'label' => '文字胶囊',
                                 ],
                                 'default' => $defaults['default_style'],
