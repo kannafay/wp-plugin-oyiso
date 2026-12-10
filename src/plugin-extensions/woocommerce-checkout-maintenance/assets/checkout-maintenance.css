@@ -1088,7 +1088,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
     min-block-size: 36px;
 }
 
@@ -1107,12 +1107,20 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     flex: none;
 }
 
+.oyiso-accent-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
 .oyiso-accent-pill {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    block-size: 34px;
-    padding: 0 10px 0 6px;
+    block-size: 36px;
+    padding: 0 8px 0 7px;
     border: 1px solid var(--oyiso-input, #d4deec);
     border-radius: var(--oyiso-radius-md, 8px);
     background: var(--oyiso-bg, #ffffff);
@@ -1128,15 +1136,15 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.16));
 }
 
-.oyiso-settings .button.oyiso-accent-reset-btn {
-    inline-size: 34px;
-    block-size: 34px;
-    min-inline-size: 34px;
-    min-block-size: 34px;
+.oyiso-settings .button.oyiso-icon-btn.oyiso-accent-reset-btn {
+    inline-size: 36px;
+    block-size: 36px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
     color: var(--oyiso-sidebar-fg, #4c576e);
 }
 
-.oyiso-settings .button.oyiso-accent-reset-btn:disabled {
+.oyiso-settings .button.oyiso-icon-btn.oyiso-accent-reset-btn:disabled {
     opacity: 0.42;
     cursor: default;
 }
@@ -1145,9 +1153,11 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 .oyiso-setting .oyiso-accent-pill .oyiso-accent-pill-hex:hover,
 .oyiso-setting .oyiso-accent-pill .oyiso-accent-pill-hex:focus {
     box-sizing: border-box;
-    width: 72px;
-    height: 30px;
+    width: calc(7ch + 2px);
+    height: 100%;
+    block-size: 100%;
     min-height: 0;
+    min-block-size: 0;
     margin: 0;
     padding: 0;
     border: 0 !important;
@@ -1199,18 +1209,20 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 }
 
 @media (max-width: 782px) {
-    .oyiso-settings .button.oyiso-accent-reset-btn {
-        inline-size: 34px;
-        block-size: 34px;
-        min-inline-size: 34px;
-        min-block-size: 34px;
+    .oyiso-settings .button.oyiso-icon-btn.oyiso-accent-reset-btn {
+        inline-size: 36px;
+        block-size: 36px;
+        min-inline-size: 36px;
+        min-block-size: 36px;
         padding: 0;
         margin-bottom: 0;
     }
 
     .oyiso-setting .oyiso-accent-pill .oyiso-accent-pill-hex {
-        height: 30px;
+        height: 100%;
+        block-size: 100%;
         min-height: 0;
+        min-block-size: 0;
         padding: 0;
         font-size: 13px;
         line-height: 1.4;

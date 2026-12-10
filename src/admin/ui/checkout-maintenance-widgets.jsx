@@ -424,174 +424,176 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                     })}
                 </div>
                 <span className="oyiso-accent-divider" aria-hidden="true" />
-                <div className="oyiso-accent-pill">
-                    <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
-                        <SettingsTooltip content="自定义颜色">
-                            <Popover.Trigger
-                                type="button"
-                                className="oyiso-color-swatch-trigger"
-                                aria-label="选择强调色"
-                            >
-                                <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
-                            </Popover.Trigger>
-                        </SettingsTooltip>
-                        <Popover.Portal>
-                            <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={10}>
-                                <Popover.Popup className="oyiso-color-popover" aria-label="自定义强调色">
-                                    <div
-                                        ref={boardRef}
-                                        className="oyiso-color-board"
-                                        style={{ backgroundColor: hueColor }}
-                                        role="slider"
-                                        tabIndex={0}
-                                        aria-label="饱和度与亮度"
-                                        aria-valuetext={accent}
-                                        onPointerDown={event => {
-                                            event.preventDefault();
-                                            event.currentTarget.setPointerCapture?.(event.pointerId);
-                                            updateBoardFromPointer(event);
-                                        }}
-                                        onPointerMove={event => {
-                                            if (event.buttons === 1) updateBoardFromPointer(event);
-                                        }}
-                                        onKeyDown={event => {
-                                            const step = event.shiftKey ? 0.1 : 0.03;
-                                            if (event.key === 'ArrowRight') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s + step }); }
-                                            else if (event.key === 'ArrowLeft') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s - step }); }
-                                            else if (event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v + step }); }
-                                            else if (event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v - step }); }
-                                        }}
-                                    >
-                                        <span
-                                            className="oyiso-color-board-thumb"
-                                            style={{
-                                                left: `${hsv.s * 100}%`,
-                                                top: `${(1 - hsv.v) * 100}%`,
-                                                backgroundColor: accent,
-                                            }}
-                                            aria-hidden="true"
-                                        />
-                                    </div>
-                                    <div className="oyiso-color-hue-row">
-                                        {canEyeDrop ? (
-                                            <SettingsTooltip content="屏幕取色">
-                                                <button
-                                                    type="button"
-                                                    className="oyiso-color-eyedropper"
-                                                    aria-label="屏幕取色"
-                                                    onClick={handleEyeDropper}
-                                                >
-                                                    <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
-                                                </button>
-                                            </SettingsTooltip>
-                                        ) : null}
+                <div className="oyiso-accent-controls">
+                    <div className="oyiso-accent-pill">
+                        <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
+                            <SettingsTooltip content="自定义颜色">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-color-swatch-trigger"
+                                    aria-label="选择强调色"
+                                >
+                                    <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={10}>
+                                    <Popover.Popup className="oyiso-color-popover" aria-label="自定义强调色">
                                         <div
-                                            ref={hueRef}
-                                            className="oyiso-color-hue-track"
+                                            ref={boardRef}
+                                            className="oyiso-color-board"
+                                            style={{ backgroundColor: hueColor }}
                                             role="slider"
                                             tabIndex={0}
-                                            aria-label="色相"
-                                            aria-valuemin={0}
-                                            aria-valuemax={360}
-                                            aria-valuenow={Math.round(hsv.h)}
+                                            aria-label="饱和度与亮度"
+                                            aria-valuetext={accent}
                                             onPointerDown={event => {
                                                 event.preventDefault();
                                                 event.currentTarget.setPointerCapture?.(event.pointerId);
-                                                updateHueFromPointer(event);
+                                                updateBoardFromPointer(event);
                                             }}
                                             onPointerMove={event => {
-                                                if (event.buttons === 1) updateHueFromPointer(event);
+                                                if (event.buttons === 1) updateBoardFromPointer(event);
                                             }}
                                             onKeyDown={event => {
-                                                const step = event.shiftKey ? 15 : 5;
-                                                if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h + step }); }
-                                                else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h - step }); }
+                                                const step = event.shiftKey ? 0.1 : 0.03;
+                                                if (event.key === 'ArrowRight') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s + step }); }
+                                                else if (event.key === 'ArrowLeft') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s - step }); }
+                                                else if (event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v + step }); }
+                                                else if (event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v - step }); }
                                             }}
                                         >
                                             <span
-                                                className="oyiso-color-hue-thumb"
-                                                style={{ left: `${(hsv.h / 360) * 100}%`, backgroundColor: hueColor }}
+                                                className="oyiso-color-board-thumb"
+                                                style={{
+                                                    left: `${hsv.s * 100}%`,
+                                                    top: `${(1 - hsv.v) * 100}%`,
+                                                    backgroundColor: accent,
+                                                }}
                                                 aria-hidden="true"
                                             />
                                         </div>
-                                    </div>
-                                    <div className="oyiso-color-popover-footer">
-                                        <span className="oyiso-color-popover-preview" style={{ backgroundColor: accent }} aria-hidden="true" />
-                                        <SettingsInput
-                                            type="text"
-                                            className="oyiso-color-popover-hex"
-                                            value={hexText}
-                                            maxLength={7}
-                                            aria-label="弹窗色值输入"
-                                            onChange={handleHexInput}
-                                            onBlur={handleHexBlur}
-                                            onKeyDown={event => {
-                                                if (event.key === 'Enter') {
-                                                    event.preventDefault();
-                                                    commitColor(hexText, true);
-                                                }
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="oyiso-color-popover-presets" role="group" aria-label="快捷色板">
-                                        {presets.map(preset => {
-                                            const selected = accent === preset.color;
-                                            const isLight = colorLuminance(preset.color) > 0.65;
-                                            return (
-                                                <SettingsTooltip key={preset.color} content={preset.label}>
+                                        <div className="oyiso-color-hue-row">
+                                            {canEyeDrop ? (
+                                                <SettingsTooltip content="屏幕取色">
                                                     <button
                                                         type="button"
-                                                        className="oyiso-maintenance-color-preset"
-                                                        style={{
-                                                            '--oyiso-preset-color': preset.color,
-                                                            '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
-                                                            '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
-                                                        }}
-                                                        aria-label={preset.label}
-                                                        aria-pressed={selected}
-                                                        onClick={() => commitColor(preset.color, true)}
+                                                        className="oyiso-color-eyedropper"
+                                                        aria-label="屏幕取色"
+                                                        onClick={handleEyeDropper}
                                                     >
-                                                        {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
+                                                        <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
                                                     </button>
                                                 </SettingsTooltip>
-                                            );
-                                        })}
-                                    </div>
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-                    <SettingsInput
-                        type="text"
-                        className="oyiso-accent-pill-hex"
-                        value={hexText}
-                        maxLength={7}
-                        pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?"
-                        aria-label="强调色色值"
-                        data-oyiso-maintenance-accent-hex=""
-                        onChange={handleHexInput}
-                        onBlur={handleHexBlur}
-                        onKeyDown={event => {
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                commitColor(hexText, true);
-                            }
-                        }}
-                    />
+                                            ) : null}
+                                            <div
+                                                ref={hueRef}
+                                                className="oyiso-color-hue-track"
+                                                role="slider"
+                                                tabIndex={0}
+                                                aria-label="色相"
+                                                aria-valuemin={0}
+                                                aria-valuemax={360}
+                                                aria-valuenow={Math.round(hsv.h)}
+                                                onPointerDown={event => {
+                                                    event.preventDefault();
+                                                    event.currentTarget.setPointerCapture?.(event.pointerId);
+                                                    updateHueFromPointer(event);
+                                                }}
+                                                onPointerMove={event => {
+                                                    if (event.buttons === 1) updateHueFromPointer(event);
+                                                }}
+                                                onKeyDown={event => {
+                                                    const step = event.shiftKey ? 15 : 5;
+                                                    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h + step }); }
+                                                    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h - step }); }
+                                                }}
+                                            >
+                                                <span
+                                                    className="oyiso-color-hue-thumb"
+                                                    style={{ left: `${(hsv.h / 360) * 100}%`, backgroundColor: hueColor }}
+                                                    aria-hidden="true"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="oyiso-color-popover-footer">
+                                            <span className="oyiso-color-popover-preview" style={{ backgroundColor: accent }} aria-hidden="true" />
+                                            <SettingsInput
+                                                type="text"
+                                                className="oyiso-color-popover-hex"
+                                                value={hexText}
+                                                maxLength={7}
+                                                aria-label="弹窗色值输入"
+                                                onChange={handleHexInput}
+                                                onBlur={handleHexBlur}
+                                                onKeyDown={event => {
+                                                    if (event.key === 'Enter') {
+                                                        event.preventDefault();
+                                                        commitColor(hexText, true);
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+                                        <div className="oyiso-color-popover-presets" role="group" aria-label="快捷色板">
+                                            {presets.map(preset => {
+                                                const selected = accent === preset.color;
+                                                const isLight = colorLuminance(preset.color) > 0.65;
+                                                return (
+                                                    <SettingsTooltip key={preset.color} content={preset.label}>
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-maintenance-color-preset"
+                                                            style={{
+                                                                '--oyiso-preset-color': preset.color,
+                                                                '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                                                '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                                            }}
+                                                            aria-label={preset.label}
+                                                            aria-pressed={selected}
+                                                            onClick={() => commitColor(preset.color, true)}
+                                                        >
+                                                            {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
+                                                        </button>
+                                                    </SettingsTooltip>
+                                                );
+                                            })}
+                                        </div>
+                                    </Popover.Popup>
+                                </Popover.Positioner>
+                            </Popover.Portal>
+                        </Popover.Root>
+                        <SettingsInput
+                            type="text"
+                            className="oyiso-accent-pill-hex"
+                            value={hexText}
+                            maxLength={7}
+                            pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?"
+                            aria-label="强调色色值"
+                            data-oyiso-maintenance-accent-hex=""
+                            onChange={handleHexInput}
+                            onBlur={handleHexBlur}
+                            onKeyDown={event => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    commitColor(hexText, true);
+                                }
+                            }}
+                        />
+                    </div>
+                    <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
+                        <SettingsButton
+                            variant="secondary"
+                            iconOnly
+                            className="oyiso-accent-reset-btn"
+                            aria-label="恢复默认颜色"
+                            data-oyiso-color-reset=""
+                            disabled={accent === fallback}
+                            onClick={() => commitColor(fallback, true)}
+                        >
+                            <RotateCcw size={14} strokeWidth={1.9} aria-hidden="true" />
+                        </SettingsButton>
+                    </SettingsTooltip>
                 </div>
-                <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
-                    <SettingsButton
-                        variant="secondary"
-                        iconOnly
-                        className="oyiso-accent-reset-btn"
-                        aria-label="恢复默认颜色"
-                        data-oyiso-color-reset=""
-                        disabled={accent === fallback}
-                        onClick={() => commitColor(fallback, true)}
-                    >
-                        <RotateCcw size={14} strokeWidth={1.9} aria-hidden="true" />
-                    </SettingsButton>
-                </SettingsTooltip>
             </div>
         </div>
     );
