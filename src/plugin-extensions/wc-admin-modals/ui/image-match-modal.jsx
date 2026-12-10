@@ -94,7 +94,7 @@ export function ImageMatchModal({ session, onClose }) {
     const sourcePanelsRef = useRef(null);
 
     const sourceIndex = source === 'media' ? 1 : 0;
-    useAnimatedTabPanels({
+    const attachSourcePanels = useAnimatedTabPanels({
         keyId: 'oyiso-wc-vim-source',
         active: sourceIndex,
         panelsWrapRef: sourcePanelsRef,
@@ -619,7 +619,7 @@ export function ImageMatchModal({ session, onClose }) {
                 </div>
 
                 <div
-                    ref={sourcePanelsRef}
+                    ref={attachSourcePanels}
                     className="oyiso-settings-tab-panels oyiso-wc-vim-source-panels"
                     data-settings-tab-panels="oyiso-wc-vim-source"
                 >

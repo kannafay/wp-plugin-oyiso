@@ -481,7 +481,7 @@ final class Oyiso_Admin_Settings
                 'revenueFormatted' => $formatMoney($rev),
                 'orders' => $cnt,
                 'aov' => round($aov, 2),
-                'aovFormatted' => $cnt > 0 ? $formatMoney($aov) : '—',
+                'aovFormatted' => $cnt > 0 ? $formatMoney($aov) : '-',
                 'prevRevenue' => round($prevRev, 2),
                 'prevOrders' => $prevCnt,
                 'deltaPct' => $deltaPct,
@@ -1606,7 +1606,7 @@ final class Oyiso_Admin_Settings
         $phpTone = version_compare($phpVer, '8.1', '<') ? 'warning' : 'neutral';
 
         global $wpdb;
-        $dbLabel = '—';
+        $dbLabel = '-';
         if (isset($wpdb) && is_object($wpdb)) {
             $dbVer = method_exists($wpdb, 'db_version') ? trim((string) $wpdb->db_version()) : '';
             $dbInfo = method_exists($wpdb, 'db_server_info') ? trim((string) $wpdb->db_server_info()) : '';
@@ -1642,7 +1642,7 @@ final class Oyiso_Admin_Settings
                 [
                     'id' => 'wordpress',
                     'label' => 'WordPress',
-                    'value' => $wpVer !== '' ? 'v' . $wpVer : '—',
+                    'value' => $wpVer !== '' ? 'v' . $wpVer : '-',
                     'tone' => 'neutral',
                     'url' => $updatesUrl,
                 ],
@@ -1670,7 +1670,7 @@ final class Oyiso_Admin_Settings
                 [
                     'id' => 'theme',
                     'label' => '当前主题',
-                    'value' => $themeName !== '' ? $themeName : '—',
+                    'value' => $themeName !== '' ? $themeName : '-',
                     'tone' => 'neutral',
                     'url' => $themesUrl,
                 ],

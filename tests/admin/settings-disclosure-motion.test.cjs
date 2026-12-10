@@ -2377,7 +2377,7 @@ test('overview renders product and post insight cards alongside 3-column sales m
                     currency: 'PLN',
                     updatedAt: '12:07',
                     periods: {
-                        today: { revenue: 0, revenueFormatted: '0,00 zł', orders: 0, aovFormatted: '—', deltaPct: null, deltaDirection: 'flat', compareLabel: '较昨日' },
+                        today: { revenue: 0, revenueFormatted: '0,00 zł', orders: 0, aovFormatted: '-', deltaPct: null, deltaDirection: 'flat', compareLabel: '较昨日' },
                         days7: { revenue: 120, revenueFormatted: '120,00 zł', orders: 2, aovFormatted: '60,00 zł', deltaPct: 10, deltaDirection: 'up', compareLabel: '较前 7 天' },
                         month: { revenue: 500, revenueFormatted: '500,00 zł', orders: 8, aovFormatted: '62,50 zł', deltaPct: 5, deltaDirection: 'up', compareLabel: '较上月' },
                     },

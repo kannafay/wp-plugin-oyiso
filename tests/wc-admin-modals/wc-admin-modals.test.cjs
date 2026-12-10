@@ -325,6 +325,14 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     });
     await flush();
 
+    const titleEl = env.window.document.querySelector('#oyiso-qa-modal .oyiso-wc-modal-title');
+    assert.equal(titleEl.textContent.trim(), '快速添加属性值 - Flavors');
+
+    const initialPanels = Array.from(env.window.document.querySelectorAll('[data-settings-tab="oyiso-wc-qa"]'));
+    assert.equal(initialPanels.length, 2, 'both tab panels remain mounted for animated switching');
+    assert.equal(initialPanels[0].hidden, false, 'active tab panel is visible on first portal open');
+    assert.equal(initialPanels[1].hidden, true, 'inactive tab panel is hidden immediately on first portal open');
+
     const doBtn = env.window.document.querySelector('.oyiso-qa-modal-do');
     assert.equal(doBtn.disabled, true, 'primary button is disabled when textarea is empty');
     assert.equal(doBtn.textContent.trim(), '确定添加');
@@ -403,10 +411,14 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
 test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scrollbar styles & gutters', async t => {
     const themeCss = fs.readFileSync(path.join(repo, 'src/admin/assets/admin-theme.css'), 'utf8');
     const modalCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css'), 'utf8');
+    const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
     assert.match(themeCss, /--oyiso-scrollbar-thumb:\s*rgba\(100,\s*116,\s*139,\s*0\.34\)/);
     assert.match(themeCss, /\.os-theme-oyiso\s*\{/);
+    assert.match(modalCss, /\.oyiso-qa-btn\s*\{\s*margin-top:\s*6px !important;/);
+    assert.match(modalCss, /\.oyiso-wc-modal-popup \.oyiso-settings-tab-panels\s*\{[\s\S]*margin:\s*-5px;\s*padding:\s*5px;/);
     assert.match(modalCss, /\.oyiso-wc-qa-list-box:has\(>\s*\.os-scrollbar-vertical\.os-scrollbar-visible\)\s*\.oyiso-wc-qa-list-content/);
     assert.match(modalCss, /@media\s*\(max-width:\s*782px\)/);
+    assert.match(settingsCss, /\.oyiso-setting-group-list\s*\{[\s\S]*inline-size:\s*min\(100%,\s*var\(--oyiso-field-width\)\)/);
 
     const env = createEnv(t, `<div></div>`);
     env.window.matchMedia = query => ({

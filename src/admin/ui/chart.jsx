@@ -79,7 +79,7 @@ export function ChartContainer({
     }, [pageVisible]);
 
     // Wait two painted frames once width > 0, in viewport, and tab is visible so the first draw
-    // animation always plays after the page is actually painted on screen — never while still hidden.
+    // animation always plays after the page is actually painted on screen - never while still hidden.
     useEffect(() => {
         if (revealed || measuredWidth <= 0 || !inView || !pageVisible) return undefined;
         if (typeof requestAnimationFrame !== 'function') {

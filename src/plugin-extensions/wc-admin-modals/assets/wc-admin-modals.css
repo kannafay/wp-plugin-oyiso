@@ -1,6 +1,11 @@
 /* ==========================================================================
-   Oyiso WooCommerce Admin Modals — Unified WordPress 7.0 Editorial System
+   Oyiso WooCommerce Admin Modals - Unified WordPress 7.0 Editorial System
    ========================================================================== */
+
+/* Keep native WC attribute quick-add trigger aligned with WooCommerce's .plus/.minus buttons */
+.oyiso-qa-btn {
+    margin-top: 6px !important;
+}
 
 @keyframes oyiso-wc-spin {
     to {
@@ -609,6 +614,8 @@
     position: relative;
     display: flow-root;
     min-inline-size: 0;
+    margin: -5px;
+    padding: 5px;
     overflow-x: clip;
 }
 
@@ -810,7 +817,8 @@
 }
 
 .oyiso-wc-vim-source-panels {
-    margin: 0;
+    margin: -5px;
+    padding: 5px;
 }
 
 .oyiso-wc-vim-source-panel-stack {

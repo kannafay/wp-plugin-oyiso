@@ -14,7 +14,7 @@ html.oyiso-checkout-maintenance-open {
 }
 
 /* ==========================================================================
-   Checkout Maintenance Storefront Dialog — 8 Templates × Light & Dark Modes
+   Checkout Maintenance Storefront Dialog - 8 Templates × Light & Dark Modes
    ========================================================================== */
 
 .oyiso-checkout-maintenance-dialog {
@@ -197,7 +197,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     display: none;
 }
 
-/* Template 1: default — 标准卡片 (Clean white/charcoal card, inline icon, right-aligned CTA) */
+/* Template 1: default - 标准卡片 (Clean white/charcoal card, inline icon, right-aligned CTA) */
 .oyiso-checkout-maintenance-dialog .oyiso-checkout-maintenance-dialog__header {
     display: flex;
     align-items: center;
@@ -364,7 +364,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     outline-offset: 2px;
 }
 
-/* Template 2: minimal — 极简纯白 (No icon, crisp 2px corners, full-width button) */
+/* Template 2: minimal - 极简纯白 (No icon, crisp 2px corners, full-width button) */
 .oyiso-checkout-maintenance-dialog[data-template="minimal"] {
     max-width: 432px;
     border-radius: 2px;
@@ -420,7 +420,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     font-size: 14px;
 }
 
-/* Template 3: soft — 居中提示 (Centered layout, hairline circle icon, pill CTA) */
+/* Template 3: soft - 居中提示 (Centered layout, hairline circle icon, pill CTA) */
 .oyiso-checkout-maintenance-dialog[data-template="soft"] {
     max-width: 400px;
     border-radius: 16px;
@@ -466,7 +466,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     font-size: 14px;
 }
 
-/* Template 4: sheet — 底栏分隔 (Distinct footer strip with hairline divider, desktop modal feel) */
+/* Template 4: sheet - 底栏分隔 (Distinct footer strip with hairline divider, desktop modal feel) */
 .oyiso-checkout-maintenance-dialog[data-template="sheet"] {
     max-width: 452px;
     border-radius: 12px;
@@ -509,7 +509,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     border-radius: 8px;
 }
 
-/* Template 5: editorial — 衬线画报 (Boutique serif headline, generous margin, full-width flat CTA) */
+/* Template 5: editorial - 衬线画报 (Boutique serif headline, generous margin, full-width flat CTA) */
 .oyiso-checkout-maintenance-dialog[data-template="editorial"] {
     max-width: 444px;
     border-radius: 0;
@@ -580,7 +580,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     letter-spacing: 0.02em;
 }
 
-/* Template 6: banner — 顶部色头 (Solid colored header band, clean content body below) */
+/* Template 6: banner - 顶部色头 (Solid colored header band, clean content body below) */
 .oyiso-checkout-maintenance-dialog[data-template="banner"] {
     max-width: 444px;
     border-radius: 12px;
@@ -629,7 +629,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     margin: 0;
 }
 
-/* Template 7: outline — 硬边线稿 (Crisp 1.5px frame, offset shadow, outlined-to-solid CTA) */
+/* Template 7: outline - 硬边线稿 (Crisp 1.5px frame, offset shadow, outlined-to-solid CTA) */
 .oyiso-checkout-maintenance-dialog[data-template="outline"] {
     max-width: 436px;
     border: 1.5px solid #18181b;
@@ -688,7 +688,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     color: var(--oyiso-m-btn-fg);
 }
 
-/* Template 8: compact — 紧凑轻窗 (Narrow 364px modal, concise spacing, compact full-width CTA) */
+/* Template 8: compact - 紧凑轻窗 (Narrow 364px modal, concise spacing, compact full-width CTA) */
 .oyiso-checkout-maintenance-dialog[data-template="compact"] {
     max-width: 364px;
     border-radius: 14px;

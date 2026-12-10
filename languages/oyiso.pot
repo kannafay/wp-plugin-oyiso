@@ -229,7 +229,7 @@ msgid "End Time"
 msgstr ""
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
-msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
 msgstr ""
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492

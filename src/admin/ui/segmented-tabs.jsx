@@ -20,6 +20,10 @@ function clearExitingStyles(panel) {
     if (!panel) return;
     panel.style.position = '';
     panel.style.inset = '';
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+    panel.style.left = '';
     panel.style.width = '';
     panel.style.pointerEvents = '';
 }
@@ -117,13 +121,36 @@ export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
  */
 export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0, resetKey = 0 }) {
     const displayedTab = useRef(active);
+    const activeRef = useRef(active);
+    activeRef.current = active;
     const lastResetKey = useRef(resetKey);
+    const lastWrapRef = useRef(null);
     const resolvedWrapRef = useRef(null);
     const animStateRef = useRef({ height: null, enter: null, exit: null, exitingPanel: null });
+    const [mountedWrap, setMountedWrap] = useState(null);
+
+    const attachPanelsWrap = useCallback(node => {
+        if (panelsWrapRef) panelsWrapRef.current = node;
+        if (node) {
+            // Synchronously hide inactive panels during commit so delayed portal mounts never flash stacked tabs.
+            const panels = Array.from(node.children).filter(
+                child => child.dataset?.settingsTab === keyId
+            );
+            for (const panel of panels) {
+                clearExitingStyles(panel);
+                panel.hidden = Number(panel.dataset.tabIndex) !== activeRef.current;
+            }
+            displayedTab.current = activeRef.current;
+        }
+        setMountedWrap(prev => (prev === node ? prev : node));
+    }, [keyId, panelsWrapRef]);
 
     useLayoutEffect(() => {
-        const panelsWrap = panelsWrapRef?.current
+        const panelsWrap = mountedWrap
+            || panelsWrapRef?.current
             || document.querySelector(`[data-settings-tab-panels="${escapeAttr(keyId)}"]`);
+        const wrapChanged = lastWrapRef.current !== panelsWrap;
+        lastWrapRef.current = panelsWrap;
         resolvedWrapRef.current = panelsWrap;
         const resetChanged = lastResetKey.current !== resetKey;
         lastResetKey.current = resetKey;
@@ -137,12 +164,13 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         );
         const byIndex = index => panels.find(panel => Number(panel.dataset.tabIndex) === index) || null;
         const state = animStateRef.current;
-        const shownIndex = resetChanged ? active : displayedTab.current;
+        const skipTransition = resetChanged || wrapChanged;
+        const shownIndex = skipTransition ? active : displayedTab.current;
         const shownPanel = byIndex(shownIndex);
         const nextPanel = byIndex(active);
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         const canAnimate = !reducedMotion
-            && !resetChanged
+            && !skipTransition
             && shownIndex !== active
             && shownPanel !== null
             && nextPanel !== null
@@ -154,6 +182,12 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         const fromRect = canAnimate ? panelsWrap.getBoundingClientRect() : null;
         const fromHeight = fromRect ? fromRect.height : 0;
         const fromWidth = fromRect ? fromRect.width : 0;
+        const shownWidth = canAnimate ? shownPanel.getBoundingClientRect().width : 0;
+        const wrapStyle = canAnimate && typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle(panelsWrap)
+            : null;
+        const padTop = wrapStyle?.paddingTop || '0px';
+        const padLeft = wrapStyle?.paddingLeft || '0px';
 
         if (state.height) {
             const anim = state.height;
@@ -195,8 +229,11 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
             panel.hidden = idx !== active && idx !== shownIndex;
         }
         shownPanel.style.position = 'absolute';
-        shownPanel.style.inset = '0 0 auto 0';
-        shownPanel.style.width = fromWidth > 0 ? `${fromWidth}px` : '100%';
+        shownPanel.style.top = padTop;
+        shownPanel.style.left = padLeft;
+        shownPanel.style.right = 'auto';
+        shownPanel.style.bottom = 'auto';
+        shownPanel.style.width = shownWidth > 0 ? `${shownWidth}px` : (fromWidth > 0 ? `${fromWidth}px` : '100%');
         shownPanel.style.pointerEvents = 'none';
         state.exitingPanel = shownPanel;
         displayedTab.current = active;
@@ -270,7 +307,7 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         enterAnim.addEventListener('cancel', clearEnter, { once: true });
 
         return undefined;
-    }, [active, keyId, panelsWrapRef, panelCount, resetKey]);
+    }, [active, keyId, mountedWrap, panelsWrapRef, panelCount, resetKey]);
 
     useEffect(() => () => {
         const state = animStateRef.current;
@@ -294,6 +331,8 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
             resolvedWrapRef.current.style.overflow = '';
         }
     }, []);
+
+    return attachPanelsWrap;
 }
 
 /**
@@ -431,7 +470,7 @@ export function SettingsSegmentedTabs({
         }
     }, [revertEpoch, selectable, value, resolvedValues]);
 
-    useAnimatedTabPanels({
+    const attachPanelsWrap = useAnimatedTabPanels({
         keyId,
         active,
         panelsWrapRef: typeof renderPanel === 'function' ? panelsWrapRef : null,
@@ -491,7 +530,7 @@ export function SettingsSegmentedTabs({
             {typeof renderBar === 'function'
                 ? renderBar(tabBar, active)
                 : <div className={joinClasses('oyiso-settings-tabbar', barClassName)}>{tabBar}</div>}
-            <div ref={panelsWrapRef} className={joinClasses('oyiso-settings-tab-panels', panelsClassName)} data-settings-tab-panels={keyId}>
+            <div ref={attachPanelsWrap} className={joinClasses('oyiso-settings-tab-panels', panelsClassName)} data-settings-tab-panels={keyId}>
                 {panelItems.map((tab, index) => (
                     <div
                         key={selectable ? `${resolvedValues[index]}-${index}` : `${tab?.title ?? index}-${index}`}

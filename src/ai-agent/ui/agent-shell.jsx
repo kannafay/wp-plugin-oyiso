@@ -20,9 +20,9 @@ const menuButton = <button type="button" />;
 const emptyActions = {};
 const defaultContext = {
     level: 'unknown',
-    percent: '—',
+    percent: '-',
     offset: 100,
-    count: '最近输入：—',
+    count: '最近输入：-',
     limit: '模型容量：未知',
     compacting: false,
     label: '上下文用量尚未获取',

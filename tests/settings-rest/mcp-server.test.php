@@ -70,7 +70,7 @@ try {
         $check($ability->check_permissions([]) !== true, 'Ability permission must be denied when oyiso_mcp_enabled is off.');
     }
 
-    // 2. Enable MCP ONLY (REST API off) — verifies independence
+    // 2. Enable MCP ONLY (REST API off) - verifies independence
     update_option('oyiso', [
         'oyiso_rest_api_enabled' => '0',
         'oyiso_mcp_enabled' => '1',

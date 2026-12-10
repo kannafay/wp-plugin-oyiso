@@ -487,7 +487,7 @@ export function SkuConfirmModal({ session, onClose }) {
                                                     {computedBatchRows.map(item => (
                                                         <div key={item.variation_id} className="oyiso-wc-sku-preview-row">
                                                             <span className="oyiso-wc-sku-preview-id">#{item.variation_id}</span>
-                                                            <span className="oyiso-wc-sku-preview-val">{item.sku || '—'}</span>
+                                                            <span className="oyiso-wc-sku-preview-val">{item.sku || '-'}</span>
                                                         </div>
                                                     ))}
                                                 </div>

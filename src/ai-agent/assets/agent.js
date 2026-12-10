@@ -714,8 +714,8 @@
         const usage = run?.context_usage?.selection === selected ? run.context_usage : null;
         const used = Number.isSafeInteger(usage?.input) && usage.input > 0 ? usage.input : null;
         const ratio = used !== null && limit !== null ? used / limit : null;
-        const percent = ratio === null ? '—' : ratio > 0 && ratio < 0.001 ? '<0.1%' : `${Number((ratio * 100).toFixed(1))}%`;
-        const count = used !== null ? `最近输入：${used.toLocaleString()} Token` : '最近输入：—';
+        const percent = ratio === null ? '-' : ratio > 0 && ratio < 0.001 ? '<0.1%' : `${Number((ratio * 100).toFixed(1))}%`;
+        const count = used !== null ? `最近输入：${used.toLocaleString()} Token` : '最近输入：-';
         const capacity = limit !== null ? `模型容量：${limit.toLocaleString()} Token` : '模型容量：未知';
         const compacting = ['queued', 'running'].includes(run?.status) && run?.context_state?.phase === 'compacting';
         return {

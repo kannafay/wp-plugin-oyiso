@@ -194,7 +194,7 @@ export function QuickAttributesModal({ session, onClose }) {
     }, [session?.id, resetAllWork]);
 
     const tabIndex = tab === 'existing' ? 1 : 0;
-    useAnimatedTabPanels({
+    const attachPanelsWrap = useAnimatedTabPanels({
         keyId: 'oyiso-wc-qa',
         active: tabIndex,
         panelsWrapRef,
@@ -421,7 +421,7 @@ export function QuickAttributesModal({ session, onClose }) {
             : '确定添加';
 
     const title = displaySession
-        ? `快速添加属性值 — ${displaySession.label || displaySession.taxonomy}`
+        ? `快速添加属性值 - ${displaySession.label || displaySession.taxonomy}`
         : '快速添加属性值';
 
     return (
@@ -464,7 +464,7 @@ export function QuickAttributesModal({ session, onClose }) {
                 />
 
                 <div
-                    ref={panelsWrapRef}
+                    ref={attachPanelsWrap}
                     className="oyiso-settings-tab-panels"
                     data-settings-tab-panels="oyiso-wc-qa"
                 >

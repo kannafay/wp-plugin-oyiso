@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Oyiso Settings — WordPress 7.0 Clean Editorial Shell (Prototype Spec)
+   Oyiso Settings - WordPress 7.0 Clean Editorial Shell (Prototype Spec)
    ========================================================================== */
 
 /* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent so CJK text centers vertically */
@@ -80,7 +80,7 @@ body:has(.oyiso-settings) #wpbody-content > .is-dismissible {
     display: none !important;
 }
 
-/* OverlayScrollbars — Unified Editorial Theme */
+/* OverlayScrollbars - Unified Editorial Theme */
 .os-theme-oyiso {
     --os-size: 10px;
     --os-padding-perpendicular: 2px;
@@ -5202,7 +5202,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 /* ==========================================================================
-   Switch (With Semantic Tones — Unified Control Column)
+   Switch (With Semantic Tones - Unified Control Column)
    ========================================================================== */
 
 .oyiso-setting-toggle {
@@ -5457,6 +5457,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     position: relative;
     display: flow-root;
     min-inline-size: 0;
+    margin: -5px;
+    padding: 5px;
     overflow-x: clip;
 }
 
@@ -5581,6 +5583,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    inline-size: min(100%, var(--oyiso-field-width));
+    max-inline-size: 100%;
 }
 
 .oyiso-setting-group-slot {
@@ -5986,6 +5990,20 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-setting-group-body {
     padding: 12px 14px;
     border-block-start: 1px solid var(--oyiso-border);
+}
+
+.oyiso-setting-group-body .oyiso-setting {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 8px 16px;
+}
+
+.oyiso-setting-group-body .oyiso-setting:has(> .oyiso-setting-body:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px 14px;
 }
 
 .oyiso-setting-group-actions {
@@ -6905,7 +6923,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 /* ==========================================================================
-   Toast (Stacked Dark Floating Deck — Bottom Right, Base UI Native Motion)
+   Toast (Stacked Dark Floating Deck - Bottom Right, Base UI Native Motion)
    ========================================================================== */
 
 .oyiso-settings-toasts {

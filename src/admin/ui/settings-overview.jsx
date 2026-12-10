@@ -171,7 +171,7 @@ function formatCompactMoney(value, symbol = '', position = 'left') {
 
 function truncateLabel(text, max = 14) {
     const str = String(text || '').trim();
-    if (!str) return '—';
+    if (!str) return '-';
     const chars = Array.from(str);
     return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
 }
@@ -705,7 +705,7 @@ function SalesMetricsPanel({ store, periodKey, showCatalog }) {
     const period = store.periods?.[periodKey] || store.periods?.today || {
         revenueFormatted: '0',
         orders: 0,
-        aovFormatted: '—',
+        aovFormatted: '-',
         deltaPct: null,
         deltaDirection: 'flat',
         compareLabel: '较昨日',

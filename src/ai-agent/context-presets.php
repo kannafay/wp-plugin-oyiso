@@ -9,7 +9,7 @@ final class Oyiso_Agent_Context_Presets
 {
     /** @var array<string, array<int, list<string>>> */
     private const MODELS = [
-        // https://developers.openai.com/api/docs/models — each variant has its own specification.
+        // https://developers.openai.com/api/docs/models - each variant has its own specification.
         'openai' => [
             1050000 => [
                 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna',
@@ -38,7 +38,7 @@ final class Oyiso_Agent_Context_Presets
             ],
             200000 => ['claude-opus-4-5', 'claude-sonnet-4-5', 'claude-sonnet-4-5-20250929', 'claude-haiku-4-5', 'claude-haiku-4-5-20251001'],
         ],
-        // https://ai.google.dev/gemini-api/docs/tokens — text models only, not Live/TTS/image variants.
+        // https://ai.google.dev/gemini-api/docs/tokens - text models only, not Live/TTS/image variants.
         'gemini' => [
             1048576 => [
                 'gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite',
@@ -79,7 +79,7 @@ final class Oyiso_Agent_Context_Presets
             500000 => ['grok-4.7', 'grok-4.6', 'grok-4.5', 'grok-4.5-latest', 'grok-build-latest'],
             1000000 => ['grok-4.3', 'grok-4.3-latest', 'grok-4-1-fast-reasoning', 'grok-4-1-fast-non-reasoning', 'grok-4-fast-reasoning', 'grok-4-fast-non-reasoning', 'grok-4-0709'],
         ],
-        // https://docs.mistral.ai/models — conservative decimal values where only rounded k/M is published.
+        // https://docs.mistral.ai/models - conservative decimal values where only rounded k/M is published.
         'mistral' => [1000000 => ['mistral-large-4'], 256000 => ['mistral-medium-3-5', 'mistral-small-2603']],
         // https://ark.volcengine.com/region:cn-beijing/docs/agent-plan-personal-plan-overview
         // Dotted Coding Plan IDs and hyphenated public model IDs are distinct documented names.

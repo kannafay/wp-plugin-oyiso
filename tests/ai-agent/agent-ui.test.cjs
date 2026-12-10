@@ -3961,7 +3961,7 @@ test('context ring uses the latest request input and follows the selected model 
     f.$('[data-agent-context-button]').dispatchEvent(escape);
     assert.equal(f.$('[data-agent-context]').dataset.dismissed, 'true'); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
     chooseModel(f, 'second|model-b');
-    assert.equal(f.$('[data-agent-context-percent]').textContent, '—');
+    assert.equal(f.$('[data-agent-context-percent]').textContent, '-');
     assert.equal(f.$('[data-agent-context-limit]').textContent, '模型容量：524,288 Token');
     assert.doesNotMatch(f.$('.oyiso-agent-context-detail').textContent, /预设|接口返回|响应后|待发送|自动整理/);
     chooseModel(f, 'fixture|model-a');
@@ -3975,14 +3975,14 @@ test('context ring uses the latest request input and follows the selected model 
     assert.equal(f.$('[data-agent-context-percent]').textContent, '110%'); assert.equal(f.$('[data-agent-context]').dataset.level, 'high');
     assert.equal(f.$('.oyiso-agent-context-value').getAttribute('stroke-dashoffset'), '0');
     f.$('[data-agent-new]').click(); await settle();
-    assert.equal(f.$('[data-agent-context-percent]').textContent, '—');
+    assert.equal(f.$('[data-agent-context-percent]').textContent, '-');
 });
 
 test('unknown context capacities and old conversations show an explicit unknown state', async t => {
     for (const extra of [{ tokens: 900000 }, { context_usage: { selection: 'fixture|model-a', input: 2000, output: 50 } }, { context_usage: { selection: 'fixture|model-a', input: -1, output: 0 } }]) await t.test(JSON.stringify(extra), async t => {
         const f = fixture(t, route => route === 'runs/12' ? task({ selection: 'fixture|model-a', ...extra }) : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
         await settle();
-        assert.equal(f.$('[data-agent-context-percent]').textContent, '—');
+        assert.equal(f.$('[data-agent-context-percent]').textContent, '-');
         assert.equal(f.$('[data-agent-context]').dataset.level, 'unknown');
         assert.equal(f.$('[data-agent-context-limit]').textContent, '模型容量：未知');
         assert.doesNotMatch(f.$('[data-agent-context-button]').getAttribute('aria-label'), /NaN|undefined|900,000/);

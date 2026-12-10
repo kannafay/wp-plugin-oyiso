@@ -143,7 +143,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     display: none;
 }
 
-/* Swatches row container — theme-isolated baseline with 4px breathing room so outer focus halos never clip */
+/* Swatches row container - theme-isolated baseline with 4px breathing room so outer focus halos never clip */
 .oyiso-swatches {
     display: flex;
     flex-wrap: wrap;
@@ -176,7 +176,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     padding: 4px 0;
 }
 
-/* Base swatch button — defensive cross-theme reset + unified ring & media motion */
+/* Base swatch button - defensive cross-theme reset + unified ring & media motion */
 .oyiso-swatches .oyiso-swatch {
     position: relative;
     display: inline-flex;
@@ -268,7 +268,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     color: var(--oyiso-swatch-accent) !important;
 }
 
-/* 1. Auto variation image swatch — strict 1:1 FULL BLEED, ZERO WHITE BORDER */
+/* 1. Auto variation image swatch - strict 1:1 FULL BLEED, ZERO WHITE BORDER */
 .oyiso-swatches .oyiso-swatch--auto-image {
     width: var(--oyiso-swatch-size) !important;
     height: var(--oyiso-swatch-size) !important;
@@ -357,7 +357,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     height: calc(var(--oyiso-card-swatch-size) - 6px);
 }
 
-/* 3. Color swatch (single or dual split) — strict 1:1 full bleed */
+/* 3. Color swatch (single or dual split) - strict 1:1 full bleed */
 .oyiso-swatches .oyiso-swatch--color {
     width: calc(var(--oyiso-swatch-size) - 4px) !important;
     height: calc(var(--oyiso-swatch-size) - 4px) !important;
@@ -539,7 +539,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     display: none !important;
 }
 
-/* Product card wrapper — full-width block, inherits theme card alignment (never set flex-basis on base so column flex cards stay auto-height) */
+/* Product card wrapper - full-width block, inherits theme card alignment (never set flex-basis on base so column flex cards stay auto-height) */
 .oyiso-card-swatches {
     display: block;
     width: 100%;
@@ -705,7 +705,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 /* ==========================================================================
-   Quick-Select Modal / Mobile Bottom Sheet — Strict Cross-Theme Isolation
+   Quick-Select Modal / Mobile Bottom Sheet - Strict Cross-Theme Isolation
    ========================================================================== */
 .oyiso-swatch-modal {
     position: fixed;
@@ -785,7 +785,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     display: none;
 }
 
-/* Header — top-aligned editorial layout */
+/* Header - top-aligned editorial layout */
 .oyiso-swatch-modal__header {
     display: flex;
     align-items: flex-start;
@@ -1225,7 +1225,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     cursor: not-allowed;
 }
 
-/* Subtle bottom toast — theme-isolated */
+/* Subtle bottom toast - theme-isolated */
 .oyiso-swatch-toast {
     position: fixed;
     left: 50%;

@@ -215,8 +215,8 @@ msgid "End Time"
 msgstr "Data zakończenia"
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
-msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
-msgstr "Weź udział w losowaniu i zdobądź ekskluzywny rabat — wygrany kod odbierzesz od razu."
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
+msgstr "Weź udział w losowaniu i zdobądź ekskluzywny rabat - wygrany kod odbierzesz od razu."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
 msgid "Enter this promo code at checkout to apply the discount."

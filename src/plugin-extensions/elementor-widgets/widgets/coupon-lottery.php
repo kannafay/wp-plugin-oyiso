@@ -61,7 +61,7 @@ class Coupon_Lottery extends Widget_Base
         $this->add_control('description', [
             'label'   => '抽奖描述',
             'type'    => Controls_Manager::TEXTAREA,
-            'default' => oyiso_t('Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly.'),
+            'default' => oyiso_t('Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly.'),
         ]);
 
         $this->add_control('config_revision', [

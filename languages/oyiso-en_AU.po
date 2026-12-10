@@ -48,7 +48,7 @@ msgstr "All Entries"
 
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
 msgid "All prizes have been claimed. This draw has ended."
-msgstr "All prizes have been claimed — this draw has now closed."
+msgstr "All prizes have been claimed - this draw has now closed."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
 msgid "Applies to Brands"
@@ -144,7 +144,7 @@ msgstr "Discount Type"
 
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
 msgid "Coupon claimed. Your promo code is ready."
-msgstr "Voucher claimed — your promo code is ready to use."
+msgstr "Voucher claimed - your promo code is ready to use."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:938
 msgid "Current Result"
@@ -215,8 +215,8 @@ msgid "End Time"
 msgstr "Ends"
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
-msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
-msgstr "Enter now for your chance to unlock an exclusive offer — winners can claim their code straight away."
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
+msgstr "Enter now for your chance to unlock an exclusive offer - winners can claim their code straight away."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
 msgid "Enter this promo code at checkout to apply the discount."
@@ -488,7 +488,7 @@ msgstr "Thanks for entering"
 
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
 msgid "Thanks for participating. Better luck next time."
-msgstr "Thanks for entering — better luck next time!"
+msgstr "Thanks for entering - better luck next time!"
 
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
 msgid "The claim window has expired and this coupon can no longer be issued."

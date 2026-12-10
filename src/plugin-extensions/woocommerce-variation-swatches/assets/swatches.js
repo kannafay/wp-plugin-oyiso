@@ -1850,7 +1850,7 @@
                 return;
             }
             if (dy < -2) {
-                // User is scrolling body downward — yield immediately to native scroll
+                // User is scrolling body downward - yield immediately to native scroll
                 sheetDrag = null;
                 return;
             }

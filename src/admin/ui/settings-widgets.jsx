@@ -600,7 +600,7 @@ function LoginUnlockWidget() {
                                                 />
                                             </td>
                                             <td className="oyiso-login-details-ip">{item.ip}</td>
-                                            <td>{item.username || '—'}</td>
+                                            <td>{item.username || '-'}</td>
                                             <td>
                                                 <span className="oyiso-badge" data-tone={item.locked ? 'danger' : 'warning'}>
                                                     <span className="oyiso-badge-dot" aria-hidden="true" />
@@ -609,7 +609,7 @@ function LoginUnlockWidget() {
                                             </td>
                                             <td className="oyiso-login-details-num">{item.attempts} / {item.max_attempts}</td>
                                             <td className="oyiso-login-details-num">{formatRemaining(item.remaining_seconds)}</td>
-                                            <td className="oyiso-login-details-num">{item.last_attempt || '—'}</td>
+                                            <td className="oyiso-login-details-num">{item.last_attempt || '-'}</td>
                                             <td className="oyiso-login-details-op">
                                                 <div className="oyiso-table-actions">
                                                     <SettingsButton

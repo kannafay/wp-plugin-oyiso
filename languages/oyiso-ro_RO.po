@@ -215,8 +215,8 @@ msgid "End Time"
 msgstr "Data încheierii"
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
-msgid "Enter now for a chance to unlock an exclusive offer—winners can claim their code instantly."
-msgstr "Participați acum pentru șansa de a debloca o ofertă exclusivă — câștigătorii își pot revendica codul imediat."
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
+msgstr "Participați acum pentru șansa de a debloca o ofertă exclusivă - câștigătorii își pot revendica codul imediat."
 
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
 msgid "Enter this promo code at checkout to apply the discount."
