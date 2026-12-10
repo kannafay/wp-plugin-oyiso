@@ -246,6 +246,8 @@ final class Oyiso_Admin_Settings
             'alerts' => $alerts,
             'productUrl' => $product_url,
             'store' => self::storeMetrics(),
+            'products' => self::productMetrics($values),
+            'posts' => self::contentMetrics($values),
             'adminBar' => [
                 'productTable' => [
                     'enabled' => $product_enabled,
@@ -551,6 +553,268 @@ final class Oyiso_Admin_Settings
                 'products' => $productsPublishedUrl,
                 'outOfStock' => admin_url('edit.php?post_type=product&stock_status=outofstock'),
                 'lowStock' => $lowStockUrl,
+            ],
+        ];
+    }
+
+    private static function formatCompactCount(int $count): string
+    {
+        if ($count >= 10000) {
+            $value = round($count / 10000, $count >= 100000 ? 1 : 2);
+            return rtrim(rtrim((string) $value, '0'), '.') . '万';
+        }
+        return function_exists('number_format_i18n') ? (string) number_format_i18n($count) : number_format($count);
+    }
+
+    /** @return array{total: int, totalFormatted: string, recent7d: int, recent7dFormatted: string} */
+    private static function viewMetricsSummary(string $postType, DateTimeImmutable $todayStart): array
+    {
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->posts) || empty($wpdb->postmeta)) {
+            return ['total' => 0, 'totalFormatted' => '0', 'recent7d' => 0, 'recent7dFormatted' => '0'];
+        }
+
+        $total = 0;
+        if (method_exists($wpdb, 'get_var')) {
+            $total = max(0, (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COALESCE(SUM(CAST(COALESCE(v.meta_value, l.meta_value, '0') AS UNSIGNED)), 0)
+                 FROM {$wpdb->posts} p
+                 LEFT JOIN {$wpdb->postmeta} v ON v.post_id = p.ID AND v.meta_key = '_oyiso_view_count'
+                 LEFT JOIN {$wpdb->postmeta} l ON l.post_id = p.ID AND l.meta_key = '_oyiso_click_count'
+                 WHERE p.post_type = %s AND p.post_status = 'publish'",
+                $postType
+            )));
+        }
+
+        $recent7d = 0;
+        if (method_exists($wpdb, 'get_col')) {
+            $daySet = [];
+            for ($i = 0; $i < 7; $i++) {
+                $daySet[$todayStart->modify('-' . $i . ' days')->format('Y-m-d')] = true;
+            }
+            $dailyRows = $wpdb->get_col($wpdb->prepare(
+                "SELECT pm.meta_value
+                 FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE p.post_type = %s AND p.post_status = 'publish' AND pm.meta_key = '_oyiso_daily_view_counts'",
+                $postType
+            ));
+            if (is_array($dailyRows)) {
+                foreach ($dailyRows as $raw) {
+                    $decoded = is_string($raw) && function_exists('is_serialized') && is_serialized($raw)
+                        ? @unserialize($raw, ['allowed_classes' => false])
+                        : (is_array($raw) ? $raw : null);
+                    if (!is_array($decoded)) {
+                        continue;
+                    }
+                    foreach ($daySet as $dayKey => $_) {
+                        if (isset($decoded[$dayKey])) {
+                            $recent7d += max(0, (int) $decoded[$dayKey]);
+                        }
+                    }
+                }
+            }
+        }
+
+        return [
+            'total' => $total,
+            'totalFormatted' => self::formatCompactCount($total),
+            'recent7d' => $recent7d,
+            'recent7dFormatted' => self::formatCompactCount($recent7d),
+        ];
+    }
+
+    /** @param array<string, mixed> $values
+     *  @return array<string, mixed>|null
+     */
+    public static function productMetrics(array $values = []): ?array
+    {
+        if (!class_exists('WooCommerce') || !function_exists('current_user_can') || !(current_user_can('manage_woocommerce') || current_user_can('edit_products'))) {
+            return null;
+        }
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || !method_exists($wpdb, 'get_row') || empty($wpdb->posts)) {
+            return null;
+        }
+
+        $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $now = new DateTimeImmutable('now', $tz);
+        $todayStart = $now->setTime(0, 0, 0);
+        $days7Start = $todayStart->modify('-6 days')->format('Y-m-d H:i:s');
+
+        $countsRow = $wpdb->get_row($wpdb->prepare(
+            "SELECT
+                SUM(CASE WHEN post_status = 'publish' THEN 1 ELSE 0 END) AS published_cnt,
+                SUM(CASE WHEN post_status = 'draft' THEN 1 ELSE 0 END) AS draft_cnt,
+                SUM(CASE WHEN post_status = 'pending' THEN 1 ELSE 0 END) AS pending_cnt,
+                SUM(CASE WHEN post_status = 'private' THEN 1 ELSE 0 END) AS private_cnt,
+                SUM(CASE WHEN post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS recent7_cnt
+             FROM {$wpdb->posts}
+             WHERE post_type = 'product' AND post_status IN ('publish', 'draft', 'pending', 'private')",
+            $days7Start
+        ), ARRAY_A);
+        $countsRow = is_array($countsRow) ? $countsRow : [];
+
+        $published = max(0, (int) ($countsRow['published_cnt'] ?? 0));
+        $draft = max(0, (int) ($countsRow['draft_cnt'] ?? 0));
+        $pending = max(0, (int) ($countsRow['pending_cnt'] ?? 0));
+        $private = max(0, (int) ($countsRow['private_cnt'] ?? 0));
+        $recent7d = max(0, (int) ($countsRow['recent7_cnt'] ?? 0));
+
+        $outOfStock = 0;
+        $lowStock = 0;
+        $onBackorder = 0;
+        $onSale = 0;
+        $lowThreshold = max(0, (int) get_option('woocommerce_notify_low_stock_amount', 2));
+        $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
+        if (method_exists($wpdb, 'get_var') && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) === $lookupTable) {
+            $stockRow = $wpdb->get_row($wpdb->prepare(
+                "SELECT
+                    SUM(CASE WHEN l.stock_status = 'outofstock' THEN 1 ELSE 0 END) AS out_cnt,
+                    SUM(CASE WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d THEN 1 ELSE 0 END) AS low_cnt,
+                    SUM(CASE WHEN l.stock_status = 'onbackorder' THEN 1 ELSE 0 END) AS backorder_cnt,
+                    SUM(CASE WHEN l.onsale = 1 THEN 1 ELSE 0 END) AS onsale_cnt
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$lookupTable} l ON l.product_id = p.ID
+                 WHERE p.post_type = 'product' AND p.post_status = 'publish'",
+                $lowThreshold
+            ), ARRAY_A);
+            if (is_array($stockRow)) {
+                $outOfStock = max(0, (int) ($stockRow['out_cnt'] ?? 0));
+                $lowStock = max(0, (int) ($stockRow['low_cnt'] ?? 0));
+                $onBackorder = max(0, (int) ($stockRow['backorder_cnt'] ?? 0));
+                $onSale = max(0, (int) ($stockRow['onsale_cnt'] ?? 0));
+            }
+        }
+
+        $viewOpts = is_array($values['oyiso_content_view_metrics_options'] ?? null) ? $values['oyiso_content_view_metrics_options'] : [];
+        $viewsEnabled = !array_key_exists('oyiso_content_view_metrics_product_enabled', $viewOpts)
+            ? true
+            : !empty($viewOpts['oyiso_content_view_metrics_product_enabled']);
+        $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_product_show_column']);
+        $views = self::viewMetricsSummary('product', $todayStart);
+
+        $analyticsEnabled = (!class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')
+            || \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('analytics'))
+            && !apply_filters('woocommerce_admin_disabled', false);
+        $allUrl = admin_url('edit.php?post_type=product');
+        $publishedUrl = admin_url('edit.php?post_type=product&post_status=publish');
+        $outOfStockUrl = admin_url('edit.php?post_type=product&stock_status=outofstock');
+        $lowStockUrl = ($analyticsEnabled && get_option('woocommerce_manage_stock') === 'yes')
+            ? admin_url('admin.php?page=wc-admin&path=/analytics/stock&type=lowstock')
+            : $publishedUrl;
+        $viewsUrl = $viewsColumn
+            ? admin_url('edit.php?post_type=product&orderby=oyiso_view_count&order=desc')
+            : $publishedUrl;
+
+        return [
+            'published' => $published,
+            'draft' => $draft,
+            'pending' => $pending,
+            'private' => $private,
+            'recent7d' => $recent7d,
+            'outOfStock' => $outOfStock,
+            'lowStock' => $lowStock,
+            'onBackorder' => $onBackorder,
+            'onSale' => $onSale,
+            'stockAlerts' => $outOfStock + $lowStock,
+            'viewsEnabled' => $viewsEnabled,
+            'viewsTotal' => $views['total'],
+            'viewsTotalFormatted' => $views['totalFormatted'],
+            'views7d' => $views['recent7d'],
+            'views7dFormatted' => $views['recent7dFormatted'],
+            'links' => [
+                'all' => $allUrl,
+                'published' => $publishedUrl,
+                'outOfStock' => $outOfStockUrl,
+                'lowStock' => $lowStockUrl,
+                'views' => $viewsUrl,
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $values
+     *  @return array<string, mixed>|null
+     */
+    public static function contentMetrics(array $values = []): ?array
+    {
+        if (!function_exists('current_user_can') || !(current_user_can('manage_options') || current_user_can('edit_posts'))) {
+            return null;
+        }
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb) || !method_exists($wpdb, 'get_row') || empty($wpdb->posts)) {
+            return null;
+        }
+
+        $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $now = new DateTimeImmutable('now', $tz);
+        $todayStart = $now->setTime(0, 0, 0);
+        $days7Start = $todayStart->modify('-6 days')->format('Y-m-d H:i:s');
+        $days30Start = $todayStart->modify('-29 days')->format('Y-m-d H:i:s');
+
+        $countsRow = $wpdb->get_row($wpdb->prepare(
+            "SELECT
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' THEN 1 ELSE 0 END) AS posts_published,
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'draft' THEN 1 ELSE 0 END) AS posts_draft,
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'pending' THEN 1 ELSE 0 END) AS posts_pending,
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'future' THEN 1 ELSE 0 END) AS posts_scheduled,
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent7,
+                SUM(CASE WHEN post_type = 'post' AND post_status = 'publish' AND post_date >= %s THEN 1 ELSE 0 END) AS posts_recent30,
+                SUM(CASE WHEN post_type = 'page' AND post_status = 'publish' THEN 1 ELSE 0 END) AS pages_published,
+                SUM(CASE WHEN post_type = 'page' AND post_status = 'draft' THEN 1 ELSE 0 END) AS pages_draft
+             FROM {$wpdb->posts}
+             WHERE post_type IN ('post', 'page') AND post_status IN ('publish', 'draft', 'pending', 'future')",
+            $days7Start,
+            $days30Start
+        ), ARRAY_A);
+        $countsRow = is_array($countsRow) ? $countsRow : [];
+
+        $commentsDisabled = !empty($values['opt-disable-comments']);
+        $pendingComments = 0;
+        if (!$commentsDisabled && !empty($wpdb->comments) && method_exists($wpdb, 'get_var')) {
+            $pendingComments = max(0, (int) $wpdb->get_var(
+                "SELECT COUNT(*) FROM {$wpdb->comments} WHERE comment_approved = '0' AND comment_type IN ('', 'comment')"
+            ));
+        }
+
+        $viewOpts = is_array($values['oyiso_content_view_metrics_options'] ?? null) ? $values['oyiso_content_view_metrics_options'] : [];
+        $viewsEnabled = !array_key_exists('oyiso_content_view_metrics_post_enabled', $viewOpts)
+            ? true
+            : !empty($viewOpts['oyiso_content_view_metrics_post_enabled']);
+        $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_post_show_column']);
+        $views = self::viewMetricsSummary('post', $todayStart);
+
+        $allUrl = admin_url('edit.php');
+        $publishedUrl = admin_url('edit.php?post_status=publish');
+        $pagesUrl = admin_url('edit.php?post_type=page');
+        $commentsUrl = admin_url('edit-comments.php?comment_status=moderated');
+        $viewsUrl = $viewsColumn
+            ? admin_url('edit.php?orderby=oyiso_view_count&order=desc')
+            : $publishedUrl;
+
+        return [
+            'updatedAt' => $now->format('H:i'),
+            'published' => max(0, (int) ($countsRow['posts_published'] ?? 0)),
+            'draft' => max(0, (int) ($countsRow['posts_draft'] ?? 0)),
+            'pending' => max(0, (int) ($countsRow['posts_pending'] ?? 0)),
+            'scheduled' => max(0, (int) ($countsRow['posts_scheduled'] ?? 0)),
+            'recent7d' => max(0, (int) ($countsRow['posts_recent7'] ?? 0)),
+            'recent30d' => max(0, (int) ($countsRow['posts_recent30'] ?? 0)),
+            'pagesPublished' => max(0, (int) ($countsRow['pages_published'] ?? 0)),
+            'pagesDraft' => max(0, (int) ($countsRow['pages_draft'] ?? 0)),
+            'pendingComments' => $pendingComments,
+            'commentsDisabled' => $commentsDisabled,
+            'viewsEnabled' => $viewsEnabled,
+            'viewsTotal' => $views['total'],
+            'viewsTotalFormatted' => $views['totalFormatted'],
+            'views7d' => $views['recent7d'],
+            'views7dFormatted' => $views['recent7dFormatted'],
+            'links' => [
+                'all' => $allUrl,
+                'published' => $publishedUrl,
+                'pages' => $pagesUrl,
+                'comments' => $commentsUrl,
+                'views' => $viewsUrl,
             ],
         ];
     }

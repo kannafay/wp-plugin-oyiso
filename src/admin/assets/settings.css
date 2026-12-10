@@ -1499,6 +1499,45 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.oyiso-store-metrics[data-columns="3"],
+.oyiso-insight-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.oyiso-overview-insights {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+@container oyiso-overview (min-width: 960px) {
+    .oyiso-overview-insights {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .oyiso-overview-insights:has(> :only-child) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.oyiso-insight-card .oyiso-store-metric {
+    padding: 15px 16px 14px;
+}
+
+.oyiso-insight-card .oyiso-store-metric-value {
+    font-size: 20px;
+}
+
+.oyiso-insight-badge-link {
+    text-decoration: none;
+    transition: opacity 150ms ease;
+}
+
+.oyiso-insight-badge-link:hover {
+    opacity: 0.82;
+}
+
 .oyiso-store-metric {
     display: flex;
     flex-direction: column;
@@ -1649,21 +1688,33 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 @container oyiso-settings (max-width: 960px) {
-    .oyiso-store-metrics {
+    .oyiso-store-metrics:not([data-columns="3"]) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .oyiso-store-metric:nth-child(3) {
+    .oyiso-store-metrics:not([data-columns="3"]) > .oyiso-store-metric:nth-child(3) {
         border-inline-start: 0;
     }
 
-    .oyiso-store-metric:nth-child(n + 3) {
+    .oyiso-store-metrics:not([data-columns="3"]) > .oyiso-store-metric:nth-child(n + 3) {
+        border-block-start: 1px solid var(--oyiso-row-border);
+    }
+}
+
+@container oyiso-settings (max-width: 720px) {
+    .oyiso-store-metrics[data-columns="3"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .oyiso-store-metrics[data-columns="3"] > .oyiso-store-metric + .oyiso-store-metric {
+        border-inline-start: 0;
         border-block-start: 1px solid var(--oyiso-row-border);
     }
 }
 
 @container oyiso-settings (max-width: 560px) {
-    .oyiso-store-metrics {
+    .oyiso-store-metrics,
+    .oyiso-insight-metrics {
         grid-template-columns: minmax(0, 1fr);
     }
 

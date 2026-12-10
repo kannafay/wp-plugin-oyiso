@@ -7,6 +7,8 @@ import {
     ChevronDown,
     Compass,
     Download,
+    FileText,
+    Package,
     RefreshCw,
     ShoppingBag,
     Sparkles,
@@ -55,7 +57,7 @@ function StoreSparkline({ daily }) {
     );
 }
 
-function StoreMetricsCard({ store, refreshing, onRefresh }) {
+function StoreMetricsCard({ store, refreshing, onRefresh, showCatalog = true }) {
     const [periodKey, setPeriodKey] = useState('today');
     const period = store.periods?.[periodKey] || store.periods?.today || {
         revenueFormatted: '0',
@@ -98,11 +100,11 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
                         size="sm"
                     />
                     {onRefresh ? (
-                        <SettingsTooltip content="刷新销售数据" side="bottom">
+                        <SettingsTooltip content="刷新概览数据" side="bottom">
                             <button
                                 type="button"
                                 className="oyiso-store-refresh"
-                                aria-label="刷新销售数据"
+                                aria-label="刷新概览数据"
                                 disabled={refreshing}
                                 onClick={onRefresh}
                             >
@@ -124,7 +126,7 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
                 </div>
             </div>
 
-            <div className="oyiso-store-metrics">
+            <div className="oyiso-store-metrics" data-columns={showCatalog ? '4' : '3'}>
                 <a className="oyiso-store-metric" href={links.revenue || links.orders || '#'} data-metric="revenue">
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">销售额</span>
@@ -190,37 +192,260 @@ function StoreMetricsCard({ store, refreshing, onRefresh }) {
                     </span>
                 </a>
 
-                <a
-                    className="oyiso-store-metric"
-                    href={
-                        catalog.outOfStock > 0 && links.outOfStock
-                            ? links.outOfStock
-                            : catalog.lowStock > 0 && links.lowStock
-                                ? links.lowStock
-                                : (links.products || '#')
-                    }
-                    data-metric="catalog"
-                >
+                {showCatalog ? (
+                    <a
+                        className="oyiso-store-metric"
+                        href={
+                            catalog.outOfStock > 0 && links.outOfStock
+                                ? links.outOfStock
+                                : catalog.lowStock > 0 && links.lowStock
+                                    ? links.lowStock
+                                    : (links.products || '#')
+                        }
+                        data-metric="catalog"
+                    >
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">在售商品</span>
+                            {catalog.outOfStock > 0 ? (
+                                <span className="oyiso-badge" data-tone="warning">缺货 {catalog.outOfStock}</span>
+                            ) : catalog.lowStock > 0 ? (
+                                <span className="oyiso-badge" data-tone="warning">低库存 {catalog.lowStock}</span>
+                            ) : (
+                                <span className="oyiso-badge" data-tone="success">库存正常</span>
+                            )}
+                        </div>
+                        <strong className="oyiso-store-metric-value">
+                            {catalog.published}
+                            <small>件</small>
+                        </strong>
+                        <span className="oyiso-store-metric-sub">
+                            {catalog.outOfStock > 0
+                                ? `缺货 ${catalog.outOfStock} 件${catalog.lowStock > 0 ? ` · 低库存 ${catalog.lowStock} 件` : ''}`
+                                : catalog.lowStock > 0
+                                    ? `低库存预警 ${catalog.lowStock} 件`
+                                    : '已发布商品库存健康'}
+                        </span>
+                    </a>
+                ) : null}
+            </div>
+        </section>
+    );
+}
+
+function ProductMetricsCard({ products, onGo }) {
+    const links = products.links || {};
+    const outOfStock = Number(products.outOfStock) || 0;
+    const lowStock = Number(products.lowStock) || 0;
+    const onBackorder = Number(products.onBackorder) || 0;
+    const stockAlerts = Number(products.stockAlerts ?? (outOfStock + lowStock)) || 0;
+    const draft = Number(products.draft) || 0;
+    const pending = Number(products.pending) || 0;
+    const onSale = Number(products.onSale) || 0;
+    const recent7d = Number(products.recent7d) || 0;
+    const viewsEnabled = products.viewsEnabled !== false;
+
+    const publishedSubParts = [];
+    if (draft > 0) publishedSubParts.push(`草稿 ${draft}`);
+    if (pending > 0) publishedSubParts.push(`待审 ${pending}`);
+    if (onSale > 0 && publishedSubParts.length < 2) publishedSubParts.push(`特价 ${onSale}`);
+    if (recent7d > 0 && publishedSubParts.length < 2) publishedSubParts.push(`近 7 天 +${recent7d}`);
+    const publishedSub = publishedSubParts.length ? publishedSubParts.join(' · ') : '已上架销售';
+
+    const stockSub = stockAlerts > 0
+        ? `缺货 ${outOfStock} · 低库存 ${lowStock}${onBackorder > 0 ? ` · 预售 ${onBackorder}` : ''}`
+        : onBackorder > 0
+            ? `预售 ${onBackorder} 件`
+            : '缺货 0 · 低库存 0';
+
+    const stockHref = outOfStock > 0 && links.outOfStock
+        ? links.outOfStock
+        : lowStock > 0 && links.lowStock
+            ? links.lowStock
+            : (links.published || links.all || '#');
+
+    return (
+        <section className="oyiso-store-card oyiso-insight-card" data-oyiso-products-overview="">
+            <div className="oyiso-store-card-head">
+                <div className="oyiso-store-card-title">
+                    <span className="oyiso-overview-group-icon" aria-hidden="true">
+                        <Package size={14} strokeWidth={1.9} />
+                    </span>
+                    <h2>商品情况</h2>
+                    {outOfStock > 0 ? (
+                        <span className="oyiso-badge" data-tone="warning">缺货 {outOfStock}</span>
+                    ) : lowStock > 0 ? (
+                        <span className="oyiso-badge" data-tone="warning">低库存 {lowStock}</span>
+                    ) : (
+                        <span className="oyiso-badge" data-tone="success">库存正常</span>
+                    )}
+                </div>
+                <div className="oyiso-store-card-controls">
+                    {links.all ? (
+                        <a className="oyiso-overview-status-link" href={links.all}>
+                            全部商品
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    ) : null}
+                </div>
+            </div>
+
+            <div className="oyiso-insight-metrics">
+                <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="products-published">
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">在售商品</span>
-                        {catalog.outOfStock > 0 ? (
-                            <span className="oyiso-badge" data-tone="warning">缺货 {catalog.outOfStock}</span>
-                        ) : catalog.lowStock > 0 ? (
-                            <span className="oyiso-badge" data-tone="warning">低库存 {catalog.lowStock}</span>
-                        ) : (
-                            <span className="oyiso-badge" data-tone="success">库存正常</span>
-                        )}
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
                     </div>
                     <strong className="oyiso-store-metric-value">
-                        {catalog.published}
+                        {products.published ?? 0}
                         <small>件</small>
                     </strong>
+                    <span className="oyiso-store-metric-sub">{publishedSub}</span>
+                </a>
+
+                <a className="oyiso-store-metric" href={stockHref} data-metric="products-stock">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">库存预警</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value" data-attention={stockAlerts > 0 ? 'true' : undefined}>
+                        {stockAlerts}
+                        <small>件</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{stockSub}</span>
+                </a>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                    onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                    data-metric="products-views"
+                >
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">商品浏览</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {products.viewsTotalFormatted ?? String(products.viewsTotal ?? 0)}
+                        <small>次</small>
+                    </strong>
                     <span className="oyiso-store-metric-sub">
-                        {catalog.outOfStock > 0
-                            ? `缺货 ${catalog.outOfStock} 件${catalog.lowStock > 0 ? ` · 低库存 ${catalog.lowStock} 件` : ''}`
-                            : catalog.lowStock > 0
-                                ? `低库存预警 ${catalog.lowStock} 件`
-                                : '已发布商品库存健康'}
+                        {viewsEnabled ? `近 7 天 +${products.views7dFormatted ?? String(products.views7d ?? 0)}` : '未开启统计'}
+                    </span>
+                </a>
+            </div>
+        </section>
+    );
+}
+
+function ContentMetricsCard({ posts, refreshing, onRefresh, showRefresh, onGo }) {
+    const links = posts.links || {};
+    const draft = Number(posts.draft) || 0;
+    const pending = Number(posts.pending) || 0;
+    const scheduled = Number(posts.scheduled) || 0;
+    const recent7d = Number(posts.recent7d) || 0;
+    const recent30d = Number(posts.recent30d) || 0;
+    const pagesDraft = Number(posts.pagesDraft) || 0;
+    const pendingComments = Number(posts.pendingComments) || 0;
+    const viewsEnabled = posts.viewsEnabled !== false;
+
+    const postSubParts = [`草稿 ${draft}`];
+    if (pending > 0) postSubParts.push(`待审 ${pending}`);
+    else if (scheduled > 0) postSubParts.push(`定时 ${scheduled}`);
+    else if (recent7d > 0) postSubParts.push(`近 7 天 +${recent7d}`);
+    else if (recent30d > 0) postSubParts.push(`近 30 天 +${recent30d}`);
+
+    const pagesSub = pagesDraft > 0
+        ? `草稿 ${pagesDraft}`
+        : recent30d > 0
+            ? `近 30 天文章 +${recent30d}`
+            : '已发布页面';
+
+    return (
+        <section className="oyiso-store-card oyiso-insight-card" data-oyiso-posts-overview="">
+            <div className="oyiso-store-card-head">
+                <div className="oyiso-store-card-title">
+                    <span className="oyiso-overview-group-icon" aria-hidden="true">
+                        <FileText size={14} strokeWidth={1.9} />
+                    </span>
+                    <h2>文章情况</h2>
+                    {!posts.commentsDisabled && pendingComments > 0 ? (
+                        <a className="oyiso-badge oyiso-insight-badge-link" data-tone="warning" href={links.comments || '#'}>
+                            待审评论 {pendingComments}
+                        </a>
+                    ) : null}
+                    {showRefresh && posts.updatedAt ? (
+                        <span className="oyiso-store-updated">更新于 {posts.updatedAt}</span>
+                    ) : null}
+                </div>
+                <div className="oyiso-store-card-controls">
+                    {showRefresh && onRefresh ? (
+                        <SettingsTooltip content="刷新概览数据" side="bottom">
+                            <button
+                                type="button"
+                                className="oyiso-store-refresh"
+                                aria-label="刷新概览数据"
+                                disabled={refreshing}
+                                onClick={onRefresh}
+                            >
+                                <RefreshCw
+                                    size={13}
+                                    strokeWidth={1.9}
+                                    className={refreshing ? 'oyiso-settings-spinner' : undefined}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </SettingsTooltip>
+                    ) : null}
+                    {links.all ? (
+                        <a className="oyiso-overview-status-link" href={links.all}>
+                            全部文章
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    ) : null}
+                </div>
+            </div>
+
+            <div className="oyiso-insight-metrics">
+                <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="posts-published">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">已发布文章</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {posts.published ?? 0}
+                        <small>篇</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{postSubParts.join(' · ')}</span>
+                </a>
+
+                <a className="oyiso-store-metric" href={links.pages || '#'} data-metric="posts-pages">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">独立页面</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {posts.pagesPublished ?? 0}
+                        <small>个</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{pagesSub}</span>
+                </a>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                    onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                    data-metric="posts-views"
+                >
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">文章浏览</span>
+                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {posts.viewsTotalFormatted ?? String(posts.viewsTotal ?? 0)}
+                        <small>次</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">
+                        {viewsEnabled ? `近 7 天 +${posts.views7dFormatted ?? String(posts.views7d ?? 0)}` : '未开启统计'}
                     </span>
                 </a>
             </div>
@@ -377,7 +602,25 @@ export function SettingsOverview({ menu, data, version, backupUrl, select, onOpe
                     store={data.store}
                     refreshing={Boolean(refreshingOverview)}
                     onRefresh={onRefreshOverview}
+                    showCatalog={!data.products}
                 />
+            ) : null}
+
+            {data.products || data.posts ? (
+                <div className="oyiso-overview-insights">
+                    {data.products ? (
+                        <ProductMetricsCard products={data.products} onGo={go} />
+                    ) : null}
+                    {data.posts ? (
+                        <ContentMetricsCard
+                            posts={data.posts}
+                            refreshing={Boolean(refreshingOverview)}
+                            onRefresh={onRefreshOverview}
+                            showRefresh={!data.store}
+                            onGo={go}
+                        />
+                    ) : null}
+                </div>
             ) : null}
 
             <div className="oyiso-overview-grid">

@@ -2352,6 +2352,104 @@ test('overview renders WooCommerce store sales card, switches periods, refreshes
     assert.ok(storeCard.textContent.includes('15:28'));
 });
 
+test('overview renders product and post insight cards alongside 3-column sales metrics', async t => {
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            menu: [
+                {
+                    id: 'shop',
+                    title: '店铺管理',
+                    pages: [{ id: 'shop/storefront-display', title: '前台展示' }],
+                },
+            ],
+            overview: {
+                badges: {},
+                alerts: [],
+                store: {
+                    currency: 'PLN',
+                    updatedAt: '12:07',
+                    periods: {
+                        today: { revenue: 0, revenueFormatted: '0,00 zł', orders: 0, aovFormatted: '—', deltaPct: null, deltaDirection: 'flat', compareLabel: '较昨日' },
+                        days7: { revenue: 120, revenueFormatted: '120,00 zł', orders: 2, aovFormatted: '60,00 zł', deltaPct: 10, deltaDirection: 'up', compareLabel: '较前 7 天' },
+                        month: { revenue: 500, revenueFormatted: '500,00 zł', orders: 8, aovFormatted: '62,50 zł', deltaPct: 5, deltaDirection: 'up', compareLabel: '较上月' },
+                    },
+                    daily7: [],
+                    queue: { processing: 0, onHold: 3, pending: 0, actionable: 3 },
+                    catalog: { published: 5, outOfStock: 1, lowStock: 2 },
+                    links: { orders: '#orders' },
+                },
+                products: {
+                    published: 5,
+                    draft: 2,
+                    pending: 0,
+                    private: 0,
+                    recent7d: 1,
+                    outOfStock: 1,
+                    lowStock: 2,
+                    onBackorder: 0,
+                    onSale: 3,
+                    stockAlerts: 3,
+                    viewsEnabled: true,
+                    viewsTotal: 1280,
+                    viewsTotalFormatted: '1,280',
+                    views7d: 96,
+                    views7dFormatted: '96',
+                    links: { all: '#all-products', published: '#pub-products', outOfStock: '#oos', lowStock: '#low', views: '#prod-views' },
+                },
+                posts: {
+                    updatedAt: '12:07',
+                    published: 14,
+                    draft: 3,
+                    pending: 0,
+                    scheduled: 1,
+                    recent7d: 2,
+                    recent30d: 5,
+                    pagesPublished: 7,
+                    pagesDraft: 1,
+                    pendingComments: 4,
+                    commentsDisabled: false,
+                    viewsEnabled: true,
+                    viewsTotal: 12500,
+                    viewsTotalFormatted: '1.25万',
+                    views7d: 420,
+                    views7dFormatted: '420',
+                    links: { all: '#all-posts', published: '#pub-posts', pages: '#pages', comments: '#comments', views: '#post-views' },
+                },
+            },
+        },
+    });
+
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    await settle();
+
+    // Sales card drops duplicate catalog tile and renders 3 columns when products card is active
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.ok(storeCard);
+    assert.equal(storeCard.querySelector('.oyiso-store-metrics').getAttribute('data-columns'), '3');
+    assert.equal(storeCard.querySelector('[data-metric="catalog"]'), null);
+
+    // Product insight card renders published, stock alerts, and views
+    const productsCard = f.document.querySelector('[data-oyiso-products-overview]');
+    assert.ok(productsCard, 'product insight card should render');
+    assert.ok(productsCard.textContent.includes('缺货 1'));
+    assert.ok(productsCard.querySelector('[data-metric="products-published"]').textContent.includes('5'));
+    assert.ok(productsCard.querySelector('[data-metric="products-published"]').textContent.includes('草稿 2'));
+    assert.ok(productsCard.querySelector('[data-metric="products-stock"]').textContent.includes('3'));
+    assert.ok(productsCard.querySelector('[data-metric="products-views"]').textContent.includes('1,280'));
+    assert.ok(productsCard.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
+
+    // Post insight card renders published posts, pages, pending comments badge, and views
+    const postsCard = f.document.querySelector('[data-oyiso-posts-overview]');
+    assert.ok(postsCard, 'post insight card should render');
+    assert.ok(postsCard.textContent.includes('待审评论 4'));
+    assert.ok(postsCard.querySelector('[data-metric="posts-published"]').textContent.includes('14'));
+    assert.ok(postsCard.querySelector('[data-metric="posts-pages"]').textContent.includes('7'));
+    assert.ok(postsCard.querySelector('[data-metric="posts-views"]').textContent.includes('1.25万'));
+    assert.ok(postsCard.querySelector('[data-metric="posts-views"]').textContent.includes('+420'));
+});
+
 test('grouped MultiSelect renders Combobox group labels and preserves selected array inputs', async t => {
     const f = createFixture(t, {
         extraFields: [{
