@@ -2878,11 +2878,17 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
         },
     });
 
+    // Before switching to overview, charts stay unrevealed (animation hasn't prematurely run while hidden)
+    const preWrap = f.document.querySelector('[data-oyiso-sales-charts]');
+    assert.ok(preWrap, 'sales charts shell mounts');
+    assert.equal(preWrap.querySelector('[data-sales-chart="revenue"] .oyiso-chart').getAttribute('data-chart-revealed'), 'false');
+    assert.equal(preWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface'), null);
+
     f.window.location.hash = '#tab=overview';
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
     f.triggerResizeAll();
-    await settle();
+    await settle(60);
 
     const chartsWrap = f.document.querySelector('[data-oyiso-sales-charts]');
     assert.ok(chartsWrap, 'sales charts container renders inside sales overview');
@@ -2908,7 +2914,7 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     f.window.dispatchEvent(new f.window.Event('hashchange'));
     await settle();
     f.triggerResizeAll();
-    await settle();
+    await settle(60);
 
     assert.equal(chartsWrap.querySelector('[data-sales-chart="revenue"] svg.recharts-surface'), revSvg, 'revenue chart SVG stays mounted across menu switches');
     assert.equal(chartsWrap.querySelector('[data-sales-chart="daily-products"] svg.recharts-surface'), dailyProdSvg, 'daily product chart SVG stays mounted across menu switches');

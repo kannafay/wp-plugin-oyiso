@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ResponsiveContainer, Tooltip } from 'recharts';
 
 const ChartContext = createContext(null);
@@ -24,6 +24,11 @@ export function ChartContainer({
     const chartId = `chart-${(id || uniqueId).replace(/:/g, '')}`;
     const hostRef = useRef(null);
     const [measuredWidth, setMeasuredWidth] = useState(0);
+    const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined');
+    const [pageVisible, setPageVisible] = useState(
+        () => typeof document === 'undefined' || document.visibilityState !== 'hidden'
+    );
+    const [revealed, setRevealed] = useState(false);
 
     useLayoutEffect(() => {
         const node = hostRef.current;
@@ -45,6 +50,57 @@ export function ChartContainer({
         return () => observer.disconnect();
     }, []);
 
+    useEffect(() => {
+        if (inView || typeof IntersectionObserver === 'undefined') return undefined;
+        const node = hostRef.current;
+        if (!node) return undefined;
+        const observer = new IntersectionObserver(
+            entries => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    setInView(true);
+                    observer.disconnect();
+                }
+            },
+            { threshold: 0.05 }
+        );
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [inView]);
+
+    useEffect(() => {
+        if (pageVisible || typeof document === 'undefined') return undefined;
+        const onVisibility = () => {
+            if (document.visibilityState !== 'hidden') {
+                setPageVisible(true);
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => document.removeEventListener('visibilitychange', onVisibility);
+    }, [pageVisible]);
+
+    // Wait two painted frames once width > 0, in viewport, and tab is visible so the first draw
+    // animation always plays after the page is actually painted on screen — never while still hidden.
+    useEffect(() => {
+        if (revealed || measuredWidth <= 0 || !inView || !pageVisible) return undefined;
+        if (typeof requestAnimationFrame !== 'function') {
+            setRevealed(true);
+            return undefined;
+        }
+        let raf1 = 0;
+        let raf2 = 0;
+        raf1 = requestAnimationFrame(() => {
+            raf1 = 0;
+            raf2 = requestAnimationFrame(() => {
+                raf2 = 0;
+                setRevealed(true);
+            });
+        });
+        return () => {
+            if (raf1) cancelAnimationFrame(raf1);
+            if (raf2) cancelAnimationFrame(raf2);
+        };
+    }, [revealed, measuredWidth, inView, pageVisible]);
+
     const cssVars = useMemo(() => {
         const vars = {};
         for (const [key, item] of Object.entries(config || {})) {
@@ -65,11 +121,12 @@ export function ChartContainer({
             <div
                 ref={hostRef}
                 data-chart={chartId}
+                data-chart-revealed={revealed ? 'true' : 'false'}
                 className={className ? `oyiso-chart ${className}` : 'oyiso-chart'}
                 style={mergedStyle}
                 {...props}
             >
-                {measuredWidth > 0 ? (
+                {revealed && measuredWidth > 0 ? (
                     <ResponsiveContainer width={measuredWidth} height={height}>
                         {children}
                     </ResponsiveContainer>

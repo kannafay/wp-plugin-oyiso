@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from '@wordpress/element';
+import { useId, useMemo, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import {
@@ -293,14 +293,9 @@ function SalesChartsPanel({ store }) {
 
     const reducedMotion = typeof window !== 'undefined'
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-    const [animateCharts, setAnimateCharts] = useState(!reducedMotion);
-
-    // Only animate the initial page-load draw; never replay intro sweep on menu switches or auto-refresh polls.
-    useEffect(() => {
-        if (!animateCharts) return undefined;
-        const timer = window.setTimeout(() => setAnimateCharts(false), 650);
-        return () => window.clearTimeout(timer);
-    }, [animateCharts]);
+    const [revenueAnimDone, setRevenueAnimDone] = useState(reducedMotion);
+    const [rankAnimDone, setRankAnimDone] = useState(reducedMotion);
+    const [productsAnimDone, setProductsAnimDone] = useState(reducedMotion);
 
     const availableRangeItems = useMemo(() => {
         const keys = store.analytics && typeof store.analytics === 'object'
@@ -502,8 +497,11 @@ function SalesChartsPanel({ store }) {
                                 stroke="var(--color-revenue)"
                                 strokeWidth={2}
                                 activeDot={{ r: 4, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
-                                isAnimationActive={animateCharts}
-                                animationDuration={420}
+                                isAnimationActive={!revenueAnimDone}
+                                animationBegin={80}
+                                animationDuration={680}
+                                animationEasing="ease-out"
+                                onAnimationEnd={() => setRevenueAnimDone(true)}
                             />
                         </AreaChart>
                     </ChartContainer>
@@ -521,7 +519,7 @@ function SalesChartsPanel({ store }) {
                             <BarChart
                                 data={rankingData}
                                 layout="vertical"
-                                margin={{ top: 4, right: 44, left: 0, bottom: 4 }}
+                                margin={{ top: 4, right: 54, left: 0, bottom: 4 }}
                             >
                                 <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
                                 <XAxis type="number" hide domain={[0, 'dataMax']} />
@@ -559,8 +557,11 @@ function SalesChartsPanel({ store }) {
                                     fill="var(--color-qty)"
                                     radius={[0, 5, 5, 0]}
                                     barSize={barSize}
-                                    isAnimationActive={animateCharts}
-                                    animationDuration={420}
+                                    isAnimationActive={!rankAnimDone}
+                                    animationBegin={80}
+                                    animationDuration={680}
+                                    animationEasing="ease-out"
+                                    onAnimationEnd={() => setRankAnimDone(true)}
                                     className="oyiso-chart-rank-bar"
                                     onClick={entry => {
                                         const url = entry?.url || entry?.payload?.url;
@@ -679,8 +680,11 @@ function SalesChartsPanel({ store }) {
                                             strokeWidth={isSingle ? 0 : 1}
                                             radius={isSingle || isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]}
                                             maxBarSize={rangeMeta.maxBarSize}
-                                            isAnimationActive={animateCharts}
-                                            animationDuration={420}
+                                            isAnimationActive={!productsAnimDone}
+                                            animationBegin={80}
+                                            animationDuration={680}
+                                            animationEasing="ease-out"
+                                            onAnimationEnd={isTop ? () => setProductsAnimDone(true) : undefined}
                                         />
                                     );
                                 })}
