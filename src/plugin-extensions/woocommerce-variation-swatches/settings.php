@@ -156,7 +156,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                     'label' => '文字胶囊',
                                 ],
                                 'default' => $defaults['default_style'],
-                                'desc' => '「自动变体图」直接读取各变体封面图，免手动配图；也可在 WooCommerce → 商品 → 属性中按属性单独覆盖。',
+                                'desc' => '「自动变体图」直接读取各变体封面图，免手动配图。',
                             ],
                             [
                                 'id' => 'swatch_image_size',

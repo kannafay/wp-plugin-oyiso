@@ -22,20 +22,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
         public static function resolveAttributeAppearance(string $attributeName, array $settings): array
         {
             $defaultStyle = is_string($settings['default_style'] ?? null) ? $settings['default_style'] : 'auto_image';
-            $style = $defaultStyle;
-            $radius = null;
 
-            if (taxonomy_exists($attributeName) && class_exists('Oyiso_WC_Variation_Swatches_Term_Meta')) {
-                $cfg = Oyiso_WC_Variation_Swatches_Term_Meta::getAttributeConfig($attributeName);
-                if ($cfg['style'] !== '') {
-                    $style = $cfg['style'];
-                }
-                if ($cfg['radius'] !== '') {
-                    $radius = max(0, min(999, (int) $cfg['radius']));
-                }
-            }
-
-            return ['style' => $style, 'radius' => $radius];
+            return ['style' => $defaultStyle, 'radius' => null];
         }
 
         /**

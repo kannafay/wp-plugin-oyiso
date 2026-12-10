@@ -7,7 +7,6 @@ defined('ABSPATH') || exit;
 if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
     final class Oyiso_WC_Variation_Swatches_Term_Meta
     {
-        public const OPTION_ATTR_CONFIGS = 'oyiso_wc_swatch_attr_configs';
         public const META_COLOR = '_oyiso_swatch_color';
         public const META_COLOR_SECONDARY = '_oyiso_swatch_color_secondary';
         public const META_IMAGE = '_oyiso_swatch_image';
@@ -18,50 +17,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
                 return;
             }
 
-            add_action('woocommerce_after_add_attribute_fields', [self::class, 'renderAddAttributeFields']);
-            add_action('woocommerce_after_edit_attribute_fields', [self::class, 'renderEditAttributeFields']);
-            add_action('woocommerce_attribute_added', [self::class, 'saveAttributeConfig'], 10, 2);
-            add_action('woocommerce_attribute_updated', [self::class, 'saveAttributeConfig'], 10, 3);
-            add_action('woocommerce_attribute_deleted', [self::class, 'deleteAttributeConfig'], 10, 3);
-
             add_action('admin_init', [self::class, 'registerTaxonomyHooks']);
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
-        }
-
-        /** @return array<string, array{style: string, radius: string}> */
-        public static function getAttributeConfigs(): array
-        {
-            $raw = get_option(self::OPTION_ATTR_CONFIGS, []);
-            if (!is_array($raw)) {
-                return [];
-            }
-
-            $clean = [];
-            foreach ($raw as $taxonomy => $cfg) {
-                if (!is_string($taxonomy) || $taxonomy === '' || !is_array($cfg)) {
-                    continue;
-                }
-                $style = is_string($cfg['style'] ?? null) ? $cfg['style'] : '';
-                if (!in_array($style, ['', 'auto_image', 'image_label', 'color', 'label'], true)) {
-                    $style = '';
-                }
-                $radius = isset($cfg['radius']) && $cfg['radius'] !== '' && is_numeric($cfg['radius'])
-                    ? (string) max(0, min(999, (int) $cfg['radius']))
-                    : '';
-                $clean[$taxonomy] = [
-                    'style' => $style,
-                    'radius' => $radius,
-                ];
-            }
-
-            return $clean;
-        }
-
-        /** @return array{style: string, radius: string} */
-        public static function getAttributeConfig(string $taxonomy): array
-        {
-            $configs = self::getAttributeConfigs();
-            return $configs[$taxonomy] ?? ['style' => '', 'radius' => ''];
         }
 
         /** @return array{color: string, color_secondary: string, image_id: int, image_url: string} */
@@ -122,137 +79,6 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Term_Meta', false)) {
                 is_file($scriptPath) ? (string) filemtime($scriptPath) : null,
                 true
             );
-        }
-
-        /** @return array<string, string> */
-        private static function styleOptions(): array
-        {
-            return [
-                '' => '跟随全局默认',
-                'auto_image' => '自动变体图',
-                'image_label' => '图 + 文字',
-                'color' => '颜色块',
-                'label' => '文字胶囊',
-            ];
-        }
-
-        public static function renderAddAttributeFields(): void
-        {
-            ?>
-            <div class="form-field">
-                <label for="oyiso_swatch_style">Oyiso 色块样式</label>
-                <select name="oyiso_swatch_style" id="oyiso_swatch_style">
-                    <?php foreach (self::styleOptions() as $val => $label): ?>
-                        <option value="<?php echo esc_attr($val); ?>"><?php echo esc_html($label); ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <p class="description">留空则沿用「橘子猫头 → 店铺管理 → 前台展示 → 变体色块与选规格」中的全局样式。</p>
-            </div>
-            <div class="form-field">
-                <label for="oyiso_swatch_radius">Oyiso 圆角覆盖（px）</label>
-                <input name="oyiso_swatch_radius" id="oyiso_swatch_radius" type="number" min="0" max="999" step="1" placeholder="跟随全局" />
-                <p class="description">可选。填 0 为直角，999 为正圆/胶囊，留空跟随全局设置。</p>
-            </div>
-            <?php
-        }
-
-        public static function renderEditAttributeFields(): void
-        {
-            $editId = isset($_GET['edit']) ? absint($_GET['edit']) : 0;
-            $taxonomy = '';
-            if ($editId > 0 && function_exists('wc_get_attribute')) {
-                $attr = wc_get_attribute($editId);
-                if ($attr && !empty($attr->slug)) {
-                    $taxonomy = (string) $attr->slug;
-                }
-            }
-            $cfg = $taxonomy !== '' ? self::getAttributeConfig($taxonomy) : ['style' => '', 'radius' => ''];
-            ?>
-            <tr class="form-field">
-                <th scope="row"><label for="oyiso_swatch_style">Oyiso 色块样式</label></th>
-                <td>
-                    <select name="oyiso_swatch_style" id="oyiso_swatch_style">
-                        <?php foreach (self::styleOptions() as $val => $label): ?>
-                            <option value="<?php echo esc_attr($val); ?>" <?php selected($cfg['style'], $val); ?>><?php echo esc_html($label); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <p class="description">覆盖全局默认样式；设为「跟随全局默认」即沿用插件设置。</p>
-                </td>
-            </tr>
-            <tr class="form-field">
-                <th scope="row"><label for="oyiso_swatch_radius">Oyiso 圆角覆盖（px）</label></th>
-                <td>
-                    <input name="oyiso_swatch_radius" id="oyiso_swatch_radius" type="number" min="0" max="999" step="1" value="<?php echo esc_attr($cfg['radius']); ?>" placeholder="跟随全局" />
-                    <p class="description">可选。填 0 为直角，999 为正圆/胶囊，留空跟随全局设置。</p>
-                </td>
-            </tr>
-            <?php
-        }
-
-        /** @param array<string, mixed> $data */
-        public static function saveAttributeConfig(int $id, array $data, ?string $oldSlug = null): void
-        {
-            if (!current_user_can('manage_product_terms')) {
-                return;
-            }
-
-            $attrName = isset($data['attribute_name']) && is_string($data['attribute_name']) ? $data['attribute_name'] : '';
-            if ($attrName === '' && function_exists('wc_get_attribute')) {
-                $attr = wc_get_attribute($id);
-                $taxonomy = $attr && !empty($attr->slug) ? (string) $attr->slug : '';
-            } else {
-                $taxonomy = wc_attribute_taxonomy_name($attrName);
-            }
-            if ($taxonomy === '') {
-                return;
-            }
-
-            $oldTaxonomy = is_string($oldSlug) && $oldSlug !== '' ? wc_attribute_taxonomy_name($oldSlug) : '';
-            $configs = self::getAttributeConfigs();
-
-            // Do not wipe saved swatch config when an attribute is updated programmatically outside the WP admin form.
-            if (!isset($_POST['oyiso_swatch_style']) && !isset($_POST['oyiso_swatch_radius'])) {
-                if ($oldTaxonomy !== '' && $oldTaxonomy !== $taxonomy && isset($configs[$oldTaxonomy])) {
-                    $configs[$taxonomy] = $configs[$oldTaxonomy];
-                    unset($configs[$oldTaxonomy]);
-                    update_option(self::OPTION_ATTR_CONFIGS, $configs, false);
-                }
-                return;
-            }
-
-            $styleRaw = isset($_POST['oyiso_swatch_style']) && is_string($_POST['oyiso_swatch_style'])
-                ? sanitize_key(wp_unslash($_POST['oyiso_swatch_style']))
-                : '';
-            if (!in_array($styleRaw, ['', 'auto_image', 'image_label', 'color', 'label'], true)) {
-                $styleRaw = '';
-            }
-
-            $radiusRaw = isset($_POST['oyiso_swatch_radius']) && is_string($_POST['oyiso_swatch_radius'])
-                ? trim(wp_unslash($_POST['oyiso_swatch_radius']))
-                : '';
-            $radius = $radiusRaw !== '' && is_numeric($radiusRaw)
-                ? (string) max(0, min(999, (int) $radiusRaw))
-                : '';
-
-            if ($oldTaxonomy !== '' && $oldTaxonomy !== $taxonomy) {
-                unset($configs[$oldTaxonomy]);
-            }
-            if ($styleRaw === '' && $radius === '') {
-                unset($configs[$taxonomy]);
-            } else {
-                $configs[$taxonomy] = ['style' => $styleRaw, 'radius' => $radius];
-            }
-
-            update_option(self::OPTION_ATTR_CONFIGS, $configs, false);
-        }
-
-        public static function deleteAttributeConfig(int $id, string $name, string $taxonomy): void
-        {
-            $configs = self::getAttributeConfigs();
-            if (isset($configs[$taxonomy])) {
-                unset($configs[$taxonomy]);
-                update_option(self::OPTION_ATTR_CONFIGS, $configs, false);
-            }
         }
 
         public static function renderAddTermFields(): void
