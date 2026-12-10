@@ -28,6 +28,16 @@ function clearExitingStyles(panel) {
     panel.style.pointerEvents = '';
 }
 
+function measureLayoutBox(el) {
+    const rect = el.getBoundingClientRect();
+    const ow = el.offsetWidth;
+    const oh = el.offsetHeight;
+    return {
+        width: ow > 0 && Math.abs(rect.width - ow) > 1 ? ow : rect.width,
+        height: oh > 0 && Math.abs(rect.height - oh) > 1 ? oh : rect.height,
+    };
+}
+
 export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
     const measuredRef = useRef({ ready: false, left: 0, width: 0 });
     const armFramesRef = useRef({ first: 0, second: 0 });
@@ -178,11 +188,11 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
             && typeof nextPanel.animate === 'function'
             && typeof shownPanel.animate === 'function';
 
-        // Measure live visual dimensions BEFORE cancelling in-flight transitions or swapping hidden state.
-        const fromRect = canAnimate ? panelsWrap.getBoundingClientRect() : null;
-        const fromHeight = fromRect ? fromRect.height : 0;
-        const fromWidth = fromRect ? fromRect.width : 0;
-        const shownWidth = canAnimate ? shownPanel.getBoundingClientRect().width : 0;
+        // Measure live layout dimensions BEFORE cancelling in-flight transitions or swapping hidden state.
+        const fromBox = canAnimate ? measureLayoutBox(panelsWrap) : null;
+        const fromHeight = fromBox ? fromBox.height : 0;
+        const fromWidth = fromBox ? fromBox.width : 0;
+        const shownWidth = canAnimate ? measureLayoutBox(shownPanel).width : 0;
         const wrapStyle = canAnimate && typeof window.getComputedStyle === 'function'
             ? window.getComputedStyle(panelsWrap)
             : null;
@@ -222,6 +232,10 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
 
         const dir = active > shownIndex ? 1 : -1;
 
+        // Clip BEFORE pinning outgoing panel so a taller exiting panel can never overflow a scrollable
+        // ancestor (e.g. modal body) and spawn a transient scrollbar that shrinks toBox.width.
+        panelsWrap.style.overflow = 'hidden';
+
         // Pin outgoing panel out of flow while incoming panel establishes the exact target dimensions.
         for (const panel of panels) {
             clearExitingStyles(panel);
@@ -238,12 +252,18 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         state.exitingPanel = shownPanel;
         displayedTab.current = active;
 
-        const toRect = panelsWrap.getBoundingClientRect();
-        const toHeight = toRect.height;
-        const toWidth = toRect.width;
+        const toBox = measureLayoutBox(panelsWrap);
+        const toHeight = toBox.height;
+        const toWidth = toBox.width;
         const animateHeight = (fromHeight > 0 || toHeight > 0) && Math.abs(toHeight - fromHeight) > 0.5;
         const animateWidth = (fromWidth > 0 || toWidth > 0) && Math.abs(toWidth - fromWidth) > 0.5;
         panelsWrap.closest('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+
+        const releaseOverflowIfIdle = () => {
+            if (!state.height && !state.exit) {
+                panelsWrap.style.overflow = '';
+            }
+        };
 
         // All 3 motions (segmented pill, outer height/width, and cross-slide panels) run in lockstep.
         if (animateHeight || animateWidth) {
@@ -257,7 +277,6 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
                 fromFrame.width = `${fromWidth}px`;
                 toFrame.width = `${toWidth}px`;
             }
-            panelsWrap.style.overflow = 'hidden';
             const sizeAnim = panelsWrap.animate(
                 [fromFrame, toFrame],
                 { duration: TAB_HEIGHT_DURATION, easing: TAB_MOTION_EASING }
@@ -266,7 +285,7 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
             const clearSize = () => {
                 if (state.height === sizeAnim) {
                     state.height = null;
-                    panelsWrap.style.overflow = '';
+                    releaseOverflowIfIdle();
                 }
             };
             sizeAnim.addEventListener('finish', clearSize, { once: true });
@@ -288,9 +307,16 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
                 shownPanel.hidden = true;
                 if (state.exitingPanel === shownPanel) state.exitingPanel = null;
                 exitAnim.cancel();
+                releaseOverflowIfIdle();
             }
         };
         exitAnim.addEventListener('finish', finishExit, { once: true });
+        exitAnim.addEventListener('cancel', () => {
+            if (state.exit === exitAnim) {
+                state.exit = null;
+                releaseOverflowIfIdle();
+            }
+        }, { once: true });
 
         const enterAnim = nextPanel.animate(
             [

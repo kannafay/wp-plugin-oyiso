@@ -377,8 +377,12 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     attachAnim(panels[1], 'panel-1');
 
     let measureCall = 0;
+    let overflowAtToMeasure = '';
     panelsWrap.getBoundingClientRect = () => {
         measureCall += 1;
+        if (measureCall === 2) {
+            overflowAtToMeasure = panelsWrap.style.overflow;
+        }
         return measureCall === 1
             ? { width: rectSize.width, height: rectSize.height }
             : { width: 600, height: 360 };
@@ -388,6 +392,7 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     env.window.document.querySelector('.oyiso-qa-tab[data-tab="existing"]').click();
     await flush();
 
+    assert.equal(overflowAtToMeasure, 'hidden', 'clips panelsWrap before measuring toBox so exiting panel cannot spawn a modal scrollbar');
     const wrapAnim = animations.find(a => a.role === 'wrap');
     assert.ok(wrapAnim, 'outer panel wrapper runs WAAPI size animation');
     assert.deepEqual(JSON.parse(JSON.stringify(wrapAnim.keyframes)), [
@@ -406,6 +411,29 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     await flush();
     assert.equal(doBtn.disabled, false);
     assert.equal(doBtn.textContent.trim(), '确定添加（1）');
+
+    // Finish active animations, then switch back under a simulated scale(0.98) ancestor -> uses unscaled offsetWidth and keeps width steady
+    animations.forEach(a => a.finish());
+    animations.length = 0;
+    Object.defineProperty(panelsWrap, 'offsetWidth', { configurable: true, get: () => 588 });
+    Object.defineProperty(panelsWrap, 'offsetHeight', { configurable: true, get: () => (measureCall === 3 ? 377 : 239) });
+    Object.defineProperty(panels[1], 'offsetWidth', { configurable: true, get: () => 578 });
+    panelsWrap.getBoundingClientRect = () => {
+        measureCall += 1;
+        return measureCall === 3
+            ? { width: 576.24, height: 369.46 }
+            : { width: 576.24, height: 234.22 };
+    };
+    panels[1].getBoundingClientRect = () => ({ width: 566.44, height: 360 });
+    env.window.document.querySelector('.oyiso-qa-tab[data-tab="new"]').click();
+    await flush();
+    const backWrapAnim = animations.find(a => a.role === 'wrap');
+    assert.ok(backWrapAnim, 'animates height back when returning to new tab');
+    assert.deepEqual(JSON.parse(JSON.stringify(backWrapAnim.keyframes)), [
+        { height: '377px' },
+        { height: '239px' },
+    ]);
+    assert.equal(panels[1].style.width, '578px', 'pins exiting panel at unscaled layout width');
 });
 
 test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scrollbar styles & gutters', async t => {
