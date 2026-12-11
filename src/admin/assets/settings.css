@@ -215,8 +215,8 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 
     --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Oyiso Sans", "Oyiso YaHei", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-    --oyiso-content-max: 1200px;
-    --oyiso-field-width: 680px;
+    --oyiso-content-max: 1360px;
+    --oyiso-field-width: 840px;
 
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
@@ -904,7 +904,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     position: relative;
     inline-size: 100%;
     max-inline-size: var(--oyiso-content-max);
-    margin-inline: 0;
+    margin-inline: auto;
     padding-inline: 32px;
 }
 
@@ -3023,6 +3023,10 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 .oyiso-settings-tab-content > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
     border-block-start: 0;
     padding-block-start: 4px;
+}
+
+:is(.oyiso-dependent-disclosure-panel, .oyiso-setting-group-body, .oyiso-settings-nested-panel, .oyiso-setting-children) {
+    --oyiso-field-width: 100%;
 }
 
 :is(.oyiso-dependent-disclosure-panel, .oyiso-setting-group-body) .oyiso-setting {
