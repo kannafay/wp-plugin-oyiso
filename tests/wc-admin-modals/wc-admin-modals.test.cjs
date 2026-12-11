@@ -337,7 +337,25 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     assert.equal(doBtn.disabled, true, 'primary button is disabled when textarea is empty');
     assert.equal(doBtn.textContent.trim(), '确定添加');
 
-    // Type value -> button enables immediately; preview reply updates live count on button
+    const previewBox = env.window.document.querySelector('#oyiso-qa-modal-preview');
+    let previewHeight = 46;
+    const previewAnims = [];
+    previewBox.getBoundingClientRect = () => ({ width: 578, height: previewHeight });
+    previewBox.getClientRects = () => [{ width: 578, height: previewHeight }];
+    previewBox.animate = (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            cancel() {},
+            addEventListener(name, fn) { listeners.set(name, fn); },
+            finish() { listeners.get('finish')?.(); },
+        };
+        previewAnims.push(anim);
+        return anim;
+    };
+
+    // Type value -> button enables immediately; preview reply animates height smoothly & updates ASCII count label
     const area = env.window.document.querySelector('#oyiso-qa-modal-textarea');
     Object.getOwnPropertyDescriptor(env.window.HTMLTextAreaElement.prototype, 'value').set.call(area, 'Mango, Peach');
     area.dispatchEvent(new env.window.Event('input', { bubbles: true }));
@@ -347,9 +365,15 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     await new Promise(resolve => setTimeout(resolve, 230));
     await flush();
     assert.equal(env.requests.length, 1);
+    previewHeight = 112;
     env.requests[0].reply({ success: true, data: { total: 2, new_vals: ['Mango', 'Peach'], existing: [] } });
     await flush();
-    assert.equal(doBtn.textContent.trim(), '确定添加（2）');
+    assert.equal(doBtn.textContent.trim(), '确定添加 (2)');
+    assert.ok(previewAnims.length >= 1, 'preview box smoothly animates height when content grows');
+    assert.deepEqual(JSON.parse(JSON.stringify(previewAnims.at(-1).keyframes)), [
+        { height: '46px' },
+        { height: '112px' },
+    ]);
 
     // Instrument WAAPI animate() & dynamic bounding rects on tab panels
     const panelsWrap = env.window.document.querySelector('[data-settings-tab-panels="oyiso-wc-qa"]');
@@ -410,7 +434,7 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     env.window.document.querySelector('.oyiso-qa-term-check').click();
     await flush();
     assert.equal(doBtn.disabled, false);
-    assert.equal(doBtn.textContent.trim(), '确定添加（1）');
+    assert.equal(doBtn.textContent.trim(), '确定添加 (1)');
 
     // Finish active animations, then switch back under a simulated scale(0.98) ancestor -> uses unscaled offsetWidth and keeps width steady
     animations.forEach(a => a.finish());
@@ -434,6 +458,36 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
         { height: '239px' },
     ]);
     assert.equal(panels[1].style.width, '578px', 'pins exiting panel at unscaled layout width');
+
+    // Switch back to existing tab and close -> must not jump back to tab 0 during close fade-out
+    animations.forEach(a => a.finish());
+    env.window.document.querySelector('.oyiso-qa-tab[data-tab="existing"]').click();
+    await flush();
+    animations.forEach(a => a.finish());
+    animations.length = 0;
+
+    env.window.document.querySelector('.oyiso-qa-modal-cancel').click();
+    await flush();
+    assert.equal(animations.length, 0, 'closing while on existing tab does not trigger reverse tab animation');
+
+    // Reopening starts fresh on tab 0 with tab 1 hidden
+    env.window.oyisoWcModals.openQuickAttributes({
+        taxonomy: 'pa_flavour',
+        label: 'Flavors',
+        idx: 0,
+        config: {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'qa-nonce',
+            action: 'add',
+            previewAction: 'preview',
+            getTermsAction: 'terms',
+        },
+        applyTerms: () => {},
+    });
+    await flush();
+    const reopenedPanels = Array.from(env.window.document.querySelectorAll('[data-settings-tab="oyiso-wc-qa"]'));
+    assert.equal(reopenedPanels[0].hidden, false, 'reopened modal resets cleanly to tab 0');
+    assert.equal(reopenedPanels[1].hidden, true, 'reopened modal keeps tab 1 hidden');
 });
 
 test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scrollbar styles & gutters', async t => {

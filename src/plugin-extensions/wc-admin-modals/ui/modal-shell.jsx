@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from '@wordpress/element';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Dialog } from '@base-ui/react/dialog';
@@ -6,6 +6,130 @@ import { Check, Minus, X } from 'lucide-react';
 
 export function joinClasses(...parts) {
     return parts.filter(Boolean).join(' ');
+}
+
+const SMOOTH_HEIGHT_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+function measureUnscaledHeight(el) {
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const oh = el.offsetHeight;
+    return oh > 0 && Math.abs(rect.height - oh) > 1 ? oh : rect.height;
+}
+
+/**
+ * Smoothly animates vertical height changes on a dynamic container (preview box,
+ * SKU preview list, log panel, media strip) whenever its content grows or shrinks.
+ * Returns a callback ref so delayed portal mounts capture their baseline height
+ * before the very first content change.
+ */
+export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enabled = true } = {}) {
+    const nodeRef = useRef(null);
+    const lastHeightRef = useRef(null);
+    const lastResetRef = useRef(resetKey);
+    const animRef = useRef(null);
+    const [mountedNode, setMountedNode] = useState(null);
+
+    const cancelAnim = useCallback(() => {
+        if (animRef.current) {
+            const anim = animRef.current;
+            animRef.current = null;
+            anim.cancel();
+        }
+        if (nodeRef.current) {
+            nodeRef.current.style.overflow = '';
+        }
+    }, []);
+
+    const attachRef = useCallback(node => {
+        if (nodeRef.current !== node) {
+            cancelAnim();
+            nodeRef.current = node;
+            const initialHeight = node && !node.closest?.('[hidden]')
+                ? measureUnscaledHeight(node)
+                : 0;
+            lastHeightRef.current = initialHeight > 0 ? initialHeight : null;
+            setMountedNode(prev => (prev === node ? prev : node));
+        }
+    }, [cancelAnim]);
+
+    useLayoutEffect(() => {
+        const el = mountedNode || nodeRef.current;
+        const resetChanged = lastResetRef.current !== resetKey;
+        lastResetRef.current = resetKey;
+
+        if (!el) {
+            cancelAnim();
+            lastHeightRef.current = null;
+            return undefined;
+        }
+
+        const wasAnimating = animRef.current !== null;
+        const liveHeight = wasAnimating ? measureUnscaledHeight(el) : null;
+        if (wasAnimating) {
+            cancelAnim();
+        }
+
+        if (el.closest?.('[hidden]')) {
+            return undefined;
+        }
+
+        const nextHeight = measureUnscaledHeight(el);
+        if (nextHeight <= 0 && el.getClientRects?.().length === 0) {
+            return undefined;
+        }
+        const prevHeight = wasAnimating ? liveHeight : lastHeightRef.current;
+        lastHeightRef.current = nextHeight;
+
+        const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (
+            !enabled
+            || reducedMotion
+            || resetChanged
+            || prevHeight === null
+            || Math.abs(nextHeight - prevHeight) <= 0.5
+            || typeof el.animate !== 'function'
+        ) {
+            return undefined;
+        }
+
+        el.style.overflow = 'hidden';
+        const anim = el.animate(
+            [{ height: `${prevHeight}px` }, { height: `${nextHeight}px` }],
+            { duration, easing: SMOOTH_HEIGHT_EASING }
+        );
+        animRef.current = anim;
+
+        const finish = () => {
+            if (animRef.current === anim) {
+                animRef.current = null;
+                el.style.overflow = '';
+                if (!el.getClientRects || el.getClientRects().length > 0) {
+                    lastHeightRef.current = measureUnscaledHeight(el);
+                }
+            }
+        };
+        anim.addEventListener('finish', finish, { once: true });
+        anim.addEventListener('cancel', finish, { once: true });
+
+        return undefined;
+    }, [mountedNode, contentKey, resetKey, duration, enabled, cancelAnim]);
+
+    useEffect(() => {
+        const el = mountedNode || nodeRef.current;
+        if (!el || typeof ResizeObserver !== 'function') return undefined;
+        const ro = new ResizeObserver(() => {
+            if (!animRef.current && (!el.getClientRects || el.getClientRects().length > 0)) {
+                lastHeightRef.current = measureUnscaledHeight(el);
+            }
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [mountedNode, resetKey]);
+
+    useEffect(() => cancelAnim, [cancelAnim]);
+
+    return attachRef;
 }
 
 export function WcCheckbox({ indeterminate = false, className, ...props }) {

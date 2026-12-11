@@ -233,6 +233,10 @@
     background: #fafbfd;
 }
 
+.oyiso-wc-modal-footer .oyiso-wc-btn {
+    font-variant-numeric: tabular-nums;
+}
+
 .oyiso-wc-modal-footer-meta {
     margin-inline-end: auto;
     color: var(--oyiso-muted-fg);
@@ -633,7 +637,13 @@
     opacity: 0;
     transition:
         grid-template-rows 240ms var(--oyiso-settings-easing),
-        opacity 180ms ease;
+        opacity 180ms ease,
+        margin-block-start 240ms var(--oyiso-settings-easing);
+}
+
+.oyiso-wc-modal-body--flex > .oyiso-wc-collapsible:not(.is-open) {
+    margin-block-start: -14px;
+    pointer-events: none;
 }
 
 .oyiso-wc-collapsible.is-open {

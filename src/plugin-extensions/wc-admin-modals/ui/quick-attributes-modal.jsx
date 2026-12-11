@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ListChecks, LoaderCircle, Plus, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
-import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
+import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 const PREVIEW_HINT = '输入后此处将显示哪些值新建、哪些复用';
 
@@ -169,9 +169,15 @@ export function QuickAttributesModal({ session, onClose }) {
         });
     }, [cancelRequest]);
 
-    // Reset state cleanly before paint on every new modal session or close
+    // Abort pending work on close while keeping visual state frozen through Base UI exit transition;
+    // reset all UI fields before paint when a new modal session opens.
     useLayoutEffect(() => {
         resetAllWork();
+        if (!session) {
+            setSubmitting(false);
+            submittingRef.current = false;
+            return undefined;
+        }
         setTab('new');
         tabRef.current = 'new';
         setText('');
@@ -186,7 +192,6 @@ export function QuickAttributesModal({ session, onClose }) {
         setSearch('');
         setExistingError('');
 
-        if (!session) return undefined;
         const timer = window.setTimeout(() => {
             textareaRef.current?.focus({ preventScroll: true });
         }, 60);
@@ -199,7 +204,7 @@ export function QuickAttributesModal({ session, onClose }) {
         active: tabIndex,
         panelsWrapRef,
         panelCount: 2,
-        resetKey: session?.id || 0,
+        resetKey: displaySession?.id || 0,
     });
 
     useEffect(() => resetAllWork, [resetAllWork]);
@@ -417,8 +422,14 @@ export function QuickAttributesModal({ session, onClose }) {
     const submitLabel = submitting
         ? '正在添加…'
         : submitCount > 0
-            ? `确定添加（${submitCount}）`
+            ? `确定添加 (${submitCount})`
             : '确定添加';
+
+    const previewHeightKey = `${preview.status}|${preview.message}|${preview.data?.total || 0}|${preview.data?.new_vals?.join(',') || ''}|${preview.data?.existing?.map(item => item.name).join(',') || ''}`;
+    const previewHeightRef = useSmoothHeight(previewHeightKey, {
+        resetKey: displaySession?.id || 0,
+        enabled: tab === 'new',
+    });
 
     const title = displaySession
         ? `快速添加属性值 - ${displaySession.label || displaySession.taxonomy}`
@@ -487,7 +498,7 @@ export function QuickAttributesModal({ session, onClose }) {
                                 onChange={handleTextChange}
                                 onBlur={handleTextBlur}
                             />
-                            <div id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
+                            <div ref={previewHeightRef} id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
                                 {preview.status === 'loading' ? (
                                     <>
                                         <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />

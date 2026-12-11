@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { FolderOpen, Image as ImageIcon, Images, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
-import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
+import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 function ImageThumb({ url, alt, placeholderLabel }) {
     if (url) {
@@ -93,13 +93,24 @@ export function ImageMatchModal({ session, onClose }) {
     const selectMediaBtnRef = useRef(null);
     const sourcePanelsRef = useRef(null);
 
+    const lastSessionIdRef = useRef(0);
+    if (session?.id) lastSessionIdRef.current = session.id;
+
+    const mediaStackHeightRef = useSmoothHeight(
+        `${mediaImages.length}|${mediaImages.map(item => item.id).join(',')}`,
+        { resetKey: lastSessionIdRef.current, enabled: source === 'media' }
+    );
+    const bannerHeightRef = useSmoothHeight(
+        `${banner.text}|${banner.error ? 1 : 0}`,
+        { resetKey: lastSessionIdRef.current }
+    );
     const sourceIndex = source === 'media' ? 1 : 0;
     const attachSourcePanels = useAnimatedTabPanels({
         keyId: 'oyiso-wc-vim-source',
         active: sourceIndex,
         panelsWrapRef: sourcePanelsRef,
         panelCount: 2,
-        resetKey: session?.id || 0,
+        resetKey: lastSessionIdRef.current,
     });
 
     const getMatchingIds = useCallback((nextSource = sourceRef.current, nextMedia = mediaImagesRef.current) => {
@@ -601,7 +612,7 @@ export function ImageMatchModal({ session, onClose }) {
                             {busy
                                 ? '正在应用…'
                                 : selectedEligibleIds.length > 0
-                                    ? `批量应用并保存（${selectedEligibleIds.length}）`
+                                    ? `批量应用并保存 (${selectedEligibleIds.length})`
                                     : '批量应用并保存'}
                         </button>
                     ) : null}
@@ -640,7 +651,7 @@ export function ImageMatchModal({ session, onClose }) {
                         data-settings-tab="oyiso-wc-vim-source"
                         data-tab-index={1}
                     >
-                        <div className="oyiso-wc-vim-source-panel-stack">
+                        <div ref={mediaStackHeightRef} className="oyiso-wc-vim-source-panel-stack">
                             <p className="oyiso-wc-vim-source-hint">
                                 从媒体库多选图片用于匹配，无需添加到产品画廊。
                             </p>
@@ -778,11 +789,18 @@ export function ImageMatchModal({ session, onClose }) {
                 </div>
             </div>
 
-            {banner.text ? (
-                <p className={joinClasses('oyiso-wc-vim-banner', banner.error && 'is-error')} role="status" aria-live="polite">
-                    {banner.text}
-                </p>
-            ) : null}
+            <div className={joinClasses('oyiso-wc-collapsible', Boolean(banner.text) && 'is-open')} aria-hidden={!banner.text}>
+                <div className="oyiso-wc-collapsible-clip">
+                    <p
+                        ref={bannerHeightRef}
+                        className={joinClasses('oyiso-wc-vim-banner', banner.error && 'is-error')}
+                        role="status"
+                        aria-live="polite"
+                    >
+                        {banner.text}
+                    </p>
+                </div>
+            </div>
 
             <OverlayScrollBox
                 className="oyiso-wc-vim-table-box"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { CircleAlert, CircleCheck, LoaderCircle, Trash2 } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { WcAlertDialog, WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
+import { WcAlertDialog, WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 function decodeHtmlEntities(value) {
     if (typeof document === 'undefined') return String(value ?? '');
@@ -138,12 +138,16 @@ export function SkuConfirmModal({ session, onClose }) {
         }, 200);
     }, [cancelPreview]);
 
-    // Reset state on each new open / close
+    // Abort pending work on close without flashing UI during exit fade; reset cleanly on next open
     useEffect(() => {
         cancelPreview();
         if (activeReqRef.current) {
             activeReqRef.current.abort();
             activeReqRef.current = null;
+        }
+        if (!session) {
+            setDeleteAlertOpen(false);
+            return undefined;
         }
         setPrefix('');
         setUseAbbr(false);
@@ -156,7 +160,6 @@ export function SkuConfirmModal({ session, onClose }) {
         setPreviewLoaded(false);
         setPreviewEmptyMessage('');
 
-        if (!session) return undefined;
         const isClearingMode = session.mode === 'clear' || session.mode === 'clear_covers';
         const hasLocalAttrs = Array.isArray(session.attrValues) && session.attrValues.length > 0;
         if (!isClearingMode && !hasLocalAttrs) {
@@ -371,6 +374,11 @@ export function SkuConfirmModal({ session, onClose }) {
     const displayMessage = progressMessage || displaySession?.message || '';
     const showDeleteBtn = !resultState && isSingle && Boolean(displaySession?.hasSku);
 
+    const skuStackHeightRef = useSmoothHeight(
+        `${resultState ? 'r' : 'f'}|${previewLoading ? 1 : 0}|${previewLoaded ? 1 : 0}|${computedBatchRows.length}|${previewEmptyMessage}|${singlePreviewSku}`,
+        { resetKey: displaySession?.id || 0 }
+    );
+
     return (
         <>
             <WcModalDialog
@@ -420,7 +428,7 @@ export function SkuConfirmModal({ session, onClose }) {
                     </>
                 )}
             >
-                <div className="oyiso-wc-sku-stack">
+                <div ref={skuStackHeightRef} className="oyiso-wc-sku-stack">
                     {resultState ? (
                         <div className={joinClasses('oyiso-wc-result-card', resultState.success ? 'is-success' : 'is-error')} role="status">
                             {resultState.success

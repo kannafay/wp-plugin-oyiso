@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Square } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax } from './modal-shell';
+import { WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 export function VariationSplitModal({ session, onClose }) {
     const open = Boolean(session);
@@ -34,19 +34,18 @@ export function VariationSplitModal({ session, onClose }) {
         vp.scrollTop = vp.scrollHeight;
     }, [logs.length]);
 
-    // Reset state on each new open / close
+    // Abort pending work on close without flashing UI during exit fade; reset cleanly on next open
     useEffect(() => {
         stopFlagRef.current = true;
         if (activeReqRef.current) {
             activeReqRef.current.abort();
             activeReqRef.current = null;
         }
-        setProcessed(0);
-        setLogs([]);
         if (!session) {
-            setPhase('ready');
             return undefined;
         }
+        setProcessed(0);
+        setLogs([]);
         const ids = Array.isArray(session.productIds) ? session.productIds : [];
         setPhase(ids.length > 0 ? 'ready' : 'empty');
         return undefined;
@@ -144,6 +143,11 @@ export function VariationSplitModal({ session, onClose }) {
     const isRunning = phase === 'running';
     const isFinished = phase === 'done' || phase === 'stopped';
 
+    const splitStackHeightRef = useSmoothHeight(
+        `${phase}|${logs.length > 0 ? 1 : 0}`,
+        { resetKey: displaySession?.id || 0 }
+    );
+
     return (
         <WcModalDialog
             open={open}
@@ -206,7 +210,7 @@ export function VariationSplitModal({ session, onClose }) {
             {phase === 'empty' ? (
                 <p className="oyiso-wc-modal-desc">请先勾选需要拆分的可变产品。</p>
             ) : (
-                <div className="oyiso-wc-split-stack">
+                <div ref={splitStackHeightRef} className="oyiso-wc-split-stack">
                     <p className="oyiso-wc-modal-desc">
                         即将拆分 {total} 个产品（仅可变产品会被处理）。
                     </p>
