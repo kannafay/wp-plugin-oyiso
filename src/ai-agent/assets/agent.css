@@ -134,11 +134,11 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
     border-right-color: transparent;
 }
 #oyiso-agent-launcher-wrap[data-agent-edge="top"] #oyiso-agent-launcher {
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--oyiso-radius-xl) var(--oyiso-radius-xl);
     border-top-color: transparent;
 }
 #oyiso-agent-launcher-wrap[data-agent-edge="bottom"] #oyiso-agent-launcher {
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--oyiso-radius-xl) var(--oyiso-radius-xl) 0 0;
     border-bottom-color: transparent;
 }
 #oyiso-agent-launcher-wrap[data-agent-edge="left"]:not(.is-hovered) #oyiso-agent-launcher:not(:focus-visible) { transform: translateX(calc(-100% + 36px)); }
@@ -174,7 +174,7 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
     box-sizing: border-box;
     overflow: hidden;
     border: 1px solid var(--oyiso-border);
-    border-radius: 14px;
+    border-radius: var(--oyiso-radius-xl);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     font: 14px/1.6 var(--oyiso-font-sans);
@@ -194,7 +194,7 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
 }
 #oyiso-agent-panel[data-agent-window]:not([data-agent-fullscreen]) {
     border-color: var(--oyiso-input);
-    border-radius: 14px;
+    border-radius: var(--oyiso-radius-xl);
     box-shadow: 0 24px 68px rgba(20, 25, 38, 0.2), 0 6px 20px rgba(20, 25, 38, 0.1);
 }
 .oyiso-agent-page-context-line {
@@ -326,7 +326,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     font-weight: 500;
     line-height: 1.4;
     text-decoration: none;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
     cursor: pointer;
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
@@ -339,9 +339,10 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 #oyiso-agent-panel .button:hover:not(:disabled, .button-primary, .oyiso-button-danger, .oyiso-agent-new),
 .oyiso-agent .button:hover:not(:disabled, .button-primary, .oyiso-button-danger, .oyiso-agent-new) {
-    background: var(--oyiso-muted);
+    background: var(--oyiso-bg);
     border-color: #bdc9de;
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 #oyiso-agent-panel .button-primary,
 .oyiso-agent .button-primary {
@@ -445,24 +446,32 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     --oyiso-agent-menu-offset: -4px;
     width: min(224px, var(--available-width, calc(100vw - 16px)));
     max-height: var(--available-height, calc(100dvh - 16px));
-    padding: 6px;
+    padding: 4px;
     box-sizing: border-box;
     overflow-y: auto;
     overscroll-behavior: contain;
     border: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-xl);
+    border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     font: 13px/1.4 var(--oyiso-font-sans);
-    box-shadow: 0 12px 32px rgba(20, 25, 38, 0.14), 0 2px 8px rgba(20, 25, 38, 0.06);
+    box-shadow: 0 6px 18px rgba(20, 25, 38, 0.08);
     outline: none;
-    transition: opacity var(--oyiso-agent-control-duration) ease, translate var(--oyiso-agent-control-duration) ease;
+    transform-origin: var(--transform-origin, top left);
+    will-change: opacity, transform;
+    transition: opacity 120ms ease-out, transform 120ms ease-out;
 }
 .oyiso-agent-settings-menu[data-side="top"] { --oyiso-agent-menu-offset: 4px; }
-.oyiso-agent-settings-menu:is([data-starting-style], [data-ending-style]) {
+.oyiso-agent-settings-menu[data-starting-style] {
     opacity: 0;
-    translate: 0 var(--oyiso-agent-menu-offset);
+    transform: translateY(var(--oyiso-agent-menu-offset)) scale(0.98);
     pointer-events: none;
+}
+.oyiso-agent-settings-menu[data-ending-style] {
+    opacity: 0;
+    transform: translateY(calc(var(--oyiso-agent-menu-offset) / 2)) scale(0.98);
+    pointer-events: none;
+    transition: opacity 75ms ease-in, transform 75ms ease-in;
 }
 .oyiso-agent-context-detail {
     transition: opacity var(--oyiso-agent-control-duration) ease, translate var(--oyiso-agent-control-duration) ease, display var(--oyiso-agent-control-duration) allow-discrete;
@@ -509,11 +518,11 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 0;
+    min-height: 32px;
     box-sizing: border-box;
-    padding: 8px 10px;
+    padding: 0 10px;
     border: 0;
-    border-radius: var(--oyiso-radius-md);
+    border-radius: var(--oyiso-radius-sm);
     background: transparent;
     color: var(--oyiso-fg);
     font: inherit;
@@ -738,7 +747,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     width: 44px;
     height: 44px;
     border: 1px solid rgba(56, 88, 233, 0.16);
-    border-radius: var(--oyiso-radius-xl);
+    border-radius: var(--oyiso-radius-lg);
     background: linear-gradient(180deg, #f4f7ff 0%, #ebf0fd 100%);
     color: var(--oyiso-color-primary);
 }
@@ -844,7 +853,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     max-width: min(85%, 720px);
     padding: 10px 15px;
     box-sizing: border-box;
-    border-radius: 14px;
+    border-radius: var(--oyiso-radius-xl);
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
     white-space: pre-wrap;
@@ -853,7 +862,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     font-size: 14px;
 }
 .oyiso-agent-message.is-user .oyiso-agent-message-content {
-    border-radius: 14px 14px 4px 14px;
+    border-radius: var(--oyiso-radius-xl) var(--oyiso-radius-xl) var(--oyiso-radius-xs) var(--oyiso-radius-xl);
     background: #eef2ff;
     color: var(--oyiso-fg);
 }
@@ -928,15 +937,15 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     box-sizing: border-box;
     padding: 10px 10px 8px;
     border: 1px solid var(--oyiso-input);
-    border-radius: 14px;
+    border-radius: var(--oyiso-radius-xl);
     background: var(--oyiso-bg);
-    box-shadow: 0 2px 10px rgba(20, 25, 38, 0.04);
+    box-shadow: 0 1px 3px rgba(20, 25, 38, 0.04);
     transition: border-color var(--oyiso-agent-control-duration) ease, box-shadow var(--oyiso-agent-control-duration) ease;
 }
 .oyiso-agent-composer-surface:has(.oyiso-agent-attachment.is-image) { padding-top: 6px; }
 .oyiso-agent-composer-surface:focus-within {
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 3px var(--oyiso-ring), 0 4px 16px rgba(56, 88, 233, 0.08);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 #oyiso-agent-panel .oyiso-agent-composer textarea,
 .oyiso-agent-composer textarea {
@@ -1006,34 +1015,68 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-settings-menu.oyiso-agent-model-menu {
     width: min(max(196px, var(--anchor-width)), var(--available-width));
     max-height: min(280px, var(--available-height));
-    padding: 4px;
+    padding: 0;
+    overflow: hidden;
     border-radius: var(--oyiso-radius-lg);
-    font-size: 12.5px;
+    font-size: 13px;
 }
-.oyiso-agent-model-group { padding: 5px 8px 3px; color: var(--oyiso-muted-fg); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.oyiso-agent-model-scroll {
+    max-height: min(278px, calc(var(--available-height, 280px) - 2px));
+}
+.oyiso-agent-model-scroll-viewport {
+    max-height: min(278px, calc(var(--available-height, 280px) - 2px));
+}
+.oyiso-agent-model-scroll-content {
+    padding: 4px;
+}
+.oyiso-agent-model-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-model-scroll-content {
+    padding-inline-end: 12px;
+}
+.oyiso-agent-model-group-wrap + .oyiso-agent-model-group-wrap {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--oyiso-row-border);
+}
+.oyiso-agent-model-group {
+    padding: 5px 10px 4px;
+    color: var(--oyiso-muted-fg);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    user-select: none;
+}
 .oyiso-agent-model-option {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 28px;
-    padding: 4px 8px;
+    min-height: 32px;
+    padding: 0 10px;
     border-radius: var(--oyiso-radius-sm);
-    box-shadow: none;
+    color: var(--oyiso-fg);
+    font-size: 13px;
+    font-weight: 400;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     overflow-wrap: anywhere;
+    outline: none;
+    user-select: none;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: color 120ms ease, box-shadow 120ms ease;
 }
 .oyiso-agent-model-option:hover,
 .oyiso-agent-model-option[data-highlighted] {
-    background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
-.oyiso-agent-model-option[data-selected],
+.oyiso-agent-model-option[data-selected] {
+    color: var(--oyiso-color-primary);
+    font-weight: 400;
+}
 .oyiso-agent-model-option[data-selected]:hover,
 .oyiso-agent-model-option[data-selected][data-highlighted] {
-    background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 .oyiso-agent-model-option svg { display: block; flex: none; width: 14px; height: 14px; color: var(--oyiso-color-primary); }
 #oyiso-agent-panel .oyiso-agent-composer-actions .oyiso-agent-composer-control,
@@ -1046,7 +1089,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     min-height: 30px;
     margin: 0;
     padding: 0;
-    border-radius: 8px;
+    border-radius: var(--oyiso-radius-md);
     line-height: 1;
 }
 .oyiso-agent-context { position: relative; display: inline-flex; flex: none; align-items: center; }
@@ -1092,10 +1135,10 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     padding: 12px 14px;
     box-sizing: border-box;
     border: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-xl);
+    border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     color: var(--oyiso-sidebar-fg);
-    box-shadow: 0 12px 32px rgba(20, 25, 38, 0.12), 0 2px 6px rgba(20, 25, 38, 0.06);
+    box-shadow: 0 6px 18px rgba(20, 25, 38, 0.08);
     font-size: 12px;
     line-height: 1.65;
     pointer-events: none;
@@ -1219,16 +1262,16 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     margin: 0 0 16px;
     padding: 16px;
     border: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-xl);
+    border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     box-shadow: 0 1px 3px rgba(20, 25, 38, 0.04);
 }
-.oyiso-agent-change-history { margin: 0 0 16px; border: 1px solid var(--oyiso-border); border-radius: var(--oyiso-radius-xl); background: var(--oyiso-bg); }
+.oyiso-agent-change-history { margin: 0 0 16px; border: 1px solid var(--oyiso-border); border-radius: var(--oyiso-radius-lg); background: var(--oyiso-bg); }
 .oyiso-agent-change-history > summary {
     padding: 10px 16px;
     color: var(--oyiso-sidebar-fg);
     background: var(--oyiso-sidebar);
-    border-radius: var(--oyiso-radius-xl);
+    border-radius: var(--oyiso-radius-lg);
     cursor: pointer;
     font-size: 12.5px;
     font-weight: 500;
@@ -1236,7 +1279,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-change-history[open] > summary {
     margin-bottom: 14px;
     border-bottom: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-xl) var(--oyiso-radius-xl) 0 0;
+    border-radius: var(--oyiso-radius-lg) var(--oyiso-radius-lg) 0 0;
 }
 .oyiso-agent-change-history > .oyiso-agent-change { margin: 0 14px 14px; }
 .oyiso-agent-change-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
@@ -1269,7 +1312,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     margin: 0;
     padding: 12px 16px;
     border-bottom: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-xl) var(--oyiso-radius-xl) 0 0;
+    border-radius: var(--oyiso-radius-lg) var(--oyiso-radius-lg) 0 0;
     background: var(--oyiso-sidebar);
 }
 [data-agent-content-change] .oyiso-agent-change-heading h4 { flex: 1 1 160px; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
@@ -1322,7 +1365,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 [data-agent-content-change] > .oyiso-agent-field-diff[open] > summary::after { transform: rotate(45deg); }
 [data-agent-content-change] > .oyiso-agent-field-diff > summary:hover { background: var(--oyiso-sidebar); }
-[data-agent-content-change] > .oyiso-agent-field-diff:last-child:not([open]) > summary { border-radius: 0 0 var(--oyiso-radius-xl) var(--oyiso-radius-xl); }
+[data-agent-content-change] > .oyiso-agent-field-diff:last-child:not([open]) > summary { border-radius: 0 0 var(--oyiso-radius-lg) var(--oyiso-radius-lg); }
 [data-agent-content-change] > .oyiso-agent-field-diff > .oyiso-agent-diff-columns { padding: 0 16px 14px; }
 .oyiso-agent-change-footer { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--oyiso-row-border); }
 .oyiso-agent-change-footer > .description, .oyiso-agent-change-footer > .oyiso-agent-content-actions { margin: 0; }
@@ -1552,24 +1595,28 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-history-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .oyiso-agent-history-badge {
     flex: none;
-    padding: 2px 6px;
-    border-radius: var(--oyiso-radius-xs);
+    padding: 1px 7px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: 999px;
     background: var(--oyiso-muted);
     color: var(--oyiso-muted-fg);
     font-size: 11px;
     font-weight: 500;
-    line-height: 1.25;
+    line-height: 1.4;
     white-space: nowrap;
 }
 .oyiso-agent-history-badge:is([data-status="running"], [data-status="queued"]) {
+    border-color: rgba(56, 88, 233, 0.22);
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);
 }
 .oyiso-agent-history-badge:is([data-status="waiting"], [data-status="awaiting_input"]) {
+    border-color: #fde68a;
     background: #fffbeb;
     color: #b45309;
 }
 .oyiso-agent-history-badge:is([data-status="failed"], [data-status="blocked"]) {
+    border-color: #fecdd3;
     background: #fff1f2;
     color: #be123c;
 }
@@ -1694,7 +1741,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     margin: 0;
     padding: 0;
     border: 1.5px solid var(--oyiso-input);
-    border-radius: 5px;
+    border-radius: var(--oyiso-radius-xs);
     background: var(--oyiso-bg);
     color: #fff;
     box-sizing: border-box;
@@ -2085,8 +2132,8 @@ body.oyiso-agent-sheet-open {
 .oyiso-agent-order-preview th { position: sticky; top: 0; background: var(--oyiso-sidebar); color: var(--oyiso-sidebar-fg); font-weight: 600; }
 .oyiso-agent-order-preview tbody tr:last-child td { border-bottom: 0; }
 
-/* OverlayScrollbars theme for AI Assistant panel */
-#oyiso-agent-panel .os-theme-oyiso {
+/* OverlayScrollbars theme for AI Assistant panel & portal menus */
+:is(#oyiso-agent-panel, .oyiso-agent-settings-menu) .os-theme-oyiso {
     --os-size: 12px;
     --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
@@ -2101,4 +2148,138 @@ body.oyiso-agent-sheet-open {
     --os-handle-perpendicular-size-active: 6px;
     --os-handle-interactive-area-offset: 4px;
     box-sizing: border-box;
+}
+
+/* Unified desktop native scrollbars inside AI Assistant (works on both wp-admin & storefront; mobile stays native) */
+@media (min-width: 783px) and (pointer: fine) {
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar,
+    .oyiso-agent-settings-menu::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+    }
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-track,
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-corner,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-track,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-button,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-button {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-thumb,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 999px;
+        background: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+        background-clip: content-box;
+        min-height: 36px;
+    }
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-thumb:hover,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-thumb:hover {
+        background: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+        background-clip: content-box;
+    }
+    #oyiso-agent-panel :is(
+        textarea,
+        .oyiso-agent-scroll,
+        .oyiso-agent-attachments,
+        .oyiso-agent-notice,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-table-wrap
+    )::-webkit-scrollbar-thumb:active,
+    .oyiso-agent-settings-menu::-webkit-scrollbar-thumb:active {
+        background: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+        background-clip: content-box;
+    }
+    @supports not selector(::-webkit-scrollbar) {
+        #oyiso-agent-panel :is(
+            textarea,
+            .oyiso-agent-scroll,
+            .oyiso-agent-attachments,
+            .oyiso-agent-notice,
+            .oyiso-agent-diff-columns pre,
+            .oyiso-agent-message-content pre,
+            .oyiso-agent-markdown-table,
+            .oyiso-agent-mcp-result,
+            .oyiso-agent-order-preview,
+            .oyiso-agent-table-wrap
+        ),
+        .oyiso-agent-settings-menu {
+            scrollbar-width: thin;
+            scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
+        }
+    }
 }

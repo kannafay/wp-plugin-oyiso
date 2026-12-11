@@ -48,7 +48,7 @@ function withNavTracking(props) {
 export function DropdownMenuContent({ children, ...props }) {
     return (
         <Menu.Portal>
-            <Menu.Positioner className="oyiso-agent-menu-positioner" positionMethod="fixed" align="end" sideOffset={8} collisionPadding={8}>
+            <Menu.Positioner className="oyiso-agent-menu-positioner" positionMethod="fixed" align="end" sideOffset={5} collisionPadding={8}>
                 <Menu.Popup ref={focusFirstItem} data-slot="dropdown-menu-content" className="oyiso-agent-settings-menu" {...withNavTracking(props)}>{children}</Menu.Popup>
             </Menu.Positioner>
         </Menu.Portal>

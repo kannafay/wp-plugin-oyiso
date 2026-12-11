@@ -5,6 +5,7 @@ import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
 import { IconButton, PanelLayout } from './panel-layout';
+import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 import { mountMessages } from './messages';
 import { mountProposals, proposalFieldLabels } from './proposals';
 import { createAgentDialogs } from './dialogs';
@@ -129,22 +130,28 @@ function ModelPicker({ view, update, actions }) {
             </Select.Trigger>
             <Select.Portal>
                 <Select.Positioner className="oyiso-agent-menu-positioner" side="top" align="start"
-                    alignItemWithTrigger={false} sideOffset={8} collisionPadding={8} positionMethod="fixed">
+                    alignItemWithTrigger={false} sideOffset={5} collisionPadding={8} positionMethod="fixed">
                     <Select.Popup className="oyiso-agent-settings-menu oyiso-agent-model-menu">
-                        <Select.List>
-                            {view.modelGroups.map(group => (
-                                <Select.Group key={group.id}>
-                                    <Select.GroupLabel className="oyiso-agent-model-group">{group.label}</Select.GroupLabel>
-                                    {group.options.map(option => (
-                                        <Select.Item key={option.id} value={option.id} data-agent-model-option={option.id}
-                                            className="oyiso-agent-model-option">
-                                            <Select.ItemText>{option.name}</Select.ItemText>
-                                            <Select.ItemIndicator><Check aria-hidden="true" /></Select.ItemIndicator>
-                                        </Select.Item>
-                                    ))}
-                                </Select.Group>
-                            ))}
-                        </Select.List>
+                        <OverlayScrollBox
+                            className="oyiso-agent-model-scroll"
+                            viewportClassName="oyiso-agent-model-scroll-viewport"
+                            contentClassName="oyiso-agent-model-scroll-content"
+                        >
+                            <Select.List>
+                                {view.modelGroups.map(group => (
+                                    <Select.Group key={group.id} className="oyiso-agent-model-group-wrap">
+                                        <Select.GroupLabel className="oyiso-agent-model-group">{group.label}</Select.GroupLabel>
+                                        {group.options.map(option => (
+                                            <Select.Item key={option.id} value={option.id} data-agent-model-option={option.id}
+                                                className="oyiso-agent-model-option">
+                                                <Select.ItemText>{option.name}</Select.ItemText>
+                                                <Select.ItemIndicator><Check size={14} strokeWidth={2.2} aria-hidden="true" /></Select.ItemIndicator>
+                                            </Select.Item>
+                                        ))}
+                                    </Select.Group>
+                                ))}
+                            </Select.List>
+                        </OverlayScrollBox>
                     </Select.Popup>
                 </Select.Positioner>
             </Select.Portal>
