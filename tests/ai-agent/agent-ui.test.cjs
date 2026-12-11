@@ -2285,6 +2285,8 @@ test('history stays busy while reloading after loading more pages and deduplicat
     shrinking = true;
     f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
     assert.equal(f.$(`${panelRecords} [data-agent-history-refresh]`).getAttribute('aria-busy'), 'true');
+    const agentStyle = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.css'), 'utf8');
+    assert.match(agentStyle, /:is\(\[data-agent-refresh\],\s*\[data-agent-history-refresh\]\)\[aria-busy="true"\]\s+svg\s*\{\s*animation:\s*oyiso-agent-refresh\b/);
     assert.doesNotMatch(f.$(`${panelRecords} [data-agent-history-body]`).textContent, /暂无对话记录/);
     f.$(`${panelRecords} [data-agent-history-refresh]`).click(); await settle();
     assert.equal(f.calls.filter(call => call.route === 'runs?page=1').length, 2);
@@ -2841,6 +2843,10 @@ test('cancellation disables continuation and new conversation clears only client
     await settle(); f.$('[data-agent-cancel]').click(); await settle();
     assert.equal(f.$('[data-agent-send]').disabled, true);
     assert.match(f.$('[data-agent-notice]').textContent, /已取消/);
+    assert.equal(f.$('[data-agent-notice]').hidden, false);
+    f.$('[data-agent-notice] .oyiso-agent-notice-close').click();
+    await settle();
+    assert.equal(f.$('[data-agent-notice]').hidden, true);
     f.$('[data-agent-new]').click();
     assert.equal(f.$('[data-agent-send]').disabled, false);
     assert.equal(f.$('[data-agent-status]').textContent, '尚未开始');

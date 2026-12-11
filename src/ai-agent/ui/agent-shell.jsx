@@ -209,7 +209,14 @@ if (panel && launcher) {
         );
         return (
             <>
-                <PanelLayout view={view} actions={actions} historyToggle={historyToggle} toolbar={toolbar} modelPicker={<ModelPicker view={view} update={update} actions={actions} />} />
+                <PanelLayout
+                    view={view}
+                    actions={actions}
+                    historyToggle={historyToggle}
+                    toolbar={toolbar}
+                    modelPicker={<ModelPicker view={view} update={update} actions={actions} />}
+                    onDismissNotice={() => update({ notice: emptyNotice })}
+                />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
                 <AgentDialogsHost />
             </>

@@ -1,6 +1,6 @@
 import { flushSync, memo, useState } from '@wordpress/element';
 import { Checkbox } from '@base-ui/react/checkbox';
-import { ArrowUp, Check, FileText, Minus, Paperclip } from 'lucide-react';
+import { ArrowUp, Check, CircleAlert, FileText, Info, Minus, Paperclip, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
 function syncUpdate(fn) {
@@ -71,23 +71,25 @@ const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHid
     );
 });
 
-function NoticeBar({ notice, sendDisabled }) {
+function NoticeBar({ notice, sendDisabled, onDismiss }) {
     const text = notice?.text || '';
     const isError = !!notice?.error;
     const retry = notice?.retry || null;
+    const Icon = isError ? CircleAlert : Info;
     return (
-        <p
+        <div
             className={`oyiso-agent-notice${isError ? ' is-error' : ''}`}
             data-agent-notice
             role="status"
             aria-live="polite"
             hidden={!text}
         >
-            {text}
+            <Icon size={15} strokeWidth={2.2} className="oyiso-agent-notice-icon" aria-hidden="true" />
+            <span className="oyiso-agent-notice-text">{text}</span>
             {text && retry ? (
                 <button
                     type="button"
-                    className="button button-small"
+                    className="oyiso-agent-notice-action"
                     data-agent-retry
                     disabled={sendDisabled}
                     onClick={retry}
@@ -95,7 +97,17 @@ function NoticeBar({ notice, sendDisabled }) {
                     重试此消息
                 </button>
             ) : null}
-        </p>
+            {text && onDismiss ? (
+                <button
+                    type="button"
+                    className="oyiso-agent-notice-close"
+                    aria-label="关闭提示"
+                    onClick={onDismiss}
+                >
+                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+            ) : null}
+        </div>
     );
 }
 
@@ -235,7 +247,7 @@ function Composer({ view, actions, modelPicker }) {
     );
 }
 
-export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker }) {
+export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker, onDismissNotice }) {
     return (
         <>
             <ResizeHandles />
@@ -256,7 +268,7 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                         <FileText aria-hidden="true" />
                         <p className="oyiso-agent-page-context" data-agent-page-context hidden />
                     </div>
-                    <NoticeBar notice={view.notice} sendDisabled={view.sendDisabled} />
+                    <NoticeBar notice={view.notice} sendDisabled={view.sendDisabled} onDismiss={onDismissNotice} />
                     <ConversationScroll legacyProposalsHidden={view.legacyProposalsHidden} />
                     <ParkedProgress
                         parked={view.progressParked}
