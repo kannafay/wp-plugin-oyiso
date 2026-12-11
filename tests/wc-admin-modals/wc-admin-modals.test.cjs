@@ -436,6 +436,19 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     assert.equal(doBtn.disabled, false);
     assert.equal(doBtn.textContent.trim(), '确定添加 (1)');
 
+    // Refresh bypasses term cache, re-fetches latest terms, and preserves still-valid selections
+    const refreshBtn = env.window.document.querySelector('.oyiso-qa-refresh');
+    assert.ok(refreshBtn, 'renders refresh button on existing terms toolbar');
+    refreshBtn.click();
+    await flush();
+    assert.equal(env.requests.length, 3, 'refresh dispatches a fresh getTerms request');
+    assert.equal(refreshBtn.disabled, true, 'refresh button disables while loading');
+    env.requests[2].reply({ success: true, data: { terms: [{ id: 1, name: 'Mango' }, { id: 2, name: 'Peach' }] } });
+    await flush();
+    assert.equal(refreshBtn.disabled, false);
+    assert.equal(env.window.document.querySelectorAll('.oyiso-qa-term-item').length, 2);
+    assert.equal(doBtn.textContent.trim(), '确定添加 (1)', 'preserves still-existing checked selection across refresh');
+
     // Finish active animations, then switch back under a simulated scale(0.98) ancestor -> uses unscaled offsetWidth and keeps width steady
     animations.forEach(a => a.finish());
     animations.length = 0;

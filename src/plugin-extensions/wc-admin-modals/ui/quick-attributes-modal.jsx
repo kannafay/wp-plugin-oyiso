@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { ListChecks, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { ListChecks, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
@@ -118,21 +118,30 @@ export function QuickAttributesModal({ session, onClose }) {
         });
     }, [cancelPreview]);
 
-    const fetchTerms = useCallback(activeSession => {
+    const fetchTerms = useCallback((activeSession, { force = false } = {}) => {
         const curSession = activeSession || sessionRef.current;
         if (!curSession?.taxonomy) return;
 
-        if (cachedTermsRef.current && cachedTermsRef.current.taxonomy === curSession.taxonomy) {
+        if (!force && cachedTermsRef.current && cachedTermsRef.current.taxonomy === curSession.taxonomy) {
             setTerms(cachedTermsRef.current.terms);
             setTermsLoading(false);
             setTermsError('');
+            setExistingError('');
             return;
         }
 
+        if (force) {
+            cachedTermsRef.current = null;
+        }
+
         cancelRequest('terms');
+        const hasExisting = force && terms.length > 0;
         setTermsLoading(true);
         setTermsError('');
-        setTerms([]);
+        setExistingError('');
+        if (!hasExisting) {
+            setTerms([]);
+        }
 
         const sessionId = curSession.id;
         const taxonomy = curSession.taxonomy;
@@ -156,18 +165,32 @@ export function QuickAttributesModal({ session, onClose }) {
             if (result.aborted) return;
 
             if (!result.ok) {
-                setTermsError(requestErrorMessage(result.xhr, result.status, '获取失败，请重试。'));
+                const msg = requestErrorMessage(result.xhr, result.status, '获取失败，请重试。');
+                if (hasExisting) setExistingError(msg);
+                else setTermsError(msg);
                 return;
             }
             const resp = result.resp;
             if (!resp || !resp.success || !resp.data || !validTerms(resp.data.terms)) {
-                setTermsError(responseMessage(resp, '获取失败，请重试。'));
+                const msg = responseMessage(resp, '获取失败，请重试。');
+                if (hasExisting) setExistingError(msg);
+                else setTermsError(msg);
                 return;
             }
-            cachedTermsRef.current = { taxonomy, terms: resp.data.terms };
-            setTerms(resp.data.terms);
+            const nextTerms = resp.data.terms;
+            const validIds = new Set(nextTerms.map(term => String(term.id)));
+            cachedTermsRef.current = { taxonomy, terms: nextTerms };
+            setTerms(nextTerms);
+            setSelectedIds(prev => {
+                if (!prev.size) return prev;
+                const next = new Set();
+                prev.forEach(id => {
+                    if (validIds.has(id)) next.add(id);
+                });
+                return next.size === prev.size ? prev : next;
+            });
         });
-    }, [cancelRequest]);
+    }, [cancelRequest, terms.length]);
 
     // Abort pending work on close while keeping visual state frozen through Base UI exit transition;
     // reset all UI fields before paint when a new modal session opens.
@@ -572,10 +595,19 @@ export function QuickAttributesModal({ session, onClose }) {
                                 >
                                     取消全选
                                 </button>
+                                <button
+                                    type="button"
+                                    className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-refresh"
+                                    disabled={submitting || termsLoading}
+                                    onClick={() => fetchTerms(sessionRef.current, { force: true })}
+                                >
+                                    <RefreshCw size={12.5} strokeWidth={2} className={termsLoading ? 'oyiso-wc-spinner' : undefined} aria-hidden="true" />
+                                    刷新
+                                </button>
                                 <span className={joinClasses('oyiso-wc-qa-count oyiso-qa-term-count', existingError && 'is-error')}>
                                     {existingError
                                         ? existingError
-                                        : termsLoading
+                                        : termsLoading && !terms.length
                                             ? ''
                                             : selectedIds.size > 0
                                                 ? `已选 ${selectedIds.size} / 共 ${terms.length} 个`
@@ -587,7 +619,7 @@ export function QuickAttributesModal({ session, onClose }) {
                                 viewportClassName="oyiso-wc-qa-list-viewport"
                                 contentClassName="oyiso-wc-qa-list-content"
                             >
-                                {termsLoading ? (
+                                {termsLoading && !terms.length ? (
                                     <div className="oyiso-wc-qa-empty">
                                         <LoaderCircle size={18} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
                                         <span>正在加载属性值…</span>
