@@ -1404,6 +1404,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-history-scroll { flex: 1; min-height: 0; }
 .oyiso-agent-history-scroll-viewport { height: 100%; }
 .oyiso-agent-history-list { padding: 8px; margin: 0; list-style: none; }
+.oyiso-agent-history-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-history-list { padding-inline-end: 12px; }
 .oyiso-agent-history-item { display: flex; position: relative; align-items: center; gap: 6px; padding: 0; margin: 2px 0; border: 0; border-radius: var(--oyiso-radius-md); }
 .oyiso-agent-history-open {
     display: flex;

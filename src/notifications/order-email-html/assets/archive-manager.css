@@ -309,6 +309,10 @@
     padding: 8px;
 }
 
+.oyiso-archive-list:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-archive-list-content {
+    padding-inline-end: 12px;
+}
+
 .oyiso-archive-list-empty {
     display: flex;
     flex-direction: column;

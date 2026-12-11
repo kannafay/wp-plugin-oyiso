@@ -1168,13 +1168,18 @@
         if (!bodyEl || typeof ResizeObserver !== 'function') {
             return;
         }
-        if (!globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+        const prefersNativeScroll = typeof window.matchMedia === 'function'
+            && window.matchMedia('(max-width: 782px), (pointer: coarse)').matches;
+        if (prefersNativeScroll || !globalOs || typeof globalOs.OverlayScrollbars !== 'function') {
+            bodyEl.removeAttribute('data-overlayscrollbars-initialize');
             const inner = bodyEl.querySelector('.oyiso-swatch-modal__body-inner');
-            const update = () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight);
-            nativeBodyObserver = new ResizeObserver(update);
-            nativeBodyObserver.observe(bodyEl);
-            nativeBodyObserver.observe(inner);
-            update();
+            if (inner) {
+                const update = () => bodyEl.classList.toggle('has-no-overflow', inner.offsetHeight <= bodyEl.clientHeight);
+                nativeBodyObserver = new ResizeObserver(update);
+                nativeBodyObserver.observe(bodyEl);
+                nativeBodyObserver.observe(inner);
+                update();
+            }
             return;
         }
         if (!osPluginsRegistered && globalOs.ClickScrollPlugin) {

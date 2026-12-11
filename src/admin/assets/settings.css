@@ -6373,6 +6373,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     padding: 6px;
 }
 
+.oyiso-unsaved-list:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-unsaved-list-content {
+    padding-inline-end: 12px;
+}
+
 .oyiso-unsaved-group + .oyiso-unsaved-group {
     margin-block-start: 6px;
     padding-block-start: 6px;
@@ -6726,6 +6730,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     flex-direction: column;
     gap: 2px;
     padding: 4px;
+}
+
+.oyiso-cascader-col:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-cascader-col-content {
+    padding-inline-end: 12px;
 }
 
 .oyiso-cascader-col-parent {
