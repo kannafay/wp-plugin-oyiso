@@ -1603,17 +1603,18 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 }
 
 .oyiso-overview-tab-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
+    display: inline;
 }
 
 .oyiso-overview-tab-dot {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 4px;
     inline-size: 6px;
     block-size: 6px;
     border-radius: 999px;
     background: #d97706;
-    flex: none;
+    pointer-events: none;
 }
 
 .oyiso-store-metric {
