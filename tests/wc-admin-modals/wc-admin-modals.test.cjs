@@ -366,9 +366,23 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
     await flush();
     assert.equal(env.requests.length, 1);
     previewHeight = 112;
-    env.requests[0].reply({ success: true, data: { total: 2, new_vals: ['Mango', 'Peach'], existing: [] } });
+    env.requests[0].reply({
+        success: true,
+        data: { total: 2, new_vals: ['Mango'], existing: [{ id: 10, name: 'Peach' }] },
+    });
     await flush();
     assert.equal(doBtn.textContent.trim(), '确定添加 (2)');
+    assert.equal(previewBox.querySelector('.oyiso-wc-qa-preview-stat.is-new')?.textContent.trim(), '新建 1 个');
+    assert.equal(previewBox.querySelector('.oyiso-wc-qa-preview-stat.is-reuse')?.textContent.trim(), '复用 1 个');
+    assert.equal(previewBox.querySelector('.oyiso-wc-qa-preview-total')?.textContent.trim(), '共 2 个');
+    assert.deepEqual(
+        Array.from(previewBox.querySelectorAll('.oyiso-wc-qa-chip.is-new .oyiso-wc-qa-chip-label'), el => el.textContent),
+        ['Mango']
+    );
+    assert.deepEqual(
+        Array.from(previewBox.querySelectorAll('.oyiso-wc-qa-chip.is-reuse .oyiso-wc-qa-chip-label'), el => el.textContent),
+        ['Peach']
+    );
     assert.ok(previewAnims.length >= 1, 'preview box smoothly animates height when content grows');
     assert.deepEqual(JSON.parse(JSON.stringify(previewAnims.at(-1).keyframes)), [
         { height: '46px' },

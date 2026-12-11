@@ -685,28 +685,33 @@
 }
 
 .oyiso-wc-qa-preview {
-    min-block-size: 46px;
-    padding: 10px 12px;
+    overflow: hidden;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
-    background: var(--oyiso-sidebar);
+    background: #fafbfd;
     color: var(--oyiso-muted-fg);
     font-size: 12.5px;
-    line-height: 1.6;
+    line-height: 1.5;
     word-break: break-word;
     transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
-.oyiso-wc-qa-preview.oyiso-qa-preview-active {
-    border-color: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 24%, var(--oyiso-border));
-    background: #f8faff;
-    color: var(--oyiso-fg);
+.oyiso-wc-qa-preview.oyiso-qa-preview-hint {
+    border-style: dashed;
+    border-color: var(--oyiso-input);
+    background: #fafbfd;
+    color: var(--oyiso-muted-fg);
 }
 
 .oyiso-wc-qa-preview.oyiso-qa-preview-loading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-qa-preview.oyiso-qa-preview-active {
+    border-color: var(--oyiso-border);
+    background: #fafbfd;
+    color: var(--oyiso-fg);
 }
 
 .oyiso-wc-qa-preview.oyiso-qa-preview-error {
@@ -715,22 +720,153 @@
     color: var(--oyiso-destructive);
 }
 
-.oyiso-wc-qa-preview-head {
-    margin: 0 0 4px;
+.oyiso-wc-qa-preview-state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 40px;
+    padding: 9px 12px;
+}
+
+.oyiso-wc-qa-preview-state.is-error {
+    align-items: flex-start;
+}
+
+.oyiso-wc-qa-preview-state-icon {
+    flex: none;
+    margin-block-start: 2px;
+}
+
+.oyiso-wc-qa-preview-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.oyiso-wc-qa-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--oyiso-row-border);
+    background: var(--oyiso-bg);
+}
+
+.oyiso-wc-qa-preview-stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    min-inline-size: 0;
+}
+
+.oyiso-wc-qa-preview-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-qa-preview-stat strong {
     font-weight: 600;
-    color: var(--oyiso-fg);
 }
 
-.oyiso-wc-qa-preview-line {
-    margin: 2px 0 0;
-}
-
-.oyiso-wc-qa-preview-line.is-new {
+.oyiso-wc-qa-preview-stat.is-new {
     color: #15803d;
 }
 
-.oyiso-wc-qa-preview-line.is-reuse {
+.oyiso-wc-qa-preview-stat.is-reuse {
     color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-qa-preview-dot {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 999px;
+    flex: none;
+}
+
+.oyiso-wc-qa-preview-stat.is-new .oyiso-wc-qa-preview-dot {
+    background: var(--oyiso-success);
+}
+
+.oyiso-wc-qa-preview-stat.is-reuse .oyiso-wc-qa-preview-dot {
+    background: #94a3b8;
+}
+
+.oyiso-wc-qa-preview-total {
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-qa-preview-scroll {
+    max-block-size: 136px;
+}
+
+.oyiso-wc-qa-preview-viewport {
+    max-block-size: 136px;
+}
+
+.oyiso-wc-qa-preview-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    padding: 10px 12px;
+}
+
+.oyiso-wc-qa-preview-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-qa-preview-chips {
+    padding-inline-end: 16px;
+}
+
+.oyiso-wc-qa-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-inline-size: 100%;
+    min-block-size: 24px;
+    padding: 2px 8px 2px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--oyiso-radius-sm);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.oyiso-wc-qa-chip.is-new {
+    border-color: #bbf7d0;
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.oyiso-wc-qa-chip.is-new .oyiso-wc-qa-chip-icon {
+    color: var(--oyiso-success);
+}
+
+.oyiso-wc-qa-chip.is-reuse {
+    border-color: var(--oyiso-input);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-qa-chip.is-reuse .oyiso-wc-qa-chip-icon {
+    color: #94a3b8;
+}
+
+.oyiso-wc-qa-chip-icon {
+    flex: none;
+}
+
+.oyiso-wc-qa-chip-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .oyiso-wc-qa-toolbar {

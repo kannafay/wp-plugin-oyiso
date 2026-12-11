@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { ListChecks, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { Check, CircleAlert, ListChecks, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
-const PREVIEW_HINT = '输入后此处将显示哪些值新建、哪些复用';
+const PREVIEW_HINT = '输入后自动区分新建与复用项';
 
 function validTerms(terms) {
     return Array.isArray(terms) && terms.every(term => (
@@ -76,7 +76,7 @@ export function QuickAttributesModal({ session, onClose }) {
             return;
         }
 
-        setPreview({ status: 'loading', data: null, message: '正在查询...' });
+        setPreview({ status: 'loading', data: null, message: '正在解析属性值…' });
         const sessionId = curSession.id;
         const req = sendAjax({
             url: curSession.config.ajaxurl,
@@ -523,26 +523,59 @@ export function QuickAttributesModal({ session, onClose }) {
                             />
                             <div ref={previewHeightRef} id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
                                 {preview.status === 'loading' ? (
-                                    <>
-                                        <LoaderCircle size={14} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
-                                        <span>正在查询...</span>
-                                    </>
+                                    <div className="oyiso-wc-qa-preview-state">
+                                        <LoaderCircle size={13.5} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                        <span>{preview.message || '正在解析属性值…'}</span>
+                                    </div>
                                 ) : preview.status === 'active' && preview.data ? (
-                                    <>
-                                        <p className="oyiso-wc-qa-preview-head">预览（共 {preview.data.total} 个）</p>
-                                        {preview.data.new_vals.length > 0 ? (
-                                            <p className="oyiso-wc-qa-preview-line is-new">
-                                                新建 {preview.data.new_vals.length} 个：{preview.data.new_vals.join(', ')}
-                                            </p>
+                                    <div className="oyiso-wc-qa-preview-card">
+                                        <div className="oyiso-wc-qa-preview-bar">
+                                            <div className="oyiso-wc-qa-preview-stats">
+                                                {preview.data.new_vals.length > 0 ? (
+                                                    <span className="oyiso-wc-qa-preview-stat is-new">
+                                                        <span className="oyiso-wc-qa-preview-dot" aria-hidden="true" />
+                                                        <span>新建 <strong>{preview.data.new_vals.length}</strong> 个</span>
+                                                    </span>
+                                                ) : null}
+                                                {preview.data.existing.length > 0 ? (
+                                                    <span className="oyiso-wc-qa-preview-stat is-reuse">
+                                                        <span className="oyiso-wc-qa-preview-dot" aria-hidden="true" />
+                                                        <span>复用 <strong>{preview.data.existing.length}</strong> 个</span>
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                            <span className="oyiso-wc-qa-preview-total">共 {preview.data.total} 个</span>
+                                        </div>
+                                        {(preview.data.new_vals.length > 0 || preview.data.existing.length > 0) ? (
+                                            <OverlayScrollBox
+                                                className="oyiso-wc-qa-preview-scroll"
+                                                viewportClassName="oyiso-wc-qa-preview-viewport"
+                                                contentClassName="oyiso-wc-qa-preview-chips"
+                                            >
+                                                {preview.data.new_vals.map((val, index) => (
+                                                    <span key={`new:${val}:${index}`} className="oyiso-wc-qa-chip is-new" title={`将新建：${val}`}>
+                                                        <Plus size={11} strokeWidth={2.5} className="oyiso-wc-qa-chip-icon" aria-hidden="true" />
+                                                        <span className="oyiso-wc-qa-chip-label">{val}</span>
+                                                    </span>
+                                                ))}
+                                                {preview.data.existing.map(item => (
+                                                    <span key={`reuse:${item.id}`} className="oyiso-wc-qa-chip is-reuse" title={`复用已有：${item.name}`}>
+                                                        <Check size={11} strokeWidth={2.3} className="oyiso-wc-qa-chip-icon" aria-hidden="true" />
+                                                        <span className="oyiso-wc-qa-chip-label">{item.name}</span>
+                                                    </span>
+                                                ))}
+                                            </OverlayScrollBox>
                                         ) : null}
-                                        {preview.data.existing.length > 0 ? (
-                                            <p className="oyiso-wc-qa-preview-line is-reuse">
-                                                复用 {preview.data.existing.length} 个：{preview.data.existing.map(item => item.name).join(', ')}
-                                            </p>
-                                        ) : null}
-                                    </>
+                                    </div>
+                                ) : preview.status === 'error' ? (
+                                    <div className="oyiso-wc-qa-preview-state is-error">
+                                        <CircleAlert size={14} strokeWidth={2} className="oyiso-wc-qa-preview-state-icon" aria-hidden="true" />
+                                        <span>{preview.message}</span>
+                                    </div>
                                 ) : (
-                                    preview.message
+                                    <div className="oyiso-wc-qa-preview-state">
+                                        <span>{preview.message}</span>
+                                    </div>
                                 )}
                             </div>
                         </div>
