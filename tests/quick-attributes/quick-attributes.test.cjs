@@ -361,20 +361,26 @@ test('editing or closing cancels obsolete preview work before another attribute 
     assertIdle(f, { expectDisabled: true });
 });
 
-test('switching tabs aborts hidden requests and starts a fresh preview when returning', async t => {
+test('switching tabs keeps in-flight preview and terms requests alive without aborting or duplicating', async t => {
     const f = fixture(t);
     await f.open();
     await f.type(flavour.name);
     f.timers.advance(200);
     await flush();
     await f.click('.oyiso-qa-tab[data-tab="existing"]');
-    assert.equal(f.requests[0].aborted, true);
+    assert.equal(f.requests[0].aborted, false);
+    assert.equal(f.requests.length, 2);
     await f.click('.oyiso-qa-tab[data-tab="new"]');
-    assert.equal(f.requests[1].aborted, true);
-    assert.equal(f.requests.length, 3);
-    f.requests[2].reply({ success: true, data: { total: 1, new_vals: [], existing: [flavour] } });
+    assert.equal(f.requests[1].aborted, false);
+    assert.equal(f.requests.length, 2);
+    f.requests[0].reply({ success: true, data: { total: 1, new_vals: [], existing: [flavour] } });
+    f.requests[1].reply({ success: true, data: { terms: [flavour] } });
     await flush();
     assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-loading'), false);
     assert.match(f.$('#oyiso-qa-modal-preview').text(), /复用 1 个/);
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
+    assert.equal(f.requests.length, 2);
+    assert.equal(f.$('.oyiso-qa-term-item').length, 1);
+    await f.click('.oyiso-qa-tab[data-tab="new"]');
     assertIdle(f);
 });

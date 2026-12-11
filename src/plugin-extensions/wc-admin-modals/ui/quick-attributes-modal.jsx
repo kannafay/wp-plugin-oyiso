@@ -40,6 +40,8 @@ export function QuickAttributesModal({ session, onClose }) {
     textRef.current = text;
     const previewRef = useRef(preview);
     previewRef.current = preview;
+    const termsRef = useRef(terms);
+    termsRef.current = terms;
 
     const cachedTermsRef = useRef(null);
     const cachedPreviewRef = useRef(null);
@@ -47,14 +49,14 @@ export function QuickAttributesModal({ session, onClose }) {
     const requestsRef = useRef({ preview: null, terms: null, submit: null });
 
     const cancelRequest = useCallback(type => {
-        const req = requestsRef.current[type];
+        const entry = requestsRef.current[type];
         requestsRef.current[type] = null;
-        if (req) req.abort();
+        if (entry?.req) entry.req.abort();
     }, []);
 
     const cancelPreview = useCallback(() => {
         if (previewTimerRef.current) {
-            clearTimeout(previewTimerRef.current);
+            clearTimeout(previewTimerRef.current.timerId);
             previewTimerRef.current = null;
         }
         cancelRequest('preview');
@@ -69,33 +71,53 @@ export function QuickAttributesModal({ session, onClose }) {
     }, [cancelPreview, cancelRequest]);
 
     const runPreview = useCallback((rawValue, activeSession, { reuseCached = false } = {}) => {
-        cancelPreview();
         const curSession = activeSession || sessionRef.current;
-        if (!curSession || submittingRef.current || tabRef.current !== 'new') {
+        if (!curSession || submittingRef.current) {
             return;
         }
+        const sessionId = curSession.id;
+        const taxonomy = curSession.taxonomy;
         const raw = String(rawValue ?? textRef.current ?? '').trim();
-        if (!raw || !curSession.taxonomy) {
+        if (!raw || !taxonomy) {
+            cancelPreview();
             cachedPreviewRef.current = null;
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
             return;
         }
 
-        if (
-            reuseCached
-            && previewRef.current.status === 'active'
-            && cachedPreviewRef.current
-            && cachedPreviewRef.current.sessionId === curSession.id
-            && cachedPreviewRef.current.taxonomy === curSession.taxonomy
-            && cachedPreviewRef.current.raw === raw
-        ) {
-            return;
+        if (reuseCached) {
+            if (
+                previewRef.current.status === 'active'
+                && cachedPreviewRef.current
+                && cachedPreviewRef.current.sessionId === sessionId
+                && cachedPreviewRef.current.taxonomy === taxonomy
+                && cachedPreviewRef.current.raw === raw
+            ) {
+                return;
+            }
+            const inFlightPreview = requestsRef.current.preview;
+            if (
+                inFlightPreview
+                && inFlightPreview.sessionId === sessionId
+                && inFlightPreview.taxonomy === taxonomy
+                && inFlightPreview.raw === raw
+            ) {
+                return;
+            }
+            const pendingTimer = previewTimerRef.current;
+            if (
+                pendingTimer
+                && pendingTimer.sessionId === sessionId
+                && pendingTimer.taxonomy === taxonomy
+                && pendingTimer.raw === raw
+            ) {
+                return;
+            }
         }
 
+        cancelPreview();
         cachedPreviewRef.current = null;
         setPreview({ status: 'loading', data: null, message: '正在解析属性值…' });
-        const sessionId = curSession.id;
-        const taxonomy = curSession.taxonomy;
         const req = sendAjax({
             url: curSession.config.ajaxurl,
             timeout: 30000,
@@ -106,10 +128,11 @@ export function QuickAttributesModal({ session, onClose }) {
                 values: raw,
             },
         });
-        requestsRef.current.preview = req;
+        const entry = { req, sessionId, taxonomy, raw };
+        requestsRef.current.preview = entry;
 
         req.promise.then(result => {
-            if (requestsRef.current.preview !== req || sessionRef.current?.id !== sessionId) {
+            if (requestsRef.current.preview !== entry || sessionRef.current?.id !== sessionId) {
                 return;
             }
             requestsRef.current.preview = null;
@@ -141,7 +164,15 @@ export function QuickAttributesModal({ session, onClose }) {
         const curSession = activeSession || sessionRef.current;
         if (!curSession?.taxonomy) return;
 
-        if (!force && cachedTermsRef.current && cachedTermsRef.current.taxonomy === curSession.taxonomy) {
+        const sessionId = curSession.id;
+        const taxonomy = curSession.taxonomy;
+
+        if (
+            !force
+            && cachedTermsRef.current
+            && cachedTermsRef.current.sessionId === sessionId
+            && cachedTermsRef.current.taxonomy === taxonomy
+        ) {
             setTerms(cachedTermsRef.current.terms);
             setTermsLoading(false);
             setTermsError('');
@@ -149,13 +180,24 @@ export function QuickAttributesModal({ session, onClose }) {
             return;
         }
 
+        const inFlightTerms = requestsRef.current.terms;
+        if (
+            !force
+            && inFlightTerms
+            && inFlightTerms.sessionId === sessionId
+            && inFlightTerms.taxonomy === taxonomy
+        ) {
+            return;
+        }
+
         if (force) {
             cachedTermsRef.current = null;
             cachedPreviewRef.current = null;
+            cancelPreview();
         }
 
         cancelRequest('terms');
-        const hasExisting = force && terms.length > 0;
+        const hasExisting = force && termsRef.current.length > 0;
         setTermsLoading(true);
         setTermsError('');
         setExistingError('');
@@ -163,8 +205,6 @@ export function QuickAttributesModal({ session, onClose }) {
             setTerms([]);
         }
 
-        const sessionId = curSession.id;
-        const taxonomy = curSession.taxonomy;
         const req = sendAjax({
             url: curSession.config.ajaxurl,
             timeout: 30000,
@@ -174,10 +214,11 @@ export function QuickAttributesModal({ session, onClose }) {
                 taxonomy,
             },
         });
-        requestsRef.current.terms = req;
+        const entry = { req, sessionId, taxonomy };
+        requestsRef.current.terms = entry;
 
         req.promise.then(result => {
-            if (requestsRef.current.terms !== req || sessionRef.current?.id !== sessionId) {
+            if (requestsRef.current.terms !== entry || sessionRef.current?.id !== sessionId) {
                 return;
             }
             requestsRef.current.terms = null;
@@ -199,7 +240,7 @@ export function QuickAttributesModal({ session, onClose }) {
             }
             const nextTerms = resp.data.terms;
             const validIds = new Set(nextTerms.map(term => String(term.id)));
-            cachedTermsRef.current = { taxonomy, terms: nextTerms };
+            cachedTermsRef.current = { sessionId, taxonomy, terms: nextTerms };
             setTerms(nextTerms);
             setSelectedIds(prev => {
                 if (!prev.size) return prev;
@@ -210,7 +251,7 @@ export function QuickAttributesModal({ session, onClose }) {
                 return next.size === prev.size ? prev : next;
             });
         });
-    }, [cancelRequest, terms.length]);
+    }, [cancelPreview, cancelRequest]);
 
     // Abort pending work on close while keeping visual state frozen through Base UI exit transition;
     // reset all UI fields before paint when a new modal session opens.
@@ -236,7 +277,9 @@ export function QuickAttributesModal({ session, onClose }) {
         setExistingError('');
 
         const timer = window.setTimeout(() => {
-            textareaRef.current?.focus({ preventScroll: true });
+            if (tabRef.current === 'new' && sessionRef.current) {
+                textareaRef.current?.focus({ preventScroll: true });
+            }
         }, 60);
         return () => clearTimeout(timer);
     }, [session?.id, resetAllWork]);
@@ -261,8 +304,6 @@ export function QuickAttributesModal({ session, onClose }) {
 
     const handleTabChange = useCallback(nextTab => {
         if (submittingRef.current || nextTab === tabRef.current) return;
-        cancelPreview();
-        cancelRequest('terms');
         setTab(nextTab);
         tabRef.current = nextTab;
         setExistingError('');
@@ -272,10 +313,12 @@ export function QuickAttributesModal({ session, onClose }) {
         } else {
             runPreview(textRef.current, sessionRef.current, { reuseCached: true });
             window.setTimeout(() => {
-                textareaRef.current?.focus({ preventScroll: true });
+                if (tabRef.current === 'new' && sessionRef.current) {
+                    textareaRef.current?.focus({ preventScroll: true });
+                }
             }, 60);
         }
-    }, [cancelPreview, cancelRequest, fetchTerms, runPreview]);
+    }, [fetchTerms, runPreview]);
 
     const handleTextChange = event => {
         const nextValue = event.target.value;
@@ -283,14 +326,23 @@ export function QuickAttributesModal({ session, onClose }) {
         textRef.current = nextValue;
         cachedPreviewRef.current = null;
         cancelPreview();
-        if (!nextValue.trim()) {
+        const raw = nextValue.trim();
+        if (!raw) {
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
             return;
         }
-        previewTimerRef.current = window.setTimeout(() => {
+        const curSession = sessionRef.current;
+        if (!curSession?.taxonomy) return;
+        const timerId = window.setTimeout(() => {
             previewTimerRef.current = null;
             runPreview(nextValue, sessionRef.current);
         }, 200);
+        previewTimerRef.current = {
+            timerId,
+            sessionId: curSession.id,
+            taxonomy: curSession.taxonomy,
+            raw,
+        };
     };
 
     const handleTextBlur = () => {
@@ -381,10 +433,11 @@ export function QuickAttributesModal({ session, onClose }) {
                 values: raw,
             },
         });
-        requestsRef.current.submit = req;
+        const entry = { req, sessionId };
+        requestsRef.current.submit = entry;
 
         req.promise.then(result => {
-            if (requestsRef.current.submit !== req || sessionRef.current?.id !== sessionId) {
+            if (requestsRef.current.submit !== entry || sessionRef.current?.id !== sessionId) {
                 return;
             }
             requestsRef.current.submit = null;

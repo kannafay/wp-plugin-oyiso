@@ -636,3 +636,79 @@ test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scr
     await flush();
     assert.equal(env.window.document.querySelector('#oyiso-split-modal'), null, 'sheet dismisses on downward drag');
 });
+
+test('QuickAttributesModal keeps in-flight terms and preview fetches alive when switching tabs back and forth', async t => {
+    const env = createEnv(t, `<div></div>`);
+    env.window.oyisoWcModals.openQuickAttributes({
+        taxonomy: 'pa_flavour',
+        label: 'Flavors',
+        idx: 0,
+        config: {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'qa-nonce',
+            action: 'add',
+            previewAction: 'preview',
+            getTermsAction: 'terms',
+        },
+        applyTerms: () => {},
+    });
+    await flush();
+
+    const newTab = env.window.document.querySelector('.oyiso-qa-tab[data-tab="new"]');
+    const existingTab = env.window.document.querySelector('.oyiso-qa-tab[data-tab="existing"]');
+
+    // First switch to existing tab triggers terms fetch
+    existingTab.click();
+    await flush();
+    assert.equal(env.requests.length, 1);
+    const termsReq = env.requests[0];
+
+    // Switch back to new tab and return to existing tab while fetch is still pending
+    newTab.click();
+    await flush();
+    assert.equal(termsReq.aborted, false, 'switching back to new tab must not abort in-flight terms request');
+
+    existingTab.click();
+    await flush();
+    assert.equal(termsReq.aborted, false, 'returning to existing tab must not abort in-flight terms request');
+    assert.equal(env.requests.length, 1, 'returning to existing tab reuses in-flight request without duplicating');
+
+    // Resolve terms while user is temporarily on new tab -> cached and ready when returning
+    newTab.click();
+    await flush();
+    termsReq.reply({ success: true, data: { terms: [{ id: 1, name: 'Mango' }, { id: 2, name: 'Mint' }] } });
+    await flush();
+
+    existingTab.click();
+    await flush();
+    assert.equal(env.requests.length, 1, 'resolved background terms request populates cache without refetching');
+    assert.equal(env.window.document.querySelectorAll('.oyiso-qa-term-item').length, 2);
+
+    // Same for preview: switching tabs while preview is in flight must not abort or duplicate it
+    newTab.click();
+    await flush();
+    const textarea = env.window.document.querySelector('#oyiso-qa-modal-textarea');
+    textarea.focus();
+    Object.getOwnPropertyDescriptor(env.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Mango, Grape');
+    textarea.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    textarea.blur();
+    await flush();
+    assert.equal(env.requests.length, 2);
+    const previewReq = env.requests[1];
+
+    existingTab.click();
+    await flush();
+    assert.equal(previewReq.aborted, false, 'switching to existing tab must not abort in-flight preview request');
+
+    newTab.click();
+    await flush();
+    assert.equal(previewReq.aborted, false, 'returning to new tab must not abort in-flight preview request');
+    assert.equal(env.requests.length, 2, 'returning to new tab reuses in-flight preview request');
+
+    previewReq.reply({
+        success: true,
+        data: { total: 2, new_vals: ['Grape'], existing: [{ id: 1, name: 'Mango' }] },
+    });
+    await flush();
+    assert.equal(env.window.document.querySelector('#oyiso-qa-modal-preview').classList.contains('oyiso-qa-preview-active'), true);
+});
