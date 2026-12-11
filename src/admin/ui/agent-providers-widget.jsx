@@ -1006,6 +1006,7 @@ export function AgentProvidersWidget({ data }) {
                                     <OverlayScrollBox
                                         className={'oyiso-agent-model-catalog' + (catalogLoaded ? ' is-loaded' : '')}
                                         viewportClassName="oyiso-agent-model-catalog-viewport"
+                                        contentClassName="oyiso-agent-model-catalog-content"
                                         data-model-catalog=""
                                     >
                                         {catalogLoaded ? (
@@ -1016,7 +1017,10 @@ export function AgentProvidersWidget({ data }) {
                                             ) : catalogEntries.map(({ id, name: itemName }) => {
                                                 const isChecked = modelSelection.has(id);
                                                 return (
-                                                    <label key={id} className="oyiso-agent-model-option">
+                                                    <label
+                                                        key={id}
+                                                        className={'oyiso-agent-model-option' + (isChecked ? ' is-selected' : '')}
+                                                    >
                                                         <SettingsCheckbox
                                                             checked={isChecked}
                                                             data-model-option={id}

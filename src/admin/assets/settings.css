@@ -6361,13 +6361,16 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 .oyiso-settings-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-inline-size: 152px;
     max-inline-size: var(--available-width);
 }
 
 .oyiso-settings-menu-separator {
     block-size: 1px;
-    margin: 4px -4px;
+    margin: 2px -4px;
     background: var(--oyiso-border);
 }
 
@@ -6398,6 +6401,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-unsaved-list:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-unsaved-list-content {
     padding-inline-end: 12px;
+}
+
+.oyiso-unsaved-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .oyiso-unsaved-group + .oyiso-unsaved-group {
@@ -6580,6 +6589,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     min-inline-size: 160px;
 }
 
+.oyiso-settings-options:not(.oyiso-settings-options-scroll, .oyiso-cascader-popup) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
 .oyiso-settings-options-scroll {
     display: flex;
     flex-direction: column;
@@ -6602,6 +6617,9 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 .oyiso-select-scroll-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     padding: 4px;
 }
 
@@ -6679,6 +6697,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-select-option-list {
     display: flex;
     flex-direction: column;
+    gap: 2px;
 }
 
 .oyiso-select-option-btn {
@@ -6876,6 +6895,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     margin-inline-start: auto;
     color: var(--oyiso-muted-fg);
     font-size: 11px;
+}
+
+.oyiso-combobox-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .oyiso-combobox-group + .oyiso-combobox-group {
@@ -7654,6 +7679,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-command-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-command-scroll-content {
     padding-inline-end: 12px;
+}
+
+.oyiso-command-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .oyiso-command-group + .oyiso-command-group {

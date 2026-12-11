@@ -461,6 +461,11 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     will-change: opacity, transform;
     transition: opacity 120ms ease-out, transform 120ms ease-out;
 }
+.oyiso-agent-settings-menu:not(.oyiso-agent-model-menu) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
 .oyiso-agent-settings-menu[data-side="top"] { --oyiso-agent-menu-offset: 4px; }
 .oyiso-agent-settings-menu[data-starting-style] {
     opacity: 0;
@@ -545,7 +550,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 3px;
     padding-bottom: 6px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     border-bottom: 1px solid var(--oyiso-row-border);
 }
 .oyiso-agent-layout-grid > [role="group"] { display: contents; }
@@ -1033,10 +1038,18 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     max-height: min(278px, calc(var(--available-height, 280px) - 2px));
 }
 .oyiso-agent-model-scroll-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     padding: 4px;
 }
 .oyiso-agent-model-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-model-scroll-content {
     padding-inline-end: 12px;
+}
+.oyiso-agent-model-group-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 .oyiso-agent-model-group-wrap + .oyiso-agent-model-group-wrap {
     margin-top: 6px;
@@ -1580,9 +1593,9 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-history-notice:empty { display: none; }
 .oyiso-agent-history-scroll { flex: 1; min-height: 0; }
 .oyiso-agent-history-scroll-viewport { height: 100%; }
-.oyiso-agent-history-list { padding: 8px; margin: 0; list-style: none; }
+.oyiso-agent-history-list { display: flex; flex-direction: column; gap: 3px; padding: 8px; margin: 0; list-style: none; }
 .oyiso-agent-history-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-history-list { padding-inline-end: 12px; }
-.oyiso-agent-history-item { display: flex; position: relative; align-items: center; gap: 6px; padding: 0; margin: 2px 0; border: 0; border-radius: var(--oyiso-radius-md); }
+.oyiso-agent-history-item { display: flex; position: relative; align-items: center; gap: 6px; padding: 0; margin: 0; border: 0; border-radius: var(--oyiso-radius-md); }
 .oyiso-agent-history-open {
     display: flex;
     flex: 1;

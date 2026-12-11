@@ -921,7 +921,10 @@
 }
 
 .oyiso-wc-qa-list-content {
-    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
     transition: opacity 150ms ease;
 }
 
@@ -952,6 +955,10 @@
 
 .oyiso-wc-qa-term-item.is-selected {
     background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, #ffffff);
+}
+
+.oyiso-wc-qa-term-item.is-selected:hover {
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 10%, #ffffff);
 }
 
 .oyiso-wc-qa-term-name {

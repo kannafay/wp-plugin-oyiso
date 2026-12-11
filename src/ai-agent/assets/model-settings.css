@@ -602,8 +602,15 @@
     max-height: inherit;
 }
 
-.oyiso-agent-model-catalog:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-model-option {
-    padding-inline-end: 18px;
+.oyiso-agent-model-catalog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+}
+
+.oyiso-agent-model-catalog:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-model-catalog-content {
+    padding-inline-end: 12px;
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option {
@@ -613,19 +620,24 @@
     width: 100%;
     min-width: 0;
     margin: 0;
-    padding: 10px 12px;
+    padding: 8px 10px;
+    border-radius: var(--oyiso-radius-sm, 6px);
+    background: transparent;
     box-sizing: border-box;
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
     cursor: pointer;
-    transition: box-shadow 140ms ease;
-}
-
-.oyiso-agent-model-dialog .oyiso-agent-model-option + .oyiso-agent-model-option {
-    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    transition: background-color 120ms ease;
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option:hover {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
+    background: var(--oyiso-sidebar, #f7f9fc);
+}
+
+.oyiso-agent-model-dialog .oyiso-agent-model-option.is-selected {
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, #ffffff);
+}
+
+.oyiso-agent-model-dialog .oyiso-agent-model-option.is-selected:hover {
+    background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 10%, #ffffff);
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option input[type="checkbox"],
