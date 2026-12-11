@@ -793,8 +793,10 @@ test('sending gives immediate feedback and generation replaces send with stop wh
     input.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle();
     assert.equal(f.calls.filter(call => call.route === 'runs').length, 1);
     wire.emit('text', { id: 12, step: 1, model: 'model-a', delta: 'Rewritten article' }); await settle();
-    assert.equal(f.$('[data-agent-response-status]').hidden, true);
+    assert.equal(f.$('[data-agent-response-status]').hidden, false);
+    assert.match(f.$('[data-agent-response-label]').textContent, /正在回复/);
     wire.emit('done', task({ selection: 'fixture|model-a', conversation: [...conversation, { role: 'assistant', text: 'Rewritten article', model: 'model-a' }] })); wire.close(); await settle();
+    assert.equal(f.$('[data-agent-response-status]').hidden, true);
     assert.equal(send.hidden, false); assert.equal(send.disabled, false); assert.equal(stop.hidden, true);
     assert.equal(input.value, 'My next request'); assert.equal(f.$('[data-agent-messages]').getAttribute('aria-busy'), 'false');
 });
@@ -811,7 +813,7 @@ test('waiting for a proposal confirmation exposes send and the card actions with
 
 test('live status merges into the execution disclosure summary and stays with the current reply', async t => {
     let current = task({ status: 'queued', step: 2, conversation: [{ role: 'user', text: '启用测试插件' }], executions: [{ index: 0, status: 'queued', step: 2, tokens: 42, events: [] }] });
-    const f = fixture(t, route => route === 'runs/12' ? current : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
+    const f = fixture(t, route => route === 'runs/12' ? current : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'), { motion: true });
     await settle(); const progress = f.$('.oyiso-agent-progress');
     assert.equal(progress.querySelector('.oyiso-agent-progress-title').hidden, true);
     assert.equal(progress.querySelector('.oyiso-agent-progress-state').hidden, true);
@@ -820,24 +822,65 @@ test('live status merges into the execution disclosure summary and stays with th
     assert.equal(status.hidden, false);
     assert.equal(status.querySelector('[data-agent-response-label]').textContent, '正在继续处理…');
     assert.ok(progress.closest('.oyiso-agent-message'));
-    const scroll = f.$('.oyiso-agent-scroll');
-    Object.defineProperties(scroll, { scrollHeight: { get: () => progress.open ? 640 : 400, configurable: true }, clientHeight: { value: 400, configurable: true } });
-    scroll.scrollTop = 0;
+    assert.ok(progress.hasAttribute('data-waiting'));
     status.click();
-    assert.equal(progress.open, true);
-    progress.dispatchEvent(new f.window.Event('toggle'));
-    assert.equal(scroll.scrollTop, 640);
+    assert.equal(progress.open, false, 'live status does not expand while replying');
     current = task({ conversation: [...current.conversation, { role: 'assistant', text: '第一轮完成' }, { role: 'user', text: '下一轮' }, { role: 'assistant', text: '第二轮完成' }], executions: [{ index: 0, status: 'completed', step: 2, tokens: 42, events: [] }, { index: 2, status: 'completed', step: 1, tokens: 10, events: [] }] });
     f.$('[data-agent-refresh]').click(); await settle();
     const rows = [...f.window.document.querySelectorAll('.oyiso-agent-scroll .oyiso-agent-progress')];
     assert.equal(rows.length, 2);
     for (const row of rows) {
+        assert.equal(row.hasAttribute('data-waiting'), false);
         assert.equal(row.querySelector('.oyiso-agent-progress-title').hidden, false);
         assert.equal(row.querySelector('.oyiso-agent-progress-state').hidden, false);
     }
     assert.equal(f.$('[data-agent-response-status]').hidden, true);
     assert.ok(rows[1].querySelector('summary').contains(f.$('[data-agent-response-status]')));
     assert.equal(rows[0].querySelector('[data-agent-response-status]'), null);
+
+    // Finished disclosure expands & collapses smoothly via WAAPI and blocks double-click text selection
+    const finished = rows[1];
+    const summary = finished.querySelector('summary');
+    const clip = finished.querySelector('.oyiso-agent-progress-clip');
+    const anims = [];
+    Object.defineProperty(clip, 'scrollHeight', { configurable: true, get: () => 96 });
+    clip.getBoundingClientRect = () => ({ height: 96 });
+    clip.animate = (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            cancel() { listeners.get('cancel')?.(); },
+            addEventListener(name, fn) { listeners.set(name, fn); },
+            finish() { listeners.get('finish')?.(); },
+        };
+        anims.push(anim);
+        return anim;
+    };
+    const dbl = new f.window.MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
+    summary.dispatchEvent(dbl);
+    assert.equal(dbl.defaultPrevented, true, 'prevents text selection on double-click');
+
+    summary.click();
+    assert.equal(finished.open, true);
+    assert.equal(anims.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(anims[0].keyframes)), [
+        { height: '0px', opacity: 0 },
+        { height: '96px', opacity: 1 },
+    ]);
+    anims[0].finish();
+
+    summary.click();
+    assert.equal(finished.hasAttribute('data-closing'), true, 'rotates chevron immediately on collapse start');
+    assert.equal(finished.open, true, 'keeps content visible through collapse animation');
+    assert.equal(anims.length, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(anims[1].keyframes)), [
+        { height: '96px', opacity: 1 },
+        { height: '0px', opacity: 0 },
+    ]);
+    anims[1].finish();
+    assert.equal(finished.open, false);
+    assert.equal(finished.hasAttribute('data-closing'), false);
 });
 
 test('a pending submission preserves the original draft across navigation and restores it after rejection', async t => {

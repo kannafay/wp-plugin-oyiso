@@ -743,8 +743,8 @@
         const promptDisabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
         const stateLabel = sending ? '发送中' : loading ? '读取中' : pendingExecution ? '未发送' : run?.status === 'running' ? (run.partial?.text ? '回复中' : '思考中') : run ? statuses[run.status] || run.status : '尚未开始';
         const statusCode = pendingExecution ? (sending ? 'queued' : 'failed') : (run?.status || 'idle');
-        const waiting = !loading && (sending || active) && (!run?.partial?.text || run?.completion_state === 'reviewing');
-        let responseText = sending ? '正在发送…' : '正在思考…';
+        const waiting = !loading && (sending || active);
+        let responseText = sending ? '正在发送…' : run?.partial?.text ? '正在回复…' : '正在思考…';
         if (active && run.status === 'queued') responseText = run.step > 0 ? '正在继续处理…' : '正在准备回复…';
         if (active && run.context_state?.phase === 'compacting') responseText = '正在整理较早的对话…';
         if (active && run.completion_state === 'reviewing') responseText = '正在核对任务结果…';

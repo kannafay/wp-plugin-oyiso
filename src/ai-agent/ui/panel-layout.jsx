@@ -126,9 +126,11 @@ function ParkedProgress({ parked, statusLabel, statusCode, waiting, responseLabe
                             <span data-agent-response-label>{responseLabel || '正在准备回复…'}</span>
                         </span>
                     </summary>
-                    <div className="oyiso-agent-progress-body">
-                        <p className="description oyiso-agent-progress-usage" data-agent-usage />
-                        <ol className="oyiso-agent-progress-events" data-agent-events />
+                    <div className="oyiso-agent-progress-clip">
+                        <div className="oyiso-agent-progress-body">
+                            <p className="description oyiso-agent-progress-usage" data-agent-usage />
+                            <ol className="oyiso-agent-progress-events" data-agent-events />
+                        </div>
                     </div>
                 </details>
             ) : null}

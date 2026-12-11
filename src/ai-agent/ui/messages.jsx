@@ -1,4 +1,4 @@
-import { createRoot, flushSync, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { createRoot, flushSync, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Copy, Pencil, RotateCw, SquarePen } from 'lucide-react';
 import { MessageAttachments } from './composer';
 
@@ -61,15 +61,107 @@ function handleProgressToggle(event, isLatest) {
     requestAnimationFrame(adjust);
 }
 
+const PROGRESS_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
 function ExecutionProgress({ record, isLatest, liveStatus }) {
+    const detailsRef = useRef(null);
+    const clipRef = useRef(null);
+    const animRef = useRef(null);
+
+    useEffect(() => () => {
+        if (animRef.current) {
+            animRef.current.cancel();
+            animRef.current = null;
+        }
+    }, []);
+
     if (!record) return null;
     const waiting = isLatest && !!liveStatus?.waiting;
     const statusCode = isLatest && liveStatus?.statusCode ? liveStatus.statusCode : (record.status || 'idle');
     const stateLabel = isLatest && liveStatus?.stateLabel ? liveStatus.stateLabel : (record.stateLabel || '');
     const events = record.events || [];
     const showEmpty = !events.length && !record.hideEmpty;
+
+    const handleSummaryMouseDown = event => {
+        if (event.detail > 1) event.preventDefault();
+    };
+
+    const handleSummaryKeyDown = event => {
+        if (waiting && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+        }
+    };
+
+    const handleSummaryClick = event => {
+        if (waiting) {
+            event.preventDefault();
+            return;
+        }
+        const details = detailsRef.current;
+        const clip = clipRef.current;
+        if (!details || !clip || typeof clip.animate !== 'function') return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+        event.preventDefault();
+        const wasClosing = details.hasAttribute('data-closing');
+        const currentlyOpen = details.open && !wasClosing;
+        const liveHeight = animRef.current ? clip.getBoundingClientRect().height : null;
+        if (animRef.current) {
+            animRef.current.cancel();
+            animRef.current = null;
+        }
+
+        if (!currentlyOpen) {
+            delete details.dataset.closing;
+            details.open = true;
+            const startHeight = liveHeight !== null ? liveHeight : 0;
+            const endHeight = clip.scrollHeight;
+            if (Math.abs(endHeight - startHeight) <= 0.5) return;
+            const startOpacity = endHeight > 0 ? Math.min(1, startHeight / endHeight) : 0;
+            const anim = clip.animate(
+                [
+                    { height: `${startHeight}px`, opacity: startOpacity },
+                    { height: `${endHeight}px`, opacity: 1 },
+                ],
+                { duration: 220, easing: PROGRESS_EASING }
+            );
+            animRef.current = anim;
+            const done = () => {
+                if (animRef.current === anim) animRef.current = null;
+            };
+            anim.addEventListener('finish', done, { once: true });
+            anim.addEventListener('cancel', done, { once: true });
+        } else {
+            const startHeight = liveHeight !== null ? liveHeight : clip.getBoundingClientRect().height;
+            if (startHeight <= 0.5) {
+                delete details.dataset.closing;
+                details.open = false;
+                return;
+            }
+            details.dataset.closing = '';
+            const anim = clip.animate(
+                [
+                    { height: `${startHeight}px`, opacity: 1 },
+                    { height: '0px', opacity: 0 },
+                ],
+                { duration: 180, easing: PROGRESS_EASING }
+            );
+            animRef.current = anim;
+            anim.addEventListener('finish', () => {
+                if (animRef.current !== anim) return;
+                animRef.current = null;
+                delete details.dataset.closing;
+                details.open = false;
+            }, { once: true });
+            anim.addEventListener('cancel', () => {
+                if (animRef.current === anim) animRef.current = null;
+            }, { once: true });
+        }
+    };
+
     return (
         <details
+            ref={detailsRef}
             className="oyiso-agent-progress"
             data-execution-index={record.index !== undefined ? String(record.index) : undefined}
             data-status={statusCode}
@@ -77,7 +169,12 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
             hidden={!!record.hidden}
             onToggle={event => handleProgressToggle(event, isLatest)}
         >
-            <summary>
+            <summary
+                tabIndex={waiting ? -1 : undefined}
+                onMouseDown={handleSummaryMouseDown}
+                onKeyDown={handleSummaryKeyDown}
+                onClick={handleSummaryClick}
+            >
                 <span className="oyiso-agent-progress-title" hidden={waiting}>执行过程</span>
                 <span
                     className="oyiso-agent-progress-state"
@@ -99,22 +196,24 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
                     </span>
                 ) : null}
             </summary>
-            <div className="oyiso-agent-progress-body">
-                <p className="description oyiso-agent-progress-usage" data-agent-usage={isLatest ? '' : undefined}>
-                    {record.usage || ''}
-                </p>
-                <ol className="oyiso-agent-progress-events" data-agent-events={isLatest ? '' : undefined}>
-                    {events.length ? events.map((event, index) => (
-                        <li key={index} className={`is-${event.type || 'info'}`}>
-                            <span>{event.label || ''}</span>
-                            {event.detail ? <small><LinkedText text={event.detail} /></small> : null}
-                        </li>
-                    )) : showEmpty ? (
-                        <li className="description">
-                            {['queued', 'running'].includes(statusCode) ? '等待模型响应…' : '本轮没有额外执行事件。'}
-                        </li>
-                    ) : null}
-                </ol>
+            <div ref={clipRef} className="oyiso-agent-progress-clip">
+                <div className="oyiso-agent-progress-body">
+                    <p className="description oyiso-agent-progress-usage" data-agent-usage={isLatest ? '' : undefined}>
+                        {record.usage || ''}
+                    </p>
+                    <ol className="oyiso-agent-progress-events" data-agent-events={isLatest ? '' : undefined}>
+                        {events.length ? events.map((event, index) => (
+                            <li key={index} className={`is-${event.type || 'info'}`}>
+                                <span>{event.label || ''}</span>
+                                {event.detail ? <small><LinkedText text={event.detail} /></small> : null}
+                            </li>
+                        )) : showEmpty ? (
+                            <li className="description">
+                                {['queued', 'running'].includes(statusCode) ? '等待模型响应…' : '本轮没有额外执行事件。'}
+                            </li>
+                        ) : null}
+                    </ol>
+                </div>
             </div>
         </details>
     );
