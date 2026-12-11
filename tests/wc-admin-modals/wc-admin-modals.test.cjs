@@ -805,6 +805,18 @@ test('ImageMatchModal provides visual cover picker, status filters, cache preser
     assert.notEqual(attrTrigger.tagName, 'SELECT');
     assert.equal(attrTrigger.textContent.trim(), 'Flavors');
 
+    // Table renders 5 balanced columns (checkbox, 变体, 状态, 封面预览, 目标图片) with Oyiso dot badges & before/after preview pair
+    const headers = Array.from(env.window.document.querySelectorAll('#oyiso-vim-modal thead th'), th => th.textContent.trim());
+    assert.deepEqual(headers, ['', '变体', '状态', '封面预览', '目标图片']);
+    assert.equal(env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-wc-vim-badge')?.dataset.tone, 'success');
+    assert.ok(env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-wc-vim-preview-pair img'));
+
+    // CoverPicker CSS keeps clear button separate from chevron and neutralizes WP forms.css on search input
+    const modalCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css'), 'utf8');
+    assert.match(modalCss, /\.oyiso-wc-vim-picker-wrap\.has-clear\s+\.oyiso-wc-vim-picker-label\s*\{\s*padding-inline-end:\s*24px;/);
+    assert.doesNotMatch(modalCss, /\.oyiso-wc-vim-picker-wrap\.has-clear\s+\.oyiso-wc-vim-picker-trigger/);
+    assert.match(modalCss, /\.oyiso-wc-popover-popup\s+\.oyiso-wc-picker-search\s+input\[type="text"\]\.oyiso-wc-picker-search-input\s*\{[\s\S]*border:\s*0 !important;[\s\S]*box-shadow:\s*none !important;/);
+
     // 2. Status filter pills display exact bucket counts (total=3, eligible=1, pending=1, skipped=1)
     const filterButtons = Array.from(env.window.document.querySelectorAll('.oyiso-wc-vim-filter-pill'));
     assert.deepEqual(

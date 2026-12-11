@@ -213,15 +213,6 @@ function CoverPicker({
                         !target && 'is-placeholder'
                     )}
                 >
-                    <ImageThumb
-                        url={target?.url || ''}
-                        previewUrl={target?.preview_url || target?.url || ''}
-                        alt={target?.filename || '所选封面'}
-                        placeholderLabel={target ? '暂无预览' : '选择图片'}
-                        size="sm"
-                        onPreviewEnter={target ? onPreviewEnter : undefined}
-                        onPreviewLeave={target ? onPreviewLeave : undefined}
-                    />
                     <span className="oyiso-wc-vim-picker-label" title={target ? target.filename : undefined}>
                         {target ? target.filename : '选择图片'}
                     </span>
@@ -264,7 +255,7 @@ function CoverPicker({
                                                 searchInputRef.current?.focus({ preventScroll: true });
                                             }}
                                         >
-                                            <X size={12} strokeWidth={2} aria-hidden="true" />
+                                            <X size={12.5} strokeWidth={2} aria-hidden="true" />
                                         </button>
                                     ) : null}
                                 </div>
@@ -750,7 +741,8 @@ function SourceMatchPanel({
                         <colgroup>
                             <col className="oyiso-wc-vim-col-check" />
                             <col className="oyiso-wc-vim-col-name" />
-                            <col className="oyiso-wc-vim-col-current" />
+                            <col className="oyiso-wc-vim-col-status" />
+                            <col className="oyiso-wc-vim-col-preview" />
                             <col className="oyiso-wc-vim-col-target" />
                         </colgroup>
                         <thead>
@@ -765,8 +757,9 @@ function SourceMatchPanel({
                                     />
                                 </th>
                                 <th scope="col">变体</th>
-                                <th scope="col">当前封面</th>
-                                <th scope="col">目标封面</th>
+                                <th scope="col">状态</th>
+                                <th scope="col">封面预览</th>
+                                <th scope="col">目标图片</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -787,17 +780,25 @@ function SourceMatchPanel({
                                     },
                                 ];
                                 const badgeTone = resultInfo
-                                    ? (resultInfo.error ? 'error' : 'success')
-                                    : tone;
+                                    ? (resultInfo.error ? 'danger' : 'success')
+                                    : tone === 'matched'
+                                        ? 'success'
+                                        : tone === 'manual'
+                                            ? 'default'
+                                            : tone === 'warn'
+                                                ? 'warning'
+                                                : tone === 'error'
+                                                    ? 'danger'
+                                                    : 'neutral';
                                 const badgeText = resultInfo ? resultInfo.message : status;
                                 const canToggleRow = eligible && !state.loading && !busy && !state.finished;
+                                const displayName = row.label || `变体 #${row.id}`;
 
                                 return (
                                     <tr
                                         key={row.id}
                                         data-variation-id={row.id}
                                         className={joinClasses(
-                                            isChecked && !state.finished && 'is-selected',
                                             !eligible && !resultInfo && 'is-ineligible'
                                         )}
                                     >
@@ -813,35 +814,41 @@ function SourceMatchPanel({
                                             className={joinClasses('oyiso-wc-vim-name-cell', canToggleRow && 'is-clickable')}
                                             onClick={canToggleRow ? () => onToggleRow(row.id, !isChecked) : undefined}
                                         >
-                                            <strong className="oyiso-wc-vim-name">{row.label || `变体 #${row.id}`}</strong>
-                                            <div className="oyiso-wc-vim-meta">
-                                                <span className="oyiso-wc-vim-id">#{row.id}</span>
-                                                <span className={joinClasses('oyiso-wc-vim-badge', `is-${badgeTone}`)}>
-                                                    {resultInfo && !resultInfo.error ? (
-                                                        <Check size={11} strokeWidth={2.5} aria-hidden="true" />
-                                                    ) : null}
-                                                    {badgeText}
-                                                </span>
-                                            </div>
+                                            <span className="oyiso-wc-vim-name" title={displayName}>{displayName}</span>
+                                            <span className="oyiso-wc-vim-id">#{row.id}</span>
                                         </td>
-                                        <td className="oyiso-wc-vim-current-cell">
-                                            <div className="oyiso-wc-vim-current-flow">
+                                        <td className="oyiso-wc-vim-status-cell">
+                                            <span className="oyiso-wc-vim-badge" data-tone={badgeTone}>
+                                                <span className="oyiso-wc-vim-badge-dot" aria-hidden="true" />
+                                                {badgeText}
+                                            </span>
+                                        </td>
+                                        <td className="oyiso-wc-vim-preview-cell">
+                                            <div className="oyiso-wc-vim-preview-pair">
                                                 <ImageThumb
                                                     url={displayCover}
                                                     previewUrl={displayPreviewCover}
-                                                    alt={row.label || `变体 #${row.id}`}
+                                                    alt={displayName}
                                                     placeholderLabel={row.current_image_id ? '暂无预览' : '未设置封面'}
                                                     onPreviewEnter={displayCover ? onPreviewEnter : undefined}
                                                     onPreviewLeave={displayCover ? onPreviewLeave : undefined}
                                                 />
                                                 <ArrowRight
-                                                    size={14}
-                                                    strokeWidth={1.8}
+                                                    size={13}
+                                                    strokeWidth={1.9}
                                                     className={joinClasses(
                                                         'oyiso-wc-vim-arrow',
                                                         isChecked && 'is-active'
                                                     )}
                                                     aria-hidden="true"
+                                                />
+                                                <ImageThumb
+                                                    url={target?.url || ''}
+                                                    previewUrl={target?.preview_url || target?.url || ''}
+                                                    alt={target?.filename || '目标封面'}
+                                                    placeholderLabel={target ? '暂无预览' : '未选择'}
+                                                    onPreviewEnter={target ? onPreviewEnter : undefined}
+                                                    onPreviewLeave={target ? onPreviewLeave : undefined}
                                                 />
                                             </div>
                                         </td>
