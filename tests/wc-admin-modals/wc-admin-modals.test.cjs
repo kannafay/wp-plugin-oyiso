@@ -118,6 +118,43 @@ test('all modal backdrops across plugin stylesheets use neutral non-blurred rgba
     }
 });
 
+test('AI assistant launcher and panel (docked, floating, sheet) stack above WC/settings modals while keeping own menus & confirm dialogs on top', () => {
+    const readZ = (file, selectorRe) => {
+        const css = fs.readFileSync(path.join(repo, file), 'utf8');
+        const re = new RegExp(selectorRe.source, 'g');
+        const values = [];
+        for (const match of css.matchAll(re)) {
+            const z = match[0].match(/z-index:\s*(\d+)/);
+            if (z) values.push(Number(z[1]));
+        }
+        assert.ok(values.length > 0, `expected z-index inside ${selectorRe} in ${file}`);
+        return values.at(-1);
+    };
+
+    const wcPopupZ = readZ('src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css', /\.oyiso-wc-modal-popup\s*\{[^}]+\}/);
+    const wcAlertZ = readZ('src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css', /\.oyiso-wc-modal-alert\s*\{[^}]+\}/);
+    const settingsDialogZ = readZ('src/admin/assets/settings.css', /\.oyiso-settings-dialog-backdrop,\s*\.oyiso-settings-dialog\s*\{[^}]+\}/);
+    const maxModalZ = Math.max(wcPopupZ, wcAlertZ, settingsDialogZ, 160000); // WP Media Modal = 160000
+
+    const sheetBackdropZ = readZ('src/ai-agent/assets/agent.css', /\.oyiso-agent-sheet-backdrop\s*\{[^}]+\}/);
+    const panelDockedZ = readZ('src/ai-agent/assets/agent.css', /#oyiso-agent-panel\s*\{[^}]+\}/);
+    const panelWindowZ = readZ('src/ai-agent/assets/agent.css', /#oyiso-agent-panel\[data-agent-window\]\s*\{[^}]+\}/);
+    const panelSheetZ = readZ('src/ai-agent/assets/agent.css', /#oyiso-agent-panel\[data-agent-sheet\]\s*\{[^}]+\}/);
+    const launcherZ = readZ('src/ai-agent/assets/agent.css', /#oyiso-agent-launcher-wrap\s*\{[^}]+\}/);
+    const menuZ = readZ('src/ai-agent/assets/agent.css', /\.oyiso-agent-menu-positioner\s*\{[^}]+\}/);
+    const confirmBackdropZ = readZ('src/admin/assets/modals.css', /\.oyiso-confirm-backdrop\s*\{[^}]+\}/);
+    const confirmPopupZ = readZ('src/admin/assets/modals.css', /\.oyiso-confirm-popup\s*\{[^}]+\}/);
+
+    assert.ok(sheetBackdropZ > maxModalZ, 'mobile sheet backdrop sits above modals');
+    assert.ok(panelDockedZ > maxModalZ, 'docked AI panel sits above modals');
+    assert.ok(panelWindowZ > maxModalZ, 'floating AI window sits above modals');
+    assert.ok(panelSheetZ > sheetBackdropZ, 'mobile AI sheet sits above its backdrop');
+    assert.ok(launcherZ > panelDockedZ && launcherZ > panelWindowZ, 'AI launcher sits above panel & modals');
+    assert.ok(menuZ > launcherZ, 'AI dropdown/context menus sit above launcher and panel');
+    assert.ok(confirmBackdropZ > menuZ, 'AI confirm/preview backdrop sits above AI menus');
+    assert.ok(confirmPopupZ > confirmBackdropZ, 'AI confirm/preview dialog sits above its backdrop');
+});
+
 test('VariationSplitModal handles empty selection and runs sequential split with progress and completion', async t => {
     const env = createEnv(
         t,
