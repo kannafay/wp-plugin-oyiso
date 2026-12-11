@@ -55,7 +55,10 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
 
     const wcModals = read('src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css');
     assert.match(wcModals, /\.oyiso-wc-modal-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*#3858e9;[\s\S]*?--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(wcModals, /\.oyiso-wc-popover-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*#3858e9;[\s\S]*?--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
     assert.match(wcModals, /\.oyiso-wc-modal-popup\s+:is\(\.oyiso-wc-input,\s*\.oyiso-wc-textarea,\s*\.oyiso-wc-select\):hover:not\(:disabled,\s*:focus\)/);
+    assert.match(wcModals, /\.oyiso-wc-modal-popup\s+\.oyiso-wc-select-trigger:hover:not\(:disabled,\s*:focus-visible,\s*\[data-popup-open\]\)/);
+    assert.match(wcModals, /\.oyiso-wc-vim-picker-trigger:hover:not\(:disabled,\s*:focus-visible,\s*\[data-popup-open\]\)/);
     assert.ok(
         wcModals.indexOf('.oyiso-wc-modal-popup .oyiso-wc-btn:focus-visible:not(:disabled)') >
         wcModals.indexOf('.oyiso-wc-modal-popup .oyiso-wc-btn--ghost:hover:not(:disabled)'),

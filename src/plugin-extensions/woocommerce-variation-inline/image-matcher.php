@@ -10,6 +10,7 @@ final readonly class Oyiso_Variation_Image_Candidate
         public int $id,
         public string $filename,
         public string $url,
+        public string $previewUrl = '',
     ) {
     }
 }

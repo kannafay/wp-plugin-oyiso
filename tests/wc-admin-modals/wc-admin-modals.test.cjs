@@ -712,3 +712,210 @@ test('QuickAttributesModal keeps in-flight terms and preview fetches alive when 
     await flush();
     assert.equal(env.window.document.querySelector('#oyiso-qa-modal-preview').classList.contains('oyiso-qa-preview-active'), true);
 });
+
+test('ImageMatchModal provides visual cover picker, status filters, cache preservation, safe overwrite/separator UX, and continue-matching flow', async t => {
+    const galleryItems = [
+        { id: 701, filename: 'mango.jpg', url: 'https://example.com/mango-thumb.jpg', preview_url: 'https://example.com/mango.jpg' },
+        { id: 702, filename: 'peach.jpg', url: 'https://example.com/peach-thumb.jpg', preview_url: 'https://example.com/peach.jpg' },
+        { id: 703, filename: 'grape.jpg', url: 'https://example.com/grape-thumb.jpg', preview_url: 'https://example.com/grape.jpg' },
+        { id: 704, filename: 'mint.jpg', url: 'https://example.com/mint-thumb.jpg', preview_url: 'https://example.com/mint.jpg' },
+        { id: 705, filename: 'berry.jpg', url: 'https://example.com/berry-thumb.jpg', preview_url: 'https://example.com/berry.jpg' },
+        { id: 706, filename: 'cola.jpg', url: 'https://example.com/cola-thumb.jpg', preview_url: 'https://example.com/cola.jpg' },
+    ];
+    const html = `<input id="post_ID" value="88" />`
+        + `<div id="product_images_container"><ul class="product_images">`
+        + galleryItems.map(item => `<li class="image" data-attachment_id="${item.id}"></li>`).join('')
+        + `</ul></div>`
+        + `<div id="variable_product_options">`
+        + `<div class="toolbar-top"><button type="button" class="button add_variation_manually">添加</button></div>`
+        + [201, 202, 203].map((id, idx) => (
+            `<div class="woocommerce_variation"><input class="variable_post_id" value="${id}" />`
+            + `<input class="upload_image_id" value="${idx === 2 ? '900' : '0'}" />`
+            + `<a class="upload_image_button"><img src="" /></a><span class="oyiso-vi-thumb"><img src="" /></span></div>`
+        )).join('')
+        + `</div>`;
+
+    const env = createEnv(t, html, window => {
+        window.oyisoVariationImageMatch = {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'vim-nonce',
+            preview_action: 'vim_preview',
+            apply_action: 'vim_apply',
+        };
+        window.eval(imageMatchBridge);
+    });
+
+    await flush();
+    env.$('.oyiso-vim-launch').trigger('click');
+    await flush();
+    assert.equal(env.requests.length, 1);
+
+    const samplePayload = {
+        success: true,
+        data: {
+            attribute: 'pa_flavour',
+            attributes: [
+                { id: 'pa_flavour', label: 'Flavors' },
+                { id: 'pa_color', label: 'Color' },
+            ],
+            gallery: galleryItems,
+            rows: [
+                {
+                    id: 201,
+                    label: 'Mango',
+                    value: 'Mango',
+                    separator_invalid: false,
+                    current_image_id: 0,
+                    current_image_url: '',
+                    current_gallery_ids: [],
+                    candidates: [{ ...galleryItems[0], ambiguous: false }],
+                    suggested_image_id: 701,
+                },
+                {
+                    id: 202,
+                    label: 'Mystery',
+                    value: 'Mystery',
+                    separator_invalid: false,
+                    current_image_id: 0,
+                    current_image_url: '',
+                    current_gallery_ids: [],
+                    candidates: [],
+                    suggested_image_id: 0,
+                },
+                {
+                    id: 203,
+                    label: 'Peach',
+                    value: 'Peach',
+                    separator_invalid: false,
+                    current_image_id: 900,
+                    current_image_url: 'https://example.com/old-peach.jpg',
+                    current_gallery_ids: [900],
+                    candidates: [{ ...galleryItems[1], ambiguous: false }],
+                    suggested_image_id: 702,
+                },
+            ],
+        },
+    };
+    env.requests[0].reply(samplePayload);
+    await flush();
+
+    // 1. Attribute selector uses Base UI trigger button (not native <select>)
+    const attrTrigger = env.window.document.querySelector('#oyiso-vim-attribute');
+    assert.ok(attrTrigger, 'renders Base UI attribute select trigger');
+    assert.notEqual(attrTrigger.tagName, 'SELECT');
+    assert.equal(attrTrigger.textContent.trim(), 'Flavors');
+
+    // 2. Status filter pills display exact bucket counts (total=3, eligible=1, pending=1, skipped=1)
+    const filterButtons = Array.from(env.window.document.querySelectorAll('.oyiso-wc-vim-filter-pill'));
+    assert.deepEqual(
+        filterButtons.map(btn => btn.textContent.trim()),
+        ['全部3', '可应用1', '待选图1', '已跳过1']
+    );
+
+    // Clicking "待选图" filters table down to unmatched row #202
+    filterButtons[2].click();
+    await flush();
+    let visibleRowIds = Array.from(env.window.document.querySelectorAll('#oyiso-vim-modal tbody tr'), tr => tr.dataset.variationId);
+    assert.deepEqual(visibleRowIds, ['202']);
+
+    // 3. Visual CoverPicker opens with search box (gallery > 5), filters by filename, and selects cola.jpg
+    const pickerTrigger = env.window.document.querySelector('tr[data-variation-id="202"] .oyiso-wc-vim-picker-trigger');
+    pickerTrigger.click();
+    await flush();
+    const searchInput = env.window.document.querySelector('.oyiso-wc-picker-search-input');
+    assert.ok(searchInput, 'shows filename search inside cover picker when gallery has > 5 images');
+    setReactInput(env.window, searchInput, 'cola');
+    await flush();
+    const filteredOptions = env.window.document.querySelectorAll('.oyiso-wc-picker-option[data-image-id]');
+    assert.equal(filteredOptions.length, 1);
+    assert.equal(filteredOptions[0].dataset.imageId, '706');
+    filteredOptions[0].click();
+    await flush();
+
+    // Row #202 is now eligible & checked, so pending filter shows clean zero-state with "查看全部" CTA
+    assert.match(env.$('#oyiso-vim-modal').text(), /没有待选图的变体/);
+    env.window.document.querySelector('.oyiso-wc-vim-empty-actions button').click();
+    await flush();
+    visibleRowIds = Array.from(env.window.document.querySelectorAll('#oyiso-vim-modal tbody tr'), tr => tr.dataset.variationId);
+    assert.deepEqual(visibleRowIds, ['201', '202', '203']);
+    assert.match(env.$('.oyiso-wc-modal-footer-meta').text(), /已选择 2 \/ 3 个变体/);
+
+    // 4. Uncheck #201 manually, then toggle "覆盖已有封面" ON -> #201 stays unchecked while #203 auto-checks
+    env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-choice-checkbox').click();
+    await flush();
+    assert.match(env.$('.oyiso-wc-modal-footer-meta').text(), /已选择 1 \/ 3 个变体/);
+
+    const checkboxes = env.window.document.querySelectorAll('.oyiso-wc-vim-controls .oyiso-choice-checkbox');
+    checkboxes[0].click(); // 覆盖已有封面
+    await flush();
+    assert.equal(env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-choice-checkbox').getAttribute('aria-checked'), 'false', 'preserves manual unchecked state on previously eligible row');
+    assert.equal(env.window.document.querySelector('tr[data-variation-id="202"] .oyiso-choice-checkbox').getAttribute('aria-checked'), 'true');
+    assert.equal(env.window.document.querySelector('tr[data-variation-id="203"] .oyiso-choice-checkbox').getAttribute('aria-checked'), 'true', 'auto-checks newly eligible row');
+
+    // 5. Switching to media tab (empty actionable state) and back to gallery restores cached picks without refetching
+    const sourceTabs = env.window.document.querySelectorAll('.oyiso-wc-vim-bar .oyiso-segmented-item');
+    sourceTabs[1].click();
+    await flush();
+    assert.equal(env.requests.length, 1, 'switching to empty media tab makes no network request');
+    assert.match(env.$('#oyiso-vim-modal').text(), /打开媒体库选图/);
+
+    sourceTabs[0].click();
+    await flush();
+    assert.equal(env.requests.length, 1, 'returning to unchanged gallery tab restores cached scan without refetching');
+    assert.equal(
+        env.window.document.querySelector('tr[data-variation-id="202"] .oyiso-wc-vim-picker-label')?.textContent.trim(),
+        'cola.jpg',
+        'manual pick on #202 survives tab switch'
+    );
+    assert.equal(
+        env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-choice-checkbox').getAttribute('aria-checked'),
+        'false',
+        'manual unchecked state on #201 survives tab switch'
+    );
+
+    // 6. Enable multi-flavor, blur unchanged separator -> does NOT trigger redundant rescan; clicking preset chip does
+    checkboxes[1].click(); // 多口味拆分
+    await flush();
+    assert.equal(env.requests.length, 2);
+    env.requests[1].reply(samplePayload);
+    await flush();
+
+    const sepInput = env.window.document.querySelector('#oyiso-vim-separator');
+    sepInput.focus();
+    sepInput.blur();
+    await flush();
+    assert.equal(env.requests.length, 2, 'blurring unchanged separator must not trigger a redundant rescan');
+
+    const plusChip = Array.from(env.window.document.querySelectorAll('.oyiso-wc-vim-sep-chip')).find(el => el.textContent.trim() === '+');
+    plusChip.click();
+    await flush();
+    assert.equal(env.requests.length, 3, 'clicking preset separator chip scans immediately');
+    assert.equal(new URLSearchParams(env.requests[2].options.data).get('separator'), '+');
+    env.requests[2].reply(samplePayload);
+    await flush();
+
+    // 7. Apply covers -> footer switches to "继续匹配" + "完成"; clicking "继续匹配" rescans and re-enables editing
+    env.window.document.querySelector('#oyiso-vim-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 4);
+    env.requests[3].reply({
+        success: true,
+        data: {
+            results: [
+                { variation_id: 201, success: true, message: '封面已保存', image_id: 701, url: galleryItems[0].url, gallery_ids: [701], gallery_html: '' },
+                { variation_id: 203, success: true, message: '封面已保存', image_id: 702, url: galleryItems[1].url, gallery_ids: [702], gallery_html: '' },
+            ],
+        },
+    });
+    await flush();
+
+    const footerButtons = Array.from(env.window.document.querySelectorAll('#oyiso-vim-modal .oyiso-wc-modal-footer button'));
+    assert.deepEqual(footerButtons.map(b => b.textContent.trim()), ['继续匹配', '完成']);
+
+    footerButtons[0].click(); // 继续匹配
+    await flush();
+    assert.equal(env.requests.length, 5, 'clicking 继续匹配 triggers a fresh rescan');
+    env.requests[4].reply(samplePayload);
+    await flush();
+    assert.match(env.$('#oyiso-vim-modal .oyiso-wc-btn--primary').text(), /批量应用并保存/);
+});

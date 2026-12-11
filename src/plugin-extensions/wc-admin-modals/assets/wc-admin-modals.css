@@ -669,8 +669,9 @@
     min-block-size: 0;
 }
 
-/* Unified OverlayScrollbars theme inside WC modals (3px + 6px thumb + 3px = 12px) */
-.oyiso-wc-modal-popup .os-theme-oyiso {
+/* Unified OverlayScrollbars theme inside WC modals & portaled popovers (3px + 6px thumb + 3px = 12px) */
+.oyiso-wc-modal-popup .os-theme-oyiso,
+.oyiso-wc-popover-popup .os-theme-oyiso {
     --os-size: 12px;
     --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
@@ -685,6 +686,217 @@
     --os-handle-perpendicular-size-active: 6px;
     --os-handle-interactive-area-offset: 4px;
     box-sizing: border-box;
+}
+
+/* Unified Base UI Select & Popover primitives for WC modals */
+.oyiso-wc-modal-popup .oyiso-wc-select-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    block-size: 34px;
+    min-block-size: 34px;
+    min-inline-size: 148px;
+    max-inline-size: 100%;
+    padding: 0 10px 0 11px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    text-align: start;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 1px 2px rgba(20, 25, 38, 0.03);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-select-trigger:hover:not(:disabled, :focus-visible, [data-popup-open]) {
+    border-color: #b7c5dd;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.55), 0 1px 2px rgba(20, 25, 38, 0.04);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-select-trigger:is(:focus-visible, [data-popup-open]):not(:disabled) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-select-trigger:disabled {
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-muted-fg);
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.oyiso-wc-select-value {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-wc-select-value.is-placeholder {
+    color: var(--oyiso-muted-fg);
+    font-weight: 400;
+}
+
+.oyiso-wc-select-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--oyiso-muted-fg);
+    transition: color 150ms ease;
+}
+
+.oyiso-wc-select-icon svg {
+    display: block;
+    transition: transform 150ms ease-out;
+}
+
+.oyiso-wc-select-trigger:hover:not(:disabled) .oyiso-wc-select-icon {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-select-trigger[data-popup-open] .oyiso-wc-select-icon svg {
+    transform: rotate(180deg);
+}
+
+.oyiso-wc-popover-positioner {
+    z-index: 100015;
+    outline: none;
+}
+
+.oyiso-wc-popover-popup {
+    --oyiso-color-primary: #3858e9;
+    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-bg: #ffffff;
+    --oyiso-fg: #141926;
+    --oyiso-sidebar: #f7f9fc;
+    --oyiso-sidebar-fg: #4c576e;
+    --oyiso-muted: #f0f4fa;
+    --oyiso-muted-fg: #76829a;
+    --oyiso-border: #e5ebf4;
+    --oyiso-row-border: #edf1f7;
+    --oyiso-input: #d4deec;
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-destructive: #dc2626;
+    --oyiso-radius-sm: 6px;
+    --oyiso-radius-md: 8px;
+    --oyiso-radius-lg: 10px;
+    --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+
+    display: flex;
+    flex-direction: column;
+    max-block-size: min(320px, var(--available-height, 320px));
+    padding: 4px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+    box-sizing: border-box;
+    outline: none;
+    transform-origin: var(--transform-origin, top left);
+    will-change: opacity, transform;
+    transition: opacity 120ms ease-out, transform 120ms ease-out;
+    -webkit-font-smoothing: antialiased;
+}
+
+.oyiso-wc-popover-popup *,
+.oyiso-wc-popover-popup *::before,
+.oyiso-wc-popover-popup *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-wc-popover-popup[data-starting-style] {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+}
+
+.oyiso-wc-popover-popup[data-ending-style] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-2px) scale(0.98);
+    transition: opacity 75ms ease-in, transform 75ms ease-in;
+}
+
+.oyiso-wc-select-popup {
+    min-inline-size: max(168px, var(--anchor-width, 168px));
+    max-inline-size: min(320px, calc(100vw - 24px));
+}
+
+.oyiso-wc-select-scroll {
+    max-block-size: 260px;
+}
+
+.oyiso-wc-select-scroll-viewport {
+    max-block-size: 260px;
+}
+
+.oyiso-wc-select-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-select-list {
+    padding-inline-end: 12px;
+}
+
+.oyiso-wc-select-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.oyiso-wc-select-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-block-size: 32px;
+    padding: 5px 10px;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: start;
+    outline: none;
+    user-select: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    transition: color 120ms ease, box-shadow 120ms ease;
+}
+
+.oyiso-wc-select-option-text {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-wc-select-option[data-highlighted] {
+    color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-wc-select-option[data-selected] {
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-select-option[data-selected][data-highlighted] {
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-select-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: var(--oyiso-color-primary);
 }
 
 /* ==========================================================================
@@ -990,109 +1202,207 @@
    Tool 2: Variation Image Match Modal
    ========================================================================== */
 
-.oyiso-wc-vim-source-bar {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 14px;
-    border: 1px solid var(--oyiso-border);
-    border-radius: var(--oyiso-radius-lg);
-    background: var(--oyiso-sidebar);
-}
-
-.oyiso-wc-vim-source-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+.oyiso-wc-modal-body--flex.oyiso-wc-vim-body {
     gap: 12px;
-    flex-wrap: wrap;
 }
 
-.oyiso-wc-vim-source-panels {
-    margin: -5px;
-    padding: 5px;
+.oyiso-wc-modal-body--flex.oyiso-wc-vim-body > .oyiso-wc-collapsible:not(.is-open) {
+    margin-block-start: -12px;
 }
 
-.oyiso-wc-vim-source-panel-stack {
+.oyiso-wc-vim-toolbar {
     display: flex;
     flex-direction: column;
+    flex: none;
     gap: 10px;
 }
 
-.oyiso-wc-vim-source-hint {
-    margin: 0;
-    color: var(--oyiso-sidebar-fg);
-    font-size: 12.5px;
-    line-height: 1.5;
+.oyiso-wc-vim-toolbar > .oyiso-wc-collapsible:not(.is-open) {
+    margin-block-start: -10px;
+    pointer-events: none;
 }
 
-.oyiso-wc-vim-media-row {
+.oyiso-wc-vim-bar {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
 }
 
-.oyiso-wc-vim-media-count {
-    color: var(--oyiso-sidebar-fg);
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-}
-
-.oyiso-wc-vim-thumbs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-block-size: 92px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    overflow-y: auto;
-}
-
-.oyiso-wc-vim-thumbs li {
-    margin: 0;
-    line-height: 0;
-}
-
-.oyiso-wc-vim-controls {
-    display: flex;
-    align-items: center;
-    gap: 12px 16px;
-    flex-wrap: wrap;
-}
-
-.oyiso-wc-vim-attr-field {
+.oyiso-wc-vim-media-actions {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    color: var(--oyiso-fg);
-    font-size: 13px;
-    font-weight: 500;
+    gap: 6px;
+    flex-wrap: wrap;
 }
 
-.oyiso-wc-vim-attr-field .oyiso-wc-select {
-    min-inline-size: 150px;
-}
-
-.oyiso-wc-vim-hint-inline {
-    color: var(--oyiso-muted-fg);
-    font-size: 12px;
-}
-
-.oyiso-wc-vim-controls-end {
+.oyiso-wc-vim-bar-end {
     margin-inline-start: auto;
     display: inline-flex;
     align-items: center;
     gap: 8px;
 }
 
+.oyiso-wc-vim-media-strip {
+    padding: 8px 10px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-block-size: 86px;
+    margin: 0;
+    padding: 4px 2px 2px;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.oyiso-wc-vim-thumb-chip {
+    position: relative;
+    margin: 0;
+    line-height: 0;
+}
+
+.oyiso-wc-vim-thumb-remove {
+    position: absolute;
+    inset-block-start: -5px;
+    inset-inline-end: -5px;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 17px;
+    block-size: 17px;
+    padding: 0;
+    border: 1.5px solid #ffffff;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #ffffff;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.85);
+    transition: opacity 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+
+.oyiso-wc-vim-thumb-chip:hover .oyiso-wc-vim-thumb-remove,
+.oyiso-wc-vim-thumb-remove:focus-visible {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.oyiso-wc-vim-thumb-remove:hover:not(:disabled) {
+    background: var(--oyiso-destructive);
+}
+
+.oyiso-wc-vim-thumb-remove:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-wc-vim-thumb-remove:disabled {
+    display: none;
+}
+
+.oyiso-wc-vim-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding-block-start: 2px;
+}
+
+.oyiso-wc-vim-controls-group {
+    display: flex;
+    align-items: center;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+}
+
+.oyiso-wc-vim-attr-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-wc-vim-attr-label {
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.oyiso-wc-vim-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+}
+
+.oyiso-wc-vim-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    block-size: 28px;
+    padding: 0 9px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--oyiso-sidebar-fg);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-wc-vim-filter-pill:hover:not(:disabled, .is-active, :focus-visible) {
+    border-color: #c5d1e3;
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-vim-filter-pill.is-active {
+    border-color: color-mix(in srgb, var(--oyiso-color-primary) 34%, transparent);
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-vim-filter-pill.is-attention:not(.is-active):not(:disabled) {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.oyiso-wc-vim-filter-pill:focus-visible:not(:disabled) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-vim-filter-pill:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.oyiso-wc-vim-filter-count {
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+}
+
 .oyiso-wc-vim-sep-bar {
     display: flex;
     align-items: center;
-    gap: 10px 14px;
+    gap: 8px 12px;
     flex-wrap: wrap;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
     background: #fafbfd;
@@ -1102,31 +1412,103 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--oyiso-fg);
+    color: var(--oyiso-sidebar-fg);
     font-size: 12.5px;
     font-weight: 500;
     white-space: nowrap;
 }
 
+.oyiso-wc-vim-sep-input-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
 .oyiso-wc-vim-sep-label .oyiso-wc-input {
-    inline-size: 132px;
-    block-size: 30px;
-    min-block-size: 30px;
+    inline-size: 136px;
+    block-size: 29px;
+    min-block-size: 29px;
+    padding-inline-end: 26px;
+    font-size: 12.5px;
 }
 
-.oyiso-wc-vim-sep-hint {
-    flex: 1 1 240px;
-    color: var(--oyiso-muted-fg);
+.oyiso-wc-vim-sep-presets {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.oyiso-wc-vim-sep-chip {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 26px;
+    block-size: 26px;
+    padding: 0 6px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-xs);
+    background: #ffffff;
+    color: var(--oyiso-sidebar-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 12px;
-    line-height: 1.5;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-wc-vim-sep-hint code {
-    padding: 1px 4px;
-    border-radius: 4px;
+.oyiso-wc-vim-sep-chip:hover:not(:disabled, .is-active, :focus-visible) {
+    border-color: #b7c5dd;
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
-    font-size: 11.5px;
+}
+
+.oyiso-wc-vim-sep-chip.is-active {
+    border-color: var(--oyiso-color-primary);
+    background: var(--oyiso-color-primary);
+    color: #ffffff;
+}
+
+.oyiso-wc-vim-sep-chip:focus-visible:not(:disabled) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-vim-sep-chip:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.oyiso-wc-vim-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-md);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-wc-vim-progress-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--oyiso-fg);
+    font-weight: 500;
+}
+
+.oyiso-wc-vim-progress-count {
+    color: var(--oyiso-muted-fg);
 }
 
 .oyiso-wc-vim-banner {
@@ -1134,13 +1516,29 @@
     align-items: center;
     gap: 8px;
     margin: 0;
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
     background: var(--oyiso-sidebar);
     color: var(--oyiso-sidebar-fg);
     font-size: 12.5px;
     line-height: 1.5;
+}
+
+.oyiso-wc-vim-banner > svg {
+    flex: none;
+}
+
+.oyiso-wc-vim-banner.is-success {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.oyiso-wc-vim-banner.is-warn {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #b45309;
 }
 
 .oyiso-wc-vim-banner.is-error {
@@ -1151,8 +1549,8 @@
 
 .oyiso-wc-vim-table-box {
     flex: 1 1 auto;
-    min-block-size: 220px;
-    max-block-size: min(460px, calc(100dvh - 380px));
+    min-block-size: 250px;
+    max-block-size: min(500px, calc(100dvh - 300px));
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: #ffffff;
@@ -1169,14 +1567,31 @@
 .oyiso-wc-vim-table {
     inline-size: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
     font-size: 13px;
+}
+
+.oyiso-wc-vim-col-check {
+    inline-size: 44px;
+}
+
+.oyiso-wc-vim-col-name {
+    inline-size: 38%;
+}
+
+.oyiso-wc-vim-col-current {
+    inline-size: 96px;
+}
+
+.oyiso-wc-vim-col-target {
+    inline-size: auto;
 }
 
 .oyiso-wc-vim-table th {
     position: sticky;
     inset-block-start: 0;
     z-index: 2;
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-block-end: 1px solid var(--oyiso-border);
     background: #fafbfd;
     color: var(--oyiso-muted-fg);
@@ -1187,28 +1602,49 @@
 }
 
 .oyiso-wc-vim-table td {
-    padding: 10px 12px;
+    padding: 9px 12px;
     border-block-start: 1px solid var(--oyiso-row-border);
     color: var(--oyiso-fg);
     vertical-align: middle;
+    transition: background-color 120ms ease;
 }
 
 .oyiso-wc-vim-table tbody tr:first-child td {
     border-block-start: 0;
 }
 
-.oyiso-wc-vim-table tbody tr:hover:not(.is-empty-row) td {
-    background: #fafbfd;
+.oyiso-wc-vim-table tbody tr.is-selected td {
+    background: color-mix(in srgb, var(--oyiso-color-primary) 4.5%, #ffffff);
+}
+
+.oyiso-wc-vim-table tbody tr:hover td {
+    background: #f8fafd;
+}
+
+.oyiso-wc-vim-table tbody tr.is-selected:hover td {
+    background: color-mix(in srgb, var(--oyiso-color-primary) 7.5%, #ffffff);
+}
+
+.oyiso-wc-vim-table tbody tr.is-ineligible .oyiso-wc-vim-name {
+    color: var(--oyiso-sidebar-fg);
 }
 
 .oyiso-wc-vim-check-col {
-    inline-size: 40px;
     text-align: center;
+}
+
+.oyiso-wc-vim-name-cell.is-clickable {
+    cursor: pointer;
+    user-select: none;
 }
 
 .oyiso-wc-vim-name {
     display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--oyiso-fg);
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.35;
 }
@@ -1216,21 +1652,71 @@
 .oyiso-wc-vim-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
-    margin-block-start: 3px;
+    margin-block-start: 4px;
+    font-size: 11.5px;
+}
+
+.oyiso-wc-vim-id {
     color: var(--oyiso-muted-fg);
-    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
 }
 
-.oyiso-wc-vim-status.is-error {
-    color: var(--oyiso-destructive);
+.oyiso-wc-vim-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
     font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
 }
 
-.oyiso-wc-vim-status.is-success {
+.oyiso-wc-vim-badge.is-matched,
+.oyiso-wc-vim-badge.is-success {
+    background: #ecfdf5;
     color: #15803d;
-    font-weight: 500;
+}
+
+.oyiso-wc-vim-badge.is-manual {
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-vim-badge.is-warn {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.oyiso-wc-vim-badge.is-muted {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-vim-badge.is-error {
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+}
+
+.oyiso-wc-vim-current-flow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.oyiso-wc-vim-arrow {
+    flex: none;
+    color: #cbd5e1;
+    transition: color 150ms ease, transform 150ms ease;
+}
+
+.oyiso-wc-vim-arrow.is-active {
+    color: var(--oyiso-color-primary);
+    transform: translateX(1px);
 }
 
 .oyiso-wc-vim-thumb {
@@ -1242,6 +1728,12 @@
     border-radius: var(--oyiso-radius-sm);
     object-fit: cover;
     background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-thumb.is-sm {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 5px;
 }
 
 .oyiso-wc-vim-thumb-placeholder {
@@ -1256,44 +1748,422 @@
     color: var(--oyiso-muted-fg);
 }
 
-.oyiso-wc-vim-target {
+.oyiso-wc-vim-thumb-placeholder.is-sm {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 5px;
+}
+
+/* Visual CoverPicker Trigger & Searchable Thumbnail Popover */
+.oyiso-wc-vim-picker-wrap {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
     min-inline-size: 0;
 }
 
-.oyiso-wc-vim-target .oyiso-wc-select {
+.oyiso-wc-vim-picker-trigger {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1 1 auto;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 44px;
+    padding: 5px 10px 5px 6px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-md);
+    background: #ffffff;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: start;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 1px 2px rgba(20, 25, 38, 0.03);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.oyiso-wc-vim-picker-wrap.has-clear .oyiso-wc-vim-picker-trigger {
+    padding-inline-end: 34px;
+}
+
+.oyiso-wc-vim-picker-trigger:hover:not(:disabled, :focus-visible, [data-popup-open]) {
+    border-color: #b7c5dd;
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.5), 0 1px 2px rgba(20, 25, 38, 0.04);
+}
+
+.oyiso-wc-vim-picker-trigger:is(:focus-visible, [data-popup-open]):not(:disabled) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-vim-picker-trigger:disabled {
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-muted-fg);
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.oyiso-wc-vim-picker-label {
     flex: 1 1 auto;
     min-inline-size: 0;
-    max-inline-size: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
 }
 
-.oyiso-wc-vim-empty-cell {
-    padding: 44px 20px !important;
+.oyiso-wc-vim-picker-trigger.is-placeholder .oyiso-wc-vim-picker-label {
+    color: var(--oyiso-muted-fg);
+    font-weight: 400;
+}
+
+.oyiso-wc-vim-picker-chevron {
+    display: inline-flex;
+    flex: none;
+    color: var(--oyiso-muted-fg);
+    transition: color 140ms ease;
+}
+
+.oyiso-wc-vim-picker-chevron svg {
+    display: block;
+    transition: transform 150ms ease-out;
+}
+
+.oyiso-wc-vim-picker-trigger:hover:not(:disabled) .oyiso-wc-vim-picker-chevron {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-vim-picker-trigger[data-popup-open] .oyiso-wc-vim-picker-chevron svg {
+    transform: rotate(180deg);
+}
+
+.oyiso-wc-vim-picker-clear {
+    position: absolute;
+    inset-inline-end: 28px;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 22px;
+    block-size: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-wc-vim-picker-clear:hover {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-vim-picker-clear:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-wc-vim-picker-popup {
+    inline-size: min(350px, max(var(--anchor-width, 280px), 280px), calc(100vw - 24px));
+    max-block-size: min(360px, var(--available-height, 360px));
+    padding: 0;
+    overflow: hidden;
+}
+
+.oyiso-wc-picker-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    padding: 6px;
+    border-block-end: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-wc-picker-search-icon {
+    position: absolute;
+    inset-inline-start: 16px;
+    color: var(--oyiso-muted-fg);
+    pointer-events: none;
+}
+
+.oyiso-wc-picker-search-input {
+    inline-size: 100%;
+    block-size: 30px;
+    margin: 0;
+    padding: 0 26px 0 30px;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-wc-picker-search-input:hover:not(:focus) {
+    border-color: #b7c5dd;
+}
+
+.oyiso-wc-picker-search-input:focus {
+    border-color: var(--oyiso-color-primary);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-picker-search-clear {
+    position: absolute;
+    inset-inline-end: 11px;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 20px;
+    block-size: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-wc-picker-search-clear:hover {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-picker-scroll {
+    max-block-size: 288px;
+}
+
+.oyiso-wc-picker-scroll-viewport {
+    max-block-size: 288px;
+}
+
+.oyiso-wc-picker-scroll-content {
+    padding: 4px;
+}
+
+.oyiso-wc-picker-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-picker-scroll-content {
+    padding-inline-end: 12px;
+}
+
+.oyiso-wc-picker-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.oyiso-wc-picker-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.oyiso-wc-picker-group + .oyiso-wc-picker-group {
+    margin-block-start: 6px;
+    padding-block-start: 6px;
+    border-block-start: 1px solid var(--oyiso-row-border);
+}
+
+.oyiso-wc-picker-group-label {
+    padding: 3px 8px 3px;
+    color: var(--oyiso-muted-fg);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    user-select: none;
+}
+
+.oyiso-wc-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    inline-size: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 12.5px;
+    text-align: start;
+    outline: none;
+    user-select: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    transition: color 120ms ease, box-shadow 120ms ease;
+}
+
+.oyiso-wc-picker-option[data-highlighted] {
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-wc-picker-option[data-selected] {
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-picker-option.is-clear {
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-wc-picker-option.is-clear[data-highlighted] {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-picker-clear-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 32px;
+    block-size: 24px;
+    flex: none;
+    border-radius: 5px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-wc-picker-option-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-wc-picker-empty {
+    padding: 24px 12px;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
     text-align: center;
 }
 
+/* Floating Thumbnail Hover Preview */
+.oyiso-wc-vim-preview-pop {
+    position: fixed;
+    z-index: 100018;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    inline-size: 204px;
+    padding: 6px;
+    border: 1px solid #e5ebf4;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16), 0 3px 10px rgba(15, 23, 42, 0.06);
+    pointer-events: none;
+    transform: translateY(-100%);
+    animation: oyiso-wc-preview-in 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-wc-vim-preview-pop.is-below {
+    transform: translateY(0);
+    animation: oyiso-wc-preview-in-below 130ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes oyiso-wc-preview-in {
+    from {
+        opacity: 0;
+        transform: translateY(calc(-100% + 5px)) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(-100%) scale(1);
+    }
+}
+
+@keyframes oyiso-wc-preview-in-below {
+    from {
+        opacity: 0;
+        transform: translateY(-5px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.oyiso-wc-vim-preview-pop img {
+    display: block;
+    max-inline-size: 190px;
+    max-block-size: 190px;
+    inline-size: auto;
+    block-size: auto;
+    border-radius: 6px;
+    background: #f7f9fc;
+}
+
+.oyiso-wc-vim-preview-name {
+    max-inline-size: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #4c576e;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+
+/* Actionable Empty State */
 .oyiso-wc-vim-empty-state {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
+    min-block-size: 248px;
+    padding: 32px 20px;
     color: var(--oyiso-muted-fg);
+    text-align: center;
+}
+
+.oyiso-wc-vim-empty-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 42px;
+    block-size: 42px;
+    margin-block-end: 2px;
+    border-radius: 12px;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-wc-vim-empty-icon.is-loading {
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-wc-vim-empty-icon.is-success {
+    background: #ecfdf5;
+    color: #15803d;
+}
+
+.oyiso-wc-vim-empty-icon.is-error {
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
 }
 
 .oyiso-wc-vim-empty-state strong {
     color: var(--oyiso-fg);
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 600;
 }
 
 .oyiso-wc-vim-empty-state p {
     margin: 0;
-    max-inline-size: 420px;
+    max-inline-size: 380px;
     font-size: 12.5px;
     line-height: 1.55;
+}
+
+.oyiso-wc-vim-empty-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-block-start: 6px;
 }
 
 /* ==========================================================================
@@ -1628,18 +2498,112 @@
     }
 
     .oyiso-wc-modal-popup .oyiso-wc-input,
-    .oyiso-wc-modal-popup .oyiso-wc-select {
+    .oyiso-wc-modal-popup .oyiso-wc-select,
+    .oyiso-wc-modal-popup .oyiso-wc-select-trigger {
         block-size: 36px;
         min-block-size: 36px;
         font-size: 13.5px;
     }
 
-    .oyiso-wc-vim-controls-end {
+    .oyiso-wc-vim-bar-end,
+    .oyiso-wc-vim-filters {
         margin-inline-start: 0;
     }
 
+    .oyiso-wc-vim-thumb-remove {
+        opacity: 1;
+        transform: scale(1);
+    }
+
     .oyiso-wc-vim-table-box {
-        max-block-size: min(380px, calc(100dvh - 420px));
+        max-block-size: min(400px, calc(100dvh - 380px));
+    }
+
+    .oyiso-wc-vim-table,
+    .oyiso-wc-vim-table tbody {
+        display: block;
+    }
+
+    .oyiso-wc-vim-table colgroup {
+        display: none;
+    }
+
+    .oyiso-wc-vim-table thead {
+        display: block;
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        border-block-end: 1px solid var(--oyiso-border);
+        background: #fafbfd;
+    }
+
+    .oyiso-wc-vim-table thead tr {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+    }
+
+    .oyiso-wc-vim-table thead th {
+        position: static;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .oyiso-wc-vim-table thead th:nth-child(3),
+    .oyiso-wc-vim-table thead th:nth-child(4) {
+        display: none;
+    }
+
+    .oyiso-wc-vim-table tbody tr {
+        display: grid;
+        grid-template-columns: 24px 44px minmax(0, 1fr);
+        column-gap: 8px;
+        row-gap: 8px;
+        padding: 10px 12px;
+        border-block-start: 1px solid var(--oyiso-row-border);
+    }
+
+    .oyiso-wc-vim-table tbody tr:first-child {
+        border-block-start: 0;
+    }
+
+    .oyiso-wc-vim-table tbody td {
+        padding: 0;
+        border: 0;
+        background: transparent !important;
+    }
+
+    .oyiso-wc-vim-table tbody tr.is-selected {
+        background: color-mix(in srgb, var(--oyiso-color-primary) 4.5%, #ffffff);
+    }
+
+    .oyiso-wc-vim-table tbody td.oyiso-wc-vim-check-col {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: start;
+        padding-block-start: 2px;
+        text-align: start;
+    }
+
+    .oyiso-wc-vim-table tbody td.oyiso-wc-vim-name-cell {
+        grid-column: 2 / -1;
+        grid-row: 1;
+        min-inline-size: 0;
+    }
+
+    .oyiso-wc-vim-table tbody td.oyiso-wc-vim-current-cell {
+        grid-column: 1 / 3;
+        grid-row: 2;
+        display: flex;
+        align-items: center;
+    }
+
+    .oyiso-wc-vim-table tbody td.oyiso-wc-vim-target-cell {
+        grid-column: 3;
+        grid-row: 2;
+        min-inline-size: 0;
     }
 }
 
@@ -1647,6 +2611,8 @@
     .oyiso-wc-modal-backdrop,
     .oyiso-wc-alert-backdrop,
     .oyiso-wc-modal-popup,
+    .oyiso-wc-popover-popup,
+    .oyiso-wc-vim-preview-pop,
     .oyiso-wc-modal-sheet-grabber,
     .oyiso-wc-modal-popup .oyiso-segmented-slider,
     .oyiso-wc-collapsible,

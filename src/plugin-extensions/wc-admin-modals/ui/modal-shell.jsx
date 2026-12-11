@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from '@word
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Dialog } from '@base-ui/react/dialog';
-import { Check, Minus, X } from 'lucide-react';
+import { Select } from '@base-ui/react/select';
+import { Check, ChevronDown, Minus, X } from 'lucide-react';
+import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 
 export function joinClasses(...parts) {
     return parts.filter(Boolean).join(' ');
@@ -142,6 +144,87 @@ export function WcCheckbox({ indeterminate = false, className, ...props }) {
         <Checkbox.Root {...props} className={joinClasses('oyiso-choice-checkbox', className)} indeterminate={indeterminate}>
             <Checkbox.Indicator><Icon size={12} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
         </Checkbox.Root>
+    );
+}
+
+/**
+ * Unified Base UI Select matching SettingsSelect visual tokens & focus rings,
+ * portaled safely above WC modals (z-index: 100015).
+ */
+export function WcSelect({
+    items = [],
+    value = '',
+    onValueChange,
+    placeholder = '请选择',
+    disabled = false,
+    className,
+    id,
+    'aria-label': ariaLabel,
+}) {
+    const normalizedItems = Array.isArray(items) ? items : [];
+    const selectedItem = normalizedItems.find(item => item.value === value) || null;
+    const isDisabled = disabled || !normalizedItems.length;
+
+    return (
+        <Select.Root
+            items={normalizedItems}
+            value={selectedItem ? selectedItem.value : null}
+            onValueChange={next => {
+                if (next !== null && next !== undefined) {
+                    onValueChange?.(next);
+                }
+            }}
+            disabled={isDisabled}
+            modal={false}
+        >
+            <Select.Trigger
+                id={id}
+                aria-label={ariaLabel}
+                className={joinClasses('oyiso-wc-select-trigger', className)}
+            >
+                <span className={joinClasses('oyiso-wc-select-value', !selectedItem && 'is-placeholder')}>
+                    {selectedItem ? selectedItem.label : placeholder}
+                </span>
+                <Select.Icon className="oyiso-wc-select-icon">
+                    <ChevronDown size={14} strokeWidth={1.9} aria-hidden="true" />
+                </Select.Icon>
+            </Select.Trigger>
+            <Select.Portal>
+                <Select.Positioner
+                    className="oyiso-wc-popover-positioner"
+                    sideOffset={5}
+                    collisionPadding={8}
+                    align="start"
+                    alignItemWithTrigger={false}
+                    positionMethod="fixed"
+                >
+                    <Select.Popup className="oyiso-wc-popover-popup oyiso-wc-select-popup">
+                        <OverlayScrollBox
+                            className="oyiso-wc-select-scroll"
+                            viewportClassName="oyiso-wc-select-scroll-viewport"
+                            contentClassName="oyiso-wc-select-scroll-content"
+                        >
+                            <Select.List className="oyiso-wc-select-list">
+                                {normalizedItems.map(item => (
+                                    <Select.Item
+                                        key={item.value}
+                                        value={item.value}
+                                        className="oyiso-wc-select-option"
+                                    >
+                                        <Select.ItemText className="oyiso-wc-select-option-text">
+                                            {item.label}
+                                        </Select.ItemText>
+                                        <Select.ItemIndicator className="oyiso-wc-select-check">
+                                            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                        </Select.ItemIndicator>
+                                    </Select.Item>
+                                ))}
+                            </Select.List>
+                        </OverlayScrollBox>
+                    </Select.Popup>
+                </Select.Positioner>
+            </Select.Portal>
+        </Select.Root>
     );
 }
 

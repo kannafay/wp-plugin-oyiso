@@ -7,9 +7,9 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/image-matcher.php';
 
 /**
- * @phpstan-type GalleryImage array{id: int, filename: string, url: string}
- * @phpstan-type ImageData array{id: int, filename: string, url: string, ambiguous: bool}
- * @phpstan-type PreviewRow array{id: int, label: string, value: string, separator_invalid: bool, current_image_id: int, current_image_url: string, current_gallery_ids: list<int>, candidates: list<ImageData>, suggested_image_id: int}
+ * @phpstan-type GalleryImage array{id: int, filename: string, url: string, preview_url?: string}
+ * @phpstan-type ImageData array{id: int, filename: string, url: string, preview_url?: string, ambiguous: bool}
+ * @phpstan-type PreviewRow array{id: int, label: string, value: string, separator_invalid: bool, current_image_id: int, current_image_url: string, current_image_preview_url?: string, current_gallery_ids: list<int>, candidates: list<ImageData>, suggested_image_id: int}
  * @phpstan-type PreviewData array{attribute: string, attributes: list<array{id: string, label: string}>, gallery: list<GalleryImage>, rows: list<PreviewRow>}
  * @phpstan-type Selection array{variation_id: int, image_id: int, expected_image_id: int}
  * @phpstan-type SaveResult array{variation_id: int, success: bool, message: string, image_id?: int, url?: string, gallery_ids?: list<int>, gallery_html?: string}
@@ -126,7 +126,13 @@ final class Oyiso_WC_Variation_Image_Match
             $candidates = [];
             foreach (['matches', 'ambiguous'] as $bucket) {
                 foreach ($match[$bucket] as $image) {
-                    $candidates[] = ['id' => $image->id, 'filename' => $image->filename, 'url' => $image->url, 'ambiguous' => $bucket === 'ambiguous'];
+                    $candidates[] = [
+                        'id' => $image->id,
+                        'filename' => $image->filename,
+                        'url' => $image->url,
+                        'preview_url' => $image->previewUrl ?: $image->url,
+                        'ambiguous' => $bucket === 'ambiguous',
+                    ];
                 }
             }
             $imageId = (int) $variation->get_image_id('edit');
@@ -139,6 +145,7 @@ final class Oyiso_WC_Variation_Image_Match
                 'separator_invalid' => $customSeparator && $value !== '' && !Oyiso_Variation_Image_Matcher::canSplitFlavors($label, $separator),
                 'current_image_id' => $imageId,
                 'current_image_url' => $imageId > 0 ? (wp_get_attachment_image_url($imageId, 'thumbnail') ?: '') : '',
+                'current_image_preview_url' => $imageId > 0 ? (wp_get_attachment_image_url($imageId, 'medium') ?: wp_get_attachment_image_url($imageId, 'thumbnail') ?: '') : '',
                 'current_gallery_ids' => $currentGalleryIds,
                 'candidates' => $candidates,
                 'suggested_image_id' => $match['matches'][0]->id ?? 0,
@@ -147,7 +154,12 @@ final class Oyiso_WC_Variation_Image_Match
 
         $gallery = [];
         foreach ($images as $image) {
-            $gallery[] = ['id' => $image->id, 'filename' => $image->filename, 'url' => $image->url];
+            $gallery[] = [
+                'id' => $image->id,
+                'filename' => $image->filename,
+                'url' => $image->url,
+                'preview_url' => $image->previewUrl ?: $image->url,
+            ];
         }
 
         return ['attribute' => $attribute, 'attributes' => $attributes, 'gallery' => $gallery, 'rows' => $rows];
@@ -245,7 +257,9 @@ final class Oyiso_WC_Variation_Image_Match
             if (!is_string($file) || $file === '') {
                 continue;
             }
-            $images[] = new Oyiso_Variation_Image_Candidate($id, wp_basename($file), wp_get_attachment_image_url($id, 'thumbnail') ?: '');
+            $thumbUrl = wp_get_attachment_image_url($id, 'thumbnail') ?: '';
+            $previewUrl = wp_get_attachment_image_url($id, 'medium') ?: $thumbUrl;
+            $images[] = new Oyiso_Variation_Image_Candidate($id, wp_basename($file), $thumbUrl, $previewUrl);
         }
 
         return $images;
