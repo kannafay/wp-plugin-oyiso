@@ -1,2 +1,2 @@
 <?php
-return ['dependencies' => ['react', 'react-dom', 'react-jsx-runtime', 'wp-element'], 'version' => 'c67c378ce783c4a0'];
+return ['dependencies' => ['react', 'react-dom', 'react-jsx-runtime', 'wp-element'], 'version' => '5625b258ab0889c9'];

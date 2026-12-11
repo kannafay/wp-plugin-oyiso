@@ -1967,8 +1967,8 @@ body.oyiso-agent-sheet-open {
 
 /* OverlayScrollbars theme for AI Assistant panel */
 #oyiso-agent-panel .os-theme-oyiso {
-    --os-size: 10px;
-    --os-padding-perpendicular: 2px;
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;

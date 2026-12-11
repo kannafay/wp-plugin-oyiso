@@ -1,12 +1,43 @@
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { ClickScrollPlugin, OverlayScrollbars } from 'overlayscrollbars';
 
 let pluginsRegistered = false;
+const NATIVE_SCROLL_QUERY = '(max-width: 782px), (pointer: coarse)';
 
 function ensurePlugins() {
     if (pluginsRegistered) return;
     pluginsRegistered = true;
     OverlayScrollbars.plugin(ClickScrollPlugin);
+}
+
+function prefersNativeScroll() {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia(NATIVE_SCROLL_QUERY).matches;
+}
+
+function usePrefersNativeScroll() {
+    const [nativeScroll, setNativeScroll] = useState(prefersNativeScroll);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+            return undefined;
+        }
+        const mq = window.matchMedia(NATIVE_SCROLL_QUERY);
+        const sync = () => setNativeScroll(mq.matches);
+        sync();
+        mq.addEventListener?.('change', sync);
+        return () => mq.removeEventListener?.('change', sync);
+    }, []);
+
+    return nativeScroll;
+}
+
+function toNativeOverflow(mode, fallback) {
+    if (mode === 'scroll' || mode === 'visible-scroll') return 'auto';
+    if (mode === 'hidden' || mode === 'visible-hidden') return 'hidden';
+    if (mode === 'visible') return 'visible';
+    return fallback;
 }
 
 const DEFAULT_OPTIONS = {
@@ -50,14 +81,34 @@ export function useBodyScrollbar() {
             return undefined;
         }
         ensurePlugins();
-        const instance = OverlayScrollbars(
-            { target: document.body, cancel: { body: null } },
-            mergeOptions({
-                overflow: { x: 'scroll', y: 'scroll' },
-                scrollbars: { autoHide: 'scroll', autoHideDelay: 800 },
-            })
-        );
-        return () => instance.destroy();
+        const mq = typeof window.matchMedia === 'function' ? window.matchMedia(NATIVE_SCROLL_QUERY) : null;
+        let instance = null;
+
+        const sync = () => {
+            if (mq?.matches) {
+                if (instance) {
+                    instance.destroy();
+                    instance = null;
+                }
+                return;
+            }
+            if (!instance) {
+                instance = OverlayScrollbars(
+                    { target: document.body, cancel: { body: null } },
+                    mergeOptions({
+                        overflow: { x: 'scroll', y: 'scroll' },
+                        scrollbars: { autoHide: 'scroll', autoHideDelay: 800 },
+                    })
+                );
+            }
+        };
+
+        sync();
+        mq?.addEventListener?.('change', sync);
+        return () => {
+            mq?.removeEventListener?.('change', sync);
+            instance?.destroy();
+        };
     }, []);
 }
 
@@ -72,7 +123,7 @@ export function useWorkspaceScrollbar(form) {
             return undefined;
         }
         ensurePlugins();
-        const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 782px)') : null;
+        const mq = typeof window.matchMedia === 'function' ? window.matchMedia(NATIVE_SCROLL_QUERY) : null;
         let instance = null;
 
         const sync = () => {
@@ -130,8 +181,10 @@ export function OverlayScrollBox({
     const instanceRef = useRef(null);
     const optionsRef = useRef(options);
     optionsRef.current = options;
+    const nativeScroll = usePrefersNativeScroll();
 
     useEffect(() => {
+        if (nativeScroll) return undefined;
         const target = hostRef.current;
         const viewport = innerViewportRef.current;
         if (!target || !viewport || !supportsOverlayScrollbars()) return undefined;
@@ -145,7 +198,7 @@ export function OverlayScrollBox({
             instanceRef.current = null;
             instance.destroy();
         };
-    }, []);
+    }, [nativeScroll]);
 
     useEffect(() => {
         const viewport = innerViewportRef.current;
@@ -196,13 +249,23 @@ export function OverlayScrollBox({
             setBoolAttr(viewport, 'data-fade-top', false);
             setBoolAttr(viewport, 'data-fade-bottom', false);
         };
-    }, [fade]);
+    }, [fade, nativeScroll]);
+
+    const nativeViewportStyle = nativeScroll
+        ? {
+            overflowX: toNativeOverflow(options?.overflow?.x, 'hidden'),
+            overflowY: toNativeOverflow(options?.overflow?.y, 'auto'),
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain',
+        }
+        : undefined;
 
     return (
         <Tag
             ref={hostRef}
             className={joinClasses(className, fade && 'oyiso-scroll-fade')}
-            data-overlayscrollbars-initialize=""
+            data-overlayscrollbars-initialize={nativeScroll ? undefined : ''}
+            data-oyiso-native-scroll={nativeScroll ? '' : undefined}
             {...props}
         >
             <div
@@ -212,6 +275,7 @@ export function OverlayScrollBox({
                     else if (viewportRef) viewportRef.current = node;
                 }}
                 className={joinClasses(viewportClassName, fade && 'oyiso-scroll-fade-viewport')}
+                style={nativeViewportStyle}
             >
                 {contentClassName ? <div className={contentClassName}>{children}</div> : children}
             </div>

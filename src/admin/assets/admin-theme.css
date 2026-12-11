@@ -22,10 +22,10 @@ body {
     --oyiso-scrollbar-thumb-active: rgba(71, 85, 105, 0.72);
 }
 
-/* Unified OverlayScrollbars theme across all admin pages & portals */
+/* Unified OverlayScrollbars theme across all admin pages & portals (3px + 6px thumb + 3px = 12px) */
 .os-theme-oyiso {
-    --os-size: 10px;
-    --os-padding-perpendicular: 2px;
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
@@ -40,7 +40,13 @@ body {
     box-sizing: border-box;
 }
 
-/* Match native scrollbars inside Oyiso admin modals, panels, and textareas to .os-theme-oyiso */
+[data-oyiso-native-scroll] {
+    overflow: hidden;
+}
+
+/* Match desktop native scrollbars inside Oyiso admin modals, panels, and textareas to .os-theme-oyiso;
+   mobile & touch viewports keep pure OS native overlay scrollbars untouched. */
+@media (min-width: 783px) and (pointer: fine) {
 :is(
     .oyiso-settings,
     .oyiso-settings-dialog,
@@ -65,8 +71,8 @@ body {
     .oyiso-agent-scroll,
     .oyiso-agent-markdown-table
 )::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
 }
 
 :is(
@@ -173,7 +179,7 @@ body {
     .oyiso-agent-scroll,
     .oyiso-agent-markdown-table
 )::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
+    border: 3px solid transparent;
     border-radius: 999px;
     background: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
     background-clip: content-box;
@@ -264,6 +270,7 @@ body {
         scrollbar-width: thin;
         scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
     }
+}
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */

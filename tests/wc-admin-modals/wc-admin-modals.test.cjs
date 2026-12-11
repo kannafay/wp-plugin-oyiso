@@ -441,19 +441,38 @@ test('WcModalDialog supports mobile bottom-sheet drag-to-dismiss and unifies scr
     const modalCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css'), 'utf8');
     const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
     assert.match(themeCss, /--oyiso-scrollbar-thumb:\s*rgba\(100,\s*116,\s*139,\s*0\.34\)/);
-    assert.match(themeCss, /\.os-theme-oyiso\s*\{/);
+    assert.match(themeCss, /\.os-theme-oyiso\s*\{[\s\S]*--os-size:\s*12px;[\s\S]*--os-padding-perpendicular:\s*3px;/);
+    assert.match(themeCss, /@media\s*\(min-width:\s*783px\)\s*and\s*\(pointer:\s*fine\)/);
     assert.match(modalCss, /\.oyiso-qa-btn\s*\{\s*margin-top:\s*6px !important;/);
     assert.match(modalCss, /\.oyiso-wc-modal-popup \.oyiso-settings-tab-panels\s*\{[\s\S]*margin:\s*-5px;\s*padding:\s*5px;/);
-    assert.match(modalCss, /\.oyiso-wc-qa-list-box:has\(>\s*\.os-scrollbar-vertical\.os-scrollbar-visible\)\s*\.oyiso-wc-qa-list-content/);
+    assert.match(modalCss, /\.oyiso-wc-qa-list-box:has\(>\s*\.os-scrollbar-vertical\.os-scrollbar-visible\)\s*\.oyiso-wc-qa-list-content\s*\{\s*padding-inline-end:\s*12px;/);
     assert.match(modalCss, /@media\s*\(max-width:\s*782px\)/);
     assert.match(settingsCss, /\.oyiso-setting-group-list\s*\{[\s\S]*inline-size:\s*min\(100%,\s*var\(--oyiso-field-width\)\)/);
 
     const env = createEnv(t, `<div></div>`);
     env.window.matchMedia = query => ({
-        matches: /max-width:\s*782px/.test(query),
+        matches: /max-width:\s*782px|pointer:\s*coarse/.test(query),
         addEventListener() {},
         removeEventListener() {},
     });
+
+    // On mobile/touch viewports, OverlayScrollBox uses native OS scrolling with zero custom scrollbar gutter
+    env.window.oyisoWcModals.openQuickAttributes({
+        taxonomy: 'pa_flavour',
+        label: 'Flavors',
+        idx: 0,
+        config: { ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php', nonce: 'n', action: 'a', previewAction: 'p', getTermsAction: 'g' },
+        applyTerms: () => {},
+    });
+    await flush();
+    const listBox = env.window.document.querySelector('.oyiso-wc-qa-list-box');
+    const listViewport = env.window.document.querySelector('.oyiso-wc-qa-list-viewport');
+    assert.equal(listBox.hasAttribute('data-oyiso-native-scroll'), true, 'marks OverlayScrollBox for native mobile scrolling');
+    assert.equal(listBox.hasAttribute('data-overlayscrollbars-initialize'), false, 'omits OverlayScrollbars init attribute on mobile');
+    assert.equal(listBox.querySelector('.os-scrollbar-vertical'), null, 'does not mount custom scrollbar track on mobile');
+    assert.equal(listViewport.style.overflowY, 'auto', 'enables native vertical overflow scrolling on mobile viewport');
+    env.window.document.querySelector('#oyiso-qa-modal .oyiso-wc-modal-close').click();
+    await flush();
 
     env.window.oyisoWcModals.openVariationSplit({
         productIds: [],

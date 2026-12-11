@@ -468,6 +468,10 @@
     max-height: inherit;
 }
 
+.oyiso-agent-selected-models:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-selected-model {
+    padding-inline-end: 16px;
+}
+
 .oyiso-agent-selected-model {
     display: flex;
     align-items: center;
@@ -567,6 +571,10 @@
 
 .oyiso-agent-model-catalog-viewport {
     max-height: inherit;
+}
+
+.oyiso-agent-model-catalog:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-agent-model-option {
+    padding-inline-end: 18px;
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option {

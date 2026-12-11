@@ -997,8 +997,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 
 /* Unified sleek OverlayScrollbars pill theme matching admin settings */
 .os-theme-oyiso-swatch {
-    --os-size: 10px;
-    --os-padding-perpendicular: 2px;
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;

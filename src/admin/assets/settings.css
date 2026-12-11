@@ -82,8 +82,8 @@ body:has(.oyiso-settings) #wpbody-content > .is-dismissible {
 
 /* OverlayScrollbars - Unified Editorial Theme */
 .os-theme-oyiso {
-    --os-size: 10px;
-    --os-padding-perpendicular: 2px;
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
     --os-padding-axis: 4px;
     --os-track-border-radius: 999px;
     --os-handle-border-radius: 999px;
@@ -6579,7 +6579,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 .oyiso-select-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-select-scroll-content {
-    padding-inline-end: 14px;
+    padding-inline-end: 12px;
 }
 
 .oyiso-settings-select-searchable {
@@ -7611,6 +7611,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-command-scroll-content {
     padding: 8px;
+}
+
+.oyiso-command-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-command-scroll-content {
+    padding-inline-end: 12px;
 }
 
 .oyiso-command-group + .oyiso-command-group {
