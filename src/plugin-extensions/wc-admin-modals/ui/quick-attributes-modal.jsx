@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Check, CircleAlert, ListChecks, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/ui/segmented-tabs';
+import { SettingsSegmentedTabs } from '../../../admin/ui/segmented-tabs';
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 const PREVIEW_HINT = '输入后自动区分新建与复用项';
@@ -43,7 +43,6 @@ export function QuickAttributesModal({ session, onClose }) {
 
     const textareaRef = useRef(null);
     const searchInputRef = useRef(null);
-    const panelsWrapRef = useRef(null);
     const lastSessionRef = useRef(null);
     if (session) lastSessionRef.current = session;
     const displaySession = session || lastSessionRef.current;
@@ -311,15 +310,6 @@ export function QuickAttributesModal({ session, onClose }) {
         }, 60);
         return () => clearTimeout(timer);
     }, [session?.id, resetAllWork]);
-
-    const tabIndex = tab === 'existing' ? 1 : 0;
-    const attachPanelsWrap = useAnimatedTabPanels({
-        keyId: 'oyiso-wc-qa',
-        active: tabIndex,
-        panelsWrapRef,
-        panelCount: 2,
-        resetKey: displaySession?.id || 0,
-    });
 
     useEffect(() => resetAllWork, [resetAllWork]);
 
@@ -656,24 +646,16 @@ export function QuickAttributesModal({ session, onClose }) {
             )}
         >
             <div className="oyiso-wc-qa-stack">
-                <SettingsSegmentedControl
-                    items={tabItems}
-                    value={tab}
-                    onValueChange={handleTabChange}
+                <SettingsSegmentedTabs
+                    keyId="oyiso-wc-qa"
+                    tabs={tabItems}
+                    activeValue={tab}
+                    resetKey={displaySession?.id || 0}
                     ariaLabel="添加属性值方式"
-                />
-
-                <div
-                    ref={attachPanelsWrap}
-                    className="oyiso-settings-tab-panels"
-                    data-settings-tab-panels="oyiso-wc-qa"
-                >
-                    <div
-                        className="oyiso-settings-tab-content"
-                        role="tabpanel"
-                        data-settings-tab="oyiso-wc-qa"
-                        data-tab-index={0}
-                    >
+                    onValueChange={handleTabChange}
+                    renderBar={bar => bar}
+                    renderPanel={panelTab => (
+                        panelTab.value === 'new' ? (
                         <div className="oyiso-wc-qa-stack">
                             <p className="oyiso-wc-modal-desc">粘贴属性值，支持逗号（含中文逗号）、竖线（|）或换行分隔。</p>
                             <textarea
@@ -764,14 +746,7 @@ export function QuickAttributesModal({ session, onClose }) {
                                 )}
                             </div>
                         </div>
-                    </div>
-
-                    <div
-                        className="oyiso-settings-tab-content"
-                        role="tabpanel"
-                        data-settings-tab="oyiso-wc-qa"
-                        data-tab-index={1}
-                    >
+                        ) : (
                         <div className="oyiso-wc-qa-stack">
                             <p className="oyiso-wc-modal-desc">勾选需要的属性值，确认后同步到当前产品。</p>
                             <div className="oyiso-wc-search-wrap">
@@ -908,8 +883,9 @@ export function QuickAttributesModal({ session, onClose }) {
                                 )}
                             </OverlayScrollBox>
                         </div>
-                    </div>
-                </div>
+                        )
+                    )}
+                />
             </div>
         </WcModalDialog>
     );

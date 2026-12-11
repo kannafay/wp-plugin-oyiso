@@ -919,3 +919,122 @@ test('ImageMatchModal provides visual cover picker, status filters, cache preser
     await flush();
     assert.match(env.$('#oyiso-vim-modal .oyiso-wc-btn--primary').text(), /批量应用并保存/);
 });
+
+test('ImageMatchModal animates source tab cross-slide + height via SettingsSegmentedTabs and keeps in-flight scan alive', async t => {
+    const html = `<input id="post_ID" value="88" />`
+        + `<div id="product_images_container"><ul class="product_images"><li class="image" data-attachment_id="701"></li></ul></div>`
+        + `<div id="variable_product_options">`
+        + `<div class="toolbar-top"><button type="button" class="button add_variation_manually">添加</button></div>`
+        + `<div class="woocommerce_variation"><input class="variable_post_id" value="201" /><input class="upload_image_id" value="0" />`
+        + `<a class="upload_image_button"><img src="" /></a><span class="oyiso-vi-thumb"><img src="" /></span></div></div>`;
+
+    const env = createEnv(t, html, window => {
+        window.oyisoVariationImageMatch = {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'vim-nonce',
+            preview_action: 'vim_preview',
+            apply_action: 'vim_apply',
+        };
+        window.eval(imageMatchBridge);
+    });
+
+    await flush();
+    env.$('.oyiso-vim-launch').trigger('click');
+    await flush();
+
+    // Both source panels remain mounted; active panel 0 visible, inactive panel 1 hidden
+    const panelsWrap = env.window.document.querySelector('[data-settings-tab-panels="oyiso-wc-vim-source"]');
+    assert.ok(panelsWrap, 'renders SettingsSegmentedTabs animated panels wrapper');
+    const panels = Array.from(panelsWrap.querySelectorAll('[data-settings-tab="oyiso-wc-vim-source"]'));
+    assert.equal(panels.length, 2);
+    assert.equal(panels[0].hidden, false);
+    assert.equal(panels[1].hidden, true);
+    assert.equal(env.requests.length, 1);
+    const initialScan = env.requests[0];
+
+    // Instrument WAAPI animate() + box measurements on wrapper and both panels
+    const animations = [];
+    const attachAnim = (el, role) => {
+        el.animate = (keyframes, opts) => {
+            const listeners = new Map();
+            const anim = {
+                role,
+                keyframes,
+                opts,
+                cancel() {},
+                addEventListener(name, fn) { listeners.set(name, fn); },
+                finish() { listeners.get('finish')?.(); },
+            };
+            animations.push(anim);
+            return anim;
+        };
+    };
+    attachAnim(panelsWrap, 'wrap');
+    attachAnim(panels[0], 'panel-0');
+    attachAnim(panels[1], 'panel-1');
+
+    let measureCount = 0;
+    panelsWrap.getBoundingClientRect = () => {
+        measureCount += 1;
+        return measureCount === 1
+            ? { width: 920, height: 340 }
+            : { width: 920, height: 260 };
+    };
+    panels[0].getBoundingClientRect = () => ({ width: 910, height: 330 });
+    panels[1].getBoundingClientRect = () => ({ width: 910, height: 250 });
+
+    // Switch to media tab while gallery scan is still in flight -> animates forward and does NOT abort gallery scan
+    const mediaTab = env.window.document.querySelector('[data-source-tab="media"]');
+    const galleryTab = env.window.document.querySelector('[data-source-tab="gallery"]');
+    mediaTab.click();
+    await flush();
+
+    assert.equal(initialScan.aborted, false, 'switching to media tab must not abort in-flight gallery scan');
+    assert.ok(animations.some(a => a.role === 'wrap' && a.keyframes[0].height === '340px' && a.keyframes[1].height === '260px'), 'animates panels wrapper height');
+    assert.ok(animations.some(a => a.role === 'panel-0' && a.keyframes[1].transform === 'translate3d(-16px, 0, 0)'), 'exiting gallery panel slides left');
+    assert.ok(animations.some(a => a.role === 'panel-1' && a.keyframes[0].transform === 'translate3d(16px, 0, 0)'), 'entering media panel slides in from right');
+
+    // Finish forward animation and resolve background gallery scan while on media tab
+    animations.forEach(a => a.finish());
+    animations.length = 0;
+    assert.equal(panels[0].hidden, true);
+    assert.equal(panels[1].hidden, false);
+
+    initialScan.reply({
+        success: true,
+        data: {
+            attribute: 'pa_flavour',
+            attributes: [{ id: 'pa_flavour', label: 'Flavors' }],
+            gallery: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg' }],
+            rows: [{
+                id: 201,
+                label: 'Mango',
+                value: 'Mango',
+                separator_invalid: false,
+                current_image_id: 0,
+                current_image_url: '',
+                current_gallery_ids: [],
+                candidates: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg', ambiguous: false }],
+                suggested_image_id: 701,
+            }],
+        },
+    });
+    await flush();
+
+    // Switch back to gallery -> slides in reverse direction and shows resolved rows with zero extra request
+    measureCount = 0;
+    panelsWrap.getBoundingClientRect = () => {
+        measureCount += 1;
+        return measureCount === 1
+            ? { width: 920, height: 260 }
+            : { width: 920, height: 340 };
+    };
+    galleryTab.click();
+    await flush();
+
+    assert.equal(env.requests.length, 1, 'returning to gallery reuses background-resolved scan without refetching');
+    assert.ok(animations.some(a => a.role === 'panel-1' && a.keyframes[1].transform === 'translate3d(16px, 0, 0)'), 'exiting media panel slides right');
+    assert.ok(animations.some(a => a.role === 'panel-0' && a.keyframes[0].transform === 'translate3d(-16px, 0, 0)'), 'entering gallery panel slides in from left');
+    assert.equal(panels[0].querySelectorAll('tbody tr').length, 1);
+    assert.match(panels[0].textContent, /Mango/);
+});

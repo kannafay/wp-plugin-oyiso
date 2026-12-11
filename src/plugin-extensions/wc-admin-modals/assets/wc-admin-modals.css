@@ -1206,8 +1206,28 @@
     gap: 12px;
 }
 
-.oyiso-wc-modal-body--flex.oyiso-wc-vim-body > .oyiso-wc-collapsible:not(.is-open) {
-    margin-block-start: -12px;
+.oyiso-wc-vim-panels {
+    flex: 1 1 auto;
+    min-block-size: 0;
+}
+
+.oyiso-wc-vim-panel-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.oyiso-wc-vim-panel-inner > .oyiso-wc-collapsible:not(.is-open) {
+    margin-block-start: -10px;
+    pointer-events: none;
+}
+
+.oyiso-wc-vim-panel-subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
 .oyiso-wc-vim-toolbar {
@@ -1229,13 +1249,6 @@
     flex-wrap: wrap;
 }
 
-.oyiso-wc-vim-media-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
 .oyiso-wc-vim-bar-end {
     margin-inline-start: auto;
     display: inline-flex;
@@ -1244,14 +1257,28 @@
 }
 
 .oyiso-wc-vim-media-strip {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
     padding: 8px 10px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-md);
     background: var(--oyiso-sidebar);
 }
 
+.oyiso-wc-vim-media-strip-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding-block-start: 2px;
+}
+
 .oyiso-wc-vim-thumbs {
     display: flex;
+    flex: 1 1 260px;
     flex-wrap: wrap;
     gap: 7px;
     max-block-size: 86px;
@@ -1340,7 +1367,6 @@
     align-items: center;
     gap: 4px;
     flex-wrap: wrap;
-    margin-inline-start: auto;
 }
 
 .oyiso-wc-vim-filter-pill {

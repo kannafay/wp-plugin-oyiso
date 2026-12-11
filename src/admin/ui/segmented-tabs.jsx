@@ -129,7 +129,7 @@ export function useSlidingThumb(rootRef, activeSelector, dependencyKey) {
  * so React commits and mid-transition re-renders (e.g. sliding thumb updates) never
  * mutate panel visibility before `fromHeight` is measured or abort exit motion.
  */
-export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0, resetKey = 0 }) {
+export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, panelCount = 0, resetKey = 0, enabled = true }) {
     const displayedTab = useRef(active);
     const activeRef = useRef(active);
     activeRef.current = active;
@@ -156,6 +156,9 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
     }, [keyId, panelsWrapRef]);
 
     useLayoutEffect(() => {
+        if (!enabled) {
+            return undefined;
+        }
         const panelsWrap = mountedWrap
             || panelsWrapRef?.current
             || document.querySelector(`[data-settings-tab-panels="${escapeAttr(keyId)}"]`);
@@ -333,7 +336,7 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         enterAnim.addEventListener('cancel', clearEnter, { once: true });
 
         return undefined;
-    }, [active, keyId, mountedWrap, panelsWrapRef, panelCount, resetKey]);
+    }, [active, keyId, mountedWrap, panelsWrapRef, panelCount, resetKey, enabled]);
 
     useEffect(() => () => {
         const state = animStateRef.current;
@@ -440,10 +443,58 @@ export function SettingsSegmentedControl({
 }
 
 /**
- * Unified segmented tabs component supporting both:
+ * Self-contained animated tab panels container backed by `useAnimatedTabPanels`.
+ * Coordinates directional cross-slide (translate3d ±16px + opacity) and lockstep
+ * outer height/width transitions, while imperatively owning panel `.hidden` state.
+ */
+export function AnimatedTabPanels({
+    keyId,
+    active = 0,
+    panels = [],
+    resetKey = 0,
+    className = '',
+    panelClassName = '',
+    renderPanel = null,
+}) {
+    const panelsWrapRef = useRef(null);
+    const list = Array.isArray(panels) ? panels : [];
+    const attachPanelsWrap = useAnimatedTabPanels({
+        keyId,
+        active,
+        panelsWrapRef,
+        panelCount: list.length,
+        resetKey,
+    });
+
+    return (
+        <div
+            ref={attachPanelsWrap}
+            className={joinClasses('oyiso-settings-tab-panels', className)}
+            data-settings-tab-panels={keyId}
+        >
+            {list.map((panel, index) => (
+                <div
+                    key={panel?.key ?? `${String(panel?.value ?? panel?.title ?? index)}-${index}`}
+                    className={joinClasses('oyiso-settings-tab-content', panelClassName, panel?.panelClassName)}
+                    id={`${keyId}-panel-${index}`}
+                    role="tabpanel"
+                    aria-labelledby={`${keyId}-tab-${index}`}
+                    data-settings-tab={keyId}
+                    data-tab-index={index}
+                >
+                    {typeof renderPanel === 'function' ? renderPanel(panel, index) : (panel?.content ?? null)}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/**
+ * Unified segmented tabs component supporting:
  * - External server-rendered panels (omit `renderPanel`)
- * - Inline React-rendered panels (pass `renderPanel` and `tabs` / `titles`)
- * - Anonymous section tabs or value-bound form tabs (`values` / `tabs[].value` + `name`)
+ * - Inline React-rendered animated panels (pass `renderPanel` or `tabs[].content`)
+ * - Uncontrolled mode (default, with `revertEpoch` reset) or Controlled mode (`activeValue`)
+ * - Modal reopen reset (`resetKey`), per-tab icons, `disabled`, and `itemProps`
  */
 export function SettingsSegmentedTabs({
     keyId,
@@ -452,6 +503,8 @@ export function SettingsSegmentedTabs({
     values = null,
     name = '',
     value = '',
+    activeValue = undefined,
+    resetKey = 0,
     revertEpoch = 0,
     ariaLabel = '设置分组',
     size = 'md',
@@ -460,6 +513,9 @@ export function SettingsSegmentedTabs({
     renderBar = null,
     barClassName = '',
     panelsClassName = '',
+    panelClassName = '',
+    controlClassName = '',
+    listClassName = '',
 }) {
     const resolvedTitles = useMemo(() => (
         Array.isArray(tabs)
@@ -474,38 +530,49 @@ export function SettingsSegmentedTabs({
                 : null)
     ), [tabs, values]);
     const selectable = Array.isArray(resolvedValues) && resolvedValues.length > 0;
+    const isControlled = activeValue !== undefined;
 
-    const resolveIndex = val => {
-        if (!selectable) return 0;
-        const found = resolvedValues.indexOf(String(val ?? ''));
-        return found >= 0 ? found : 0;
-    };
+    const resolveIndex = useCallback(val => {
+        if (selectable) {
+            const found = resolvedValues.indexOf(String(val ?? ''));
+            return found >= 0 ? found : 0;
+        }
+        const numeric = Number(val);
+        return Number.isInteger(numeric) && numeric >= 0 && numeric < resolvedTitles.length ? numeric : 0;
+    }, [selectable, resolvedValues, resolvedTitles.length]);
 
-    const [active, setActive] = useState(() => resolveIndex(value));
+    const [internalActive, setInternalActive] = useState(() => resolveIndex(isControlled ? activeValue : value));
+    const active = isControlled ? resolveIndex(activeValue) : internalActive;
     const inputRef = useRef(null);
-    const panelsWrapRef = useRef(null);
     const revertRef = useRef(revertEpoch);
 
     useLayoutEffect(() => {
-        if (!selectable || revertRef.current === revertEpoch) return;
+        if (isControlled || !selectable || revertRef.current === revertEpoch) return;
         revertRef.current = revertEpoch;
         const nextIndex = resolveIndex(value);
-        setActive(nextIndex);
+        setInternalActive(nextIndex);
         if (inputRef.current) {
             inputRef.current.value = resolvedValues[nextIndex] ?? '';
         }
-    }, [revertEpoch, selectable, value, resolvedValues]);
+    }, [isControlled, revertEpoch, selectable, value, resolvedValues, resolveIndex]);
 
-    const attachPanelsWrap = useAnimatedTabPanels({
+    const hasInlinePanels = typeof renderPanel === 'function'
+        || (Array.isArray(tabs) && tabs.some(tab => tab && tab.content !== undefined));
+
+    useAnimatedTabPanels({
         keyId,
         active,
-        panelsWrapRef: typeof renderPanel === 'function' ? panelsWrapRef : null,
-        panelCount: resolvedTitles.length,
+        panelsWrapRef: null,
+        panelCount: hasInlinePanels ? 0 : resolvedTitles.length,
+        resetKey,
+        enabled: !hasInlinePanels,
     });
 
     const handleChange = nextIndex => {
         if (nextIndex === active) return;
-        setActive(nextIndex);
+        if (!isControlled) {
+            setInternalActive(nextIndex);
+        }
         const nextValue = selectable ? (resolvedValues[nextIndex] ?? '') : nextIndex;
         if (selectable && inputRef.current) {
             inputRef.current.value = nextValue;
@@ -517,12 +584,14 @@ export function SettingsSegmentedTabs({
     const controlItems = useMemo(() => resolvedTitles.map((title, index) => {
         const tab = Array.isArray(tabs) ? tabs[index] : null;
         return {
-            key: selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`,
-            id: `${keyId}-tab-${index}`,
+            key: tab?.key ?? (selectable ? `${resolvedValues[index]}-${index}` : `${title}-${index}`),
+            id: tab?.id ?? `${keyId}-tab-${index}`,
             value: index,
             label: tab?.label ?? title,
             icon: tab?.icon ?? null,
+            disabled: Boolean(tab?.disabled),
             controls: `${keyId}-panel-${index}`,
+            itemProps: tab?.itemProps,
         };
     }), [keyId, tabs, resolvedTitles, resolvedValues, selectable]);
 
@@ -533,6 +602,8 @@ export function SettingsSegmentedTabs({
             onValueChange={handleChange}
             ariaLabel={ariaLabel}
             size={size}
+            className={controlClassName}
+            listClassName={listClassName}
         >
             {selectable && name ? (
                 <input ref={inputRef} type="hidden" name={name} defaultValue={resolvedValues[active] ?? ''} />
@@ -540,7 +611,7 @@ export function SettingsSegmentedTabs({
         </SettingsSegmentedControl>
     );
 
-    if (typeof renderPanel !== 'function') {
+    if (!hasInlinePanels) {
         return tabBar;
     }
 
@@ -556,21 +627,15 @@ export function SettingsSegmentedTabs({
             {typeof renderBar === 'function'
                 ? renderBar(tabBar, active)
                 : <div className={joinClasses('oyiso-settings-tabbar', barClassName)}>{tabBar}</div>}
-            <div ref={attachPanelsWrap} className={joinClasses('oyiso-settings-tab-panels', panelsClassName)} data-settings-tab-panels={keyId}>
-                {panelItems.map((tab, index) => (
-                    <div
-                        key={selectable ? `${resolvedValues[index]}-${index}` : `${tab?.title ?? index}-${index}`}
-                        className="oyiso-settings-tab-content"
-                        id={keyId + '-panel-' + index}
-                        role="tabpanel"
-                        aria-labelledby={keyId + '-tab-' + index}
-                        data-settings-tab={keyId}
-                        data-tab-index={index}
-                    >
-                        {renderPanel(tab, index)}
-                    </div>
-                ))}
-            </div>
+            <AnimatedTabPanels
+                keyId={keyId}
+                active={active}
+                resetKey={resetKey}
+                panels={panelItems}
+                renderPanel={renderPanel}
+                className={panelsClassName}
+                panelClassName={panelClassName}
+            />
         </>
     );
 }
