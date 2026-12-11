@@ -1006,16 +1006,31 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 #oyiso-agent-panel .oyiso-agent-composer-actions [data-agent-cancel],
 .oyiso-agent-composer-actions [data-agent-cancel] {
-    border-color: transparent;
-    background: var(--oyiso-fg);
-    color: #fff;
-    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.2);
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+    box-shadow: 0 1px 2px rgba(220, 38, 38, 0.08);
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
 }
-#oyiso-agent-panel .oyiso-agent-composer-actions [data-agent-cancel]:hover:not(:disabled),
-.oyiso-agent-composer-actions [data-agent-cancel]:hover:not(:disabled) {
-    border-color: transparent;
-    background: #27314a;
-    color: #fff;
+#oyiso-agent-panel .oyiso-agent-composer-actions [data-agent-cancel]:is(:hover, :focus-visible):not(:disabled),
+.oyiso-agent-composer-actions [data-agent-cancel]:is(:hover, :focus-visible):not(:disabled) {
+    border-color: #fca5a5;
+    background: #fee2e2;
+    color: #b91c1c;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.14);
+}
+#oyiso-agent-panel .oyiso-agent-composer-actions [data-agent-cancel]:active:not(:disabled),
+.oyiso-agent-composer-actions [data-agent-cancel]:active:not(:disabled) {
+    transform: scale(0.95);
+}
+#oyiso-agent-panel .oyiso-agent-composer-actions [data-agent-cancel]:disabled,
+.oyiso-agent-composer-actions [data-agent-cancel]:disabled {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: var(--oyiso-destructive);
+    opacity: 0.65;
+    box-shadow: none;
+    cursor: default;
 }
 .oyiso-agent-composer-actions [data-agent-cancel] rect { fill: currentColor; stroke: none; }
 #oyiso-agent-panel .oyiso-agent-composer-actions .is-sending svg,

@@ -1,6 +1,6 @@
 import { flushSync, memo, useState } from '@wordpress/element';
 import { Checkbox } from '@base-ui/react/checkbox';
-import { ArrowUp, Check, FileText, Minus, Paperclip, Square } from 'lucide-react';
+import { ArrowUp, Check, FileText, Minus, Paperclip } from 'lucide-react';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
 function syncUpdate(fn) {
@@ -202,15 +202,18 @@ function Composer({ view, actions, modelPicker }) {
                         <ContextMeter context={view.context} />
                         <button
                             type="button"
-                            className="button oyiso-agent-composer-control"
+                            className={`button oyiso-agent-composer-control${view.stopping ? ' is-sending' : ''}`}
                             data-agent-cancel
                             aria-label={stopLabel}
                             title={stopLabel}
+                            aria-busy={String(!!view.stopping)}
                             hidden={!view.active}
                             disabled={view.stopping}
                             onClick={actions.cancel}
                         >
-                            <Square aria-hidden="true" />
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
+                            </svg>
                         </button>
                         <button
                             type="button"
