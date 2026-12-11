@@ -31,6 +31,10 @@
 }
 
 .oyiso-wc-modal-popup {
+    --oyiso-color-primary: #3858e9;
+    --oyiso-color-primary-hover: #2444d6;
+    --oyiso-color-primary-active: #1d39be;
+    --oyiso-color-primary-soft: rgba(56, 88, 233, 0.1);
     --oyiso-bg: #ffffff;
     --oyiso-fg: #141926;
     --oyiso-sidebar: #f7f9fc;
@@ -188,8 +192,12 @@
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
-.oyiso-wc-modal-close:focus-visible {
+.oyiso-wc-modal-close:focus-visible:not(:disabled) {
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-modal-close:hover:focus-visible:not(:disabled) {
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-wc-modal-close:disabled {
@@ -298,10 +306,6 @@
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
-.oyiso-wc-modal-popup .oyiso-wc-btn:focus-visible {
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
-}
-
 .oyiso-wc-modal-popup .oyiso-wc-btn--primary {
     border-color: transparent;
     background: var(--oyiso-color-primary, #3858e9);
@@ -358,6 +362,10 @@
     box-shadow: none;
 }
 
+.oyiso-wc-modal-popup .oyiso-wc-btn:focus-visible:not(:disabled) {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
 .oyiso-wc-modal-popup .oyiso-wc-btn:disabled {
     border-color: transparent;
     background: var(--oyiso-muted);
@@ -401,6 +409,10 @@
     min-block-size: 112px;
     padding: 10px 12px;
     resize: vertical;
+}
+
+.oyiso-wc-modal-popup :is(.oyiso-wc-input, .oyiso-wc-textarea, .oyiso-wc-select):hover:not(:disabled, :focus) {
+    border-color: #b7c5dd;
 }
 
 .oyiso-wc-modal-popup :is(.oyiso-wc-input, .oyiso-wc-textarea, .oyiso-wc-select):focus {
@@ -483,7 +495,7 @@
     line-height: 0;
 }
 
-.oyiso-wc-modal-popup .oyiso-choice-checkbox:hover:not([data-checked], [data-indeterminate], [data-disabled]) {
+.oyiso-wc-modal-popup .oyiso-choice-checkbox:hover:not([data-checked], [data-indeterminate], [data-disabled], :focus-visible) {
     border-color: #8b9ebe;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.7);
 }
@@ -500,7 +512,8 @@
     block-size: 11px;
 }
 
-.oyiso-wc-modal-popup .oyiso-choice-checkbox:focus-visible {
+.oyiso-wc-modal-popup .oyiso-choice-checkbox:focus-visible:not([data-disabled]) {
+    border-color: var(--oyiso-color-primary, #3858e9);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 

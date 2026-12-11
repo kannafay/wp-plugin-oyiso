@@ -158,6 +158,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-popup,
 .oyiso-settings-options,
 .oyiso-color-popover,
+.oyiso-rich-editor-link-popover,
 .oyiso-settings-drawer,
 .oyiso-settings-drawer-backdrop,
 .oyiso-settings-dialog,
@@ -233,6 +234,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
 .oyiso-settings-popup *,
 .oyiso-settings-options *,
 .oyiso-color-popover *,
+.oyiso-rich-editor-link-popover *,
 .oyiso-settings-toast *,
 .oyiso-settings-tooltip *,
 .oyiso-code-editor-portal *,
@@ -1514,7 +1516,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     background: var(--oyiso-bg);
     color: var(--oyiso-sidebar-fg);
     cursor: pointer;
-    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 .oyiso-store-refresh:hover:not(:disabled) {
@@ -1523,10 +1525,10 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     color: var(--oyiso-fg);
 }
 
-.oyiso-store-refresh:focus-visible {
+.oyiso-store-refresh:focus-visible:not(:disabled) {
     outline: none;
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 2px var(--oyiso-ring);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-store-refresh:disabled {
@@ -2349,7 +2351,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 /* Unify WordPress .button geometry across all states to prevent hover/state height jitter */
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2370,56 +2372,56 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     border-color: var(--oyiso-input);
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     border-color: #bdc9de;
     background: var(--oyiso-bg);
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     border-color: transparent;
     background: var(--oyiso-color-primary);
     color: #fff;
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus:not(:focus-visible) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus:not(:focus-visible) {
     outline: none;
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
     border-color: var(--oyiso-input);
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
     border-color: transparent;
     color: #fff;
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus-visible {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary).button-small {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary).button-small {
     min-height: 28px;
     min-block-size: 28px;
     padding: 0 10px;
@@ -2427,7 +2429,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     font-size: 12px;
 }
 
-:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
     border-color: transparent !important;
     background: var(--oyiso-muted) !important;
     color: var(--oyiso-muted-fg) !important;
@@ -2565,7 +2567,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transform: scale(0.96);
 }
 
-.oyiso-table-icon-btn:focus-visible {
+.oyiso-table-icon-btn:focus-visible:not(:disabled) {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -3229,7 +3231,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transform: scale(0.97);
 }
 
-.oyiso-var-chip:focus-visible {
+.oyiso-var-chip:focus-visible:not(:disabled) {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -3270,7 +3272,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea):hover:not(:disabled) {
+.oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select, textarea):hover:not(:disabled, :focus) {
     border-color: #b7c5dd;
 }
 
@@ -3320,7 +3322,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-rich-editor:hover {
+.oyiso-rich-editor:hover:not(:focus-within) {
     border-color: #b7c5dd;
 }
 
@@ -3528,6 +3530,11 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     line-height: 1.4;
     box-shadow: none;
     outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.oyiso-rich-editor-link-row input.oyiso-rich-editor-link-input:hover:not(:disabled, :focus) {
+    border-color: #b7c5dd;
 }
 
 .oyiso-rich-editor-link-row input.oyiso-rich-editor-link-input:focus {
@@ -3707,6 +3714,11 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     line-height: 1.4;
     box-shadow: none;
     outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.oyiso-color-popover input.oyiso-color-popover-hex:hover:not(:disabled, :focus) {
+    border-color: #b7c5dd;
 }
 
 .oyiso-color-popover input.oyiso-color-popover-hex:focus {
@@ -4539,6 +4551,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 .oyiso-code-editor .CodeMirror-dialog input.CodeMirror-search-field:focus {
     outline: none;
     border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-code-editor .CodeMirror-search-hint {
@@ -5142,7 +5155,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-settings-number:hover {
+.oyiso-settings-number:hover:not(:focus-within) {
     border-color: #b7c5dd;
 }
 
@@ -5244,8 +5257,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     background: #f43f5e;
 }
 
-.oyiso-switch:focus-visible {
+.oyiso-switch:focus-visible:not([data-disabled]) {
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-switch:hover:focus-visible:not([data-disabled]) {
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.08), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-switch[data-disabled] {
@@ -5326,8 +5343,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     line-height: 0;
 }
 
-.oyiso-setting-choice:hover :is(.oyiso-choice-checkbox, .oyiso-choice-radio):not([data-checked], [data-indeterminate], [data-disabled]),
-:is(.oyiso-choice-checkbox, .oyiso-choice-radio):hover:not([data-checked], [data-indeterminate], [data-disabled]) {
+.oyiso-setting-choice:hover :is(.oyiso-choice-checkbox, .oyiso-choice-radio):not([data-checked], [data-indeterminate], [data-disabled], :focus-visible),
+:is(.oyiso-choice-checkbox, .oyiso-choice-radio):hover:not([data-checked], [data-indeterminate], [data-disabled], :focus-visible) {
     border-color: #8b9ebe;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.7);
 }
@@ -5439,7 +5456,8 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     block-size: 11px;
 }
 
-:is(.oyiso-choice-checkbox, .oyiso-choice-radio):focus-visible {
+:is(.oyiso-choice-checkbox, .oyiso-choice-radio):focus-visible:not([data-disabled]) {
+    border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
@@ -5842,7 +5860,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     color: var(--oyiso-fg);
 }
 
-.oyiso-dependent-disclosure-reset:focus-visible {
+.oyiso-dependent-disclosure-reset:focus-visible:not(:disabled) {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -6090,7 +6108,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     color: var(--oyiso-fg);
 }
 
-.oyiso-combobox-refresh:focus-visible {
+.oyiso-combobox-refresh:focus-visible:not(:disabled) {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
@@ -6113,7 +6131,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-combobox:hover {
+.oyiso-combobox:hover:not(:focus-within) {
     border-color: #b7c5dd;
 }
 
@@ -6196,7 +6214,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.oyiso-settings-select:hover:not(:disabled) {
+.oyiso-settings-select:hover:not(:disabled, :focus-visible, [data-popup-open]) {
     border-color: #b7c5dd;
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.55), 0 0 0 0 rgba(56, 88, 233, 0);
 }
@@ -7289,8 +7307,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
-.oyiso-dialog-close:focus-visible {
+.oyiso-dialog-close:focus-visible:not(:disabled) {
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-dialog-close:hover:focus-visible:not(:disabled) {
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1), 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-dialog-close:disabled {
@@ -7597,14 +7619,18 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     line-height: 1;
     cursor: pointer;
     outline: none;
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-command-esc:hover,
-.oyiso-command-esc:focus-visible {
+.oyiso-command-esc:hover {
     border-color: #c2cfe3;
     background: #eef2f8;
     color: var(--oyiso-fg);
+}
+
+.oyiso-command-esc:focus-visible {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-command-scroll {
@@ -7820,14 +7846,19 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-command-empty-reset:hover,
-.oyiso-command-empty-reset:focus-visible {
+.oyiso-command-empty-reset:hover {
     border-color: #c2cfe3;
     background: var(--oyiso-sidebar);
     color: var(--oyiso-fg);
+}
+
+.oyiso-command-empty-reset:focus-visible {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-command-footer {
@@ -8294,7 +8325,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     }
 
     /* Counter WordPress core <=782px forms.min.css overrides on custom controls & buttons */
-    :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup) :is(.button, .button-primary, .button-secondary) {
+    :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary) {
         min-height: 36px;
         min-block-size: 36px;
         padding: 0 12px;
@@ -8817,11 +8848,6 @@ body.oyiso-welcome-open {
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
-.oyiso-welcome-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--oyiso-ring);
-}
-
 .oyiso-welcome-btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
@@ -8863,6 +8889,15 @@ body.oyiso-welcome-open {
 .oyiso-welcome-btn-ghost:hover:not(:disabled) {
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+}
+
+.oyiso-welcome-btn:focus-visible:not(:disabled) {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-welcome-btn-secondary:focus-visible:not(:disabled) {
+    border-color: var(--oyiso-color-primary);
 }
 
 /* Right Capability Preview Card */

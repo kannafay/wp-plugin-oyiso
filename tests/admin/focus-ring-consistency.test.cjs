@@ -1,0 +1,68 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+test('settings.css keeps focused input border blue when hovered and scopes tokens to portaled popovers', () => {
+    const css = read('src/admin/assets/settings.css');
+
+    assert.match(
+        css,
+        /\.oyiso-setting-body\s+:is\([^)]+\):hover:not\(:disabled,\s*:focus\)\s*\{\s*border-color:\s*#b7c5dd;\s*\}/,
+        'settings input hover rule must exclude :focus so hover never overrides the primary blue focus border'
+    );
+    assert.doesNotMatch(
+        css,
+        /\.oyiso-setting-body\s+:is\([^)]+\):hover:not\(:disabled\)\s*\{/,
+        'legacy higher-specificity :hover:not(:disabled) selector must not remain on settings inputs'
+    );
+    assert.match(
+        css,
+        /\.oyiso-rich-editor-link-popover[\s\S]*--oyiso-color-primary:\s*#3858e9;[\s\S]*--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/,
+        'portaled rich-editor link popover must inherit primary blue and ring tokens'
+    );
+    assert.match(css, /\.oyiso-rich-editor:hover:not\(:focus-within\)/);
+    assert.match(css, /\.oyiso-settings-number:hover:not\(:focus-within\)/);
+    assert.match(css, /\.oyiso-combobox:hover:not\(:focus-within\)/);
+    assert.match(css, /\.oyiso-settings-select:hover:not\(:disabled,\s*:focus-visible,\s*\[data-popup-open\]\)/);
+    assert.match(css, /\.oyiso-store-refresh:focus-visible:not\(:disabled\)/);
+    assert.match(css, /\.oyiso-table-icon-btn:focus-visible:not\(:disabled\)/);
+    assert.match(css, /\.oyiso-var-chip:focus-visible:not\(:disabled\)/);
+    assert.match(css, /\.oyiso-switch:hover:focus-visible:not\(\[data-disabled\]\)[\s\S]*0 0 0 3px var\(--oyiso-ring\)/);
+    assert.match(css, /\.oyiso-dialog-close:hover:focus-visible:not\(:disabled\)[\s\S]*0 0 0 3px var\(--oyiso-ring\)/);
+    assert.match(css, /:is\(\.oyiso-choice-checkbox,\s*\.oyiso-choice-radio\):hover:not\(\[data-checked\],\s*\[data-indeterminate\],\s*\[data-disabled\],\s*:focus-visible\)/);
+});
+
+test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue 3px focus rings', () => {
+    const adminTheme = read('src/admin/assets/admin-theme.css');
+    assert.match(adminTheme, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(adminTheme, /\.oyiso-settings\s+:is\(input\[type="text"\][^)]+\):focus\s*\{[\s\S]*?box-shadow:\s*0 0 0 3px var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\);/);
+
+    const modals = read('src/admin/assets/modals.css');
+    assert.match(modals, /\.oyiso-confirm-dialog\s*\{[^}]*--oyiso-color-primary:\s*#3858e9;[^}]*--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(modals, /\.oyiso-confirm-dialog__close:hover:focus-visible:not\(:disabled\)/);
+
+    const modelSettings = read('src/ai-agent/assets/model-settings.css');
+    assert.match(modelSettings, /\.oyiso-agent-provider-fields\s+:is\(input:not\(\[type="checkbox"\]\),\s*select,\s*textarea\):hover:not\(:disabled,\s*:focus\)/);
+    assert.match(modelSettings, /\.oyiso-agent-provider-fields\s+:is\(input:not\(\[type="checkbox"\]\),\s*select,\s*textarea\):focus\s*\{[\s\S]*?box-shadow:\s*0 0 0 3px var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\);/);
+
+    const agent = read('src/ai-agent/assets/agent.css');
+    assert.match(agent, /\.oyiso-agent-composer-surface:hover:not\(:focus-within\)/);
+    assert.match(agent, /\.oyiso-agent-table-icon-btn:focus-visible:not\(:disabled\)/);
+
+    const wcModals = read('src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css');
+    assert.match(wcModals, /\.oyiso-wc-modal-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*#3858e9;[\s\S]*?--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(wcModals, /\.oyiso-wc-modal-popup\s+:is\(\.oyiso-wc-input,\s*\.oyiso-wc-textarea,\s*\.oyiso-wc-select\):hover:not\(:disabled,\s*:focus\)/);
+    assert.ok(
+        wcModals.indexOf('.oyiso-wc-modal-popup .oyiso-wc-btn:focus-visible:not(:disabled)') >
+        wcModals.indexOf('.oyiso-wc-modal-popup .oyiso-wc-btn--ghost:hover:not(:disabled)'),
+        'wc modal button :focus-visible rule must come after button hover rules'
+    );
+
+    const checkout = read('src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css');
+    assert.match(checkout, /\.oyiso-accent-pill:hover:not\(:focus-within\)/);
+    assert.doesNotMatch(checkout, /var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.1[468]\)\)/);
+});

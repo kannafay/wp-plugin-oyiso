@@ -840,7 +840,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     background: #23262e;
 }
 
-.oyiso-maintenance-template-card:hover .oyiso-maintenance-template-stage {
+.oyiso-maintenance-template-card:hover:not([data-selected="true"], :focus-visible) .oyiso-maintenance-template-stage {
     border-color: #b7c5dd;
 }
 
@@ -850,12 +850,12 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 
 .oyiso-maintenance-template-card[data-selected="true"] .oyiso-maintenance-template-stage {
     border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.14));
+    box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-maintenance-template-card:focus-visible .oyiso-maintenance-template-stage {
     border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.18));
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-tpl-mini {
@@ -1125,13 +1125,13 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-accent-pill:hover {
+.oyiso-accent-pill:hover:not(:focus-within) {
     border-color: #b7c5dd;
 }
 
 .oyiso-accent-pill:focus-within {
     border-color: var(--oyiso-color-primary, #3858e9);
-    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.16));
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-settings .button.oyiso-icon-btn.oyiso-accent-reset-btn {

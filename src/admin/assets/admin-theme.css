@@ -10,6 +10,8 @@ body {
     --oyiso-color-primary-active: var(--oyiso-admin-theme-color-darker-20);
     --oyiso-color-primary-soft: color-mix(in srgb, var(--oyiso-color-primary) 6%, #fff);
     --oyiso-color-accent-border: color-mix(in srgb, var(--oyiso-color-primary) 25%, #fff);
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-ring: color-mix(in srgb, var(--oyiso-color-primary) 22%, transparent);
     --oyiso-radius-xs: 5px;
     --oyiso-radius-sm: 6px;
     --oyiso-radius-md: 8px;
@@ -358,7 +360,7 @@ body {
 .oyiso-settings :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="search"], input[type="email"], textarea, select):focus {
     border-color: var(--oyiso-color-primary);
     outline: none;
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-settings :is(input[type="checkbox"], input[type="radio"]) {
@@ -367,5 +369,5 @@ body {
 
 .oyiso-settings :is(input[type="checkbox"], input[type="radio"]):focus {
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
