@@ -38,8 +38,11 @@ export function QuickAttributesModal({ session, onClose }) {
     tabRef.current = tab;
     const textRef = useRef(text);
     textRef.current = text;
+    const previewRef = useRef(preview);
+    previewRef.current = preview;
 
     const cachedTermsRef = useRef(null);
+    const cachedPreviewRef = useRef(null);
     const previewTimerRef = useRef(null);
     const requestsRef = useRef({ preview: null, terms: null, submit: null });
 
@@ -62,9 +65,10 @@ export function QuickAttributesModal({ session, onClose }) {
         cancelRequest('terms');
         cancelRequest('submit');
         cachedTermsRef.current = null;
+        cachedPreviewRef.current = null;
     }, [cancelPreview, cancelRequest]);
 
-    const runPreview = useCallback((rawValue, activeSession) => {
+    const runPreview = useCallback((rawValue, activeSession, { reuseCached = false } = {}) => {
         cancelPreview();
         const curSession = activeSession || sessionRef.current;
         if (!curSession || submittingRef.current || tabRef.current !== 'new') {
@@ -72,19 +76,33 @@ export function QuickAttributesModal({ session, onClose }) {
         }
         const raw = String(rawValue ?? textRef.current ?? '').trim();
         if (!raw || !curSession.taxonomy) {
+            cachedPreviewRef.current = null;
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
             return;
         }
 
+        if (
+            reuseCached
+            && previewRef.current.status === 'active'
+            && cachedPreviewRef.current
+            && cachedPreviewRef.current.sessionId === curSession.id
+            && cachedPreviewRef.current.taxonomy === curSession.taxonomy
+            && cachedPreviewRef.current.raw === raw
+        ) {
+            return;
+        }
+
+        cachedPreviewRef.current = null;
         setPreview({ status: 'loading', data: null, message: '正在解析属性值…' });
         const sessionId = curSession.id;
+        const taxonomy = curSession.taxonomy;
         const req = sendAjax({
             url: curSession.config.ajaxurl,
             timeout: 30000,
             data: {
                 action: curSession.config.previewAction,
                 nonce: curSession.config.nonce,
-                taxonomy: curSession.taxonomy,
+                taxonomy,
                 values: raw,
             },
         });
@@ -114,6 +132,7 @@ export function QuickAttributesModal({ session, onClose }) {
                 });
                 return;
             }
+            cachedPreviewRef.current = { sessionId, taxonomy, raw };
             setPreview({ status: 'active', data: resp.data, message: '' });
         });
     }, [cancelPreview]);
@@ -132,6 +151,7 @@ export function QuickAttributesModal({ session, onClose }) {
 
         if (force) {
             cachedTermsRef.current = null;
+            cachedPreviewRef.current = null;
         }
 
         cancelRequest('terms');
@@ -250,7 +270,7 @@ export function QuickAttributesModal({ session, onClose }) {
         if (nextTab === 'existing') {
             fetchTerms(sessionRef.current);
         } else {
-            runPreview(textRef.current, sessionRef.current);
+            runPreview(textRef.current, sessionRef.current, { reuseCached: true });
             window.setTimeout(() => {
                 textareaRef.current?.focus({ preventScroll: true });
             }, 60);
@@ -261,6 +281,7 @@ export function QuickAttributesModal({ session, onClose }) {
         const nextValue = event.target.value;
         setText(nextValue);
         textRef.current = nextValue;
+        cachedPreviewRef.current = null;
         cancelPreview();
         if (!nextValue.trim()) {
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });

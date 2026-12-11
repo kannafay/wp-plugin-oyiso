@@ -522,6 +522,25 @@ test('QuickAttributesModal animates tab cross-slide + width/height transitions a
         { height: '239px' },
     ]);
     assert.equal(panels[1].style.width, '578px', 'pins exiting panel at unscaled layout width');
+    // After an explicit refresh on tab 1, returning to tab 0 refreshes preview once
+    assert.equal(env.requests.length, 4, 're-previews once after explicit terms refresh');
+    env.requests[3].reply({
+        success: true,
+        data: { total: 2, new_vals: [], existing: [{ id: 1, name: 'Mango' }, { id: 2, name: 'Peach' }] },
+    });
+    await flush();
+    assert.equal(previewBox.classList.contains('oyiso-qa-preview-active'), true);
+
+    // Switching away and returning WITHOUT refresh or edits must reuse completed preview without refetching
+    animations.forEach(a => a.finish());
+    env.window.document.querySelector('.oyiso-qa-tab[data-tab="existing"]').click();
+    await flush();
+    animations.forEach(a => a.finish());
+    env.window.document.querySelector('.oyiso-qa-tab[data-tab="new"]').click();
+    await flush();
+    assert.equal(env.requests.length, 4, 'does not refetch preview when returning to tab 0 with unchanged active result');
+    assert.equal(previewBox.classList.contains('oyiso-qa-preview-active'), true);
+    assert.equal(previewBox.classList.contains('oyiso-qa-preview-loading'), false);
 
     // Switch back to existing tab and close -> must not jump back to tab 0 during close fade-out
     animations.forEach(a => a.finish());
