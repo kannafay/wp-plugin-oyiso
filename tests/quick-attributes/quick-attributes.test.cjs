@@ -424,7 +424,7 @@ test('separator-only input blocks empty submission, Ctrl+Enter submits, and inli
     assert.equal(f.isOpen(), false);
 });
 
-test('existing tab marks already-attached terms, scopes select-all/deselect-all, and Escape clears search first', async t => {
+test('existing tab syncs pre-selected WC terms bidirectionally and Escape clears search first', async t => {
     const f = fixture(t);
     await f.open();
     await f.click('.oyiso-qa-tab[data-tab="existing"]');
@@ -443,22 +443,24 @@ test('existing tab marks already-attached terms, scopes select-all/deselect-all,
 
     const items = Array.from(f.window.document.querySelectorAll('.oyiso-qa-term-item'));
     assert.equal(items.length, 3);
-    assert.equal(items[0].classList.contains('is-attached'), true, 'marks already-attached term');
-    assert.equal(items[0].querySelector('.oyiso-wc-qa-term-badge')?.textContent, '已添加');
-    assert.equal(items[0].querySelector('.oyiso-qa-term-check').hasAttribute('data-disabled'), true);
+    assert.equal(items[0].classList.contains('is-selected'), true, 'pre-selects terms already attached in WC');
+    assert.equal(items[0].querySelector('.oyiso-qa-term-check').hasAttribute('data-disabled'), false, 'keeps already-attached term interactive');
+    assert.equal(f.$('.oyiso-qa-term-count').text(), '已选 1 / 共 3 个');
 
     const selectAll = f.window.document.querySelector('.oyiso-qa-select-all');
     const deselectAll = f.window.document.querySelector('.oyiso-qa-deselect-all');
     const doBtn = f.window.document.querySelector('.oyiso-qa-modal-do');
     assert.equal(selectAll.disabled, false);
-    assert.equal(deselectAll.disabled, true);
+    assert.equal(deselectAll.disabled, false);
+    assert.equal(doBtn.disabled, true, 'confirm stays disabled until selection differs from WC');
+    assert.equal(doBtn.textContent.trim(), '确定同步');
 
-    // Select all only picks non-attached terms (2 of 3) and then disables itself
+    // Select all picks all 3 (adding 2 net new) and disables select-all
     selectAll.click();
     await flush();
+    assert.equal(doBtn.disabled, false);
     assert.equal(doBtn.textContent.trim(), '确定添加 (2)');
-    assert.equal(selectAll.disabled, true, 'select-all disables once all visible selectable terms are checked');
-    assert.equal(deselectAll.disabled, false);
+    assert.equal(selectAll.disabled, true, 'select-all disables once all visible terms are checked');
 
     // Search narrows list; Escape clears search without closing modal
     const searchInput = f.window.document.querySelector('.oyiso-qa-term-search');
@@ -472,4 +474,40 @@ test('existing tab marks already-attached terms, scopes select-all/deselect-all,
     assert.equal(searchInput.value, '', 'Escape clears active search input');
     assert.equal(f.isOpen(), true, 'Escape with search query keeps modal open');
     assert.equal(f.window.document.querySelectorAll('.oyiso-qa-term-item').length, 3);
+
+    // Uncheck Lemon (11) & Mint & Ice (13), leaving only Mango (12) -> mixed add + remove syncs cleanly to WC
+    const currentItems = Array.from(f.window.document.querySelectorAll('.oyiso-qa-term-item'));
+    currentItems[0].querySelector('.oyiso-qa-term-check').click();
+    currentItems[2].querySelector('.oyiso-qa-term-check').click();
+    await flush();
+    assert.equal(doBtn.textContent.trim(), '确定同步 (1)');
+    doBtn.click();
+    await flush();
+    assert.equal(f.isOpen(), false);
+    assert.deepEqual(Array.from(f.$('.attribute_values[data-taxonomy="pa_flavour"]').val()), ['12']);
+
+    // Reopen -> only Mango (12) is checked; unchecking all removes it from WC
+    await f.open();
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
+    f.requests[1].reply({
+        success: true,
+        data: {
+            terms: [
+                { id: 11, name: 'Lemon' },
+                { id: 12, name: 'Mango' },
+                { id: 13, name: 'Mint & Ice' },
+            ],
+        },
+    });
+    await flush();
+    assert.equal(f.$('.oyiso-qa-term-count').text(), '已选 1 / 共 3 个');
+    f.window.document.querySelector('.oyiso-qa-deselect-all').click();
+    await flush();
+    const removeBtn = f.window.document.querySelector('.oyiso-qa-modal-do');
+    assert.equal(removeBtn.disabled, false);
+    assert.equal(removeBtn.textContent.trim(), '确定移除 (1)');
+    removeBtn.click();
+    await flush();
+    assert.equal(f.isOpen(), false);
+    assert.deepEqual(Array.from(f.$('.attribute_values[data-taxonomy="pa_flavour"]').val() || []), []);
 });

@@ -946,17 +946,12 @@
     transition: background-color 120ms ease;
 }
 
-.oyiso-wc-qa-term-item:hover:not(.is-attached) {
+.oyiso-wc-qa-term-item:hover {
     background: var(--oyiso-sidebar);
 }
 
 .oyiso-wc-qa-term-item.is-selected {
     background: color-mix(in srgb, var(--oyiso-color-primary, #3858e9) 6%, #ffffff);
-}
-
-.oyiso-wc-qa-term-item.is-attached {
-    color: var(--oyiso-muted-fg);
-    cursor: default;
 }
 
 .oyiso-wc-qa-term-name {
@@ -965,17 +960,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.oyiso-wc-qa-term-badge {
-    flex: none;
-    padding: 1px 6px;
-    border-radius: var(--oyiso-radius-xs);
-    background: var(--oyiso-muted);
-    color: var(--oyiso-muted-fg);
-    font-size: 11px;
-    font-weight: 500;
-    line-height: 1.5;
 }
 
 .oyiso-wc-qa-empty {

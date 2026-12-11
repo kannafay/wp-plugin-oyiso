@@ -27,12 +27,24 @@
         });
     }
 
-    function applyTerms(taxonomy, terms) {
+    function applyTerms(taxonomy, terms, options) {
         var $select = findAttributeSelect(taxonomy);
         if (!$select.length) {
             throw new Error('Attribute selector is unavailable');
         }
+        var replaceIds = options && Array.isArray(options.replaceIds)
+            ? $.map(options.replaceIds, function (id) { return String(id); })
+            : null;
         var selected = readSelectedIds($select);
+        if (replaceIds) {
+            var replaceSet = {};
+            $.each(replaceIds, function (_, id) {
+                replaceSet[id] = true;
+            });
+            selected = $.grep(selected, function (id) {
+                return !replaceSet[id];
+            });
+        }
         $.each(terms, function (_, term) {
             var id = String(term.id);
             var hasOption = $select.find('option').filter(function () {
