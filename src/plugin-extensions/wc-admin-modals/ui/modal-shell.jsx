@@ -27,6 +27,7 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
     const nodeRef = useRef(null);
     const lastHeightRef = useRef(null);
     const lastResetRef = useRef(resetKey);
+    const lastEnabledRef = useRef(enabled);
     const animRef = useRef(null);
     const [mountedNode, setMountedNode] = useState(null);
 
@@ -56,7 +57,9 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
     useLayoutEffect(() => {
         const el = mountedNode || nodeRef.current;
         const resetChanged = lastResetRef.current !== resetKey;
+        const justEnabled = !lastEnabledRef.current && enabled;
         lastResetRef.current = resetKey;
+        lastEnabledRef.current = enabled;
 
         if (!el) {
             cancelAnim();
@@ -84,6 +87,7 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         if (
             !enabled
+            || justEnabled
             || reducedMotion
             || resetChanged
             || prevHeight === null

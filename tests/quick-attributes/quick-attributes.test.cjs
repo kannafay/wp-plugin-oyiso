@@ -384,3 +384,92 @@ test('switching tabs keeps in-flight preview and terms requests alive without ab
     await f.click('.oyiso-qa-tab[data-tab="new"]');
     assertIdle(f);
 });
+
+test('separator-only input blocks empty submission, Ctrl+Enter submits, and inline retry recovers errors', async t => {
+    const f = fixture(t);
+    await f.open();
+
+    // Delimiters only must not fire preview AJAX or enable primary submit
+    await f.type(' , ， | \n ');
+    f.timers.advance(250);
+    await flush();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.window.document.querySelector('.oyiso-qa-modal-do').disabled, true);
+    assert.match(f.$('#oyiso-qa-modal-preview').text(), /未识别到有效属性值/);
+
+    // Valid input enables submit with deduped count; preview failure shows inline retry button
+    await f.type('Mango, mango, Mint');
+    assert.equal(f.window.document.querySelector('.oyiso-qa-modal-do').textContent.trim(), '确定添加 (2)');
+    f.timers.advance(200);
+    await flush();
+    assert.equal(f.requests.length, 1);
+    f.requests[0].reply({ success: false, data: { message: '预览异常' } });
+    await flush();
+    const retryBtn = f.window.document.querySelector('.oyiso-wc-qa-retry-btn');
+    assert.ok(retryBtn, 'preview error renders inline retry button');
+    retryBtn.click();
+    await flush();
+    assert.equal(f.requests.length, 2, 'retry button re-triggers preview');
+    f.requests[1].reply({ success: true, data: { total: 2, new_vals: ['Mango', 'Mint'], existing: [] } });
+    await flush();
+    assert.equal(f.$('#oyiso-qa-modal-preview').hasClass('oyiso-qa-preview-active'), true);
+
+    // Ctrl+Enter submits directly from textarea
+    const area = f.window.document.querySelector('#oyiso-qa-modal-textarea');
+    area.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(f.requests.length, 3, 'Ctrl+Enter submits from textarea');
+    f.requests[2].reply(added([{ id: 41, name: 'Mango' }, { id: 42, name: 'Mint' }]));
+    await flush();
+    assert.equal(f.isOpen(), false);
+});
+
+test('existing tab marks already-attached terms, scopes select-all/deselect-all, and Escape clears search first', async t => {
+    const f = fixture(t);
+    await f.open();
+    await f.click('.oyiso-qa-tab[data-tab="existing"]');
+    // id 11 (Lemon) is pre-selected in fixture <select>
+    f.requests[0].reply({
+        success: true,
+        data: {
+            terms: [
+                { id: 11, name: 'Lemon' },
+                { id: 12, name: 'Mango' },
+                { id: 13, name: 'Mint & Ice' },
+            ],
+        },
+    });
+    await flush();
+
+    const items = Array.from(f.window.document.querySelectorAll('.oyiso-qa-term-item'));
+    assert.equal(items.length, 3);
+    assert.equal(items[0].classList.contains('is-attached'), true, 'marks already-attached term');
+    assert.equal(items[0].querySelector('.oyiso-wc-qa-term-badge')?.textContent, '已添加');
+    assert.equal(items[0].querySelector('.oyiso-qa-term-check').hasAttribute('data-disabled'), true);
+
+    const selectAll = f.window.document.querySelector('.oyiso-qa-select-all');
+    const deselectAll = f.window.document.querySelector('.oyiso-qa-deselect-all');
+    const doBtn = f.window.document.querySelector('.oyiso-qa-modal-do');
+    assert.equal(selectAll.disabled, false);
+    assert.equal(deselectAll.disabled, true);
+
+    // Select all only picks non-attached terms (2 of 3) and then disables itself
+    selectAll.click();
+    await flush();
+    assert.equal(doBtn.textContent.trim(), '确定添加 (2)');
+    assert.equal(selectAll.disabled, true, 'select-all disables once all visible selectable terms are checked');
+    assert.equal(deselectAll.disabled, false);
+
+    // Search narrows list; Escape clears search without closing modal
+    const searchInput = f.window.document.querySelector('.oyiso-qa-term-search');
+    setReactValue(f.window, searchInput, 'nonexistent');
+    await flush();
+    assert.equal(f.window.document.querySelectorAll('.oyiso-qa-term-item').length, 0);
+    assert.equal(deselectAll.disabled, true, 'deselect-all disables when 0 filtered items are selected');
+
+    searchInput.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(searchInput.value, '', 'Escape clears active search input');
+    assert.equal(f.isOpen(), true, 'Escape with search query keeps modal open');
+    assert.equal(f.window.document.querySelectorAll('.oyiso-qa-term-item').length, 3);
+});

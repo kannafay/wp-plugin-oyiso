@@ -5,6 +5,22 @@ import { SettingsSegmentedControl, useAnimatedTabPanels } from '../../../admin/u
 import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 const PREVIEW_HINT = '输入后自动区分新建与复用项';
+const PREVIEW_EMPTY_HINT = '未识别到有效属性值，请使用逗号、竖线或换行分隔';
+
+function parseInputValues(raw) {
+    const parts = String(raw || '').split(/[,，|\n\r]+/);
+    const unique = [];
+    const seen = new Set();
+    for (const part of parts) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(trimmed);
+    }
+    return unique;
+}
 
 function validTerms(terms) {
     return Array.isArray(terms) && terms.every(term => (
@@ -26,6 +42,7 @@ export function QuickAttributesModal({ session, onClose }) {
     const [existingError, setExistingError] = useState('');
 
     const textareaRef = useRef(null);
+    const searchInputRef = useRef(null);
     const panelsWrapRef = useRef(null);
     const lastSessionRef = useRef(null);
     if (session) lastSessionRef.current = session;
@@ -78,10 +95,17 @@ export function QuickAttributesModal({ session, onClose }) {
         const sessionId = curSession.id;
         const taxonomy = curSession.taxonomy;
         const raw = String(rawValue ?? textRef.current ?? '').trim();
+        const parsed = parseInputValues(raw);
         if (!raw || !taxonomy) {
             cancelPreview();
             cachedPreviewRef.current = null;
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
+            return;
+        }
+        if (!parsed.length) {
+            cancelPreview();
+            cachedPreviewRef.current = null;
+            setPreview({ status: 'hint', data: null, message: PREVIEW_EMPTY_HINT });
             return;
         }
 
@@ -310,6 +334,11 @@ export function QuickAttributesModal({ session, onClose }) {
 
         if (nextTab === 'existing') {
             fetchTerms(sessionRef.current);
+            window.setTimeout(() => {
+                if (tabRef.current === 'existing' && sessionRef.current) {
+                    searchInputRef.current?.focus({ preventScroll: true });
+                }
+            }, 60);
         } else {
             runPreview(textRef.current, sessionRef.current, { reuseCached: true });
             window.setTimeout(() => {
@@ -329,6 +358,10 @@ export function QuickAttributesModal({ session, onClose }) {
         const raw = nextValue.trim();
         if (!raw) {
             setPreview({ status: 'hint', data: null, message: PREVIEW_HINT });
+            return;
+        }
+        if (!parseInputValues(raw).length) {
+            setPreview({ status: 'hint', data: null, message: PREVIEW_EMPTY_HINT });
             return;
         }
         const curSession = sessionRef.current;
@@ -351,14 +384,35 @@ export function QuickAttributesModal({ session, onClose }) {
         }
     };
 
+    const attachedIds = useMemo(() => {
+        const ids = displaySession?.existingSelectedIds;
+        if (!Array.isArray(ids) || !ids.length) return new Set();
+        return new Set(ids.map(id => String(id)));
+    }, [displaySession]);
+
+    const parsedValues = useMemo(() => parseInputValues(text), [text]);
+
     const filteredTerms = useMemo(() => {
         const q = search.trim().toLowerCase();
         if (!q) return terms;
         return terms.filter(term => term.name.toLowerCase().includes(q));
     }, [terms, search]);
 
+    const selectableFilteredTerms = useMemo(
+        () => filteredTerms.filter(term => !attachedIds.has(String(term.id))),
+        [filteredTerms, attachedIds]
+    );
+
+    const selectedFilteredCount = useMemo(
+        () => selectableFilteredTerms.reduce((count, term) => count + (selectedIds.has(String(term.id)) ? 1 : 0), 0),
+        [selectableFilteredTerms, selectedIds]
+    );
+
+    const allFilteredSelected = selectableFilteredTerms.length > 0 && selectedFilteredCount === selectableFilteredTerms.length;
+
     const toggleTerm = useCallback((termId, checked) => {
         const id = String(termId);
+        if (attachedIds.has(id)) return;
         setExistingError('');
         setSelectedIds(prev => {
             const next = new Set(prev);
@@ -366,13 +420,13 @@ export function QuickAttributesModal({ session, onClose }) {
             else next.delete(id);
             return next;
         });
-    }, []);
+    }, [attachedIds]);
 
     const handleSelectAll = () => {
         setExistingError('');
         setSelectedIds(prev => {
             const next = new Set(prev);
-            filteredTerms.forEach(term => next.add(String(term.id)));
+            selectableFilteredTerms.forEach(term => next.add(String(term.id)));
             return next;
         });
     };
@@ -385,7 +439,7 @@ export function QuickAttributesModal({ session, onClose }) {
         }
         setSelectedIds(prev => {
             const next = new Set(prev);
-            filteredTerms.forEach(term => next.delete(String(term.id)));
+            selectableFilteredTerms.forEach(term => next.delete(String(term.id)));
             return next;
         });
     };
@@ -397,7 +451,10 @@ export function QuickAttributesModal({ session, onClose }) {
         }
 
         if (tabRef.current === 'existing') {
-            const chosen = terms.filter(term => selectedIds.has(String(term.id)));
+            const chosen = terms.filter(term => {
+                const id = String(term.id);
+                return selectedIds.has(id) && !attachedIds.has(id);
+            });
             if (!chosen.length) return;
             setSubmitting(true);
             submittingRef.current = true;
@@ -415,7 +472,7 @@ export function QuickAttributesModal({ session, onClose }) {
         }
 
         const raw = String(textRef.current || '').trim();
-        if (!raw) return;
+        if (!parseInputValues(raw).length) return;
 
         cancelPreview();
         setSubmitting(true);
@@ -512,10 +569,10 @@ export function QuickAttributesModal({ session, onClose }) {
 
     const canSubmit = tab === 'existing'
         ? selectedIds.size > 0
-        : text.trim().length > 0;
+        : parsedValues.length > 0;
     const submitCount = tab === 'existing'
         ? selectedIds.size
-        : (preview.status === 'active' && preview.data?.total > 0 ? preview.data.total : 0);
+        : (preview.status === 'active' && preview.data?.total > 0 ? preview.data.total : parsedValues.length);
     const submitLabel = submitting
         ? '正在添加…'
         : submitCount > 0
@@ -594,6 +651,12 @@ export function QuickAttributesModal({ session, onClose }) {
                                 placeholder={'例：\n红色,蓝色\n绿色|黑色\n白色'}
                                 onChange={handleTextChange}
                                 onBlur={handleTextBlur}
+                                onKeyDown={event => {
+                                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !submittingRef.current && parseInputValues(textRef.current).length > 0) {
+                                        event.preventDefault();
+                                        handleSubmit();
+                                    }
+                                }}
                             />
                             <div ref={previewHeightRef} id="oyiso-qa-modal-preview" className={previewClassName} role="status" aria-live="polite">
                                 {preview.status === 'loading' ? (
@@ -633,7 +696,11 @@ export function QuickAttributesModal({ session, onClose }) {
                                                     </span>
                                                 ))}
                                                 {preview.data.existing.map(item => (
-                                                    <span key={`reuse:${item.id}`} className="oyiso-wc-qa-chip is-reuse" title={`复用已有：${item.name}`}>
+                                                    <span
+                                                        key={`reuse:${item.id}`}
+                                                        className="oyiso-wc-qa-chip is-reuse"
+                                                        title={attachedIds.has(String(item.id)) ? `当前产品已添加：${item.name}` : `复用已有：${item.name}`}
+                                                    >
                                                         <Check size={11} strokeWidth={2.3} className="oyiso-wc-qa-chip-icon" aria-hidden="true" />
                                                         <span className="oyiso-wc-qa-chip-label">{item.name}</span>
                                                     </span>
@@ -644,7 +711,16 @@ export function QuickAttributesModal({ session, onClose }) {
                                 ) : preview.status === 'error' ? (
                                     <div className="oyiso-wc-qa-preview-state is-error">
                                         <CircleAlert size={14} strokeWidth={2} className="oyiso-wc-qa-preview-state-icon" aria-hidden="true" />
-                                        <span>{preview.message}</span>
+                                        <span className="oyiso-wc-qa-preview-error-text">{preview.message}</span>
+                                        {!submitting && parsedValues.length > 0 ? (
+                                            <button
+                                                type="button"
+                                                className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-wc-qa-retry-btn"
+                                                onClick={() => runPreview(textRef.current, sessionRef.current)}
+                                            >
+                                                重试
+                                            </button>
+                                        ) : null}
                                     </div>
                                 ) : (
                                     <div className="oyiso-wc-qa-preview-state">
@@ -666,6 +742,7 @@ export function QuickAttributesModal({ session, onClose }) {
                             <div className="oyiso-wc-search-wrap">
                                 <Search size={14} strokeWidth={2} className="oyiso-wc-search-icon" aria-hidden="true" />
                                 <input
+                                    ref={searchInputRef}
                                     type="text"
                                     className="oyiso-wc-input oyiso-wc-search-input oyiso-qa-term-search"
                                     value={search}
@@ -673,6 +750,13 @@ export function QuickAttributesModal({ session, onClose }) {
                                     aria-label="搜索属性值"
                                     disabled={submitting}
                                     onChange={event => setSearch(event.target.value)}
+                                    onKeyDown={event => {
+                                        if (event.key === 'Escape' && search) {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setSearch('');
+                                        }
+                                    }}
                                 />
                                 {search ? (
                                     <button
@@ -689,7 +773,7 @@ export function QuickAttributesModal({ session, onClose }) {
                                 <button
                                     type="button"
                                     className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-select-all"
-                                    disabled={submitting || termsLoading || !filteredTerms.length}
+                                    disabled={submitting || termsLoading || !selectableFilteredTerms.length || allFilteredSelected}
                                     onClick={handleSelectAll}
                                 >
                                     全选
@@ -697,7 +781,7 @@ export function QuickAttributesModal({ session, onClose }) {
                                 <button
                                     type="button"
                                     className="oyiso-wc-btn oyiso-wc-btn--sm oyiso-qa-deselect-all"
-                                    disabled={submitting || termsLoading || !selectedIds.size}
+                                    disabled={submitting || termsLoading || selectedFilteredCount === 0}
                                     onClick={handleDeselectAll}
                                 >
                                     取消全选
@@ -722,9 +806,13 @@ export function QuickAttributesModal({ session, onClose }) {
                                 </span>
                             </div>
                             <OverlayScrollBox
-                                className="oyiso-wc-qa-list-box oyiso-qa-term-list"
+                                className={joinClasses(
+                                    'oyiso-wc-qa-list-box oyiso-qa-term-list',
+                                    termsLoading && terms.length > 0 && 'is-refreshing'
+                                )}
                                 viewportClassName="oyiso-wc-qa-list-viewport"
                                 contentClassName="oyiso-wc-qa-list-content"
+                                aria-busy={termsLoading ? 'true' : undefined}
                             >
                                 {termsLoading && !terms.length ? (
                                     <div className="oyiso-wc-qa-empty">
@@ -732,27 +820,56 @@ export function QuickAttributesModal({ session, onClose }) {
                                         <span>正在加载属性值…</span>
                                     </div>
                                 ) : termsError ? (
-                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">{termsError}</div>
+                                    <div className="oyiso-wc-qa-empty is-error oyiso-qa-no-terms">
+                                        <CircleAlert size={18} strokeWidth={1.9} aria-hidden="true" />
+                                        <span>{termsError}</span>
+                                        <button
+                                            type="button"
+                                            className="oyiso-wc-btn oyiso-wc-btn--sm"
+                                            disabled={submitting || termsLoading}
+                                            onClick={() => fetchTerms(sessionRef.current, { force: true })}
+                                        >
+                                            重试
+                                        </button>
+                                    </div>
                                 ) : !terms.length ? (
                                     <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">该属性下暂无值</div>
                                 ) : !filteredTerms.length ? (
-                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">没有匹配的属性值</div>
+                                    <div className="oyiso-wc-qa-empty oyiso-qa-no-terms">
+                                        <span>没有匹配的属性值</span>
+                                        <button
+                                            type="button"
+                                            className="oyiso-wc-btn oyiso-wc-btn--sm"
+                                            onClick={() => {
+                                                setSearch('');
+                                                searchInputRef.current?.focus({ preventScroll: true });
+                                            }}
+                                        >
+                                            清空搜索
+                                        </button>
+                                    </div>
                                 ) : (
                                     filteredTerms.map(term => {
                                         const id = String(term.id);
-                                        const checked = selectedIds.has(id);
+                                        const isAttached = attachedIds.has(id);
+                                        const checked = isAttached || selectedIds.has(id);
                                         return (
                                             <label
                                                 key={id}
-                                                className={joinClasses('oyiso-wc-qa-term-item oyiso-qa-term-item', checked && 'is-selected')}
+                                                className={joinClasses(
+                                                    'oyiso-wc-qa-term-item oyiso-qa-term-item',
+                                                    checked && !isAttached && 'is-selected',
+                                                    isAttached && 'is-attached'
+                                                )}
                                             >
                                                 <WcCheckbox
                                                     className="oyiso-qa-term-check"
                                                     checked={checked}
-                                                    disabled={submitting}
+                                                    disabled={submitting || isAttached}
                                                     onCheckedChange={nextChecked => toggleTerm(id, Boolean(nextChecked))}
                                                 />
-                                                <span>{term.name}</span>
+                                                <span className="oyiso-wc-qa-term-name" title={term.name}>{term.name}</span>
+                                                {isAttached ? <span className="oyiso-wc-qa-term-badge">已添加</span> : null}
                                             </label>
                                         );
                                     })

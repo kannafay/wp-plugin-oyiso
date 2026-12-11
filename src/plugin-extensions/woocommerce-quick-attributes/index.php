@@ -10,7 +10,6 @@ if (!class_exists('Oyiso_WC_Quick_Attributes')) {
         private const AJAX_ACTION = 'oyiso_wc_quick_attributes';
         private const AJAX_PREVIEW_ACTION = 'oyiso_wc_quick_attributes_preview';
         private const AJAX_GET_TERMS_ACTION = 'oyiso_wc_quick_attributes_get_terms';
-        private const NONCE_ACTION = 'oyiso_wc_quick_attributes_nonce';
 
         public static function init(): void
         {
@@ -130,12 +129,17 @@ if (!class_exists('Oyiso_WC_Quick_Attributes')) {
             }
 
             $existing = [];
+            $existingIds = [];
             $new_vals = [];
 
             foreach ($names as $name) {
                 $term = get_term_by('name', $name, $taxonomy);
                 if ($term && !is_wp_error($term)) {
-                    $existing[] = ['id' => $term->term_id, 'name' => $term->name];
+                    $termId = (int) $term->term_id;
+                    if (!isset($existingIds[$termId])) {
+                        $existingIds[$termId] = true;
+                        $existing[] = ['id' => $termId, 'name' => self::decodeTermName($term->name)];
+                    }
                 } else {
                     $new_vals[] = $name;
                 }
@@ -173,16 +177,45 @@ if (!class_exists('Oyiso_WC_Quick_Attributes')) {
                 wp_send_json_error(['message' => '获取属性值失败']);
             }
 
-            $data = array_map(fn($t) => ['id' => $t->term_id, 'name' => $t->name], $terms);
+            $data = array_map(
+                fn($t) => ['id' => (int) $t->term_id, 'name' => self::decodeTermName($t->name)],
+                $terms
+            );
             wp_send_json_success(['terms' => $data]);
+        }
+
+        private static function decodeTermName(string $name): string
+        {
+            if (function_exists('wp_specialchars_decode')) {
+                return wp_specialchars_decode($name, ENT_QUOTES);
+            }
+
+            return html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
 
         private static function parseValues(string $raw): array
         {
-            $values = preg_split('/[,，\|\n\r]+/', $raw);
-            $values = array_map('trim', $values);
-            $values = array_filter($values, fn($v) => $v !== '');
-            return array_values(array_unique($values));
+            $values = preg_split('/[,，\|\n\r]+/u', $raw);
+            if (!is_array($values)) {
+                return [];
+            }
+
+            $unique = [];
+            $seen = [];
+            foreach ($values as $value) {
+                $trimmed = trim($value);
+                if ($trimmed === '') {
+                    continue;
+                }
+                $key = function_exists('mb_strtolower') ? mb_strtolower($trimmed, 'UTF-8') : strtolower($trimmed);
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $unique[] = $trimmed;
+            }
+
+            return $unique;
         }
 
         private static function isAllowedAttributeTaxonomy(string $taxonomy): bool
@@ -202,17 +235,40 @@ if (!class_exists('Oyiso_WC_Quick_Attributes')) {
         {
             $created = 0;
             $terms = [];
+            $seenIds = [];
 
             foreach ($names as $name) {
                 $term = get_term_by('name', $name, $taxonomy);
 
                 if ($term && !is_wp_error($term)) {
-                    $terms[] = ['id' => $term->term_id, 'name' => $term->name, 'new' => false];
-                } else {
-                    $result = wp_insert_term($name, $taxonomy);
-                    if (!is_wp_error($result)) {
-                        $terms[] = ['id' => $result['term_id'], 'name' => $name, 'new' => true];
+                    $termId = (int) $term->term_id;
+                    if (!isset($seenIds[$termId])) {
+                        $seenIds[$termId] = true;
+                        $terms[] = ['id' => $termId, 'name' => self::decodeTermName($term->name), 'new' => false];
+                    }
+                    continue;
+                }
+
+                $result = wp_insert_term($name, $taxonomy);
+                if (!is_wp_error($result)) {
+                    $termId = (int) $result['term_id'];
+                    if (!isset($seenIds[$termId])) {
+                        $seenIds[$termId] = true;
+                        $terms[] = ['id' => $termId, 'name' => $name, 'new' => true];
                         $created++;
+                    }
+                    continue;
+                }
+
+                if ($result->get_error_code() === 'term_exists') {
+                    $existingId = (int) $result->get_error_data('term_exists');
+                    $existingTerm = $existingId > 0 ? get_term($existingId, $taxonomy) : null;
+                    if ($existingTerm && !is_wp_error($existingTerm)) {
+                        $termId = (int) $existingTerm->term_id;
+                        if (!isset($seenIds[$termId])) {
+                            $seenIds[$termId] = true;
+                            $terms[] = ['id' => $termId, 'name' => self::decodeTermName($existingTerm->name), 'new' => false];
+                        }
                     }
                 }
             }
