@@ -2990,3 +2990,63 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     assert.equal(autoBtn.getAttribute('data-active'), 'false');
     assert.equal(f.window.localStorage.getItem('oyiso_overview_auto_refresh_sec'), '0');
 });
+
+test('VariablePreview renders live template preview, reacts to chip insert, cleans dashes, and uses fallback when empty', async t => {
+    const f = createFixture(t, {
+        extraFields: [{
+            key: 'oyiso-setting-naming',
+            id: 'naming_rule',
+            name: 'oyiso[oyiso_wc_variation_split_options][naming_rule]',
+            type: 'text',
+            title: '命名规则',
+            value: '{parent} {attr}',
+            default: '{parent} {attr}',
+            variables: {
+                '{parent}': '父商品名称',
+                '{attr}': '属性值',
+                '{sku}': '变体 SKU',
+                '{id}': '变体 ID',
+            },
+            preview: {
+                samples: {
+                    '{parent}': '示例商品',
+                    '{attr}': '红色 / XL',
+                    '{sku}': 'DEMO-RED-XL',
+                    '{id}': '1024',
+                },
+                fallback: '示例商品',
+                clean_dashes: true,
+            },
+        }],
+        extraHtml: '<div class="oyiso-setting"><div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-naming"></div></div></div>',
+    });
+    await settle();
+
+    const input = f.document.getElementById('oyiso-setting-naming');
+    const previewValue = () => f.document.querySelector('.oyiso-var-preview-value')?.textContent || '';
+    assert.ok(input, 'naming rule input mounts');
+    assert.equal(previewValue(), '示例商品 红色 / XL');
+
+    // Click {sku} variable chip -> appends token and updates preview live
+    const skuChip = [...f.document.querySelectorAll('.oyiso-var-chip')].find(el => el.textContent.includes('{sku}'));
+    assert.ok(skuChip);
+    input.setSelectionRange(input.value.length, input.value.length);
+    skuChip.click();
+    await settle();
+    assert.equal(input.value, '{parent} {attr}{sku}');
+    assert.equal(previewValue(), '示例商品 红色 / XLDEMO-RED-XL');
+
+    // Redundant dashes & leading/trailing dashes cleaned identically to PHP
+    const setVal = val => {
+        Object.getOwnPropertyDescriptor(f.window.HTMLInputElement.prototype, 'value').set.call(input, val);
+        input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    };
+    setVal(' - {parent} - - {attr} - ');
+    await settle();
+    assert.equal(previewValue(), '示例商品 - 红色 / XL');
+
+    // Empty template falls back to parent product sample
+    setVal('   ');
+    await settle();
+    assert.equal(previewValue(), '示例商品');
+});

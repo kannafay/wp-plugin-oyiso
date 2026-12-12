@@ -33,6 +33,16 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
                                     '{sku}' => '变体 SKU',
                                     '{id}' => '变体 ID',
                                 ],
+                                'preview' => [
+                                    'samples' => [
+                                        '{parent}' => '示例商品',
+                                        '{attr}' => '红色 / XL',
+                                        '{sku}' => 'DEMO-RED-XL',
+                                        '{id}' => '1024',
+                                    ],
+                                    'fallback' => '示例商品',
+                                    'clean_dashes' => true,
+                                ],
                                 'default' => '{parent} {attr}',
                                 'placeholder' => '{parent} {attr}',
                             ],

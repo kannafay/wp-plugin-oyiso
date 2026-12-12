@@ -1315,6 +1315,56 @@ function VariableChips({ variables, targetId, disabled = false }) {
     );
 }
 
+function formatVariablePreview(template, preview) {
+    const samples = preview?.samples && typeof preview.samples === 'object' ? preview.samples : {};
+    let result = String(template ?? '');
+    Object.entries(samples).forEach(([token, sample]) => {
+        result = result.split(token).join(String(sample ?? ''));
+    });
+    if (preview?.clean_dashes) {
+        result = result
+            .replace(/\s*-\s*-\s*/g, ' - ')
+            .replace(/\s*-\s*$/, '')
+            .replace(/^\s*-\s*/, '');
+    }
+    result = result.trim();
+    return result || String(preview?.fallback ?? '');
+}
+
+function VariablePreview({ preview, targetId, initialValue = '', revertEpoch = 0 }) {
+    const [template, setTemplate] = useState(() => initialValue);
+
+    useEffect(() => {
+        const input = document.getElementById(targetId);
+        if (!input) {
+            setTemplate(initialValue);
+            return undefined;
+        }
+        const sync = () => setTemplate(input.value ?? '');
+        sync();
+        input.addEventListener('input', sync);
+        input.addEventListener('change', sync);
+        const form = input.form;
+        const onReset = () => window.requestAnimationFrame(sync);
+        form?.addEventListener('reset', onReset);
+        return () => {
+            input.removeEventListener('input', sync);
+            input.removeEventListener('change', sync);
+            form?.removeEventListener('reset', onReset);
+        };
+    }, [targetId, initialValue, revertEpoch]);
+
+    const rendered = formatVariablePreview(template, preview);
+    if (!rendered) return null;
+
+    return (
+        <div className="oyiso-var-preview" aria-live="polite">
+            <span className="oyiso-var-preview-label">{preview?.label || '预览：'}</span>
+            <span className="oyiso-var-preview-value">{rendered}</span>
+        </div>
+    );
+}
+
 export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0, onOptionsRefreshed, onWidgetDataRefreshed, onNotify }) {
     const props = propsFor(field);
     let control;
@@ -1368,11 +1418,20 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     }
 
     const hasVariables = field.variables && typeof field.variables === 'object' && Object.keys(field.variables).length > 0;
-    if (!field.after_widget && !hasVariables) return control;
+    const hasPreview = Boolean(field.preview && typeof field.preview === 'object' && field.preview.samples);
+    if (!field.after_widget && !hasVariables && !hasPreview) return control;
     return (
         <>
             {control}
             {hasVariables ? <VariableChips variables={field.variables} targetId={field.key} disabled={props.disabled} /> : null}
+            {hasPreview ? (
+                <VariablePreview
+                    preview={field.preview}
+                    targetId={field.key}
+                    initialValue={text(field.value)}
+                    revertEpoch={revertEpoch}
+                />
+            ) : null}
             {field.after_widget ? (
                 <div className="oyiso-setting-after">
                     <SettingAfterWidget name={field.after_widget} scope={scope} />

@@ -3246,6 +3246,27 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     cursor: not-allowed;
 }
 
+.oyiso-var-preview {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+    margin-block-start: 6px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.oyiso-var-preview-label {
+    flex: none;
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-var-preview-value {
+    min-inline-size: 0;
+    color: var(--oyiso-fg);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
 .oyiso-setting-dependent-hidden {
     display: none !important;
 }
