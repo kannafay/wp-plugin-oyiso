@@ -1228,3 +1228,226 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
     assert.equal(reg2.classList.contains('oyiso-vi-save-error'), true, 'failed save marks input with error style');
     assert.match(env.$('.oyiso-vi-price-error-tip').text(), /保存失败/);
 });
+
+test('variation-inline enhances whole row (custom select, sort popover, edit chevron, AlertDialog remove) and supports multi-select bulk actions', async t => {
+    const flavors = ['Any Flavors...', 'Black Dragon Ice', 'Blue Ranch Burst', 'Blue Razz Ice', 'Cola Ice', 'Juicy Peach Ice', 'Lemon Lime', 'Love 66', 'Mango Ice', 'Watermelon Ice'];
+    const optionsHtml = selected => flavors.map((label, i) => {
+        const val = i === 0 ? '' : label.toLowerCase().replace(/\s+/g, '-');
+        return `<option value="${val}"${val === selected ? ' selected' : ''}>${label}</option>`;
+    }).join('');
+
+    const rowHtml = (id, loop, selectedFlavor, order, price, imageId) => (
+        `<div class="woocommerce_variation wc-metabox closed">`
+        + `<h3>`
+        + `<a href="javascript:void(0)" class="edit_variation edit">Edit</a>`
+        + `<a href="#" class="remove_variation delete" rel="${id}">Remove</a>`
+        + `<div class="tips sort" data-tip="Drag"></div>`
+        + `<strong>#${id}</strong>`
+        + `<select name="attribute_pa_flavors[${loop}]">${optionsHtml(selectedFlavor)}</select>`
+        + `<input type="hidden" class="variable_post_id" name="variable_post_id[${loop}]" value="${id}" />`
+        + `<input type="hidden" class="variation_menu_order" name="variation_menu_order[${loop}]" value="${order}" />`
+        + `</h3>`
+        + `<div class="woocommerce_variable_attributes">`
+        + `<input type="hidden" class="upload_image_id" value="${imageId}" />`
+        + `<a class="upload_image_button"><img src="${imageId ? 'https://example.com/cover.jpg' : 'https://example.com/placeholder.png'}" /></a>`
+        + `<input type="text" name="variable_regular_price[${loop}]" value="${price}" />`
+        + `<input type="text" name="variable_sale_price[${loop}]" value="" />`
+        + `<select name="variable_stock_status[${loop}]"><option value="instock" selected>In stock</option><option value="outofstock">Out</option><option value="onbackorder">Backorder</option></select>`
+        + `<input type="checkbox" name="variable_enabled[${loop}]" checked />`
+        + `<input type="text" name="variable_sku[${loop}]" value="" />`
+        + `</div></div>`
+    );
+
+    let saveVariationsCalls = 0;
+    const env = createEnv(
+        t,
+        `<form id="post"><input id="post_ID" value="99" /><div id="woocommerce-product-data"><div id="variable_product_options">`
+        + `<div class="toolbar"><a class="expand_all" href="#">Expand</a><a class="close_all" href="#">Close</a></div>`
+        + `<div class="woocommerce_variations" data-total="3" data-page="1">`
+        + rowHtml(401, 0, 'cola-ice', 0, '', 55)
+        + rowHtml(402, 1, 'lemon-lime', 1, '20', 0)
+        + rowHtml(403, 2, 'love-66', 2, '25', 0)
+        + `</div></div></div></form>`,
+        window => {
+            window.woocommerce_admin_meta_boxes_variations = {
+                ajax_url: 'https://vape.local/wp-admin/admin-ajax.php',
+                delete_variations_nonce: 'del-nonce',
+                variations_per_page: 15,
+            };
+            window.wc_meta_boxes_product_variations_ajax = {
+                save_variations() { saveVariationsCalls += 1; },
+            };
+            window.oyisoVIConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                action: 'oyiso_vi_save',
+                nonce: 'vi-nonce',
+                wc_decimal_sep: '.',
+                placeholder_img_src: 'https://example.com/placeholder.png',
+                enable_inline: true,
+                enable_sku_batch: true,
+            };
+            window.eval(variationInlineScript);
+        }
+    );
+
+    await flush();
+
+    const doc = env.window.document;
+    const rows = doc.querySelectorAll('.woocommerce_variation');
+    assert.equal(rows.length, 3);
+    assert.equal(rows[0].classList.contains('oyiso-vi-enhanced'), true);
+
+    // 1. Custom attribute dropdown: syncs native <select>, supports search (> 8 options) & Escape/Enter
+    const nativeSelect1 = rows[0].querySelector('select[name="attribute_pa_flavors[0]"]');
+    const trigger1 = rows[0].querySelector('.oyiso-vi-select-trigger');
+    assert.equal(nativeSelect1.classList.contains('oyiso-vi-native-select'), true);
+    assert.equal(trigger1.querySelector('.oyiso-vi-select-label').textContent, 'Cola Ice');
+
+    let nativeChangeFired = 0;
+    env.$(nativeSelect1).on('change', () => { nativeChangeFired += 1; });
+
+    trigger1.click();
+    await flush();
+    const popover = doc.querySelector('.oyiso-vi-popover');
+    assert.ok(popover, 'clicking attribute trigger opens portaled Oyiso popover');
+    const searchInput = popover.querySelector('.oyiso-vi-popover-search-input');
+    assert.ok(searchInput, 'shows search input when attribute has > 8 options');
+    env.$(searchInput).val('mango').trigger('input');
+    const filteredOptions = popover.querySelectorAll('.oyiso-vi-popover-option');
+    assert.equal(filteredOptions.length, 1);
+    assert.equal(filteredOptions[0].textContent.trim(), 'Mango Ice');
+    filteredOptions[0].click();
+    await flush();
+    assert.equal(nativeSelect1.value, 'mango-ice');
+    assert.equal(nativeChangeFired, 1, 'selecting custom option fires native select change');
+    assert.equal(trigger1.querySelector('.oyiso-vi-select-label').textContent, 'Mango Ice');
+    assert.equal(doc.querySelector('.oyiso-vi-popover'), null, 'popover closes after selection');
+
+    // 2. Sort grip icon + order popover (no browser window.prompt), Edit chevron + Expand/Close sync
+    const sort1 = rows[0].querySelector('h3 > .sort');
+    assert.ok(sort1.querySelector('svg'), 'sort handle renders grip SVG');
+    sort1.click();
+    await flush();
+    const orderPop = doc.querySelector('.oyiso-vi-order-popover');
+    assert.ok(orderPop, 'clicking sort handle opens order popover instead of window.prompt');
+    const orderInput = orderPop.querySelector('.oyiso-vi-order-input');
+    env.$(orderInput).val('4');
+    orderPop.querySelector('.oyiso-vi-order-apply').click();
+    await flush();
+    assert.equal(rows[0].querySelector('.variation_menu_order').value, '4');
+    assert.equal(saveVariationsCalls, 1, 'applying sort order triggers WC save_variations');
+
+    assert.ok(rows[0].querySelector('a.edit_variation.edit .oyiso-vi-edit-chevron'), 'edit link gets rotating chevron');
+    doc.querySelector('.expand_all').click();
+    assert.equal(rows[0].classList.contains('open'), true);
+    doc.querySelector('.close_all').click();
+    assert.equal(rows[0].classList.contains('closed'), true);
+
+    // 3. Multi-select checkboxes + Shift+Click range + master indeterminate/select-all + clear
+    const bulkBar = doc.querySelector('.oyiso-vi-bulk-bar');
+    assert.ok(bulkBar && !bulkBar.hidden, 'bulk bar is mounted and visible when rows exist');
+    const masterCheck = bulkBar.querySelector('.oyiso-vi-select-all');
+    const rowChecks = Array.from(rows).map(r => r.querySelector('.oyiso-vi-row-checkbox'));
+    assert.equal(masterCheck.getAttribute('aria-checked'), 'false');
+
+    rowChecks[0].click();
+    assert.equal(rows[0].classList.contains('is-vi-selected'), true);
+    assert.equal(masterCheck.getAttribute('aria-checked'), 'mixed');
+    assert.equal(bulkBar.classList.contains('is-active'), true);
+    assert.match(bulkBar.querySelector('.oyiso-vi-bulk-count').textContent, /1 \/ 3/);
+
+    // Shift+Click row 3 selects rows 1..3
+    rowChecks[2].dispatchEvent(new env.window.MouseEvent('click', { bubbles: true, shiftKey: true }));
+    assert.equal(masterCheck.getAttribute('aria-checked'), 'true');
+    assert.equal(rows[1].classList.contains('is-vi-selected'), true);
+    assert.equal(rows[2].classList.contains('is-vi-selected'), true);
+
+    // Clear selection & re-select first two rows
+    bulkBar.querySelector('.oyiso-vi-bulk-clear').click();
+    assert.equal(masterCheck.getAttribute('aria-checked'), 'false');
+    rowChecks[0].click();
+    rowChecks[1].click();
+
+    // 4. Batch price (regular + sale) respects per-variation save queue order
+    const bulkReg = bulkBar.querySelector('.oyiso-vi-bulk-price[data-bulk-price="regular_price"]');
+    const bulkSale = bulkBar.querySelector('.oyiso-vi-bulk-price[data-bulk-price="sale_price"]');
+    env.$(bulkReg).val('30');
+    env.$(bulkSale).val('24');
+    bulkBar.querySelector('.oyiso-vi-bulk-apply-price').click();
+    await flush();
+    assert.equal(env.requests.length, 2, 'starts regular_price saves for both selected rows first');
+    env.requests.slice(0, 2).forEach(req => req.reply({ success: true, data: {} }));
+    await flush();
+    assert.equal(env.requests.length, 4, 'queues sale_price saves immediately after regular_price finishes');
+    env.requests.slice(2, 4).forEach(req => req.reply({ success: true, data: {} }));
+    await flush();
+    assert.equal(rows[0].querySelector('.oyiso-vi-price[data-field="regular_price"]').value, '30');
+    assert.equal(rows[1].querySelector('.oyiso-vi-price[data-field="sale_price"]').value, '24');
+    assert.equal(bulkBar.classList.contains('is-busy'), false);
+
+    // 5. Batch stock status & batch enabled/disabled & batch clear cover
+    bulkBar.querySelector('.oyiso-vi-bulk-stock').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[1].click(); // 设为无货
+    await flush();
+    assert.equal(env.requests.length, 6);
+    env.requests.slice(4).forEach(req => req.reply({ success: true, data: {} }));
+    await flush();
+    assert.equal(rows[0].querySelector('.oyiso-vi-stock-btn').getAttribute('data-status'), 'outofstock');
+    assert.equal(rows[1].querySelector('.oyiso-vi-stock-btn').getAttribute('data-status'), 'outofstock');
+
+    bulkBar.querySelector('.oyiso-vi-bulk-enabled').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[1].click(); // 批量禁用
+    await flush();
+    assert.equal(env.requests.length, 8);
+    env.requests.slice(6).forEach(req => req.reply({ success: true, data: {} }));
+    await flush();
+    assert.equal(rows[0].querySelector('.oyiso-vi-enabled-btn').getAttribute('data-status'), '0');
+    assert.equal(rows[1].querySelector('.oyiso-vi-enabled-btn').getAttribute('data-status'), '0');
+
+    bulkBar.querySelector('.oyiso-vi-bulk-cover').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[1].click(); // 批量清除封面
+    await flush();
+    assert.equal(env.requests.length, 10);
+    env.requests.slice(8).forEach(req => req.reply({ success: true, data: {} }));
+    await flush();
+    assert.equal(rows[0].querySelector('.oyiso-vi-thumb').classList.contains('oyiso-vi-thumb-has-image'), false);
+
+    // 6. Batch delete via unified React WcAlertDialog (`window.oyisoWcModals.confirm`)
+    bulkBar.querySelector('.oyiso-vi-bulk-delete').click();
+    await flush();
+    const alertPopup = doc.querySelector('.oyiso-wc-modal-alert');
+    assert.ok(alertPopup, 'batch delete opens unified React WcAlertDialog');
+    assert.match(alertPopup.textContent, /删除 2 个变体/);
+    alertPopup.querySelector('.oyiso-wc-btn--danger').click();
+    await flush();
+    assert.equal(env.requests.length, 11);
+    const bulkDelParams = new URLSearchParams(env.requests[10].options.data);
+    assert.equal(bulkDelParams.get('action'), 'woocommerce_remove_variations');
+    assert.deepEqual(bulkDelParams.getAll('variation_ids[]'), ['401', '402']);
+    env.requests[10].reply('');
+    await flush();
+    assert.equal(doc.querySelectorAll('.woocommerce_variation').length, 1);
+    assert.equal(doc.querySelector('.woocommerce_variations').getAttribute('data-total'), '1');
+
+    // 7. Single-row Remove icon button also uses unified WcAlertDialog
+    const remainingRemove = doc.querySelector('.woocommerce_variation a.remove_variation.delete');
+    assert.ok(remainingRemove.querySelector('svg'), 'remove link renders trash SVG');
+    remainingRemove.click();
+    await flush();
+    const singleAlert = doc.querySelector('.oyiso-wc-modal-alert');
+    assert.ok(singleAlert, 'single-row remove uses unified React WcAlertDialog');
+    assert.match(singleAlert.textContent, /#403/);
+    singleAlert.querySelector('.oyiso-wc-btn--danger').click();
+    await flush();
+    assert.equal(env.requests.length, 12);
+    const singleDelParams = new URLSearchParams(env.requests[11].options.data);
+    assert.equal(singleDelParams.get('action'), 'woocommerce_remove_variations');
+    assert.deepEqual(singleDelParams.getAll('variation_ids[]'), ['403']);
+    env.requests[11].reply('');
+    await flush();
+    assert.equal(doc.querySelectorAll('.woocommerce_variation').length, 0);
+    assert.equal(bulkBar.hidden, true, 'bulk bar hides automatically when no variations remain');
+});

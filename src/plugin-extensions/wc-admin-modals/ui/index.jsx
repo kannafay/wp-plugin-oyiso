@@ -1,5 +1,6 @@
 import { createRoot, flushSync, useSyncExternalStore } from '@wordpress/element';
 import { ImageMatchModal } from './image-match-modal';
+import { WcAlertDialog } from './modal-shell';
 import { QuickAttributesModal } from './quick-attributes-modal';
 import { SkuConfirmModal } from './sku-confirm-modal';
 import { VariationSplitModal } from './variation-split-modal';
@@ -23,6 +24,7 @@ function createModalStore() {
         imageMatch: null,
         skuConfirm: null,
         variationSplit: null,
+        confirmDialog: null,
     };
     const listeners = new Set();
 
@@ -70,14 +72,28 @@ function createModalStore() {
         closeVariationSplit() {
             setSlot('variationSplit', null);
         },
+        openConfirm(payload) {
+            if (state.confirmDialog?.resolve) {
+                state.confirmDialog.resolve(false);
+            }
+            setSlot('confirmDialog', payload);
+        },
+        resolveConfirm(accepted) {
+            const current = state.confirmDialog;
+            setSlot('confirmDialog', null);
+            current?.resolve?.(Boolean(accepted));
+        },
         closeAll() {
+            const pendingConfirm = state.confirmDialog;
             state = {
                 quickAttributes: null,
                 imageMatch: null,
                 skuConfirm: null,
                 variationSplit: null,
+                confirmDialog: null,
             };
             notify();
+            pendingConfirm?.resolve?.(false);
         },
     };
 }
@@ -103,6 +119,18 @@ function WcAdminModalsHost() {
             <VariationSplitModal
                 session={state.variationSplit}
                 onClose={store.closeVariationSplit}
+            />
+            <WcAlertDialog
+                open={Boolean(state.confirmDialog)}
+                onOpenChange={nextOpen => {
+                    if (!nextOpen) store.resolveConfirm(false);
+                }}
+                title={state.confirmDialog?.title || '确认操作'}
+                description={state.confirmDialog?.description || ''}
+                cancelLabel={state.confirmDialog?.cancelLabel || '取消'}
+                confirmLabel={state.confirmDialog?.confirmLabel || '确定'}
+                danger={Boolean(state.confirmDialog?.danger)}
+                onConfirm={() => store.resolveConfirm(true)}
             />
         </>
     );
@@ -142,6 +170,12 @@ window.oyisoWcModals = {
     openVariationSplit(payload) {
         ensureMounted();
         store.openVariationSplit(payload);
+    },
+    confirm(options = {}) {
+        ensureMounted();
+        return new Promise(resolve => {
+            store.openConfirm({ ...options, resolve });
+        });
     },
     closeAll() {
         store.closeAll();
