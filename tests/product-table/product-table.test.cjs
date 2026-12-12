@@ -221,17 +221,18 @@ function mountApp(t, payload, fetchHandler) {
     return { window, doc: window.document, downloads, clipboard, fetchCalls };
 }
 
-test('product-table.css uses Oyiso design tokens, neutral backdrop, 12px mobile sheet, and zero external Google Fonts', () => {
+test('product-table.css uses Oyiso Settings design tokens, neutral backdrop, floating dock, 12px mobile sheet, and zero external Google Fonts', () => {
     assert.doesNotMatch(cssCode, /fonts\.googleapis\.com/i, 'must not import external Google Fonts');
     assert.doesNotMatch(cssCode, /--opt-accent-strong/, 'must not reference undefined --opt-accent-strong variable');
-    assert.match(cssCode, /--opt-primary:\s*#3858e9;/);
-    assert.match(cssCode, /--opt-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
-    assert.match(cssCode, /\.opt-modal-backdrop\s*\{[\s\S]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.36\);/);
+    assert.match(cssCode, /--oyiso-color-primary:\s*#3858e9;/);
+    assert.match(cssCode, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(cssCode, /\.opt-modal-backdrop\s*\{[\s\S]*background:\s*var\(--oyiso-modal-backdrop,\s*rgba\(0,\s*0,\s*0,\s*0\.36\)\);/);
     assert.doesNotMatch(cssCode, /\.opt-modal-backdrop\s*\{[^}]*backdrop-filter/i);
+    assert.match(cssCode, /\.opt-selection-dock\s*\{[\s\S]*position:\s*fixed;/, 'selection dock must be position: fixed for zero layout shift');
     assert.match(cssCode, /border-radius:\s*12px\s+12px\s+0\s+0;/);
     assert.match(cssCode, /\.opt-preview-pop\s*\{[\s\S]*padding:\s*6px;[\s\S]*border-radius:\s*10px;/);
     assert.match(cssCode, /body\.oyiso-wc-product-table-body\s*>\s*:not\(#wpadminbar\):not\(#oyiso-product-table-root\)/);
-    assert.match(cssCode, /\.opt\s+h1\.opt-header__title\s*\{[\s\S]*font-size:\s*17px;/);
+    assert.match(cssCode, /\.opt\s+h1\.opt-header__title\s*\{[\s\S]*font-size:\s*15px;/);
     assert.match(cssCode, /\.opt-card-kv\s*\{[\s\S]*align-items:\s*flex-start;/);
 });
 
@@ -286,20 +287,36 @@ test('React Product Table supports sorting, filtering, Shift-select, Markdown/CS
     await flush();
     assert.equal(rowIds().length, 3);
 
-    // Select row 102 and copy Markdown + export CSV + export JSON
+    // Click specs button on row 102 -> opens SpecsModal with discrete chips instead of expanding table row
+    const specsTrigger = env.doc.querySelector('tr[data-product-row="102"] [data-action="open-specs"]');
+    assert.ok(specsTrigger, 'specs trigger button renders in uniform table cell');
+    specsTrigger.click();
+    await flush();
+    const specsModal = env.doc.querySelector('#oyiso-opt-specs-modal');
+    assert.ok(specsModal, 'specs modal opens on click');
+    const specChips = [...specsModal.querySelectorAll('.opt-specs-value-chip')].map(el => el.textContent.trim());
+    assert.deepEqual(specChips, ['草莓', '芒果'], 'splits multi-value specs into discrete copyable chips');
+    specsModal.querySelector('.opt-specs-value-chip').click();
+    await flush();
+    assert.equal(env.clipboard[0], '草莓', 'clicking a spec chip copies its value');
+    specsModal.querySelector('.opt-modal-close').click();
+    await flush();
+
+    // Select row 102 -> floating selection dock opens (zero layout shift) and copies/exports selected rows
     const checkZone102 = env.doc.querySelector('tr[data-product-row="102"] .opt-check-zone');
     checkZone102.click();
     await flush();
-    assert.ok(env.doc.querySelector('.opt-selection-bar'), 'selection bar appears when rows are checked');
+    const dock = env.doc.querySelector('.opt-selection-dock');
+    assert.ok(dock && dock.classList.contains('is-open'), 'floating selection dock opens when rows are checked');
     assert.match(env.doc.querySelector('.opt-selection-count').textContent, /已选 1 \/ 3/);
 
     env.doc.querySelector('[data-action="copy-markdown"]').click();
     await flush();
-    assert.equal(env.clipboard.length, 1);
-    assert.match(env.clipboard[0], /Beta Dream 45K/);
-    assert.doesNotMatch(env.clipboard[0], /Alpha Pod/);
+    assert.equal(env.clipboard.length, 2);
+    assert.match(env.clipboard[1], /Beta Dream 45K/);
+    assert.doesNotMatch(env.clipboard[1], /Alpha Pod/);
 
-    // Export CSV via selection bar and verify formula-injection neutralization
+    // Export CSV via floating selection dock and verify formula-injection neutralization
     const csvBtn = [...env.doc.querySelectorAll('.opt-selection-actions button')].find(b => b.textContent.includes('CSV'));
     csvBtn.click();
     await flush();
@@ -308,7 +325,7 @@ test('React Product Table supports sorting, filtering, Shift-select, Markdown/CS
     const csvText = await env.downloads[0].blob.text();
     assert.match(csvText, /"\t=Beta Dream 45K"/, 'neutralizes leading = formula in CSV export');
 
-    // Export JSON via selection bar -> calls export_json AJAX with selected IDs
+    // Export JSON via floating selection dock -> calls export_json AJAX with selected IDs
     const jsonBtn = [...env.doc.querySelectorAll('.opt-selection-actions button')].find(b => b.textContent.includes('JSON'));
     jsonBtn.click();
     await flush();
@@ -317,6 +334,11 @@ test('React Product Table supports sorting, filtering, Shift-select, Markdown/CS
     assert.equal(env.fetchCalls[0].params.product_ids, '[102]');
     assert.equal(env.downloads.length, 2);
     assert.match(env.downloads[1].filename, /\.json$/);
+
+    // Escape clears active selection
+    env.window.dispatchEvent(new env.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await flush();
+    assert.equal(dock.classList.contains('is-open'), false, 'Escape clears selection dock');
 });
 
 test('ImportModal parses JSON & CSV, previews conflicts, runs sequential import with live progress, and refreshes table', async t => {

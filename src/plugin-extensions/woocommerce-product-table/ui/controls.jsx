@@ -3,8 +3,10 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, Minus, Search, X } from 'lucide-react';
+import { Toast } from '@base-ui/react/toast';
+import { Check, ChevronDown, CircleAlert, Minus, Search, TriangleAlert, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
+import { useSmoothHeight } from '../../wc-admin-modals/ui/modal-shell';
 
 export function joinClasses(...names) {
     return names.filter(Boolean).join(' ');
@@ -25,7 +27,7 @@ export function OptCheckbox({
             indeterminate={Boolean(indeterminate)}
             disabled={disabled}
             aria-label={ariaLabel}
-            className={joinClasses('opt-checkbox', className)}
+            className={joinClasses('oyiso-choice-checkbox', 'opt-checkbox', className)}
             onClick={onClick}
             onCheckedChange={next => onCheckedChange?.(Boolean(next))}
         >
@@ -47,7 +49,7 @@ export function OptCheckbox({
 }
 
 /**
- * Compact Base UI Select for modal options (conflict mode / default post status).
+ * Compact Base UI Select styled identically to Oyiso Settings Select.
  */
 export function OptSelect({
     value,
@@ -68,6 +70,7 @@ export function OptSelect({
             value={String(value)}
             disabled={disabled}
             items={normalized}
+            modal={false}
             onValueChange={next => {
                 if (next != null) onValueChange?.(String(next));
             }}
@@ -169,9 +172,11 @@ export function OptFilterDropdown({
                 disabled={disabled}
                 className={joinClasses('opt-btn opt-btn--filter', isFiltered && 'is-active')}
             >
-                {Icon ? <Icon size={14} strokeWidth={1.9} className="opt-btn-icon" aria-hidden="true" /> : null}
+                {Icon ? <Icon size={13.5} strokeWidth={1.9} className="opt-btn-icon" aria-hidden="true" /> : null}
                 <span className="opt-filter-prefix">{label}</span>
-                <span className="opt-filter-val">{activeItem ? activeItem.label : '全部'}</span>
+                {isFiltered ? (
+                    <span className="opt-filter-val">{activeItem ? activeItem.label : '全部'}</span>
+                ) : null}
                 <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
             </Popover.Trigger>
             <Popover.Portal>
@@ -291,109 +296,191 @@ export function OptHoverPreview({ preview }) {
     );
 }
 
+function sheetRubberBand(rawDy) {
+    if (rawDy >= 0) return rawDy;
+    const pull = -rawDy;
+    return -Math.round((pull * 34) / (pull + 68) * 10) / 10;
+}
+
 /**
- * Unified Oyiso Dialog shell (neutral non-blurred rgba(0, 0, 0, 0.36) backdrop,
- * desktop centered modal, mobile 12px top-radius bottom sheet with drag-to-dismiss).
+ * Unified Oyiso Settings Dialog shell:
+ * - Neutral non-blurred backdrop (`rgba(0, 0, 0, 0.36)`)
+ * - Smooth height/width transitions via `useSmoothHeight`
+ * - Desktop centered modal (`sm` / `md` / `lg`)
+ * - Mobile `12px 12px 0 0` bottom sheet with rubber-band drag-to-dismiss
  */
 export function OptModalDialog({
     open,
     onRequestClose,
     title,
+    subtitle = null,
+    headerLeading = null,
+    headerExtra = null,
+    size = 'lg',
     busy = false,
-    footer,
+    smoothKey = 0,
+    bodyClassName = '',
+    footer = null,
     children,
     id,
 }) {
     const popupRef = useRef(null);
     const backdropRef = useRef(null);
     const dragRef = useRef(null);
+    const snapTimerRef = useRef(0);
+    const smoothBodyRef = useSmoothHeight(smoothKey, { enabled: open, resetKey: open ? 1 : 0 });
+
+    const clearInlineDragStyles = useCallback(() => {
+        if (snapTimerRef.current) {
+            window.clearTimeout(snapTimerRef.current);
+            snapTimerRef.current = 0;
+        }
+        const popup = popupRef.current;
+        const backdrop = backdropRef.current;
+        if (popup) {
+            popup.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            popup.style.transform = '';
+        }
+        if (backdrop) {
+            backdrop.classList.remove('is-sheet-dragging', 'is-sheet-snapping');
+            backdrop.style.opacity = '';
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!open) {
+            dragRef.current = null;
+            clearInlineDragStyles();
+        }
+        return clearInlineDragStyles;
+    }, [open, clearInlineDragStyles]);
 
     const handleSheetPointerDown = useCallback(event => {
-        if (!open || busy || event.button !== 0) return;
+        if (!open || busy) return;
+        if (event.button !== undefined && event.button !== 0) return;
         if (typeof window === 'undefined' || !window.matchMedia?.('(max-width: 782px)').matches) return;
         if (event.target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
         const popup = popupRef.current;
         if (!popup) return;
+
+        if (snapTimerRef.current) {
+            window.clearTimeout(snapTimerRef.current);
+            snapTimerRef.current = 0;
+        }
+        popup.classList.remove('is-sheet-snapping');
+        backdropRef.current?.classList.remove('is-sheet-snapping');
+
+        const rect = popup.getBoundingClientRect();
+        const visibleHeight = Math.max(180, rect.height - 48);
+        const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+
         dragRef.current = {
             pointerId: event.pointerId,
             startY: event.clientY,
             lastY: event.clientY,
-            lastTime: event.timeStamp,
-            velocity: 0,
+            lastTime: now,
+            velocityY: 0,
+            offset: 0,
+            sheetHeight: visibleHeight,
             moved: false,
+            target: event.currentTarget,
         };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    }, [open, busy]);
 
-        const handleMove = ev => {
-            const state = dragRef.current;
-            if (!state || ev.pointerId !== state.pointerId) return;
-            const dy = Math.max(0, ev.clientY - state.startY);
-            if (!state.moved && dy < 4) return;
-            state.moved = true;
-            const dt = Math.max(1, ev.timeStamp - state.lastTime);
-            state.velocity = (ev.clientY - state.lastY) / dt;
-            state.lastY = ev.clientY;
-            state.lastTime = ev.timeStamp;
-            popup.style.transition = 'none';
-            popup.style.transform = `translate3d(0, ${dy}px, 0)`;
-            if (backdropRef.current) {
-                const height = popup.getBoundingClientRect().height || 400;
-                const progress = Math.min(1, dy / height);
-                backdropRef.current.style.transition = 'none';
-                backdropRef.current.style.opacity = String(Math.max(0.12, 1 - progress * 0.85));
+    useEffect(() => {
+        if (!open) return undefined;
+
+        const onPointerMove = event => {
+            const drag = dragRef.current;
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            const dy = event.clientY - drag.startY;
+            if (!drag.moved && Math.abs(dy) < 4) return;
+            drag.moved = true;
+            event.preventDefault();
+
+            const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const dt = now - drag.lastTime;
+            if (dt >= 4) {
+                const instant = (event.clientY - drag.lastY) / dt;
+                drag.velocityY = drag.velocityY * 0.35 + instant * 0.65;
+                drag.lastY = event.clientY;
+                drag.lastTime = now;
+            }
+
+            drag.offset = sheetRubberBand(dy);
+            const popup = popupRef.current;
+            const backdrop = backdropRef.current;
+            if (popup) {
+                popup.classList.add('is-sheet-dragging');
+                popup.style.transform = `translate3d(0, ${drag.offset.toFixed(1)}px, 0)`;
+            }
+            if (backdrop) {
+                backdrop.classList.add('is-sheet-dragging');
+                const ratio = drag.offset <= 0
+                    ? 1
+                    : Math.max(0.15, 1 - (drag.offset / drag.sheetHeight) * 0.85);
+                backdrop.style.opacity = String(ratio);
             }
         };
 
-        const cleanup = () => {
-            window.removeEventListener('pointermove', handleMove);
-            window.removeEventListener('pointerup', handleEnd);
-            window.removeEventListener('pointercancel', handleEnd);
-        };
-
-        const handleEnd = ev => {
-            const state = dragRef.current;
-            if (!state || ev.pointerId !== state.pointerId) return;
+        const finishDrag = (event, cancelled = false) => {
+            const drag = dragRef.current;
+            if (!drag || (event && event.pointerId !== drag.pointerId)) return;
             dragRef.current = null;
-            cleanup();
-            if (!state.moved) return;
-            const dy = Math.max(0, ev.clientY - state.startY);
-            const height = popup.getBoundingClientRect().height || 400;
-            const shouldDismiss = dy > Math.min(140, height * 0.3) || state.velocity > 0.55;
-            if (shouldDismiss) {
-                popup.style.transition = 'transform 190ms cubic-bezier(0.32, 0.72, 0, 1)';
-                popup.style.transform = `translate3d(0, ${height + 24}px, 0)`;
-                if (backdropRef.current) {
-                    backdropRef.current.style.transition = 'opacity 180ms ease';
-                    backdropRef.current.style.opacity = '0';
-                }
-                window.setTimeout(() => {
-                    popup.style.transition = '';
-                    popup.style.transform = '';
-                    if (backdropRef.current) {
-                        backdropRef.current.style.transition = '';
-                        backdropRef.current.style.opacity = '';
-                    }
-                    onRequestClose?.();
-                }, 170);
-            } else {
-                popup.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
-                popup.style.transform = 'translate3d(0, 0, 0)';
-                if (backdropRef.current) {
-                    backdropRef.current.style.transition = 'opacity 200ms ease';
-                    backdropRef.current.style.opacity = '';
-                }
-                window.setTimeout(() => {
-                    popup.style.transition = '';
-                    popup.style.transform = '';
-                    if (backdropRef.current) backdropRef.current.style.transition = '';
-                }, 230);
+            if (drag.target?.hasPointerCapture?.(drag.pointerId)) {
+                try { drag.target.releasePointerCapture(drag.pointerId); } catch { /* ignore */ }
             }
+
+            const popup = popupRef.current;
+            const backdrop = backdropRef.current;
+            if (!drag.moved) {
+                popup?.classList.remove('is-sheet-dragging');
+                backdrop?.classList.remove('is-sheet-dragging');
+                return;
+            }
+
+            const now = event && Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
+            const velocity = now - drag.lastTime > 100 ? 0 : drag.velocityY;
+            const threshold = Math.min(120, drag.sheetHeight * 0.28);
+            const shouldDismiss = !cancelled && drag.offset > 0 && (drag.offset >= threshold || (drag.offset >= 28 && velocity > 0.45));
+
+            popup?.classList.remove('is-sheet-dragging');
+            backdrop?.classList.remove('is-sheet-dragging');
+
+            if (shouldDismiss) {
+                if (popup) popup.style.transform = '';
+                if (backdrop) backdrop.style.opacity = '';
+                onRequestClose?.();
+                return;
+            }
+
+            if (popup) {
+                popup.classList.add('is-sheet-snapping');
+                popup.style.transform = 'translate3d(0, 0, 0)';
+            }
+            if (backdrop) {
+                backdrop.classList.add('is-sheet-snapping');
+                backdrop.style.opacity = '1';
+            }
+            snapTimerRef.current = window.setTimeout(() => {
+                snapTimerRef.current = 0;
+                clearInlineDragStyles();
+            }, 340);
         };
 
-        window.addEventListener('pointermove', handleMove);
-        window.addEventListener('pointerup', handleEnd);
-        window.addEventListener('pointercancel', handleEnd);
-    }, [open, busy, onRequestClose]);
+        const onUp = event => finishDrag(event, false);
+        const onCancel = event => finishDrag(event, true);
+
+        document.addEventListener('pointermove', onPointerMove, { passive: false });
+        document.addEventListener('pointerup', onUp);
+        document.addEventListener('pointercancel', onCancel);
+        return () => {
+            document.removeEventListener('pointermove', onPointerMove);
+            document.removeEventListener('pointerup', onUp);
+            document.removeEventListener('pointercancel', onCancel);
+        };
+    }, [open, onRequestClose, clearInlineDragStyles]);
 
     return (
         <Dialog.Root
@@ -407,7 +494,11 @@ export function OptModalDialog({
         >
             <Dialog.Portal>
                 <Dialog.Backdrop ref={backdropRef} className="opt-modal-backdrop" />
-                <Dialog.Popup ref={popupRef} id={id} className="opt-modal-popup">
+                <Dialog.Popup
+                    ref={popupRef}
+                    id={id}
+                    className={joinClasses('opt-modal-popup', `opt-modal-popup--${size}`)}
+                >
                     <div
                         className="opt-modal-sheet-handle"
                         aria-hidden="true"
@@ -416,17 +507,68 @@ export function OptModalDialog({
                         <span className="opt-modal-sheet-grabber" />
                     </div>
                     <div className="opt-modal-header" onPointerDown={handleSheetPointerDown}>
-                        <Dialog.Title className="opt-modal-title">{title}</Dialog.Title>
-                        <Dialog.Close className="opt-modal-close" aria-label="关闭" disabled={busy}>
-                            <X size={16} strokeWidth={2} aria-hidden="true" />
-                        </Dialog.Close>
+                        <div className="opt-modal-header-main">
+                            {headerLeading}
+                            <div className="opt-modal-title-group">
+                                <Dialog.Title className="opt-modal-title">{title}</Dialog.Title>
+                                {subtitle ? <div className="opt-modal-subtitle">{subtitle}</div> : null}
+                            </div>
+                        </div>
+                        <div className="opt-modal-header-end">
+                            {headerExtra}
+                            <Dialog.Close className="opt-modal-close" aria-label="关闭" disabled={busy}>
+                                <X size={16} strokeWidth={1.9} aria-hidden="true" />
+                            </Dialog.Close>
+                        </div>
                     </div>
-                    <div className="opt-modal-body">
+                    <div ref={smoothBodyRef} className={joinClasses('opt-modal-body', bodyClassName)}>
                         {children}
                     </div>
                     {footer ? <div className="opt-modal-footer">{footer}</div> : null}
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>
+    );
+}
+
+/**
+ * Stacked dark floating toast deck matching Oyiso Settings Page's exact Base UI Toast.
+ */
+export function OptToasts({ lifted = false }) {
+    const { toasts } = Toast.useToastManager();
+    return (
+        <Toast.Portal>
+            <Toast.Viewport
+                className={joinClasses('oyiso-settings-toasts', 'opt-toasts', lifted && 'is-lifted')}
+                aria-label="操作通知"
+            >
+                {toasts.map(toast => {
+                    const Icon = toast.type === 'error'
+                        ? CircleAlert
+                        : toast.type === 'warning'
+                            ? TriangleAlert
+                            : Check;
+                    return (
+                        <Toast.Root
+                            key={toast.id}
+                            toast={toast}
+                            swipeDirection={['right', 'down']}
+                            className="oyiso-settings-toast"
+                        >
+                            <Toast.Content className="oyiso-settings-toast-content">
+                                <Icon size={15} strokeWidth={2.3} className="oyiso-settings-toast-icon" aria-hidden="true" />
+                                <div className="oyiso-settings-toast-body">
+                                    <Toast.Title className="oyiso-settings-toast-title" />
+                                    {toast.description ? <Toast.Description className="oyiso-settings-toast-desc" /> : null}
+                                </div>
+                                <Toast.Close className="oyiso-settings-toast-close" aria-label="关闭提示">
+                                    <X size={14} strokeWidth={2} aria-hidden="true" />
+                                </Toast.Close>
+                            </Toast.Content>
+                        </Toast.Root>
+                    );
+                })}
+            </Toast.Viewport>
+        </Toast.Portal>
     );
 }

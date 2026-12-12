@@ -10,6 +10,7 @@ import {
     Upload,
 } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
+import { SettingsSegmentedControl } from '../../../admin/ui/form-controls';
 import { OptCheckbox, OptModalDialog, OptSelect, joinClasses } from './controls';
 import {
     buildSampleCsvTemplate,
@@ -55,7 +56,7 @@ function ActionBadge({ item, result }) {
     if (result) {
         if (result.status === 'running') {
             return (
-                <span className="opt-pill is-info">
+                <span className="oyiso-badge" data-tone="default">
                     <LoaderCircle size={11} strokeWidth={2.2} className="opt-spin" aria-hidden="true" />
                     <span>导入中</span>
                 </span>
@@ -63,31 +64,31 @@ function ActionBadge({ item, result }) {
         }
         if (result.status === 'created') {
             return (
-                <span className="opt-pill is-success" title={result.message}>
-                    <span className="opt-dot" aria-hidden="true" />
+                <span className="oyiso-badge" data-tone="success" title={result.message}>
+                    <span className="oyiso-badge-dot" aria-hidden="true" />
                     <span>已创建 #{result.product_id}</span>
                 </span>
             );
         }
         if (result.status === 'updated') {
             return (
-                <span className="opt-pill is-info" title={result.message}>
-                    <span className="opt-dot" aria-hidden="true" />
+                <span className="oyiso-badge" data-tone="default" title={result.message}>
+                    <span className="oyiso-badge-dot" aria-hidden="true" />
                     <span>已更新 #{result.product_id}</span>
                 </span>
             );
         }
         if (result.status === 'skipped') {
             return (
-                <span className="opt-pill is-neutral" title={result.message}>
-                    <span className="opt-dot" aria-hidden="true" />
+                <span className="oyiso-badge" data-tone="neutral" title={result.message}>
+                    <span className="oyiso-badge-dot" aria-hidden="true" />
                     <span>已跳过</span>
                 </span>
             );
         }
         return (
-            <span className="opt-pill is-danger" title={result.message}>
-                <span className="opt-dot" aria-hidden="true" />
+            <span className="oyiso-badge" data-tone="danger" title={result.message}>
+                <span className="oyiso-badge-dot" aria-hidden="true" />
                 <span>失败</span>
             </span>
         );
@@ -95,31 +96,31 @@ function ActionBadge({ item, result }) {
 
     if (item.action === 'error') {
         return (
-            <span className="opt-pill is-danger" title={item.error}>
-                <span className="opt-dot" aria-hidden="true" />
+            <span className="oyiso-badge" data-tone="danger" title={item.error}>
+                <span className="oyiso-badge-dot" aria-hidden="true" />
                 <span>{item.error || '异常'}</span>
             </span>
         );
     }
     if (item.action === 'update') {
         return (
-            <span className="opt-pill is-info" title={`按${item.matchBy}匹配现有商品 #${item.matchedRow?.product_id}`}>
-                <span className="opt-dot" aria-hidden="true" />
+            <span className="oyiso-badge" data-tone="default" title={`按${item.matchBy}匹配现有商品 #${item.matchedRow?.product_id}`}>
+                <span className="oyiso-badge-dot" aria-hidden="true" />
                 <span>更新 #{item.matchedRow?.product_id}</span>
             </span>
         );
     }
     if (item.action === 'skip') {
         return (
-            <span className="opt-pill is-neutral" title={`已有商品 #${item.matchedRow?.product_id}`}>
-                <span className="opt-dot" aria-hidden="true" />
+            <span className="oyiso-badge" data-tone="neutral" title={`已有商品 #${item.matchedRow?.product_id}`}>
+                <span className="oyiso-badge-dot" aria-hidden="true" />
                 <span>跳过</span>
             </span>
         );
     }
     return (
-        <span className="opt-pill is-success">
-            <span className="opt-dot" aria-hidden="true" />
+        <span className="oyiso-badge" data-tone="success">
+            <span className="oyiso-badge-dot" aria-hidden="true" />
             <span>新增</span>
         </span>
     );
@@ -181,7 +182,6 @@ export function ImportModal({
         [rawItems, existingRows, conflictMode]
     );
 
-    // Sync default checked rows whenever rawItems or conflictMode changes (before import runs)
     useEffect(() => {
         if (!rawItems.length || finished || busy) return;
         const next = new Set();
@@ -324,26 +324,30 @@ export function ImportModal({
 
         if (created > 0 || updated > 0) {
             onImported?.();
-            onToast?.(summaryText, failed > 0 ? 'warn' : 'success');
+            onToast?.(summaryText, failed > 0 ? 'warning' : 'success');
         }
     };
 
     const progressPercent = progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
 
-    const filterTabs = [
-        { id: 'all', label: '全部', count: counts.all },
-        { id: 'create', label: '新增', count: counts.create },
-        { id: 'update', label: '更新', count: counts.update },
-        { id: 'skip', label: '跳过', count: counts.skip },
-        { id: 'error', label: '异常', count: counts.error },
-    ];
+    const filterItems = useMemo(() => ([
+        { value: 'all', label: `全部 (${counts.all})`, disabled: false },
+        { value: 'create', label: `新增 (${counts.create})`, disabled: counts.create === 0 && filter !== 'create' },
+        { value: 'update', label: `更新 (${counts.update})`, disabled: counts.update === 0 && filter !== 'update' },
+        { value: 'skip', label: `跳过 (${counts.skip})`, disabled: counts.skip === 0 && filter !== 'skip' },
+        { value: 'error', label: `异常 (${counts.error})`, disabled: counts.error === 0 && filter !== 'error' },
+    ]), [counts, filter]);
+
+    const smoothKey = `${rawItems.length > 0 ? 'preview' : 'upload'}-${parseError ? 'err' : 'ok'}-${filter}-${busy ? 'busy' : finished ? 'done' : 'idle'}-${visibleItems.length}`;
 
     return (
         <OptModalDialog
             open={open}
             onRequestClose={onClose}
             title="导入商品"
+            size="lg"
             busy={busy}
+            smoothKey={smoothKey}
             id="oyiso-opt-import-modal"
             footer={(
                 <>
@@ -359,7 +363,7 @@ export function ImportModal({
                             onClick={() => { cancelRef.current = true; }}
                         >
                             <Square size={12} strokeWidth={2.2} aria-hidden="true" />
-                            停止导入
+                            <span>停止导入</span>
                         </button>
                     ) : finished ? (
                         <>
@@ -431,7 +435,7 @@ export function ImportModal({
                             <Upload size={22} strokeWidth={1.8} />
                         </span>
                         <strong className="opt-dropzone-title">拖拽 JSON / CSV 文件到此处，或点击选择</strong>
-                        <span className="opt-dropzone-hint">支持本表导出的 JSON（含变体、属性与封面图）或 CSV 表格</span>
+                        <span className="opt-dropzone-hint">支持本表导出的 JSON (含变体、属性与封面图) 或 CSV 表格</span>
                     </div>
 
                     {parseError ? (
@@ -448,7 +452,7 @@ export function ImportModal({
                             onClick={() => triggerFileDownload('products-template.json', buildSampleJsonTemplate(), 'application/json;charset=utf-8;')}
                         >
                             <FileJson size={13.5} strokeWidth={1.9} aria-hidden="true" />
-                            下载 JSON 模板
+                            <span>下载 JSON 模板</span>
                         </button>
                         <button
                             type="button"
@@ -456,7 +460,7 @@ export function ImportModal({
                             onClick={() => triggerFileDownload('products-template.csv', '\uFEFF' + buildSampleCsvTemplate(), 'text/csv;charset=utf-8;')}
                         >
                             <FileSpreadsheet size={13.5} strokeWidth={1.9} aria-hidden="true" />
-                            下载 CSV 模板
+                            <span>下载 CSV 模板</span>
                         </button>
                     </div>
                 </div>
@@ -477,7 +481,7 @@ export function ImportModal({
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <FolderOpen size={13} strokeWidth={1.9} aria-hidden="true" />
-                            更换文件
+                            <span>更换文件</span>
                         </button>
                     </div>
 
@@ -515,24 +519,14 @@ export function ImportModal({
                         </label>
                     </div>
 
-                    <div className="opt-import-filters" role="group" aria-label="按导入状态筛选">
-                        {filterTabs.map(tab => {
-                            const active = filter === tab.id;
-                            const disabled = tab.count === 0 && !active;
-                            return (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    className={joinClasses('opt-filter-pill', active && 'is-active')}
-                                    aria-pressed={active}
-                                    disabled={disabled}
-                                    onClick={() => setFilter(tab.id)}
-                                >
-                                    <span>{tab.label}</span>
-                                    <span className="opt-filter-pill-count">{tab.count}</span>
-                                </button>
-                            );
-                        })}
+                    <div className="opt-import-filters">
+                        <SettingsSegmentedControl
+                            items={filterItems}
+                            value={filter}
+                            onValueChange={setFilter}
+                            ariaLabel="按导入状态筛选"
+                            size="sm"
+                        />
                     </div>
 
                     {busy ? (

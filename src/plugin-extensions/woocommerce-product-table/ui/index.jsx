@@ -1,4 +1,6 @@
 import { createRoot } from '@wordpress/element';
+import { Toast } from '@base-ui/react/toast';
+import { SettingsTooltipProvider } from '../../../admin/ui/form-controls';
 import { ProductTableApp } from './product-table-app';
 
 function mountProductTable() {
@@ -14,7 +16,13 @@ function mountProductTable() {
     }
 
     const root = createRoot(rootEl);
-    root.render(<ProductTableApp initialData={initialData} />);
+    root.render(
+        <Toast.Provider limit={3}>
+            <SettingsTooltipProvider>
+                <ProductTableApp initialData={initialData} />
+            </SettingsTooltipProvider>
+        </Toast.Provider>
+    );
 }
 
 if (document.readyState === 'loading') {

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Popover } from '@base-ui/react/popover';
+import { Toast } from '@base-ui/react/toast';
 import {
     ArrowDown,
     ArrowUp,
     ArrowUpDown,
     ArrowUpRight,
     Box,
-    Calendar,
     Check,
     ChevronDown,
     Columns3,
@@ -20,16 +20,17 @@ import {
     Image as ImageIcon,
     Layers,
     LoaderCircle,
-    Package,
     Pencil,
     RotateCcw,
     Search,
+    SlidersHorizontal,
     Tag,
     Upload,
     X,
 } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { OptCheckbox, OptFilterDropdown, OptHoverPreview, joinClasses } from './controls';
+import { SettingsEmptyState, SettingsTooltip } from '../../../admin/ui/form-controls';
+import { OptCheckbox, OptFilterDropdown, OptHoverPreview, OptToasts, joinClasses } from './controls';
 import {
     buildCsvTable,
     buildMarkdownTable,
@@ -38,9 +39,11 @@ import {
     triggerFileDownload,
 } from './exporters';
 import { ImportModal } from './import-modal';
+import { SpecsModal } from './specs-modal';
 
 const STORAGE_KEY = 'oyiso_wc_product_table_columns_v2';
 const SORTABLE_COLUMNS = new Set(['name', 'type', 'regular_price', 'sale_price', 'sku', 'stock_status']);
+const NUMERIC_RIGHT_COLUMNS = new Set(['regular_price', 'sale_price']);
 
 const STOCK_DOT_COLORS = {
     instock: '#10b981',
@@ -49,16 +52,16 @@ const STOCK_DOT_COLORS = {
 };
 
 const STOCK_TONES = {
-    instock: 'is-success',
-    onbackorder: 'is-warn',
-    outofstock: 'is-danger',
+    instock: 'success',
+    onbackorder: 'warning',
+    outofstock: 'danger',
 };
 
 const STATUS_TONES = {
-    draft: 'is-warn',
-    pending: 'is-info',
-    private: 'is-danger',
-    future: 'is-neutral',
+    draft: 'warning',
+    pending: 'default',
+    private: 'danger',
+    future: 'neutral',
 };
 
 function loadSavedColumns(columns) {
@@ -94,16 +97,35 @@ function saveColumns(columns, visibleSet) {
     }
 }
 
-function SpecsCell({ items, onCopy }) {
-    const [expanded, setExpanded] = useState(false);
-    const [copied, setCopied] = useState(false);
+function formatCompactLinkLabel(rawUrl) {
+    if (!rawUrl) return '';
+    try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const path = parsed.pathname.replace(/\/+$/, '');
+        if (!path || path === '/') {
+            return parsed.search ? `/${parsed.search}` : parsed.host;
+        }
+        const segments = path.split('/').filter(Boolean);
+        const last = segments[segments.length - 1] || '';
+        const decoded = decodeURIComponent(last);
+        return `/${decoded}${parsed.search || ''}`;
+    } catch {
+        return rawUrl.replace(/^https?:\/\//i, '');
+    }
+}
 
-    if (!items || !items.length) {
+function SpecsTriggerCell({ row, onOpenSpecs, onCopy }) {
+    const [copied, setCopied] = useState(false);
+    const items = row.specs_items || [];
+
+    if (!items.length) {
         return <span className="opt-empty-dash">-</span>;
     }
 
-    const totalLen = items.reduce((acc, it) => acc + (it.raw?.length || 0), 0);
-    const collapsible = items.length >= 3 || totalLen > 90;
+    const first = items[0];
+    const previewLabel = items.length === 1
+        ? (first.label ? `${first.label}: ${first.value}` : first.value)
+        : (first.label ? `${first.label} 等` : '查看规格');
 
     const handleCopy = async event => {
         event.stopPropagation();
@@ -116,58 +138,81 @@ function SpecsCell({ items, onCopy }) {
         }
     };
 
-    const renderChips = () => (
-        <div className="opt-spec-chips">
-            {items.map((it, idx) => (
-                <span key={idx} className="opt-spec-chip">
-                    {it.label ? <span className="opt-spec-k">{it.label}</span> : null}
-                    <span className="opt-spec-v">{it.value}</span>
-                </span>
-            ))}
+    return (
+        <div className="opt-specs-cell">
+            <button
+                type="button"
+                className="opt-specs-trigger"
+                data-action="open-specs"
+                aria-label={`查看 ${row.name} 规格 (${items.length})`}
+                onClick={() => onOpenSpecs(row)}
+            >
+                <SlidersHorizontal size={12} strokeWidth={2} className="opt-specs-trigger-icon" aria-hidden="true" />
+                <span className="opt-specs-trigger-label">{previewLabel}</span>
+                {items.length > 1 ? (
+                    <span className="opt-specs-count opt-tabular">{items.length}</span>
+                ) : null}
+            </button>
+            <SettingsTooltip content={copied ? '已复制' : '复制规格'} side="top">
+                <button
+                    type="button"
+                    className={joinClasses('opt-cell-icon-btn', copied && 'is-copied')}
+                    aria-label="复制规格"
+                    onClick={handleCopy}
+                >
+                    {copied
+                        ? <Check size={12} strokeWidth={2.4} aria-hidden="true" />
+                        : <Copy size={12} strokeWidth={1.9} aria-hidden="true" />}
+                </button>
+            </SettingsTooltip>
         </div>
     );
+}
 
-    if (!collapsible) {
-        return (
-            <div className="opt-specs-inline">
-                {renderChips()}
-                <button
-                    type="button"
-                    className={joinClasses('opt-icon-copy', copied && 'is-copied')}
-                    aria-label="复制规格"
-                    title="复制规格"
-                    onClick={handleCopy}
-                >
-                    {copied ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
-                </button>
-            </div>
-        );
+function LinkCell({ url, onCopy }) {
+    const [copied, setCopied] = useState(false);
+
+    if (!url) {
+        return <span className="opt-empty-dash">-</span>;
     }
 
+    const compactLabel = formatCompactLinkLabel(url);
+
+    const handleCopy = async event => {
+        event.stopPropagation();
+        const ok = await copyToClipboard(url);
+        if (ok) {
+            setCopied(true);
+            onCopy?.('已复制产品链接');
+            window.setTimeout(() => setCopied(false), 1400);
+        }
+    };
+
     return (
-        <div className="opt-specs-box">
-            <div className="opt-specs-bar">
-                <button
-                    type="button"
-                    className={joinClasses('opt-specs-toggle', expanded && 'is-open')}
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded(prev => !prev)}
+        <div className="opt-link-cell">
+            <SettingsTooltip content={url} side="top">
+                <a
+                    className="opt-link"
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
                 >
-                    <ChevronDown size={13} strokeWidth={2} className="opt-specs-caret" aria-hidden="true" />
-                    <span>{expanded ? '收起规格' : '查看规格'}</span>
-                    <span className="opt-specs-count">{items.length}</span>
-                </button>
+                    <span>{compactLabel}</span>
+                    <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
+                </a>
+            </SettingsTooltip>
+            <SettingsTooltip content={copied ? '已复制' : '复制链接'} side="top">
                 <button
                     type="button"
-                    className={joinClasses('opt-icon-copy', copied && 'is-copied')}
-                    aria-label="复制规格"
-                    title="复制规格"
+                    className={joinClasses('opt-cell-icon-btn opt-cell-icon-btn--hover', copied && 'is-copied')}
+                    aria-label="复制产品链接"
                     onClick={handleCopy}
                 >
-                    {copied ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
+                    {copied
+                        ? <Check size={12} strokeWidth={2.4} aria-hidden="true" />
+                        : <Copy size={12} strokeWidth={1.9} aria-hidden="true" />}
                 </button>
-            </div>
-            {expanded ? renderChips() : null}
+            </SettingsTooltip>
         </div>
     );
 }
@@ -176,6 +221,7 @@ export function ProductTableApp({ initialData }) {
     const columns = useMemo(() => initialData.columns || [], [initialData.columns]);
     const isAdmin = Boolean(initialData.is_admin);
     const hasWoo = Boolean(initialData.summary?.has_woo);
+    const toastManager = Toast.useToastManager();
 
     const [summary, setSummary] = useState(() => initialData.summary || {});
     const [rows, setRows] = useState(() => initialData.rows || []);
@@ -192,21 +238,22 @@ export function ProductTableApp({ initialData }) {
     const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
     const [exportingJson, setExportingJson] = useState(false);
     const [importOpen, setImportOpen] = useState(false);
-    const [toast, setToast] = useState({ text: '', tone: 'neutral', seq: 0 });
+    const [specsProduct, setSpecsProduct] = useState(null);
     const [hoverPreview, setHoverPreview] = useState(null);
 
     const lastCheckedIdRef = useRef(0);
-    const toastTimerRef = useRef(0);
     const previewTimerRef = useRef(0);
     const searchInputRef = useRef(null);
 
-    const showToast = useCallback((text, tone = 'neutral') => {
-        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-        setToast(prev => ({ text, tone, seq: prev.seq + 1 }));
-        toastTimerRef.current = window.setTimeout(() => {
-            setToast(prev => ({ ...prev, text: '' }));
-        }, 2800);
-    }, []);
+    const showToast = useCallback((title, tone = 'success') => {
+        if (!title) return;
+        const type = tone === 'error' ? 'error' : (tone === 'warn' || tone === 'warning' ? 'warning' : 'success');
+        toastManager.add({
+            title,
+            type,
+            timeout: type === 'error' ? 4600 : 2800,
+        });
+    }, [toastManager]);
 
     const clearHoverPreview = useCallback(() => {
         if (previewTimerRef.current) {
@@ -243,19 +290,6 @@ export function ProductTableApp({ initialData }) {
             window.removeEventListener('wheel', dismiss);
         };
     }, [hoverPreview, clearHoverPreview]);
-
-    // Global `/` shortcut to focus search
-    useEffect(() => {
-        const onKeyDown = event => {
-            if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
-            const tag = event.target?.tagName;
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable || importOpen) return;
-            event.preventDefault();
-            searchInputRef.current?.focus();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [importOpen]);
 
     const activeColumns = useMemo(
         () => columns.filter(col => col.locked || visibleCols.has(col.key)),
@@ -408,6 +442,27 @@ export function ProductTableApp({ initialData }) {
     const allVisibleChecked = filteredAndSortedRows.length > 0
         && selectedVisibleRows.length === filteredAndSortedRows.length;
     const someVisibleChecked = selectedVisibleRows.length > 0 && !allVisibleChecked;
+    const hasSelection = selectedVisibleRows.length > 0;
+    const showDock = hasSelection && !importOpen && !specsProduct;
+
+    // Global `/` shortcut to focus search & `Escape` to clear selection when idle
+    useEffect(() => {
+        const onKeyDown = event => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            const tag = event.target?.tagName;
+            const inEditable = tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable;
+            const hasModal = importOpen || Boolean(specsProduct);
+
+            if (event.key === '/' && !inEditable && !hasModal) {
+                event.preventDefault();
+                searchInputRef.current?.focus();
+            } else if (event.key === 'Escape' && !inEditable && !hasModal && !exportMenuOpen && !columnsMenuOpen && hasSelection) {
+                setSelectedIds(new Set());
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [importOpen, specsProduct, exportMenuOpen, columnsMenuOpen, hasSelection]);
 
     const toggleSort = key => {
         if (!SORTABLE_COLUMNS.has(key)) return;
@@ -469,14 +524,14 @@ export function ProductTableApp({ initialData }) {
 
     const handleCopyMarkdown = async () => {
         if (!exportTargetRows.length) {
-            showToast('当前没有可复制的产品数据', 'warn');
+            showToast('当前没有可复制的产品数据', 'warning');
             return;
         }
         const md = buildMarkdownTable(activeColumns, exportTargetRows);
         const ok = await copyToClipboard(md);
         if (ok) {
             showToast(
-                selectedVisibleRows.length > 0
+                hasSelection
                     ? `已复制选中的 ${exportTargetRows.length} 条 Markdown`
                     : `已复制 ${exportTargetRows.length} 条 Markdown`,
                 'success'
@@ -489,7 +544,7 @@ export function ProductTableApp({ initialData }) {
     const handleExportCsv = () => {
         setExportMenuOpen(false);
         if (!exportTargetRows.length) {
-            showToast('当前没有可导出的产品数据', 'warn');
+            showToast('当前没有可导出的产品数据', 'warning');
             return;
         }
         const csv = '\uFEFF' + buildCsvTable(activeColumns, exportTargetRows);
@@ -501,7 +556,7 @@ export function ProductTableApp({ initialData }) {
     const handleExportMarkdown = () => {
         setExportMenuOpen(false);
         if (!exportTargetRows.length) {
-            showToast('当前没有可导出的产品数据', 'warn');
+            showToast('当前没有可导出的产品数据', 'warning');
             return;
         }
         const md = buildMarkdownTable(activeColumns, exportTargetRows);
@@ -513,7 +568,7 @@ export function ProductTableApp({ initialData }) {
     const handleExportJson = async () => {
         setExportMenuOpen(false);
         if (!exportTargetRows.length || exportingJson) {
-            if (!exportTargetRows.length) showToast('当前没有可导出的产品数据', 'warn');
+            if (!exportTargetRows.length) showToast('当前没有可导出的产品数据', 'warning');
             return;
         }
         const ajax = initialData.ajax;
@@ -577,7 +632,7 @@ export function ProductTableApp({ initialData }) {
                 if (!row.cover_url) {
                     return (
                         <span className="opt-thumb-empty" aria-hidden="true">
-                            <ImageIcon size={15} strokeWidth={1.7} />
+                            <ImageIcon size={14} strokeWidth={1.6} />
                         </span>
                     );
                 }
@@ -597,16 +652,17 @@ export function ProductTableApp({ initialData }) {
                         <div className="opt-name-row">
                             <span className="opt-name-title">{row.name}</span>
                             {isAdmin && row.edit_url ? (
-                                <a
-                                    href={row.edit_url}
-                                    className="opt-row-edit"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title="在后台编辑"
-                                    aria-label={`编辑 ${row.name}`}
-                                >
-                                    <Pencil size={12} strokeWidth={2} aria-hidden="true" />
-                                </a>
+                                <SettingsTooltip content="在后台编辑" side="top">
+                                    <a
+                                        href={row.edit_url}
+                                        className="opt-row-edit"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={`编辑 ${row.name}`}
+                                    >
+                                        <Pencil size={12} strokeWidth={2} aria-hidden="true" />
+                                    </a>
+                                </SettingsTooltip>
                             ) : null}
                         </div>
                         <div className="opt-name-meta">
@@ -615,8 +671,8 @@ export function ProductTableApp({ initialData }) {
                                 <span className="opt-var-count">{row.variation_count} 变体</span>
                             ) : null}
                             {isAdmin && row.status_key && row.status_key !== 'publish' ? (
-                                <span className={joinClasses('opt-pill opt-pill--xs', STATUS_TONES[row.status_key] || 'is-neutral')}>
-                                    <span className="opt-dot" aria-hidden="true" />
+                                <span className="oyiso-badge opt-badge--xs" data-tone={STATUS_TONES[row.status_key] || 'neutral'}>
+                                    <span className="oyiso-badge-dot" aria-hidden="true" />
                                     <span>{row.status_label}</span>
                                 </span>
                             ) : null}
@@ -625,19 +681,7 @@ export function ProductTableApp({ initialData }) {
                 );
 
             case 'link':
-                if (!row.link) return <span className="opt-empty-dash">-</span>;
-                return (
-                    <a
-                        className="opt-link"
-                        href={row.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={row.link}
-                    >
-                        <span>{row.link.replace(/^https?:\/\//i, '')}</span>
-                        <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
-                    </a>
-                );
+                return <LinkCell url={row.link} onCopy={msg => showToast(msg, 'success')} />;
 
             case 'brand':
                 if (!row.brands?.length) return <span className="opt-empty-dash">-</span>;
@@ -648,7 +692,11 @@ export function ProductTableApp({ initialData }) {
                 );
 
             case 'type':
-                return <span className="opt-pill is-neutral">{row.type || '-'}</span>;
+                return (
+                    <span className="oyiso-badge" data-tone="neutral">
+                        <span>{row.type || '-'}</span>
+                    </span>
+                );
 
             case 'regular_price':
             case 'sale_price':
@@ -660,7 +708,13 @@ export function ProductTableApp({ initialData }) {
                 );
 
             case 'specs':
-                return <SpecsCell items={row.specs_items} onCopy={msg => showToast(msg, 'success')} />;
+                return (
+                    <SpecsTriggerCell
+                        row={row}
+                        onOpenSpecs={setSpecsProduct}
+                        onCopy={msg => showToast(msg, 'success')}
+                    />
+                );
 
             case 'sku':
                 if (!row.sku) return <span className="opt-empty-dash">-</span>;
@@ -685,8 +739,8 @@ export function ProductTableApp({ initialData }) {
             case 'stock_status':
                 if (!row.stock_status) return <span className="opt-empty-dash">-</span>;
                 return (
-                    <span className={joinClasses('opt-pill', STOCK_TONES[row.stock_status_key] || 'is-neutral')}>
-                        <span className="opt-dot" aria-hidden="true" />
+                    <span className="oyiso-badge" data-tone={STOCK_TONES[row.stock_status_key] || 'neutral'}>
+                        <span className="oyiso-badge-dot" aria-hidden="true" />
                         <span>{row.stock_status}</span>
                     </span>
                 );
@@ -696,35 +750,42 @@ export function ProductTableApp({ initialData }) {
         }
     };
 
+    const hasToolbar = hasWoo && rows.length > 0;
+
     return (
-        <div className="opt" data-oyiso-product-table data-table-slug={initialData.slug || 'product-table'}>
+        <div
+            className={joinClasses('opt', showDock && 'has-selection')}
+            data-oyiso-product-table
+            data-table-slug={initialData.slug || 'product-table'}
+        >
             <header className="opt-header">
                 <div className="opt-header__inner">
-                    <div className="opt-header__left">
-                        <h1 className="opt-header__title">产品资料总览</h1>
-                        <div className="opt-header__badges">
-                            <span className="opt-meta-chip">
-                                <span className="opt-meta-chip-num">{summary.product_count ?? 0}</span>
-                                已发布
-                            </span>
-                            {isAdmin && (summary.total_count ?? 0) !== (summary.product_count ?? 0) ? (
-                                <span className="opt-meta-chip">
-                                    <span className="opt-meta-chip-num">{summary.total_count}</span>
-                                    总计
+                    <div className="opt-header__top">
+                        <div className="opt-header__left">
+                            <h1 className="opt-header__title">产品资料总览</h1>
+                            <div className="opt-header__meta">
+                                <span className="opt-meta-tag opt-tabular">
+                                    {summary.product_count ?? 0} 已发布
                                 </span>
-                            ) : null}
-                            {summary.generated_short ? (
-                                <span className="opt-meta-chip is-muted" title={summary.generated_at ? `数据生成于 ${summary.generated_at}` : undefined}>
-                                    <Calendar size={11.5} strokeWidth={2} aria-hidden="true" />
-                                    <span>{summary.generated_short}</span>
-                                </span>
-                            ) : null}
+                                {isAdmin && (summary.total_count ?? 0) !== (summary.product_count ?? 0) ? (
+                                    <span className="opt-meta-tag opt-tabular">
+                                        共 {summary.total_count}
+                                    </span>
+                                ) : null}
+                                {summary.generated_short ? (
+                                    <SettingsTooltip
+                                        content={summary.generated_at ? `数据生成于 ${summary.generated_at}` : undefined}
+                                        side="bottom"
+                                    >
+                                        <span className="opt-meta-date opt-tabular">{summary.generated_short}</span>
+                                    </SettingsTooltip>
+                                ) : null}
+                            </div>
                         </div>
-                    </div>
-                    <div className="opt-header__right">
+
                         <a
                             href={summary.site_url || '/'}
-                            className="opt-btn opt-btn--sm"
+                            className="opt-header-site-link"
                             target="_blank"
                             rel="noopener noreferrer"
                         >
@@ -732,201 +793,163 @@ export function ProductTableApp({ initialData }) {
                             <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
                         </a>
                     </div>
+
+                    {hasWoo ? (
+                        <div className="opt-header__actions">
+                            <span className="opt-header-sep" aria-hidden="true" />
+                            {isAdmin ? (
+                                <button
+                                    type="button"
+                                    className="opt-btn"
+                                    data-action="open-import"
+                                    onClick={() => setImportOpen(true)}
+                                >
+                                    <Upload size={14} strokeWidth={1.9} aria-hidden="true" />
+                                    <span>导入</span>
+                                </button>
+                            ) : null}
+
+                            <Popover.Root open={exportMenuOpen} onOpenChange={setExportMenuOpen} modal={false}>
+                                <Popover.Trigger
+                                    type="button"
+                                    className="opt-btn"
+                                    data-action="export-trigger"
+                                    disabled={!exportTargetRows.length || exportingJson}
+                                >
+                                    {exportingJson
+                                        ? <LoaderCircle size={14} strokeWidth={2} className="opt-spin" aria-hidden="true" />
+                                        : <Download size={14} strokeWidth={1.9} aria-hidden="true" />}
+                                    <span>导出</span>
+                                    <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
+                                </Popover.Trigger>
+                                <Popover.Portal>
+                                    <Popover.Positioner
+                                        className="opt-popover-positioner"
+                                        sideOffset={5}
+                                        collisionPadding={10}
+                                        align="end"
+                                        positionMethod="fixed"
+                                    >
+                                        <Popover.Popup className="opt-popover-popup opt-export-popup">
+                                            <div className="opt-popover-list">
+                                                <button
+                                                    type="button"
+                                                    className="opt-popover-option"
+                                                    data-action="export-json"
+                                                    onClick={handleExportJson}
+                                                >
+                                                    <span className="opt-popover-option-main">
+                                                        <FileJson size={14} strokeWidth={1.85} className="opt-menu-icon" aria-hidden="true" />
+                                                        <span className="opt-popover-option-label">导出 JSON (含变体)</span>
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="opt-popover-option"
+                                                    data-action="export-csv"
+                                                    onClick={handleExportCsv}
+                                                >
+                                                    <span className="opt-popover-option-main">
+                                                        <FileSpreadsheet size={14} strokeWidth={1.85} className="opt-menu-icon" aria-hidden="true" />
+                                                        <span className="opt-popover-option-label">导出 CSV</span>
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="opt-popover-option"
+                                                    data-action="export-markdown"
+                                                    onClick={handleExportMarkdown}
+                                                >
+                                                    <span className="opt-popover-option-main">
+                                                        <FileText size={14} strokeWidth={1.85} className="opt-menu-icon" aria-hidden="true" />
+                                                        <span className="opt-popover-option-label">导出 Markdown</span>
+                                                    </span>
+                                                </button>
+                                            </div>
+                                        </Popover.Popup>
+                                    </Popover.Positioner>
+                                </Popover.Portal>
+                            </Popover.Root>
+
+                            <button
+                                type="button"
+                                className="opt-btn opt-btn--primary"
+                                data-action="copy-markdown"
+                                disabled={!exportTargetRows.length}
+                                onClick={handleCopyMarkdown}
+                            >
+                                <Copy size={14} strokeWidth={1.9} aria-hidden="true" />
+                                <span>复制 Markdown</span>
+                            </button>
+                        </div>
+                    ) : null}
                 </div>
             </header>
 
             <main className="opt-main">
                 {!hasWoo ? (
-                    <div className="opt-empty">
-                        <span className="opt-empty__icon" aria-hidden="true">
-                            <Package size={24} strokeWidth={1.7} />
-                        </span>
-                        <h2>未检测到 WooCommerce</h2>
-                        <p>当前站点暂未启用 WooCommerce，无法生成产品资料。</p>
+                    <div className="opt-workspace-card opt-empty-wrap">
+                        <SettingsEmptyState
+                            illustration="archive"
+                            title="未检测到 WooCommerce"
+                            description="当前站点暂未启用 WooCommerce，无法生成产品资料。"
+                        />
                         {initialData.fallback_url ? <code className="opt-code">{initialData.fallback_url}</code> : null}
                     </div>
+                ) : rows.length === 0 ? (
+                    <div className="opt-workspace-card opt-empty-wrap">
+                        <SettingsEmptyState
+                            illustration="files"
+                            title="暂无产品数据"
+                            description={isAdmin ? '可直接点击「导入」批量创建商品，或在 WooCommerce 发布产品。' : '当前站点尚未发现已发布商品。'}
+                        />
+                        {isAdmin ? (
+                            <button type="button" className="opt-btn opt-btn--primary" onClick={() => setImportOpen(true)}>
+                                <Upload size={14} strokeWidth={2} aria-hidden="true" />
+                                <span>导入商品</span>
+                            </button>
+                        ) : null}
+                    </div>
                 ) : (
-                    <>
-                        <section className="opt-toolbar-card" aria-label="筛选与操作工具栏">
-                            <div className="opt-toolbar-row">
-                                <div className="opt-search">
-                                    <Search size={15} strokeWidth={2} className="opt-search__icon" aria-hidden="true" />
-                                    <input
-                                        ref={searchInputRef}
-                                        type="text"
-                                        className="opt-search__input"
-                                        value={search}
-                                        placeholder="搜索名称、SKU、分类、规格…"
-                                        aria-label="搜索产品"
-                                        disabled={!rows.length}
-                                        onChange={e => setSearch(e.target.value)}
-                                        onKeyDown={e => {
-                                            if (e.key === 'Escape' && search) {
-                                                e.preventDefault();
-                                                setSearch('');
-                                            }
-                                        }}
-                                    />
-                                    {search ? (
-                                        <button
-                                            type="button"
-                                            className="opt-search__clear"
-                                            aria-label="清空搜索"
-                                            onClick={() => {
-                                                setSearch('');
-                                                searchInputRef.current?.focus();
+                    <section className="opt-workspace-card" aria-label="产品资料列表">
+                        {hasToolbar ? (
+                            <div className="opt-toolbar">
+                                <div className="opt-toolbar-start">
+                                    <div className="opt-search">
+                                        <Search size={14.5} strokeWidth={2} className="opt-search__icon" aria-hidden="true" />
+                                        <input
+                                            ref={searchInputRef}
+                                            type="text"
+                                            className="opt-search__input"
+                                            value={search}
+                                            placeholder="搜索名称、SKU、分类、规格…"
+                                            aria-label="搜索产品"
+                                            onChange={e => setSearch(e.target.value)}
+                                            onKeyDown={e => {
+                                                if (e.key === 'Escape' && search) {
+                                                    e.preventDefault();
+                                                    setSearch('');
+                                                }
                                             }}
-                                        >
-                                            <X size={13} strokeWidth={2} aria-hidden="true" />
-                                        </button>
-                                    ) : (
-                                        <kbd className="opt-search__kbd" aria-hidden="true">/</kbd>
-                                    )}
-                                </div>
-
-                                <div className="opt-actions">
-                                    {isAdmin ? (
-                                        <button
-                                            type="button"
-                                            className="opt-btn"
-                                            data-action="open-import"
-                                            onClick={() => setImportOpen(true)}
-                                        >
-                                            <Upload size={14} strokeWidth={2} aria-hidden="true" />
-                                            <span>导入</span>
-                                        </button>
-                                    ) : null}
-
-                                    <button
-                                        type="button"
-                                        className="opt-btn opt-btn--primary"
-                                        data-action="copy-markdown"
-                                        disabled={!exportTargetRows.length}
-                                        onClick={handleCopyMarkdown}
-                                    >
-                                        <Copy size={14} strokeWidth={2} aria-hidden="true" />
-                                        <span>
-                                            {selectedVisibleRows.length > 0
-                                                ? `复制 Markdown (${selectedVisibleRows.length})`
-                                                : '复制 Markdown'}
-                                        </span>
-                                    </button>
-
-                                    <Popover.Root open={exportMenuOpen} onOpenChange={setExportMenuOpen} modal={false}>
-                                        <Popover.Trigger
-                                            type="button"
-                                            className="opt-btn"
-                                            data-action="export-trigger"
-                                            disabled={!exportTargetRows.length || exportingJson}
-                                        >
-                                            {exportingJson
-                                                ? <LoaderCircle size={14} strokeWidth={2} className="opt-spin" aria-hidden="true" />
-                                                : <Download size={14} strokeWidth={2} aria-hidden="true" />}
-                                            <span>导出</span>
-                                            <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
-                                        </Popover.Trigger>
-                                        <Popover.Portal>
-                                            <Popover.Positioner
-                                                className="opt-popover-positioner"
-                                                sideOffset={5}
-                                                collisionPadding={10}
-                                                align="end"
-                                                positionMethod="fixed"
+                                        />
+                                        {search ? (
+                                            <button
+                                                type="button"
+                                                className="opt-search__clear"
+                                                aria-label="清空搜索"
+                                                onClick={() => {
+                                                    setSearch('');
+                                                    searchInputRef.current?.focus();
+                                                }}
                                             >
-                                                <Popover.Popup className="opt-popover-popup opt-export-popup">
-                                                    <div className="opt-popover-list">
-                                                        <button
-                                                            type="button"
-                                                            className="opt-popover-option"
-                                                            data-action="export-json"
-                                                            onClick={handleExportJson}
-                                                        >
-                                                            <span className="opt-popover-option-main">
-                                                                <FileJson size={14} strokeWidth={1.9} aria-hidden="true" />
-                                                                <span className="opt-popover-option-label">导出 JSON（含变体）</span>
-                                                            </span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="opt-popover-option"
-                                                            data-action="export-csv"
-                                                            onClick={handleExportCsv}
-                                                        >
-                                                            <span className="opt-popover-option-main">
-                                                                <FileSpreadsheet size={14} strokeWidth={1.9} aria-hidden="true" />
-                                                                <span className="opt-popover-option-label">导出 CSV</span>
-                                                            </span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className="opt-popover-option"
-                                                            data-action="export-markdown"
-                                                            onClick={handleExportMarkdown}
-                                                        >
-                                                            <span className="opt-popover-option-main">
-                                                                <FileText size={14} strokeWidth={1.9} aria-hidden="true" />
-                                                                <span className="opt-popover-option-label">导出 Markdown</span>
-                                                            </span>
-                                                        </button>
-                                                    </div>
-                                                </Popover.Popup>
-                                            </Popover.Positioner>
-                                        </Popover.Portal>
-                                    </Popover.Root>
-                                </div>
-                            </div>
+                                                <X size={13} strokeWidth={2} aria-hidden="true" />
+                                            </button>
+                                        ) : (
+                                            <kbd className="opt-search__kbd" aria-hidden="true">/</kbd>
+                                        )}
+                                    </div>
 
-                            {rows.length > 0 ? (
-                                <div className="opt-toolbar-row opt-toolbar-row--filters">
                                     <div className="opt-filters">
-                                        <Popover.Root open={columnsMenuOpen} onOpenChange={setColumnsMenuOpen} modal={false}>
-                                            <Popover.Trigger type="button" className="opt-btn opt-btn--filter">
-                                                <Columns3 size={14} strokeWidth={1.9} className="opt-btn-icon" aria-hidden="true" />
-                                                <span>显示字段</span>
-                                                <span className="opt-filter-count">{activeColumns.length}/{columns.length}</span>
-                                                <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
-                                            </Popover.Trigger>
-                                            <Popover.Portal>
-                                                <Popover.Positioner
-                                                    className="opt-popover-positioner"
-                                                    sideOffset={5}
-                                                    collisionPadding={10}
-                                                    align="start"
-                                                    positionMethod="fixed"
-                                                >
-                                                    <Popover.Popup className="opt-popover-popup opt-cols-popup">
-                                                        <OverlayScrollBox
-                                                            className="opt-popover-scroll"
-                                                            viewportClassName="opt-popover-scroll-viewport"
-                                                            contentClassName="opt-popover-scroll-content"
-                                                            options={{ scrollbars: { autoHide: 'never' } }}
-                                                        >
-                                                            <div className="opt-popover-list">
-                                                                {columns.map(col => {
-                                                                    const isChecked = col.locked || visibleCols.has(col.key);
-                                                                    return (
-                                                                        <label
-                                                                            key={col.key}
-                                                                            className={joinClasses('opt-col-item', col.locked && 'is-locked')}
-                                                                        >
-                                                                            <OptCheckbox
-                                                                                checked={isChecked}
-                                                                                disabled={col.locked}
-                                                                                ariaLabel={`显示${col.label}`}
-                                                                                onCheckedChange={() => toggleColumn(col.key)}
-                                                                            />
-                                                                            <span className="opt-col-label">{col.label}</span>
-                                                                            {col.locked ? <span className="opt-col-lock">固定</span> : null}
-                                                                        </label>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        </OverlayScrollBox>
-                                                    </Popover.Popup>
-                                                </Popover.Positioner>
-                                            </Popover.Portal>
-                                        </Popover.Root>
-
                                         {statusOptions.length > 0 ? (
                                             <OptFilterDropdown
                                                 icon={Filter}
@@ -984,77 +1007,82 @@ export function ProductTableApp({ initialData }) {
                                             </button>
                                         ) : null}
                                     </div>
+                                </div>
+
+                                <div className="opt-toolbar-end">
+                                    <Popover.Root open={columnsMenuOpen} onOpenChange={setColumnsMenuOpen} modal={false}>
+                                        <Popover.Trigger type="button" className="opt-btn opt-btn--filter">
+                                            <Columns3 size={13.5} strokeWidth={1.9} className="opt-btn-icon" aria-hidden="true" />
+                                            <span>显示字段</span>
+                                            <span className="opt-filter-count opt-tabular">{activeColumns.length}/{columns.length}</span>
+                                        </Popover.Trigger>
+                                        <Popover.Portal>
+                                            <Popover.Positioner
+                                                className="opt-popover-positioner"
+                                                sideOffset={5}
+                                                collisionPadding={10}
+                                                align="end"
+                                                positionMethod="fixed"
+                                            >
+                                                <Popover.Popup className="opt-popover-popup opt-cols-popup">
+                                                    <OverlayScrollBox
+                                                        className="opt-popover-scroll"
+                                                        viewportClassName="opt-popover-scroll-viewport"
+                                                        contentClassName="opt-popover-scroll-content"
+                                                        options={{ scrollbars: { autoHide: 'never' } }}
+                                                    >
+                                                        <div className="opt-popover-list">
+                                                            {columns.map(col => {
+                                                                const isChecked = col.locked || visibleCols.has(col.key);
+                                                                return (
+                                                                    <label
+                                                                        key={col.key}
+                                                                        className={joinClasses('opt-col-item', col.locked && 'is-locked')}
+                                                                    >
+                                                                        <OptCheckbox
+                                                                            checked={isChecked}
+                                                                            disabled={col.locked}
+                                                                            ariaLabel={`显示${col.label}`}
+                                                                            onCheckedChange={() => toggleColumn(col.key)}
+                                                                        />
+                                                                        <span className="opt-col-label">{col.label}</span>
+                                                                        {col.locked ? <span className="opt-col-lock">固定</span> : null}
+                                                                    </label>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </OverlayScrollBox>
+                                                </Popover.Popup>
+                                            </Popover.Positioner>
+                                        </Popover.Portal>
+                                    </Popover.Root>
 
                                     <span className="opt-toolbar-count opt-tabular">
                                         {hasActiveFilters
-                                            ? `匹配 ${filteredAndSortedRows.length} / ${rows.length} 项`
+                                            ? `${filteredAndSortedRows.length} / ${rows.length}`
                                             : `共 ${rows.length} 项`}
                                     </span>
-                                </div>
-                            ) : null}
-                        </section>
-
-                        {selectedVisibleRows.length > 0 ? (
-                            <div className="opt-selection-bar" role="region" aria-label="已选操作栏">
-                                <div className="opt-selection-left">
-                                    <span className="opt-selection-count opt-tabular">
-                                        已选 {selectedVisibleRows.length} / {filteredAndSortedRows.length} 项
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className="opt-selection-clear"
-                                        onClick={() => setSelectedIds(new Set())}
-                                    >
-                                        取消选择
-                                    </button>
-                                </div>
-                                <div className="opt-selection-actions">
-                                    <button type="button" className="opt-btn opt-btn--sm" onClick={handleCopyMarkdown}>
-                                        <Copy size={13} strokeWidth={2} aria-hidden="true" />
-                                        复制 Markdown
-                                    </button>
-                                    <button type="button" className="opt-btn opt-btn--sm" disabled={exportingJson} onClick={handleExportJson}>
-                                        <FileJson size={13} strokeWidth={2} aria-hidden="true" />
-                                        导出 JSON
-                                    </button>
-                                    <button type="button" className="opt-btn opt-btn--sm" onClick={handleExportCsv}>
-                                        <FileSpreadsheet size={13} strokeWidth={2} aria-hidden="true" />
-                                        导出 CSV
-                                    </button>
                                 </div>
                             </div>
                         ) : null}
 
-                        {rows.length === 0 ? (
-                            <div className="opt-empty">
-                                <span className="opt-empty__icon" aria-hidden="true">
-                                    <Package size={24} strokeWidth={1.7} />
-                                </span>
-                                <h2>暂无产品数据</h2>
-                                <p>{isAdmin ? '可直接点击上方「导入」批量创建商品，或在 WooCommerce 发布产品。' : '当前站点尚未发现已发布商品。'}</p>
-                                {isAdmin ? (
-                                    <button type="button" className="opt-btn opt-btn--primary" onClick={() => setImportOpen(true)}>
-                                        <Upload size={14} strokeWidth={2} aria-hidden="true" />
-                                        导入商品
-                                    </button>
-                                ) : null}
-                            </div>
-                        ) : filteredAndSortedRows.length === 0 ? (
-                            <div className="opt-empty">
-                                <span className="opt-empty__icon" aria-hidden="true">
-                                    <Search size={24} strokeWidth={1.7} />
-                                </span>
-                                <h2>未找到匹配产品</h2>
-                                <p>请调整关键词或清空当前筛选条件。</p>
+                        {filteredAndSortedRows.length === 0 ? (
+                            <div className="opt-empty-wrap">
+                                <SettingsEmptyState
+                                    illustration="default"
+                                    title="未找到匹配产品"
+                                    description="请调整关键词或清空当前筛选条件。"
+                                    compact
+                                />
                                 <button type="button" className="opt-btn" onClick={resetFilters}>
                                     <RotateCcw size={13.5} strokeWidth={2} aria-hidden="true" />
-                                    重置筛选
+                                    <span>重置筛选</span>
                                 </button>
                             </div>
                         ) : (
                             <>
                                 {/* Desktop / Tablet Editorial Table */}
-                                <div className="opt-table-card">
+                                <div className="opt-table-wrap">
                                     <OverlayScrollBox
                                         className="opt-table-scroll"
                                         viewportClassName="opt-table-viewport"
@@ -1084,10 +1112,12 @@ export function ProductTableApp({ initialData }) {
                                                     {activeColumns.map(col => {
                                                         const sortable = SORTABLE_COLUMNS.has(col.key);
                                                         const isSorted = sort.key === col.key;
+                                                        const isRight = NUMERIC_RIGHT_COLUMNS.has(col.key);
                                                         return (
                                                             <th
                                                                 key={col.key}
                                                                 data-column-key={col.key}
+                                                                className={joinClasses(isRight && 'is-num')}
                                                                 aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                                                             >
                                                                 {sortable ? (
@@ -1144,7 +1174,11 @@ export function ProductTableApp({ initialData }) {
                                                                 </div>
                                                             </td>
                                                             {activeColumns.map(col => (
-                                                                <td key={col.key} data-column-key={col.key}>
+                                                                <td
+                                                                    key={col.key}
+                                                                    data-column-key={col.key}
+                                                                    className={joinClasses(NUMERIC_RIGHT_COLUMNS.has(col.key) && 'is-num')}
+                                                                >
                                                                     {renderCell(col.key, row)}
                                                                 </td>
                                                             ))}
@@ -1233,15 +1267,7 @@ export function ProductTableApp({ initialData }) {
                                                     {visibleCols.has('link') && row.link ? (
                                                         <div className="opt-card-kv opt-card-kv--full">
                                                             <span className="opt-card-k">产品链接</span>
-                                                            <a
-                                                                className="opt-link opt-card-link"
-                                                                href={row.link}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                            >
-                                                                <span>{row.link.replace(/^https?:\/\//i, '')}</span>
-                                                                <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
-                                                            </a>
+                                                            {renderCell('link', row)}
                                                         </div>
                                                     ) : null}
                                                 </div>
@@ -1257,7 +1283,7 @@ export function ProductTableApp({ initialData }) {
                                 </div>
                             </>
                         )}
-                    </>
+                    </section>
                 )}
             </main>
 
@@ -1265,6 +1291,63 @@ export function ProductTableApp({ initialData }) {
                 <span>{summary.site_name || ''}</span>
                 {summary.generated_at ? <span>{summary.generated_at}</span> : null}
             </footer>
+
+            {/* Zero-layout-shift floating selection dock */}
+            <div
+                className={joinClasses('opt-selection-dock', showDock && 'is-open')}
+                role="region"
+                aria-label="已选操作栏"
+                aria-hidden={!showDock}
+            >
+                <div className="opt-selection-dock__inner">
+                    <span className="opt-selection-count opt-tabular">
+                        已选 {selectedVisibleRows.length} / {filteredAndSortedRows.length} 项
+                    </span>
+                    <span className="opt-dock-sep" aria-hidden="true" />
+                    <div className="opt-selection-actions">
+                        <button
+                            type="button"
+                            className="opt-dock-btn opt-dock-btn--primary"
+                            tabIndex={showDock ? 0 : -1}
+                            onClick={handleCopyMarkdown}
+                        >
+                            <Copy size={13} strokeWidth={2} aria-hidden="true" />
+                            <span>复制 Markdown</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="opt-dock-btn"
+                            disabled={exportingJson}
+                            tabIndex={showDock ? 0 : -1}
+                            onClick={handleExportJson}
+                        >
+                            <FileJson size={13} strokeWidth={2} aria-hidden="true" />
+                            <span>导出 JSON</span>
+                        </button>
+                        <button
+                            type="button"
+                            className="opt-dock-btn"
+                            tabIndex={showDock ? 0 : -1}
+                            onClick={handleExportCsv}
+                        >
+                            <FileSpreadsheet size={13} strokeWidth={2} aria-hidden="true" />
+                            <span>导出 CSV</span>
+                        </button>
+                    </div>
+                    <span className="opt-dock-sep" aria-hidden="true" />
+                    <SettingsTooltip content="取消选择 (Esc)" side="top">
+                        <button
+                            type="button"
+                            className="opt-selection-clear"
+                            aria-label="取消选择"
+                            tabIndex={showDock ? 0 : -1}
+                            onClick={() => setSelectedIds(new Set())}
+                        >
+                            <X size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </button>
+                    </SettingsTooltip>
+                </div>
+            </div>
 
             {isAdmin ? (
                 <ImportModal
@@ -1277,13 +1360,15 @@ export function ProductTableApp({ initialData }) {
                 />
             ) : null}
 
-            <OptHoverPreview preview={hoverPreview} />
+            <SpecsModal
+                product={specsProduct}
+                isAdmin={isAdmin}
+                onClose={() => setSpecsProduct(null)}
+                onToast={showToast}
+            />
 
-            {toast.text ? (
-                <div key={toast.seq} className={joinClasses('opt-toast', `is-${toast.tone}`)} role="status" aria-live="polite">
-                    {toast.text}
-                </div>
-            ) : null}
+            <OptHoverPreview preview={hoverPreview} />
+            <OptToasts lifted={showDock} />
         </div>
     );
 }

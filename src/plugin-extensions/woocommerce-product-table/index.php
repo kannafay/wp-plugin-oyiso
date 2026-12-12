@@ -170,6 +170,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
 
             $os_css_path = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
+            $admin_theme_css_path = dirname(__DIR__, 2) . '/admin/assets/admin-theme.css';
+            $style_deps = [];
+
             if (file_exists($os_css_path)) {
                 wp_enqueue_style(
                     'oyiso-overlayscrollbars',
@@ -177,6 +180,17 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     [],
                     (string) filemtime($os_css_path)
                 );
+                $style_deps[] = 'oyiso-overlayscrollbars';
+            }
+
+            if (file_exists($admin_theme_css_path)) {
+                wp_enqueue_style(
+                    'oyiso-admin-theme',
+                    plugins_url('../../admin/assets/admin-theme.css', __FILE__),
+                    $style_deps,
+                    (string) filemtime($admin_theme_css_path)
+                );
+                $style_deps[] = 'oyiso-admin-theme';
             }
 
             $style_path = __DIR__ . '/assets/css/product-table.css';
@@ -191,7 +205,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             wp_enqueue_style(
                 'oyiso-wc-product-table',
                 plugins_url('assets/css/product-table.css', __FILE__),
-                file_exists($os_css_path) ? ['oyiso-overlayscrollbars'] : [],
+                $style_deps,
                 file_exists($style_path) ? (string) filemtime($style_path) : '2.0.0'
             );
 
@@ -216,6 +230,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
             $allowed_styles = [
                 'oyiso-overlayscrollbars',
+                'oyiso-admin-theme',
                 'oyiso-wc-product-table',
             ];
             if (function_exists('is_admin_bar_showing') && is_admin_bar_showing()) {
@@ -330,24 +345,44 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 }
 
                 $specs_parsed = [];
-                foreach ((array) ($row['specs_items'] ?? []) as $spec_item) {
-                    $raw = trim((string) $spec_item);
-                    if ($raw === '') {
-                        continue;
+                if (!empty($row['specs_groups']) && is_array($row['specs_groups'])) {
+                    foreach ($row['specs_groups'] as $group) {
+                        $label = trim((string) ($group['label'] ?? ''));
+                        $values = array_values(array_filter(array_map('trim', (array) ($group['values'] ?? [])), static fn($v) => $v !== ''));
+                        if (empty($values)) {
+                            continue;
+                        }
+                        $val_str = implode('，', $values);
+                        $specs_parsed[] = [
+                            'label' => $label,
+                            'value' => $val_str,
+                            'values' => $values,
+                            'raw' => $label !== '' ? ($label . ': ' . $val_str) : $val_str,
+                        ];
                     }
-                    $parts = explode(':', $raw, 2);
-                    if (count($parts) === 2) {
-                        $specs_parsed[] = [
-                            'label' => trim($parts[0]),
-                            'value' => trim($parts[1]),
-                            'raw' => $raw,
-                        ];
-                    } else {
-                        $specs_parsed[] = [
-                            'label' => '',
-                            'value' => $raw,
-                            'raw' => $raw,
-                        ];
+                } else {
+                    foreach ((array) ($row['specs_items'] ?? []) as $spec_item) {
+                        $raw = trim((string) $spec_item);
+                        if ($raw === '') {
+                            continue;
+                        }
+                        $parts = explode(':', $raw, 2);
+                        if (count($parts) === 2) {
+                            $val_str = trim($parts[1]);
+                            $specs_parsed[] = [
+                                'label' => trim($parts[0]),
+                                'value' => $val_str,
+                                'values' => array_values(array_filter(array_map('trim', preg_split('/[，,、；;]+/u', $val_str) ?: []))),
+                                'raw' => $raw,
+                            ];
+                        } else {
+                            $specs_parsed[] = [
+                                'label' => '',
+                                'value' => $raw,
+                                'values' => [$raw],
+                                'raw' => $raw,
+                            ];
+                        }
                     }
                 }
 
@@ -882,7 +917,11 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         private static function buildRow($product): array
         {
             $product_id = (int) $product->get_id();
-            $specs_items = self::getProductSpecsItems($product);
+            $specs_groups = self::getProductSpecsGroups($product);
+            $specs_items = array_map(static function (array $group): string {
+                $val = implode('，', $group['values']);
+                return $group['label'] !== '' ? ($group['label'] . ': ' . $val) : $val;
+            }, $specs_groups);
             $link = get_permalink($product_id);
             $cover_url = '';
             $cover_thumb_url = '';
@@ -924,6 +963,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 'sale_price' => self::getProductPriceText($product, 'sale'),
                 'sale_price_num' => self::getProductNumericPrice($product, 'sale'),
                 'specs_items' => $specs_items,
+                'specs_groups' => $specs_groups,
                 'sku' => trim((string) $product->get_sku()),
                 'categories' => self::getProductTermsText($product_id, 'product_cat'),
                 'tags' => self::getProductTermsText($product_id, 'product_tag'),
@@ -1048,7 +1088,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return (string) $amount;
         }
 
-        private static function getProductSpecsItems($product): array
+        private static function getProductSpecsGroups($product): array
         {
             $attributes = $product->get_attributes();
 
@@ -1056,7 +1096,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return [];
             }
 
-            $specs = [];
+            $groups = [];
             $product_id = (int) $product->get_id();
 
             foreach ($attributes as $attribute) {
@@ -1074,10 +1114,21 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     continue;
                 }
 
-                $specs[] = trim($attribute_label) . ': ' . implode('，', $values);
+                $groups[] = [
+                    'label' => trim((string) $attribute_label),
+                    'values' => $values,
+                ];
             }
 
-            return $specs;
+            return $groups;
+        }
+
+        private static function getProductSpecsItems($product): array
+        {
+            return array_map(static function (array $group): string {
+                $val = implode('，', $group['values']);
+                return $group['label'] !== '' ? ($group['label'] . ': ' . $val) : $val;
+            }, self::getProductSpecsGroups($product));
         }
 
         private static function getProductBrandText(int $product_id, $product): string
