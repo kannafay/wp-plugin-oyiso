@@ -285,7 +285,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 max-width: 100vw;
                 border-inline: 0;
                 border-bottom: 0;
-                border-radius: 20px 20px 0 0;
+                border-radius: 12px 12px 0 0;
                 box-shadow: none;
             }
             .oyiso-admin-update-modal__footer {

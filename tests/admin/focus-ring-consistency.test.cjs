@@ -68,4 +68,9 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     const checkout = read('src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css');
     assert.match(checkout, /\.oyiso-accent-pill:hover:not\(:focus-within\)/);
     assert.doesNotMatch(checkout, /var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.1[468]\)\)/);
+
+    const variationInline = read('src/plugin-extensions/woocommerce-variation-inline/assets/variation-inline.css');
+    assert.match(variationInline, /\.oyiso-vi-inline\s+input\[type="text"\]\.oyiso-vi-price:hover:not\(:disabled,\s*:focus\)/);
+    assert.match(variationInline, /\.oyiso-vi-inline\s+input\[type="text"\]\.oyiso-vi-price:focus\s*\{[\s\S]*?box-shadow:\s*0 0 0 3px var\(--oyiso-vi-ring\);/);
+    assert.match(variationInline, /\.oyiso-vi-thumb-preview\s*\{[\s\S]*padding:\s*6px;[\s\S]*border-radius:\s*10px;[\s\S]*box-sizing:\s*border-box;/);
 });

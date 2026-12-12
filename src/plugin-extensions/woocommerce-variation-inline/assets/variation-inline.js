@@ -41,6 +41,51 @@
         if ($thumbPreview) { $thumbPreview.remove(); $thumbPreview = null; }
     }
 
+    function removeInlineTips() {
+        $('.oyiso-vi-price-error-tip').remove();
+    }
+
+    function removeSkuTips() {
+        $('.oyiso-vi-sku-tip').remove();
+    }
+
+    function showFloatingTip($anchor, text, className, placeAbove, autoDismissMs) {
+        if (!$anchor || !$anchor.length || !text) return null;
+        var $tip = $('<span></span>').addClass(className).text(text).appendTo('body');
+        var rect = $anchor[0].getBoundingClientRect();
+        var vw = window.innerWidth || 1024;
+        var tipWidth = $tip.outerWidth() || 120;
+        var half = tipWidth / 2;
+        var centerX = Math.max(12 + half, Math.min(vw - 12 - half, rect.left + rect.width / 2));
+        var top = placeAbove ? (rect.top - 7) : (rect.bottom + 7);
+        $tip.css({
+            left: centerX + 'px',
+            top: top + 'px',
+        });
+        if (autoDismissMs > 0) {
+            setTimeout(function () { $tip.remove(); }, autoDismissMs);
+        }
+        return $tip;
+    }
+
+    function flashSaved($el) {
+        if (!$el || !$el.length) return;
+        var prevTimer = $el.data('oyisoSavedTimer');
+        if (prevTimer) clearTimeout(prevTimer);
+        $el.removeClass('oyiso-vi-save-error').addClass('oyiso-vi-saved');
+        var timer = setTimeout(function () {
+            $el.removeClass('oyiso-vi-saved').removeData('oyisoSavedTimer');
+        }, 1100);
+        $el.data('oyisoSavedTimer', timer);
+    }
+
+    function markSaveError($el) {
+        if (!$el || !$el.length) return;
+        $el.removeClass('oyiso-vi-saved').addClass('oyiso-vi-save-error');
+        removeInlineTips();
+        showFloatingTip($el, '保存失败，请重试', 'oyiso-vi-price-error-tip', false, 3000);
+    }
+
     function getSharedMediaFrame() {
         if (sharedMediaFrame) {
             return sharedMediaFrame;
@@ -225,9 +270,12 @@
 
         // 构建内联 HTML
         var html = '<span class="oyiso-vi-inline" data-variation="' + variationId + '">' +
-            '<span class="oyiso-vi-thumb' + (hasImage ? ' oyiso-vi-thumb-has-image' : '') + '"><img src="' + escAttr(thumbUrl) + '" width="26" height="26" title="点击更换封面"><span class="oyiso-vi-thumb-x" title="点击清除封面">×</span></span>' +
-            '<span class="oyiso-vi-price-wrap"><input type="text" class="oyiso-vi-price" data-field="regular_price" value="' + escAttr(regularPrice) + '" placeholder="常规价"></span>' +
-            '<span class="oyiso-vi-price-wrap"><input type="text" class="oyiso-vi-price" data-field="sale_price" value="' + escAttr(salePrice) + '" placeholder="销售价"' + (!regularPrice ? ' disabled' : '') + '></span>' +
+            '<span class="oyiso-vi-thumb' + (hasImage ? ' oyiso-vi-thumb-has-image' : '') + '">' +
+                '<button type="button" class="oyiso-vi-thumb-btn" aria-label="更换变体封面" title="点击更换封面"><img src="' + escAttr(thumbUrl) + '" alt=""></button>' +
+                '<button type="button" class="oyiso-vi-thumb-x" aria-label="清除变体封面" title="点击清除封面">×</button>' +
+            '</span>' +
+            '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="regular_price" aria-label="常规价" value="' + escAttr(regularPrice) + '" placeholder="常规价"></span>' +
+            '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="sale_price" aria-label="销售价" value="' + escAttr(salePrice) + '" placeholder="销售价"' + (!regularPrice ? ' disabled' : '') + '></span>' +
             buildStockBtn(stockStatus) +
             buildEnabledBtn(enabled) +
             buildSkuStatus(sku) +
@@ -243,20 +291,27 @@
     function buildStockBtn(status) {
         var label = STOCK_LABELS[status] || status;
         var cls = STOCK_CLASSES[status] || '';
-        return '<button type="button" class="oyiso-vi-btn oyiso-vi-stock-btn ' + cls + '" data-field="stock_status" data-status="' + status + '">' + label + '</button>';
+        return '<button type="button" class="oyiso-vi-btn oyiso-vi-stock-btn ' + cls + '" data-field="stock_status" data-status="' + status + '">' +
+            '<span class="oyiso-vi-dot" aria-hidden="true"></span>' +
+            '<span class="oyiso-vi-btn-text">' + escAttr(label) + '</span>' +
+            '</button>';
     }
 
     function buildSkuStatus(sku) {
-        if (sku) {
-            return '<span class="oyiso-vi-sku-status oyiso-vi-sku-status-set" data-sku="' + escAttr(sku) + '" title="点击生成 SKU">SKU</span>';
-        }
-        return '<span class="oyiso-vi-sku-status oyiso-vi-sku-status-empty" data-sku="" title="点击生成 SKU">SKU</span>';
+        var cls = sku ? 'oyiso-vi-sku-status-set' : 'oyiso-vi-sku-status-empty';
+        return '<button type="button" class="oyiso-vi-sku-status ' + cls + '" data-sku="' + escAttr(sku || '') + '" aria-label="管理变体 SKU">' +
+            '<span class="oyiso-vi-dot" aria-hidden="true"></span>' +
+            '<span class="oyiso-vi-sku-text">SKU</span>' +
+            '</button>';
     }
 
     function buildEnabledBtn(enabled) {
         var label = enabled ? '启用' : '禁用';
         var cls = enabled ? 'oyiso-vi-green' : 'oyiso-vi-gray';
-        return '<button type="button" class="oyiso-vi-btn oyiso-vi-enabled-btn ' + cls + '" data-field="enabled" data-status="' + (enabled ? '1' : '0') + '">' + label + '</button>';
+        return '<button type="button" class="oyiso-vi-btn oyiso-vi-enabled-btn ' + cls + '" data-field="enabled" data-status="' + (enabled ? '1' : '0') + '">' +
+            '<span class="oyiso-vi-dot" aria-hidden="true"></span>' +
+            '<span class="oyiso-vi-btn-text">' + label + '</span>' +
+            '</button>';
     }
 
     function escAttr(str) {
@@ -294,8 +349,8 @@
         var val = $input.val();
         var decimalSep = config.wc_decimal_sep || '.';
 
-        $input.removeClass('oyiso-vi-price-error');
-        $('.oyiso-vi-price-error-tip').remove();
+        $input.removeClass('oyiso-vi-price-error oyiso-vi-save-error');
+        removeInlineTips();
 
         if (!val || !val.trim()) return;
 
@@ -308,10 +363,7 @@
         if (errorMsg) {
             $input.addClass('oyiso-vi-price-error');
             if ($input.is(':focus')) {
-                var $tip = $('<span class="oyiso-vi-price-error-tip">' + errorMsg + '</span>');
-                $tip.appendTo('body');
-                var rect = $input[0].getBoundingClientRect();
-                $tip.css({ left: (rect.left + window.scrollX + rect.width / 2) + 'px', top: (rect.bottom + window.scrollY + 6) + 'px', transform: 'translateX(-50%)' });
+                showFloatingTip($input, errorMsg, 'oyiso-vi-price-error-tip', false, 0);
             }
         }
     }
@@ -330,12 +382,9 @@
             if (!isNaN(regNum) && !isNaN(saleNum) && saleNum >= regNum) {
                 $sale.addClass('oyiso-vi-price-compare-error');
                 if (!$sale.hasClass('oyiso-vi-price-error') && ($reg.is(':focus') || $sale.is(':focus'))) {
-                    $('.oyiso-vi-price-error-tip').remove();
-                    var $tip = $('<span class="oyiso-vi-price-error-tip">销售价必须小于常规价</span>');
-                    $tip.appendTo('body');
+                    removeInlineTips();
                     var $focused = $reg.is(':focus') ? $reg : $sale;
-                    var rect = $focused[0].getBoundingClientRect();
-                    $tip.css({ left: (rect.left + window.scrollX + rect.width / 2) + 'px', top: (rect.bottom + window.scrollY + 6) + 'px', transform: 'translateX(-50%)' });
+                    showFloatingTip($focused, '销售价必须小于常规价', 'oyiso-vi-price-error-tip', false, 0);
                 }
             }
         }
@@ -387,6 +436,47 @@
             }
         });
 
+        // 价格输入：Enter 阻止提交整页并立即保存且跳至下一行（Shift+Enter 跳上一行），Esc 失焦
+        $variation.find('.oyiso-vi-price').on('keydown', function (e) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                $(this).trigger('blur');
+                return;
+            }
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            var $input = $(this);
+            var field = $input.data('field');
+            var variationId = $variation.find('.variable_post_id').val();
+            validatePriceFormat($input);
+            validatePriceCompare($variation);
+            if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
+                return;
+            }
+
+            if (variationId && field) {
+                var key = variationId + '_' + field;
+                if (saveTimers[key] || lastSavedValues[key] !== $input.val()) {
+                    saveVariation($variation, field, $input.val(), $input, null, true);
+                }
+            }
+
+            var $all = $('#variable_product_options .oyiso-vi-price[data-field="' + field + '"]:enabled');
+            var idx = $all.index($input);
+            if (idx >= 0) {
+                var targetIdx = e.shiftKey ? idx - 1 : idx + 1;
+                if (targetIdx >= 0 && targetIdx < $all.length) {
+                    var nextEl = $all.get(targetIdx);
+                    nextEl.focus();
+                    if (typeof nextEl.select === 'function') nextEl.select();
+                    return;
+                }
+            }
+            $input.trigger('blur');
+        });
+
         // 价格输入：聚焦时重新验证显示 tooltip，失焦时隐藏
         $variation.find('.oyiso-vi-price').on('focus', function () {
             validatePriceFormat($(this));
@@ -395,7 +485,7 @@
 
         $variation.find('.oyiso-vi-price').on('blur', function () {
             var $input = $(this);
-            $('.oyiso-vi-price-error-tip').remove();
+            removeInlineTips();
 
             if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
                 var vid = $variation.find('.variable_post_id').val();
@@ -414,21 +504,21 @@
             if (!variationId || !field) return;
 
             var key = variationId + '_' + field;
-            if (lastSavedValues[key] === value) {
+            if (lastSavedValues[key] === value && !saveTimers[key]) {
                 if (savedVariationStates[variationId] === variationState($variation)) {
                     $variation.removeClass('variation-needs-update');
                 }
                 refreshVariationSaveButtons();
                 return;
             }
-            saveVariation($variation, field, value, $input);
+            saveVariation($variation, field, value, $input, null, true);
         });
 
         // 封面点击：打开全表共享的媒体库 frame（只切换当前目标，不重新加载）
-        $variation.find('.oyiso-vi-thumb').on('click', function (e) {
+        $variation.find('.oyiso-vi-thumb-btn').on('click', function (e) {
             e.stopPropagation();
             removeThumbPreview();
-            var $thumb = $(this);
+            var $thumb = $(this).closest('.oyiso-vi-thumb');
 
             if (editNativeGallery($variation, false)) return;
 
@@ -466,6 +556,7 @@
         $variation.find('.oyiso-vi-stock-btn').on('click', function () {
             var $btn = $(this);
             if ($btn.hasClass('oyiso-vi-saving')) return;
+            $btn.removeClass('oyiso-vi-save-error');
             var current = $btn.data('status');
             var next = current === 'instock' ? 'outofstock'
                 : current === 'outofstock' ? 'onbackorder'
@@ -475,8 +566,8 @@
             $btn.addClass('oyiso-vi-saving');
             saveVariation($variation, 'stock_status', next, $btn, function () {
                 if ($panel.find('select[name^="variable_stock_status"]').val() !== next) return;
-                $btn.data('status', next);
-                $btn.text(STOCK_LABELS[next] || next);
+                $btn.data('status', next).attr('data-status', next);
+                $btn.find('.oyiso-vi-btn-text').text(STOCK_LABELS[next] || next);
                 $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[next] || '');
             });
         });
@@ -485,6 +576,7 @@
         $variation.find('.oyiso-vi-enabled-btn').on('click', function () {
             var $btn = $(this);
             if ($btn.hasClass('oyiso-vi-saving')) return;
+            $btn.removeClass('oyiso-vi-save-error');
             var currentEnabled = $btn.data('status') == 1;
             var nextEnabled = !currentEnabled;
 
@@ -492,8 +584,8 @@
             $btn.addClass('oyiso-vi-saving');
             saveVariation($variation, 'enabled', nextEnabled ? '1' : '0', $btn, function () {
                 if ($panel.find('input[name^="variable_enabled"]').prop('checked') !== nextEnabled) return;
-                $btn.data('status', nextEnabled ? '1' : '0');
-                $btn.text(nextEnabled ? '启用' : '禁用');
+                $btn.data('status', nextEnabled ? '1' : '0').attr('data-status', nextEnabled ? '1' : '0');
+                $btn.find('.oyiso-vi-btn-text').text(nextEnabled ? '启用' : '禁用');
                 $btn.removeClass('oyiso-vi-green oyiso-vi-gray').addClass(nextEnabled ? 'oyiso-vi-green' : 'oyiso-vi-gray');
             });
         });
@@ -503,8 +595,8 @@
             e.stopPropagation();
 
             var $el = $(this);
-            var $tip = $el.data('tip');
-            if ($tip) { $tip.remove(); $el.data('tip', null); }
+            removeSkuTips();
+            $el.data('tip', null);
 
             var variationId = $el.closest('.oyiso-vi-inline').data('variation') || 0;
             if (!variationId) return;
@@ -536,7 +628,9 @@
         var $panel = $variation.find('.woocommerce_variable_attributes');
 
         $panel.find('input[name^="variable_regular_price"]').on('change input', function () {
-            $variation.find('.oyiso-vi-price[data-field="regular_price"]').val($(this).val());
+            var val = $(this).val();
+            $variation.find('.oyiso-vi-price[data-field="regular_price"]').val(val);
+            $variation.find('.oyiso-vi-price[data-field="sale_price"]').prop('disabled', !String(val || '').trim());
             delete this.dataset.inlineValue;
         });
         $panel.find('input[name^="variable_sale_price"]').on('change input', function () {
@@ -546,15 +640,24 @@
         $panel.find('select[name^="variable_stock_status"]').on('change', function () {
             var val = $(this).val();
             var $btn = $variation.find('.oyiso-vi-stock-btn');
-            $btn.data('status', val).text(STOCK_LABELS[val] || val);
+            $btn.data('status', val).attr('data-status', val);
+            $btn.find('.oyiso-vi-btn-text').text(STOCK_LABELS[val] || val);
             $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[val] || '');
         });
         $panel.find('input[name^="variable_enabled"]').on('change', function () {
             var checked = $(this).is(':checked');
             var $btn = $variation.find('.oyiso-vi-enabled-btn');
-            $btn.data('status', checked ? '1' : '0');
-            $btn.text(checked ? '启用' : '禁用');
+            $btn.data('status', checked ? '1' : '0').attr('data-status', checked ? '1' : '0');
+            $btn.find('.oyiso-vi-btn-text').text(checked ? '启用' : '禁用');
             $btn.removeClass('oyiso-vi-green oyiso-vi-gray').addClass(checked ? 'oyiso-vi-green' : 'oyiso-vi-gray');
+        });
+        $panel.find('input[name^="variable_sku"]').on('change input', function () {
+            var sku = String($(this).val() || '').trim();
+            var $skuBtn = $variation.find('.oyiso-vi-sku-status');
+            if (!$skuBtn.length) return;
+            $skuBtn.attr('data-sku', sku).data('sku', sku)
+                .toggleClass('oyiso-vi-sku-status-set', !!sku)
+                .toggleClass('oyiso-vi-sku-status-empty', !sku);
         });
     }
 
@@ -685,7 +788,7 @@
         return output === '-1' || /class=(['"])[^'"]*\berror\b[^'"]*\1/i.test(output);
     }
 
-    function saveVariation($variation, field, value, $el, onSuccess) {
+    function saveVariation($variation, field, value, $el, onSuccess, immediate) {
         var variationId = $variation.find('.variable_post_id').val();
         if (!variationId) {
             return;
@@ -696,10 +799,11 @@
         var nativeValue = prepareNativeVariationValue($variation, field, value);
         $variation.addClass('variation-needs-update');
         clearTimeout(saveTimers[key]);
+        var delay = immediate || field === 'stock_status' || field === 'enabled' || field === 'image_id' ? 0 : 500;
         saveTimers[key] = setTimeout(function () {
             delete saveTimers[key];
             enqueueVariationSave(variationId, function (done) {
-                if ($el) { $el.addClass('oyiso-vi-saving'); }
+                if ($el) { $el.removeClass('oyiso-vi-save-error oyiso-vi-saved').addClass('oyiso-vi-saving'); }
                 var useOfficialSave = canUseOfficialVariationSave();
                 var saved = false;
                 var submittedState = variationState($variation);
@@ -737,6 +841,9 @@
                         if (onSuccess) {
                             onSuccess(resp);
                         }
+                        if ($el && (field === 'regular_price' || field === 'sale_price' || field === 'image_id')) {
+                            flashSaved($el);
+                        }
                         if (useOfficialSave) {
                             $('#woocommerce-product-data').trigger('woocommerce_variations_saved');
                             if (unchanged) savedState = variationState($variation);
@@ -750,6 +857,7 @@
                         if (!saved) {
                             if (lastSavedValues[key] === value) delete lastSavedValues[key];
                             $variation.addClass('variation-needs-update');
+                            markSaveError($el);
                             done();
                             return;
                         }
@@ -762,7 +870,7 @@
                     }
                 });
             });
-        }, field === 'stock_status' || field === 'enabled' || field === 'image_id' ? 0 : 500);
+        }, delay);
         refreshVariationSaveButtons();
     }
 
@@ -904,8 +1012,8 @@
                 var $inline = $('.oyiso-vi-inline[data-variation="' + item.variation_id + '"]');
                 var $s = $inline.find('.oyiso-vi-sku-status');
                 if ($s.length) {
-                    $s.text('SKU')
-                        .attr('data-sku', item.sku || '')
+                    $s.find('.oyiso-vi-sku-text').text('SKU');
+                    $s.attr('data-sku', item.sku || '')
                         .data('sku', item.sku || '')
                         .show()
                         .toggleClass('oyiso-vi-sku-status-set', !!item.sku)
@@ -993,36 +1101,28 @@
 
 
 
-    // SKU 浮层提示
+    // SKU 浮层提示（支持悬停与键盘聚焦）
     if (enableInline) {
-        $(document).on('mouseenter', '.oyiso-vi-sku-status-set', function() {
+        $(document).on('mouseenter focus', '.oyiso-vi-sku-status', function () {
             var $el = $(this);
-            var sku = $el.data('sku');
-            if (!sku) return;
-
-            var $tip = $('<span class="oyiso-vi-sku-tip"></span>').text(sku).appendTo('body');
-            var rect = $el[0].getBoundingClientRect();
-            $tip.css({
-                left: (rect.left + rect.width / 2 + window.scrollX) + 'px',
-                top: (rect.top + window.scrollY - $tip.outerHeight() - 6) + 'px',
-                transform: 'translateX(-50%)'
-            });
+            removeSkuTips();
+            var sku = String($el.data('sku') || '').trim();
+            var label = sku || '点击生成 SKU';
+            var $tip = showFloatingTip($el, label, 'oyiso-vi-sku-tip', true, 0);
             $el.data('tip', $tip);
-        }).on('mouseleave', '.oyiso-vi-sku-status-set', function() {
-            var $tip = $(this).data('tip');
-            if ($tip) { $tip.remove(); $(this).data('tip', null); }
+        }).on('mouseleave blur', '.oyiso-vi-sku-status', function () {
+            removeSkuTips();
+            $(this).data('tip', null);
         });
     }
 
-    // 封面大图预览：hover 延迟后弹出
+    // 封面大图预览：hover 延迟后弹出（同步 10px 圆角三边等宽卡片，滚动时自动收起）
     if (enableInline) {
-        // 缩略图 url（xxx-150x150.jpg）推导原图地址
         function fullImageUrl(src) {
             if (!src) return src;
             return src.replace(/-\d+x\d+(\.[a-z0-9]+)(\?.*)?$/i, '$1$2');
         }
 
-        // 从 url 取文件名
         function fileNameFromUrl(src) {
             if (!src) return '';
             var path = src.split('?')[0].split('#')[0];
@@ -1032,38 +1132,30 @@
         }
 
         function positionThumbPreview($thumb) {
-            if (!$thumbPreview) return;
+            if (!$thumbPreview || !$thumb || !$thumb.length) return;
             var rect = $thumb[0].getBoundingClientRect();
-            var pw = $thumbPreview.outerWidth();
-            var ph = $thumbPreview.outerHeight();
-            var gap = 10;
+            var cardWidth = 212;
+            var cardHeight = $thumbPreview.outerHeight() || 248;
+            var gap = 8;
+            var vw = window.innerWidth || 1024;
+            var left = Math.max(12, Math.min(vw - cardWidth - 12, rect.left + rect.width / 2 - cardWidth / 2));
+            var placeBelow = rect.top < cardHeight + 16;
+            var top = placeBelow ? (rect.bottom + gap) : (rect.top - gap);
 
-            // 水平居中对齐缩略图中心，并夹在视口内
-            var centerX = rect.left + rect.width / 2;
-            var left = centerX - pw / 2;
-            var minLeft = 4;
-            var maxLeft = window.innerWidth - pw - 4;
-            if (left < minLeft) left = minLeft;
-            if (left > maxLeft) left = maxLeft;
-
-            // 默认放上方，上方放不下则翻到下方
-            var placeBelow = false;
-            var top = rect.top - gap - ph;
-            if (top < 4) {
-                top = rect.bottom + gap;
-                placeBelow = true;
-            }
             $thumbPreview.toggleClass('is-below', placeBelow);
-
-            // 尖角对准缩略图中心（相对浮层左边的偏移，夹在两端避免溢出圆角）
-            var arrowLeft = centerX - left;
-            arrowLeft = Math.max(12, Math.min(pw - 12, arrowLeft));
-            $thumbPreview[0].style.setProperty('--arrow-left', arrowLeft + 'px');
-
-            $thumbPreview.css({ left: (left + window.scrollX) + 'px', top: (top + window.scrollY) + 'px' });
+            $thumbPreview.css({ left: left + 'px', top: top + 'px' });
         }
 
+        function dismissOverlaysOnScroll() {
+            if ($thumbPreview) removeThumbPreview();
+            removeSkuTips();
+            removeInlineTips();
+        }
+        window.addEventListener('scroll', dismissOverlaysOnScroll, true);
+        window.addEventListener('wheel', dismissOverlaysOnScroll, { passive: true });
+
         $(document).on('mouseenter', '.oyiso-vi-thumb-has-image', function () {
+            if (window.matchMedia && !window.matchMedia('(pointer: fine)').matches) return;
             var $thumb = $(this);
             var thumbSrc = $thumb.find('img').attr('src');
             if (!thumbSrc) return;
@@ -1073,31 +1165,34 @@
             clearTimeout(thumbPreviewTimer);
             thumbPreviewTimer = setTimeout(function () {
                 removeThumbPreview();
-                $thumbPreview = $('<div class="oyiso-vi-thumb-preview"><div class="oyiso-vi-thumb-preview-loading"></div></div>').appendTo('body');
+                var $frame = $('<div class="oyiso-vi-thumb-preview-frame"><span class="oyiso-vi-thumb-preview-loading" aria-hidden="true"></span></div>');
+                $thumbPreview = $('<div class="oyiso-vi-thumb-preview" aria-hidden="true"></div>').append($frame);
+                if (fileName) {
+                    $('<div class="oyiso-vi-thumb-preview-name"></div>').text(fileName).appendTo($thumbPreview);
+                }
+                $thumbPreview.appendTo('body');
                 positionThumbPreview($thumb);
-                $thumbPreview[0].offsetHeight; // 触发淡入
+                $thumbPreview[0].offsetHeight;
                 $thumbPreview.addClass('is-visible');
 
+                var previewNode = $thumbPreview;
                 var img = new Image();
                 img.onload = function () {
-                    if (!$thumbPreview) return;
-                    $thumbPreview.empty().append(img);
-                    if (fileName) {
-                        $('<div class="oyiso-vi-thumb-preview-name"></div>').text(fileName).appendTo($thumbPreview);
-                    }
+                    if ($thumbPreview !== previewNode) return;
+                    $frame.empty().append(img);
                     positionThumbPreview($thumb);
                 };
                 img.onerror = function () {
-                    if (!$thumbPreview) return;
+                    if ($thumbPreview !== previewNode) return;
                     img.onerror = null;
-                    img.src = thumbSrc; // 原图取不到则回退缩略图
+                    img.src = thumbSrc;
                 };
                 img.src = fullSrc;
-            }, 500);
+            }, 220);
         }).on('mouseleave', '.oyiso-vi-thumb-has-image', removeThumbPreview);
 
         // 点击缩略图（打开媒体库 / 清除）时立即收起预览
-        $(document).on('click', '.oyiso-vi-thumb', removeThumbPreview);
+        $(document).on('click', '.oyiso-vi-thumb, .oyiso-vi-thumb-btn, .oyiso-vi-thumb-x', removeThumbPreview);
     }
 
 })(jQuery);

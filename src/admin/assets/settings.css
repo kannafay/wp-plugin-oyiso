@@ -8468,7 +8468,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         max-block-size: calc(100dvh - max(56px, calc(env(safe-area-inset-top, 0px) + 48px)));
         border-inline: 0;
         border-block-end: 0;
-        border-radius: 20px 20px 0 0;
+        border-radius: 12px 12px 0 0;
         box-shadow: none;
         transition: transform 300ms var(--oyiso-settings-easing, cubic-bezier(0.32, 0.72, 0, 1));
     }

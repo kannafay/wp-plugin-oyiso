@@ -45,7 +45,7 @@
         max-height: calc(100dvh - max(56px, calc(env(safe-area-inset-top, 0px) + 48px)));
         border-inline: 0;
         border-bottom: 0;
-        border-radius: 20px 20px 0 0;
+        border-radius: 12px 12px 0 0;
         box-shadow: none;
         transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1);
     }

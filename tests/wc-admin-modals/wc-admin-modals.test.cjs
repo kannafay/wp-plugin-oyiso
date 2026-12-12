@@ -8,6 +8,7 @@ const repo = path.resolve(__dirname, '../..');
 const modalsBundle = fs.readFileSync(path.join(repo, 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.js'), 'utf8');
 const splitBridge = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-split/assets/split.js'), 'utf8');
 const imageMatchBridge = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-inline/assets/image-match.js'), 'utf8');
+const variationInlineScript = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-inline/assets/variation-inline.js'), 'utf8');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const jquery = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/jquery/jquery.js'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
@@ -1115,4 +1116,115 @@ test('ImageMatchModal animates source tab cross-slide + height via SettingsSegme
         { height: '252px', width: '910px' },
         { height: '420px', width: '930px' },
     ], 'animates both height and width smoothly when scan results resize the modal');
+});
+
+test('all mobile bottom-sheet drawers across the plugin use unified 12px top radius', () => {
+    const sheetFiles = [
+        'src/_init.php',
+        'src/admin/assets/modals.css',
+        'src/admin/assets/settings.css',
+        'src/ai-agent/assets/agent.css',
+        'src/ai-agent/assets/model-settings.css',
+        'src/notifications/order-email-html/assets/archive-manager.css',
+        'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css',
+        'src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css',
+        'src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css',
+    ];
+    for (const file of sheetFiles) {
+        const content = fs.readFileSync(path.join(repo, file), 'utf8');
+        assert.doesNotMatch(content, /border-radius:\s*20px\s+20px\s+0\s+0/, `${file} must not keep oversized 20px mobile sheet radius`);
+        assert.match(content, /border-radius:\s*12px\s+12px\s+0\s+0/, `${file} should use unified 12px 12px 0 0 mobile sheet radius`);
+    }
+});
+
+test('variation-inline renders accessible controls, supports Enter jump-save, reverse-syncs SKU, and reports save errors', async t => {
+    const rowHtml = (id, price, sku) => (
+        `<div class="woocommerce_variation">`
+        + `<h3><strong>#${id}</strong></h3>`
+        + `<div class="woocommerce_variable_attributes">`
+        + `<input type="hidden" class="variable_post_id" value="${id}" />`
+        + `<input type="hidden" class="upload_image_id" value="0" />`
+        + `<a class="upload_image_button"><img src="https://example.com/placeholder.png" /></a>`
+        + `<input type="text" name="variable_regular_price[${id}]" value="${price}" />`
+        + `<input type="text" name="variable_sale_price[${id}]" value="" />`
+        + `<select name="variable_stock_status[${id}]"><option value="instock" selected>In stock</option><option value="outofstock">Out</option><option value="onbackorder">Backorder</option></select>`
+        + `<input type="checkbox" name="variable_enabled[${id}]" checked />`
+        + `<input type="text" name="variable_sku[${id}]" value="${sku}" />`
+        + `</div></div>`
+    );
+
+    const env = createEnv(
+        t,
+        `<form id="post"><input id="post_ID" value="88" /><div id="woocommerce-product-data"><div id="variable_product_options">`
+        + rowHtml(301, '', '')
+        + rowHtml(302, '19.9', 'SKU-302')
+        + `</div></div></form>`,
+        window => {
+            window.oyisoVIConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                action: 'oyiso_vi_save',
+                nonce: 'vi-nonce',
+                wc_decimal_sep: '.',
+                placeholder_img_src: 'https://example.com/placeholder.png',
+                enable_inline: true,
+                enable_sku_batch: true,
+            };
+            window.eval(variationInlineScript);
+        }
+    );
+
+    await flush();
+
+    const rows = env.window.document.querySelectorAll('.woocommerce_variation');
+    assert.equal(rows.length, 2);
+
+    // Accessible button controls & status dots rendered
+    const skuBtn1 = rows[0].querySelector('.oyiso-vi-sku-status');
+    const skuBtn2 = rows[1].querySelector('.oyiso-vi-sku-status');
+    assert.equal(skuBtn1.tagName, 'BUTTON');
+    assert.equal(skuBtn1.classList.contains('oyiso-vi-sku-status-empty'), true);
+    assert.equal(skuBtn2.classList.contains('oyiso-vi-sku-status-set'), true);
+    assert.equal(rows[0].querySelector('.oyiso-vi-thumb-btn')?.tagName, 'BUTTON');
+    assert.equal(rows[0].querySelector('.oyiso-vi-thumb-x')?.tagName, 'BUTTON');
+
+    // Reverse sync from expanded panel: SKU & regular_price enabling sale_price
+    const panelSku1 = rows[0].querySelector('input[name="variable_sku[301]"]');
+    env.$(panelSku1).val('NEW-301').trigger('input');
+    assert.equal(skuBtn1.classList.contains('oyiso-vi-sku-status-set'), true, 'panel SKU input syncs back to inline SKU button');
+    assert.equal(skuBtn1.getAttribute('data-sku'), 'NEW-301');
+
+    const reg1 = rows[0].querySelector('.oyiso-vi-price[data-field="regular_price"]');
+    const sale1 = rows[0].querySelector('.oyiso-vi-price[data-field="sale_price"]');
+    const reg2 = rows[1].querySelector('.oyiso-vi-price[data-field="regular_price"]');
+    assert.equal(sale1.disabled, true);
+
+    // Typing price and pressing Enter prevents form submit, saves immediately, flashes saved, and focuses next row
+    let formSubmitted = false;
+    env.$('#post').on('submit', e => { formSubmitted = true; e.preventDefault(); });
+    reg1.focus();
+    env.$(reg1).val('25.5').trigger('input');
+    assert.equal(sale1.disabled, false);
+
+    const enterEvent = env.$.Event('keydown', { key: 'Enter' });
+    env.$(reg1).trigger(enterEvent);
+    assert.equal(enterEvent.isDefaultPrevented(), true, 'Enter in inline price input must prevent post form submit');
+    assert.equal(formSubmitted, false);
+    assert.equal(env.window.document.activeElement, reg2, 'Enter moves focus to next variation price input');
+
+    await flush();
+    assert.equal(env.requests.length, 1, 'Enter triggers immediate save without waiting 500ms');
+    env.requests[0].reply({ success: true, data: {} });
+    await flush();
+    assert.equal(reg1.classList.contains('oyiso-vi-saved'), true, 'successful save shows subtle saved confirmation');
+
+    // Failed save marks control with error class and displays floating error tip
+    reg2.focus();
+    env.$(reg2).val('29.9').trigger('input');
+    env.$(reg2).trigger(env.$.Event('keydown', { key: 'Enter' }));
+    await flush();
+    assert.equal(env.requests.length, 2);
+    env.requests[1].reply({ success: false, data: { message: 'failed' } });
+    await flush();
+    assert.equal(reg2.classList.contains('oyiso-vi-save-error'), true, 'failed save marks input with error style');
+    assert.match(env.$('.oyiso-vi-price-error-tip').text(), /保存失败/);
 });
