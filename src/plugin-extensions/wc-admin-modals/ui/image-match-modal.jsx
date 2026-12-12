@@ -25,6 +25,7 @@ import {
     requestErrorMessage,
     responseMessage,
     sendAjax,
+    useSmoothHeight,
 } from './modal-shell';
 
 const PRESET_SEPARATORS = ['/', '|', '+', '&', ',', ';', '、'];
@@ -465,6 +466,8 @@ function evaluateSourceRows(state, overwrite, bridge) {
 
 function SourceMatchPanel({
     panelSource,
+    isActive,
+    resetKey,
     state,
     evaluatedRows,
     mediaImages,
@@ -526,8 +529,21 @@ function SourceMatchPanel({
         : 0;
     const showBanner = Boolean(state.banner.text) || showProgress;
 
+    const panelSizeKey = [
+        state.loading ? '1' : '0',
+        state.emptyState.kind,
+        evaluatedRows.length,
+        filteredRows.length,
+        showMediaStrip ? mediaImages.length : 0,
+    ].join('|');
+    const panelSizeRef = useSmoothHeight(panelSizeKey, {
+        resetKey,
+        duration: 260,
+        enabled: isActive,
+    });
+
     return (
-        <div className="oyiso-wc-vim-panel-inner">
+        <div ref={panelSizeRef} className="oyiso-wc-vim-panel-inner">
             {showMediaStrip ? (
                 <div className="oyiso-wc-vim-media-strip">
                     <ul className="oyiso-wc-vim-thumbs" aria-label="用于匹配的所选图片">
@@ -640,10 +656,7 @@ function SourceMatchPanel({
                 </div>
             </div>
 
-            <OverlayScrollBox
-                className="oyiso-wc-vim-table-box"
-                viewportClassName="oyiso-wc-vim-table-viewport"
-            >
+            <div className="oyiso-wc-vim-table-box" aria-busy={state.loading ? 'true' : 'false'}>
                 {!evaluatedRows.length ? (
                     <div className="oyiso-wc-vim-empty-state" role="status" aria-live="polite">
                         {state.emptyState.kind === 'loading' ? (
@@ -739,32 +752,48 @@ function SourceMatchPanel({
                         </div>
                     </div>
                 ) : (
-                    <table className="oyiso-wc-vim-table" aria-busy={state.loading ? 'true' : 'false'}>
-                        <colgroup>
-                            <col className="oyiso-wc-vim-col-check" />
-                            <col className="oyiso-wc-vim-col-name" />
-                            <col className="oyiso-wc-vim-col-status" />
-                            <col className="oyiso-wc-vim-col-preview" />
-                            <col className="oyiso-wc-vim-col-target" />
-                        </colgroup>
-                        <thead>
-                            <tr>
-                                <th className="oyiso-wc-vim-check-col" scope="col">
-                                    <WcCheckbox
-                                        aria-label="选择当前列表全部可应用的变体"
-                                        checked={allVisibleEligibleSelected}
-                                        indeterminate={someVisibleEligibleSelected}
-                                        disabled={!visibleEligibleIds.length || state.loading || busy || state.finished}
-                                        onCheckedChange={next => onToggleAllVisible(visibleEligibleIds, Boolean(next))}
-                                    />
-                                </th>
-                                <th scope="col">变体</th>
-                                <th scope="col">状态</th>
-                                <th scope="col">封面预览</th>
-                                <th scope="col">目标图片</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <>
+                        <div className="oyiso-wc-vim-table-head">
+                            <table className="oyiso-wc-vim-table">
+                                <colgroup>
+                                    <col className="oyiso-wc-vim-col-check" />
+                                    <col className="oyiso-wc-vim-col-name" />
+                                    <col className="oyiso-wc-vim-col-status" />
+                                    <col className="oyiso-wc-vim-col-preview" />
+                                    <col className="oyiso-wc-vim-col-target" />
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th className="oyiso-wc-vim-check-col" scope="col">
+                                            <WcCheckbox
+                                                aria-label="选择当前列表全部可应用的变体"
+                                                checked={allVisibleEligibleSelected}
+                                                indeterminate={someVisibleEligibleSelected}
+                                                disabled={!visibleEligibleIds.length || state.loading || busy || state.finished}
+                                                onCheckedChange={next => onToggleAllVisible(visibleEligibleIds, Boolean(next))}
+                                            />
+                                        </th>
+                                        <th scope="col">变体</th>
+                                        <th scope="col">状态</th>
+                                        <th scope="col">封面预览</th>
+                                        <th scope="col">目标图片</th>
+                                    </tr>
+                                </thead>
+                            </table>
+                        </div>
+                        <OverlayScrollBox
+                            className="oyiso-wc-vim-table-scroll"
+                            viewportClassName="oyiso-wc-vim-table-viewport"
+                        >
+                            <table className="oyiso-wc-vim-table">
+                                <colgroup>
+                                    <col className="oyiso-wc-vim-col-check" />
+                                    <col className="oyiso-wc-vim-col-name" />
+                                    <col className="oyiso-wc-vim-col-status" />
+                                    <col className="oyiso-wc-vim-col-preview" />
+                                    <col className="oyiso-wc-vim-col-target" />
+                                </colgroup>
+                                <tbody>
                             {filteredRows.map(({ row, targetId, target, eligible, tone, status }) => {
                                 const resultInfo = state.rowResults[row.id];
                                 const isChecked = eligible && state.checkedIds.has(row.id);
@@ -870,10 +899,12 @@ function SourceMatchPanel({
                                     </tr>
                                 );
                             })}
-                        </tbody>
-                    </table>
+                                </tbody>
+                            </table>
+                        </OverlayScrollBox>
+                    </>
                 )}
-            </OverlayScrollBox>
+            </div>
         </div>
     );
 }
@@ -1824,6 +1855,8 @@ export function ImageMatchModal({ session, onClose }) {
                         return (
                             <SourceMatchPanel
                                 panelSource={panelSource}
+                                isActive={panelSource === source}
+                                resetKey={lastSessionIdRef.current}
                                 state={panelState}
                                 evaluatedRows={evaluatedBySource[panelSource]}
                                 mediaImages={mediaImages}

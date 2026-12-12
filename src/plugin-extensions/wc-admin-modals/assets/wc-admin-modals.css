@@ -1206,7 +1206,16 @@
     gap: 12px;
 }
 
-.oyiso-wc-vim-panels {
+.oyiso-wc-modal-popup .oyiso-wc-vim-panels {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
+}
+
+.oyiso-wc-modal-popup .oyiso-wc-vim-panel:not([hidden]) {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     min-block-size: 0;
 }
@@ -1214,6 +1223,8 @@
 .oyiso-wc-vim-panel-inner {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
     gap: 10px;
 }
 
@@ -1574,19 +1585,33 @@
 }
 
 .oyiso-wc-vim-table-box {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
-    min-block-size: 250px;
-    max-block-size: min(490px, calc(100dvh - 300px));
+    min-block-size: 0;
+    overflow: hidden;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
+}
+
+.oyiso-wc-vim-table-head {
+    flex: none;
+    border-block-end: 1px solid var(--oyiso-border);
+    background: var(--oyiso-sidebar);
+}
+
+.oyiso-wc-vim-table-scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-block-size: min(452px, calc(100dvh - 338px));
 }
 
 .oyiso-wc-vim-table-viewport {
     max-block-size: inherit;
 }
 
-.oyiso-wc-vim-table-box:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-vim-table :is(th, td):last-child {
+.oyiso-wc-vim-table-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-wc-vim-table td:last-child {
     padding-inline-end: 20px;
 }
 
@@ -1623,11 +1648,8 @@
 }
 
 .oyiso-wc-vim-table thead th {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
     padding: 9px 14px;
-    border-block-end: 1px solid var(--oyiso-border);
+    border: 0;
     background: var(--oyiso-sidebar);
     color: var(--oyiso-sidebar-fg);
     font-size: 12.5px;
@@ -2614,26 +2636,18 @@
         transform: scale(1);
     }
 
-    .oyiso-wc-vim-table-box {
-        max-block-size: min(400px, calc(100dvh - 380px));
+    .oyiso-wc-vim-table-scroll {
+        max-block-size: min(362px, calc(100dvh - 418px));
     }
 
     .oyiso-wc-vim-table,
+    .oyiso-wc-vim-table thead,
     .oyiso-wc-vim-table tbody {
         display: block;
     }
 
     .oyiso-wc-vim-table colgroup {
         display: none;
-    }
-
-    .oyiso-wc-vim-table thead {
-        display: block;
-        position: sticky;
-        inset-block-start: 0;
-        z-index: 2;
-        border-block-end: 1px solid var(--oyiso-border);
-        background: #fafbfd;
     }
 
     .oyiso-wc-vim-table thead tr {
@@ -2644,7 +2658,6 @@
     }
 
     .oyiso-wc-vim-table thead th {
-        position: static;
         padding: 0;
         border: 0;
         background: transparent;

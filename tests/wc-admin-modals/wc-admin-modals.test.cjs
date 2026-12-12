@@ -805,9 +805,11 @@ test('ImageMatchModal provides visual cover picker, status filters, cache preser
     assert.notEqual(attrTrigger.tagName, 'SELECT');
     assert.equal(attrTrigger.textContent.trim(), 'Flavors');
 
-    // Table renders 5 balanced columns (checkbox, 变体, 状态, 封面预览, 目标图片) with Oyiso dot badges & before/after preview pair
+    // Table renders 5 balanced columns (checkbox, 变体, 状态, 封面预览, 目标图片) with fixed header outside scroll viewport
     const headers = Array.from(env.window.document.querySelectorAll('#oyiso-vim-modal thead th'), th => th.textContent.trim());
     assert.deepEqual(headers, ['', '变体', '状态', '封面预览', '目标图片']);
+    assert.ok(env.window.document.querySelector('#oyiso-vim-modal .oyiso-wc-vim-table-head thead'));
+    assert.equal(env.window.document.querySelector('#oyiso-vim-modal .oyiso-wc-vim-table-scroll thead'), null, 'table header stays outside scroll box so vertical scrollbar never overlaps it');
     assert.equal(env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-wc-vim-badge')?.dataset.tone, 'success');
     assert.ok(env.window.document.querySelector('tr[data-variation-id="201"] .oyiso-wc-vim-preview-pair img'));
 
@@ -1035,6 +1037,25 @@ test('ImageMatchModal animates source tab cross-slide + height via SettingsSegme
     });
     await flush();
 
+    // Instrument inner panel box BEFORE returning to gallery so useSmoothHeight captures baseline 380px after tab unhides
+    const innerPanel = panels[0].querySelector('.oyiso-wc-vim-panel-inner');
+    let innerBox = { width: 910, height: 380 };
+    const innerAnims = [];
+    innerPanel.getBoundingClientRect = () => ({ ...innerBox });
+    innerPanel.getClientRects = () => [{ ...innerBox }];
+    innerPanel.animate = (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            cancel() {},
+            addEventListener(name, fn) { listeners.set(name, fn); },
+            finish() { listeners.get('finish')?.(); },
+        };
+        innerAnims.push(anim);
+        return anim;
+    };
+
     // Switch back to gallery -> slides in reverse direction and shows resolved rows with zero extra request
     measureCount = 0;
     panelsWrap.getBoundingClientRect = () => {
@@ -1051,4 +1072,47 @@ test('ImageMatchModal animates source tab cross-slide + height via SettingsSegme
     assert.ok(animations.some(a => a.role === 'panel-0' && a.keyframes[0].transform === 'translate3d(-16px, 0, 0)'), 'entering gallery panel slides in from left');
     assert.equal(panels[0].querySelectorAll('tbody tr').length, 1);
     assert.match(panels[0].textContent, /Mango/);
+
+    // Dynamic height/width change within the active panel (e.g. table -> loading -> rows) animates smoothly via useSmoothHeight
+    animations.forEach(a => a.finish());
+    innerAnims.length = 0;
+
+    // Click 重新识别 -> loading state shrinks panel smoothly, then reply expands panel smoothly
+    const rescanBtn = env.window.document.querySelector('.oyiso-wc-vim-bar-end button');
+    innerBox = { width: 910, height: 252 };
+    rescanBtn.click();
+    await flush();
+    assert.equal(env.requests.length, 2);
+    assert.ok(innerAnims.length >= 1, 'animates panel height when transitioning from table to loading');
+    assert.deepEqual(JSON.parse(JSON.stringify(innerAnims.at(-1).keyframes)), [
+        { height: '380px' },
+        { height: '252px' },
+    ]);
+
+    innerAnims.at(-1).finish();
+    innerBox = { width: 930, height: 420 };
+    env.requests[1].reply({
+        success: true,
+        data: {
+            attribute: 'pa_flavour',
+            attributes: [{ id: 'pa_flavour', label: 'Flavors' }],
+            gallery: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg' }],
+            rows: [{
+                id: 201,
+                label: 'Mango',
+                value: 'Mango',
+                separator_invalid: false,
+                current_image_id: 0,
+                current_image_url: '',
+                current_gallery_ids: [],
+                candidates: [{ id: 701, filename: 'mango.jpg', url: 'https://example.com/mango.jpg', ambiguous: false }],
+                suggested_image_id: 701,
+            }],
+        },
+    });
+    await flush();
+    assert.deepEqual(JSON.parse(JSON.stringify(innerAnims.at(-1).keyframes)), [
+        { height: '252px', width: '910px' },
+        { height: '420px', width: '930px' },
+    ], 'animates both height and width smoothly when scan results resize the modal');
 });

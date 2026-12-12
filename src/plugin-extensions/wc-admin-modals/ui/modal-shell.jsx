@@ -12,22 +12,27 @@ export function joinClasses(...parts) {
 
 const SMOOTH_HEIGHT_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
-function measureUnscaledHeight(el) {
-    if (!el) return 0;
+function measureUnscaledBox(el) {
+    if (!el) return { width: 0, height: 0 };
     const rect = el.getBoundingClientRect();
+    const ow = el.offsetWidth;
     const oh = el.offsetHeight;
-    return oh > 0 && Math.abs(rect.height - oh) > 1 ? oh : rect.height;
+    return {
+        width: ow > 0 && Math.abs(rect.width - ow) > 1 ? ow : rect.width,
+        height: oh > 0 && Math.abs(rect.height - oh) > 1 ? oh : rect.height,
+    };
 }
 
 /**
- * Smoothly animates vertical height changes on a dynamic container (preview box,
- * SKU preview list, log panel, media strip) whenever its content grows or shrinks.
- * Returns a callback ref so delayed portal mounts capture their baseline height
+ * Smoothly animates vertical height (and width when changed) on a dynamic container
+ * (preview box, SKU preview list, log panel, match table panel, media strip)
+ * whenever its content grows or shrinks.
+ * Returns a callback ref so delayed portal mounts capture their baseline size
  * before the very first content change.
  */
-export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enabled = true } = {}) {
+export function useSmoothHeight(contentKey, { resetKey = 0, duration = 240, enabled = true } = {}) {
     const nodeRef = useRef(null);
-    const lastHeightRef = useRef(null);
+    const lastSizeRef = useRef(null);
     const lastResetRef = useRef(resetKey);
     const lastEnabledRef = useRef(enabled);
     const animRef = useRef(null);
@@ -48,10 +53,10 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
         if (nodeRef.current !== node) {
             cancelAnim();
             nodeRef.current = node;
-            const initialHeight = node && !node.closest?.('[hidden]')
-                ? measureUnscaledHeight(node)
-                : 0;
-            lastHeightRef.current = initialHeight > 0 ? initialHeight : null;
+            const initial = node && !node.closest?.('[hidden]')
+                ? measureUnscaledBox(node)
+                : null;
+            lastSizeRef.current = initial && (initial.height > 0 || initial.width > 0) ? initial : null;
             setMountedNode(prev => (prev === node ? prev : node));
         }
     }, [cancelAnim]);
@@ -65,43 +70,58 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
 
         if (!el) {
             cancelAnim();
-            lastHeightRef.current = null;
+            lastSizeRef.current = null;
             return undefined;
         }
 
         const wasAnimating = animRef.current !== null;
-        const liveHeight = wasAnimating ? measureUnscaledHeight(el) : null;
+        const liveSize = wasAnimating ? measureUnscaledBox(el) : null;
         if (wasAnimating) {
             cancelAnim();
         }
 
         if (el.closest?.('[hidden]')) {
+            lastEnabledRef.current = false;
             return undefined;
         }
 
-        const nextHeight = measureUnscaledHeight(el);
-        if (nextHeight <= 0 && el.getClientRects?.().length === 0) {
+        const nextSize = measureUnscaledBox(el);
+        if (nextSize.height <= 0 && nextSize.width <= 0 && el.getClientRects?.().length === 0) {
             return undefined;
         }
-        const prevHeight = wasAnimating ? liveHeight : lastHeightRef.current;
-        lastHeightRef.current = nextHeight;
+        const prevSize = wasAnimating ? liveSize : lastSizeRef.current;
+        lastSizeRef.current = nextSize;
 
         const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const animateHeight = prevSize !== null && Math.abs(nextSize.height - prevSize.height) > 0.5;
+        const animateWidth = prevSize !== null && prevSize.width > 0 && nextSize.width > 0
+            && Math.abs(nextSize.width - prevSize.width) > 0.5;
+
         if (
             !enabled
             || justEnabled
             || reducedMotion
             || resetChanged
-            || prevHeight === null
-            || Math.abs(nextHeight - prevHeight) <= 0.5
+            || (!animateHeight && !animateWidth)
             || typeof el.animate !== 'function'
         ) {
             return undefined;
         }
 
+        const fromFrame = {};
+        const toFrame = {};
+        if (animateHeight) {
+            fromFrame.height = `${prevSize.height}px`;
+            toFrame.height = `${nextSize.height}px`;
+        }
+        if (animateWidth) {
+            fromFrame.width = `${prevSize.width}px`;
+            toFrame.width = `${nextSize.width}px`;
+        }
+
         el.style.overflow = 'hidden';
         const anim = el.animate(
-            [{ height: `${prevHeight}px` }, { height: `${nextHeight}px` }],
+            [fromFrame, toFrame],
             { duration, easing: SMOOTH_HEIGHT_EASING }
         );
         animRef.current = anim;
@@ -111,7 +131,7 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
                 animRef.current = null;
                 el.style.overflow = '';
                 if (!el.getClientRects || el.getClientRects().length > 0) {
-                    lastHeightRef.current = measureUnscaledHeight(el);
+                    lastSizeRef.current = measureUnscaledBox(el);
                 }
             }
         };
@@ -123,15 +143,22 @@ export function useSmoothHeight(contentKey, { resetKey = 0, duration = 220, enab
 
     useEffect(() => {
         const el = mountedNode || nodeRef.current;
-        if (!el || typeof ResizeObserver !== 'function') return undefined;
-        const ro = new ResizeObserver(() => {
-            if (!animRef.current && (!el.getClientRects || el.getClientRects().length > 0)) {
-                lastHeightRef.current = measureUnscaledHeight(el);
+        if (!el) return undefined;
+        const syncSize = () => {
+            if (!animRef.current && !el.closest?.('[hidden]') && (!el.getClientRects || el.getClientRects().length > 0)) {
+                const measured = measureUnscaledBox(el);
+                if (measured.height > 0 || measured.width > 0) {
+                    lastSizeRef.current = measured;
+                    lastEnabledRef.current = enabled;
+                }
             }
-        });
+        };
+        syncSize();
+        if (typeof ResizeObserver !== 'function') return undefined;
+        const ro = new ResizeObserver(syncSize);
         ro.observe(el);
         return () => ro.disconnect();
-    }, [mountedNode, resetKey]);
+    }, [mountedNode, enabled, resetKey]);
 
     useEffect(() => cancelAnim, [cancelAnim]);
 
