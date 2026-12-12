@@ -577,11 +577,11 @@ body.admin-bar .opt-header {
     padding: 0;
     border: 1px solid #b5c3d9;
     border-radius: var(--oyiso-radius-xs);
-    background: var(--oyiso-bg);
+    background-color: var(--oyiso-bg);
     color: #ffffff;
     cursor: pointer;
     outline: none;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    box-shadow: 0 0 0 0 rgba(56, 88, 233, 0);
     transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -589,13 +589,13 @@ body.admin-bar .opt-header {
 .opt-check-zone:hover .oyiso-choice-checkbox:not([data-checked], [data-indeterminate], [data-disabled], :focus-visible),
 .opt-col-item:hover .oyiso-choice-checkbox:not([data-checked], [data-indeterminate], [data-disabled], :focus-visible) {
     border-color: #8b9ebe;
-    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72);
+    background-color: #f4f7fb;
 }
 
 .oyiso-choice-checkbox[data-checked],
 .oyiso-choice-checkbox[data-indeterminate] {
     border-color: var(--oyiso-color-primary);
-    background: var(--oyiso-color-primary);
+    background-color: var(--oyiso-color-primary);
     color: #ffffff;
 }
 
@@ -1289,11 +1289,15 @@ body.admin-bar .opt-header {
 .opt-table tbody td {
     padding: 11px 14px;
     border-block-start: 1px solid var(--oyiso-row-border);
-    background: var(--oyiso-bg);
+    background-color: var(--oyiso-bg);
     color: var(--oyiso-fg);
     vertical-align: middle;
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0);
-    transition: box-shadow 140ms ease, background-color 140ms ease;
+    transition: background-color 140ms ease;
+}
+
+.opt-table tbody td:first-child {
+    box-shadow: inset 3px 0 0 transparent;
+    transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .opt-table tbody tr:first-child td {
@@ -1301,16 +1305,15 @@ body.admin-bar .opt-header {
 }
 
 .opt-table tbody tr:hover td {
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.95);
+    background-color: #f7f9fc;
 }
 
 .opt-table tbody tr.is-selected td {
-    background: rgba(56, 88, 233, 0.04);
-    box-shadow: none;
+    background-color: rgba(56, 88, 233, 0.04);
 }
 
 .opt-table tbody tr.is-selected:hover td {
-    background: rgba(56, 88, 233, 0.065);
+    background-color: rgba(56, 88, 233, 0.065);
 }
 
 .opt-table tbody tr.is-selected td:first-child {
@@ -2004,20 +2007,20 @@ body.admin-bar .opt-header {
     padding: 0 10px 0 11px;
     border: 1px solid var(--oyiso-input);
     border-radius: var(--oyiso-radius-md);
-    background: var(--oyiso-bg);
+    background-color: var(--oyiso-bg);
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
     font-size: 13px;
     font-weight: 400;
     cursor: pointer;
     outline: none;
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0), 0 0 0 0 rgba(56, 88, 233, 0);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
+    box-shadow: 0 0 0 0 rgba(56, 88, 233, 0);
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .opt-select-trigger:hover:not(:disabled, :focus-visible, [data-popup-open]) {
     border-color: #b7c5dd;
-    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 0.55);
+    background-color: var(--oyiso-sidebar);
 }
 
 .opt-select-trigger:is(:focus-visible, [data-popup-open]):not(:disabled) {
@@ -2324,7 +2327,8 @@ body.admin-bar .opt-header {
 }
 
 .opt-modal-footer-start,
-.opt-modal-popup .opt-modal-footer-start {
+.opt-modal-popup .opt-modal-footer-start,
+.opt-modal-popup :is(a, button).opt-btn.opt-modal-footer-start {
     margin-inline-end: auto;
 }
 
