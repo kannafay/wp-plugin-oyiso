@@ -97,6 +97,7 @@ export function OptSelect({
                             className="opt-popover-scroll"
                             viewportClassName="opt-popover-scroll-viewport"
                             contentClassName="opt-popover-scroll-content"
+                            options={{ scrollbars: { autoHide: 'never' } }}
                         >
                             <Select.List className="opt-popover-list">
                                 {normalized.map(item => (
@@ -220,6 +221,7 @@ export function OptFilterDropdown({
                             className="opt-popover-scroll"
                             viewportClassName="opt-popover-scroll-viewport"
                             contentClassName="opt-popover-scroll-content"
+                            options={{ scrollbars: { autoHide: 'never' } }}
                         >
                             <div className="opt-popover-list" role="listbox" aria-label={label}>
                                 {visibleItems.length === 0 ? (

@@ -230,6 +230,9 @@ test('product-table.css uses Oyiso design tokens, neutral backdrop, 12px mobile 
     assert.doesNotMatch(cssCode, /\.opt-modal-backdrop\s*\{[^}]*backdrop-filter/i);
     assert.match(cssCode, /border-radius:\s*12px\s+12px\s+0\s+0;/);
     assert.match(cssCode, /\.opt-preview-pop\s*\{[\s\S]*padding:\s*6px;[\s\S]*border-radius:\s*10px;/);
+    assert.match(cssCode, /body\.oyiso-wc-product-table-body\s*>\s*:not\(#wpadminbar\):not\(#oyiso-product-table-root\)/);
+    assert.match(cssCode, /\.opt\s+h1\.opt-header__title\s*\{[\s\S]*font-size:\s*17px;/);
+    assert.match(cssCode, /\.opt-card-kv\s*\{[\s\S]*align-items:\s*flex-start;/);
 });
 
 test('React Product Table supports sorting, filtering, Shift-select, Markdown/CSV/JSON export, and hides admin controls for guests', async t => {

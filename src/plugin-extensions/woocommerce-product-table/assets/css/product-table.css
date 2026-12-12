@@ -37,6 +37,7 @@ body.oyiso-wc-product-table-body {
     margin: 0;
     padding: 0;
     min-block-size: 100vh;
+    height: auto;
     background: var(--opt-bg);
     color: var(--opt-fg);
     font-family: var(--opt-font);
@@ -44,6 +45,28 @@ body.oyiso-wc-product-table-body {
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide stray theme/plugin body & footer injections (mobile nav toggles, scroll-to-top, etc.) */
+body.oyiso-wc-product-table-body > :not(#wpadminbar):not(#oyiso-product-table-root):not([data-base-ui-portal]):not([data-base-ui-focus-guard]):not(.opt-preview-pop):not(script):not(style):not(link):not(textarea) {
+    display: none !important;
+}
+
+.opt {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100vh;
+}
+
+body.admin-bar .opt {
+    min-block-size: calc(100vh - 32px);
+}
+
+.opt button,
+.opt-popover-popup button,
+.opt-modal-popup button {
+    text-transform: none;
+    letter-spacing: normal;
 }
 
 .opt *,
@@ -138,14 +161,16 @@ body.admin-bar .opt-header {
     min-inline-size: 0;
 }
 
-.opt-header__title {
+.opt h1.opt-header__title {
     margin: 0;
+    padding: 0;
     color: var(--opt-fg);
     font-family: var(--opt-font);
     font-size: 17px;
     font-weight: 650;
     letter-spacing: -0.02em;
     line-height: 1.3;
+    text-transform: none;
 }
 
 .opt-header__badges {
@@ -193,9 +218,11 @@ body.admin-bar .opt-header {
    ========================================================================== */
 
 .opt-main {
+    flex: 1 0 auto;
+    inline-size: 100%;
     max-inline-size: 1440px;
     margin: 0 auto;
-    padding: 20px 28px 44px;
+    padding: 20px 28px 36px;
 }
 
 /* ==========================================================================
@@ -1149,11 +1176,11 @@ body.admin-bar .opt-header {
     flex-direction: column;
     min-inline-size: 168px;
     max-inline-size: min(300px, calc(100vw - 24px));
-    max-block-size: 320px;
+    max-block-size: min(420px, 65vh);
     overflow: hidden;
     border: 1px solid var(--opt-border);
     border-radius: 10px;
-    background: var(--opt-surface);
+    background: #ffffff;
     color: var(--opt-fg);
     font-family: var(--opt-font);
     font-size: 13px;
@@ -1218,7 +1245,7 @@ body.admin-bar .opt-header {
 }
 
 .opt-popover-scroll {
-    max-block-size: 268px;
+    max-block-size: min(360px, 55vh);
 }
 
 .opt-popover-list {
@@ -1571,20 +1598,21 @@ body.admin-bar .opt-header {
 
 .opt-modal-popup {
     position: fixed;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
+    inset: 0;
+    margin: auto;
     z-index: 100105;
     display: flex;
     flex-direction: column;
     inline-size: min(860px, calc(100vw - 32px));
-    max-block-size: min(86vh, 760px);
+    block-size: fit-content;
+    max-block-size: min(86vh, calc(100dvh - 32px), 760px);
     border: 1px solid var(--opt-border);
     border-radius: 12px;
-    background: var(--opt-surface);
+    background: #ffffff;
     color: var(--opt-fg);
     font-family: var(--opt-font);
     box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
-    transform: translate(-50%, -50%) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
     outline: none;
     overflow: hidden;
@@ -1594,11 +1622,12 @@ body.admin-bar .opt-header {
 .opt-modal-popup[data-starting-style],
 .opt-modal-popup[data-ending-style] {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.97);
+    transform: translate3d(0, 8px, 0) scale(0.98);
 }
 
 .opt-modal-sheet-handle {
     display: none;
+    background: #ffffff;
 }
 
 .opt-modal-header {
@@ -1609,6 +1638,7 @@ body.admin-bar .opt-header {
     flex: none;
     padding: 15px 18px;
     border-block-end: 1px solid var(--opt-border);
+    background: #ffffff;
 }
 
 .opt-modal-title {
@@ -1650,6 +1680,7 @@ body.admin-bar .opt-header {
     flex: 1 1 auto;
     min-block-size: 0;
     padding: 16px 18px;
+    background: #ffffff;
     overflow: hidden;
 }
 
@@ -2065,7 +2096,17 @@ body.admin-bar .opt-header {
     display: none;
 }
 
+@media (pointer: coarse), (max-width: 782px) {
+    .opt-search__kbd {
+        display: none;
+    }
+}
+
 @media (max-width: 782px) {
+    body.admin-bar .opt {
+        min-block-size: calc(100vh - 46px);
+    }
+
     body.admin-bar .opt-header {
         inset-block-start: 46px;
     }
@@ -2075,7 +2116,7 @@ body.admin-bar .opt-header {
     }
 
     .opt-main {
-        padding: 14px 14px 36px;
+        padding: 14px 14px 28px;
     }
 
     .opt-toolbar-card {
@@ -2087,21 +2128,33 @@ body.admin-bar .opt-header {
     }
 
     .opt-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         inline-size: 100%;
+        gap: 8px;
     }
 
     .opt-actions > .opt-btn--primary {
-        flex: 1 1 auto;
+        grid-column: 1 / -1;
+        order: -1;
+    }
+
+    .opt-actions > .opt-btn:only-child,
+    .opt-actions > .opt-btn--primary:first-child:nth-last-child(2) {
+        grid-column: auto;
+    }
+
+    .opt-actions > .opt-btn--primary:first-child:nth-last-child(2) ~ .opt-btn {
+        inline-size: 100%;
     }
 
     /* Unified Mobile Bottom Sheet (12px 12px 0 0) */
     .opt-modal-popup {
-        inset-block-start: auto;
-        inset-block-end: 0;
-        inset-inline: 0;
+        inset: auto 0 0 0;
+        margin: 0;
         inline-size: 100%;
         max-inline-size: 100%;
-        max-block-size: min(90dvh, 90vh);
+        max-block-size: min(88dvh, calc(100dvh - 56px));
         border-width: 1px 0 0;
         border-radius: 12px 12px 0 0;
         transform: translate3d(0, 0, 0);
@@ -2225,8 +2278,17 @@ body.admin-bar .opt-header {
     .opt-card-kv {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        align-items: flex-start;
+        gap: 3px;
         min-inline-size: 0;
+    }
+
+    .opt-card-kv--full {
+        grid-column: 1 / -1;
+    }
+
+    .opt a.opt-card-link {
+        max-inline-size: 100%;
     }
 
     .opt-card-k {
@@ -2244,6 +2306,12 @@ body.admin-bar .opt-header {
     .opt-card .opt-specs-box {
         min-inline-size: 0;
         max-inline-size: none;
+    }
+}
+
+@media (max-width: 600px) {
+    body.admin-bar .opt-header {
+        inset-block-start: 0;
     }
 }
 

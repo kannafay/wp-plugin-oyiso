@@ -6,6 +6,7 @@ import {
     ArrowUpDown,
     ArrowUpRight,
     Box,
+    Calendar,
     Check,
     ChevronDown,
     Columns3,
@@ -713,7 +714,10 @@ export function ProductTableApp({ initialData }) {
                                 </span>
                             ) : null}
                             {summary.generated_short ? (
-                                <span className="opt-meta-chip is-muted">{summary.generated_short}</span>
+                                <span className="opt-meta-chip is-muted" title={summary.generated_at ? `数据生成于 ${summary.generated_at}` : undefined}>
+                                    <Calendar size={11.5} strokeWidth={2} aria-hidden="true" />
+                                    <span>{summary.generated_short}</span>
+                                </span>
                             ) : null}
                         </div>
                     </div>
@@ -895,6 +899,7 @@ export function ProductTableApp({ initialData }) {
                                                             className="opt-popover-scroll"
                                                             viewportClassName="opt-popover-scroll-viewport"
                                                             contentClassName="opt-popover-scroll-content"
+                                                            options={{ scrollbars: { autoHide: 'never' } }}
                                                         >
                                                             <div className="opt-popover-list">
                                                                 {columns.map(col => {
@@ -1054,6 +1059,7 @@ export function ProductTableApp({ initialData }) {
                                         className="opt-table-scroll"
                                         viewportClassName="opt-table-viewport"
                                         contentClassName="opt-table-content"
+                                        options={{ overflow: { x: 'scroll', y: 'hidden' } }}
                                     >
                                         <table className="opt-table">
                                             <thead>
@@ -1222,6 +1228,20 @@ export function ProductTableApp({ initialData }) {
                                                         <div className="opt-card-kv">
                                                             <span className="opt-card-k">分类</span>
                                                             {renderCell('categories', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('link') && row.link ? (
+                                                        <div className="opt-card-kv opt-card-kv--full">
+                                                            <span className="opt-card-k">产品链接</span>
+                                                            <a
+                                                                className="opt-link opt-card-link"
+                                                                href={row.link}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                            >
+                                                                <span>{row.link.replace(/^https?:\/\//i, '')}</span>
+                                                                <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
+                                                            </a>
                                                         </div>
                                                     ) : null}
                                                 </div>

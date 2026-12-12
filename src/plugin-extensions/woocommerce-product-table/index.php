@@ -92,7 +92,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             add_filter('query_vars', [self::class, 'registerQueryVar']);
             add_filter('redirect_canonical', [self::class, 'filterCanonicalRedirect'], 10, 2);
             add_action('template_redirect', [self::class, 'maybeRenderPage']);
-            add_action('wp_enqueue_scripts', [self::class, 'enqueueAssets']);
+            add_action('wp_enqueue_scripts', [self::class, 'enqueueAssets'], 999);
+            add_action('wp_enqueue_scripts', [self::class, 'isolatePageAssets'], 9999);
+            add_action('wp_print_styles', [self::class, 'isolatePageAssets'], 9999);
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
             add_action('wp_ajax_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
             add_action('wp_ajax_nopriv_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
@@ -202,6 +204,35 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             );
         }
 
+        /**
+         * Isolate this standalone React page from active frontend theme, block-library,
+         * and WooCommerce storefront stylesheets so theme CSS cannot corrupt our UI.
+         */
+        public static function isolatePageAssets(): void
+        {
+            if (!self::isCurrentRequest()) {
+                return;
+            }
+
+            $allowed_styles = [
+                'oyiso-overlayscrollbars',
+                'oyiso-wc-product-table',
+            ];
+            if (function_exists('is_admin_bar_showing') && is_admin_bar_showing()) {
+                $allowed_styles[] = 'admin-bar';
+                $allowed_styles[] = 'dashicons';
+            }
+
+            global $wp_styles;
+            if ($wp_styles instanceof WP_Styles && !empty($wp_styles->queue)) {
+                foreach (array_values($wp_styles->queue) as $handle) {
+                    if (!in_array($handle, $allowed_styles, true)) {
+                        wp_dequeue_style($handle);
+                    }
+                }
+            }
+        }
+
         public static function maybeRenderPage(): void
         {
             if (!self::isCurrentRequest()) {
@@ -241,6 +272,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
             status_header(200);
             nocache_headers();
+            remove_action('wp_head', 'wp_custom_css_cb', 101);
 
             require __DIR__ . '/template.php';
             exit;
@@ -376,7 +408,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 'is_admin' => $is_admin,
                 'summary' => array_merge($summary, [
                     'total_count' => count($rows),
-                    'generated_short' => date('m/d', strtotime($summary['generated_at'])),
+                    'generated_short' => date('m-d', strtotime($summary['generated_at'])),
                 ]),
                 'columns' => $column_list,
                 'status_filters' => $is_admin ? self::POST_STATUS_LABELS : (object) [],
