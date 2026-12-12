@@ -1592,7 +1592,12 @@
                     var $wrapper = $('#variable_product_options .woocommerce_variations');
                     var prevTotal = parseInt($wrapper.attr('data-total'), 10);
                     if (!isNaN(prevTotal)) {
-                        $wrapper.attr('data-total', Math.max(0, prevTotal - ids.length));
+                        var nextTotal = Math.max(0, prevTotal - ids.length);
+                        $wrapper.attr('data-total', nextTotal);
+                        $('#variable_product_options .displaying-num').each(function () {
+                            var text = $(this).text();
+                            $(this).text(text.replace(/\d+/, String(nextTotal)));
+                        });
                     }
                     $('#woocommerce-product-data').trigger('woocommerce_variations_removed');
                     var $pageSelector = $('#variable_product_options .variations-pagenav .page-selector');

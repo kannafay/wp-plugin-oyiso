@@ -78,4 +78,9 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     assert.match(variationInline, /#variable_product_options\s+\.woocommerce_variation\.oyiso-vi-enhanced\s*>\s*h3\s+button\.oyiso-vi-select-trigger:is\(:focus-visible,\s*\[aria-expanded="true"\]\):not\(:disabled\)/);
     assert.match(variationInline, /#variable_product_options\s+button\.oyiso-vi-checkbox:focus-visible:not\(:disabled\)/);
     assert.match(variationInline, /\.oyiso-vi-popover\s+\.oyiso-vi-popover-search\s+input\[type="text"\]\.oyiso-vi-popover-search-input\s*\{[\s\S]*border:\s*0\s*!important;[\s\S]*box-shadow:\s*none\s*!important;/);
+    assert.match(variationInline, /\.oyiso-vi-bulk-bar\[hidden\],\s*\.oyiso-vi-bulk-clear\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    assert.match(variationInline, /#variable_product_options\s+#message\.woocommerce-notice-invalid-variation[\s\S]*justify-content:\s*space-between;/);
+    assert.match(variationInline, /\.woocommerce-add-variation-price-container\s*\{[\s\S]*margin-inline-start:\s*auto;/);
+    assert.match(variationInline, /@container\s+oyiso-vi\s+\(max-width:\s*920px\)/);
+    assert.match(variationInline, /@container\s+oyiso-vi\s+\(max-width:\s*560px\)/);
 });
