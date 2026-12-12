@@ -69,15 +69,15 @@ function createEnv(t, html, extraSetup) {
         };
     });
 
-    window.eval(modalsBundle);
-    extraSetup?.(window, $);
-
     t.after(() => {
         window.oyisoWcModals?.closeAll?.();
         channels.forEach(ch => { ch.port1.close(); ch.port2.close(); });
         window.close();
         assert.deepEqual(errors, []);
     });
+
+    window.eval(modalsBundle);
+    extraSetup?.(window, $);
 
     return { window, $, requests };
 }
@@ -1169,6 +1169,13 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
                 enable_inline: true,
                 enable_sku_batch: true,
             };
+            window.oyisoVariationImageMatch = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                nonce: 'vim-nonce',
+                preview_action: 'oyiso_vim_preview',
+                apply_action: 'oyiso_vim_apply',
+            };
+            window.eval(imageMatchBridge);
             window.eval(variationInlineScript);
         }
     );
@@ -1261,7 +1268,7 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     let saveVariationsCalls = 0;
     const env = createEnv(
         t,
-        `<form id="post"><input id="post_ID" value="99" /><div id="woocommerce-product-data"><div id="variable_product_options">`
+        `<form id="post"><input id="post_ID" value="99" /><div id="product_images_container"><ul class="product_images"><li class="image" data-attachment_id="701"></li></ul></div><div id="woocommerce-product-data"><div id="variable_product_options">`
         + `<div class="toolbar"><a class="expand_all" href="#">Expand</a><a class="close_all" href="#">Close</a></div>`
         + `<div class="woocommerce_variations" data-total="3" data-page="1">`
         + rowHtml(401, 0, 'cola-ice', 0, '', 55)
@@ -1286,6 +1293,13 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
                 enable_inline: true,
                 enable_sku_batch: true,
             };
+            window.oyisoVariationImageMatch = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                nonce: 'vim-nonce',
+                preview_action: 'oyiso_vim_preview',
+                apply_action: 'oyiso_vim_apply',
+            };
+            window.eval(imageMatchBridge);
             window.eval(variationInlineScript);
         }
     );
@@ -1412,12 +1426,42 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     assert.equal(rows[0].querySelector('.oyiso-vi-enabled-btn').getAttribute('data-status'), '0');
     assert.equal(rows[1].querySelector('.oyiso-vi-enabled-btn').getAttribute('data-status'), '0');
 
+    // 5b. Batch set cover opens scoped ImageMatchModal (only showing selected variation IDs 401 & 402)
+    bulkBar.querySelector('.oyiso-vi-bulk-cover').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[0].click(); // 批量设置封面
+    await flush();
+    const vimModal = doc.querySelector('#oyiso-vim-modal');
+    assert.ok(vimModal, 'bulk set cover opens ImageMatchModal');
+    assert.match(vimModal.querySelector('.oyiso-wc-modal-title').textContent, /匹配变体封面 \(2\)/);
+    assert.equal(env.requests.length, 9);
+    env.requests[8].reply({
+        success: true,
+        data: {
+            attribute: 'pa_flavors',
+            attributes: [{ id: 'pa_flavors', label: 'Flavors' }],
+            gallery: [{ id: 701, filename: 'cola-ice.webp', url: 'https://example.com/cola-ice.webp' }],
+            rows: [
+                { id: 401, label: 'Cola Ice', value: 'Cola Ice', separator_invalid: false, current_image_id: 0, current_image_url: '', current_gallery_ids: [], candidates: [{ id: 701, filename: 'cola-ice.webp', url: 'https://example.com/cola-ice.webp', ambiguous: false }], suggested_image_id: 701 },
+                { id: 402, label: 'Lemon Lime', value: 'Lemon Lime', separator_invalid: false, current_image_id: 0, current_image_url: '', current_gallery_ids: [], candidates: [], suggested_image_id: 0 },
+                { id: 403, label: 'Love 66', value: 'Love 66', separator_invalid: false, current_image_id: 0, current_image_url: '', current_gallery_ids: [], candidates: [], suggested_image_id: 0 },
+            ],
+        },
+    });
+    await flush();
+    const vimRows = vimModal.querySelectorAll('tbody tr');
+    assert.equal(vimRows.length, 2, 'ImageMatchModal filters rows to the 2 selected variations');
+    assert.doesNotMatch(vimModal.textContent, /Love 66/);
+    vimModal.querySelector('.oyiso-wc-modal-close').click();
+    await flush();
+
+    // 5c. Batch clear cover
     bulkBar.querySelector('.oyiso-vi-bulk-cover').click();
     await flush();
     doc.querySelectorAll('.oyiso-vi-popover-option')[1].click(); // 批量清除封面
     await flush();
-    assert.equal(env.requests.length, 10);
-    env.requests.slice(8).forEach(req => req.reply({ success: true, data: {} }));
+    assert.equal(env.requests.length, 11);
+    env.requests.slice(9).forEach(req => req.reply({ success: true, data: {} }));
     await flush();
     assert.equal(rows[0].querySelector('.oyiso-vi-thumb').classList.contains('oyiso-vi-thumb-has-image'), false);
 
@@ -1429,11 +1473,11 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     assert.match(alertPopup.textContent, /删除 2 个变体/);
     alertPopup.querySelector('.oyiso-wc-btn--danger').click();
     await flush();
-    assert.equal(env.requests.length, 11);
-    const bulkDelParams = new URLSearchParams(env.requests[10].options.data);
+    assert.equal(env.requests.length, 12);
+    const bulkDelParams = new URLSearchParams(env.requests[11].options.data);
     assert.equal(bulkDelParams.get('action'), 'woocommerce_remove_variations');
     assert.deepEqual(bulkDelParams.getAll('variation_ids[]'), ['401', '402']);
-    env.requests[10].reply('');
+    env.requests[11].reply('');
     await flush();
     assert.equal(doc.querySelectorAll('.woocommerce_variation').length, 1);
     assert.equal(doc.querySelector('.woocommerce_variations').getAttribute('data-total'), '1');
@@ -1448,11 +1492,11 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     assert.match(singleAlert.textContent, /#403/);
     singleAlert.querySelector('.oyiso-wc-btn--danger').click();
     await flush();
-    assert.equal(env.requests.length, 12);
-    const singleDelParams = new URLSearchParams(env.requests[11].options.data);
+    assert.equal(env.requests.length, 13);
+    const singleDelParams = new URLSearchParams(env.requests[12].options.data);
     assert.equal(singleDelParams.get('action'), 'woocommerce_remove_variations');
     assert.deepEqual(singleDelParams.getAll('variation_ids[]'), ['403']);
-    env.requests[11].reply('');
+    env.requests[12].reply('');
     await flush();
     assert.equal(doc.querySelectorAll('.woocommerce_variation').length, 0);
     assert.equal(bulkBar.hidden, true, 'bulk bar hides automatically when no variations remain');

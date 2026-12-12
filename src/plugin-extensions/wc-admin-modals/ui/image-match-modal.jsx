@@ -1183,7 +1183,13 @@ export function ImageMatchModal({ session, onClose }) {
             return;
         }
 
-        const nextRows = Array.isArray(resp.data.rows) ? resp.data.rows : [];
+        const rawRows = Array.isArray(resp.data.rows) ? resp.data.rows : [];
+        const scopeIds = Array.isArray(curSession.variationIds) && curSession.variationIds.length
+            ? new Set(curSession.variationIds.map(Number).filter(Boolean))
+            : null;
+        const nextRows = scopeIds
+            ? rawRows.filter(row => scopeIds.has(Number(row.id)))
+            : rawRows;
         const nextGallery = Array.isArray(resp.data.gallery) ? resp.data.gallery : [];
         const liveOverwrite = overwriteRef.current;
         const nextPicks = {};
@@ -1648,12 +1654,15 @@ export function ImageMatchModal({ session, onClose }) {
 
     const trimmedSep = String(separator || '').trim();
 
+    const scopeCount = Array.isArray(session?.variationIds) ? session.variationIds.length : 0;
+    const modalTitle = scopeCount > 0 ? `匹配变体封面 (${scopeCount})` : '匹配变体封面';
+
     return (
         <>
             <WcModalDialog
                 open={open}
                 onRequestClose={handleClose}
-                title="匹配变体封面"
+                title={modalTitle}
                 size="xl"
                 busy={busy || pickingMedia}
                 inert={pickingMedia}

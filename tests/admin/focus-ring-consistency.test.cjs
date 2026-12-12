@@ -83,4 +83,10 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     assert.match(variationInline, /\.woocommerce-add-variation-price-container\s*\{[\s\S]*margin-inline-start:\s*auto;/);
     assert.match(variationInline, /@container\s+oyiso-vi\s+\(max-width:\s*920px\)/);
     assert.match(variationInline, /@container\s+oyiso-vi\s+\(max-width:\s*560px\)/);
+    assert.doesNotMatch(
+        variationInline,
+        /#variable_product_options[^{]*button\.oyiso-vi-thumb-x[^{]*\{[^}]*opacity:\s*0/,
+        'thumbnail delete button opacity: 0 must not use an ID-prefixed selector that defeats hover opacity: 1'
+    );
+    assert.match(variationInline, /\.oyiso-vi-thumb-has-image:hover\s+button\.oyiso-vi-thumb-x[\s\S]*opacity:\s*1;/);
 });

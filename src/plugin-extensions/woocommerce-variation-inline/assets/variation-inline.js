@@ -32,6 +32,7 @@
     var ICON_TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
     var ICON_SEARCH = '<svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
     var ICON_OPTION_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+    var ICON_CLOSE_SM = '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
     function galleryState(value) {
         return String(value || '').split(',').filter(Boolean).map(Number).join(',');
@@ -766,7 +767,7 @@
         var html = '<span class="oyiso-vi-inline" data-variation="' + variationId + '">' +
             '<span class="oyiso-vi-thumb' + (hasImage ? ' oyiso-vi-thumb-has-image' : '') + '">' +
                 '<button type="button" class="oyiso-vi-thumb-btn" aria-label="更换变体封面" title="点击更换封面"><img src="' + escAttr(thumbUrl) + '" alt=""></button>' +
-                '<button type="button" class="oyiso-vi-thumb-x" aria-label="清除变体封面" title="点击清除封面">×</button>' +
+                '<button type="button" class="oyiso-vi-thumb-x" aria-label="清除变体封面" title="清除封面">' + ICON_CLOSE_SM + '</button>' +
             '</span>' +
             '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="regular_price" aria-label="常规价" value="' + escAttr(regularPrice) + '" placeholder="常规价"></span>' +
             '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="sale_price" aria-label="销售价" value="' + escAttr(salePrice) + '" placeholder="销售价"' + (!regularPrice ? ' disabled' : '') + '></span>' +
@@ -1743,6 +1744,10 @@
                         var $rows = getSelectedRows();
                         if (!$rows.length) return;
                         if (item.value === 'set') {
+                            var selectedIds = $rows.map(function () { return parseInt(getRowId($(this)), 10); }).get().filter(function (id) { return id > 0; });
+                            if (typeof window.oyisoOpenVariationImageMatch === 'function' && window.oyisoOpenVariationImageMatch({ variationIds: selectedIds })) {
+                                return;
+                            }
                             if (!window.wp || !window.wp.media) return;
                             batchMediaTargets = $rows.toArray().map(function (el) { return $(el); });
                             mediaTarget = null;

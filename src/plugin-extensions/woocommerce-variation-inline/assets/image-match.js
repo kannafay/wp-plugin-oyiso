@@ -130,11 +130,25 @@
             lockEditor: lockEditor,
         };
 
-        $(document).on('click', '.oyiso-vim-launch', function () {
+        function openImageMatchModal(options) {
             if (!window.oyisoWcModals || typeof window.oyisoWcModals.openImageMatch !== 'function') {
-                return;
+                return false;
             }
-            window.oyisoWcModals.openImageMatch({ config: config, bridge: bridge });
+            const variationIds = Array.isArray(options && options.variationIds)
+                ? options.variationIds.map(Number).filter(function (id) { return id > 0; })
+                : [];
+            window.oyisoWcModals.openImageMatch({
+                config: config,
+                bridge: bridge,
+                variationIds: variationIds.length ? variationIds : null,
+            });
+            return true;
+        }
+
+        window.oyisoOpenVariationImageMatch = openImageMatchModal;
+
+        $(document).on('click', '.oyiso-vim-launch', function () {
+            openImageMatchModal();
         });
 
         mountButton();

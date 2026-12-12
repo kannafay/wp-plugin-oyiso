@@ -826,15 +826,18 @@
 }
 
 #variable_product_options .woocommerce_variation > h3 button.oyiso-vi-thumb-btn,
+#variable_product_options .woocommerce_variation > h3 button.oyiso-vi-thumb-x {
+    float: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
 button.oyiso-vi-thumb-btn {
     display: block;
     inline-size: 100%;
     block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
-    float: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
     border: 0;
     border-radius: calc(var(--oyiso-vi-radius) - 1px);
     background: transparent;
@@ -851,51 +854,53 @@ button.oyiso-vi-thumb-btn {
     border-radius: inherit;
 }
 
-#variable_product_options .woocommerce_variation > h3 button.oyiso-vi-thumb-x,
 button.oyiso-vi-thumb-x {
     display: none;
     align-items: center;
     justify-content: center;
     position: absolute;
-    inset-block-start: -5px;
-    inset-inline-end: -5px;
+    inset-block-start: -6px;
+    inset-inline-end: -6px;
     inline-size: 16px;
     block-size: 16px;
-    float: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
     border: 1.5px solid #ffffff;
     border-radius: 999px;
     background: #1e293b;
     color: #ffffff;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
     line-height: 1;
     cursor: pointer;
-    z-index: 2;
+    z-index: 3;
     outline: none;
     opacity: 0;
     transform: scale(0.86);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24);
     transition: opacity 130ms ease, transform 130ms ease, background-color 130ms ease;
 }
 
-.oyiso-vi-thumb-has-image .oyiso-vi-thumb-x {
-    display: inline-flex !important;
+button.oyiso-vi-thumb-x svg {
+    display: block;
     pointer-events: none;
 }
 
-.oyiso-vi-thumb-has-image:hover .oyiso-vi-thumb-x,
-.oyiso-vi-thumb-has-image:focus-within .oyiso-vi-thumb-x {
+.oyiso-vi-thumb-has-image button.oyiso-vi-thumb-x {
+    display: inline-flex;
+    pointer-events: none;
+}
+
+.oyiso-vi-thumb-has-image:hover button.oyiso-vi-thumb-x,
+.oyiso-vi-thumb-has-image:focus-within button.oyiso-vi-thumb-x {
     opacity: 1;
     transform: scale(1);
     pointer-events: auto;
 }
 
-button.oyiso-vi-thumb-x:hover {
+.oyiso-vi-thumb-has-image button.oyiso-vi-thumb-x:hover {
     background: var(--oyiso-vi-destructive);
 }
 
-button.oyiso-vi-thumb-x:focus-visible {
+.oyiso-vi-thumb-has-image button.oyiso-vi-thumb-x:focus-visible {
     box-shadow: 0 0 0 2px var(--oyiso-vi-ring);
 }
 
@@ -1540,7 +1545,7 @@ button.oyiso-vi-thumb-x:focus-visible {
    ========================================================================== */
 
 @media (pointer: coarse), (max-width: 782px) {
-    .oyiso-vi-thumb-has-image .oyiso-vi-thumb-x {
+    .oyiso-vi-thumb-has-image button.oyiso-vi-thumb-x {
         opacity: 1;
         transform: scale(1);
         pointer-events: auto;
