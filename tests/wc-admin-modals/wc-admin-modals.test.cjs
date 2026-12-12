@@ -816,6 +816,8 @@ test('ImageMatchModal provides visual cover picker, status filters, cache preser
     assert.match(modalCss, /\.oyiso-wc-vim-picker-wrap\.has-clear\s+\.oyiso-wc-vim-picker-label\s*\{\s*padding-inline-end:\s*24px;/);
     assert.doesNotMatch(modalCss, /\.oyiso-wc-vim-picker-wrap\.has-clear\s+\.oyiso-wc-vim-picker-trigger/);
     assert.match(modalCss, /\.oyiso-wc-popover-popup\s+\.oyiso-wc-picker-search\s+input\[type="text"\]\.oyiso-wc-picker-search-input\s*\{[\s\S]*border:\s*0 !important;[\s\S]*box-shadow:\s*none !important;/);
+    assert.match(modalCss, /\.oyiso-wc-vim-preview-pop\s*\{[\s\S]*padding:\s*8px;[\s\S]*border-radius:\s*14px;[\s\S]*box-sizing:\s*border-box;/);
+    assert.match(modalCss, /\.oyiso-wc-vim-preview-frame\s*\{[\s\S]*inline-size:\s*100%;[\s\S]*aspect-ratio:\s*1 \/ 1;[\s\S]*border-radius:\s*6px;/);
 
     // 2. Status filter pills display exact bucket counts (total=3, eligible=1, pending=1, skipped=1)
     const filterButtons = Array.from(env.window.document.querySelectorAll('.oyiso-wc-vim-filter-pill'));

@@ -78,7 +78,9 @@ function ImageHoverPreview({ preview }) {
             style={{ left: `${preview.left}px`, top: `${preview.top}px` }}
             aria-hidden="true"
         >
-            <img src={preview.url} alt="" />
+            <div className="oyiso-wc-vim-preview-frame">
+                <img src={preview.url} alt="" />
+            </div>
             {preview.label ? <span className="oyiso-wc-vim-preview-name">{preview.label}</span> : null}
         </div>,
         document.body
@@ -954,8 +956,8 @@ export function ImageMatchModal({ session, onClose }) {
         previewTimerRef.current = window.setTimeout(() => {
             previewTimerRef.current = 0;
             const rect = el.getBoundingClientRect();
-            const cardWidth = 204;
-            const cardHeight = 224;
+            const cardWidth = 216;
+            const cardHeight = 252;
             const vw = window.innerWidth || 1024;
             const left = Math.max(12, Math.min(vw - cardWidth - 12, rect.left + rect.width / 2 - cardWidth / 2));
             const showBelow = rect.top < cardHeight + 16;
@@ -969,6 +971,17 @@ export function ImageMatchModal({ session, onClose }) {
             });
         }, 180);
     }, []);
+
+    useEffect(() => {
+        if (!hoverPreview) return undefined;
+        const dismiss = () => clearHoverPreview();
+        window.addEventListener('scroll', dismiss, true);
+        window.addEventListener('wheel', dismiss, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', dismiss, true);
+            window.removeEventListener('wheel', dismiss);
+        };
+    }, [hoverPreview, clearHoverPreview]);
 
     const getMatchingIds = useCallback((targetSource = sourceRef.current, nextMedia = mediaImagesRef.current) => {
         if (targetSource === 'media') {
