@@ -18,6 +18,10 @@ const TARGETS = {
     entry: 'src/plugin-extensions/wc-admin-modals/ui/index.jsx',
     bundle: 'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals',
   },
+  'product-table': {
+    entry: 'src/plugin-extensions/woocommerce-product-table/ui/index.jsx',
+    bundle: 'src/plugin-extensions/woocommerce-product-table/assets/js/product-table',
+  },
 };
 const targetKey = process.argv[2] && TARGETS[process.argv[2]] ? process.argv[2] : 'agent';
 const target = TARGETS[targetKey];

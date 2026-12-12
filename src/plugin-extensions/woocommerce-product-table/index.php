@@ -2,6 +2,8 @@
 
 defined('ABSPATH') || exit;
 
+require_once __DIR__ . '/importer.php';
+
 if (!function_exists('oyiso_wc_product_table_sanitize_slug')) {
     function oyiso_wc_product_table_sanitize_slug($value): string
     {
@@ -23,6 +25,11 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         private const OPTION_CONFIG = 'oyiso_wc_product_table_options';
         private const REWRITE_STATE_OPTION = 'oyiso_wc_product_table_rewrite_state';
         private const QUERY_VAR = 'oyiso_wc_product_table';
+        private const EXPORT_JSON_ACTION = 'oyiso_wc_product_table_export_json';
+        private const REFRESH_ROWS_ACTION = 'oyiso_wc_product_table_rows';
+        private const IMPORT_ITEM_ACTION = 'oyiso_wc_product_table_import_item';
+        private const EXPORT_NONCE_ACTION = 'oyiso_wc_product_table_export';
+        private const IMPORT_NONCE_ACTION = 'oyiso_wc_product_table_import';
         private const DEFAULT_SLUG = 'product-table';
         private const DEFAULT_EXTRA_FIELDS = [
             'cover',
@@ -87,6 +94,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             add_action('template_redirect', [self::class, 'maybeRenderPage']);
             add_action('wp_enqueue_scripts', [self::class, 'enqueueAssets']);
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
+            add_action('wp_ajax_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
+            add_action('wp_ajax_nopriv_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
+            add_action('wp_ajax_' . self::REFRESH_ROWS_ACTION, [self::class, 'ajaxGetRows']);
+            add_action('wp_ajax_' . self::IMPORT_ITEM_ACTION, [self::class, 'ajaxImportItem']);
         }
 
         public static function enqueueAdminAssets(string $hook): void
@@ -156,21 +167,37 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return;
             }
 
+            $os_css_path = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
+            if (file_exists($os_css_path)) {
+                wp_enqueue_style(
+                    'oyiso-overlayscrollbars',
+                    plugins_url('../../admin/assets/overlayscrollbars.min.css', __FILE__),
+                    [],
+                    (string) filemtime($os_css_path)
+                );
+            }
+
             $style_path = __DIR__ . '/assets/css/product-table.css';
             $script_path = __DIR__ . '/assets/js/product-table.js';
+            $asset_path = __DIR__ . '/assets/js/product-table.asset.php';
+            $asset = file_exists($asset_path) ? include $asset_path : [];
+            $deps = is_array($asset['dependencies'] ?? null) ? $asset['dependencies'] : [];
+            $script_ver = !empty($asset['version'])
+                ? (string) $asset['version']
+                : (file_exists($script_path) ? (string) filemtime($script_path) : '2.0.0');
 
             wp_enqueue_style(
                 'oyiso-wc-product-table',
                 plugins_url('assets/css/product-table.css', __FILE__),
-                [],
-                file_exists($style_path) ? (string) filemtime($style_path) : '1.0.0'
+                file_exists($os_css_path) ? ['oyiso-overlayscrollbars'] : [],
+                file_exists($style_path) ? (string) filemtime($style_path) : '2.0.0'
             );
 
             wp_enqueue_script(
                 'oyiso-wc-product-table',
                 plugins_url('assets/js/product-table.js', __FILE__),
-                [],
-                file_exists($script_path) ? (string) filemtime($script_path) : '1.0.0',
+                $deps,
+                $script_ver,
                 true
             );
         }
@@ -235,7 +262,197 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return self::$is_admin_viewer;
             }
 
-            return self::$is_admin_viewer = is_user_logged_in() && current_user_can('manage_options');
+            return self::$is_admin_viewer = is_user_logged_in() && (current_user_can('manage_options') || current_user_can('manage_woocommerce'));
+        }
+
+        public static function resetCache(): void
+        {
+            self::$rows = null;
+            self::$columns = null;
+        }
+
+        public static function getBootstrapPayload(): array
+        {
+            $settings = self::getSettings();
+            $summary = self::getSummary();
+            $columns = self::getColumns();
+            $rows = self::getRows();
+            $is_admin = self::isAdminViewer();
+
+            $column_list = [];
+            foreach ($columns as $key => $col) {
+                $column_list[] = [
+                    'key' => $key,
+                    'label' => (string) ($col['label'] ?? $key),
+                    'locked' => $key === 'name',
+                ];
+            }
+
+            $serialized_rows = [];
+            foreach ($rows as $row) {
+                $export_csv = [];
+                $export_md = [];
+                foreach (array_keys($columns) as $col_key) {
+                    $export_csv[$col_key] = self::getCellExportValue($col_key, $row, 'csv');
+                    $export_md[$col_key] = self::getCellExportValue($col_key, $row, 'markdown');
+                }
+
+                $specs_parsed = [];
+                foreach ((array) ($row['specs_items'] ?? []) as $spec_item) {
+                    $raw = trim((string) $spec_item);
+                    if ($raw === '') {
+                        continue;
+                    }
+                    $parts = explode(':', $raw, 2);
+                    if (count($parts) === 2) {
+                        $specs_parsed[] = [
+                            'label' => trim($parts[0]),
+                            'value' => trim($parts[1]),
+                            'raw' => $raw,
+                        ];
+                    } else {
+                        $specs_parsed[] = [
+                            'label' => '',
+                            'value' => $raw,
+                            'raw' => $raw,
+                        ];
+                    }
+                }
+
+                $split_terms = static function (string $val): array {
+                    if ($val === '') {
+                        return [];
+                    }
+                    return array_values(array_filter(array_map('trim', explode('；', $val)), static fn($v) => $v !== ''));
+                };
+
+                $serialized_rows[] = [
+                    'product_id' => (int) $row['product_id'],
+                    'name' => (string) $row['name'],
+                    'sort_name' => (string) $row['sort_name'],
+                    'link' => (string) $row['link'],
+                    'edit_url' => $is_admin ? (string) ($row['edit_url'] ?? '') : '',
+                    'cover_url' => (string) $row['cover_url'],
+                    'cover_thumb_url' => (string) ($row['cover_thumb_url'] ?? $row['cover_url']),
+                    'brand' => (string) $row['brand'],
+                    'brands' => $split_terms((string) $row['brand']),
+                    'type' => (string) $row['type'],
+                    'type_key' => (string) ($row['type_key'] ?? 'simple'),
+                    'regular_price' => (string) $row['regular_price'],
+                    'regular_price_num' => $row['regular_price_num'] ?? null,
+                    'sale_price' => (string) $row['sale_price'],
+                    'sale_price_num' => $row['sale_price_num'] ?? null,
+                    'specs_items' => $specs_parsed,
+                    'sku' => (string) $row['sku'],
+                    'categories' => (string) $row['categories'],
+                    'category_list' => $split_terms((string) $row['categories']),
+                    'tags' => (string) $row['tags'],
+                    'tag_list' => $split_terms((string) $row['tags']),
+                    'stock_status' => (string) $row['stock_status'],
+                    'stock_status_key' => (string) $row['stock_status_key'],
+                    'status_key' => (string) $row['status_key'],
+                    'status_label' => (string) $row['status_label'],
+                    'variation_count' => (int) ($row['variation_count'] ?? 0),
+                    'search_text' => self::getRowSearchText($row),
+                    'export_csv' => $export_csv,
+                    'export_markdown' => $export_md,
+                ];
+            }
+
+            $ajax = [
+                'url' => admin_url('admin-ajax.php'),
+                'export_json_action' => self::EXPORT_JSON_ACTION,
+                'export_nonce' => wp_create_nonce(self::EXPORT_NONCE_ACTION),
+            ];
+            if ($is_admin) {
+                $ajax['refresh_action'] = self::REFRESH_ROWS_ACTION;
+                $ajax['import_action'] = self::IMPORT_ITEM_ACTION;
+                $ajax['import_nonce'] = wp_create_nonce(self::IMPORT_NONCE_ACTION);
+            }
+
+            return [
+                'slug' => $settings['slug'],
+                'fallback_url' => self::getFallbackUrl(),
+                'is_admin' => $is_admin,
+                'summary' => array_merge($summary, [
+                    'total_count' => count($rows),
+                    'generated_short' => date('m/d', strtotime($summary['generated_at'])),
+                ]),
+                'columns' => $column_list,
+                'status_filters' => $is_admin ? self::POST_STATUS_LABELS : (object) [],
+                'stock_filters' => [
+                    'instock' => '有货',
+                    'onbackorder' => '预售',
+                    'outofstock' => '缺货',
+                ],
+                'rows' => $serialized_rows,
+                'ajax' => $ajax,
+            ];
+        }
+
+        public static function ajaxExportJson(): void
+        {
+            if (!self::getSettings()['enabled']) {
+                wp_send_json_error(['message' => '商品信息表未启用。'], 403);
+            }
+            if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
+                wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
+            }
+
+            $raw_ids = $_POST['product_ids'] ?? [];
+            if (is_string($raw_ids)) {
+                $decoded = json_decode(wp_unslash($raw_ids), true);
+                $raw_ids = is_array($decoded) ? $decoded : array_filter(explode(',', $raw_ids));
+            }
+            $ids = is_array($raw_ids) ? array_map('absint', $raw_ids) : [];
+
+            $payload = Oyiso_WC_Product_Table_Importer::buildJsonExport($ids, self::isAdminViewer());
+            wp_send_json_success($payload);
+        }
+
+        public static function ajaxGetRows(): void
+        {
+            if (!self::isAdminViewer()) {
+                wp_send_json_error(['message' => '权限不足。'], 403);
+            }
+            if (!check_ajax_referer(self::IMPORT_NONCE_ACTION, 'nonce', false)) {
+                wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
+            }
+
+            self::resetCache();
+            $payload = self::getBootstrapPayload();
+            wp_send_json_success([
+                'summary' => $payload['summary'],
+                'rows' => $payload['rows'],
+            ]);
+        }
+
+        public static function ajaxImportItem(): void
+        {
+            if (!self::isAdminViewer()) {
+                wp_send_json_error(['message' => '仅管理员可执行商品导入。'], 403);
+            }
+            if (!check_ajax_referer(self::IMPORT_NONCE_ACTION, 'nonce', false)) {
+                wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
+            }
+
+            $raw_item = isset($_POST['item']) ? wp_unslash($_POST['item']) : '';
+            $item = is_string($raw_item) ? json_decode($raw_item, true) : (is_array($raw_item) ? $raw_item : null);
+            if (!is_array($item)) {
+                wp_send_json_error(['message' => '无效的商品数据格式。'], 400);
+            }
+
+            $options = [
+                'conflict_mode' => sanitize_key((string) ($_POST['conflict_mode'] ?? 'update')),
+                'default_status' => sanitize_key((string) ($_POST['default_status'] ?? 'draft')),
+                'import_images' => !isset($_POST['import_images']) || filter_var(wp_unslash($_POST['import_images']), FILTER_VALIDATE_BOOLEAN),
+            ];
+
+            $result = Oyiso_WC_Product_Table_Importer::importSingle($item, $options);
+            if (($result['status'] ?? '') === 'error') {
+                wp_send_json_error($result);
+            }
+            wp_send_json_success($result);
         }
 
         public static function sanitizeSlug($value): string
@@ -636,6 +853,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             $specs_items = self::getProductSpecsItems($product);
             $link = get_permalink($product_id);
             $cover_url = '';
+            $cover_thumb_url = '';
             $image_id = (int) $product->get_image_id();
 
             if ($image_id > 0) {
@@ -646,18 +864,33 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 if ($cover_url === '') {
                     $cover_url = (string) wp_get_attachment_image_url($image_id, 'full');
                 }
+
+                $cover_thumb_url = (string) (wp_get_attachment_image_url($image_id, 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($image_id, 'thumbnail') ?: $cover_url);
             }
+
+            $type_key = (string) $product->get_type();
+            $variation_count = ($type_key === 'variable' && method_exists($product, 'get_children'))
+                ? count((array) $product->get_children())
+                : 0;
+            $edit_url = (self::isAdminViewer() && function_exists('get_edit_post_link'))
+                ? (string) get_edit_post_link($product_id, 'raw')
+                : '';
 
             return [
                 'product_id' => $product_id,
                 'sort_name' => (string) $product->get_name(),
                 'name' => (string) $product->get_name(),
                 'link' => is_string($link) ? $link : '',
+                'edit_url' => $edit_url,
                 'cover_url' => $cover_url,
+                'cover_thumb_url' => $cover_thumb_url,
                 'brand' => self::getProductBrandText($product_id, $product),
                 'type' => self::getProductTypeLabel($product),
+                'type_key' => $type_key,
                 'regular_price' => self::getProductPriceText($product, 'regular'),
+                'regular_price_num' => self::getProductNumericPrice($product, 'regular'),
                 'sale_price' => self::getProductPriceText($product, 'sale'),
+                'sale_price_num' => self::getProductNumericPrice($product, 'sale'),
                 'specs_items' => $specs_items,
                 'sku' => trim((string) $product->get_sku()),
                 'categories' => self::getProductTermsText($product_id, 'product_cat'),
@@ -666,7 +899,22 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 'stock_status_key' => (string) $product->get_stock_status(),
                 'status_key' => (string) get_post_status($product_id),
                 'status_label' => self::getPostStatusLabel((string) get_post_status($product_id)),
+                'variation_count' => $variation_count,
             ];
+        }
+
+        private static function getProductNumericPrice($product, string $price_type): ?float
+        {
+            if ($product->is_type('variable')) {
+                $val = $price_type === 'regular' && method_exists($product, 'get_variation_regular_price')
+                    ? (string) $product->get_variation_regular_price('min', false)
+                    : ($price_type === 'sale' && method_exists($product, 'get_variation_sale_price')
+                        ? (string) $product->get_variation_sale_price('min', false)
+                        : '');
+                return $val !== '' && is_numeric($val) ? (float) $val : null;
+            }
+            $val = $price_type === 'regular' ? (string) $product->get_regular_price() : (string) $product->get_sale_price();
+            return $val !== '' && is_numeric($val) ? (float) $val : null;
         }
 
         private static function getPostStatusLabel(string $status_key): string

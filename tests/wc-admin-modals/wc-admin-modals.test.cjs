@@ -1129,6 +1129,7 @@ test('all mobile bottom-sheet drawers across the plugin use unified 12px top rad
         'src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css',
         'src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css',
         'src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css',
+        'src/plugin-extensions/woocommerce-product-table/assets/css/product-table.css',
     ];
     for (const file of sheetFiles) {
         const content = fs.readFileSync(path.join(repo, file), 'utf8');

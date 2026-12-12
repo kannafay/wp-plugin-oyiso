@@ -1,0 +1,421 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
+const bundleCode = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-product-table/assets/js/product-table.js'), 'utf8');
+const cssCode = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-product-table/assets/css/product-table.css'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
+async function flush() {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, 25));
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+}
+
+function makeSamplePayload({ isAdmin = true } = {}) {
+    return {
+        slug: 'product-table',
+        fallback_url: 'https://vape.local/?oyiso_wc_product_table=1',
+        is_admin: isAdmin,
+        summary: {
+            site_name: 'Demo Vape Store',
+            site_url: 'https://vape.local/',
+            page_url: 'https://vape.local/product-table',
+            slug: 'product-table',
+            generated_at: '2026-12-13 03:30:00',
+            generated_short: '12/13',
+            product_count: 2,
+            total_count: isAdmin ? 3 : 2,
+            has_woo: true,
+        },
+        columns: [
+            { key: 'cover', label: '产品封面', locked: false },
+            { key: 'name', label: '产品名称', locked: true },
+            { key: 'brand', label: '品牌', locked: false },
+            { key: 'type', label: '产品类型', locked: false },
+            { key: 'regular_price', label: '常规价', locked: false },
+            { key: 'sale_price', label: '销售价', locked: false },
+            { key: 'specs', label: '产品规格', locked: false },
+            { key: 'sku', label: 'SKU', locked: false },
+            { key: 'categories', label: '产品分类', locked: false },
+            { key: 'stock_status', label: '库存状态', locked: false },
+        ],
+        status_filters: isAdmin ? { publish: '已发布', draft: '草稿' } : {},
+        stock_filters: { instock: '有货', onbackorder: '预售', outofstock: '缺货' },
+        rows: [
+            {
+                product_id: 101,
+                name: 'Alpha Pod',
+                sort_name: 'Alpha Pod',
+                link: 'https://vape.local/product/alpha-pod/',
+                edit_url: isAdmin ? 'https://vape.local/wp-admin/post.php?post=101&action=edit' : '',
+                cover_url: 'https://vape.local/uploads/alpha.webp',
+                cover_thumb_url: 'https://vape.local/uploads/alpha-150x150.webp',
+                brand: 'BrandA',
+                brands: ['BrandA'],
+                type: '简单产品',
+                type_key: 'simple',
+                regular_price: '29.90 zł',
+                regular_price_num: 29.9,
+                sale_price: '24.90 zł',
+                sale_price_num: 24.9,
+                specs_items: [{ label: '尼古丁', value: '2%', raw: '尼古丁: 2%' }],
+                sku: 'ALPHA-01',
+                categories: 'Pods',
+                category_list: ['Pods'],
+                tags: '',
+                tag_list: [],
+                stock_status: '有货',
+                stock_status_key: 'instock',
+                status_key: 'publish',
+                status_label: '已发布',
+                variation_count: 0,
+                search_text: 'alpha pod branda 简单产品 alpha-01 pods 有货 已发布',
+                export_csv: { cover: 'https://vape.local/uploads/alpha.webp', name: 'Alpha Pod', brand: 'BrandA', type: '简单产品', regular_price: '29.90 zł', sale_price: '24.90 zł', specs: '尼古丁: 2%', sku: 'ALPHA-01', categories: 'Pods', stock_status: '有货' },
+                export_markdown: { cover: '![](https://vape.local/uploads/alpha.webp)', name: 'Alpha Pod', brand: 'BrandA', type: '简单产品', regular_price: '29.90 zł', sale_price: '24.90 zł', specs: '尼古丁: 2%', sku: 'ALPHA-01', categories: 'Pods', stock_status: '有货' },
+            },
+            {
+                product_id: 102,
+                name: 'Beta Dream 45K',
+                sort_name: 'Beta Dream 45K',
+                link: 'https://vape.local/product/beta-dream/',
+                edit_url: isAdmin ? 'https://vape.local/wp-admin/post.php?post=102&action=edit' : '',
+                cover_url: '',
+                cover_thumb_url: '',
+                brand: 'BrandB',
+                brands: ['BrandB'],
+                type: '可变产品',
+                type_key: 'variable',
+                regular_price: '12.00 zł - 18.00 zł',
+                regular_price_num: 12,
+                sale_price: '',
+                sale_price_num: null,
+                specs_items: [{ label: '口味', value: '草莓，芒果', raw: '口味: 草莓，芒果' }],
+                sku: 'BETA-45K',
+                categories: 'Disposables',
+                category_list: ['Disposables'],
+                tags: '',
+                tag_list: [],
+                stock_status: '缺货',
+                stock_status_key: 'outofstock',
+                status_key: 'publish',
+                status_label: '已发布',
+                variation_count: 2,
+                search_text: 'beta dream 45k brandb 可变产品 beta-45k disposables 缺货 已发布',
+                export_csv: { cover: '', name: '=Beta Dream 45K', brand: 'BrandB', type: '可变产品', regular_price: '12.00 zł - 18.00 zł', sale_price: '', specs: '口味: 草莓，芒果', sku: 'BETA-45K', categories: 'Disposables', stock_status: '缺货' },
+                export_markdown: { cover: '', name: 'Beta Dream 45K', brand: 'BrandB', type: '可变产品', regular_price: '12.00 zł - 18.00 zł', sale_price: '', specs: '口味: 草莓，芒果', sku: 'BETA-45K', categories: 'Disposables', stock_status: '缺货' },
+            },
+            ...(isAdmin ? [{
+                product_id: 103,
+                name: 'Gamma Draft',
+                sort_name: 'Gamma Draft',
+                link: 'https://vape.local/?p=103',
+                edit_url: 'https://vape.local/wp-admin/post.php?post=103&action=edit',
+                cover_url: '',
+                cover_thumb_url: '',
+                brand: 'BrandA',
+                brands: ['BrandA'],
+                type: '简单产品',
+                type_key: 'simple',
+                regular_price: '45.00 zł',
+                regular_price_num: 45,
+                sale_price: '',
+                sale_price_num: null,
+                specs_items: [],
+                sku: 'GAMMA-03',
+                categories: 'Pods',
+                category_list: ['Pods'],
+                tags: '',
+                tag_list: [],
+                stock_status: '预售',
+                stock_status_key: 'onbackorder',
+                status_key: 'draft',
+                status_label: '草稿',
+                variation_count: 0,
+                search_text: 'gamma draft branda 简单产品 gamma-03 pods 预售 草稿',
+                export_csv: { cover: '', name: 'Gamma Draft', brand: 'BrandA', type: '简单产品', regular_price: '45.00 zł', sale_price: '', specs: '', sku: 'GAMMA-03', categories: 'Pods', stock_status: '预售' },
+                export_markdown: { cover: '', name: 'Gamma Draft', brand: 'BrandA', type: '简单产品', regular_price: '45.00 zł', sale_price: '', specs: '', sku: 'GAMMA-03', categories: 'Pods', stock_status: '预售' },
+            }] : []),
+        ],
+        ajax: {
+            url: 'https://vape.local/wp-admin/admin-ajax.php',
+            export_json_action: 'oyiso_wc_product_table_export_json',
+            export_nonce: 'exp-nonce',
+            ...(isAdmin ? {
+                refresh_action: 'oyiso_wc_product_table_rows',
+                import_action: 'oyiso_wc_product_table_import_item',
+                import_nonce: 'imp-nonce',
+            } : {}),
+        },
+    };
+}
+
+function mountApp(t, payload, fetchHandler) {
+    const html = `<!doctype html><html><body class="oyiso-wc-product-table-body"><div id="oyiso-product-table-root"></div><script type="application/json" id="oyiso-product-table-data">${JSON.stringify(payload)}</script></body></html>`;
+    const dom = new JSDOM(html, { url: 'https://vape.local/product-table', runScripts: 'outside-only' });
+    const { window } = dom;
+    const errors = [];
+    const downloads = [];
+    const clipboard = [];
+    const fetchCalls = [];
+    const channels = [];
+
+    window.addEventListener('error', ev => errors.push(ev.error));
+    window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+    window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+    window.MessageChannel = class {
+        constructor() {
+            const ch = new globalThis.MessageChannel();
+            this.port1 = ch.port1;
+            this.port2 = ch.port2;
+            this.port1.unref?.();
+            this.port2.unref?.();
+            channels.push(this);
+        }
+    };
+    window.requestAnimationFrame = cb => window.setTimeout(() => cb(Date.now()), 0);
+    window.cancelAnimationFrame = id => window.clearTimeout(id);
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    window.isSecureContext = true;
+    Object.defineProperty(window.navigator, 'clipboard', {
+        value: {
+            async writeText(text) { clipboard.push(text); },
+        },
+        configurable: true,
+    });
+    window.URL.createObjectURL = blob => {
+        downloads.push({ blob });
+        return 'blob:mock-' + downloads.length;
+    };
+    window.URL.revokeObjectURL = () => {};
+    window.HTMLAnchorElement.prototype.click = function () {
+        if (this.download) {
+            const last = downloads[downloads.length - 1];
+            if (last) last.filename = this.download;
+        }
+    };
+    window.fetch = async (url, init) => {
+        const params = Object.fromEntries(new URLSearchParams(init?.body || ''));
+        fetchCalls.push({ url, params });
+        if (fetchHandler) return fetchHandler(url, params);
+        return { ok: true, async json() { return { success: true, data: {} }; } };
+    };
+
+    t.after(() => {
+        channels.forEach(ch => { ch.port1.close(); ch.port2.close(); });
+        window.close();
+        assert.deepEqual(errors, []);
+    });
+
+    for (const script of reactScripts) window.eval(script);
+    window.eval(bundleCode);
+
+    return { window, doc: window.document, downloads, clipboard, fetchCalls };
+}
+
+test('product-table.css uses Oyiso design tokens, neutral backdrop, 12px mobile sheet, and zero external Google Fonts', () => {
+    assert.doesNotMatch(cssCode, /fonts\.googleapis\.com/i, 'must not import external Google Fonts');
+    assert.doesNotMatch(cssCode, /--opt-accent-strong/, 'must not reference undefined --opt-accent-strong variable');
+    assert.match(cssCode, /--opt-primary:\s*#3858e9;/);
+    assert.match(cssCode, /--opt-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(cssCode, /\.opt-modal-backdrop\s*\{[\s\S]*background:\s*rgba\(0,\s*0,\s*0,\s*0\.36\);/);
+    assert.doesNotMatch(cssCode, /\.opt-modal-backdrop\s*\{[^}]*backdrop-filter/i);
+    assert.match(cssCode, /border-radius:\s*12px\s+12px\s+0\s+0;/);
+    assert.match(cssCode, /\.opt-preview-pop\s*\{[\s\S]*padding:\s*6px;[\s\S]*border-radius:\s*10px;/);
+});
+
+test('React Product Table supports sorting, filtering, Shift-select, Markdown/CSV/JSON export, and hides admin controls for guests', async t => {
+    // 1. Guest view hides admin import button & edit links
+    const guestEnv = mountApp(t, makeSamplePayload({ isAdmin: false }));
+    await flush();
+    assert.equal(guestEnv.doc.querySelector('[data-action="open-import"]'), null, 'guests must not see import button');
+    assert.equal(guestEnv.doc.querySelector('.opt-row-edit'), null, 'guests must not see admin edit links');
+    assert.equal(guestEnv.doc.querySelectorAll('tbody tr[data-product-row]').length, 2);
+
+    // 2. Admin view with sorting, filtering, Shift-select, and exports
+    const env = mountApp(t, makeSamplePayload({ isAdmin: true }), async (_url, params) => {
+        if (params.action === 'oyiso_wc_product_table_export_json') {
+            return {
+                ok: true,
+                async json() {
+                    return {
+                        success: true,
+                        data: {
+                            schema: 'oyiso-wc-products/v1',
+                            products: [{ id: 102, name: 'Beta Dream 45K', type: 'variable', variations: [{ sku: 'B1' }, { sku: 'B2' }] }],
+                        },
+                    };
+                },
+            };
+        }
+        return { ok: true, async json() { return { success: true, data: {} }; } };
+    });
+    await flush();
+
+    const rowIds = () => [...env.doc.querySelectorAll('tbody tr[data-product-row]')].map(r => r.getAttribute('data-product-row'));
+    assert.deepEqual(rowIds(), ['101', '102', '103']);
+    assert.ok(env.doc.querySelector('[data-action="open-import"]'), 'admin sees import button');
+
+    // Sort by regular price ascending -> 12 (102), 29.9 (101), 45 (103)
+    const priceSortBtn = env.doc.querySelector('th[data-column-key="regular_price"] .opt-th-sort');
+    priceSortBtn.click();
+    await flush();
+    assert.deepEqual(rowIds(), ['102', '101', '103'], 'numeric price ascending sort works');
+    priceSortBtn.click();
+    await flush();
+    assert.deepEqual(rowIds(), ['103', '101', '102'], 'numeric price descending sort works');
+
+    // Search filters rows & reset restores all
+    const searchInput = env.doc.querySelector('.opt-search__input');
+    Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(searchInput, 'beta');
+    searchInput.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    await flush();
+    assert.deepEqual(rowIds(), ['102']);
+    env.doc.querySelector('.opt-btn-reset').click();
+    await flush();
+    assert.equal(rowIds().length, 3);
+
+    // Select row 102 and copy Markdown + export CSV + export JSON
+    const checkZone102 = env.doc.querySelector('tr[data-product-row="102"] .opt-check-zone');
+    checkZone102.click();
+    await flush();
+    assert.ok(env.doc.querySelector('.opt-selection-bar'), 'selection bar appears when rows are checked');
+    assert.match(env.doc.querySelector('.opt-selection-count').textContent, /已选 1 \/ 3/);
+
+    env.doc.querySelector('[data-action="copy-markdown"]').click();
+    await flush();
+    assert.equal(env.clipboard.length, 1);
+    assert.match(env.clipboard[0], /Beta Dream 45K/);
+    assert.doesNotMatch(env.clipboard[0], /Alpha Pod/);
+
+    // Export CSV via selection bar and verify formula-injection neutralization
+    const csvBtn = [...env.doc.querySelectorAll('.opt-selection-actions button')].find(b => b.textContent.includes('CSV'));
+    csvBtn.click();
+    await flush();
+    assert.equal(env.downloads.length, 1);
+    assert.match(env.downloads[0].filename, /\.csv$/);
+    const csvText = await env.downloads[0].blob.text();
+    assert.match(csvText, /"\t=Beta Dream 45K"/, 'neutralizes leading = formula in CSV export');
+
+    // Export JSON via selection bar -> calls export_json AJAX with selected IDs
+    const jsonBtn = [...env.doc.querySelectorAll('.opt-selection-actions button')].find(b => b.textContent.includes('JSON'));
+    jsonBtn.click();
+    await flush();
+    assert.equal(env.fetchCalls.length, 1);
+    assert.equal(env.fetchCalls[0].params.action, 'oyiso_wc_product_table_export_json');
+    assert.equal(env.fetchCalls[0].params.product_ids, '[102]');
+    assert.equal(env.downloads.length, 2);
+    assert.match(env.downloads[1].filename, /\.json$/);
+});
+
+test('ImportModal parses JSON & CSV, previews conflicts, runs sequential import with live progress, and refreshes table', async t => {
+    const importedPayloads = [];
+    const env = mountApp(t, makeSamplePayload({ isAdmin: true }), async (_url, params) => {
+        if (params.action === 'oyiso_wc_product_table_import_item') {
+            const item = JSON.parse(params.item);
+            importedPayloads.push({ item, params });
+            if (item.sku === 'ALPHA-01') {
+                return { ok: true, async json() { return { success: true, data: { status: 'updated', product_id: 101, message: '已更新 #101' } }; } };
+            }
+            return { ok: true, async json() { return { success: true, data: { status: 'created', product_id: 205, variation_count: 2, message: '已创建 #205（2 个变体）' } }; } };
+        }
+        if (params.action === 'oyiso_wc_product_table_rows') {
+            const base = makeSamplePayload({ isAdmin: true });
+            base.rows.push({
+                ...base.rows[0],
+                product_id: 205,
+                name: 'Delta Cloud',
+                sort_name: 'Delta Cloud',
+                sku: 'DELTA-01',
+                type: '可变产品',
+                type_key: 'variable',
+                variation_count: 2,
+                search_text: 'delta cloud delta-01',
+            });
+            base.summary.total_count = 4;
+            return { ok: true, async json() { return { success: true, data: { summary: base.summary, rows: base.rows } }; } };
+        }
+        return { ok: true, async json() { return { success: true, data: {} }; } };
+    });
+    await flush();
+
+    // Open Import Modal
+    env.doc.querySelector('[data-action="open-import"]').click();
+    await flush();
+    const modal = env.doc.querySelector('#oyiso-opt-import-modal');
+    assert.ok(modal, 'import modal opens');
+
+    // Upload JSON with 1 new variable product, 1 existing SKU match, and 1 invalid row missing name
+    const fileInput = modal.querySelector('input[type="file"]');
+    const jsonPayload = JSON.stringify({
+        schema: 'oyiso-wc-products/v1',
+        products: [
+            { name: 'Alpha Pod', type: 'simple', sku: 'ALPHA-01', regular_price: '32.00' },
+            {
+                name: 'Delta Cloud',
+                type: 'variable',
+                sku: 'DELTA-01',
+                attributes: [{ name: '口味', label: '口味', options: ['草莓', '芒果'], variation: true }],
+                variations: [
+                    { sku: 'DELTA-SB', regular_price: '20', attributes: { '口味': '草莓' } },
+                    { sku: 'DELTA-MG', regular_price: '20', attributes: { '口味': '芒果' } },
+                ],
+            },
+            { name: '', type: 'simple', sku: 'BAD-01' },
+        ],
+    });
+    const mockFile = new env.window.File([jsonPayload], 'export.json', { type: 'application/json' });
+    Object.defineProperty(fileInput, 'files', { value: [mockFile], configurable: true });
+    fileInput.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+    await flush();
+
+    const previewRows = modal.querySelectorAll('tbody tr');
+    assert.equal(previewRows.length, 3, 'renders 3 parsed preview rows');
+    assert.match(previewRows[0].textContent, /更新 #101/);
+    assert.match(previewRows[1].textContent, /新增/);
+    assert.match(previewRows[1].textContent, /2 个变体/);
+    assert.match(previewRows[2].textContent, /缺少商品名称/);
+
+    const startBtn = modal.querySelector('.opt-modal-footer .opt-btn--primary');
+    assert.match(startBtn.textContent, /开始导入 \(2\)/);
+
+    // Run sequential import -> 2 import calls + 1 live table refresh
+    startBtn.click();
+    await flush();
+    await flush();
+    assert.equal(importedPayloads.length, 2);
+    assert.equal(importedPayloads[0].item.sku, 'ALPHA-01');
+    assert.equal(importedPayloads[1].item.name, 'Delta Cloud');
+    assert.equal(importedPayloads[1].item.variations.length, 2);
+    assert.match(modal.querySelector('.opt-banner').textContent, /导入完成：新增 1，更新 1/);
+
+    // Main table automatically refreshed with the new product #205
+    assert.equal(env.doc.querySelectorAll('tbody tr[data-product-row]').length, 4, 'main table live-refreshes after import');
+    assert.ok(env.doc.querySelector('tr[data-product-row="205"]'));
+
+    // Click 继续导入 and test CSV parsing (including formula-escaped cell & Chinese headers)
+    const continueBtn = [...modal.querySelectorAll('.opt-modal-footer button')].find(b => b.textContent.includes('继续导入'));
+    continueBtn.click();
+    await flush();
+
+    const csvFileInput = modal.querySelector('input[type="file"]');
+    const csvText = '\uFEFF产品名称,产品类型,SKU,常规价,产品规格,库存状态\r\n"\t=Csv Pod",可变产品,CSV-01,25.5,"口味: 蓝莓，薄荷",有货\r\n';
+    const csvFile = new env.window.File([csvText], 'products.csv', { type: 'text/csv' });
+    Object.defineProperty(csvFileInput, 'files', { value: [csvFile], configurable: true });
+    csvFileInput.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+    await flush();
+
+    const csvRows = modal.querySelectorAll('tbody tr');
+    assert.equal(csvRows.length, 1);
+    assert.match(csvRows[0].textContent, /=Csv Pod/, 'strips export tab prefix from formula-escaped CSV cell');
+    assert.match(csvRows[0].textContent, /可变产品/);
+    assert.match(csvRows[0].textContent, /口味: 蓝莓，薄荷/);
+});

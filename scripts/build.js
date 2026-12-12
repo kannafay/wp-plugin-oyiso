@@ -32,6 +32,7 @@ const excludes = [
   'src/ai-agent/ui/**',
   'src/admin/ui/**',
   'src/plugin-extensions/wc-admin-modals/ui/**',
+  'src/plugin-extensions/woocommerce-product-table/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
   'samples/**',
@@ -55,7 +56,7 @@ function runI18nBuild() {
   }
 }
 
-for (const ui of ['agent', 'settings', 'wc-modals']) {
+for (const ui of ['agent', 'settings', 'wc-modals', 'product-table']) {
   const result = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js'), ui], {
     cwd: repoRoot,
     stdio: 'inherit',

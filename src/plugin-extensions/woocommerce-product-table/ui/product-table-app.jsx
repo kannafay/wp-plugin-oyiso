@@ -1,0 +1,1269 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Popover } from '@base-ui/react/popover';
+import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    ArrowUpRight,
+    Box,
+    Check,
+    ChevronDown,
+    Columns3,
+    Copy,
+    Download,
+    FileJson,
+    FileSpreadsheet,
+    FileText,
+    Filter,
+    FolderTree,
+    Image as ImageIcon,
+    Layers,
+    LoaderCircle,
+    Package,
+    Pencil,
+    RotateCcw,
+    Search,
+    Tag,
+    Upload,
+    X,
+} from 'lucide-react';
+import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
+import { OptCheckbox, OptFilterDropdown, OptHoverPreview, joinClasses } from './controls';
+import {
+    buildCsvTable,
+    buildMarkdownTable,
+    copyToClipboard,
+    formatDownloadTimestamp,
+    triggerFileDownload,
+} from './exporters';
+import { ImportModal } from './import-modal';
+
+const STORAGE_KEY = 'oyiso_wc_product_table_columns_v2';
+const SORTABLE_COLUMNS = new Set(['name', 'type', 'regular_price', 'sale_price', 'sku', 'stock_status']);
+
+const STOCK_DOT_COLORS = {
+    instock: '#10b981',
+    onbackorder: '#f59e0b',
+    outofstock: '#f43f5e',
+};
+
+const STOCK_TONES = {
+    instock: 'is-success',
+    onbackorder: 'is-warn',
+    outofstock: 'is-danger',
+};
+
+const STATUS_TONES = {
+    draft: 'is-warn',
+    pending: 'is-info',
+    private: 'is-danger',
+    future: 'is-neutral',
+};
+
+function loadSavedColumns(columns) {
+    const defaults = new Set(columns.map(c => c.key));
+    try {
+        const raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem('oyiso_wc_product_table_columns_v1');
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return defaults;
+        const next = new Set();
+        columns.forEach(col => {
+            if (col.locked || parsed[col.key] !== false) {
+                next.add(col.key);
+            }
+        });
+        return next;
+    } catch {
+        return defaults;
+    }
+}
+
+function saveColumns(columns, visibleSet) {
+    const state = {};
+    columns.forEach(col => {
+        if (!col.locked) {
+            state[col.key] = visibleSet.has(col.key);
+        }
+    });
+    try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+        // Ignore private browsing quota errors
+    }
+}
+
+function SpecsCell({ items, onCopy }) {
+    const [expanded, setExpanded] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    if (!items || !items.length) {
+        return <span className="opt-empty-dash">-</span>;
+    }
+
+    const totalLen = items.reduce((acc, it) => acc + (it.raw?.length || 0), 0);
+    const collapsible = items.length >= 3 || totalLen > 90;
+
+    const handleCopy = async event => {
+        event.stopPropagation();
+        const text = items.map(it => it.raw).join('；');
+        const ok = await copyToClipboard(text);
+        if (ok) {
+            setCopied(true);
+            onCopy?.('已复制产品规格');
+            window.setTimeout(() => setCopied(false), 1400);
+        }
+    };
+
+    const renderChips = () => (
+        <div className="opt-spec-chips">
+            {items.map((it, idx) => (
+                <span key={idx} className="opt-spec-chip">
+                    {it.label ? <span className="opt-spec-k">{it.label}</span> : null}
+                    <span className="opt-spec-v">{it.value}</span>
+                </span>
+            ))}
+        </div>
+    );
+
+    if (!collapsible) {
+        return (
+            <div className="opt-specs-inline">
+                {renderChips()}
+                <button
+                    type="button"
+                    className={joinClasses('opt-icon-copy', copied && 'is-copied')}
+                    aria-label="复制规格"
+                    title="复制规格"
+                    onClick={handleCopy}
+                >
+                    {copied ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="opt-specs-box">
+            <div className="opt-specs-bar">
+                <button
+                    type="button"
+                    className={joinClasses('opt-specs-toggle', expanded && 'is-open')}
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(prev => !prev)}
+                >
+                    <ChevronDown size={13} strokeWidth={2} className="opt-specs-caret" aria-hidden="true" />
+                    <span>{expanded ? '收起规格' : '查看规格'}</span>
+                    <span className="opt-specs-count">{items.length}</span>
+                </button>
+                <button
+                    type="button"
+                    className={joinClasses('opt-icon-copy', copied && 'is-copied')}
+                    aria-label="复制规格"
+                    title="复制规格"
+                    onClick={handleCopy}
+                >
+                    {copied ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
+                </button>
+            </div>
+            {expanded ? renderChips() : null}
+        </div>
+    );
+}
+
+export function ProductTableApp({ initialData }) {
+    const columns = useMemo(() => initialData.columns || [], [initialData.columns]);
+    const isAdmin = Boolean(initialData.is_admin);
+    const hasWoo = Boolean(initialData.summary?.has_woo);
+
+    const [summary, setSummary] = useState(() => initialData.summary || {});
+    const [rows, setRows] = useState(() => initialData.rows || []);
+    const [visibleCols, setVisibleCols] = useState(() => loadSavedColumns(columns));
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
+    const [stockFilter, setStockFilter] = useState('all');
+    const [categoryFilter, setCategoryFilter] = useState('all');
+    const [brandFilter, setBrandFilter] = useState('all');
+    const [typeFilter, setTypeFilter] = useState('all');
+    const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
+    const [selectedIds, setSelectedIds] = useState(() => new Set());
+    const [exportMenuOpen, setExportMenuOpen] = useState(false);
+    const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
+    const [exportingJson, setExportingJson] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
+    const [toast, setToast] = useState({ text: '', tone: 'neutral', seq: 0 });
+    const [hoverPreview, setHoverPreview] = useState(null);
+
+    const lastCheckedIdRef = useRef(0);
+    const toastTimerRef = useRef(0);
+    const previewTimerRef = useRef(0);
+    const searchInputRef = useRef(null);
+
+    const showToast = useCallback((text, tone = 'neutral') => {
+        if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+        setToast(prev => ({ text, tone, seq: prev.seq + 1 }));
+        toastTimerRef.current = window.setTimeout(() => {
+            setToast(prev => ({ ...prev, text: '' }));
+        }, 2800);
+    }, []);
+
+    const clearHoverPreview = useCallback(() => {
+        if (previewTimerRef.current) {
+            window.clearTimeout(previewTimerRef.current);
+            previewTimerRef.current = 0;
+        }
+        setHoverPreview(null);
+    }, []);
+
+    const showHoverPreview = useCallback((el, url, label) => {
+        if (!el || !url) return;
+        if (typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches) return;
+        if (previewTimerRef.current) window.clearTimeout(previewTimerRef.current);
+        previewTimerRef.current = window.setTimeout(() => {
+            previewTimerRef.current = 0;
+            const rect = el.getBoundingClientRect();
+            const cardWidth = 216;
+            const cardHeight = 252;
+            const vw = window.innerWidth || 1024;
+            const left = Math.max(12, Math.min(vw - cardWidth - 12, rect.left + rect.width / 2 - cardWidth / 2));
+            const below = rect.top < cardHeight + 16;
+            const top = below ? rect.bottom + 8 : rect.top - 8;
+            setHoverPreview({ url, label, left, top, below });
+        }, 180);
+    }, []);
+
+    useEffect(() => {
+        if (!hoverPreview) return undefined;
+        const dismiss = () => clearHoverPreview();
+        window.addEventListener('scroll', dismiss, true);
+        window.addEventListener('wheel', dismiss, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', dismiss, true);
+            window.removeEventListener('wheel', dismiss);
+        };
+    }, [hoverPreview, clearHoverPreview]);
+
+    // Global `/` shortcut to focus search
+    useEffect(() => {
+        const onKeyDown = event => {
+            if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+            const tag = event.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target?.isContentEditable || importOpen) return;
+            event.preventDefault();
+            searchInputRef.current?.focus();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [importOpen]);
+
+    const activeColumns = useMemo(
+        () => columns.filter(col => col.locked || visibleCols.has(col.key)),
+        [columns, visibleCols]
+    );
+
+    const hasColumn = useCallback(key => columns.some(c => c.key === key), [columns]);
+
+    // Filter option sets with live counts
+    const statusOptions = useMemo(() => {
+        if (!isAdmin) return [];
+        const labels = initialData.status_filters || {};
+        const counts = {};
+        rows.forEach(r => {
+            counts[r.status_key] = (counts[r.status_key] || 0) + 1;
+        });
+        return [
+            { value: 'all', label: '全部', count: rows.length },
+            ...Object.entries(labels).map(([k, lbl]) => ({
+                value: k,
+                label: lbl,
+                count: counts[k] || 0,
+            })),
+        ];
+    }, [isAdmin, initialData.status_filters, rows]);
+
+    const stockOptions = useMemo(() => {
+        if (!hasColumn('stock_status')) return [];
+        const labels = initialData.stock_filters || { instock: '有货', onbackorder: '预售', outofstock: '缺货' };
+        const counts = {};
+        rows.forEach(r => {
+            counts[r.stock_status_key] = (counts[r.stock_status_key] || 0) + 1;
+        });
+        return [
+            { value: 'all', label: '全部', count: rows.length },
+            ...Object.entries(labels).map(([k, lbl]) => ({
+                value: k,
+                label: lbl,
+                count: counts[k] || 0,
+                dotColor: STOCK_DOT_COLORS[k],
+            })),
+        ];
+    }, [hasColumn, initialData.stock_filters, rows]);
+
+    const categoryOptions = useMemo(() => {
+        if (!hasColumn('categories')) return [];
+        const map = new Map();
+        rows.forEach(r => {
+            (r.category_list || []).forEach(cat => map.set(cat, (map.get(cat) || 0) + 1));
+        });
+        if (!map.size) return [];
+        const sorted = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-CN', { numeric: true }));
+        return [
+            { value: 'all', label: '全部', count: rows.length },
+            ...sorted.map(([name, count]) => ({ value: name, label: name, count })),
+        ];
+    }, [hasColumn, rows]);
+
+    const brandOptions = useMemo(() => {
+        if (!hasColumn('brand')) return [];
+        const map = new Map();
+        rows.forEach(r => {
+            (r.brands || []).forEach(b => map.set(b, (map.get(b) || 0) + 1));
+        });
+        if (!map.size) return [];
+        const sorted = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'zh-CN', { numeric: true }));
+        return [
+            { value: 'all', label: '全部', count: rows.length },
+            ...sorted.map(([name, count]) => ({ value: name, label: name, count })),
+        ];
+    }, [hasColumn, rows]);
+
+    const typeOptions = useMemo(() => {
+        const map = new Map();
+        rows.forEach(r => {
+            const key = r.type_key || 'simple';
+            const prev = map.get(key);
+            map.set(key, { label: r.type || key, count: (prev?.count || 0) + 1 });
+        });
+        if (map.size <= 1) return [];
+        return [
+            { value: 'all', label: '全部', count: rows.length },
+            ...[...map.entries()].map(([value, meta]) => ({ value, label: meta.label, count: meta.count })),
+        ];
+    }, [rows]);
+
+    const hasActiveFilters = Boolean(
+        search.trim()
+        || statusFilter !== 'all'
+        || stockFilter !== 'all'
+        || categoryFilter !== 'all'
+        || brandFilter !== 'all'
+        || typeFilter !== 'all'
+    );
+
+    const resetFilters = () => {
+        setSearch('');
+        setStatusFilter('all');
+        setStockFilter('all');
+        setCategoryFilter('all');
+        setBrandFilter('all');
+        setTypeFilter('all');
+    };
+
+    const filteredAndSortedRows = useMemo(() => {
+        const keyword = search.trim().toLowerCase();
+        const filtered = rows.filter(row => {
+            if (isAdmin && statusFilter !== 'all' && row.status_key !== statusFilter) return false;
+            if (stockFilter !== 'all' && row.stock_status_key !== stockFilter) return false;
+            if (categoryFilter !== 'all' && !(row.category_list || []).includes(categoryFilter)) return false;
+            if (brandFilter !== 'all' && !(row.brands || []).includes(brandFilter)) return false;
+            if (typeFilter !== 'all' && row.type_key !== typeFilter) return false;
+            if (keyword && !String(row.search_text || '').includes(keyword)) return false;
+            return true;
+        });
+
+        const dir = sort.dir === 'desc' ? -1 : 1;
+        return [...filtered].sort((a, b) => {
+            let cmp = 0;
+            if (sort.key === 'regular_price' || sort.key === 'sale_price') {
+                const field = sort.key === 'regular_price' ? 'regular_price_num' : 'sale_price_num';
+                const av = a[field];
+                const bv = b[field];
+                if (av == null && bv == null) cmp = 0;
+                else if (av == null) return 1;
+                else if (bv == null) return -1;
+                else cmp = av - bv;
+            } else if (sort.key === 'name') {
+                cmp = String(a.sort_name || a.name).localeCompare(String(b.sort_name || b.name), 'zh-CN', { numeric: true });
+            } else {
+                cmp = String(a[sort.key] || '').localeCompare(String(b[sort.key] || ''), 'zh-CN', { numeric: true });
+            }
+            if (cmp !== 0) return cmp * dir;
+            return (a.product_id - b.product_id) * dir;
+        });
+    }, [rows, isAdmin, statusFilter, stockFilter, categoryFilter, brandFilter, typeFilter, search, sort]);
+
+    const visibleIdSet = useMemo(
+        () => new Set(filteredAndSortedRows.map(r => r.product_id)),
+        [filteredAndSortedRows]
+    );
+
+    const selectedVisibleRows = useMemo(
+        () => filteredAndSortedRows.filter(r => selectedIds.has(r.product_id)),
+        [filteredAndSortedRows, selectedIds]
+    );
+
+    const exportTargetRows = selectedVisibleRows.length > 0 ? selectedVisibleRows : filteredAndSortedRows;
+
+    const allVisibleChecked = filteredAndSortedRows.length > 0
+        && selectedVisibleRows.length === filteredAndSortedRows.length;
+    const someVisibleChecked = selectedVisibleRows.length > 0 && !allVisibleChecked;
+
+    const toggleSort = key => {
+        if (!SORTABLE_COLUMNS.has(key)) return;
+        setSort(prev => (
+            prev.key === key
+                ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                : { key, dir: 'asc' }
+        ));
+    };
+
+    const toggleRowSelect = useCallback((productId, shiftKey = false) => {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            const willCheck = !next.has(productId);
+            const orderedIds = filteredAndSortedRows.map(r => r.product_id);
+            const lastId = lastCheckedIdRef.current;
+
+            if (shiftKey && lastId && orderedIds.includes(lastId) && orderedIds.includes(productId)) {
+                const a = orderedIds.indexOf(lastId);
+                const b = orderedIds.indexOf(productId);
+                const start = Math.min(a, b);
+                const end = Math.max(a, b);
+                for (let i = start; i <= end; i += 1) {
+                    if (willCheck) next.add(orderedIds[i]);
+                    else next.delete(orderedIds[i]);
+                }
+            } else if (willCheck) {
+                next.add(productId);
+            } else {
+                next.delete(productId);
+            }
+            return next;
+        });
+        lastCheckedIdRef.current = productId;
+    }, [filteredAndSortedRows]);
+
+    const toggleAllVisible = nextChecked => {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            filteredAndSortedRows.forEach(r => {
+                if (nextChecked) next.add(r.product_id);
+                else next.delete(r.product_id);
+            });
+            return next;
+        });
+    };
+
+    const toggleColumn = key => {
+        const col = columns.find(c => c.key === key);
+        if (!col || col.locked) return;
+        setVisibleCols(prev => {
+            const next = new Set(prev);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            saveColumns(columns, next);
+            return next;
+        });
+    };
+
+    const handleCopyMarkdown = async () => {
+        if (!exportTargetRows.length) {
+            showToast('当前没有可复制的产品数据', 'warn');
+            return;
+        }
+        const md = buildMarkdownTable(activeColumns, exportTargetRows);
+        const ok = await copyToClipboard(md);
+        if (ok) {
+            showToast(
+                selectedVisibleRows.length > 0
+                    ? `已复制选中的 ${exportTargetRows.length} 条 Markdown`
+                    : `已复制 ${exportTargetRows.length} 条 Markdown`,
+                'success'
+            );
+        } else {
+            showToast('复制失败，请检查浏览器剪贴板权限', 'error');
+        }
+    };
+
+    const handleExportCsv = () => {
+        setExportMenuOpen(false);
+        if (!exportTargetRows.length) {
+            showToast('当前没有可导出的产品数据', 'warn');
+            return;
+        }
+        const csv = '\uFEFF' + buildCsvTable(activeColumns, exportTargetRows);
+        const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.csv`;
+        triggerFileDownload(filename, csv, 'text/csv;charset=utf-8;');
+        showToast(`已导出 ${exportTargetRows.length} 条 CSV`, 'success');
+    };
+
+    const handleExportMarkdown = () => {
+        setExportMenuOpen(false);
+        if (!exportTargetRows.length) {
+            showToast('当前没有可导出的产品数据', 'warn');
+            return;
+        }
+        const md = buildMarkdownTable(activeColumns, exportTargetRows);
+        const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.md`;
+        triggerFileDownload(filename, md, 'text/markdown;charset=utf-8;');
+        showToast(`已导出 ${exportTargetRows.length} 条 Markdown`, 'success');
+    };
+
+    const handleExportJson = async () => {
+        setExportMenuOpen(false);
+        if (!exportTargetRows.length || exportingJson) {
+            if (!exportTargetRows.length) showToast('当前没有可导出的产品数据', 'warn');
+            return;
+        }
+        const ajax = initialData.ajax;
+        if (!ajax?.url || !ajax?.export_json_action) return;
+
+        setExportingJson(true);
+        try {
+            const body = new URLSearchParams();
+            body.append('action', ajax.export_json_action);
+            body.append('nonce', ajax.export_nonce);
+            body.append('product_ids', JSON.stringify(exportTargetRows.map(r => r.product_id)));
+
+            const resp = await fetch(ajax.url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+            });
+            const json = await resp.json();
+            if (!resp.ok || !json?.success) {
+                showToast(json?.data?.message || 'JSON 导出失败，请重试', 'error');
+                return;
+            }
+            const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.json`;
+            triggerFileDownload(filename, JSON.stringify(json.data, null, 2), 'application/json;charset=utf-8;');
+            showToast(`已导出 ${(json.data?.products || []).length} 件完整 JSON`, 'success');
+        } catch {
+            showToast('网络异常，JSON 导出失败', 'error');
+        } finally {
+            setExportingJson(false);
+        }
+    };
+
+    const handleRefreshRows = useCallback(async () => {
+        const ajax = initialData.ajax;
+        if (!isAdmin || !ajax?.url || !ajax?.refresh_action) return;
+        try {
+            const body = new URLSearchParams();
+            body.append('action', ajax.refresh_action);
+            body.append('nonce', ajax.import_nonce);
+            const resp = await fetch(ajax.url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+            });
+            const json = await resp.json();
+            if (resp.ok && json?.success && Array.isArray(json.data?.rows)) {
+                setRows(json.data.rows);
+                if (json.data.summary) setSummary(json.data.summary);
+                setSelectedIds(new Set());
+            }
+        } catch {
+            // Non-fatal: user can manually refresh
+        }
+    }, [initialData.ajax, isAdmin]);
+
+    const renderCell = (colKey, row) => {
+        switch (colKey) {
+            case 'cover':
+                if (!row.cover_url) {
+                    return (
+                        <span className="opt-thumb-empty" aria-hidden="true">
+                            <ImageIcon size={15} strokeWidth={1.7} />
+                        </span>
+                    );
+                }
+                return (
+                    <div
+                        className="opt-thumb"
+                        onMouseEnter={e => showHoverPreview(e.currentTarget, row.cover_url, row.name)}
+                        onMouseLeave={clearHoverPreview}
+                    >
+                        <img src={row.cover_thumb_url || row.cover_url} alt={row.name} loading="lazy" decoding="async" />
+                    </div>
+                );
+
+            case 'name':
+                return (
+                    <div className="opt-name-cell">
+                        <div className="opt-name-row">
+                            <span className="opt-name-title">{row.name}</span>
+                            {isAdmin && row.edit_url ? (
+                                <a
+                                    href={row.edit_url}
+                                    className="opt-row-edit"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="在后台编辑"
+                                    aria-label={`编辑 ${row.name}`}
+                                >
+                                    <Pencil size={12} strokeWidth={2} aria-hidden="true" />
+                                </a>
+                            ) : null}
+                        </div>
+                        <div className="opt-name-meta">
+                            <span className="opt-id">#{row.product_id}</span>
+                            {row.variation_count > 0 ? (
+                                <span className="opt-var-count">{row.variation_count} 变体</span>
+                            ) : null}
+                            {isAdmin && row.status_key && row.status_key !== 'publish' ? (
+                                <span className={joinClasses('opt-pill opt-pill--xs', STATUS_TONES[row.status_key] || 'is-neutral')}>
+                                    <span className="opt-dot" aria-hidden="true" />
+                                    <span>{row.status_label}</span>
+                                </span>
+                            ) : null}
+                        </div>
+                    </div>
+                );
+
+            case 'link':
+                if (!row.link) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <a
+                        className="opt-link"
+                        href={row.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={row.link}
+                    >
+                        <span>{row.link.replace(/^https?:\/\//i, '')}</span>
+                        <ArrowUpRight size={12} strokeWidth={2} aria-hidden="true" />
+                    </a>
+                );
+
+            case 'brand':
+                if (!row.brands?.length) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <div className="opt-chip-list">
+                        {row.brands.map((b, i) => <span key={i} className="opt-chip">{b}</span>)}
+                    </div>
+                );
+
+            case 'type':
+                return <span className="opt-pill is-neutral">{row.type || '-'}</span>;
+
+            case 'regular_price':
+            case 'sale_price':
+                if (!row[colKey]) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <span className={joinClasses('opt-price', colKey === 'sale_price' && 'is-sale')}>
+                        {row[colKey]}
+                    </span>
+                );
+
+            case 'specs':
+                return <SpecsCell items={row.specs_items} onCopy={msg => showToast(msg, 'success')} />;
+
+            case 'sku':
+                if (!row.sku) return <span className="opt-empty-dash">-</span>;
+                return <code className="opt-code">{row.sku}</code>;
+
+            case 'categories':
+                if (!row.category_list?.length) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <div className="opt-chip-list">
+                        {row.category_list.map((c, i) => <span key={i} className="opt-chip">{c}</span>)}
+                    </div>
+                );
+
+            case 'tags':
+                if (!row.tag_list?.length) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <div className="opt-chip-list">
+                        {row.tag_list.map((t, i) => <span key={i} className="opt-chip">{t}</span>)}
+                    </div>
+                );
+
+            case 'stock_status':
+                if (!row.stock_status) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <span className={joinClasses('opt-pill', STOCK_TONES[row.stock_status_key] || 'is-neutral')}>
+                        <span className="opt-dot" aria-hidden="true" />
+                        <span>{row.stock_status}</span>
+                    </span>
+                );
+
+            default:
+                return <span className="opt-empty-dash">-</span>;
+        }
+    };
+
+    return (
+        <div className="opt" data-oyiso-product-table data-table-slug={initialData.slug || 'product-table'}>
+            <header className="opt-header">
+                <div className="opt-header__inner">
+                    <div className="opt-header__left">
+                        <h1 className="opt-header__title">产品资料总览</h1>
+                        <div className="opt-header__badges">
+                            <span className="opt-meta-chip">
+                                <span className="opt-meta-chip-num">{summary.product_count ?? 0}</span>
+                                已发布
+                            </span>
+                            {isAdmin && (summary.total_count ?? 0) !== (summary.product_count ?? 0) ? (
+                                <span className="opt-meta-chip">
+                                    <span className="opt-meta-chip-num">{summary.total_count}</span>
+                                    总计
+                                </span>
+                            ) : null}
+                            {summary.generated_short ? (
+                                <span className="opt-meta-chip is-muted">{summary.generated_short}</span>
+                            ) : null}
+                        </div>
+                    </div>
+                    <div className="opt-header__right">
+                        <a
+                            href={summary.site_url || '/'}
+                            className="opt-btn opt-btn--sm"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <span>{summary.site_name || '返回站点'}</span>
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    </div>
+                </div>
+            </header>
+
+            <main className="opt-main">
+                {!hasWoo ? (
+                    <div className="opt-empty">
+                        <span className="opt-empty__icon" aria-hidden="true">
+                            <Package size={24} strokeWidth={1.7} />
+                        </span>
+                        <h2>未检测到 WooCommerce</h2>
+                        <p>当前站点暂未启用 WooCommerce，无法生成产品资料。</p>
+                        {initialData.fallback_url ? <code className="opt-code">{initialData.fallback_url}</code> : null}
+                    </div>
+                ) : (
+                    <>
+                        <section className="opt-toolbar-card" aria-label="筛选与操作工具栏">
+                            <div className="opt-toolbar-row">
+                                <div className="opt-search">
+                                    <Search size={15} strokeWidth={2} className="opt-search__icon" aria-hidden="true" />
+                                    <input
+                                        ref={searchInputRef}
+                                        type="text"
+                                        className="opt-search__input"
+                                        value={search}
+                                        placeholder="搜索名称、SKU、分类、规格…"
+                                        aria-label="搜索产品"
+                                        disabled={!rows.length}
+                                        onChange={e => setSearch(e.target.value)}
+                                        onKeyDown={e => {
+                                            if (e.key === 'Escape' && search) {
+                                                e.preventDefault();
+                                                setSearch('');
+                                            }
+                                        }}
+                                    />
+                                    {search ? (
+                                        <button
+                                            type="button"
+                                            className="opt-search__clear"
+                                            aria-label="清空搜索"
+                                            onClick={() => {
+                                                setSearch('');
+                                                searchInputRef.current?.focus();
+                                            }}
+                                        >
+                                            <X size={13} strokeWidth={2} aria-hidden="true" />
+                                        </button>
+                                    ) : (
+                                        <kbd className="opt-search__kbd" aria-hidden="true">/</kbd>
+                                    )}
+                                </div>
+
+                                <div className="opt-actions">
+                                    {isAdmin ? (
+                                        <button
+                                            type="button"
+                                            className="opt-btn"
+                                            data-action="open-import"
+                                            onClick={() => setImportOpen(true)}
+                                        >
+                                            <Upload size={14} strokeWidth={2} aria-hidden="true" />
+                                            <span>导入</span>
+                                        </button>
+                                    ) : null}
+
+                                    <button
+                                        type="button"
+                                        className="opt-btn opt-btn--primary"
+                                        data-action="copy-markdown"
+                                        disabled={!exportTargetRows.length}
+                                        onClick={handleCopyMarkdown}
+                                    >
+                                        <Copy size={14} strokeWidth={2} aria-hidden="true" />
+                                        <span>
+                                            {selectedVisibleRows.length > 0
+                                                ? `复制 Markdown (${selectedVisibleRows.length})`
+                                                : '复制 Markdown'}
+                                        </span>
+                                    </button>
+
+                                    <Popover.Root open={exportMenuOpen} onOpenChange={setExportMenuOpen} modal={false}>
+                                        <Popover.Trigger
+                                            type="button"
+                                            className="opt-btn"
+                                            data-action="export-trigger"
+                                            disabled={!exportTargetRows.length || exportingJson}
+                                        >
+                                            {exportingJson
+                                                ? <LoaderCircle size={14} strokeWidth={2} className="opt-spin" aria-hidden="true" />
+                                                : <Download size={14} strokeWidth={2} aria-hidden="true" />}
+                                            <span>导出</span>
+                                            <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
+                                        </Popover.Trigger>
+                                        <Popover.Portal>
+                                            <Popover.Positioner
+                                                className="opt-popover-positioner"
+                                                sideOffset={5}
+                                                collisionPadding={10}
+                                                align="end"
+                                                positionMethod="fixed"
+                                            >
+                                                <Popover.Popup className="opt-popover-popup opt-export-popup">
+                                                    <div className="opt-popover-list">
+                                                        <button
+                                                            type="button"
+                                                            className="opt-popover-option"
+                                                            data-action="export-json"
+                                                            onClick={handleExportJson}
+                                                        >
+                                                            <span className="opt-popover-option-main">
+                                                                <FileJson size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                                <span className="opt-popover-option-label">导出 JSON（含变体）</span>
+                                                            </span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="opt-popover-option"
+                                                            data-action="export-csv"
+                                                            onClick={handleExportCsv}
+                                                        >
+                                                            <span className="opt-popover-option-main">
+                                                                <FileSpreadsheet size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                                <span className="opt-popover-option-label">导出 CSV</span>
+                                                            </span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="opt-popover-option"
+                                                            data-action="export-markdown"
+                                                            onClick={handleExportMarkdown}
+                                                        >
+                                                            <span className="opt-popover-option-main">
+                                                                <FileText size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                                <span className="opt-popover-option-label">导出 Markdown</span>
+                                                            </span>
+                                                        </button>
+                                                    </div>
+                                                </Popover.Popup>
+                                            </Popover.Positioner>
+                                        </Popover.Portal>
+                                    </Popover.Root>
+                                </div>
+                            </div>
+
+                            {rows.length > 0 ? (
+                                <div className="opt-toolbar-row opt-toolbar-row--filters">
+                                    <div className="opt-filters">
+                                        <Popover.Root open={columnsMenuOpen} onOpenChange={setColumnsMenuOpen} modal={false}>
+                                            <Popover.Trigger type="button" className="opt-btn opt-btn--filter">
+                                                <Columns3 size={14} strokeWidth={1.9} className="opt-btn-icon" aria-hidden="true" />
+                                                <span>显示字段</span>
+                                                <span className="opt-filter-count">{activeColumns.length}/{columns.length}</span>
+                                                <ChevronDown size={13} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
+                                            </Popover.Trigger>
+                                            <Popover.Portal>
+                                                <Popover.Positioner
+                                                    className="opt-popover-positioner"
+                                                    sideOffset={5}
+                                                    collisionPadding={10}
+                                                    align="start"
+                                                    positionMethod="fixed"
+                                                >
+                                                    <Popover.Popup className="opt-popover-popup opt-cols-popup">
+                                                        <OverlayScrollBox
+                                                            className="opt-popover-scroll"
+                                                            viewportClassName="opt-popover-scroll-viewport"
+                                                            contentClassName="opt-popover-scroll-content"
+                                                        >
+                                                            <div className="opt-popover-list">
+                                                                {columns.map(col => {
+                                                                    const isChecked = col.locked || visibleCols.has(col.key);
+                                                                    return (
+                                                                        <label
+                                                                            key={col.key}
+                                                                            className={joinClasses('opt-col-item', col.locked && 'is-locked')}
+                                                                        >
+                                                                            <OptCheckbox
+                                                                                checked={isChecked}
+                                                                                disabled={col.locked}
+                                                                                ariaLabel={`显示${col.label}`}
+                                                                                onCheckedChange={() => toggleColumn(col.key)}
+                                                                            />
+                                                                            <span className="opt-col-label">{col.label}</span>
+                                                                            {col.locked ? <span className="opt-col-lock">固定</span> : null}
+                                                                        </label>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </OverlayScrollBox>
+                                                    </Popover.Popup>
+                                                </Popover.Positioner>
+                                            </Popover.Portal>
+                                        </Popover.Root>
+
+                                        {statusOptions.length > 0 ? (
+                                            <OptFilterDropdown
+                                                icon={Filter}
+                                                label="状态"
+                                                value={statusFilter}
+                                                items={statusOptions}
+                                                onChange={setStatusFilter}
+                                            />
+                                        ) : null}
+
+                                        {categoryOptions.length > 0 ? (
+                                            <OptFilterDropdown
+                                                icon={FolderTree}
+                                                label="分类"
+                                                value={categoryFilter}
+                                                items={categoryOptions}
+                                                onChange={setCategoryFilter}
+                                            />
+                                        ) : null}
+
+                                        {brandOptions.length > 0 ? (
+                                            <OptFilterDropdown
+                                                icon={Tag}
+                                                label="品牌"
+                                                value={brandFilter}
+                                                items={brandOptions}
+                                                onChange={setBrandFilter}
+                                            />
+                                        ) : null}
+
+                                        {stockOptions.length > 0 ? (
+                                            <OptFilterDropdown
+                                                icon={Box}
+                                                label="库存"
+                                                value={stockFilter}
+                                                items={stockOptions}
+                                                onChange={setStockFilter}
+                                            />
+                                        ) : null}
+
+                                        {typeOptions.length > 0 ? (
+                                            <OptFilterDropdown
+                                                icon={Layers}
+                                                label="类型"
+                                                value={typeFilter}
+                                                items={typeOptions}
+                                                onChange={setTypeFilter}
+                                            />
+                                        ) : null}
+
+                                        {hasActiveFilters ? (
+                                            <button type="button" className="opt-btn-reset" onClick={resetFilters}>
+                                                <RotateCcw size={12.5} strokeWidth={2} aria-hidden="true" />
+                                                <span>重置</span>
+                                            </button>
+                                        ) : null}
+                                    </div>
+
+                                    <span className="opt-toolbar-count opt-tabular">
+                                        {hasActiveFilters
+                                            ? `匹配 ${filteredAndSortedRows.length} / ${rows.length} 项`
+                                            : `共 ${rows.length} 项`}
+                                    </span>
+                                </div>
+                            ) : null}
+                        </section>
+
+                        {selectedVisibleRows.length > 0 ? (
+                            <div className="opt-selection-bar" role="region" aria-label="已选操作栏">
+                                <div className="opt-selection-left">
+                                    <span className="opt-selection-count opt-tabular">
+                                        已选 {selectedVisibleRows.length} / {filteredAndSortedRows.length} 项
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="opt-selection-clear"
+                                        onClick={() => setSelectedIds(new Set())}
+                                    >
+                                        取消选择
+                                    </button>
+                                </div>
+                                <div className="opt-selection-actions">
+                                    <button type="button" className="opt-btn opt-btn--sm" onClick={handleCopyMarkdown}>
+                                        <Copy size={13} strokeWidth={2} aria-hidden="true" />
+                                        复制 Markdown
+                                    </button>
+                                    <button type="button" className="opt-btn opt-btn--sm" disabled={exportingJson} onClick={handleExportJson}>
+                                        <FileJson size={13} strokeWidth={2} aria-hidden="true" />
+                                        导出 JSON
+                                    </button>
+                                    <button type="button" className="opt-btn opt-btn--sm" onClick={handleExportCsv}>
+                                        <FileSpreadsheet size={13} strokeWidth={2} aria-hidden="true" />
+                                        导出 CSV
+                                    </button>
+                                </div>
+                            </div>
+                        ) : null}
+
+                        {rows.length === 0 ? (
+                            <div className="opt-empty">
+                                <span className="opt-empty__icon" aria-hidden="true">
+                                    <Package size={24} strokeWidth={1.7} />
+                                </span>
+                                <h2>暂无产品数据</h2>
+                                <p>{isAdmin ? '可直接点击上方「导入」批量创建商品，或在 WooCommerce 发布产品。' : '当前站点尚未发现已发布商品。'}</p>
+                                {isAdmin ? (
+                                    <button type="button" className="opt-btn opt-btn--primary" onClick={() => setImportOpen(true)}>
+                                        <Upload size={14} strokeWidth={2} aria-hidden="true" />
+                                        导入商品
+                                    </button>
+                                ) : null}
+                            </div>
+                        ) : filteredAndSortedRows.length === 0 ? (
+                            <div className="opt-empty">
+                                <span className="opt-empty__icon" aria-hidden="true">
+                                    <Search size={24} strokeWidth={1.7} />
+                                </span>
+                                <h2>未找到匹配产品</h2>
+                                <p>请调整关键词或清空当前筛选条件。</p>
+                                <button type="button" className="opt-btn" onClick={resetFilters}>
+                                    <RotateCcw size={13.5} strokeWidth={2} aria-hidden="true" />
+                                    重置筛选
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Desktop / Tablet Editorial Table */}
+                                <div className="opt-table-card">
+                                    <OverlayScrollBox
+                                        className="opt-table-scroll"
+                                        viewportClassName="opt-table-viewport"
+                                        contentClassName="opt-table-content"
+                                    >
+                                        <table className="opt-table">
+                                            <thead>
+                                                <tr>
+                                                    <th className="opt-th-check">
+                                                        <div
+                                                            className="opt-check-zone"
+                                                            onClick={e => {
+                                                                e.preventDefault();
+                                                                toggleAllVisible(!allVisibleChecked);
+                                                            }}
+                                                        >
+                                                            <OptCheckbox
+                                                                checked={allVisibleChecked}
+                                                                indeterminate={someVisibleChecked}
+                                                                ariaLabel="全选当前列表商品"
+                                                                onClick={e => e.stopPropagation()}
+                                                                onCheckedChange={toggleAllVisible}
+                                                            />
+                                                        </div>
+                                                    </th>
+                                                    {activeColumns.map(col => {
+                                                        const sortable = SORTABLE_COLUMNS.has(col.key);
+                                                        const isSorted = sort.key === col.key;
+                                                        return (
+                                                            <th
+                                                                key={col.key}
+                                                                data-column-key={col.key}
+                                                                aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                                                            >
+                                                                {sortable ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={joinClasses('opt-th-sort', isSorted && 'is-sorted')}
+                                                                        onClick={() => toggleSort(col.key)}
+                                                                    >
+                                                                        <span>{col.label}</span>
+                                                                        {isSorted
+                                                                            ? (sort.dir === 'asc'
+                                                                                ? <ArrowUp size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                                                                                : <ArrowDown size={12.5} strokeWidth={2.2} aria-hidden="true" />)
+                                                                            : <ArrowUpDown size={12} strokeWidth={1.8} className="opt-th-sort-idle" aria-hidden="true" />}
+                                                                    </button>
+                                                                ) : (
+                                                                    col.label
+                                                                )}
+                                                            </th>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {filteredAndSortedRows.map(row => {
+                                                    const isSelected = visibleIdSet.has(row.product_id) && selectedIds.has(row.product_id);
+                                                    return (
+                                                        <tr
+                                                            key={row.product_id}
+                                                            data-product-row={row.product_id}
+                                                            className={joinClasses(isSelected && 'is-selected')}
+                                                        >
+                                                            <td className="opt-td-check">
+                                                                <div
+                                                                    className="opt-check-zone"
+                                                                    onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
+                                                                    onClick={e => {
+                                                                        e.preventDefault();
+                                                                        toggleRowSelect(row.product_id, e.shiftKey);
+                                                                    }}
+                                                                >
+                                                                    <OptCheckbox
+                                                                        checked={isSelected}
+                                                                        ariaLabel={`选择 ${row.name}`}
+                                                                        onClick={e => {
+                                                                            e.stopPropagation();
+                                                                            if (e.shiftKey) {
+                                                                                e.preventDefault();
+                                                                                toggleRowSelect(row.product_id, true);
+                                                                            }
+                                                                        }}
+                                                                        onCheckedChange={() => toggleRowSelect(row.product_id, false)}
+                                                                    />
+                                                                </div>
+                                                            </td>
+                                                            {activeColumns.map(col => (
+                                                                <td key={col.key} data-column-key={col.key}>
+                                                                    {renderCell(col.key, row)}
+                                                                </td>
+                                                            ))}
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </OverlayScrollBox>
+                                </div>
+
+                                {/* Mobile Scannable Card List (<= 720px) */}
+                                <div className="opt-cards" aria-label="产品列表">
+                                    <div className="opt-cards-head">
+                                        <label className="opt-cards-all">
+                                            <OptCheckbox
+                                                checked={allVisibleChecked}
+                                                indeterminate={someVisibleChecked}
+                                                ariaLabel="全选商品"
+                                                onCheckedChange={toggleAllVisible}
+                                            />
+                                            <span>全选 ({filteredAndSortedRows.length})</span>
+                                        </label>
+                                    </div>
+                                    {filteredAndSortedRows.map(row => {
+                                        const isSelected = selectedIds.has(row.product_id);
+                                        return (
+                                            <article
+                                                key={row.product_id}
+                                                className={joinClasses('opt-card', isSelected && 'is-selected')}
+                                            >
+                                                <div className="opt-card-top">
+                                                    <OptCheckbox
+                                                        checked={isSelected}
+                                                        ariaLabel={`选择 ${row.name}`}
+                                                        onCheckedChange={() => toggleRowSelect(row.product_id, false)}
+                                                    />
+                                                    {visibleCols.has('cover') ? renderCell('cover', row) : null}
+                                                    <div className="opt-card-title-wrap">
+                                                        {renderCell('name', row)}
+                                                    </div>
+                                                    {visibleCols.has('stock_status') && row.stock_status ? (
+                                                        <div className="opt-card-stock">
+                                                            {renderCell('stock_status', row)}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+
+                                                <div className="opt-card-grid">
+                                                    {visibleCols.has('regular_price') && row.regular_price ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">常规价</span>
+                                                            {renderCell('regular_price', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('sale_price') && row.sale_price ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">销售价</span>
+                                                            {renderCell('sale_price', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('sku') && row.sku ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">SKU</span>
+                                                            {renderCell('sku', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('type') && row.type ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">类型</span>
+                                                            {renderCell('type', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('brand') && row.brands?.length ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">品牌</span>
+                                                            {renderCell('brand', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('categories') && row.category_list?.length ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">分类</span>
+                                                            {renderCell('categories', row)}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+
+                                                {visibleCols.has('specs') && row.specs_items?.length ? (
+                                                    <div className="opt-card-specs">
+                                                        {renderCell('specs', row)}
+                                                    </div>
+                                                ) : null}
+                                            </article>
+                                        );
+                                    })}
+                                </div>
+                            </>
+                        )}
+                    </>
+                )}
+            </main>
+
+            <footer className="opt-footer">
+                <span>{summary.site_name || ''}</span>
+                {summary.generated_at ? <span>{summary.generated_at}</span> : null}
+            </footer>
+
+            {isAdmin ? (
+                <ImportModal
+                    open={importOpen}
+                    onClose={() => setImportOpen(false)}
+                    existingRows={rows}
+                    ajax={initialData.ajax}
+                    onImported={handleRefreshRows}
+                    onToast={showToast}
+                />
+            ) : null}
+
+            <OptHoverPreview preview={hoverPreview} />
+
+            {toast.text ? (
+                <div key={toast.seq} className={joinClasses('opt-toast', `is-${toast.tone}`)} role="status" aria-live="polite">
+                    {toast.text}
+                </div>
+            ) : null}
+        </div>
+    );
+}
