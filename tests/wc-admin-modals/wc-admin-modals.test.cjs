@@ -1343,14 +1343,20 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     doc.querySelector('.close_all').click();
     assert.equal(rows[0].classList.contains('closed'), true);
 
-    // 3. Multi-select checkboxes + Shift+Click range + master indeterminate/select-all + clear
+    // 3. Multi-select checkboxes + full-bleed hit zone (never triggers h3 expand) + Shift+Click range + master indeterminate/select-all + clear
     const bulkBar = doc.querySelector('.oyiso-vi-bulk-bar');
     assert.ok(bulkBar && !bulkBar.hidden, 'bulk bar is mounted and visible when rows exist');
     const masterCheck = bulkBar.querySelector('.oyiso-vi-select-all');
     const rowChecks = Array.from(rows).map(r => r.querySelector('.oyiso-vi-row-checkbox'));
+    const rowCheckZones = Array.from(rows).map(r => r.querySelector('.oyiso-vi-row-check'));
     assert.equal(masterCheck.getAttribute('aria-checked'), 'false');
 
-    rowChecks[0].click();
+    let h3ClickCount = 0;
+    env.$(rows[0].querySelector('h3')).on('click', () => { h3ClickCount += 1; });
+
+    // Clicking the expanded outer hit zone toggles selection without bubbling to h3
+    rowCheckZones[0].click();
+    assert.equal(h3ClickCount, 0, 'clicking checkbox hit zone must not bubble to h3 and expand variation');
     assert.equal(rows[0].classList.contains('is-vi-selected'), true);
     assert.equal(masterCheck.getAttribute('aria-checked'), 'mixed');
     assert.equal(bulkBar.classList.contains('is-active'), true);

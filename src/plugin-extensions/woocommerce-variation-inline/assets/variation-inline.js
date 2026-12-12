@@ -584,11 +584,13 @@
             $checkWrap.append($checkBtn);
             $h3.prepend($checkWrap);
 
-            $checkWrap.on('click', function (e) { e.stopPropagation(); });
-            $checkBtn.on('click', function (e) {
+            $checkWrap.on('mousedown', function (e) {
+                if (e.shiftKey) e.preventDefault();
+            });
+            $checkWrap.on('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
-                if (bulkBusy) return;
+                if (bulkBusy || $checkBtn.prop('disabled')) return;
                 var vid = String($variation.find('.variable_post_id').val() || '');
                 if (!vid) return;
                 toggleRowSelection(vid, e.shiftKey);
