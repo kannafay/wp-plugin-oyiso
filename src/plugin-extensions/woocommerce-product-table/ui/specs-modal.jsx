@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ArrowUpRight, Check, Copy, Image as ImageIcon } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import { SettingsTooltip } from '../../../admin/ui/form-controls';
@@ -20,14 +20,19 @@ function normalizeSpecValues(spec) {
  */
 export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
     const [copiedKey, setCopiedKey] = useState('');
+    const lastProductRef = useRef(null);
+    if (product) {
+        lastProductRef.current = product;
+    }
+    const displayProduct = product || lastProductRef.current;
 
     useEffect(() => {
-        if (!product) setCopiedKey('');
+        if (product) setCopiedKey('');
     }, [product]);
 
     const groups = useMemo(() => {
-        if (!product?.specs_items?.length) return [];
-        return product.specs_items.map((item, idx) => {
+        if (!displayProduct?.specs_items?.length) return [];
+        return displayProduct.specs_items.map((item, idx) => {
             const values = normalizeSpecValues(item);
             return {
                 key: `${idx}-${item.label || 'spec'}`,
@@ -37,7 +42,7 @@ export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
                 raw: item.raw || (item.label ? `${item.label}: ${values.join('，')}` : values.join('，')),
             };
         });
-    }, [product]);
+    }, [displayProduct]);
 
     const singleSpecs = useMemo(() => groups.filter(g => g.values.length <= 1), [groups]);
     const multiSpecs = useMemo(() => groups.filter(g => g.values.length > 1), [groups]);
@@ -64,10 +69,10 @@ export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
     const open = Boolean(product);
     const totalOptions = groups.reduce((acc, g) => acc + Math.max(1, g.values.length), 0);
 
-    const headerLeading = product ? (
-        product.cover_url ? (
+    const headerLeading = displayProduct ? (
+        displayProduct.cover_url ? (
             <div className="opt-specs-modal-thumb">
-                <img src={product.cover_thumb_url || product.cover_url} alt={product.name} />
+                <img src={displayProduct.cover_thumb_url || displayProduct.cover_url} alt={displayProduct.name} />
             </div>
         ) : (
             <span className="opt-specs-modal-thumb opt-specs-modal-thumb--empty" aria-hidden="true">
@@ -76,10 +81,10 @@ export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
         )
     ) : null;
 
-    const subtitle = product ? (
+    const subtitle = displayProduct ? (
         <span className="opt-specs-modal-meta">
-            <span className="opt-id">#{product.product_id}</span>
-            {product.variation_count > 0 ? <span>{product.variation_count} 变体</span> : null}
+            <span className="opt-id">#{displayProduct.product_id}</span>
+            {displayProduct.variation_count > 0 ? <span>{displayProduct.variation_count} 变体</span> : null}
             <span>{groups.length} 组规格 · {totalOptions} 项</span>
         </span>
     ) : null;
@@ -88,7 +93,7 @@ export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
         <OptModalDialog
             open={open}
             onRequestClose={onClose}
-            title={product?.name || '产品规格'}
+            title={displayProduct?.name || '产品规格'}
             subtitle={subtitle}
             headerLeading={headerLeading}
             size="md"
@@ -96,9 +101,9 @@ export function SpecsModal({ product, isAdmin = false, onClose, onToast }) {
             bodyClassName="opt-specs-modal-body"
             footer={(
                 <>
-                    {isAdmin && product?.edit_url ? (
+                    {isAdmin && displayProduct?.edit_url ? (
                         <a
-                            href={product.edit_url}
+                            href={displayProduct.edit_url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="opt-btn opt-btn--ghost opt-modal-footer-start"

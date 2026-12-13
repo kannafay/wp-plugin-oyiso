@@ -168,13 +168,14 @@ export function ImportModal({
     }, []);
 
     useEffect(() => {
-        if (!open) {
-            cancelRef.current = true;
-            setDragActive(false);
-            if (!busy) {
-                resetFileState();
-            }
-        }
+        if (open) return undefined;
+        cancelRef.current = true;
+        setDragActive(false);
+        if (busy) return undefined;
+        // Wait for the dialog exit transition (200ms) before clearing preview state
+        // so the modal does not shrink or swap content mid-close.
+        const timer = window.setTimeout(resetFileState, 220);
+        return () => window.clearTimeout(timer);
     }, [open, busy, resetFileState]);
 
     const previewItems = useMemo(
