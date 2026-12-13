@@ -2553,6 +2553,8 @@ function Settings({ schema, config, form }) {
             || field.type === 'cascader'
             || field.widget === 'checkout-maintenance-template'
             || field.widget === 'checkout-maintenance-accent'
+            || field.widget === 'product-table-routes'
+            || field.widget === 'product-table-access-key'
         );
         const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
         if (field.type === 'tabbed_select') {

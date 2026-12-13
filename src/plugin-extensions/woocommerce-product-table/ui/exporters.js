@@ -36,6 +36,33 @@ export function buildMarkdownTable(columns, rows) {
     return lines.join('\n');
 }
 
+export function buildVariationsMarkdownTable(productName, variations) {
+    const headers = ['变体 ID', '变体属性', 'SKU', '常规价', '销售价', '库存状态'];
+    const lines = [
+        ...(productName ? [`### ${productName}`, ''] : []),
+        '| ' + headers.join(' | ') + ' |',
+        '| ' + headers.map(() => '---').join(' | ') + ' |',
+    ];
+    (variations || []).forEach(v => {
+        const attrText = Array.isArray(v.attributes) && v.attributes.length > 0
+            ? v.attributes.map(a => (a.label ? `${a.label}: ${a.value}` : a.value)).join(' / ')
+            : (v.label || '');
+        const stockText = v.manage_stock && v.stock_quantity != null
+            ? `${v.stock_status || ''} (${v.stock_quantity})`
+            : (v.stock_status || '');
+        const cells = [
+            `#${v.id}`,
+            attrText,
+            v.sku || '-',
+            v.regular_price || '-',
+            v.sale_price || '-',
+            stockText || '-',
+        ];
+        lines.push('| ' + cells.map(escapeMarkdownCell).join(' | ') + ' |');
+    });
+    return lines.join('\n');
+}
+
 export function buildCsvTable(columns, rows) {
     const lines = [
         columns.map(col => escapeCsvCell(col.label)).join(','),

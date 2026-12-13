@@ -17,7 +17,7 @@ import {
     TriangleAlert,
     X,
 } from 'lucide-react';
-import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsTooltip } from './form-controls';
+import { SettingsButton, SettingsCheckbox, SettingsDisclosure, SettingsEmptyState, SettingsInput, SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 
 function useNotifyToast() {
@@ -638,29 +638,117 @@ function LoginUnlockWidget() {
     );
 }
 
-function ProductTableRoutesWidget({ data }) {
-    const [prettyUrl, setPrettyUrl] = useState(() => String(data?.prettyUrl || ''));
-    const fallbackUrl = String(data?.fallbackUrl || '');
+function normalizeRouteSlug(raw) {
+    const cleaned = String(raw || '')
+        .trim()
+        .replace(/\\+/g, '/')
+        .replace(/^\/+|\/+$/g, '')
+        .replace(/\/{2,}/g, '/');
+    return cleaned || 'product-table';
+}
+
+function generateAccessKey(length = 16) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const bytes = new Uint8Array(length);
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+        window.crypto.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < length; i += 1) {
+            bytes[i] = Math.floor(Math.random() * 256);
+        }
+    }
+    let out = '';
+    for (let i = 0; i < length; i += 1) {
+        out += alphabet[bytes[i] % alphabet.length];
+    }
+    return out;
+}
+
+function appendAccessKey(url, mode, key) {
+    if (!url || mode !== 'token' || !key) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}key=${encodeURIComponent(key)}`;
+}
+
+function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
+    const initialSlug = String(field?.value ?? data?.savedSlug ?? 'product-table');
     const homeUrl = String(data?.homeUrl || '');
+    const baseHome = homeUrl ? (homeUrl.endsWith('/') ? homeUrl : homeUrl + '/') : '/';
+    const baseFallback = `${baseHome}?oyiso_wc_product_table=1`;
+
+    const [slug, setSlug] = useState(initialSlug);
+    const [savedSlug, setSavedSlug] = useState(() => normalizeRouteSlug(data?.savedSlug || initialSlug));
+    const [accessMode, setAccessMode] = useState(() => String(data?.accessMode || 'public'));
+    const [accessKey, setAccessKey] = useState(() => String(data?.accessKey || ''));
     const [copiedKey, setCopiedKey] = useState('');
     const timerRef = useRef(0);
+    const lastRevertRef = useRef(revertEpoch);
+    const inputRef = useRef(null);
     const notify = useNotifyToast();
 
+    if (lastRevertRef.current !== revertEpoch) {
+        lastRevertRef.current = revertEpoch;
+        const reverted = String(field?.value ?? data?.savedSlug ?? 'product-table');
+        if (slug !== reverted) setSlug(reverted);
+    }
+
     useEffect(() => {
+        if (!revertEpoch) return undefined;
+        const frame = window.requestAnimationFrame(() => {
+            const modeChecked = document.querySelector('[name="oyiso[oyiso_wc_product_table_options][access_mode]"]:checked')
+                || document.querySelector('input[type="hidden"][name="oyiso[oyiso_wc_product_table_options][access_mode]"]');
+            const keyInput = document.querySelector('[name="oyiso[oyiso_wc_product_table_options][access_key]"]');
+            if (modeChecked) setAccessMode(String(modeChecked.value || 'public'));
+            if (keyInput) setAccessKey(String(keyInput.value || '').trim());
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [revertEpoch]);
+
+    useEffect(() => {
+        const syncAccessState = () => {
+            const modeChecked = document.querySelector('[name="oyiso[oyiso_wc_product_table_options][access_mode]"]:checked')
+                || document.querySelector('input[type="hidden"][name="oyiso[oyiso_wc_product_table_options][access_mode]"]');
+            const keyInput = document.querySelector('[name="oyiso[oyiso_wc_product_table_options][access_key]"]');
+            if (modeChecked) setAccessMode(String(modeChecked.value || 'public'));
+            if (keyInput) setAccessKey(String(keyInput.value || '').trim());
+        };
         const onSaved = () => {
-            if (!homeUrl) return;
-            const slugInput = document.querySelector('[name="oyiso[oyiso_wc_product_table_options][slug]"]');
-            const raw = String(slugInput?.value || '').trim().replace(/^\/+|\/+$/g, '');
-            const slug = raw || 'product-table';
-            const base = homeUrl.endsWith('/') ? homeUrl : homeUrl + '/';
-            setPrettyUrl(base + slug);
+            const currentVal = inputRef.current ? inputRef.current.value : slug;
+            setSavedSlug(normalizeRouteSlug(currentVal));
+            syncAccessState();
+        };
+        const onFormChange = event => {
+            const name = event.target?.name || '';
+            if (name === 'oyiso[oyiso_wc_product_table_options][access_mode]' || name === 'oyiso[oyiso_wc_product_table_options][access_key]') {
+                syncAccessState();
+            }
+        };
+        const onAccessSync = event => {
+            if (event.detail && typeof event.detail.accessKey === 'string') {
+                setAccessKey(event.detail.accessKey);
+            }
+            if (event.detail && typeof event.detail.accessMode === 'string') {
+                setAccessMode(event.detail.accessMode);
+            }
         };
         document.addEventListener('oyiso-settings-saved', onSaved);
+        document.addEventListener('change', onFormChange, true);
+        document.addEventListener('input', onFormChange, true);
+        document.addEventListener('oyiso-pt-access-sync', onAccessSync);
         return () => {
             document.removeEventListener('oyiso-settings-saved', onSaved);
+            document.removeEventListener('change', onFormChange, true);
+            document.removeEventListener('input', onFormChange, true);
+            document.removeEventListener('oyiso-pt-access-sync', onAccessSync);
             if (timerRef.current) window.clearTimeout(timerRef.current);
         };
-    }, [homeUrl]);
+    }, [slug]);
+
+    const normalizedSlug = normalizeRouteSlug(slug);
+    const isSlugUnsaved = normalizedSlug !== savedSlug;
+    const prettyUrl = appendAccessKey(baseHome + normalizedSlug, accessMode, accessKey);
+    const openPrettyUrl = appendAccessKey(baseHome + (isSlugUnsaved ? savedSlug : normalizedSlug), accessMode, accessKey);
+    const fallbackUrl = appendAccessKey(baseFallback, accessMode, accessKey);
 
     async function handleCopy(key, value) {
         if (!value) return;
@@ -675,59 +763,215 @@ function ProductTableRoutesWidget({ data }) {
         timerRef.current = window.setTimeout(() => setCopiedKey(''), 1800);
     }
 
-    const rows = [
-        { key: 'pretty', label: '常规访问链接', url: prettyUrl },
-        {
-            key: 'fallback',
-            label: '备用查询参数',
-            url: fallbackUrl,
-            desc: '当伪静态（Rewrite）失效导致当前路径 404 时，可使用此备用链接强行访问。',
-        },
-    ];
-
     return (
-        <div className="oyiso-route-preview-list">
-            {rows.map(row => (
-                <div key={row.key} className="oyiso-route-preview-item">
-                    <span className="oyiso-route-preview-label">{row.label}</span>
+        <div className="oyiso-route-editor-wrap">
+            <div className="oyiso-route-preview-row">
+                <div className="oyiso-route-slug-box">
+                    <span className="oyiso-route-slug-prefix" title={baseHome}>{baseHome}</span>
+                    <input
+                        ref={inputRef}
+                        type="text"
+                        id={field?.key}
+                        name={field?.name}
+                        className="oyiso-route-slug-input"
+                        value={slug}
+                        placeholder="product-table"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-label="页面路径"
+                        onChange={event => setSlug(event.target.value)}
+                    />
+                    {accessMode === 'token' && accessKey ? (
+                        <span className="oyiso-route-slug-query" title={`?key=${accessKey}`}>
+                            ?key={accessKey}
+                        </span>
+                    ) : null}
+                </div>
+                <div className="oyiso-route-preview-actions">
+                    <SettingsTooltip content={copiedKey === 'pretty' ? '已复制' : '复制访问链接'}>
+                        <SettingsButton
+                            variant="secondary"
+                            iconOnly
+                            className={copiedKey === 'pretty' ? 'is-copied' : undefined}
+                            aria-label={copiedKey === 'pretty' ? '已复制' : '复制访问链接'}
+                            onClick={() => handleCopy('pretty', prettyUrl)}
+                        >
+                            {copiedKey === 'pretty'
+                                ? <Check size={15} strokeWidth={2.2} aria-hidden="true" />
+                                : <Copy size={15} strokeWidth={1.8} aria-hidden="true" />}
+                        </SettingsButton>
+                    </SettingsTooltip>
+                    <SettingsTooltip content={isSlugUnsaved ? '新路径保存后生效，当前打开旧路径' : '在新标签页打开'}>
+                        <a
+                            href={openPrettyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="button button-secondary oyiso-icon-btn"
+                            aria-label="在新标签页打开"
+                        >
+                            <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" />
+                        </a>
+                    </SettingsTooltip>
+                </div>
+            </div>
+
+            {isSlugUnsaved ? (
+                <p className="oyiso-route-unsaved-hint">保存更改后自动刷新固定链接，新路径即刻生效。</p>
+            ) : null}
+
+            <SettingsDisclosure
+                trigger="备用链接"
+                className="oyiso-route-fallback-disclosure"
+                triggerClassName="oyiso-route-fallback-trigger"
+            >
+                <div className="oyiso-route-fallback-panel">
                     <div className="oyiso-route-preview-row">
                         <SettingsInput
                             type="text"
                             className="oyiso-route-preview-input"
-                            value={row.url}
+                            value={fallbackUrl}
                             readOnly
+                            aria-label="备用访问链接"
                             onClick={event => event.currentTarget.select()}
                         />
                         <div className="oyiso-route-preview-actions">
-                            <SettingsTooltip content={copiedKey === row.key ? '已复制' : '复制链接'}>
+                            <SettingsTooltip content={copiedKey === 'fallback' ? '已复制' : '复制备用链接'}>
                                 <SettingsButton
                                     variant="secondary"
+                                    size="sm"
                                     iconOnly
-                                    className={copiedKey === row.key ? 'is-copied' : undefined}
-                                    aria-label={copiedKey === row.key ? '已复制' : '复制链接'}
-                                    onClick={() => handleCopy(row.key, row.url)}
+                                    className={copiedKey === 'fallback' ? 'is-copied' : undefined}
+                                    aria-label={copiedKey === 'fallback' ? '已复制' : '复制备用链接'}
+                                    onClick={() => handleCopy('fallback', fallbackUrl)}
                                 >
-                                    {copiedKey === row.key
-                                        ? <Check size={15} strokeWidth={2.2} aria-hidden="true" />
-                                        : <Copy size={15} strokeWidth={1.8} aria-hidden="true" />}
+                                    {copiedKey === 'fallback'
+                                        ? <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                        : <Copy size={14} strokeWidth={1.8} aria-hidden="true" />}
                                 </SettingsButton>
                             </SettingsTooltip>
-                            <SettingsTooltip content="在新标签页打开">
+                            <SettingsTooltip content="在新标签页打开备用链接">
                                 <a
-                                    href={row.url}
+                                    href={fallbackUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="button button-secondary oyiso-icon-btn"
-                                    aria-label="在新标签页打开"
+                                    className="button button-secondary button-small oyiso-icon-btn"
+                                    aria-label="在新标签页打开备用链接"
                                 >
-                                    <ExternalLink size={15} strokeWidth={1.8} aria-hidden="true" />
+                                    <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" />
                                 </a>
                             </SettingsTooltip>
                         </div>
                     </div>
-                    {row.desc ? <p className="oyiso-setting-description">{row.desc}</p> : null}
+                    <p className="oyiso-setting-description">伪静态（Rewrite）失效导致 404 时使用。</p>
                 </div>
-            ))}
+            </SettingsDisclosure>
+        </div>
+    );
+}
+
+function ProductTableAccessKeyWidget({ field, revertEpoch = 0 }) {
+    const initialValue = String(field?.value ?? '');
+    const [value, setValue] = useState(initialValue);
+    const [copied, setCopied] = useState(false);
+    const inputRef = useRef(null);
+    const timerRef = useRef(0);
+    const lastRevertRef = useRef(revertEpoch);
+    const notify = useNotifyToast();
+
+    if (lastRevertRef.current !== revertEpoch) {
+        lastRevertRef.current = revertEpoch;
+        const reverted = String(field?.value ?? '');
+        if (value !== reverted) setValue(reverted);
+    }
+
+    const commitValue = useCallback(nextVal => {
+        setValue(nextVal);
+        document.dispatchEvent(new CustomEvent('oyiso-pt-access-sync', { detail: { accessKey: nextVal } }));
+        window.requestAnimationFrame(() => {
+            const el = inputRef.current;
+            if (!el) return;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }, []);
+
+    // Auto-generate a key when switching access_mode to token with empty key
+    useEffect(() => {
+        const onModeChange = event => {
+            if (event.target?.name !== 'oyiso[oyiso_wc_product_table_options][access_mode]') return;
+            const mode = String(event.target.value || 'public');
+            document.dispatchEvent(new CustomEvent('oyiso-pt-access-sync', { detail: { accessMode: mode } }));
+            if (mode === 'token' && !(inputRef.current?.value || '').trim()) {
+                commitValue(generateAccessKey(16));
+            }
+        };
+        document.addEventListener('change', onModeChange, true);
+        return () => {
+            document.removeEventListener('change', onModeChange, true);
+            if (timerRef.current) window.clearTimeout(timerRef.current);
+        };
+    }, [commitValue]);
+
+    async function handleCopy() {
+        if (!value.trim()) return;
+        const ok = await copyText(value.trim());
+        if (!ok) {
+            notify('复制失败，请手动复制。', 'error');
+            return;
+        }
+        setCopied(true);
+        notify('访问密钥已复制', 'success');
+        if (timerRef.current) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => setCopied(false), 1600);
+    }
+
+    return (
+        <div className="oyiso-route-preview-row oyiso-route-key-row">
+            <SettingsInput
+                ref={inputRef}
+                type="text"
+                id={field?.key}
+                name={field?.name}
+                className="oyiso-route-key-input"
+                value={value}
+                placeholder="输入自定义密钥或点击右侧生成"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={event => {
+                    const next = event.target.value.replace(/[^A-Za-z0-9_-]/g, '');
+                    setValue(next);
+                    document.dispatchEvent(new CustomEvent('oyiso-pt-access-sync', { detail: { accessKey: next } }));
+                }}
+            />
+            <div className="oyiso-route-preview-actions">
+                <SettingsTooltip content="随机生成密钥">
+                    <SettingsButton
+                        variant="secondary"
+                        iconOnly
+                        aria-label="随机生成密钥"
+                        onClick={() => {
+                            commitValue(generateAccessKey(16));
+                            notify('已生成新密钥，请保存更改', 'success');
+                        }}
+                    >
+                        <RefreshCw size={14.5} strokeWidth={1.9} aria-hidden="true" />
+                    </SettingsButton>
+                </SettingsTooltip>
+                <SettingsTooltip content={copied ? '已复制' : '复制密钥'}>
+                    <SettingsButton
+                        variant="secondary"
+                        iconOnly
+                        disabled={!value.trim()}
+                        className={copied ? 'is-copied' : undefined}
+                        aria-label={copied ? '已复制' : '复制密钥'}
+                        onClick={handleCopy}
+                    >
+                        {copied
+                            ? <Check size={15} strokeWidth={2.2} aria-hidden="true" />
+                            : <Copy size={15} strokeWidth={1.8} aria-hidden="true" />}
+                    </SettingsButton>
+                </SettingsTooltip>
+            </div>
         </div>
     );
 }
@@ -747,7 +991,8 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
     if (field.widget === 'telegram-test') return <TelegramTestWidget />;
     if (field.widget === 'login-unlock') return <LoginUnlockWidget />;
-    if (field.widget === 'product-table-routes') return <ProductTableRoutesWidget data={field.widget_data} />;
+    if (field.widget === 'product-table-routes') return <ProductTableRoutesWidget field={field} data={field.widget_data} revertEpoch={revertEpoch} />;
+    if (field.widget === 'product-table-access-key') return <ProductTableAccessKeyWidget field={field} revertEpoch={revertEpoch} />;
     if (field.widget === 'plugin-backup') return <PluginBackupWidget data={field.widget_data} />;
     if (field.widget === 'plugin-update') return <PluginUpdateWidget data={field.widget_data} />;
     if (field.widget === 'rest-api-docs') return <RestApiDocsWidget data={field.widget_data} />;

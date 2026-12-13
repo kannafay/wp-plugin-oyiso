@@ -25,28 +25,49 @@ $wc_section_fields = [
         'dependency' => ['oyiso_wc_product_table_enabled', '==', true],
         'tabs' => [
             [
-                'title' => '访问预览',
+                'title' => '访问设置',
                 'icon' => 'fas fa-link',
                 'fields' => [
                     [
                         'id' => 'slug',
-                        'type' => 'text',
-                        'title' => '页面路径（Slug）',
-                        'desc' => '默认为 product-table，保存后自动刷新固定链接规则。',
-                        'default' => 'product-table',
-                        'sanitize' => 'oyiso_wc_product_table_sanitize_slug',
-                    ],
-                    [
                         'type' => 'widget',
                         'widget' => 'product-table-routes',
-                        'title' => '访问地址',
+                        'title' => '访问路径',
+                        'default' => 'product-table',
+                        'sanitize' => 'oyiso_wc_product_table_sanitize_slug',
                         'widget_data' => static function (): array {
+                            $settings = Oyiso_WC_Product_Table::getSettings();
+
                             return [
-                                'prettyUrl' => Oyiso_WC_Product_Table::getRouteUrl(),
-                                'fallbackUrl' => Oyiso_WC_Product_Table::getFallbackUrl(),
                                 'homeUrl' => home_url('/'),
+                                'savedSlug' => $settings['slug'],
+                                'prettyUrl' => Oyiso_WC_Product_Table::getRouteUrl(true),
+                                'fallbackUrl' => Oyiso_WC_Product_Table::getFallbackUrl(true),
+                                'accessMode' => $settings['access_mode'],
+                                'accessKey' => $settings['access_key'],
                             ];
                         },
+                    ],
+                    [
+                        'id' => 'access_mode',
+                        'type' => 'button_set',
+                        'title' => '访问权限',
+                        'default' => 'public',
+                        'options' => [
+                            'public' => '公开访问',
+                            'admin' => '仅管理员',
+                            'token' => '密钥访问',
+                        ],
+                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_mode',
+                    ],
+                    [
+                        'id' => 'access_key',
+                        'type' => 'widget',
+                        'widget' => 'product-table-access-key',
+                        'title' => '访问密钥',
+                        'default' => '',
+                        'dependency' => ['access_mode', '==', 'token'],
+                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_key',
                     ],
                 ],
             ],

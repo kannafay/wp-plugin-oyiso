@@ -20,7 +20,7 @@ async function flush() {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 }
 
-function makeSamplePayload({ isAdmin = true } = {}) {
+function makeSamplePayload({ isAdmin = true, accessMode = 'public', accessKey = '' } = {}) {
     return {
         slug: 'product-table',
         fallback_url: 'https://vape.local/?oyiso_wc_product_table=1',
@@ -30,6 +30,7 @@ function makeSamplePayload({ isAdmin = true } = {}) {
             site_url: 'https://vape.local/',
             page_url: 'https://vape.local/product-table',
             slug: 'product-table',
+            access_mode: accessMode,
             generated_at: '2026-12-13 03:30:00',
             generated_short: '12/13',
             product_count: 2,
@@ -148,7 +149,9 @@ function makeSamplePayload({ isAdmin = true } = {}) {
         ajax: {
             url: 'https://vape.local/wp-admin/admin-ajax.php',
             export_json_action: 'oyiso_wc_product_table_export_json',
+            variations_action: 'oyiso_wc_product_table_variations',
             export_nonce: 'exp-nonce',
+            ...(accessKey ? { access_key: accessKey } : {}),
             ...(isAdmin ? {
                 refresh_action: 'oyiso_wc_product_table_rows',
                 import_action: 'oyiso_wc_product_table_import_item',
@@ -234,8 +237,10 @@ test('product-table.css uses Oyiso Settings design tokens, neutral backdrop, flo
     assert.match(cssCode, /body\.oyiso-wc-product-table-body\s*>\s*:not\(#wpadminbar\):not\(#oyiso-product-table-root\)/);
     assert.match(cssCode, /\.opt\s+h1\.opt-header__title\s*\{[\s\S]*font-size:\s*15px;/);
     assert.match(cssCode, /\.opt-card-kv\s*\{[\s\S]*align-items:\s*flex-start;/);
-    assert.doesNotMatch(cssCode, /\.opt-table\s+tbody\s+td\s*\{[^}]*999px/, 'table td must not interpolate 999px inset spread against selected left accent stripe');
+    assert.doesNotMatch(cssCode, /\.opt-table(?:\s*>\s*tbody\s*>\s*tr\s*>\s*|\s+tbody\s+)td\s*\{[^}]*999px/, 'table td must not interpolate 999px inset spread against selected left accent stripe');
     assert.doesNotMatch(cssCode, /\.oyiso-choice-checkbox\s*\{[^}]*999px/, 'checkbox must not interpolate 999px inset spread against focus ring');
+    assert.match(cssCode, /\.opt-var-collapse\s*\{[\s\S]*grid-template-rows:\s*0fr;/);
+    assert.match(cssCode, /\.opt-var-row\.is-open\s+\.opt-var-collapse[\s\S]*grid-template-rows:\s*1fr;/);
 });
 
 test('React Product Table supports sorting, filtering, Shift-select, Markdown/CSV/JSON export, and hides admin controls for guests', async t => {
@@ -445,4 +450,96 @@ test('ImportModal parses JSON & CSV, previews conflicts, runs sequential import 
     assert.match(csvRows[0].textContent, /=Csv Pod/, 'strips export tab prefix from formula-escaped CSV cell');
     assert.match(csvRows[0].textContent, /可变产品/);
     assert.match(csvRows[0].textContent, /口味: 蓝莓，薄荷/);
+});
+
+test('Variable products expand inline variations lazily with caching, search, SKU copy, Markdown copy, and access_key propagation', async t => {
+    const sampleVariations = Array.from({ length: 10 }, (_, idx) => ({
+        id: 500 + idx,
+        label: idx === 0 ? 'Black Dragon Ice' : `Flavor ${idx + 1}`,
+        attributes: [{ label: 'Flavors', value: idx === 0 ? 'Black Dragon Ice' : `Flavor ${idx + 1}` }],
+        sku: `BD-${String(idx + 1).padStart(2, '0')}`,
+        regular_price: '69,00 zł',
+        sale_price: idx === 0 ? '59,00 zł' : '',
+        stock_status: idx === 1 ? '缺货' : '有货',
+        stock_status_key: idx === 1 ? 'outofstock' : 'instock',
+        manage_stock: idx === 0,
+        stock_quantity: idx === 0 ? 42 : null,
+        enabled: idx !== 9,
+        cover_url: `https://vape.local/uploads/var-${idx + 1}.webp`,
+        cover_thumb_url: `https://vape.local/uploads/var-${idx + 1}-150x150.webp`,
+    }));
+
+    const env = mountApp(
+        t,
+        makeSamplePayload({ isAdmin: false, accessMode: 'token', accessKey: 'secret-token-123' }),
+        async (_url, params) => {
+            if (params.action === 'oyiso_wc_product_table_variations') {
+                return {
+                    ok: true,
+                    async json() {
+                        return { success: true, data: { product_id: 102, variations: sampleVariations } };
+                    },
+                };
+            }
+            return { ok: true, async json() { return { success: true, data: {} }; } };
+        }
+    );
+    await flush();
+
+    // Header reflects token access badge
+    assert.match(env.doc.querySelector('.opt-header__meta').textContent, /密钥保护/);
+
+    const expandBtn = env.doc.querySelector('tr[data-product-row="102"] [data-action="expand-variations"]');
+    assert.ok(expandBtn, 'variable product row renders expand chevron button');
+    assert.equal(env.doc.querySelector('tr[data-product-row="101"] [data-action="expand-variations"]'), null, 'simple product does not render expand button');
+
+    // Expand -> fetches variations lazily with access_key
+    expandBtn.click();
+    await flush();
+    assert.equal(env.fetchCalls.length, 1);
+    assert.equal(env.fetchCalls[0].params.action, 'oyiso_wc_product_table_variations');
+    assert.equal(env.fetchCalls[0].params.product_id, '102');
+    assert.equal(env.fetchCalls[0].params.access_key, 'secret-token-123');
+
+    const panelRow = env.doc.querySelector('tr[data-variations-panel="102"]');
+    assert.ok(panelRow.classList.contains('is-open'), 'variation drawer row opens');
+    assert.equal(panelRow.querySelectorAll('tr[data-variation-row]').length, 10, 'renders all 10 variation rows');
+    assert.ok(panelRow.querySelector('tr[data-variation-row="509"]').classList.contains('is-disabled'), 'marks disabled variations');
+    assert.match(panelRow.querySelector('tr[data-variation-row="500"]').textContent, /有货 · 42/);
+
+    // Click variation SKU button copies SKU
+    panelRow.querySelector('tr[data-variation-row="500"] .opt-code-btn').click();
+    await flush();
+    assert.equal(env.clipboard[0], 'BD-01');
+
+    // Search inside >8 variations filters sub-table
+    const varSearch = panelRow.querySelector('.opt-var-search-input');
+    assert.ok(varSearch, 'renders variation quick search when >8 variations');
+    Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(varSearch, 'dragon');
+    varSearch.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    await flush();
+    assert.equal(panelRow.querySelectorAll('tr[data-variation-row]').length, 1);
+
+    // Copy variations Markdown copies filtered variations table
+    const copyVarMdBtn = [...panelRow.querySelectorAll('.opt-var-subhead-actions button')].find(b => b.textContent.includes('Markdown'));
+    copyVarMdBtn.click();
+    await flush();
+    assert.match(env.clipboard[1], /Black Dragon Ice/);
+    assert.match(env.clipboard[1], /BD-01/);
+    assert.doesNotMatch(env.clipboard[1], /Flavor 2/);
+
+    // Collapse and re-expand via the "2 变体" pill -> reuses cache (no duplicate fetch)
+    const countBtn = env.doc.querySelector('tr[data-product-row="102"] [data-action="toggle-variations"]');
+    countBtn.click();
+    await flush();
+    assert.equal(panelRow.classList.contains('is-open'), false);
+    countBtn.click();
+    await flush();
+    assert.equal(panelRow.classList.contains('is-open'), true);
+    assert.equal(env.fetchCalls.length, 1, 're-expanding reuses cached variations without extra AJAX');
+
+    // Clicking refresh forces a fresh AJAX request
+    panelRow.querySelector('button[aria-label="刷新变体"]').click();
+    await flush();
+    assert.equal(env.fetchCalls.length, 2, 'manual refresh button triggers fresh AJAX');
 });

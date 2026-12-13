@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Popover } from '@base-ui/react/popover';
 import { Toast } from '@base-ui/react/toast';
 import {
@@ -9,6 +9,7 @@ import {
     Box,
     Check,
     ChevronDown,
+    ChevronRight,
     Columns3,
     Copy,
     Download,
@@ -18,9 +19,12 @@ import {
     Filter,
     FolderTree,
     Image as ImageIcon,
+    KeyRound,
     Layers,
     LoaderCircle,
+    Lock,
     Pencil,
+    RefreshCw,
     RotateCcw,
     Search,
     SlidersHorizontal,
@@ -34,6 +38,7 @@ import { OptCheckbox, OptFilterDropdown, OptHoverPreview, OptToasts, joinClasses
 import {
     buildCsvTable,
     buildMarkdownTable,
+    buildVariationsMarkdownTable,
     copyToClipboard,
     formatDownloadTimestamp,
     triggerFileDownload,
@@ -217,6 +222,334 @@ function LinkCell({ url, onCopy }) {
     );
 }
 
+function VariationsSubPanel({
+    product,
+    state,
+    compact = false,
+    onRetry,
+    onRefresh,
+    onHoverPreview,
+    onClearHoverPreview,
+    onToast,
+}) {
+    const [query, setQuery] = useState('');
+    const [copiedKey, setCopiedKey] = useState('');
+
+    const items = state?.items || [];
+    const loading = Boolean(state?.loading);
+    const error = state?.error || '';
+    const searchable = items.length > 8;
+
+    const filtered = useMemo(() => {
+        const term = query.trim().toLowerCase();
+        if (!term) return items;
+        return items.filter(v => {
+            const hay = [
+                `#${v.id}`,
+                v.label,
+                v.sku,
+                v.stock_status,
+                ...(v.attributes || []).map(a => `${a.label} ${a.value}`),
+            ].join(' ').toLowerCase();
+            return hay.includes(term);
+        });
+    }, [items, query]);
+
+    const handleCopyText = async (key, text, message) => {
+        const ok = await copyToClipboard(text);
+        if (ok) {
+            setCopiedKey(key);
+            onToast?.(message, 'success');
+            window.setTimeout(() => setCopiedKey(prev => (prev === key ? '' : prev)), 1400);
+        } else {
+            onToast?.('复制失败，请检查剪贴板权限', 'error');
+        }
+    };
+
+    const handleCopyMarkdown = () => {
+        if (!filtered.length) return;
+        const md = buildVariationsMarkdownTable(product.name, filtered);
+        handleCopyText('__md__', md, `已复制 ${filtered.length} 个变体 Markdown`);
+    };
+
+    if (loading && !items.length) {
+        return (
+            <div className="opt-var-state">
+                <LoaderCircle size={15} strokeWidth={2} className="opt-spin" aria-hidden="true" />
+                <span>正在加载变体信息…</span>
+            </div>
+        );
+    }
+
+    if (error && !items.length) {
+        return (
+            <div className="opt-var-state is-error">
+                <span>{error}</span>
+                <button type="button" className="opt-btn opt-btn--sm" onClick={onRetry}>
+                    <RotateCcw size={12.5} strokeWidth={2} aria-hidden="true" />
+                    <span>重试</span>
+                </button>
+            </div>
+        );
+    }
+
+    if (!items.length) {
+        return (
+            <div className="opt-var-state">
+                <span>暂无可用变体</span>
+            </div>
+        );
+    }
+
+    if (compact) {
+        return (
+            <div className="opt-var-mobile-panel">
+                <div className="opt-var-subhead">
+                    <span className="opt-var-subhead-title opt-tabular">
+                        变体明细 ({filtered.length}{query ? ` / ${items.length}` : ''})
+                    </span>
+                    <div className="opt-var-subhead-actions">
+                        <button
+                            type="button"
+                            className="opt-btn opt-btn--sm"
+                            disabled={!filtered.length}
+                            onClick={handleCopyMarkdown}
+                        >
+                            {copiedKey === '__md__'
+                                ? <Check size={12} strokeWidth={2.3} aria-hidden="true" />
+                                : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
+                            <span>复制</span>
+                        </button>
+                    </div>
+                </div>
+                {searchable ? (
+                    <div className="opt-var-search">
+                        <Search size={13} strokeWidth={2} aria-hidden="true" />
+                        <input
+                            type="text"
+                            className="opt-var-search-input"
+                            value={query}
+                            placeholder="筛选变体属性、SKU…"
+                            aria-label={`筛选 ${product.name} 的变体`}
+                            onChange={e => setQuery(e.target.value)}
+                        />
+                        {query ? (
+                            <button type="button" className="opt-var-search-clear" aria-label="清空" onClick={() => setQuery('')}>
+                                <X size={12} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                        ) : null}
+                    </div>
+                ) : null}
+                <div className="opt-var-mobile-list">
+                    {filtered.map(v => (
+                        <div key={v.id} className={joinClasses('opt-var-mobile-item', !v.enabled && 'is-disabled')}>
+                            {v.cover_url ? (
+                                <div className="opt-var-thumb">
+                                    <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
+                                </div>
+                            ) : (
+                                <span className="opt-var-thumb opt-var-thumb--empty" aria-hidden="true">
+                                    <ImageIcon size={12} strokeWidth={1.7} />
+                                </span>
+                            )}
+                            <div className="opt-var-mobile-main">
+                                <div className="opt-var-mobile-top">
+                                    <span className="opt-var-attr-text">{v.label}</span>
+                                    {v.stock_status ? (
+                                        <span className="oyiso-badge opt-badge--xs" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
+                                            <span className="oyiso-badge-dot" aria-hidden="true" />
+                                            <span>{v.stock_status}{v.manage_stock && v.stock_quantity != null ? ` (${v.stock_quantity})` : ''}</span>
+                                        </span>
+                                    ) : null}
+                                </div>
+                                <div className="opt-var-mobile-meta">
+                                    <span className="opt-id">#{v.id}</span>
+                                    {!v.enabled ? <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span> : null}
+                                    {v.sku ? (
+                                        <button
+                                            type="button"
+                                            className={joinClasses('opt-code opt-code-btn', copiedKey === `sku-${v.id}` && 'is-copied')}
+                                            onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
+                                        >
+                                            {v.sku}
+                                        </button>
+                                    ) : null}
+                                    {v.regular_price ? <span className="opt-price">{v.regular_price}</span> : null}
+                                    {v.sale_price ? <span className="opt-price is-sale">{v.sale_price}</span> : null}
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="opt-var-card">
+            <div className="opt-var-subhead">
+                <div className="opt-var-subhead-start">
+                    <span className="opt-var-subhead-title">变体明细</span>
+                    <span className="opt-var-subhead-count opt-tabular">
+                        {query ? `${filtered.length} / ${items.length}` : items.length}
+                    </span>
+                    {searchable ? (
+                        <div className="opt-var-search">
+                            <Search size={13} strokeWidth={2} aria-hidden="true" />
+                            <input
+                                type="text"
+                                className="opt-var-search-input"
+                                value={query}
+                                placeholder="筛选属性、SKU、ID…"
+                                aria-label={`筛选 ${product.name} 的变体`}
+                                onChange={e => setQuery(e.target.value)}
+                            />
+                            {query ? (
+                                <button
+                                    type="button"
+                                    className="opt-var-search-clear"
+                                    aria-label="清空变体筛选"
+                                    onClick={() => setQuery('')}
+                                >
+                                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                            ) : null}
+                        </div>
+                    ) : null}
+                </div>
+                <div className="opt-var-subhead-actions">
+                    <button
+                        type="button"
+                        className="opt-btn opt-btn--sm"
+                        disabled={!filtered.length}
+                        onClick={handleCopyMarkdown}
+                    >
+                        {copiedKey === '__md__'
+                            ? <Check size={12.5} strokeWidth={2.3} aria-hidden="true" />
+                            : <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />}
+                        <span>{copiedKey === '__md__' ? '已复制' : '复制变体 Markdown'}</span>
+                    </button>
+                    <SettingsTooltip content="刷新变体" side="top">
+                        <button
+                            type="button"
+                            className="opt-btn opt-btn--sm opt-btn--icon-sm"
+                            aria-label="刷新变体"
+                            disabled={loading}
+                            onClick={onRefresh}
+                        >
+                            <RefreshCw size={12.5} strokeWidth={2} className={loading ? 'opt-spin' : undefined} aria-hidden="true" />
+                        </button>
+                    </SettingsTooltip>
+                </div>
+            </div>
+
+            {filtered.length === 0 ? (
+                <div className="opt-var-state">
+                    <span>没有匹配的变体</span>
+                </div>
+            ) : (
+                <table className="opt-var-table">
+                    <thead>
+                        <tr>
+                            <th className="opt-var-th-cover">封面</th>
+                            <th>变体属性</th>
+                            <th>SKU</th>
+                            <th className="is-num">常规价</th>
+                            <th className="is-num">销售价</th>
+                            <th>库存状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {filtered.map(v => {
+                            const attrs = Array.isArray(v.attributes) ? v.attributes : [];
+                            const skuCopied = copiedKey === `sku-${v.id}`;
+                            return (
+                                <tr key={v.id} data-variation-row={v.id} className={joinClasses(!v.enabled && 'is-disabled')}>
+                                    <td className="opt-var-td-cover">
+                                        {v.cover_url ? (
+                                            <div
+                                                className="opt-var-thumb"
+                                                onMouseEnter={e => onHoverPreview?.(e.currentTarget, v.cover_url, `${product.name} - ${v.label}`)}
+                                                onMouseLeave={onClearHoverPreview}
+                                            >
+                                                <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
+                                            </div>
+                                        ) : (
+                                            <span className="opt-var-thumb opt-var-thumb--empty" aria-hidden="true">
+                                                <ImageIcon size={12.5} strokeWidth={1.6} />
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td>
+                                        <div className="opt-var-attrs-cell">
+                                            <div className="opt-var-attr-chips">
+                                                {attrs.length > 0 ? attrs.map((a, idx) => (
+                                                    <span key={idx} className="opt-var-attr-chip">
+                                                        {attrs.length > 1 && a.label ? (
+                                                            <span className="opt-var-attr-k">{a.label}</span>
+                                                        ) : null}
+                                                        <span className="opt-var-attr-v">{a.value}</span>
+                                                    </span>
+                                                )) : (
+                                                    <span className="opt-var-attr-chip">
+                                                        <span className="opt-var-attr-v">{v.label}</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className="opt-id">#{v.id}</span>
+                                            {!v.enabled ? (
+                                                <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span>
+                                            ) : null}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {v.sku ? (
+                                            <SettingsTooltip content={skuCopied ? '已复制 SKU' : '点击复制 SKU'} side="top">
+                                                <button
+                                                    type="button"
+                                                    className={joinClasses('opt-code opt-code-btn', skuCopied && 'is-copied')}
+                                                    onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
+                                                >
+                                                    {v.sku}
+                                                </button>
+                                            </SettingsTooltip>
+                                        ) : (
+                                            <span className="opt-empty-dash">-</span>
+                                        )}
+                                    </td>
+                                    <td className="is-num">
+                                        {v.regular_price
+                                            ? <span className="opt-price">{v.regular_price}</span>
+                                            : <span className="opt-empty-dash">-</span>}
+                                    </td>
+                                    <td className="is-num">
+                                        {v.sale_price
+                                            ? <span className="opt-price is-sale">{v.sale_price}</span>
+                                            : <span className="opt-empty-dash">-</span>}
+                                    </td>
+                                    <td>
+                                        {v.stock_status ? (
+                                            <span className="oyiso-badge" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
+                                                <span className="oyiso-badge-dot" aria-hidden="true" />
+                                                <span>
+                                                    {v.stock_status}
+                                                    {v.manage_stock && v.stock_quantity != null ? ` · ${v.stock_quantity}` : ''}
+                                                </span>
+                                            </span>
+                                        ) : (
+                                            <span className="opt-empty-dash">-</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            )}
+        </div>
+    );
+}
+
 export function ProductTableApp({ initialData }) {
     const columns = useMemo(() => initialData.columns || [], [initialData.columns]);
     const isAdmin = Boolean(initialData.is_admin);
@@ -240,10 +573,22 @@ export function ProductTableApp({ initialData }) {
     const [importOpen, setImportOpen] = useState(false);
     const [specsProduct, setSpecsProduct] = useState(null);
     const [hoverPreview, setHoverPreview] = useState(null);
+    const [expandedIds, setExpandedIds] = useState(() => new Set());
+    const [variationsMap, setVariationsMap] = useState(() => {
+        const init = {};
+        (initialData.rows || []).forEach(r => {
+            if (Array.isArray(r.variations) && r.variations.length > 0) {
+                init[r.product_id] = { items: r.variations, loading: false, loaded: true, error: '' };
+            }
+        });
+        return init;
+    });
 
     const lastCheckedIdRef = useRef(0);
     const previewTimerRef = useRef(0);
     const searchInputRef = useRef(null);
+    const variationsMapRef = useRef(variationsMap);
+    variationsMapRef.current = variationsMap;
 
     const showToast = useCallback((title, tone = 'success') => {
         if (!title) return;
@@ -579,6 +924,7 @@ export function ProductTableApp({ initialData }) {
             const body = new URLSearchParams();
             body.append('action', ajax.export_json_action);
             body.append('nonce', ajax.export_nonce);
+            if (ajax.access_key) body.append('access_key', ajax.access_key);
             body.append('product_ids', JSON.stringify(exportTargetRows.map(r => r.product_id)));
 
             const resp = await fetch(ajax.url, {
@@ -602,6 +948,88 @@ export function ProductTableApp({ initialData }) {
         }
     };
 
+    const loadVariations = useCallback(async (productId, force = false) => {
+        const current = variationsMapRef.current[productId];
+        if (!force && (current?.loading || current?.loaded)) return;
+
+        const ajax = initialData.ajax;
+        if (!ajax?.url || !ajax?.variations_action) return;
+
+        setVariationsMap(prev => ({
+            ...prev,
+            [productId]: {
+                items: prev[productId]?.items || [],
+                loading: true,
+                loaded: Boolean(prev[productId]?.loaded),
+                error: '',
+            },
+        }));
+
+        try {
+            const body = new URLSearchParams();
+            body.append('action', ajax.variations_action);
+            body.append('nonce', ajax.export_nonce);
+            if (ajax.access_key) body.append('access_key', ajax.access_key);
+            body.append('product_id', String(productId));
+
+            const resp = await fetch(ajax.url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+            });
+            const json = await resp.json();
+            if (!resp.ok || !json?.success || !Array.isArray(json.data?.variations)) {
+                setVariationsMap(prev => ({
+                    ...prev,
+                    [productId]: {
+                        items: prev[productId]?.items || [],
+                        loading: false,
+                        loaded: false,
+                        error: json?.data?.message || '变体信息加载失败，请重试',
+                    },
+                }));
+                return;
+            }
+            setVariationsMap(prev => ({
+                ...prev,
+                [productId]: {
+                    items: json.data.variations,
+                    loading: false,
+                    loaded: true,
+                    error: '',
+                },
+            }));
+        } catch {
+            setVariationsMap(prev => ({
+                ...prev,
+                [productId]: {
+                    items: prev[productId]?.items || [],
+                    loading: false,
+                    loaded: false,
+                    error: '网络异常，无法获取变体信息',
+                },
+            }));
+        }
+    }, [initialData.ajax]);
+
+    const toggleExpandVariations = useCallback(productId => {
+        let shouldLoad = false;
+        setExpandedIds(prev => {
+            const next = new Set(prev);
+            if (next.has(productId)) {
+                next.delete(productId);
+            } else {
+                next.add(productId);
+                shouldLoad = true;
+            }
+            return next;
+        });
+        if (shouldLoad) {
+            loadVariations(productId, false);
+        }
+    }, [loadVariations]);
+
     const handleRefreshRows = useCallback(async () => {
         const ajax = initialData.ajax;
         if (!isAdmin || !ajax?.url || !ajax?.refresh_action) return;
@@ -620,6 +1048,8 @@ export function ProductTableApp({ initialData }) {
                 setRows(json.data.rows);
                 if (json.data.summary) setSummary(json.data.summary);
                 setSelectedIds(new Set());
+                setExpandedIds(new Set());
+                setVariationsMap({});
             }
         } catch {
             // Non-fatal: user can manually refresh
@@ -667,9 +1097,21 @@ export function ProductTableApp({ initialData }) {
                         </div>
                         <div className="opt-name-meta">
                             <span className="opt-id">#{row.product_id}</span>
-                            {row.variation_count > 0 ? (
-                                <span className="opt-var-count">{row.variation_count} 变体</span>
-                            ) : null}
+                            {row.variation_count > 0 ? (() => {
+                                const isExpanded = expandedIds.has(row.product_id);
+                                return (
+                                    <button
+                                        type="button"
+                                        className={joinClasses('opt-var-count-btn', isExpanded && 'is-open')}
+                                        data-action="toggle-variations"
+                                        aria-expanded={isExpanded}
+                                        onClick={() => toggleExpandVariations(row.product_id)}
+                                    >
+                                        <ChevronRight size={11} strokeWidth={2.3} className="opt-var-count-caret" aria-hidden="true" />
+                                        <span>{row.variation_count} 变体</span>
+                                    </button>
+                                );
+                            })() : null}
                             {isAdmin && row.status_key && row.status_key !== 'publish' ? (
                                 <span className="oyiso-badge opt-badge--xs" data-tone={STATUS_TONES[row.status_key] || 'neutral'}>
                                     <span className="oyiso-badge-dot" aria-hidden="true" />
@@ -779,6 +1221,17 @@ export function ProductTableApp({ initialData }) {
                                     >
                                         <span className="opt-meta-date opt-tabular">{summary.generated_short}</span>
                                     </SettingsTooltip>
+                                ) : null}
+                                {summary.access_mode === 'admin' ? (
+                                    <span className="oyiso-badge opt-badge--xs" data-tone="default">
+                                        <Lock size={10.5} strokeWidth={2.2} aria-hidden="true" />
+                                        <span>仅管理员</span>
+                                    </span>
+                                ) : summary.access_mode === 'token' ? (
+                                    <span className="oyiso-badge opt-badge--xs" data-tone="warning">
+                                        <KeyRound size={10.5} strokeWidth={2.2} aria-hidden="true" />
+                                        <span>密钥保护</span>
+                                    </span>
                                 ) : null}
                             </div>
                         </div>
@@ -1082,113 +1535,214 @@ export function ProductTableApp({ initialData }) {
                         ) : (
                             <>
                                 {/* Desktop / Tablet Editorial Table */}
-                                <div className="opt-table-wrap">
-                                    <OverlayScrollBox
-                                        className="opt-table-scroll"
-                                        viewportClassName="opt-table-viewport"
-                                        contentClassName="opt-table-content"
-                                        options={{ overflow: { x: 'scroll', y: 'hidden' } }}
-                                    >
-                                        <table className="opt-table">
-                                            <thead>
-                                                <tr>
-                                                    <th className="opt-th-check">
-                                                        <div
-                                                            className="opt-check-zone"
-                                                            onClick={e => {
-                                                                e.preventDefault();
-                                                                toggleAllVisible(!allVisibleChecked);
-                                                            }}
-                                                        >
-                                                            <OptCheckbox
-                                                                checked={allVisibleChecked}
-                                                                indeterminate={someVisibleChecked}
-                                                                ariaLabel="全选当前列表商品"
-                                                                onClick={e => e.stopPropagation()}
-                                                                onCheckedChange={toggleAllVisible}
-                                                            />
-                                                        </div>
-                                                    </th>
-                                                    {activeColumns.map(col => {
-                                                        const sortable = SORTABLE_COLUMNS.has(col.key);
-                                                        const isSorted = sort.key === col.key;
-                                                        const isRight = NUMERIC_RIGHT_COLUMNS.has(col.key);
-                                                        return (
-                                                            <th
-                                                                key={col.key}
-                                                                data-column-key={col.key}
-                                                                className={joinClasses(isRight && 'is-num')}
-                                                                aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                                                            >
-                                                                {sortable ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        className={joinClasses('opt-th-sort', isSorted && 'is-sorted')}
-                                                                        onClick={() => toggleSort(col.key)}
-                                                                    >
-                                                                        <span>{col.label}</span>
-                                                                        {isSorted
-                                                                            ? (sort.dir === 'asc'
-                                                                                ? <ArrowUp size={12.5} strokeWidth={2.2} aria-hidden="true" />
-                                                                                : <ArrowDown size={12.5} strokeWidth={2.2} aria-hidden="true" />)
-                                                                            : <ArrowUpDown size={12} strokeWidth={1.8} className="opt-th-sort-idle" aria-hidden="true" />}
-                                                                    </button>
-                                                                ) : (
-                                                                    col.label
-                                                                )}
-                                                            </th>
-                                                        );
-                                                    })}
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {filteredAndSortedRows.map(row => {
-                                                    const isSelected = visibleIdSet.has(row.product_id) && selectedIds.has(row.product_id);
-                                                    return (
-                                                        <tr
-                                                            key={row.product_id}
-                                                            data-product-row={row.product_id}
-                                                            className={joinClasses(isSelected && 'is-selected')}
-                                                        >
-                                                            <td className="opt-td-check">
+                                {(() => {
+                                    const variableVisibleRows = filteredAndSortedRows.filter(r => r.variation_count > 0);
+                                    const hasAnyVariable = variableVisibleRows.length > 0;
+                                    const allVarsExpanded = hasAnyVariable && variableVisibleRows.every(r => expandedIds.has(r.product_id));
+                                    const totalColSpan = activeColumns.length + 1 + (hasAnyVariable ? 1 : 0);
+
+                                    const toggleAllVariations = () => {
+                                        if (allVarsExpanded) {
+                                            setExpandedIds(prev => {
+                                                const next = new Set(prev);
+                                                variableVisibleRows.forEach(r => next.delete(r.product_id));
+                                                return next;
+                                            });
+                                        } else {
+                                            setExpandedIds(prev => {
+                                                const next = new Set(prev);
+                                                variableVisibleRows.forEach(r => next.add(r.product_id));
+                                                return next;
+                                            });
+                                            variableVisibleRows.forEach(r => loadVariations(r.product_id, false));
+                                        }
+                                    };
+
+                                    return (
+                                        <div className="opt-table-wrap">
+                                            <OverlayScrollBox
+                                                className="opt-table-scroll"
+                                                viewportClassName="opt-table-viewport"
+                                                contentClassName="opt-table-content"
+                                                options={{ overflow: { x: 'scroll', y: 'hidden' } }}
+                                            >
+                                                <table className="opt-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th className="opt-th-check">
                                                                 <div
                                                                     className="opt-check-zone"
-                                                                    onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
                                                                     onClick={e => {
                                                                         e.preventDefault();
-                                                                        toggleRowSelect(row.product_id, e.shiftKey);
+                                                                        toggleAllVisible(!allVisibleChecked);
                                                                     }}
                                                                 >
                                                                     <OptCheckbox
-                                                                        checked={isSelected}
-                                                                        ariaLabel={`选择 ${row.name}`}
-                                                                        onClick={e => {
-                                                                            e.stopPropagation();
-                                                                            if (e.shiftKey) {
-                                                                                e.preventDefault();
-                                                                                toggleRowSelect(row.product_id, true);
-                                                                            }
-                                                                        }}
-                                                                        onCheckedChange={() => toggleRowSelect(row.product_id, false)}
+                                                                        checked={allVisibleChecked}
+                                                                        indeterminate={someVisibleChecked}
+                                                                        ariaLabel="全选当前列表商品"
+                                                                        onClick={e => e.stopPropagation()}
+                                                                        onCheckedChange={toggleAllVisible}
                                                                     />
                                                                 </div>
-                                                            </td>
-                                                            {activeColumns.map(col => (
-                                                                <td
-                                                                    key={col.key}
-                                                                    data-column-key={col.key}
-                                                                    className={joinClasses(NUMERIC_RIGHT_COLUMNS.has(col.key) && 'is-num')}
-                                                                >
-                                                                    {renderCell(col.key, row)}
-                                                                </td>
-                                                            ))}
+                                                            </th>
+                                                            {hasAnyVariable ? (
+                                                                <th className="opt-th-expand" aria-label="展开变体">
+                                                                    {variableVisibleRows.length > 1 ? (
+                                                                        <SettingsTooltip content={allVarsExpanded ? '收起全部变体' : '展开全部变体'} side="top">
+                                                                            <button
+                                                                                type="button"
+                                                                                className={joinClasses('opt-expand-btn', allVarsExpanded && 'is-open')}
+                                                                                aria-label={allVarsExpanded ? '收起全部变体' : '展开全部变体'}
+                                                                                aria-expanded={allVarsExpanded}
+                                                                                onClick={toggleAllVariations}
+                                                                            >
+                                                                                <ChevronRight size={14} strokeWidth={2.1} aria-hidden="true" />
+                                                                            </button>
+                                                                        </SettingsTooltip>
+                                                                    ) : null}
+                                                                </th>
+                                                            ) : null}
+                                                            {activeColumns.map(col => {
+                                                                const sortable = SORTABLE_COLUMNS.has(col.key);
+                                                                const isSorted = sort.key === col.key;
+                                                                const isRight = NUMERIC_RIGHT_COLUMNS.has(col.key);
+                                                                return (
+                                                                    <th
+                                                                        key={col.key}
+                                                                        data-column-key={col.key}
+                                                                        className={joinClasses(isRight && 'is-num')}
+                                                                        aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                                                                    >
+                                                                        {sortable ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                className={joinClasses('opt-th-sort', isSorted && 'is-sorted')}
+                                                                                onClick={() => toggleSort(col.key)}
+                                                                            >
+                                                                                <span>{col.label}</span>
+                                                                                {isSorted
+                                                                                    ? (sort.dir === 'asc'
+                                                                                        ? <ArrowUp size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                                                                                        : <ArrowDown size={12.5} strokeWidth={2.2} aria-hidden="true" />)
+                                                                                    : <ArrowUpDown size={12} strokeWidth={1.8} className="opt-th-sort-idle" aria-hidden="true" />}
+                                                                            </button>
+                                                                        ) : (
+                                                                            col.label
+                                                                        )}
+                                                                    </th>
+                                                                );
+                                                            })}
                                                         </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </OverlayScrollBox>
-                                </div>
+                                                    </thead>
+                                                    <tbody>
+                                                        {filteredAndSortedRows.map(row => {
+                                                            const isSelected = visibleIdSet.has(row.product_id) && selectedIds.has(row.product_id);
+                                                            const isVariable = row.variation_count > 0;
+                                                            const isExpanded = isVariable && expandedIds.has(row.product_id);
+                                                            const varState = variationsMap[row.product_id];
+                                                            const hasMountedPanel = isExpanded || Boolean(varState);
+
+                                                            return (
+                                                                <Fragment key={row.product_id}>
+                                                                    <tr
+                                                                        data-product-row={row.product_id}
+                                                                        className={joinClasses(
+                                                                            isSelected && 'is-selected',
+                                                                            isExpanded && 'is-expanded'
+                                                                        )}
+                                                                    >
+                                                                        <td className="opt-td-check">
+                                                                            <div
+                                                                                className="opt-check-zone"
+                                                                                onMouseDown={e => { if (e.shiftKey) e.preventDefault(); }}
+                                                                                onClick={e => {
+                                                                                    e.preventDefault();
+                                                                                    toggleRowSelect(row.product_id, e.shiftKey);
+                                                                                }}
+                                                                            >
+                                                                                <OptCheckbox
+                                                                                    checked={isSelected}
+                                                                                    ariaLabel={`选择 ${row.name}`}
+                                                                                    onClick={e => {
+                                                                                        e.stopPropagation();
+                                                                                        if (e.shiftKey) {
+                                                                                            e.preventDefault();
+                                                                                            toggleRowSelect(row.product_id, true);
+                                                                                        }
+                                                                                    }}
+                                                                                    onCheckedChange={() => toggleRowSelect(row.product_id, false)}
+                                                                                />
+                                                                            </div>
+                                                                        </td>
+                                                                        {hasAnyVariable ? (
+                                                                            <td className="opt-td-expand">
+                                                                                {isVariable ? (
+                                                                                    <SettingsTooltip content={isExpanded ? '收起变体' : `展开 ${row.variation_count} 个变体`} side="top">
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className={joinClasses('opt-expand-btn', isExpanded && 'is-open')}
+                                                                                            data-action="expand-variations"
+                                                                                            aria-label={isExpanded ? `收起 ${row.name} 的变体` : `展开 ${row.name} 的变体`}
+                                                                                            aria-expanded={isExpanded}
+                                                                                            onClick={() => toggleExpandVariations(row.product_id)}
+                                                                                        >
+                                                                                            <ChevronRight size={14} strokeWidth={2.1} aria-hidden="true" />
+                                                                                        </button>
+                                                                                    </SettingsTooltip>
+                                                                                ) : null}
+                                                                            </td>
+                                                                        ) : null}
+                                                                        {activeColumns.map(col => (
+                                                                            <td
+                                                                                key={col.key}
+                                                                                data-column-key={col.key}
+                                                                                className={joinClasses(NUMERIC_RIGHT_COLUMNS.has(col.key) && 'is-num')}
+                                                                            >
+                                                                                {renderCell(col.key, row)}
+                                                                            </td>
+                                                                        ))}
+                                                                    </tr>
+                                                                    {isVariable ? (
+                                                                        <tr
+                                                                            data-variations-panel={row.product_id}
+                                                                            className={joinClasses(
+                                                                                'opt-var-row',
+                                                                                isExpanded && 'is-open',
+                                                                                isSelected && 'is-parent-selected'
+                                                                            )}
+                                                                            aria-hidden={!isExpanded}
+                                                                        >
+                                                                            <td colSpan={totalColSpan} className="opt-var-row-cell">
+                                                                                <div className="opt-var-collapse">
+                                                                                    <div className="opt-var-collapse-inner">
+                                                                                        {hasMountedPanel ? (
+                                                                                            <div className="opt-var-panel-wrap">
+                                                                                                <VariationsSubPanel
+                                                                                                    product={row}
+                                                                                                    state={varState}
+                                                                                                    onRetry={() => loadVariations(row.product_id, true)}
+                                                                                                    onRefresh={() => loadVariations(row.product_id, true)}
+                                                                                                    onHoverPreview={showHoverPreview}
+                                                                                                    onClearHoverPreview={clearHoverPreview}
+                                                                                                    onToast={showToast}
+                                                                                                />
+                                                                                            </div>
+                                                                                        ) : null}
+                                                                                    </div>
+                                                                                </div>
+                                                                            </td>
+                                                                        </tr>
+                                                                    ) : null}
+                                                                </Fragment>
+                                                            );
+                                                        })}
+                                                    </tbody>
+                                                </table>
+                                            </OverlayScrollBox>
+                                        </div>
+                                    );
+                                })()}
 
                                 {/* Mobile Scannable Card List (<= 720px) */}
                                 <div className="opt-cards" aria-label="产品列表">
@@ -1277,6 +1831,31 @@ export function ProductTableApp({ initialData }) {
                                                         {renderCell('specs', row)}
                                                     </div>
                                                 ) : null}
+
+                                                {row.variation_count > 0 ? (() => {
+                                                    const isExpanded = expandedIds.has(row.product_id);
+                                                    const varState = variationsMap[row.product_id];
+                                                    return (
+                                                        <div className={joinClasses('opt-card-vars', isExpanded && 'is-open')}>
+                                                            <div className="opt-var-collapse">
+                                                                <div className="opt-var-collapse-inner">
+                                                                    {isExpanded || varState ? (
+                                                                        <div className="opt-card-vars-body">
+                                                                            <VariationsSubPanel
+                                                                                product={row}
+                                                                                state={varState}
+                                                                                compact
+                                                                                onRetry={() => loadVariations(row.product_id, true)}
+                                                                                onRefresh={() => loadVariations(row.product_id, true)}
+                                                                                onToast={showToast}
+                                                                            />
+                                                                        </div>
+                                                                    ) : null}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })() : null}
                                             </article>
                                         );
                                     })}

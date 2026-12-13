@@ -18,6 +18,20 @@ if (!function_exists('oyiso_wc_product_table_sanitize_extra_fields')) {
     }
 }
 
+if (!function_exists('oyiso_wc_product_table_sanitize_access_mode')) {
+    function oyiso_wc_product_table_sanitize_access_mode($value): string
+    {
+        return Oyiso_WC_Product_Table::sanitizeAccessMode($value);
+    }
+}
+
+if (!function_exists('oyiso_wc_product_table_sanitize_access_key')) {
+    function oyiso_wc_product_table_sanitize_access_key($value): string
+    {
+        return Oyiso_WC_Product_Table::sanitizeAccessKey($value);
+    }
+}
+
 if (!class_exists('Oyiso_WC_Product_Table')) {
     final class Oyiso_WC_Product_Table
     {
@@ -26,10 +40,14 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         private const REWRITE_STATE_OPTION = 'oyiso_wc_product_table_rewrite_state';
         private const QUERY_VAR = 'oyiso_wc_product_table';
         private const EXPORT_JSON_ACTION = 'oyiso_wc_product_table_export_json';
+        private const VARIATIONS_ACTION = 'oyiso_wc_product_table_variations';
         private const REFRESH_ROWS_ACTION = 'oyiso_wc_product_table_rows';
         private const IMPORT_ITEM_ACTION = 'oyiso_wc_product_table_import_item';
         private const EXPORT_NONCE_ACTION = 'oyiso_wc_product_table_export';
         private const IMPORT_NONCE_ACTION = 'oyiso_wc_product_table_import';
+        private const ACCESS_KEY_QUERY_PARAM = 'key';
+        private const ACCESS_KEY_COOKIE = 'oyiso_wc_pt_key';
+        private const ACCESS_MODES = ['public', 'admin', 'token'];
         private const DEFAULT_SLUG = 'product-table';
         private const DEFAULT_EXTRA_FIELDS = [
             'cover',
@@ -98,6 +116,8 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
             add_action('wp_ajax_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
             add_action('wp_ajax_nopriv_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
+            add_action('wp_ajax_' . self::VARIATIONS_ACTION, [self::class, 'ajaxGetVariations']);
+            add_action('wp_ajax_nopriv_' . self::VARIATIONS_ACTION, [self::class, 'ajaxGetVariations']);
             add_action('wp_ajax_' . self::REFRESH_ROWS_ACTION, [self::class, 'ajaxGetRows']);
             add_action('wp_ajax_' . self::IMPORT_ITEM_ACTION, [self::class, 'ajaxImportItem']);
         }
@@ -153,14 +173,12 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return $redirect_url;
             }
 
-            $canonical_url = self::getRouteUrl();
-            $normalized_requested_url = self::normalizeUrlWithoutTrailingSlash($requested_url);
-
-            if ($normalized_requested_url === $canonical_url) {
+            $normalized_requested_url = self::normalizeUrlWithoutTrailingSlash((string) $requested_url);
+            if ($normalized_requested_url === (string) $requested_url) {
                 return false;
             }
 
-            return $canonical_url;
+            return $normalized_requested_url;
         }
 
         public static function enqueueAssets(): void
@@ -255,15 +273,16 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
 
             $is_fallback_query = isset($_GET[self::QUERY_VAR]);
-            $canonical_url = self::getRouteUrl();
             $requested_url = self::getCurrentRequestUrl();
+            $normalized_url = $requested_url !== '' ? self::normalizeUrlWithoutTrailingSlash($requested_url) : '';
 
-            if (!$is_fallback_query && $requested_url !== '' && self::normalizeUrlWithoutTrailingSlash($requested_url) !== $requested_url) {
-                wp_safe_redirect($canonical_url, 301);
+            if (!$is_fallback_query && $requested_url !== '' && $normalized_url !== $requested_url) {
+                wp_safe_redirect($normalized_url, 301);
                 exit;
             }
 
-            if (!self::getSettings()['enabled']) {
+            $settings = self::getSettings();
+            if (!$settings['enabled']) {
                 global $wp_query;
 
                 if ($wp_query instanceof WP_Query) {
@@ -285,8 +304,33 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 header('X-Robots-Tag: noindex, nofollow', true);
             }
 
-            status_header(200);
             nocache_headers();
+
+            if (!self::canCurrentViewerAccess()) {
+                status_header(403);
+                $provided_key = self::getProvidedAccessKey();
+                self::renderAccessGate($settings['access_mode'], $provided_key !== '');
+                exit;
+            }
+
+            if (
+                $settings['access_mode'] === 'token'
+                && !self::isAdminViewer()
+                && $settings['access_key'] !== ''
+                && isset($_GET[self::ACCESS_KEY_QUERY_PARAM])
+                && !headers_sent()
+            ) {
+                $cookie_value = hash_hmac('sha256', $settings['access_key'], wp_salt('auth'));
+                setcookie(self::ACCESS_KEY_COOKIE, $cookie_value, [
+                    'expires' => time() + 12 * HOUR_IN_SECONDS,
+                    'path' => '/',
+                    'secure' => is_ssl(),
+                    'httponly' => true,
+                    'samesite' => 'Lax',
+                ]);
+            }
+
+            status_header(200);
             remove_action('wp_head', 'wp_custom_css_cb', 101);
 
             require __DIR__ . '/template.php';
@@ -429,8 +473,12 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             $ajax = [
                 'url' => admin_url('admin-ajax.php'),
                 'export_json_action' => self::EXPORT_JSON_ACTION,
+                'variations_action' => self::VARIATIONS_ACTION,
                 'export_nonce' => wp_create_nonce(self::EXPORT_NONCE_ACTION),
             ];
+            if ($settings['access_mode'] === 'token' && $settings['access_key'] !== '' && self::canCurrentViewerAccess()) {
+                $ajax['access_key'] = $settings['access_key'];
+            }
             if ($is_admin) {
                 $ajax['refresh_action'] = self::REFRESH_ROWS_ACTION;
                 $ajax['import_action'] = self::IMPORT_ITEM_ACTION;
@@ -444,6 +492,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 'summary' => array_merge($summary, [
                     'total_count' => count($rows),
                     'generated_short' => date('m-d', strtotime($summary['generated_at'])),
+                    'access_mode' => $settings['access_mode'],
                 ]),
                 'columns' => $column_list,
                 'status_filters' => $is_admin ? self::POST_STATUS_LABELS : (object) [],
@@ -462,6 +511,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             if (!self::getSettings()['enabled']) {
                 wp_send_json_error(['message' => '商品信息表未启用。'], 403);
             }
+            if (!self::canCurrentViewerAccess()) {
+                wp_send_json_error(['message' => '无权访问商品信息表。'], 403);
+            }
             if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
                 wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
             }
@@ -475,6 +527,119 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
             $payload = Oyiso_WC_Product_Table_Importer::buildJsonExport($ids, self::isAdminViewer());
             wp_send_json_success($payload);
+        }
+
+        public static function ajaxGetVariations(): void
+        {
+            if (!self::getSettings()['enabled']) {
+                wp_send_json_error(['message' => '商品信息表未启用。'], 403);
+            }
+            if (!self::canCurrentViewerAccess()) {
+                wp_send_json_error(['message' => '无权访问商品信息表。'], 403);
+            }
+            if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
+                wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
+            }
+            if (!self::isWooCommerceAvailable()) {
+                wp_send_json_error(['message' => '未检测到 WooCommerce。'], 400);
+            }
+
+            $product_id = absint($_POST['product_id'] ?? 0);
+            if ($product_id <= 0) {
+                wp_send_json_error(['message' => '无效的商品 ID。'], 400);
+            }
+
+            $is_admin = self::isAdminViewer();
+            $status = (string) get_post_status($product_id);
+            $allowed_statuses = $is_admin ? self::ADMIN_POST_STATUSES : ['publish'];
+            if (!in_array($status, $allowed_statuses, true)) {
+                wp_send_json_error(['message' => '商品不存在或无权查看。'], 404);
+            }
+            if (!$is_admin && post_password_required($product_id)) {
+                wp_send_json_error(['message' => '商品受密码保护。'], 403);
+            }
+
+            $product = wc_get_product($product_id);
+            if (!$product || !$product->is_type('variable')) {
+                wp_send_json_success(['product_id' => $product_id, 'variations' => []]);
+            }
+
+            $child_ids = $is_admin
+                ? (array) $product->get_children()
+                : (method_exists($product, 'get_visible_children') ? (array) $product->get_visible_children() : (array) $product->get_children());
+
+            $variations = [];
+            foreach ($child_ids as $child_id) {
+                $variation = wc_get_product((int) $child_id);
+                if (!$variation || !$variation->is_type('variation')) {
+                    continue;
+                }
+                $var_status = (string) $variation->get_status();
+                if (!$is_admin && $var_status !== 'publish') {
+                    continue;
+                }
+
+                $attrs = [];
+                $value_parts = [];
+                foreach ((array) $variation->get_attributes() as $attr_key => $attr_val) {
+                    $attr_label = function_exists('wc_attribute_label')
+                        ? (string) wc_attribute_label((string) $attr_key, $product)
+                        : (string) $attr_key;
+                    $val_str = trim((string) $attr_val);
+                    if ($val_str !== '' && taxonomy_exists((string) $attr_key)) {
+                        $term = get_term_by('slug', $val_str, (string) $attr_key);
+                        if ($term instanceof WP_Term) {
+                            $val_str = (string) $term->name;
+                        }
+                    }
+                    $display_val = $val_str !== '' ? $val_str : '任意';
+                    $attrs[] = [
+                        'label' => trim($attr_label),
+                        'value' => $display_val,
+                    ];
+                    $value_parts[] = $display_val;
+                }
+
+                $reg_raw = (string) $variation->get_regular_price();
+                $sale_raw = (string) $variation->get_sale_price();
+                $stock_key = (string) $variation->get_stock_status();
+                $manage_stock = (bool) $variation->get_manage_stock();
+                $stock_qty = $manage_stock ? $variation->get_stock_quantity() : null;
+
+                $var_img_id = (int) $variation->get_image_id('edit');
+                $cover_url = '';
+                $cover_thumb_url = '';
+                if ($var_img_id > 0) {
+                    if (function_exists('wp_get_original_image_url')) {
+                        $cover_url = (string) wp_get_original_image_url($var_img_id);
+                    }
+                    if ($cover_url === '') {
+                        $cover_url = (string) wp_get_attachment_image_url($var_img_id, 'full');
+                    }
+                    $cover_thumb_url = (string) (wp_get_attachment_image_url($var_img_id, 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($var_img_id, 'thumbnail') ?: $cover_url);
+                }
+
+                $variations[] = [
+                    'id' => (int) $variation->get_id(),
+                    'label' => !empty($value_parts) ? implode(' / ', $value_parts) : ('#' . (int) $variation->get_id()),
+                    'attributes' => $attrs,
+                    'sku' => trim((string) $variation->get_sku()),
+                    'regular_price' => $reg_raw !== '' ? self::formatPriceAmount($reg_raw) : '',
+                    'sale_price' => $sale_raw !== '' ? self::formatPriceAmount($sale_raw) : '',
+                    'stock_status' => self::getStockStatusLabel($stock_key),
+                    'stock_status_key' => $stock_key,
+                    'manage_stock' => $manage_stock,
+                    'stock_quantity' => $stock_qty !== null ? (int) $stock_qty : null,
+                    'enabled' => $var_status === 'publish',
+                    'cover_url' => $cover_url,
+                    'cover_thumb_url' => $cover_thumb_url,
+                ];
+            }
+
+            wp_send_json_success([
+                'product_id' => $product_id,
+                'variations' => $variations,
+            ]);
         }
 
         public static function ajaxGetRows(): void
@@ -524,9 +689,134 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
         public static function sanitizeSlug($value): string
         {
-            $slug = sanitize_title((string) $value);
+            $raw = trim((string) $value);
+            if ($raw === '') {
+                return self::DEFAULT_SLUG;
+            }
+            $segments = array_values(array_filter(array_map(
+                static fn(string $seg): string => sanitize_title($seg),
+                explode('/', str_replace('\\', '/', $raw))
+            ), static fn(string $seg): bool => $seg !== ''));
 
-            return $slug !== '' ? $slug : self::DEFAULT_SLUG;
+            return !empty($segments) ? implode('/', $segments) : self::DEFAULT_SLUG;
+        }
+
+        public static function sanitizeAccessMode($value): string
+        {
+            $mode = sanitize_key((string) $value);
+
+            return in_array($mode, self::ACCESS_MODES, true) ? $mode : 'public';
+        }
+
+        public static function sanitizeAccessKey($value): string
+        {
+            $clean = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $value);
+
+            return substr((string) $clean, 0, 64);
+        }
+
+        public static function canCurrentViewerAccess(): bool
+        {
+            $settings = self::getSettings();
+            $mode = $settings['access_mode'];
+
+            if ($mode === 'public') {
+                return true;
+            }
+
+            if (self::isAdminViewer()) {
+                return true;
+            }
+
+            if ($mode === 'admin') {
+                return false;
+            }
+
+            // Token access mode
+            $expected = $settings['access_key'];
+            if ($expected === '') {
+                return false;
+            }
+
+            $provided = self::getProvidedAccessKey();
+            if ($provided !== '' && hash_equals($expected, $provided)) {
+                return true;
+            }
+
+            if (!empty($_COOKIE[self::ACCESS_KEY_COOKIE])) {
+                $cookie_raw = (string) wp_unslash($_COOKIE[self::ACCESS_KEY_COOKIE]);
+                $expected_hash = hash_hmac('sha256', $expected, wp_salt('auth'));
+                if (hash_equals($expected_hash, $cookie_raw)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static function getProvidedAccessKey(): string
+        {
+            if (isset($_GET[self::ACCESS_KEY_QUERY_PARAM])) {
+                return self::sanitizeAccessKey(wp_unslash((string) $_GET[self::ACCESS_KEY_QUERY_PARAM]));
+            }
+            if (isset($_POST['access_key'])) {
+                return self::sanitizeAccessKey(wp_unslash((string) $_POST['access_key']));
+            }
+
+            return '';
+        }
+
+        private static function renderAccessGate(string $mode, bool $invalid_key = false): void
+        {
+            $site_name = get_bloginfo('name');
+            $route_url = self::getRouteUrl();
+            $login_url = wp_login_url(self::getCurrentRequestUrl() ?: $route_url);
+            $is_token = $mode === 'token';
+            $title = $is_token ? '需要访问密钥 - ' . $site_name : '仅管理员可访问 - ' . $site_name;
+            ?><!doctype html>
+<html <?php language_attributes(); ?>>
+<head>
+    <meta charset="<?php bloginfo('charset'); ?>">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title><?php echo esc_html($title); ?></title>
+    <style>
+        *{box-sizing:border-box}
+        body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#fff;color:#141926;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+        .gate{width:min(380px,100%);padding:28px 24px;border:1px solid #e5ebf4;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+        .gate h1{margin:0 0 6px;font-size:16px;font-weight:600;color:#141926}
+        .gate p{margin:0 0 18px;font-size:13px;color:#76829a;line-height:1.55}
+        .gate-form{display:flex;gap:8px}
+        .gate-input{flex:1;min-width:0;height:36px;padding:0 11px;border:1px solid #d4deec;border-radius:8px;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#141926;outline:none;transition:border-color 140ms,box-shadow 140ms}
+        .gate-input:focus{border-color:#3858e9;box-shadow:0 0 0 3px rgba(56,88,233,.22)}
+        .gate-btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 16px;border:0;border-radius:8px;background:#3858e9;color:#fff;font:500 13px/1 inherit;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background-color 140ms}
+        .gate-btn:hover{background:#2444d6}
+        .gate-err{margin:10px 0 0;font-size:12.5px;color:#dc2626}
+    </style>
+</head>
+<body>
+    <main class="gate">
+        <?php if ($is_token): ?>
+            <h1>需要访问密钥</h1>
+            <p>该产品资料表已开启密钥保护，请输入访问密钥继续查看。</p>
+            <form class="gate-form" method="get" action="<?php echo esc_url($route_url); ?>">
+                <?php if (isset($_GET[self::QUERY_VAR])): ?>
+                    <input type="hidden" name="<?php echo esc_attr(self::QUERY_VAR); ?>" value="1">
+                <?php endif; ?>
+                <input class="gate-input" type="password" name="<?php echo esc_attr(self::ACCESS_KEY_QUERY_PARAM); ?>" placeholder="输入访问密钥" autocomplete="off" autofocus required>
+                <button class="gate-btn" type="submit">进入</button>
+            </form>
+            <?php if ($invalid_key): ?>
+                <p class="gate-err">密钥不正确，请核对后重试。</p>
+            <?php endif; ?>
+        <?php else: ?>
+            <h1>仅管理员可访问</h1>
+            <p>当前产品资料表已设置为仅管理员可见，请登录管理员账号后访问。</p>
+            <a class="gate-btn" href="<?php echo esc_url($login_url); ?>">登录 WordPress 后台</a>
+        <?php endif; ?>
+    </main>
+</body>
+</html><?php
         }
 
         public static function sanitizeExtraFields($value): array
@@ -597,18 +887,32 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return [
                 'enabled' => !empty($options[self::OPTION_ENABLED]),
                 'slug' => self::sanitizeSlug($config['slug'] ?? self::DEFAULT_SLUG),
+                'access_mode' => self::sanitizeAccessMode($config['access_mode'] ?? 'public'),
+                'access_key' => self::sanitizeAccessKey($config['access_key'] ?? ''),
                 'extra_fields' => self::resolveExtraFields($config),
             ];
         }
 
-        public static function getRouteUrl(): string
+        public static function getRouteUrl(bool $include_key = false): string
         {
-            return untrailingslashit(home_url('/' . ltrim(self::getSettings()['slug'], '/')));
+            $settings = self::getSettings();
+            $url = untrailingslashit(home_url('/' . ltrim($settings['slug'], '/')));
+            if ($include_key && $settings['access_mode'] === 'token' && $settings['access_key'] !== '') {
+                return add_query_arg(self::ACCESS_KEY_QUERY_PARAM, $settings['access_key'], $url);
+            }
+
+            return $url;
         }
 
-        public static function getFallbackUrl(): string
+        public static function getFallbackUrl(bool $include_key = false): string
         {
-            return add_query_arg(self::QUERY_VAR, '1', home_url('/'));
+            $settings = self::getSettings();
+            $args = [self::QUERY_VAR => '1'];
+            if ($include_key && $settings['access_mode'] === 'token' && $settings['access_key'] !== '') {
+                $args[self::ACCESS_KEY_QUERY_PARAM] = $settings['access_key'];
+            }
+
+            return add_query_arg($args, home_url('/'));
         }
 
         public static function getColumns(): array
@@ -940,9 +1244,13 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
 
             $type_key = (string) $product->get_type();
-            $variation_count = ($type_key === 'variable' && method_exists($product, 'get_children'))
-                ? count((array) $product->get_children())
-                : 0;
+            if ($type_key === 'variable' && method_exists($product, 'get_children')) {
+                $variation_count = self::isAdminViewer()
+                    ? count((array) $product->get_children())
+                    : (method_exists($product, 'get_visible_children') ? count((array) $product->get_visible_children()) : count((array) $product->get_children()));
+            } else {
+                $variation_count = 0;
+            }
             $edit_url = (self::isAdminViewer() && function_exists('get_edit_post_link'))
                 ? (string) get_edit_post_link($product_id, 'raw')
                 : '';
