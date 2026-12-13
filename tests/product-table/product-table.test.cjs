@@ -242,6 +242,12 @@ test('product-table.css uses Oyiso Settings design tokens, neutral backdrop, flo
     assert.match(cssCode, /\.opt-var-collapse\s*\{[\s\S]*grid-template-rows:\s*0fr;/);
     assert.match(cssCode, /\.opt-card-vars\.is-open\s+\.opt-var-collapse[\s\S]*grid-template-rows:\s*1fr;/);
     assert.match(cssCode, /\.opt-table\s*>\s*tbody\s*>\s*tr\.opt-tree-row\s*>\s*td/);
+
+    const templateCode = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-product-table/template.php'), 'utf8');
+    assert.match(templateCode, /<meta name="robots" content="noindex, nofollow">/);
+    assert.match(templateCode, /商品目录/);
+    assert.doesNotMatch(templateCode, /\bwp_head\s*\(/, 'standalone template must not invoke wp_head() to prevent SEO/theme meta pollution');
+    assert.doesNotMatch(templateCode, /\bwp_footer\s*\(/, 'standalone template must not invoke wp_footer() to prevent third-party script injection');
 });
 
 test('React Product Table supports sorting, filtering, Shift-select, Markdown/CSV/JSON export, and hides admin controls for guests', async t => {

@@ -110,9 +110,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             add_filter('query_vars', [self::class, 'registerQueryVar']);
             add_filter('redirect_canonical', [self::class, 'filterCanonicalRedirect'], 10, 2);
             add_action('template_redirect', [self::class, 'maybeRenderPage']);
-            add_action('wp_enqueue_scripts', [self::class, 'enqueueAssets'], 999);
-            add_action('wp_enqueue_scripts', [self::class, 'isolatePageAssets'], 9999);
-            add_action('wp_print_styles', [self::class, 'isolatePageAssets'], 9999);
+            add_filter('wp_robots', [self::class, 'filterRobots'], 999);
             add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
             add_action('wp_ajax_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
             add_action('wp_ajax_nopriv_' . self::EXPORT_JSON_ACTION, [self::class, 'ajaxExportJson']);
@@ -236,34 +234,66 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             );
         }
 
-        /**
-         * Isolate this standalone React page from active frontend theme, block-library,
-         * and WooCommerce storefront stylesheets so theme CSS cannot corrupt our UI.
-         */
-        public static function isolatePageAssets(): void
+        public static function filterRobots(array $robots): array
         {
             if (!self::isCurrentRequest()) {
-                return;
+                return $robots;
             }
 
-            $allowed_styles = [
-                'oyiso-overlayscrollbars',
-                'oyiso-admin-theme',
-                'oyiso-wc-product-table',
+            return [
+                'noindex' => true,
+                'nofollow' => true,
             ];
-            if (function_exists('is_admin_bar_showing') && is_admin_bar_showing()) {
-                $allowed_styles[] = 'admin-bar';
-                $allowed_styles[] = 'dashicons';
+        }
+
+        /**
+         * Print only the required stylesheets and admin-bar support styles without
+         * invoking wp_head(), keeping the standalone catalog page completely free of
+         * theme CSS and SEO metadata (canonical, OG, Twitter, JSON-LD, feeds, etc.).
+         */
+        public static function printHeadAssets(): void
+        {
+            self::enqueueAssets();
+
+            $style_handles = ['oyiso-wc-product-table'];
+            $show_admin_bar = function_exists('is_admin_bar_showing') && is_admin_bar_showing();
+            if ($show_admin_bar) {
+                $style_handles[] = 'admin-bar';
             }
 
-            global $wp_styles;
-            if ($wp_styles instanceof WP_Styles && !empty($wp_styles->queue)) {
-                foreach (array_values($wp_styles->queue) as $handle) {
-                    if (!in_array($handle, $allowed_styles, true)) {
-                        wp_dequeue_style($handle);
-                    }
+            if (function_exists('wp_site_icon')) {
+                wp_site_icon();
+            }
+
+            wp_print_styles($style_handles);
+
+            if ($show_admin_bar) {
+                if (function_exists('_admin_bar_bump_cb')) {
+                    _admin_bar_bump_cb();
+                }
+                if (function_exists('oyiso_admin_bar_update_dot_css')) {
+                    oyiso_admin_bar_update_dot_css();
                 }
             }
+        }
+
+        /**
+         * Print only the catalog React bundle (plus admin-bar markup/script when active),
+         * avoiding third-party wp_footer() scripts and storefront injections.
+         */
+        public static function printFooterAssets(): void
+        {
+            $script_handles = ['oyiso-wc-product-table'];
+            $show_admin_bar = function_exists('is_admin_bar_showing') && is_admin_bar_showing();
+
+            if ($show_admin_bar) {
+                if (function_exists('wp_admin_bar_render')) {
+                    wp_admin_bar_render();
+                }
+                $script_handles[] = 'admin-bar';
+            }
+
+            wp_print_scripts($script_handles);
         }
 
         public static function maybeRenderPage(): void
@@ -331,7 +361,6 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
 
             status_header(200);
-            remove_action('wp_head', 'wp_custom_css_cb', 101);
 
             require __DIR__ . '/template.php';
             exit;
@@ -783,7 +812,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 <head>
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex,nofollow">
+    <meta name="robots" content="noindex, nofollow">
     <title><?php echo esc_html($title); ?></title>
     <style>
         *{box-sizing:border-box}
@@ -803,7 +832,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
     <main class="gate">
         <?php if ($is_token): ?>
             <h1>需要访问密钥</h1>
-            <p>该产品资料表已开启密钥保护，请输入访问密钥继续查看。</p>
+            <p>该商品目录已开启密钥保护，请输入访问密钥继续查看。</p>
             <form class="gate-form" method="get" action="<?php echo esc_url($route_url); ?>">
                 <?php if (isset($_GET[self::QUERY_VAR])): ?>
                     <input type="hidden" name="<?php echo esc_attr(self::QUERY_VAR); ?>" value="1">
@@ -816,7 +845,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             <?php endif; ?>
         <?php else: ?>
             <h1>仅管理员可访问</h1>
-            <p>当前产品资料表已设置为仅管理员可见，请登录管理员账号后访问。</p>
+            <p>当前商品目录已设置为仅管理员可见，请登录管理员账号后访问。</p>
             <a class="gate-btn" href="<?php echo esc_url($login_url); ?>">登录 WordPress 后台</a>
         <?php endif; ?>
     </main>

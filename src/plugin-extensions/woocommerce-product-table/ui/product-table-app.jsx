@@ -1356,7 +1356,7 @@ export function ProductTableApp({ initialData }) {
                 <div className="opt-header__inner">
                     <div className="opt-header__top">
                         <div className="opt-header__left">
-                            <h1 className="opt-header__title">产品资料总览</h1>
+                            <h1 className="opt-header__title">商品目录</h1>
                             <div className="opt-header__meta">
                                 <span className="opt-meta-tag opt-tabular">
                                     {summary.product_count ?? 0} 已发布
@@ -1497,7 +1497,7 @@ export function ProductTableApp({ initialData }) {
                         <SettingsEmptyState
                             illustration="archive"
                             title="未检测到 WooCommerce"
-                            description="当前站点暂未启用 WooCommerce，无法生成产品资料。"
+                            description="当前站点暂未启用 WooCommerce，无法生成商品目录。"
                         />
                         {initialData.fallback_url ? <code className="opt-code">{initialData.fallback_url}</code> : null}
                     </div>
@@ -1516,7 +1516,7 @@ export function ProductTableApp({ initialData }) {
                         ) : null}
                     </div>
                 ) : (
-                    <section className="opt-workspace-card" aria-label="产品资料列表">
+                    <section className="opt-workspace-card" aria-label="商品目录列表">
                         {hasToolbar ? (
                             <div className="opt-toolbar">
                                 <div className="opt-toolbar-start">
