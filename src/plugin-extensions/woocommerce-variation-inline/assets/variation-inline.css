@@ -50,6 +50,13 @@
     display: none;
 }
 
+.oyiso-vi-bulk-left[hidden],
+.oyiso-vi-bulk-title[hidden],
+.oyiso-vi-bulk-global[hidden],
+.oyiso-vi-bulk-btn[hidden] {
+    display: none;
+}
+
 .oyiso-vi-bulk-bar *,
 .oyiso-vi-bulk-bar *::before,
 .oyiso-vi-bulk-bar *::after {
@@ -71,6 +78,21 @@
     align-items: center;
     gap: 9px;
     flex: none;
+}
+
+.oyiso-vi-bulk-title {
+    color: var(--oyiso-vi-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    flex: none;
+}
+
+.oyiso-vi-bulk-global {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
 }
 
 .oyiso-vi-bulk-label {

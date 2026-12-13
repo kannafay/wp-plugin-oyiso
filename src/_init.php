@@ -145,53 +145,92 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             'nonce' => wp_create_nonce('oyiso_plugin_update_check'),
             'updatePageUrl' => oyiso_get_update_page_url(),
             'labels' => [
-                'checking' => '正在检查更新...',
+                'checking' => '正在检查 GitHub 更新…',
                 'error' => '检查失败，请稍后重试。',
                 'openUpdatePage' => '前往更新页',
+                'recheck' => '重新检查',
             ],
         ];
         ?>
         <style>
         .oyiso-admin-update-modal-backdrop {
+            --oyiso-upd-primary: var(--oyiso-color-primary, #3858e9);
+            --oyiso-upd-ring: var(--oyiso-ring, rgba(56, 88, 233, 0.22));
             position: fixed;
             inset: 0;
-            z-index: 100000;
-            display: none;
+            z-index: 160500;
+            display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
             background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
             box-sizing: border-box;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 180ms ease, visibility 0s linear 220ms;
         }
         .oyiso-admin-update-modal-backdrop.is-open {
-            display: flex;
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transition: opacity 180ms ease, visibility 0s linear 0s;
+        }
+        .oyiso-admin-update-modal-backdrop *,
+        .oyiso-admin-update-modal-backdrop *::before,
+        .oyiso-admin-update-modal-backdrop *::after {
+            box-sizing: border-box;
         }
         .oyiso-admin-update-modal {
-            width: min(440px, 100%);
-            background: #fff;
+            width: min(448px, 100%);
+            max-height: calc(100dvh - 40px);
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
             border: 1px solid #e5ebf4;
             border-radius: var(--oyiso-radius-xl, 12px);
-            box-shadow: 0 20px 50px rgba(20, 25, 38, 0.18);
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
             color: #141926;
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
             font-size: 13.5px;
             line-height: 1.5;
             text-align: left;
             overflow: hidden;
+            opacity: 0;
+            transform: translate3d(0, 8px, 0) scale(0.97);
+            transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
             -webkit-font-smoothing: antialiased;
+        }
+        .oyiso-admin-update-modal-backdrop.is-open .oyiso-admin-update-modal {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+        .oyiso-admin-update-modal__handle {
+            display: none;
+            width: 36px;
+            height: 4px;
+            margin: 9px auto 0;
+            border-radius: 999px;
+            background: #cbd5e1;
+            flex: none;
         }
         .oyiso-admin-update-modal__header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 18px 22px 12px;
+            gap: 12px;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e5ebf4;
+            flex: none;
         }
         .oyiso-admin-update-modal__title {
-            margin: 0;
-            font-size: 15.5px;
-            line-height: 1.35;
-            font-weight: 600;
-            color: #141926;
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: 15.5px !important;
+            line-height: 1.35 !important;
+            font-weight: 600 !important;
+            color: #141926 !important;
+            letter-spacing: -0.01em;
         }
         .oyiso-admin-update-modal__close {
             display: inline-flex;
@@ -203,77 +242,238 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             margin: -4px -6px -4px 0;
             padding: 0;
             border: 0;
-            border-radius: var(--oyiso-radius-sm, 6px);
+            border-radius: 7px;
             background: transparent;
             color: #76829a;
             cursor: pointer;
-            font-size: 20px;
-            line-height: 1;
-            box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
-            transition: color 150ms ease, box-shadow 150ms ease;
+            outline: none;
+            transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
         }
-        .oyiso-admin-update-modal__close:hover {
+        .oyiso-admin-update-modal__close:hover:not(:disabled) {
+            background: #f0f4fa;
             color: #141926;
-            box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+        }
+        .oyiso-admin-update-modal__close:focus-visible {
+            box-shadow: 0 0 0 3px var(--oyiso-upd-ring);
+            color: #141926;
         }
         .oyiso-admin-update-modal__body {
-            padding: 0 22px 18px;
-        }
-        .oyiso-admin-update-modal__status p {
-            margin: 0 !important;
-            color: #4c576e;
-            font-size: 13.5px !important;
-            line-height: 1.6 !important;
+            padding: 18px 20px;
+            overflow-y: auto;
+            min-height: 96px;
         }
         .oyiso-admin-update-modal__loading {
             display: none;
             align-items: center;
+            justify-content: center;
             gap: 10px;
-            margin-bottom: 12px;
+            padding: 20px 16px;
+            border: 1px solid #e5ebf4;
+            border-radius: 10px;
+            background: #f7f9fc;
             color: #4c576e;
-            font-size: 13.5px;
-            line-height: 1.55;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.5;
         }
         .oyiso-admin-update-modal-backdrop.is-loading .oyiso-admin-update-modal__loading {
             display: flex;
         }
+        .oyiso-admin-update-modal-backdrop.is-loading .oyiso-admin-update-modal__status {
+            display: none;
+        }
         .oyiso-admin-update-modal__spinner {
-            width: 18px;
-            height: 18px;
+            width: 17px;
+            height: 17px;
+            flex: none;
             border: 2px solid #d4deec;
-            border-top-color: var(--oyiso-color-primary, #3858e9);
+            border-top-color: var(--oyiso-upd-primary);
             border-radius: 50%;
-            animation: oyiso-admin-update-spin 0.8s linear infinite;
-            box-sizing: border-box;
+            animation: oyiso-admin-update-spin 0.75s linear infinite;
         }
-        .oyiso-admin-update-modal__footer {
+        .oyiso-admin-update-modal__card {
             display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 12px 20px;
-            border-top: 1px solid #e5ebf4;
-            background: #fafbfd;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px;
+            border: 1px solid #e5ebf4;
+            border-radius: 10px;
+            background: #f7f9fc;
         }
-        .oyiso-admin-update-modal__footer .button,
-        .oyiso-admin-update-modal__footer .button-primary {
+        .oyiso-admin-update-modal__card.is-available {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+        }
+        .oyiso-admin-update-modal__card.is-error {
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+        .oyiso-admin-update-modal__card-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .oyiso-admin-update-modal__card-icon {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            width: 20px;
+            height: 20px;
+            flex: none;
+            color: var(--oyiso-upd-primary);
+        }
+        .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__card-icon {
+            color: #16a34a;
+        }
+        .oyiso-admin-update-modal__card.is-error .oyiso-admin-update-modal__card-icon {
+            color: #dc2626;
+        }
+        .oyiso-admin-update-modal__card-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #141926;
+            line-height: 1.35;
+        }
+        .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__card-label {
+            color: #15803d;
+        }
+        .oyiso-admin-update-modal__card.is-error .oyiso-admin-update-modal__card-label {
+            color: #b91c1c;
+        }
+        .oyiso-admin-update-modal__versions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .oyiso-admin-update-modal__ver {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 8px 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 7px;
+            background: #ffffff;
+        }
+        .oyiso-admin-update-modal__ver-k {
+            font-size: 11.5px;
+            color: #76829a;
+            line-height: 1.3;
+        }
+        .oyiso-admin-update-modal__ver-v {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13px;
+            font-weight: 600;
+            color: #141926;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.35;
+        }
+        .oyiso-admin-update-modal__card.is-available .oyiso-admin-update-modal__ver--latest .oyiso-admin-update-modal__ver-v {
+            color: #15803d;
+        }
+        .oyiso-admin-update-modal__card-desc {
+            margin: 0 !important;
+            color: #4c576e;
+            font-size: 12.5px !important;
+            line-height: 1.55 !important;
+        }
+        .oyiso-admin-update-modal__card.is-error .oyiso-admin-update-modal__card-desc {
+            color: #b91c1c;
+        }
+        .oyiso-admin-update-modal__status > p {
+            margin: 0 !important;
+            color: #4c576e;
+            font-size: 13px !important;
+            line-height: 1.6 !important;
+        }
+        .oyiso-admin-update-modal__footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 20px;
+            border-top: 1px solid #e5ebf4;
+            background: #fafbfd;
+            flex: none;
+        }
+        .oyiso-admin-update-modal__footer-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+        .oyiso-admin-update-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
             min-height: 34px;
             height: 34px;
             margin: 0;
             padding: 0 14px;
             border: 1px solid #d4deec;
-            border-radius: var(--oyiso-radius-md, 8px);
-            box-sizing: border-box;
-            cursor: pointer;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #141926;
             font-family: inherit;
             font-size: 13px;
             font-weight: 500;
             line-height: 1;
             text-decoration: none;
-            box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
-            transition: border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+            white-space: nowrap;
+            cursor: pointer;
+            outline: none;
+            box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
+            transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+        }
+        .oyiso-admin-update-btn:hover:not(:disabled) {
+            border-color: #b7c5dd;
+            background: #f7f9fc;
+            color: #141926;
+        }
+        .oyiso-admin-update-btn:focus-visible:not(:disabled) {
+            border-color: var(--oyiso-upd-primary);
+            box-shadow: 0 0 0 3px var(--oyiso-upd-ring);
+        }
+        .oyiso-admin-update-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .oyiso-admin-update-btn--ghost {
+            padding: 0 10px;
+            border-color: transparent;
+            background: transparent;
+            color: #4c576e;
+            box-shadow: none;
+        }
+        .oyiso-admin-update-btn--ghost:hover:not(:disabled) {
+            border-color: transparent;
+            background: #edf2fa;
+            color: #141926;
+        }
+        .oyiso-admin-update-btn--ghost svg {
+            width: 14px;
+            height: 14px;
+            flex: none;
+        }
+        .oyiso-admin-update-modal-backdrop.is-loading .oyiso-admin-update-btn--ghost svg {
+            animation: oyiso-admin-update-spin 0.8s linear infinite;
+        }
+        .oyiso-admin-update-btn--primary {
+            border-color: transparent;
+            background: var(--oyiso-upd-primary);
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(56, 88, 233, 0.26);
+        }
+        .oyiso-admin-update-btn--primary:hover:not(:disabled) {
+            border-color: transparent;
+            background: #2444d6;
+            color: #ffffff;
+        }
+        .oyiso-admin-update-btn--primary:focus-visible:not(:disabled) {
+            border-color: var(--oyiso-upd-primary);
+            background: var(--oyiso-upd-primary);
+            color: #ffffff;
+            box-shadow: 0 0 0 3px var(--oyiso-upd-ring);
         }
         @media (max-width: 782px) {
             .oyiso-admin-update-modal-backdrop {
@@ -283,67 +483,77 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             .oyiso-admin-update-modal {
                 width: 100%;
                 max-width: 100vw;
+                max-height: 88dvh;
                 border-inline: 0;
                 border-bottom: 0;
                 border-radius: 12px 12px 0 0;
-                box-shadow: none;
+                box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.14);
+                opacity: 1;
+                transform: translate3d(0, 100%, 0);
+                transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+            }
+            .oyiso-admin-update-modal-backdrop.is-open .oyiso-admin-update-modal {
+                transform: translate3d(0, 0, 0);
+            }
+            .oyiso-admin-update-modal__handle {
+                display: block;
+            }
+            .oyiso-admin-update-modal__header {
+                padding: 12px 16px 13px;
+            }
+            .oyiso-admin-update-modal__body {
+                padding: 16px;
             }
             .oyiso-admin-update-modal__footer {
                 padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
             }
-            .oyiso-admin-update-modal__footer .button,
-            .oyiso-admin-update-modal__footer .button-primary {
+            .oyiso-admin-update-btn {
                 min-height: 36px;
                 height: 36px;
                 font-size: 13.5px;
             }
         }
-        .oyiso-admin-update-modal__footer .button {
-            background: #fff;
-            color: #141926;
-        }
-        .oyiso-admin-update-modal__footer .button:hover,
-        .oyiso-admin-update-modal__footer .button:focus {
-            border-color: #bdc9de;
-            background: #fff;
-            color: #141926;
-            box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
-            outline: none;
-        }
-        .oyiso-admin-update-modal__footer .button-primary {
-            border-color: transparent;
-            background: var(--oyiso-color-primary, #3858e9);
-            color: #fff;
-            box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
-        }
-        .oyiso-admin-update-modal__footer .button-primary:hover,
-        .oyiso-admin-update-modal__footer .button-primary:focus {
-            border-color: transparent;
-            background: var(--oyiso-color-primary, #3858e9);
-            color: #fff;
-            box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
-            outline: none;
+        @media (prefers-reduced-motion: reduce) {
+            .oyiso-admin-update-modal-backdrop,
+            .oyiso-admin-update-modal,
+            .oyiso-admin-update-btn,
+            .oyiso-admin-update-modal__close {
+                transition: none !important;
+            }
+            .oyiso-admin-update-modal__spinner,
+            .oyiso-admin-update-modal-backdrop.is-loading .oyiso-admin-update-btn--ghost svg {
+                animation: none !important;
+            }
         }
         @keyframes oyiso-admin-update-spin {
             to { transform: rotate(360deg); }
         }
         </style>
-        <div class="oyiso-admin-update-modal-backdrop" id="oyiso-admin-update-modal" aria-hidden="true">
-            <div class="oyiso-admin-update-modal" role="dialog" aria-modal="true" aria-labelledby="oyiso-admin-update-modal-title">
+        <div class="oyiso-admin-update-modal-backdrop" id="oyiso-admin-update-modal" aria-hidden="true" inert>
+            <div class="oyiso-admin-update-modal" role="dialog" aria-modal="true" aria-labelledby="oyiso-admin-update-modal-title" tabindex="-1">
+                <div class="oyiso-admin-update-modal__handle" aria-hidden="true"></div>
                 <div class="oyiso-admin-update-modal__header">
                     <h2 class="oyiso-admin-update-modal__title" id="oyiso-admin-update-modal-title">检查更新</h2>
-                    <button type="button" class="oyiso-admin-update-modal__close" data-oyiso-update-close aria-label="关闭">×</button>
+                    <button type="button" class="oyiso-admin-update-modal__close" data-oyiso-update-close aria-label="关闭">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
                 </div>
                 <div class="oyiso-admin-update-modal__body">
                     <div class="oyiso-admin-update-modal__loading">
                         <span class="oyiso-admin-update-modal__spinner" aria-hidden="true"></span>
-                        <span data-oyiso-update-loading-text>正在检查更新...</span>
+                        <span data-oyiso-update-loading-text>正在检查 GitHub 更新…</span>
                     </div>
                     <div class="oyiso-admin-update-modal__status" data-oyiso-update-status></div>
                 </div>
                 <div class="oyiso-admin-update-modal__footer">
-                    <button type="button" class="button" data-oyiso-update-close>关闭</button>
-                    <a class="button button-primary" href="<?php echo esc_url(oyiso_get_update_page_url()); ?>" data-oyiso-update-page data-oyiso-force-update-page>前往更新页</a>
+                    <button type="button" class="oyiso-admin-update-btn oyiso-admin-update-btn--ghost" data-oyiso-update-recheck>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                        <span>重新检查</span>
+                    </button>
+                    <div class="oyiso-admin-update-modal__footer-actions">
+                        <button type="button" class="oyiso-admin-update-btn" data-oyiso-update-close>关闭</button>
+                        <a class="oyiso-admin-update-btn oyiso-admin-update-btn--primary" href="<?php echo esc_url(oyiso_get_update_page_url()); ?>" data-oyiso-update-page data-oyiso-force-update-page>前往更新页</a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -351,26 +561,59 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         (function () {
             var config = <?php echo wp_json_encode($config); ?>;
             var modal = document.getElementById('oyiso-admin-update-modal');
+            var surface = modal ? modal.querySelector('.oyiso-admin-update-modal') : null;
             var trigger = document.querySelector('#wp-admin-bar-oyiso-check-update > a');
             var status = modal ? modal.querySelector('[data-oyiso-update-status]') : null;
             var updatePageLink = modal ? modal.querySelector('[data-oyiso-update-page]') : null;
+            var recheckBtn = modal ? modal.querySelector('[data-oyiso-update-recheck]') : null;
+            var loadingText = modal ? modal.querySelector('[data-oyiso-update-loading-text]') : null;
 
-            if (!modal || !trigger || !status) {
+            if (!modal || !surface || !trigger || !status) {
                 return;
             }
 
+            var requestSeq = 0;
+            var isChecking = false;
+            var lastFocused = null;
+
+            var ICON_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+            var ICON_UPDATE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>';
+            var ICON_ERROR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
+
             function setOpen(open) {
-                var surface = modal.querySelector('.oyiso-admin-update-modal');
-                if (window.oyisoModalMotion) {
-                    if (open) window.oyisoModalMotion.show(modal, surface);
-                    else window.oyisoModalMotion.hide(modal, function () {}, surface);
+                if (open) {
+                    if (!modal.classList.contains('is-open')) {
+                        lastFocused = document.activeElement;
+                    }
+                    modal.removeAttribute('inert');
+                    modal.setAttribute('aria-hidden', 'false');
+                    modal.offsetHeight;
+                    modal.classList.add('is-open');
+                    window.requestAnimationFrame(function () {
+                        if (!modal.classList.contains('is-open')) return;
+                        try {
+                            surface.focus({ preventScroll: true });
+                        } catch (e) {}
+                    });
                 } else {
-                    modal.hidden = !open;
+                    modal.classList.remove('is-open');
+                    modal.setAttribute('aria-hidden', 'true');
+                    modal.setAttribute('inert', '');
+                    if (lastFocused && typeof lastFocused.focus === 'function' && document.contains(lastFocused)) {
+                        try {
+                            lastFocused.focus({ preventScroll: true });
+                        } catch (e) {}
+                    }
+                    lastFocused = null;
                 }
             }
 
             function setLoading(loading) {
-                modal.classList.toggle('is-loading', loading);
+                isChecking = !!loading;
+                modal.classList.toggle('is-loading', isChecking);
+                if (recheckBtn) {
+                    recheckBtn.disabled = isChecking;
+                }
             }
 
             function setStatus(html) {
@@ -381,6 +624,67 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 var div = document.createElement('div');
                 div.textContent = text || '';
                 return div.innerHTML;
+            }
+
+            function formatVersion(ver) {
+                var v = String(ver || '').trim();
+                if (!v) return '-';
+                return /^v/i.test(v) ? v : ('v' + v);
+            }
+
+            function renderResultCard(data) {
+                var comparison = data && data.comparison ? data.comparison : null;
+                var statusObj = data && data.status ? data.status : null;
+
+                if (!comparison && !statusObj) {
+                    setStatus(data && data.statusHtml ? data.statusHtml : '');
+                    return;
+                }
+
+                var state = comparison && comparison.state ? comparison.state : 'unknown';
+                var isAvailable = state === 'available';
+                var isError = !!(comparison && comparison.failed) || (statusObj && statusObj.tone === 'error');
+                var cardClass = 'oyiso-admin-update-modal__card' + (isAvailable ? ' is-available' : (isError ? ' is-error' : ''));
+                var icon = isError ? ICON_ERROR : (isAvailable ? ICON_UPDATE : ICON_CHECK);
+                var label = (comparison && comparison.label) ? comparison.label : (isError ? '检查失败' : '检查完成');
+                var desc = (statusObj && statusObj.text) ? statusObj.text : '';
+
+                var versionsHtml = '';
+                if (comparison && (comparison.current || comparison.latest)) {
+                    versionsHtml = '<div class="oyiso-admin-update-modal__versions">' +
+                        '<div class="oyiso-admin-update-modal__ver">' +
+                            '<span class="oyiso-admin-update-modal__ver-k">当前版本</span>' +
+                            '<span class="oyiso-admin-update-modal__ver-v">' + escapeHtml(formatVersion(comparison.current)) + '</span>' +
+                        '</div>' +
+                        '<div class="oyiso-admin-update-modal__ver oyiso-admin-update-modal__ver--latest">' +
+                            '<span class="oyiso-admin-update-modal__ver-k">最新版本</span>' +
+                            '<span class="oyiso-admin-update-modal__ver-v">' + escapeHtml(formatVersion(comparison.latest)) + '</span>' +
+                        '</div>' +
+                    '</div>';
+                }
+
+                setStatus(
+                    '<div class="' + cardClass + '">' +
+                        '<div class="oyiso-admin-update-modal__card-head">' +
+                            '<span class="oyiso-admin-update-modal__card-icon">' + icon + '</span>' +
+                            '<span class="oyiso-admin-update-modal__card-label">' + escapeHtml(label) + '</span>' +
+                        '</div>' +
+                        versionsHtml +
+                        (desc ? '<p class="oyiso-admin-update-modal__card-desc">' + escapeHtml(desc) + '</p>' : '') +
+                    '</div>'
+                );
+            }
+
+            function renderErrorCard(message) {
+                setStatus(
+                    '<div class="oyiso-admin-update-modal__card is-error">' +
+                        '<div class="oyiso-admin-update-modal__card-head">' +
+                            '<span class="oyiso-admin-update-modal__card-icon">' + ICON_ERROR + '</span>' +
+                            '<span class="oyiso-admin-update-modal__card-label">检查失败</span>' +
+                        '</div>' +
+                        '<p class="oyiso-admin-update-modal__card-desc">' + escapeHtml(message || config.labels.error) + '</p>' +
+                    '</div>'
+                );
             }
 
             function syncAdminBarDot(payload) {
@@ -427,6 +731,10 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
 
             function checkUpdate() {
                 setOpen(true);
+                if (isChecking) {
+                    return;
+                }
+                var seq = ++requestSeq;
                 setLoading(true);
                 setStatus('');
                 syncSettingsUpdatePanel({ checking: true });
@@ -445,8 +753,9 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                 }).then(function (response) {
                     return response.json();
                 }).then(function (response) {
+                    if (seq !== requestSeq) return;
                     if (response && response.success && response.data) {
-                        setStatus(response.data.statusHtml || '');
+                        renderResultCard(response.data);
                         syncSettingsUpdatePanel(Object.assign({ reloadHistory: true }, response.data));
                         syncAdminBarDot(response.data.headerBadge || null);
                         return;
@@ -455,25 +764,37 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
                     var message = response && response.data && response.data.message
                         ? response.data.message
                         : config.labels.error;
-                    setStatus('<p style="color:#b91c1c;">' + escapeHtml(message) + '</p>');
+                    renderErrorCard(message);
                     syncSettingsUpdatePanel({
                         status: { text: message, tone: 'error' },
                         action: { hasUpdate: false, upgradeUrl: '', disabledReason: '' }
                     });
                 }).catch(function () {
-                    setStatus('<p style="color:#b91c1c;">' + escapeHtml(config.labels.error) + '</p>');
+                    if (seq !== requestSeq) return;
+                    renderErrorCard(config.labels.error);
                     syncSettingsUpdatePanel({
                         status: { text: config.labels.error, tone: 'error' },
                         action: { hasUpdate: false, upgradeUrl: '', disabledReason: '' }
                     });
                 }).finally(function () {
-                    setLoading(false);
+                    if (seq === requestSeq) {
+                        setLoading(false);
+                    }
                 });
             }
 
+            if (loadingText && config.labels.checking) {
+                loadingText.textContent = config.labels.checking;
+            }
             if (updatePageLink) {
                 updatePageLink.textContent = config.labels.openUpdatePage;
                 updatePageLink.setAttribute('href', config.updatePageUrl);
+            }
+            if (recheckBtn) {
+                recheckBtn.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    checkUpdate();
+                });
             }
 
             document.addEventListener('click', function (event) {
@@ -499,7 +820,10 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             });
 
             modal.addEventListener('click', function (event) {
-                if (event.target === modal || event.target.hasAttribute('data-oyiso-update-close')) {
+                var closeTrigger = event.target && event.target.closest
+                    ? event.target.closest('[data-oyiso-update-close]')
+                    : null;
+                if (event.target === modal || closeTrigger) {
                     setOpen(false);
                 }
             });

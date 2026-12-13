@@ -7,12 +7,14 @@
 
     var config = window.oyisoSplitConfig;
 
-    function getSelectedIds() {
+    function getSelectedProducts() {
         var checked = [];
         $('tbody#the-list .check-column input[type="checkbox"]:checked').each(function () {
             var id = parseInt($(this).val(), 10);
             if (id > 0) {
-                checked.push(id);
+                var $row = $(this).closest('tr');
+                var name = String($row.find('.row-title').first().text() || '').trim();
+                checked.push({ id: id, name: name });
             }
         });
         return checked;
@@ -31,9 +33,11 @@
             return;
         }
 
-        var ids = getSelectedIds().reverse();
+        var products = getSelectedProducts().reverse();
+        var ids = products.map(function (item) { return item.id; });
         window.oyisoWcModals.openVariationSplit({
             productIds: ids,
+            products: products,
             config: config,
         });
     });

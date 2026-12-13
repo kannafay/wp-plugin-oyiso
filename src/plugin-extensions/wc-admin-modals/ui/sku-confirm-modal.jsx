@@ -89,7 +89,7 @@ export function SkuConfirmModal({ session, onClose }) {
         }
     }, []);
 
-    const requestBatchPreview = useCallback((curSession, nextPrefix, nextUseAbbr) => {
+    const requestBatchPreview = useCallback((curSession, nextPrefix, nextUseAbbr, immediate = false) => {
         if (!curSession || curSession.mode === 'clear' || curSession.mode === 'clear_covers' || curSession.variationId) {
             return;
         }
@@ -98,8 +98,11 @@ export function SkuConfirmModal({ session, onClose }) {
         setPreviewEmptyMessage('');
 
         const sessionId = curSession.id;
-        previewTimerRef.current = window.setTimeout(() => {
+        const dispatch = () => {
             previewTimerRef.current = null;
+            const targetIds = Array.isArray(curSession.variationIds) && curSession.variationIds.length > 0
+                ? curSession.variationIds
+                : null;
             const req = sendAjax({
                 url: curSession.config.ajaxurl,
                 timeout: 30000,
@@ -111,6 +114,7 @@ export function SkuConfirmModal({ session, onClose }) {
                     prefix: String(nextPrefix || '').trim(),
                     use_abbr: nextUseAbbr ? '1' : '',
                     preview: '1',
+                    ...(targetIds ? { variation_ids: JSON.stringify(targetIds) } : {}),
                 },
             });
             previewReqRef.current = req;
@@ -135,7 +139,13 @@ export function SkuConfirmModal({ session, onClose }) {
                     );
                 }
             });
-        }, 200);
+        };
+
+        if (immediate) {
+            dispatch();
+        } else {
+            previewTimerRef.current = window.setTimeout(dispatch, 200);
+        }
     }, [cancelPreview]);
 
     // Abort pending work on close without flashing UI during exit fade; reset cleanly on next open
@@ -163,7 +173,7 @@ export function SkuConfirmModal({ session, onClose }) {
         const isClearingMode = session.mode === 'clear' || session.mode === 'clear_covers';
         const hasLocalAttrs = Array.isArray(session.attrValues) && session.attrValues.length > 0;
         if (!isClearingMode && !hasLocalAttrs) {
-            requestBatchPreview(session, '', false);
+            requestBatchPreview(session, '', false, true);
         }
         return undefined;
     }, [session?.id, cancelPreview, requestBatchPreview]);
@@ -183,13 +193,13 @@ export function SkuConfirmModal({ session, onClose }) {
         onClose?.();
     }, [running, cancelPreview, onClose]);
 
-    const parentSku = session?.bridge?.getParentSku?.() || '';
-    const hasLocalAttrs = isGenerate && Array.isArray(session?.attrValues) && session.attrValues.length > 0;
+    const parentSku = displaySession?.bridge?.getParentSku?.() || '';
+    const hasLocalAttrs = isGenerate && Array.isArray(displaySession?.attrValues) && displaySession.attrValues.length > 0;
 
     const singlePreviewSku = useMemo(() => {
         if (!hasLocalAttrs) return '';
-        return buildSkuFromAttrs(session.attrValues, prefix, parentSku, useAbbr);
-    }, [hasLocalAttrs, session?.attrValues, prefix, parentSku, useAbbr]);
+        return buildSkuFromAttrs(displaySession.attrValues, prefix, parentSku, useAbbr);
+    }, [hasLocalAttrs, displaySession?.attrValues, prefix, parentSku, useAbbr]);
 
     const computedBatchRows = useMemo(() => {
         if (!isGenerate || hasLocalAttrs) return [];
@@ -226,6 +236,9 @@ export function SkuConfirmModal({ session, onClose }) {
         setRunning(true);
         curSession.bridge?.lockEditor?.();
 
+        const targetIds = Array.isArray(curSession.variationIds) && curSession.variationIds.length > 0
+            ? curSession.variationIds
+            : null;
         const req = sendAjax({
             url: curSession.config.ajaxurl,
             timeout: 30000,
@@ -237,6 +250,7 @@ export function SkuConfirmModal({ session, onClose }) {
                 prefix: prefix.trim(),
                 use_abbr: useAbbr ? '1' : '',
                 variation_id: Number(curSession.variationId || 0),
+                ...(targetIds ? { variation_ids: JSON.stringify(targetIds) } : {}),
             },
         });
         activeReqRef.current = req;
@@ -446,13 +460,13 @@ export function SkuConfirmModal({ session, onClose }) {
                                 <>
                                     <div className="oyiso-wc-field">
                                         <label className="oyiso-wc-field-label" htmlFor="oyiso-vi-sku-prefix">
-                                            SKU 前缀（留空默认用父产品 SKU，父产品无 SKU 则无前缀）
+                                            SKU 前缀
                                         </label>
                                         <input
                                             id="oyiso-vi-sku-prefix"
                                             type="text"
                                             className="oyiso-wc-input"
-                                            placeholder="例：VAPE-100"
+                                            placeholder={parentSku ? `留空默认使用父 SKU (${parentSku})` : '输入自定义前缀，留空则无前缀'}
                                             value={prefix}
                                             disabled={running}
                                             onChange={handlePrefixChange}
@@ -466,7 +480,7 @@ export function SkuConfirmModal({ session, onClose }) {
                                             disabled={running}
                                             onCheckedChange={handleAbbrChange}
                                         />
-                                        <span>启用缩写：属性值按每个单词首字母生成，特殊字符作为分隔</span>
+                                        <span>按单词首字母缩写属性值</span>
                                     </label>
 
                                     <div className="oyiso-wc-sku-preview">

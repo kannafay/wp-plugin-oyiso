@@ -40,7 +40,7 @@ if (!function_exists('oyiso_wc_variation_inline_get_fields')) {
                         'id' => 'oyiso_wc_variation_sku_batch_enabled',
                         'type' => 'switcher',
                         'title' => '变体批量工具',
-                        'label' => '在变体批量操作菜单的「橘子猫头」分组中提供 SKU 生成、补全、清空及批量清除变体封面，支持自定义前缀。',
+                        'label' => '在变体列表工具栏提供 SKU 批量生成、补全、清空及清除全部封面，支持自定义前缀与实时预览。',
                         'default' => false,
                     ],
                     [

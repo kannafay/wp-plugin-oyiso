@@ -1502,3 +1502,196 @@ test('variation-inline enhances whole row (custom select, sort popover, edit che
     assert.equal(doc.querySelectorAll('.woocommerce_variation').length, 0);
     assert.equal(bulkBar.hidden, true, 'bulk bar hides automatically when no variations remain');
 });
+
+test('VariationSplitModal displays product names in structured queue and shows immediate stopping feedback', async t => {
+    const env = createEnv(
+        t,
+        `<div class="wrap">` +
+        `<select id="bulk-action-selector-top"><option value="oyiso_split_variations" selected>拆分</option></select>` +
+        `<input type="submit" id="doaction" value="应用">` +
+        `<table><tbody id="the-list">` +
+        `<tr><th class="check-column"><input type="checkbox" value="501" checked></th><td><a class="row-title">Hifancy Dream 45K</a></td></tr>` +
+        `<tr><th class="check-column"><input type="checkbox" value="502" checked></th><td><a class="row-title">Vapsolo Triple 30K</a></td></tr>` +
+        `</tbody></table></div>`,
+        window => {
+            window.oyisoSplitConfig = {
+                nonce: 'split-nonce',
+                action: 'oyiso_wc_variation_split',
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                bulkActionKey: 'oyiso_split_variations',
+            };
+            window.eval(splitBridge);
+        }
+    );
+
+    env.$('#doaction').trigger('click');
+    await flush();
+    const modal = env.window.document.querySelector('#oyiso-split-modal');
+    assert.ok(modal);
+    const queueItems = modal.querySelectorAll('.oyiso-wc-split-queue-item');
+    assert.equal(queueItems.length, 2);
+    assert.match(queueItems[0].textContent, /Vapsolo Triple 30K/);
+    assert.match(queueItems[0].textContent, /#502/);
+    assert.match(queueItems[1].textContent, /Hifancy Dream 45K/);
+    assert.equal(modal.querySelector('.oyiso-wc-split-progress-card'), null, 'hides empty 0% progress bar before start');
+
+    modal.querySelector('.oyiso-wc-btn--primary').click();
+    await flush();
+    assert.ok(modal.querySelector('.oyiso-wc-split-progress-card'), 'shows progress card once running');
+    assert.equal(env.requests.length, 1);
+
+    const stopBtn = modal.querySelector('.oyiso-wc-btn--danger-ghost');
+    stopBtn.click();
+    await flush();
+    assert.equal(stopBtn.disabled, true);
+    assert.match(stopBtn.textContent, /正在停止/);
+
+    env.requests[0].reply({ success: true, data: { message: '完成 1 个', errors: ['部分变体缺少价格'] } });
+    await flush();
+    assert.equal(env.requests.length, 1, 'stops before dispatching second product');
+    assert.match(modal.textContent, /已手动停止/);
+    assert.match(modal.textContent, /部分变体缺少价格/);
+});
+
+test('variation-inline toolbar exposes global & selected SKU/cover tools and mounts cleanly when sku_batch is enabled alone', async t => {
+    const rowHtml = (id, loop) => (
+        `<div class="woocommerce_variation wc-metabox closed">`
+        + `<h3><strong>#${id}</strong><input type="hidden" class="variable_post_id" name="variable_post_id[${loop}]" value="${id}" /></h3>`
+        + `<div class="woocommerce_variable_attributes">`
+        + `<input type="hidden" class="upload_image_id" value="0" />`
+        + `<input type="text" name="variable_regular_price[${loop}]" value="69" />`
+        + `<input type="text" name="variable_sale_price[${loop}]" value="" />`
+        + `<select name="variable_stock_status[${loop}]"><option value="instock" selected>In stock</option></select>`
+        + `<input type="checkbox" name="variable_enabled[${loop}]" checked />`
+        + `<input type="text" name="variable_sku[${loop}]" value="" />`
+        + `</div></div>`
+    );
+
+    const env = createEnv(
+        t,
+        `<form id="post"><input id="post_ID" value="21912" /><input id="_sku" value="HIFANCY-45K" />`
+        + `<div id="woocommerce-product-data"><div id="variable_product_options"><div class="woocommerce_variations">`
+        + rowHtml(601, 0) + rowHtml(602, 1) + rowHtml(603, 2)
+        + `</div></div></div></form>`,
+        window => {
+            window.oyisoVIConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                action: 'oyiso_vi_save',
+                generate_sku_action: 'oyiso_wc_variation_inline_generate_sku',
+                clear_covers_action: 'oyiso_wc_variation_bulk_clear_covers',
+                nonce: 'vi-nonce',
+                wc_decimal_sep: '.',
+                placeholder_img_src: 'https://example.com/placeholder.png',
+                enable_inline: true,
+                enable_sku_batch: true,
+            };
+            window.eval(variationInlineScript);
+        }
+    );
+
+    await flush();
+    const doc = env.window.document;
+    const bulkBar = doc.querySelector('.oyiso-vi-bulk-bar');
+    const globalGroup = bulkBar.querySelector('.oyiso-vi-bulk-global');
+    assert.equal(globalGroup.hidden, false, 'global SKU & cover tools visible when 0 rows selected');
+
+    // 1. Global SKU -> 生成全部 SKU opens SkuConfirmModal without variation_ids filter
+    globalGroup.querySelector('.oyiso-vi-bulk-sku-global').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[0].click();
+    await flush();
+    assert.ok(doc.querySelector('#oyiso-vi-sku-modal'));
+    assert.equal(env.requests.length, 1);
+    assert.equal(new URLSearchParams(env.requests[0].options.data).get('variation_ids'), null);
+    env.requests[0].reply({ success: true, data: { message: '将生成 3 个，跳过 0 个', results: [{ variation_id: 601, sku: 'HIFANCY-45K-A', attrs: ['A'] }] } });
+    await flush();
+    doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-modal-close').click();
+    await flush();
+
+    // 2. Selecting 2 rows hides global group and shows selected SKU dropdown passing variation_ids
+    const checks = doc.querySelectorAll('.oyiso-vi-row-checkbox');
+    checks[0].click();
+    checks[2].click();
+    assert.equal(globalGroup.hidden, true);
+    assert.equal(bulkBar.querySelector('.oyiso-vi-bulk-actions').hidden, false);
+
+    bulkBar.querySelector('.oyiso-vi-bulk-sku-selected').click();
+    await flush();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[0].click(); // 生成所选 SKU
+    await flush();
+    assert.equal(env.requests.length, 2);
+    const scopedPreviewParams = new URLSearchParams(env.requests[1].options.data);
+    assert.equal(scopedPreviewParams.get('variation_ids'), JSON.stringify([601, 603]));
+    env.requests[1].reply({
+        success: true,
+        data: {
+            message: '将生成 2 个，跳过 0 个',
+            results: [
+                { variation_id: 601, sku: 'HIFANCY-45K-A', attrs: ['A'] },
+                { variation_id: 603, sku: 'HIFANCY-45K-C', attrs: ['C'] },
+            ],
+        },
+    });
+    await flush();
+    doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 3);
+    const scopedSubmitParams = new URLSearchParams(env.requests[2].options.data);
+    assert.equal(scopedSubmitParams.get('variation_ids'), JSON.stringify([601, 603]));
+    env.requests[2].reply({
+        success: true,
+        data: {
+            message: 'SKU 生成完成：成功 2 个，跳过 0 个',
+            results: [
+                { variation_id: 601, sku: 'HIFANCY-45K-A' },
+                { variation_id: 603, sku: 'HIFANCY-45K-C' },
+            ],
+        },
+    });
+    await flush();
+    assert.equal(doc.querySelector('input[name="variable_sku[0]"]').value, 'HIFANCY-45K-A');
+    assert.equal(doc.querySelector('input[name="variable_sku[2]"]').value, 'HIFANCY-45K-C');
+
+    // 3. Standalone sku_batch mode (enable_inline: false, enable_sku_batch: true) mounts global toolbar cleanly
+    const envBatchOnly = createEnv(
+        t,
+        `<form id="post"><input id="post_ID" value="21912" /><div id="woocommerce-product-data"><div id="variable_product_options"><div class="woocommerce_variations">`
+        + rowHtml(701, 0)
+        + `</div></div></div></form>`,
+        window => {
+            window.oyisoVIConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                action: 'oyiso_vi_save',
+                generate_sku_action: 'oyiso_wc_variation_inline_generate_sku',
+                clear_covers_action: 'oyiso_wc_variation_bulk_clear_covers',
+                nonce: 'vi-nonce',
+                enable_inline: false,
+                enable_sku_batch: true,
+            };
+            window.eval(variationInlineScript);
+        }
+    );
+    await flush();
+    const soloBar = envBatchOnly.window.document.querySelector('.oyiso-vi-bulk-bar');
+    assert.ok(soloBar && !soloBar.hidden, 'bulk bar mounts when only sku_batch is enabled');
+    assert.equal(soloBar.querySelector('.oyiso-vi-bulk-left').hidden, true);
+    assert.equal(soloBar.querySelector('.oyiso-vi-bulk-title').hidden, false);
+    assert.equal(soloBar.querySelector('.oyiso-vi-bulk-global').hidden, false);
+
+    // 4. PHP variation-inline no longer injects into native WC Bulk actions dropdown
+    const inlinePhp = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-variation-inline/index.php'), 'utf8');
+    assert.doesNotMatch(inlinePhp, /woocommerce_variable_product_bulk_edit_actions/);
+    assert.doesNotMatch(inlinePhp, /<optgroup label="橘子猫头">/);
+});
+
+test('WP Admin Bar update check modal uses standalone transitions, unified chrome, and mobile bottom sheet', () => {
+    const initPhp = fs.readFileSync(path.join(repo, 'src/_init.php'), 'utf8');
+    assert.match(initPhp, /\.oyiso-admin-update-modal-backdrop\s*\{[\s\S]*?background:\s*var\(--oyiso-modal-backdrop,\s*rgba\(0,\s*0,\s*0,\s*0\.36\)\);/);
+    assert.doesNotMatch(initPhp, /backdrop-filter\s*:/i);
+    assert.doesNotMatch(initPhp, /window\.oyisoModalMotion/, 'admin bar modal must not depend on settings-only oyisoModalMotion');
+    assert.match(initPhp, /border-radius:\s*12px 12px 0 0;/);
+    assert.match(initPhp, /oyiso-admin-update-modal__handle/);
+    assert.match(initPhp, /data-oyiso-update-recheck/);
+    assert.match(initPhp, /0 0 0 3px var\(--oyiso-upd-ring\)/);
+    assert.match(initPhp, /oyiso-admin-update-btn--primary/);
+});

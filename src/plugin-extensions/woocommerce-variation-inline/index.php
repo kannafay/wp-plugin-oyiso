@@ -28,7 +28,6 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             }
 
             if (self::isSkuBatchEnabled()) {
-                add_action('woocommerce_variable_product_bulk_edit_actions', [__CLASS__, 'addBulkActions']);
                 if (!self::isEnabled()) {
                     add_action('admin_enqueue_scripts', [__CLASS__, 'enqueueSkuAssets']);
                 }
@@ -154,18 +153,6 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             );
         }
 
-        public static function addBulkActions(): void
-        {
-            ?>
-            <optgroup label="橘子猫头">
-                <option value="oyiso_regenerate_sku">生成全部SKU</option>
-                <option value="oyiso_generate_missing_sku">补全缺失SKU</option>
-                <option value="oyiso_clear_sku">清除全部SKU</option>
-                <option value="oyiso_clear_variation_covers">清除全部变体封面</option>
-            </optgroup>
-            <?php
-        }
-
         public static function ajaxSave(): void
         {
             check_ajax_referer(self::AJAX_ACTION, 'nonce');
@@ -258,6 +245,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             $preview_only = !empty($_POST['preview']);
 
             $single_variation_id = isset($_POST['variation_id']) ? absint($_POST['variation_id']) : 0;
+            $requested_variation_ids = self::parseRequestedVariationIds($_POST['variation_ids'] ?? null);
             if ($single_variation_id) {
                 // 仅处理单个变体，校验其归属
                 $single = wc_get_product($single_variation_id);
@@ -266,14 +254,24 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 }
                 $variation_ids = [$single_variation_id];
             } else {
-                $variation_ids = $product->get_children();
-                if (empty($variation_ids)) {
+                $all_variation_ids = $product->get_children();
+                if (empty($all_variation_ids)) {
                     // 降级：直接查数据库
                     global $wpdb;
-                    $variation_ids = $wpdb->get_col($wpdb->prepare(
+                    $all_variation_ids = $wpdb->get_col($wpdb->prepare(
                         "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'product_variation' AND post_status IN ('publish', 'private', 'draft')",
                         $product_id
                     ));
+                }
+                $all_variation_ids = array_values(array_map('intval', (array) $all_variation_ids));
+                if (!empty($requested_variation_ids)) {
+                    $allowed_map = array_flip($all_variation_ids);
+                    $variation_ids = array_values(array_filter(
+                        $requested_variation_ids,
+                        static fn(int $id): bool => isset($allowed_map[$id])
+                    ));
+                } else {
+                    $variation_ids = $all_variation_ids;
                 }
             }
             $results = [];
@@ -381,6 +379,37 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 'message' => $message,
                 'results' => $results,
             ]);
+        }
+
+        /** @return list<int> */
+        private static function parseRequestedVariationIds($raw): array
+        {
+            if ($raw === null || $raw === '') {
+                return [];
+            }
+
+            if (is_string($raw)) {
+                $unslashed = trim((string) wp_unslash($raw));
+                if ($unslashed === '') {
+                    return [];
+                }
+                $decoded = json_decode($unslashed, true);
+                $items = is_array($decoded) ? $decoded : explode(',', $unslashed);
+            } elseif (is_array($raw)) {
+                $items = $raw;
+            } else {
+                return [];
+            }
+
+            $ids = [];
+            foreach ($items as $item) {
+                $id = absint($item);
+                if ($id > 0) {
+                    $ids[$id] = $id;
+                }
+            }
+
+            return array_values($ids);
         }
 
         private static function getVariationAttributeLabel(string $attr_name, string $attr_value): string

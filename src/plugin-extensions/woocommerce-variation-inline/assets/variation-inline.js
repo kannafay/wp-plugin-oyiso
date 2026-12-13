@@ -1429,11 +1429,15 @@
         if (!total) return;
 
         var masterState = selected === 0 ? 'false' : (selected === total ? 'true' : 'mixed');
-        $bar.toggleClass('is-active', selected > 0);
+        $bar.toggleClass('is-active', enableInline && selected > 0);
+        $bar.find('.oyiso-vi-bulk-left').prop('hidden', !enableInline);
+        $bar.find('.oyiso-vi-bulk-title').prop('hidden', enableInline);
         $bar.find('.oyiso-vi-select-all').attr('aria-checked', masterState);
         $bar.find('.oyiso-vi-bulk-count').text(selected > 0 ? ('已选 ' + selected + ' / ' + total + ' 项') : ('全选 (' + total + ')'));
-        $bar.find('.oyiso-vi-bulk-clear').prop('hidden', selected === 0);
-        $bar.find('.oyiso-vi-bulk-actions').prop('hidden', selected === 0 || bulkBusy);
+        $bar.find('.oyiso-vi-bulk-clear').prop('hidden', !enableInline || selected === 0);
+        $bar.find('.oyiso-vi-bulk-global').prop('hidden', !enableBulkActions || (enableInline && selected > 0) || bulkBusy);
+        $bar.find('.oyiso-vi-bulk-actions').prop('hidden', !enableInline || selected === 0 || bulkBusy);
+        $bar.find('.oyiso-vi-bulk-sku-selected').prop('hidden', !enableBulkActions);
     }
 
     function setBulkBusy(busy, label) {
@@ -1649,7 +1653,12 @@
                         '</label>' +
                         '<button type="button" class="oyiso-vi-bulk-clear" hidden>取消</button>' +
                     '</div>' +
+                    '<span class="oyiso-vi-bulk-title" hidden>批量工具</span>' +
                     '<div class="oyiso-vi-bulk-status" hidden><span class="oyiso-vi-bulk-spinner" aria-hidden="true"></span><span class="oyiso-vi-bulk-status-text">正在处理…</span></div>' +
+                    '<div class="oyiso-vi-bulk-global" hidden>' +
+                        '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-sku-global" aria-haspopup="listbox" aria-expanded="false"><span>SKU</span>' + ICON_CHEVRON + '</button>' +
+                        '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-cover-global" aria-haspopup="listbox" aria-expanded="false"><span>封面</span>' + ICON_CHEVRON + '</button>' +
+                    '</div>' +
                     '<div class="oyiso-vi-bulk-actions" hidden>' +
                         '<span class="oyiso-vi-bulk-group">' +
                             '<input type="text" inputmode="decimal" class="oyiso-vi-bulk-price" data-bulk-price="regular_price" placeholder="常规价" aria-label="批量设置常规价">' +
@@ -1659,6 +1668,7 @@
                         '<span class="oyiso-vi-bulk-sep" aria-hidden="true"></span>' +
                         '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-stock" aria-haspopup="listbox" aria-expanded="false"><span>库存</span>' + ICON_CHEVRON + '</button>' +
                         '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-enabled" aria-haspopup="listbox" aria-expanded="false"><span>状态</span>' + ICON_CHEVRON + '</button>' +
+                        '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-sku-selected" aria-haspopup="listbox" aria-expanded="false"><span>SKU</span>' + ICON_CHEVRON + '</button>' +
                         '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-cover" aria-haspopup="listbox" aria-expanded="false"><span>封面</span>' + ICON_CHEVRON + '</button>' +
                         '<button type="button" class="oyiso-vi-bulk-btn is-danger oyiso-vi-bulk-delete">' + ICON_TRASH + '<span>删除</span></button>' +
                     '</div>' +
@@ -1730,6 +1740,70 @@
                 });
             });
 
+            $bar.find('.oyiso-vi-bulk-sku-global').on('click', function (e) {
+                e.stopPropagation();
+                openPopoverMenu({
+                    $trigger: $(this),
+                    searchable: false,
+                    align: 'end',
+                    minWidth: 152,
+                    items: [
+                        { value: 'all', label: '生成全部 SKU' },
+                        { value: 'missing', label: '补全缺失 SKU' },
+                        { value: 'clear', label: '清除全部 SKU', danger: true },
+                    ],
+                    onSelect: function (item) {
+                        openBulkSkuAction(item.value, []);
+                    },
+                });
+            });
+
+            $bar.find('.oyiso-vi-bulk-cover-global').on('click', function (e) {
+                e.stopPropagation();
+                var coverItems = [];
+                if (typeof window.oyisoOpenVariationImageMatch === 'function') {
+                    coverItems.push({ value: 'match', label: '匹配变体封面' });
+                }
+                coverItems.push({ value: 'clear_covers', label: '清除全部封面', danger: true });
+                openPopoverMenu({
+                    $trigger: $(this),
+                    searchable: false,
+                    align: 'end',
+                    minWidth: 152,
+                    items: coverItems,
+                    onSelect: function (item) {
+                        if (item.value === 'match') {
+                            if (typeof window.oyisoOpenVariationImageMatch === 'function') {
+                                window.oyisoOpenVariationImageMatch();
+                            }
+                        } else if (item.value === 'clear_covers') {
+                            openBulkSkuAction('clear_covers', []);
+                        }
+                    },
+                });
+            });
+
+            $bar.find('.oyiso-vi-bulk-sku-selected').on('click', function (e) {
+                e.stopPropagation();
+                openPopoverMenu({
+                    $trigger: $(this),
+                    searchable: false,
+                    align: 'end',
+                    minWidth: 152,
+                    items: [
+                        { value: 'all', label: '生成所选 SKU' },
+                        { value: 'missing', label: '补全所选 SKU' },
+                        { value: 'clear', label: '清除所选 SKU', danger: true },
+                    ],
+                    onSelect: function (item) {
+                        var $rows = getSelectedRows();
+                        var ids = $rows.map(function () { return parseInt(getRowId($(this)), 10); }).get().filter(function (id) { return id > 0; });
+                        if (!ids.length) return;
+                        openBulkSkuAction(item.value, ids);
+                    },
+                });
+            });
+
             $bar.find('.oyiso-vi-bulk-cover').on('click', function (e) {
                 e.stopPropagation();
                 openPopoverMenu({
@@ -1772,11 +1846,14 @@
     // 初始化所有已有变体
     function initAll() {
         rememberNativeGalleries($('#variable_product_options'));
-        if (!enableInline) return;
-        $('#variable_product_options .woocommerce_variation').each(function () {
-            initVariation($(this));
-        });
-        mountBulkBar();
+        if (enableInline) {
+            $('#variable_product_options .woocommerce_variation').each(function () {
+                initVariation($(this));
+            });
+        }
+        if (enableInline || enableBulkActions) {
+            mountBulkBar();
+        }
     }
 
     // MutationObserver 捕获动态添加的变体
@@ -1953,6 +2030,10 @@
     function applySkuResults(results) {
         if (Array.isArray(results)) {
             $.each(results, function (_, item) {
+                var $row = coverVariationRow(item.variation_id);
+                if ($row.length) {
+                    $row.find('input[name^="variable_sku"]').val(item.sku || '');
+                }
                 var $inline = $('.oyiso-vi-inline[data-variation="' + item.variation_id + '"]');
                 var $s = $inline.find('.oyiso-vi-sku-status');
                 if ($s.length) {
@@ -1997,6 +2078,7 @@
             message: options.message,
             mode: options.mode,
             variationId: options.variationId || 0,
+            variationIds: Array.isArray(options.variationIds) ? options.variationIds : [],
             hasSku: !!options.hasSku,
             attrValues: options.attrValues || [],
             config: config,
@@ -2004,43 +2086,41 @@
         });
     }
 
-    if (enableBulkActions) {
-        // 多功能批量操作（capture phase 拦截 WC 之前）。
-        var oyisoBulkBox = document.querySelector('#variable_product_options');
-        if (oyisoBulkBox) {
-            oyisoBulkBox.addEventListener('change', function (e) {
-                var target = e.target;
-                if (!target || !target.matches('#field_to_edit, select.variation_actions')) return;
-                var action = target.value;
-                if (action !== 'oyiso_regenerate_sku' && action !== 'oyiso_generate_missing_sku' && action !== 'oyiso_clear_sku' && action !== 'oyiso_clear_variation_covers') return;
+    function openBulkSkuAction(mode, variationIds) {
+        var ids = Array.isArray(variationIds) ? variationIds.filter(function (id) { return Number(id) > 0; }) : [];
+        var scoped = ids.length > 0;
+        var title = '';
+        var message = '';
 
-                e.stopPropagation();
-
-                var mode = action === 'oyiso_clear_variation_covers' ? 'clear_covers'
-                    : (action === 'oyiso_clear_sku' ? 'clear' : (action === 'oyiso_regenerate_sku' ? 'all' : 'missing'));
-                var titles = {
-                    clear: '清除全部SKU',
-                    all: '生成全部SKU',
-                    missing: '补全缺失SKU',
-                    clear_covers: '清除全部变体封面'
-                };
-                var messages = {
-                    clear: '确认清除全部变体 SKU？此操作不可撤销。',
-                    all: '确认重新生成全部变体 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。',
-                    missing: '确认补全缺失的变体 SKU？已有 SKU 的变体会跳过。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。',
-                    clear_covers: '确认清除当前产品全部变体的独立封面？清除后立即保存。'
-                };
-
-                openSkuModal({
-                    title: '确认操作 - ' + titles[mode],
-                    message: messages[mode],
-                    mode: mode,
-                    variationId: 0,
-                    hasSku: false,
-                    attrValues: [],
-                });
-            }, true); // capture phase
+        if (mode === 'clear_covers') {
+            title = '清除全部变体封面';
+            message = '确认清除当前产品全部变体的独立封面？清除后立即保存。';
+        } else if (mode === 'clear') {
+            title = scoped ? ('清除所选 SKU (' + ids.length + ')') : '清除全部 SKU';
+            message = scoped
+                ? ('确认清除已选 ' + ids.length + ' 个变体的 SKU？此操作不可撤销。')
+                : '确认清除全部变体 SKU？此操作不可撤销。';
+        } else if (mode === 'all') {
+            title = scoped ? ('生成所选 SKU (' + ids.length + ')') : '生成全部 SKU';
+            message = scoped
+                ? ('确认为已选 ' + ids.length + ' 个变体重新生成 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。')
+                : '确认重新生成全部变体 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。';
+        } else {
+            title = scoped ? ('补全所选 SKU (' + ids.length + ')') : '补全缺失 SKU';
+            message = scoped
+                ? ('确认为已选 ' + ids.length + ' 个变体补全缺失 SKU？已有 SKU 的变体会跳过。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。')
+                : '确认补全缺失的变体 SKU？已有 SKU 的变体会跳过。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。';
         }
+
+        openSkuModal({
+            title: title,
+            message: message,
+            mode: mode,
+            variationId: 0,
+            variationIds: ids,
+            hasSku: false,
+            attrValues: [],
+        });
     }
 
 
