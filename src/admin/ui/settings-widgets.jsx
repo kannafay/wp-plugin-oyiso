@@ -644,7 +644,7 @@ function normalizeRouteSlug(raw) {
         .replace(/\\+/g, '/')
         .replace(/^\/+|\/+$/g, '')
         .replace(/\/{2,}/g, '/');
-    return cleaned || 'product-table';
+    return cleaned || 'catalog';
 }
 
 function generateAccessKey(length = 16) {
@@ -671,7 +671,7 @@ function appendAccessKey(url, mode, key) {
 }
 
 function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
-    const initialSlug = String(field?.value ?? data?.savedSlug ?? 'product-table');
+    const initialSlug = String(field?.value ?? data?.savedSlug ?? 'catalog');
     const homeUrl = String(data?.homeUrl || '');
     const baseHome = homeUrl ? (homeUrl.endsWith('/') ? homeUrl : homeUrl + '/') : '/';
     const baseFallback = `${baseHome}?oyiso_wc_product_table=1`;
@@ -688,7 +688,7 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
 
     if (lastRevertRef.current !== revertEpoch) {
         lastRevertRef.current = revertEpoch;
-        const reverted = String(field?.value ?? data?.savedSlug ?? 'product-table');
+        const reverted = String(field?.value ?? data?.savedSlug ?? 'catalog');
         if (slug !== reverted) setSlug(reverted);
     }
 
@@ -775,7 +775,7 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
                         name={field?.name}
                         className="oyiso-route-slug-input"
                         value={slug}
-                        placeholder="product-table"
+                        placeholder="catalog"
                         autoComplete="off"
                         spellCheck={false}
                         aria-label="页面路径"

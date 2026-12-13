@@ -22,14 +22,14 @@ async function flush() {
 
 function makeSamplePayload({ isAdmin = true, accessMode = 'public', accessKey = '' } = {}) {
     return {
-        slug: 'product-table',
+        slug: 'catalog',
         fallback_url: 'https://vape.local/?oyiso_wc_product_table=1',
         is_admin: isAdmin,
         summary: {
             site_name: 'Demo Vape Store',
             site_url: 'https://vape.local/',
-            page_url: 'https://vape.local/product-table',
-            slug: 'product-table',
+            page_url: 'https://vape.local/catalog',
+            slug: 'catalog',
             access_mode: accessMode,
             generated_at: '2026-12-13 03:30:00',
             generated_short: '12/13',
@@ -163,7 +163,7 @@ function makeSamplePayload({ isAdmin = true, accessMode = 'public', accessKey = 
 
 function mountApp(t, payload, fetchHandler) {
     const html = `<!doctype html><html><body class="oyiso-wc-product-table-body"><div id="oyiso-product-table-root"></div><script type="application/json" id="oyiso-product-table-data">${JSON.stringify(payload)}</script></body></html>`;
-    const dom = new JSDOM(html, { url: 'https://vape.local/product-table', runScripts: 'outside-only' });
+    const dom = new JSDOM(html, { url: 'https://vape.local/catalog', runScripts: 'outside-only' });
     const { window } = dom;
     const errors = [];
     const downloads = [];

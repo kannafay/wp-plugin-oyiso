@@ -893,7 +893,8 @@ export function ProductTableApp({ initialData }) {
             return;
         }
         const csv = '\uFEFF' + buildCsvTable(activeColumns, exportTargetRows);
-        const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.csv`;
+        const filePrefix = String(initialData.slug || 'catalog').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'catalog';
+        const filename = `${filePrefix}-${formatDownloadTimestamp()}.csv`;
         triggerFileDownload(filename, csv, 'text/csv;charset=utf-8;');
         showToast(`已导出 ${exportTargetRows.length} 条 CSV`, 'success');
     };
@@ -905,7 +906,8 @@ export function ProductTableApp({ initialData }) {
             return;
         }
         const md = buildMarkdownTable(activeColumns, exportTargetRows);
-        const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.md`;
+        const filePrefix = String(initialData.slug || 'catalog').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'catalog';
+        const filename = `${filePrefix}-${formatDownloadTimestamp()}.md`;
         triggerFileDownload(filename, md, 'text/markdown;charset=utf-8;');
         showToast(`已导出 ${exportTargetRows.length} 条 Markdown`, 'success');
     };
@@ -938,7 +940,8 @@ export function ProductTableApp({ initialData }) {
                 showToast(json?.data?.message || 'JSON 导出失败，请重试', 'error');
                 return;
             }
-            const filename = `${initialData.slug || 'product-table'}-${formatDownloadTimestamp()}.json`;
+            const filePrefix = String(initialData.slug || 'catalog').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'catalog';
+            const filename = `${filePrefix}-${formatDownloadTimestamp()}.json`;
             triggerFileDownload(filename, JSON.stringify(json.data, null, 2), 'application/json;charset=utf-8;');
             showToast(`已导出 ${(json.data?.products || []).length} 件完整 JSON`, 'success');
         } catch {
@@ -1198,7 +1201,7 @@ export function ProductTableApp({ initialData }) {
         <div
             className={joinClasses('opt', showDock && 'has-selection')}
             data-oyiso-product-table
-            data-table-slug={initialData.slug || 'product-table'}
+            data-table-slug={initialData.slug || 'catalog'}
         >
             <header className="opt-header">
                 <div className="opt-header__inner">

@@ -48,7 +48,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         private const ACCESS_KEY_QUERY_PARAM = 'key';
         private const ACCESS_KEY_COOKIE = 'oyiso_wc_pt_key';
         private const ACCESS_MODES = ['public', 'admin', 'token'];
-        private const DEFAULT_SLUG = 'product-table';
+        private const DEFAULT_SLUG = 'catalog';
         private const DEFAULT_EXTRA_FIELDS = [
             'cover',
             'link',

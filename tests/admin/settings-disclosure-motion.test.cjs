@@ -2593,7 +2593,7 @@ test('ProductTableRoutesWidget uses icon-only copy/open buttons and toggles copi
             type: 'widget',
             widget: 'product-table-routes',
             widget_data: {
-                prettyUrl: 'http://vape.local/product-table',
+                prettyUrl: 'http://vape.local/catalog',
                 fallbackUrl: 'http://vape.local/?oyiso_wc_product_table=1',
                 homeUrl: 'http://vape.local/',
             },
@@ -2616,7 +2616,7 @@ test('ProductTableRoutesWidget uses icon-only copy/open buttons and toggles copi
 
     copyBtn.click();
     await settle();
-    assert.equal(copiedText, 'http://vape.local/product-table');
+    assert.equal(copiedText, 'http://vape.local/catalog');
     assert.ok(copyBtn.classList.contains('is-copied'), 'copy button should show check/copied state after click');
 });
 

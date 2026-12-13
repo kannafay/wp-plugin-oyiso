@@ -173,7 +173,7 @@ final class Oyiso_Settings_REST
             'group' => 'wc_admin',
             'label' => '商品信息表配置',
             'properties' => [
-                'slug' => ['type' => 'slug', 'label' => '页面路径（Slug）', 'default' => 'product-table'],
+                'slug' => ['type' => 'slug', 'label' => '页面路径（Slug）', 'default' => 'catalog'],
                 'extra_fields' => ['type' => 'string_list', 'label' => '显示字段', 'enum' => $productTableFields, 'default' => ['cover', 'link', 'brand', 'type', 'regular_price', 'sale_price', 'specs', 'stock_status']],
             ],
         ];
@@ -336,8 +336,8 @@ final class Oyiso_Settings_REST
         if ($key === self::PRODUCT_TABLE_OPTIONS) {
             $raw = is_array($options[$key] ?? null) ? $options[$key] : [];
             $slug = function_exists('oyiso_wc_product_table_sanitize_slug')
-                ? oyiso_wc_product_table_sanitize_slug($raw['slug'] ?? 'product-table')
-                : (is_string($raw['slug'] ?? null) && $raw['slug'] !== '' ? $raw['slug'] : 'product-table');
+                ? oyiso_wc_product_table_sanitize_slug($raw['slug'] ?? 'catalog')
+                : (is_string($raw['slug'] ?? null) && $raw['slug'] !== '' ? $raw['slug'] : 'catalog');
             $extra = array_key_exists('extra_fields', $raw)
                 ? (function_exists('oyiso_wc_product_table_sanitize_extra_fields')
                     ? oyiso_wc_product_table_sanitize_extra_fields($raw['extra_fields'])
