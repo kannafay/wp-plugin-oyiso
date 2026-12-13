@@ -127,11 +127,6 @@ function SpecsTriggerCell({ row, onOpenSpecs, onCopy }) {
         return <span className="opt-empty-dash">-</span>;
     }
 
-    const first = items[0];
-    const previewLabel = items.length === 1
-        ? (first.label ? `${first.label}: ${first.value}` : first.value)
-        : (first.label ? `${first.label} 等` : '查看规格');
-
     const handleCopy = async event => {
         event.stopPropagation();
         const text = items.map(it => it.raw).join('；');
@@ -153,10 +148,8 @@ function SpecsTriggerCell({ row, onOpenSpecs, onCopy }) {
                 onClick={() => onOpenSpecs(row)}
             >
                 <SlidersHorizontal size={12} strokeWidth={2} className="opt-specs-trigger-icon" aria-hidden="true" />
-                <span className="opt-specs-trigger-label">{previewLabel}</span>
-                {items.length > 1 ? (
-                    <span className="opt-specs-count opt-tabular">{items.length}</span>
-                ) : null}
+                <span className="opt-specs-trigger-label">查看规格</span>
+                <span className="opt-specs-count opt-tabular">{items.length}</span>
             </button>
             <SettingsTooltip content={copied ? '已复制' : '复制规格'} side="top">
                 <button
