@@ -240,7 +240,8 @@ test('product-table.css uses Oyiso Settings design tokens, neutral backdrop, flo
     assert.doesNotMatch(cssCode, /\.opt-table(?:\s*>\s*tbody\s*>\s*tr\s*>\s*|\s+tbody\s+)td\s*\{[^}]*999px/, 'table td must not interpolate 999px inset spread against selected left accent stripe');
     assert.doesNotMatch(cssCode, /\.oyiso-choice-checkbox\s*\{[^}]*999px/, 'checkbox must not interpolate 999px inset spread against focus ring');
     assert.match(cssCode, /\.opt-var-collapse\s*\{[\s\S]*grid-template-rows:\s*0fr;/);
-    assert.match(cssCode, /\.opt-var-row\.is-open\s+\.opt-var-collapse[\s\S]*grid-template-rows:\s*1fr;/);
+    assert.match(cssCode, /\.opt-card-vars\.is-open\s+\.opt-var-collapse[\s\S]*grid-template-rows:\s*1fr;/);
+    assert.match(cssCode, /\.opt-table\s*>\s*tbody\s*>\s*tr\.opt-tree-row\s*>\s*td/);
 });
 
 test('React Product Table supports sorting, filtering, Shift-select, Markdown/CSV/JSON export, and hides admin controls for guests', async t => {
@@ -501,27 +502,30 @@ test('Variable products expand inline variations lazily with caching, search, SK
     assert.equal(env.fetchCalls[0].params.product_id, '102');
     assert.equal(env.fetchCalls[0].params.access_key, 'secret-token-123');
 
-    const panelRow = env.doc.querySelector('tr[data-variations-panel="102"]');
-    assert.ok(panelRow.classList.contains('is-open'), 'variation drawer row opens');
-    assert.equal(panelRow.querySelectorAll('tr[data-variation-row]').length, 10, 'renders all 10 variation rows');
-    assert.ok(panelRow.querySelector('tr[data-variation-row="509"]').classList.contains('is-disabled'), 'marks disabled variations');
-    assert.match(panelRow.querySelector('tr[data-variation-row="500"]').textContent, /有货 · 42/);
+    const barRow = env.doc.querySelector('tr[data-variations-panel="102"]');
+    assert.ok(barRow && barRow.classList.contains('opt-tree-bar-row'), 'renders inline tree utility bar directly in main tbody');
+    assert.equal(env.doc.querySelectorAll('table.opt-table table').length, 0, 'must NOT render nested tables inside main table');
+    const varRows = () => [...env.doc.querySelectorAll('tbody tr[data-variation-row][data-parent-product="102"]')];
+    assert.equal(varRows().length, 10, 'renders all 10 shared-column tree variation rows');
+    assert.equal(varRows()[0].querySelectorAll('td').length, env.doc.querySelector('tr[data-product-row="102"]').querySelectorAll('td').length, 'tree child row shares exact column count with parent row');
+    assert.ok(env.doc.querySelector('tr[data-variation-row="509"]').classList.contains('is-disabled'), 'marks disabled variations');
+    assert.match(env.doc.querySelector('tr[data-variation-row="500"]').textContent, /有货 · 42/);
 
     // Click variation SKU button copies SKU
-    panelRow.querySelector('tr[data-variation-row="500"] .opt-code-btn').click();
+    env.doc.querySelector('tr[data-variation-row="500"] .opt-code-btn').click();
     await flush();
     assert.equal(env.clipboard[0], 'BD-01');
 
-    // Search inside >8 variations filters sub-table
-    const varSearch = panelRow.querySelector('.opt-var-search-input');
+    // Search inside >8 variations filters tree rows
+    const varSearch = barRow.querySelector('.opt-var-search-input');
     assert.ok(varSearch, 'renders variation quick search when >8 variations');
     Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(varSearch, 'dragon');
     varSearch.dispatchEvent(new env.window.Event('input', { bubbles: true }));
     await flush();
-    assert.equal(panelRow.querySelectorAll('tr[data-variation-row]').length, 1);
+    assert.equal(varRows().length, 1);
 
     // Copy variations Markdown copies filtered variations table
-    const copyVarMdBtn = [...panelRow.querySelectorAll('.opt-var-subhead-actions button')].find(b => b.textContent.includes('Markdown'));
+    const copyVarMdBtn = [...barRow.querySelectorAll('.opt-tree-bar-end button')].find(b => b.textContent.includes('Markdown'));
     copyVarMdBtn.click();
     await flush();
     assert.match(env.clipboard[1], /Black Dragon Ice/);
@@ -532,14 +536,14 @@ test('Variable products expand inline variations lazily with caching, search, SK
     const countBtn = env.doc.querySelector('tr[data-product-row="102"] [data-action="toggle-variations"]');
     countBtn.click();
     await flush();
-    assert.equal(panelRow.classList.contains('is-open'), false);
+    assert.equal(varRows().length, 0);
     countBtn.click();
     await flush();
-    assert.equal(panelRow.classList.contains('is-open'), true);
+    assert.equal(varRows().length, 10);
     assert.equal(env.fetchCalls.length, 1, 're-expanding reuses cached variations without extra AJAX');
 
     // Clicking refresh forces a fresh AJAX request
-    panelRow.querySelector('button[aria-label="刷新变体"]').click();
+    env.doc.querySelector('tr[data-variations-panel="102"] button[aria-label="刷新变体"]').click();
     await flush();
     assert.equal(env.fetchCalls.length, 2, 'manual refresh button triggers fresh AJAX');
 });

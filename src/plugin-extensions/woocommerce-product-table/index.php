@@ -619,11 +619,16 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     $cover_thumb_url = (string) (wp_get_attachment_image_url($var_img_id, 'woocommerce_thumbnail') ?: wp_get_attachment_image_url($var_img_id, 'thumbnail') ?: $cover_url);
                 }
 
+                $own_sku = trim((string) $variation->get_sku('edit'));
+                $effective_sku = trim((string) $variation->get_sku('view'));
+
                 $variations[] = [
                     'id' => (int) $variation->get_id(),
                     'label' => !empty($value_parts) ? implode(' / ', $value_parts) : ('#' . (int) $variation->get_id()),
                     'attributes' => $attrs,
-                    'sku' => trim((string) $variation->get_sku()),
+                    'sku' => $own_sku,
+                    'inherited_sku' => $effective_sku,
+                    'link' => (string) $variation->get_permalink(),
                     'regular_price' => $reg_raw !== '' ? self::formatPriceAmount($reg_raw) : '',
                     'sale_price' => $sale_raw !== '' ? self::formatPriceAmount($sale_raw) : '',
                     'stock_status' => self::getStockStatusLabel($stock_key),

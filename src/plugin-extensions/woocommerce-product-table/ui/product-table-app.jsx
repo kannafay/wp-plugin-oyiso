@@ -174,14 +174,32 @@ function SpecsTriggerCell({ row, onOpenSpecs, onCopy }) {
     );
 }
 
-function LinkCell({ url, onCopy }) {
+function formatVariationLinkLabel(rawUrl) {
+    if (!rawUrl) return '';
+    try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        const parts = [];
+        parsed.searchParams.forEach((val, key) => {
+            const cleanKey = key.replace(/^attribute_(?:pa_)?/i, '');
+            parts.push(`${cleanKey}=${val}`);
+        });
+        if (parts.length) {
+            return `?${parts.join('&')}`;
+        }
+        return formatCompactLinkLabel(rawUrl);
+    } catch {
+        return formatCompactLinkLabel(rawUrl);
+    }
+}
+
+function LinkCell({ url, label = '', muted = false, onCopy }) {
     const [copied, setCopied] = useState(false);
 
     if (!url) {
         return <span className="opt-empty-dash">-</span>;
     }
 
-    const compactLabel = formatCompactLinkLabel(url);
+    const compactLabel = label || formatCompactLinkLabel(url);
 
     const handleCopy = async event => {
         event.stopPropagation();
@@ -197,7 +215,7 @@ function LinkCell({ url, onCopy }) {
         <div className="opt-link-cell">
             <SettingsTooltip content={url} side="top">
                 <a
-                    className="opt-link"
+                    className={joinClasses('opt-link', muted && 'opt-link--muted')}
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -222,10 +240,31 @@ function LinkCell({ url, onCopy }) {
     );
 }
 
-function VariationsSubPanel({
+function filterVariationItems(items, query) {
+    const term = query.trim().toLowerCase();
+    if (!term) return items;
+    return items.filter(v => {
+        const hay = [
+            `#${v.id}`,
+            v.label,
+            v.sku,
+            v.inherited_sku,
+            v.stock_status,
+            ...(v.attributes || []).map(a => `${a.label} ${a.value}`),
+        ].join(' ').toLowerCase();
+        return hay.includes(term);
+    });
+}
+
+/**
+ * Shared-column tree rows rendered directly inside the parent <tbody>.
+ * Zero nested card or secondary <thead>: every cell aligns column-for-column with its parent product.
+ */
+function VariationTreeRows({
     product,
     state,
-    compact = false,
+    activeColumns,
+    parentSelected,
     onRetry,
     onRefresh,
     onHoverPreview,
@@ -239,21 +278,9 @@ function VariationsSubPanel({
     const loading = Boolean(state?.loading);
     const error = state?.error || '';
     const searchable = items.length > 8;
-
-    const filtered = useMemo(() => {
-        const term = query.trim().toLowerCase();
-        if (!term) return items;
-        return items.filter(v => {
-            const hay = [
-                `#${v.id}`,
-                v.label,
-                v.sku,
-                v.stock_status,
-                ...(v.attributes || []).map(a => `${a.label} ${a.value}`),
-            ].join(' ').toLowerCase();
-            return hay.includes(term);
-        });
-    }, [items, query]);
+    const filtered = useMemo(() => filterVariationItems(items, query), [items, query]);
+    const colSpan = activeColumns.length;
+    const rowBaseClass = joinClasses(parentSelected && 'is-parent-selected');
 
     const handleCopyText = async (key, text, message) => {
         const ok = await copyToClipboard(text);
@@ -274,16 +301,313 @@ function VariationsSubPanel({
 
     if (loading && !items.length) {
         return (
-            <div className="opt-var-state">
-                <LoaderCircle size={15} strokeWidth={2} className="opt-spin" aria-hidden="true" />
-                <span>正在加载变体信息…</span>
+            <tr
+                data-variations-panel={product.product_id}
+                className={joinClasses('opt-tree-state-row', 'is-last', rowBaseClass)}
+            >
+                <td className="opt-td-check" />
+                <td className="opt-td-branch is-last" />
+                <td colSpan={colSpan} className="opt-tree-state-cell">
+                    <div className="opt-tree-state">
+                        <LoaderCircle size={14} strokeWidth={2} className="opt-spin" aria-hidden="true" />
+                        <span>正在加载变体…</span>
+                    </div>
+                </td>
+            </tr>
+        );
+    }
+
+    if (error && !items.length) {
+        return (
+            <tr
+                data-variations-panel={product.product_id}
+                className={joinClasses('opt-tree-state-row', 'is-last', rowBaseClass)}
+            >
+                <td className="opt-td-check" />
+                <td className="opt-td-branch is-last" />
+                <td colSpan={colSpan} className="opt-tree-state-cell">
+                    <div className="opt-tree-state is-error">
+                        <span>{error}</span>
+                        <button type="button" className="opt-tree-action" onClick={onRetry}>
+                            <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                            <span>重试</span>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        );
+    }
+
+    if (!items.length) {
+        return (
+            <tr
+                data-variations-panel={product.product_id}
+                className={joinClasses('opt-tree-state-row', 'is-last', rowBaseClass)}
+            >
+                <td className="opt-td-check" />
+                <td className="opt-td-branch is-last" />
+                <td colSpan={colSpan} className="opt-tree-state-cell">
+                    <div className="opt-tree-state">
+                        <span>暂无可用变体</span>
+                    </div>
+                </td>
+            </tr>
+        );
+    }
+
+    const renderTreeCell = (colKey, v) => {
+        switch (colKey) {
+            case 'cover':
+                if (!v.cover_url) {
+                    return (
+                        <span className="opt-tree-thumb opt-tree-thumb--empty" aria-hidden="true">
+                            <ImageIcon size={12.5} strokeWidth={1.6} />
+                        </span>
+                    );
+                }
+                return (
+                    <div
+                        className="opt-tree-thumb"
+                        onMouseEnter={e => onHoverPreview?.(e.currentTarget, v.cover_url, `${product.name} - ${v.label}`)}
+                        onMouseLeave={onClearHoverPreview}
+                    >
+                        <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
+                    </div>
+                );
+
+            case 'name': {
+                const attrs = Array.isArray(v.attributes) ? v.attributes : [];
+                return (
+                    <div className="opt-tree-name-cell">
+                        <span className="opt-tree-name-text">
+                            {attrs.length > 0 ? attrs.map((a, idx) => (
+                                <Fragment key={idx}>
+                                    {idx > 0 ? <span className="opt-tree-attr-sep">/</span> : null}
+                                    <span>{a.value}</span>
+                                </Fragment>
+                            )) : v.label}
+                        </span>
+                        <span className="opt-id">#{v.id}</span>
+                        {!v.enabled ? (
+                            <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span>
+                        ) : null}
+                    </div>
+                );
+            }
+
+            case 'link':
+                if (!v.link) return null;
+                return (
+                    <LinkCell
+                        url={v.link}
+                        label={formatVariationLinkLabel(v.link)}
+                        muted
+                        onCopy={msg => onToast?.(msg, 'success')}
+                    />
+                );
+
+            case 'type':
+                return <span className="opt-tree-muted">变体</span>;
+
+            case 'regular_price':
+                return v.regular_price
+                    ? <span className="opt-tree-price">{v.regular_price}</span>
+                    : <span className="opt-empty-dash">-</span>;
+
+            case 'sale_price':
+                return v.sale_price
+                    ? <span className="opt-tree-price is-sale">{v.sale_price}</span>
+                    : <span className="opt-empty-dash">-</span>;
+
+            case 'sku': {
+                if (!v.sku) return <span className="opt-empty-dash">-</span>;
+                const skuCopied = copiedKey === `sku-${v.id}`;
+                return (
+                    <SettingsTooltip content={skuCopied ? '已复制 SKU' : '点击复制 SKU'} side="top">
+                        <button
+                            type="button"
+                            className={joinClasses('opt-code opt-code-btn', skuCopied && 'is-copied')}
+                            onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
+                        >
+                            {v.sku}
+                        </button>
+                    </SettingsTooltip>
+                );
+            }
+
+            case 'stock_status':
+                if (!v.stock_status) return <span className="opt-empty-dash">-</span>;
+                return (
+                    <span className="oyiso-badge" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
+                        <span className="oyiso-badge-dot" aria-hidden="true" />
+                        <span>
+                            {v.stock_status}
+                            {v.manage_stock && v.stock_quantity != null ? ` · ${v.stock_quantity}` : ''}
+                        </span>
+                    </span>
+                );
+
+            // Inherited parent-level metadata stays cleanly blank to avoid visual repetition
+            default:
+                return null;
+        }
+    };
+
+    return (
+        <>
+            <tr
+                data-variations-panel={product.product_id}
+                className={joinClasses('opt-tree-bar-row', rowBaseClass)}
+            >
+                <td className="opt-td-check" />
+                <td className={joinClasses('opt-td-branch', 'is-bar', filtered.length === 0 && 'is-last')} />
+                <td colSpan={colSpan} className="opt-tree-bar-cell">
+                    <div className="opt-tree-bar">
+                        <div className="opt-tree-bar-start">
+                            {searchable ? (
+                                <div className="opt-var-search">
+                                    <Search size={12.5} strokeWidth={2} aria-hidden="true" />
+                                    <input
+                                        type="text"
+                                        className="opt-var-search-input"
+                                        value={query}
+                                        placeholder={`筛选 ${items.length} 个变体…`}
+                                        aria-label={`筛选 ${product.name} 的变体`}
+                                        onChange={e => setQuery(e.target.value)}
+                                    />
+                                    {query ? (
+                                        <button
+                                            type="button"
+                                            className="opt-var-search-clear"
+                                            aria-label="清空变体筛选"
+                                            onClick={() => setQuery('')}
+                                        >
+                                            <X size={12} strokeWidth={2} aria-hidden="true" />
+                                        </button>
+                                    ) : null}
+                                </div>
+                            ) : null}
+                            {!searchable || query ? (
+                                <span className="opt-tree-bar-count opt-tabular">
+                                    {query ? `匹配 ${filtered.length} / ${items.length}` : `${items.length} 个变体`}
+                                </span>
+                            ) : null}
+                        </div>
+                        <div className="opt-tree-bar-end">
+                            <button
+                                type="button"
+                                className="opt-tree-action"
+                                disabled={!filtered.length}
+                                onClick={handleCopyMarkdown}
+                            >
+                                {copiedKey === '__md__'
+                                    ? <Check size={12} strokeWidth={2.3} aria-hidden="true" />
+                                    : <Copy size={12} strokeWidth={1.9} aria-hidden="true" />}
+                                <span>{copiedKey === '__md__' ? '已复制' : '复制变体 Markdown'}</span>
+                            </button>
+                            <SettingsTooltip content="刷新变体" side="top">
+                                <button
+                                    type="button"
+                                    className="opt-tree-action opt-tree-action--icon"
+                                    aria-label="刷新变体"
+                                    disabled={loading}
+                                    onClick={onRefresh}
+                                >
+                                    <RefreshCw size={12} strokeWidth={2} className={loading ? 'opt-spin' : undefined} aria-hidden="true" />
+                                </button>
+                            </SettingsTooltip>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+
+            {filtered.length === 0 ? (
+                <tr className={joinClasses('opt-tree-state-row', 'is-last', rowBaseClass)}>
+                    <td className="opt-td-check" />
+                    <td className="opt-td-branch is-last" />
+                    <td colSpan={colSpan} className="opt-tree-state-cell">
+                        <div className="opt-tree-state">
+                            <span>没有匹配的变体</span>
+                        </div>
+                    </td>
+                </tr>
+            ) : filtered.map((v, idx) => {
+                const isLast = idx === filtered.length - 1;
+                return (
+                    <tr
+                        key={v.id}
+                        data-variation-row={v.id}
+                        data-parent-product={product.product_id}
+                        style={{ '--opt-tree-i': Math.min(idx, 8) }}
+                        className={joinClasses(
+                            'opt-tree-row',
+                            isLast && 'is-last',
+                            !v.enabled && 'is-disabled',
+                            rowBaseClass
+                        )}
+                    >
+                        <td className="opt-td-check" />
+                        <td className={joinClasses('opt-td-branch', isLast && 'is-last')} />
+                        {activeColumns.map(col => (
+                            <td
+                                key={col.key}
+                                data-column-key={col.key}
+                                className={joinClasses(NUMERIC_RIGHT_COLUMNS.has(col.key) && 'is-num')}
+                            >
+                                {renderTreeCell(col.key, v)}
+                            </td>
+                        ))}
+                    </tr>
+                );
+            })}
+        </>
+    );
+}
+
+function VariationsMobilePanel({
+    product,
+    state,
+    onRetry,
+    onToast,
+}) {
+    const [query, setQuery] = useState('');
+    const [copiedKey, setCopiedKey] = useState('');
+
+    const items = state?.items || [];
+    const loading = Boolean(state?.loading);
+    const error = state?.error || '';
+    const searchable = items.length > 8;
+    const filtered = useMemo(() => filterVariationItems(items, query), [items, query]);
+
+    const handleCopyText = async (key, text, message) => {
+        const ok = await copyToClipboard(text);
+        if (ok) {
+            setCopiedKey(key);
+            onToast?.(message, 'success');
+            window.setTimeout(() => setCopiedKey(prev => (prev === key ? '' : prev)), 1400);
+        } else {
+            onToast?.('复制失败，请检查剪贴板权限', 'error');
+        }
+    };
+
+    const handleCopyMarkdown = () => {
+        if (!filtered.length) return;
+        const md = buildVariationsMarkdownTable(product.name, filtered);
+        handleCopyText('__md__', md, `已复制 ${filtered.length} 个变体 Markdown`);
+    };
+
+    if (loading && !items.length) {
+        return (
+            <div className="opt-tree-state">
+                <LoaderCircle size={14} strokeWidth={2} className="opt-spin" aria-hidden="true" />
+                <span>正在加载变体…</span>
             </div>
         );
     }
 
     if (error && !items.length) {
         return (
-            <div className="opt-var-state is-error">
+            <div className="opt-tree-state is-error">
                 <span>{error}</span>
                 <button type="button" className="opt-btn opt-btn--sm" onClick={onRetry}>
                     <RotateCcw size={12.5} strokeWidth={2} aria-hidden="true" />
@@ -295,257 +619,89 @@ function VariationsSubPanel({
 
     if (!items.length) {
         return (
-            <div className="opt-var-state">
+            <div className="opt-tree-state">
                 <span>暂无可用变体</span>
             </div>
         );
     }
 
-    if (compact) {
-        return (
-            <div className="opt-var-mobile-panel">
-                <div className="opt-var-subhead">
-                    <span className="opt-var-subhead-title opt-tabular">
-                        变体明细 ({filtered.length}{query ? ` / ${items.length}` : ''})
-                    </span>
-                    <div className="opt-var-subhead-actions">
-                        <button
-                            type="button"
-                            className="opt-btn opt-btn--sm"
-                            disabled={!filtered.length}
-                            onClick={handleCopyMarkdown}
-                        >
-                            {copiedKey === '__md__'
-                                ? <Check size={12} strokeWidth={2.3} aria-hidden="true" />
-                                : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
-                            <span>复制</span>
-                        </button>
-                    </div>
-                </div>
-                {searchable ? (
-                    <div className="opt-var-search">
-                        <Search size={13} strokeWidth={2} aria-hidden="true" />
-                        <input
-                            type="text"
-                            className="opt-var-search-input"
-                            value={query}
-                            placeholder="筛选变体属性、SKU…"
-                            aria-label={`筛选 ${product.name} 的变体`}
-                            onChange={e => setQuery(e.target.value)}
-                        />
-                        {query ? (
-                            <button type="button" className="opt-var-search-clear" aria-label="清空" onClick={() => setQuery('')}>
-                                <X size={12} strokeWidth={2} aria-hidden="true" />
-                            </button>
-                        ) : null}
-                    </div>
-                ) : null}
-                <div className="opt-var-mobile-list">
-                    {filtered.map(v => (
-                        <div key={v.id} className={joinClasses('opt-var-mobile-item', !v.enabled && 'is-disabled')}>
-                            {v.cover_url ? (
-                                <div className="opt-var-thumb">
-                                    <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
-                                </div>
-                            ) : (
-                                <span className="opt-var-thumb opt-var-thumb--empty" aria-hidden="true">
-                                    <ImageIcon size={12} strokeWidth={1.7} />
-                                </span>
-                            )}
-                            <div className="opt-var-mobile-main">
-                                <div className="opt-var-mobile-top">
-                                    <span className="opt-var-attr-text">{v.label}</span>
-                                    {v.stock_status ? (
-                                        <span className="oyiso-badge opt-badge--xs" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
-                                            <span className="oyiso-badge-dot" aria-hidden="true" />
-                                            <span>{v.stock_status}{v.manage_stock && v.stock_quantity != null ? ` (${v.stock_quantity})` : ''}</span>
-                                        </span>
-                                    ) : null}
-                                </div>
-                                <div className="opt-var-mobile-meta">
-                                    <span className="opt-id">#{v.id}</span>
-                                    {!v.enabled ? <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span> : null}
-                                    {v.sku ? (
-                                        <button
-                                            type="button"
-                                            className={joinClasses('opt-code opt-code-btn', copiedKey === `sku-${v.id}` && 'is-copied')}
-                                            onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
-                                        >
-                                            {v.sku}
-                                        </button>
-                                    ) : null}
-                                    {v.regular_price ? <span className="opt-price">{v.regular_price}</span> : null}
-                                    {v.sale_price ? <span className="opt-price is-sale">{v.sale_price}</span> : null}
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    }
-
     return (
-        <div className="opt-var-card">
-            <div className="opt-var-subhead">
-                <div className="opt-var-subhead-start">
-                    <span className="opt-var-subhead-title">变体明细</span>
-                    <span className="opt-var-subhead-count opt-tabular">
-                        {query ? `${filtered.length} / ${items.length}` : items.length}
-                    </span>
-                    {searchable ? (
-                        <div className="opt-var-search">
-                            <Search size={13} strokeWidth={2} aria-hidden="true" />
-                            <input
-                                type="text"
-                                className="opt-var-search-input"
-                                value={query}
-                                placeholder="筛选属性、SKU、ID…"
-                                aria-label={`筛选 ${product.name} 的变体`}
-                                onChange={e => setQuery(e.target.value)}
-                            />
-                            {query ? (
-                                <button
-                                    type="button"
-                                    className="opt-var-search-clear"
-                                    aria-label="清空变体筛选"
-                                    onClick={() => setQuery('')}
-                                >
-                                    <X size={12} strokeWidth={2} aria-hidden="true" />
-                                </button>
-                            ) : null}
-                        </div>
+        <div className="opt-var-mobile-panel">
+            <div className="opt-var-mobile-head">
+                <span className="opt-tree-bar-count opt-tabular">
+                    变体明细 ({filtered.length}{query ? ` / ${items.length}` : ''})
+                </span>
+                <button
+                    type="button"
+                    className="opt-tree-action"
+                    disabled={!filtered.length}
+                    onClick={handleCopyMarkdown}
+                >
+                    {copiedKey === '__md__'
+                        ? <Check size={12} strokeWidth={2.3} aria-hidden="true" />
+                        : <Copy size={12} strokeWidth={2} aria-hidden="true" />}
+                    <span>复制</span>
+                </button>
+            </div>
+            {searchable ? (
+                <div className="opt-var-search">
+                    <Search size={13} strokeWidth={2} aria-hidden="true" />
+                    <input
+                        type="text"
+                        className="opt-var-search-input"
+                        value={query}
+                        placeholder="筛选变体属性、SKU…"
+                        aria-label={`筛选 ${product.name} 的变体`}
+                        onChange={e => setQuery(e.target.value)}
+                    />
+                    {query ? (
+                        <button type="button" className="opt-var-search-clear" aria-label="清空" onClick={() => setQuery('')}>
+                            <X size={12} strokeWidth={2} aria-hidden="true" />
+                        </button>
                     ) : null}
                 </div>
-                <div className="opt-var-subhead-actions">
-                    <button
-                        type="button"
-                        className="opt-btn opt-btn--sm"
-                        disabled={!filtered.length}
-                        onClick={handleCopyMarkdown}
-                    >
-                        {copiedKey === '__md__'
-                            ? <Check size={12.5} strokeWidth={2.3} aria-hidden="true" />
-                            : <Copy size={12.5} strokeWidth={1.9} aria-hidden="true" />}
-                        <span>{copiedKey === '__md__' ? '已复制' : '复制变体 Markdown'}</span>
-                    </button>
-                    <SettingsTooltip content="刷新变体" side="top">
-                        <button
-                            type="button"
-                            className="opt-btn opt-btn--sm opt-btn--icon-sm"
-                            aria-label="刷新变体"
-                            disabled={loading}
-                            onClick={onRefresh}
-                        >
-                            <RefreshCw size={12.5} strokeWidth={2} className={loading ? 'opt-spin' : undefined} aria-hidden="true" />
-                        </button>
-                    </SettingsTooltip>
-                </div>
+            ) : null}
+            <div className="opt-var-mobile-list">
+                {filtered.map(v => (
+                    <div key={v.id} className={joinClasses('opt-var-mobile-item', !v.enabled && 'is-disabled')}>
+                        {v.cover_url ? (
+                            <div className="opt-tree-thumb">
+                                <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
+                            </div>
+                        ) : (
+                            <span className="opt-tree-thumb opt-tree-thumb--empty" aria-hidden="true">
+                                <ImageIcon size={12} strokeWidth={1.7} />
+                            </span>
+                        )}
+                        <div className="opt-var-mobile-main">
+                            <div className="opt-var-mobile-top">
+                                <span className="opt-var-attr-text">{v.label}</span>
+                                {v.stock_status ? (
+                                    <span className="oyiso-badge opt-badge--xs" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
+                                        <span className="oyiso-badge-dot" aria-hidden="true" />
+                                        <span>{v.stock_status}{v.manage_stock && v.stock_quantity != null ? ` (${v.stock_quantity})` : ''}</span>
+                                    </span>
+                                ) : null}
+                            </div>
+                            <div className="opt-var-mobile-meta">
+                                <span className="opt-id">#{v.id}</span>
+                                {!v.enabled ? <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span> : null}
+                                {v.sku ? (
+                                    <button
+                                        type="button"
+                                        className={joinClasses('opt-code opt-code-btn', copiedKey === `sku-${v.id}` && 'is-copied')}
+                                        onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
+                                    >
+                                        {v.sku}
+                                    </button>
+                                ) : null}
+                                {v.regular_price ? <span className="opt-tree-price">{v.regular_price}</span> : null}
+                                {v.sale_price ? <span className="opt-tree-price is-sale">{v.sale_price}</span> : null}
+                            </div>
+                        </div>
+                    </div>
+                ))}
             </div>
-
-            {filtered.length === 0 ? (
-                <div className="opt-var-state">
-                    <span>没有匹配的变体</span>
-                </div>
-            ) : (
-                <table className="opt-var-table">
-                    <thead>
-                        <tr>
-                            <th className="opt-var-th-cover">封面</th>
-                            <th>变体属性</th>
-                            <th>SKU</th>
-                            <th className="is-num">常规价</th>
-                            <th className="is-num">销售价</th>
-                            <th>库存状态</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filtered.map(v => {
-                            const attrs = Array.isArray(v.attributes) ? v.attributes : [];
-                            const skuCopied = copiedKey === `sku-${v.id}`;
-                            return (
-                                <tr key={v.id} data-variation-row={v.id} className={joinClasses(!v.enabled && 'is-disabled')}>
-                                    <td className="opt-var-td-cover">
-                                        {v.cover_url ? (
-                                            <div
-                                                className="opt-var-thumb"
-                                                onMouseEnter={e => onHoverPreview?.(e.currentTarget, v.cover_url, `${product.name} - ${v.label}`)}
-                                                onMouseLeave={onClearHoverPreview}
-                                            >
-                                                <img src={v.cover_thumb_url || v.cover_url} alt={v.label} loading="lazy" decoding="async" />
-                                            </div>
-                                        ) : (
-                                            <span className="opt-var-thumb opt-var-thumb--empty" aria-hidden="true">
-                                                <ImageIcon size={12.5} strokeWidth={1.6} />
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td>
-                                        <div className="opt-var-attrs-cell">
-                                            <div className="opt-var-attr-chips">
-                                                {attrs.length > 0 ? attrs.map((a, idx) => (
-                                                    <span key={idx} className="opt-var-attr-chip">
-                                                        {attrs.length > 1 && a.label ? (
-                                                            <span className="opt-var-attr-k">{a.label}</span>
-                                                        ) : null}
-                                                        <span className="opt-var-attr-v">{a.value}</span>
-                                                    </span>
-                                                )) : (
-                                                    <span className="opt-var-attr-chip">
-                                                        <span className="opt-var-attr-v">{v.label}</span>
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <span className="opt-id">#{v.id}</span>
-                                            {!v.enabled ? (
-                                                <span className="oyiso-badge opt-badge--xs" data-tone="neutral">已禁用</span>
-                                            ) : null}
-                                        </div>
-                                    </td>
-                                    <td>
-                                        {v.sku ? (
-                                            <SettingsTooltip content={skuCopied ? '已复制 SKU' : '点击复制 SKU'} side="top">
-                                                <button
-                                                    type="button"
-                                                    className={joinClasses('opt-code opt-code-btn', skuCopied && 'is-copied')}
-                                                    onClick={() => handleCopyText(`sku-${v.id}`, v.sku, `已复制 SKU: ${v.sku}`)}
-                                                >
-                                                    {v.sku}
-                                                </button>
-                                            </SettingsTooltip>
-                                        ) : (
-                                            <span className="opt-empty-dash">-</span>
-                                        )}
-                                    </td>
-                                    <td className="is-num">
-                                        {v.regular_price
-                                            ? <span className="opt-price">{v.regular_price}</span>
-                                            : <span className="opt-empty-dash">-</span>}
-                                    </td>
-                                    <td className="is-num">
-                                        {v.sale_price
-                                            ? <span className="opt-price is-sale">{v.sale_price}</span>
-                                            : <span className="opt-empty-dash">-</span>}
-                                    </td>
-                                    <td>
-                                        {v.stock_status ? (
-                                            <span className="oyiso-badge" data-tone={STOCK_TONES[v.stock_status_key] || 'neutral'}>
-                                                <span className="oyiso-badge-dot" aria-hidden="true" />
-                                                <span>
-                                                    {v.stock_status}
-                                                    {v.manage_stock && v.stock_quantity != null ? ` · ${v.stock_quantity}` : ''}
-                                                </span>
-                                            </span>
-                                        ) : (
-                                            <span className="opt-empty-dash">-</span>
-                                        )}
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            )}
         </div>
     );
 }
@@ -1542,7 +1698,6 @@ export function ProductTableApp({ initialData }) {
                                     const variableVisibleRows = filteredAndSortedRows.filter(r => r.variation_count > 0);
                                     const hasAnyVariable = variableVisibleRows.length > 0;
                                     const allVarsExpanded = hasAnyVariable && variableVisibleRows.every(r => expandedIds.has(r.product_id));
-                                    const totalColSpan = activeColumns.length + 1 + (hasAnyVariable ? 1 : 0);
 
                                     const toggleAllVariations = () => {
                                         if (allVarsExpanded) {
@@ -1644,7 +1799,6 @@ export function ProductTableApp({ initialData }) {
                                                             const isVariable = row.variation_count > 0;
                                                             const isExpanded = isVariable && expandedIds.has(row.product_id);
                                                             const varState = variationsMap[row.product_id];
-                                                            const hasMountedPanel = isExpanded || Boolean(varState);
 
                                                             return (
                                                                 <Fragment key={row.product_id}>
@@ -1706,36 +1860,18 @@ export function ProductTableApp({ initialData }) {
                                                                             </td>
                                                                         ))}
                                                                     </tr>
-                                                                    {isVariable ? (
-                                                                        <tr
-                                                                            data-variations-panel={row.product_id}
-                                                                            className={joinClasses(
-                                                                                'opt-var-row',
-                                                                                isExpanded && 'is-open',
-                                                                                isSelected && 'is-parent-selected'
-                                                                            )}
-                                                                            aria-hidden={!isExpanded}
-                                                                        >
-                                                                            <td colSpan={totalColSpan} className="opt-var-row-cell">
-                                                                                <div className="opt-var-collapse">
-                                                                                    <div className="opt-var-collapse-inner">
-                                                                                        {hasMountedPanel ? (
-                                                                                            <div className="opt-var-panel-wrap">
-                                                                                                <VariationsSubPanel
-                                                                                                    product={row}
-                                                                                                    state={varState}
-                                                                                                    onRetry={() => loadVariations(row.product_id, true)}
-                                                                                                    onRefresh={() => loadVariations(row.product_id, true)}
-                                                                                                    onHoverPreview={showHoverPreview}
-                                                                                                    onClearHoverPreview={clearHoverPreview}
-                                                                                                    onToast={showToast}
-                                                                                                />
-                                                                                            </div>
-                                                                                        ) : null}
-                                                                                    </div>
-                                                                                </div>
-                                                                            </td>
-                                                                        </tr>
+                                                                    {isExpanded ? (
+                                                                        <VariationTreeRows
+                                                                            product={row}
+                                                                            state={varState}
+                                                                            activeColumns={activeColumns}
+                                                                            parentSelected={isSelected}
+                                                                            onRetry={() => loadVariations(row.product_id, true)}
+                                                                            onRefresh={() => loadVariations(row.product_id, true)}
+                                                                            onHoverPreview={showHoverPreview}
+                                                                            onClearHoverPreview={clearHoverPreview}
+                                                                            onToast={showToast}
+                                                                        />
                                                                     ) : null}
                                                                 </Fragment>
                                                             );
@@ -1844,12 +1980,10 @@ export function ProductTableApp({ initialData }) {
                                                                 <div className="opt-var-collapse-inner">
                                                                     {isExpanded || varState ? (
                                                                         <div className="opt-card-vars-body">
-                                                                            <VariationsSubPanel
+                                                                            <VariationsMobilePanel
                                                                                 product={row}
                                                                                 state={varState}
-                                                                                compact
                                                                                 onRetry={() => loadVariations(row.product_id, true)}
-                                                                                onRefresh={() => loadVariations(row.product_id, true)}
                                                                                 onToast={showToast}
                                                                             />
                                                                         </div>

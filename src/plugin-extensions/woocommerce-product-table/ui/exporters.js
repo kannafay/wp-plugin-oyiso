@@ -53,7 +53,7 @@ export function buildVariationsMarkdownTable(productName, variations) {
         const cells = [
             `#${v.id}`,
             attrText,
-            v.sku || '-',
+            v.sku || v.inherited_sku || '-',
             v.regular_price || '-',
             v.sale_price || '-',
             stockText || '-',
