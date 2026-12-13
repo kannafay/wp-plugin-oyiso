@@ -382,7 +382,7 @@ export function SettingsSegmentedControl({
 }) {
     const listRef = useRef(null);
     const thumbKey = `${String(value ?? '')}:${items.map(item => (item?.disabled ? '0' : '1')).join('')}`;
-    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]:not(:disabled)', thumbKey);
+    const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', thumbKey);
 
     return (
         <Tabs.Root

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Check, CircleAlert, CircleCheck, Copy, LoaderCircle, RotateCcw, Trash2, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
+import { SettingsSegmentedControl } from '../../../admin/ui/segmented-tabs';
 import { WcAlertDialog, WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 const SEPARATORS = [
@@ -548,7 +549,19 @@ export function SkuConfirmModal({ session, onClose }) {
         { resetKey: displaySession?.id || 0 }
     );
 
-    const suffixOptions = isSingle ? SUFFIX_MODES_SINGLE : SUFFIX_MODES_BATCH;
+    const separatorItems = useMemo(() => SEPARATORS.map(item => ({
+        value: item.value || 'none',
+        label: item.label,
+        disabled: running,
+        itemProps: { 'data-sku-separator': item.value || 'none' },
+    })), [running]);
+
+    const suffixItems = useMemo(() => (isSingle ? SUFFIX_MODES_SINGLE : SUFFIX_MODES_BATCH).map(item => ({
+        value: item.value,
+        label: item.label,
+        disabled: running,
+        itemProps: { 'data-sku-suffix': item.value },
+    })), [isSingle, running]);
 
     return (
         <>
@@ -665,45 +678,24 @@ export function SkuConfirmModal({ session, onClose }) {
 
                                         <div className="oyiso-wc-field oyiso-wc-sku-sep-field">
                                             <span className="oyiso-wc-field-label">分隔符</span>
-                                            <div className="oyiso-wc-sku-seg" role="group" aria-label="SKU 分隔符">
-                                                {SEPARATORS.map(item => (
-                                                    <button
-                                                        key={item.value || 'none'}
-                                                        type="button"
-                                                        className={joinClasses(
-                                                            'oyiso-wc-sku-seg-btn',
-                                                            separator === item.value && 'is-active'
-                                                        )}
-                                                        aria-pressed={separator === item.value}
-                                                        disabled={running}
-                                                        onClick={() => handleSeparatorChange(item.value)}
-                                                    >
-                                                        {item.label}
-                                                    </button>
-                                                ))}
-                                            </div>
+                                            <SettingsSegmentedControl
+                                                className="oyiso-wc-sku-sep-seg"
+                                                ariaLabel="SKU 分隔符"
+                                                value={separator || 'none'}
+                                                onValueChange={next => handleSeparatorChange(next === 'none' ? '' : next)}
+                                                items={separatorItems}
+                                            />
                                         </div>
                                     </div>
 
                                     <div className="oyiso-wc-sku-options-row">
-                                        <div className="oyiso-wc-sku-seg" role="group" aria-label="后缀格式">
-                                            {suffixOptions.map(item => (
-                                                <button
-                                                    key={item.value}
-                                                    type="button"
-                                                    data-sku-suffix={item.value}
-                                                    className={joinClasses(
-                                                        'oyiso-wc-sku-seg-btn',
-                                                        suffixMode === item.value && 'is-active'
-                                                    )}
-                                                    aria-pressed={suffixMode === item.value}
-                                                    disabled={running}
-                                                    onClick={() => handleSuffixModeChange(item.value)}
-                                                >
-                                                    {item.label}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <SettingsSegmentedControl
+                                            className="oyiso-wc-sku-suffix-seg"
+                                            ariaLabel="后缀格式"
+                                            value={suffixMode}
+                                            onValueChange={handleSuffixModeChange}
+                                            items={suffixItems}
+                                        />
 
                                         {!isSingle ? (
                                             <label className={joinClasses('oyiso-wc-checkbox-label oyiso-wc-sku-overwrite-toggle', running && 'is-disabled')}>
@@ -767,46 +759,51 @@ export function SkuConfirmModal({ session, onClose }) {
                                         </div>
 
                                         {hasLocalAttrs ? (
-                                            <input
-                                                id="oyiso-vi-sku-single-input"
-                                                type="text"
-                                                className="oyiso-wc-input oyiso-wc-sku-preview-single"
-                                                value={effectiveSingleSku}
-                                                placeholder="输入或由规则自动生成 SKU"
-                                                disabled={running}
-                                                onChange={e => setManualSku(e.target.value)}
-                                                onKeyDown={handleInputKeyDown}
-                                            />
+                                            <div className="oyiso-wc-sku-preview-body">
+                                                <input
+                                                    id="oyiso-vi-sku-single-input"
+                                                    type="text"
+                                                    className="oyiso-wc-input oyiso-wc-sku-preview-single"
+                                                    value={effectiveSingleSku}
+                                                    placeholder="输入或由规则自动生成 SKU"
+                                                    disabled={running}
+                                                    onChange={e => setManualSku(e.target.value)}
+                                                    onKeyDown={handleInputKeyDown}
+                                                />
+                                            </div>
                                         ) : previewLoading ? (
-                                            <div className="oyiso-wc-sku-preview-empty" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <LoaderCircle size={13.5} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
-                                                <span>正在生成预览…</span>
+                                            <div className="oyiso-wc-sku-preview-body">
+                                                <div className="oyiso-wc-sku-preview-empty" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <LoaderCircle size={13.5} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
+                                                    <span>正在生成预览…</span>
+                                                </div>
                                             </div>
                                         ) : computedBatchPlan.rows.length > 0 ? (
                                             <OverlayScrollBox
                                                 className="oyiso-wc-sku-preview-scroll"
                                                 viewportClassName="oyiso-wc-sku-preview-viewport"
+                                                contentClassName="oyiso-wc-sku-preview-list"
                                             >
-                                                <div className="oyiso-wc-sku-preview-list">
-                                                    {computedBatchPlan.rows.map(item => (
-                                                        <div key={item.variation_id} className="oyiso-wc-sku-preview-row">
-                                                            <span className="oyiso-wc-sku-preview-id">#{item.variation_id}</span>
-                                                            <span className="oyiso-wc-sku-preview-val">{item.sku || '-'}</span>
-                                                            {item.willOverwrite ? (
-                                                                <span className="oyiso-wc-sku-overwrite-badge" title={`将覆盖原 SKU：${item.currentSku}`}>
-                                                                    覆盖
-                                                                </span>
-                                                            ) : null}
-                                                        </div>
-                                                    ))}
-                                                </div>
+                                                {computedBatchPlan.rows.map(item => (
+                                                    <div key={item.variation_id} className="oyiso-wc-sku-preview-row">
+                                                        <span className="oyiso-wc-sku-preview-id">#{item.variation_id}</span>
+                                                        <span className="oyiso-wc-sku-preview-val">{item.sku || '-'}</span>
+                                                        {item.willOverwrite ? (
+                                                            <span className="oyiso-wc-sku-overwrite-badge" title={`将覆盖原 SKU：${item.currentSku}`}>
+                                                                覆盖
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                ))}
                                             </OverlayScrollBox>
                                         ) : (
-                                            <span className="oyiso-wc-sku-preview-empty">
-                                                {previewLoaded && computedBatchPlan.skippedCount > 0 && !overwriteExisting
-                                                    ? '目标变体均已有 SKU，勾选「覆盖已有 SKU」可重新生成。'
-                                                    : (previewEmptyMessage || '没有可处理的变体')}
-                                            </span>
+                                            <div className="oyiso-wc-sku-preview-body">
+                                                <span className="oyiso-wc-sku-preview-empty">
+                                                    {previewLoaded && computedBatchPlan.skippedCount > 0 && !overwriteExisting
+                                                        ? '目标变体均已有 SKU，勾选「覆盖已有 SKU」可重新生成。'
+                                                        : (previewEmptyMessage || '没有可处理的变体')}
+                                                </span>
+                                            </div>
                                         )}
                                     </div>
                                 </>

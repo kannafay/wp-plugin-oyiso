@@ -262,11 +262,12 @@ test('SkuConfirmModal renders editable single preview (prefix clear/restore, suf
     await flush();
     assert.equal(singleInput.value, 'PRO-BLUE-RAZZ-ICE');
 
+    assert.equal(env.window.document.querySelectorAll('#oyiso-vi-sku-modal .oyiso-segmented').length, 2, 'uses unified SettingsSegmentedControl for separator and suffix format');
     env.window.document.querySelector('[data-sku-suffix="abbr"]').click();
     await flush();
     assert.equal(singleInput.value, 'PRO-BRI');
 
-    const sepButtons = env.window.document.querySelectorAll('[aria-label="SKU 分隔符"] .oyiso-wc-sku-seg-btn');
+    const sepButtons = env.window.document.querySelectorAll('[aria-label="SKU 分隔符"] .oyiso-segmented-item');
     sepButtons[1].click(); // '_'
     await flush();
     assert.equal(singleInput.value, 'PRO_BRI');
