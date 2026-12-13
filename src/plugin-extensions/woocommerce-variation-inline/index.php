@@ -238,11 +238,34 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 wp_send_json_error(['message' => '没有修改此产品的权限。'], 403);
             }
 
-            $parent_sku = get_post_meta($product_id, '_sku', true);
+            $parent_sku = (string) get_post_meta($product_id, '_sku', true);
             $prefix = isset($_POST['prefix']) ? sanitize_text_field(wp_unslash($_POST['prefix'])) : '';
-            $base_sku = !empty($prefix) ? $prefix : $parent_sku;
-            $use_abbr = !empty($_POST['use_abbr']);
+            $prefix_explicit = !empty($_POST['prefix_explicit']);
+            $base_sku = $prefix_explicit ? trim($prefix) : ($prefix !== '' ? trim($prefix) : trim($parent_sku));
+
+            $raw_sep = isset($_POST['separator']) ? (string) wp_unslash($_POST['separator']) : '-';
+            $separator = in_array($raw_sep, ['-', '_', ''], true) ? $raw_sep : '-';
+
+            $raw_suffix = isset($_POST['suffix_mode']) ? sanitize_text_field(wp_unslash($_POST['suffix_mode'])) : '';
+            if (in_array($raw_suffix, ['full', 'abbr', 'seq'], true)) {
+                $suffix_mode = $raw_suffix;
+            } else {
+                $suffix_mode = !empty($_POST['use_abbr']) ? 'abbr' : 'full';
+            }
+
+            $custom_sku = isset($_POST['custom_sku']) ? trim(sanitize_text_field(wp_unslash($_POST['custom_sku']))) : '';
             $preview_only = !empty($_POST['preview']);
+
+            $all_variation_ids = $product->get_children();
+            if (empty($all_variation_ids)) {
+                // 降级：直接查数据库
+                global $wpdb;
+                $all_variation_ids = $wpdb->get_col($wpdb->prepare(
+                    "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'product_variation' AND post_status IN ('publish', 'private', 'draft') ORDER BY menu_order ASC, ID ASC",
+                    $product_id
+                ));
+            }
+            $all_variation_ids = array_values(array_map('intval', (array) $all_variation_ids));
 
             $single_variation_id = isset($_POST['variation_id']) ? absint($_POST['variation_id']) : 0;
             $requested_variation_ids = self::parseRequestedVariationIds($_POST['variation_ids'] ?? null);
@@ -253,43 +276,65 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                     wp_send_json_error(['message' => '变体不存在']);
                 }
                 $variation_ids = [$single_variation_id];
+            } elseif (!empty($requested_variation_ids)) {
+                $allowed_map = array_flip($all_variation_ids);
+                $variation_ids = array_values(array_filter(
+                    $requested_variation_ids,
+                    static fn(int $id): bool => isset($allowed_map[$id])
+                ));
             } else {
-                $all_variation_ids = $product->get_children();
-                if (empty($all_variation_ids)) {
-                    // 降级：直接查数据库
-                    global $wpdb;
-                    $all_variation_ids = $wpdb->get_col($wpdb->prepare(
-                        "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'product_variation' AND post_status IN ('publish', 'private', 'draft')",
-                        $product_id
-                    ));
+                $variation_ids = $all_variation_ids;
+            }
+
+            // 单变体手动编辑 SKU 直接保存（校验唯一性，不静默篡改）
+            if ($single_variation_id && !$preview_only && $mode !== 'clear' && $custom_sku !== '') {
+                $existing_id = (int) wc_get_product_id_by_sku($custom_sku);
+                if ($existing_id && $existing_id !== $single_variation_id) {
+                    wp_send_json_error(['message' => '该 SKU 已被其他商品或变体使用，请更换后重试。']);
                 }
-                $all_variation_ids = array_values(array_map('intval', (array) $all_variation_ids));
-                if (!empty($requested_variation_ids)) {
-                    $allowed_map = array_flip($all_variation_ids);
-                    $variation_ids = array_values(array_filter(
-                        $requested_variation_ids,
-                        static fn(int $id): bool => isset($allowed_map[$id])
-                    ));
-                } else {
-                    $variation_ids = $all_variation_ids;
+                update_post_meta($single_variation_id, '_sku', $custom_sku);
+                if (function_exists('wc_update_product_lookup_tables_column')) {
+                    wc_update_product_lookup_tables_column('sku');
+                }
+                wp_send_json_success([
+                    'message' => sprintf('已保存 SKU：%s', $custom_sku),
+                    'results' => [['variation_id' => $single_variation_id, 'sku' => $custom_sku]],
+                ]);
+            }
+
+            // 预收集同产品内不会被本次覆盖的已有 SKU，保证批次内冲突去重准确
+            $target_map = array_flip($variation_ids);
+            $used_skus = [];
+            $overwritten_ids = [];
+            foreach ($all_variation_ids as $sibling_id) {
+                $sibling_sku = trim((string) get_post_meta($sibling_id, '_sku', true));
+                $is_target = isset($target_map[$sibling_id]);
+                if ($is_target && ($mode === 'all' || ($mode === 'missing' && $sibling_sku === ''))) {
+                    $overwritten_ids[$sibling_id] = true;
+                } elseif ($sibling_sku !== '') {
+                    $used_skus[strtoupper($sibling_sku)] = true;
                 }
             }
+
             $results = [];
             $skipped = 0;
             $sku_updated = false;
+            $seq_pad = max(2, strlen((string) count($variation_ids)));
+            $collision_sep = $separator !== '' ? $separator : '-';
 
-            foreach ($variation_ids as $variation_id) {
+            foreach ($variation_ids as $index => $variation_id) {
                 $variation = wc_get_product($variation_id);
                 if (!$variation) continue;
 
+                $current_sku = trim((string) get_post_meta($variation_id, '_sku', true));
+
                 if ($mode === 'clear') {
-                    $child_sku = get_post_meta($variation_id, '_sku', true);
-                    if (empty($child_sku)) {
+                    if ($current_sku === '') {
                         $skipped++;
                         continue;
                     }
                     if ($preview_only) {
-                        $results[] = ['variation_id' => $variation_id, 'sku' => $child_sku];
+                        $results[] = ['variation_id' => $variation_id, 'sku' => $current_sku];
                         continue;
                     }
                     delete_post_meta($variation_id, '_sku');
@@ -298,48 +343,102 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                     continue;
                 }
 
-                if ($mode === 'missing' && !empty(get_post_meta($variation_id, '_sku', true))) {
-                    $skipped++;
-                    continue;
-                }
-
-                // 规则：base（前缀，留空用父产品 SKU）+ 各属性值拼接；base 不存在则仅用属性值
                 $attr_labels = [];
                 $attr_parts = [];
                 foreach ($variation->get_attributes() as $attr_name => $attr_value) {
                     if ($attr_value && '' !== $attr_value) {
                         $attr_label = self::getVariationAttributeLabel($attr_name, $attr_value);
                         $attr_labels[] = $attr_label;
-                        $attr_parts[] = $use_abbr
-                            ? self::abbreviateSkuAttribute($attr_label)
-                            : sanitize_title($attr_label);
+                        if ($suffix_mode !== 'seq') {
+                            $attr_parts[] = $suffix_mode === 'abbr'
+                                ? self::abbreviateSkuAttribute($attr_label, $separator)
+                                : self::sanitizeSkuSegment($attr_label, $separator);
+                        }
                     }
                 }
-                $attr_part = implode('-', array_filter($attr_parts));
 
-                if ($base_sku) {
-                    $pending_sku = $attr_part ? $base_sku . '-' . $attr_part : $base_sku;
-                } else {
-                    $pending_sku = $attr_part;
-                }
-
-                $pending_sku = strtoupper(trim($pending_sku, '- '));
-
-                if (!$pending_sku) continue;
-
-                $sku_to_set = $pending_sku;
-                $existing_id = (int) wc_get_product_id_by_sku($sku_to_set);
-                $attempts = 0;
-                while ($existing_id && $existing_id !== (int) $variation_id && $attempts < 5) {
-                    $sku_to_set = $pending_sku . '-' . strtoupper(wp_generate_password(4, false));
-                    $existing_id = (int) wc_get_product_id_by_sku($sku_to_set);
-                    $attempts++;
-                }
-
-                if ($existing_id && $existing_id !== (int) $variation_id) {
+                $is_skipped = ($mode === 'missing' && $current_sku !== '');
+                if ($is_skipped) {
                     $skipped++;
+                    if ($preview_only) {
+                        $results[] = [
+                            'variation_id' => $variation_id,
+                            'sku' => '',
+                            'current_sku' => $current_sku,
+                            'attrs' => $attr_labels,
+                            'skipped' => true,
+                        ];
+                    }
                     continue;
                 }
+
+                if ($suffix_mode === 'seq') {
+                    $suffix_part = str_pad((string) ($index + 1), $seq_pad, '0', STR_PAD_LEFT);
+                } else {
+                    $suffix_part = implode($separator, array_filter($attr_parts, static fn($p) => $p !== ''));
+                }
+
+                if ($base_sku !== '') {
+                    $pending_sku = $suffix_part !== '' ? ($base_sku . $separator . $suffix_part) : $base_sku;
+                } else {
+                    $pending_sku = $suffix_part;
+                }
+
+                $pending_sku = strtoupper(trim($pending_sku, "-_ \t\n\r\0\x0B"));
+
+                if ($pending_sku === '') {
+                    $skipped++;
+                    if ($preview_only) {
+                        $results[] = [
+                            'variation_id' => $variation_id,
+                            'sku' => '',
+                            'current_sku' => $current_sku,
+                            'attrs' => $attr_labels,
+                            'skipped' => true,
+                        ];
+                    }
+                    continue;
+                }
+
+                $sku_to_set = $pending_sku;
+                $is_taken = static function (string $candidate) use ($used_skus, $variation_id, $overwritten_ids): bool {
+                    $upper = strtoupper($candidate);
+                    if (isset($used_skus[$upper])) {
+                        return true;
+                    }
+                    $existing_id = (int) wc_get_product_id_by_sku($candidate);
+                    return $existing_id > 0
+                        && $existing_id !== (int) $variation_id
+                        && !isset($overwritten_ids[$existing_id]);
+                };
+
+                if ($is_taken($sku_to_set)) {
+                    $resolved = false;
+                    for ($n = 2; $n <= 99; $n++) {
+                        $candidate = $pending_sku . $collision_sep . $n;
+                        if (!$is_taken($candidate)) {
+                            $sku_to_set = $candidate;
+                            $resolved = true;
+                            break;
+                        }
+                    }
+                    if (!$resolved) {
+                        for ($attempts = 0; $attempts < 5; $attempts++) {
+                            $candidate = $pending_sku . $collision_sep . strtoupper(wp_generate_password(4, false));
+                            if (!$is_taken($candidate)) {
+                                $sku_to_set = $candidate;
+                                $resolved = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!$resolved) {
+                        $skipped++;
+                        continue;
+                    }
+                }
+
+                $used_skus[strtoupper($sku_to_set)] = true;
 
                 if (!$preview_only) {
                     update_post_meta($variation_id, '_sku', $sku_to_set);
@@ -349,7 +448,9 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 $results[] = [
                     'variation_id' => $variation_id,
                     'sku' => $sku_to_set,
+                    'current_sku' => $preview_only ? $current_sku : '',
                     'attrs' => $preview_only ? $attr_labels : [],
+                    'skipped' => false,
                 ];
             }
 
@@ -357,22 +458,24 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 wc_update_product_lookup_tables_column('sku');
             }
 
+            $active_count = count(array_filter($results, static fn(array $r): bool => empty($r['skipped'])));
+
             if ($preview_only) {
                 $message = ($mode === 'clear')
-                    ? sprintf('将清除 %d 个，跳过 %d 个', count($results), $skipped)
-                    : sprintf('将生成 %d 个，跳过 %d 个', count($results), $skipped);
+                    ? sprintf('将清除 %d 个，跳过 %d 个', $active_count, $skipped)
+                    : sprintf('将生成 %d 个，跳过 %d 个', $active_count, $skipped);
             } elseif ($single_variation_id) {
                 if ($mode === 'clear') {
                     $message = !empty($results) ? '已删除该变体 SKU' : '该变体没有 SKU';
                 } elseif (!empty($results) && !empty($results[0]['sku'])) {
-                    $message = sprintf('已生成 SKU：%s', $results[0]['sku']);
+                    $message = sprintf('已保存 SKU：%s', $results[0]['sku']);
                 } else {
                     $message = '生成失败：该变体可能缺少属性值或 SKU 已被占用';
                 }
             } else {
                 $message = ($mode === 'clear')
-                    ? sprintf('SKU 清除完成：清除 %d 个，跳过 %d 个', count($results), $skipped)
-                    : sprintf('SKU 生成完成：成功 %d 个，跳过 %d 个', count($results), $skipped);
+                    ? sprintf('SKU 清除完成：清除 %d 个，跳过 %d 个', $active_count, $skipped)
+                    : sprintf('SKU 生成完成：成功 %d 个，跳过 %d 个', $active_count, $skipped);
             }
 
             wp_send_json_success([
@@ -424,7 +527,16 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
             return $attr_value;
         }
 
-        private static function abbreviateSkuAttribute(string $value): string
+        private static function sanitizeSkuSegment(string $value, string $separator = '-'): string
+        {
+            $slug = sanitize_title($value);
+            if ($separator === '-') {
+                return $slug;
+            }
+            return str_replace('-', $separator, $slug);
+        }
+
+        private static function abbreviateSkuAttribute(string $value, string $separator = '-'): string
         {
             $value = html_entity_decode($value, ENT_QUOTES, get_bloginfo('charset') ?: 'UTF-8');
             $parts = preg_split('/[&+\/|,，、;；]+/u', $value, -1, PREG_SPLIT_NO_EMPTY);
@@ -447,7 +559,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 }
             }
 
-            return implode('-', $groups);
+            return implode($separator, $groups);
         }
     }
 }

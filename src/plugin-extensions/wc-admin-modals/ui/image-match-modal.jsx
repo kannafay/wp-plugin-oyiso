@@ -613,8 +613,10 @@ function SourceMatchPanel({
                                     disabled={disabledFilter}
                                     onClick={() => onFilterChange(item.id)}
                                 >
-                                    <span>{item.label}</span>
-                                    <span className="oyiso-wc-vim-filter-count">{item.count}</span>
+                                    <span className="oyiso-wc-vim-filter-text">
+                                        {item.label}
+                                        <span className="oyiso-wc-vim-filter-count">{item.count}</span>
+                                    </span>
                                 </button>
                             );
                         })}

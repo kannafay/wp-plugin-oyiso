@@ -763,12 +763,13 @@
         var thumbUrl = $panel.find('img').first().attr('src') || '';
         var hasImage = parseInt($panel.find('.upload_image_id').val(), 10) > 0;
 
-        // 构建内联 HTML
+        // 构建封面（位于属性下拉左侧）与内联控件 HTML
+        var thumbHtml = '<span class="oyiso-vi-thumb' + (hasImage ? ' oyiso-vi-thumb-has-image' : '') + '" data-variation="' + variationId + '">' +
+            '<button type="button" class="oyiso-vi-thumb-btn" aria-label="更换变体封面" title="点击更换封面"><img src="' + escAttr(thumbUrl) + '" alt=""></button>' +
+            '<button type="button" class="oyiso-vi-thumb-x" aria-label="清除变体封面" title="清除封面">' + ICON_CLOSE_SM + '</button>' +
+            '</span>';
+
         var html = '<span class="oyiso-vi-inline" data-variation="' + variationId + '">' +
-            '<span class="oyiso-vi-thumb' + (hasImage ? ' oyiso-vi-thumb-has-image' : '') + '">' +
-                '<button type="button" class="oyiso-vi-thumb-btn" aria-label="更换变体封面" title="点击更换封面"><img src="' + escAttr(thumbUrl) + '" alt=""></button>' +
-                '<button type="button" class="oyiso-vi-thumb-x" aria-label="清除变体封面" title="清除封面">' + ICON_CLOSE_SM + '</button>' +
-            '</span>' +
             '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="regular_price" aria-label="常规价" value="' + escAttr(regularPrice) + '" placeholder="常规价"></span>' +
             '<span class="oyiso-vi-price-wrap"><input type="text" inputmode="decimal" class="oyiso-vi-price" data-field="sale_price" aria-label="销售价" value="' + escAttr(salePrice) + '" placeholder="销售价"' + (!regularPrice ? ' disabled' : '') + '></span>' +
             buildStockBtn(stockStatus) +
@@ -776,7 +777,7 @@
             buildSkuStatus(sku) +
             '</span>';
 
-        $h3.append(html);
+        $h3.append(thumbHtml + html);
 
         // 绑定事件
         bindInlineEvents($variation);
@@ -886,8 +887,8 @@
     }
 
     function bindInlineEvents($variation) {
-        // 阻止内联区域点击冒泡到 h3
-        $variation.find('.oyiso-vi-inline').on('click', function (e) {
+        // 阻止封面与内联区域点击冒泡到 h3
+        $variation.find('.oyiso-vi-thumb, .oyiso-vi-inline').on('click', function (e) {
             e.stopPropagation();
         });
 
@@ -1084,14 +1085,15 @@
             var variationId = $el.closest('.oyiso-vi-inline').data('variation') || 0;
             if (!variationId) return;
 
-            var hasSku = !!$el.data('sku');
+            var currentSku = String($el.data('sku') || '').trim();
 
             openSkuModal({
-                title: '生成变体 SKU（#' + variationId + '）',
-                message: '确认为当前变体生成 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。',
+                title: '变体 SKU (#' + variationId + ')',
+                message: '',
                 mode: 'all',
                 variationId: variationId,
-                hasSku: hasSku,
+                hasSku: !!currentSku,
+                currentSku: currentSku,
                 attrValues: getVariationAttrValues($variation),
             });
         });
@@ -2080,6 +2082,7 @@
             variationId: options.variationId || 0,
             variationIds: Array.isArray(options.variationIds) ? options.variationIds : [],
             hasSku: !!options.hasSku,
+            currentSku: options.currentSku || '',
             attrValues: options.attrValues || [],
             config: config,
             bridge: skuModalBridge,
@@ -2102,14 +2105,8 @@
                 : '确认清除全部变体 SKU？此操作不可撤销。';
         } else if (mode === 'all') {
             title = scoped ? ('生成所选 SKU (' + ids.length + ')') : '生成全部 SKU';
-            message = scoped
-                ? ('确认为已选 ' + ids.length + ' 个变体重新生成 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。')
-                : '确认重新生成全部变体 SKU？已有 SKU 将被覆盖。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。';
         } else {
             title = scoped ? ('补全所选 SKU (' + ids.length + ')') : '补全缺失 SKU';
-            message = scoped
-                ? ('确认为已选 ' + ids.length + ' 个变体补全缺失 SKU？已有 SKU 的变体会跳过。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。')
-                : '确认补全缺失的变体 SKU？已有 SKU 的变体会跳过。\n规则：SKU = 前缀 + 属性值，可选择按单词首字母缩写。';
         }
 
         openSkuModal({
@@ -2119,6 +2116,7 @@
             variationId: 0,
             variationIds: ids,
             hasSku: false,
+            currentSku: '',
             attrValues: [],
         });
     }

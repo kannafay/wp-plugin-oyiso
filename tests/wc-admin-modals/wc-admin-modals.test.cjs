@@ -210,18 +210,19 @@ test('VariationSplitModal handles empty selection and runs sequential split with
     assert.match(text, /刷新页面/);
 });
 
-test('SkuConfirmModal renders live single preview and supports nested AlertDialog deletion', async t => {
+test('SkuConfirmModal renders editable single preview (prefix clear/restore, suffix, separator, manual override) and supports nested AlertDialog deletion', async t => {
     const env = createEnv(t, `<input id="_sku" value="VAPE" />`);
     let locked = 0;
     let unlocked = 0;
     let appliedResults = null;
 
     env.window.oyisoWcModals.openSkuConfirm({
-        title: '生成变体 SKU（#55）',
-        message: '确认为当前变体生成 SKU？',
+        title: '变体 SKU (#55)',
+        message: '',
         mode: 'all',
         variationId: 55,
         hasSku: true,
+        currentSku: 'OLD-55',
         attrValues: ['Blue Razz Ice'],
         config: {
             ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
@@ -240,23 +241,48 @@ test('SkuConfirmModal renders live single preview and supports nested AlertDialo
     });
     await flush();
 
-    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'VAPE-BLUE-RAZZ-ICE');
+    const prefixInput = env.window.document.querySelector('#oyiso-vi-sku-prefix');
+    const singleInput = env.window.document.querySelector('#oyiso-vi-sku-single-input');
+    assert.equal(prefixInput.value, 'VAPE', 'pre-fills prefix with parent SKU');
+    assert.equal(singleInput.value, 'VAPE-BLUE-RAZZ-ICE');
 
-    // Changing prefix & enabling abbreviation updates preview live
-    setReactInput(env.window, env.window.document.querySelector('#oyiso-vi-sku-prefix'), 'PRO');
+    // Clearing prefix generates pure attribute SKU without falling back to parent SKU
+    env.window.document.querySelector('.oyiso-wc-sku-input-clear').click();
     await flush();
-    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'PRO-BLUE-RAZZ-ICE');
+    assert.equal(prefixInput.value, '');
+    assert.equal(singleInput.value, 'BLUE-RAZZ-ICE');
 
-    env.window.document.querySelector('#oyiso-vi-sku-use-abbr').click();
+    // Restoring parent SKU brings back VAPE
+    env.window.document.querySelector('.oyiso-wc-sku-link-btn').click();
     await flush();
-    assert.equal(env.$('.oyiso-wc-sku-preview-single').text(), 'PRO-BRI');
+    assert.equal(prefixInput.value, 'VAPE');
+
+    // Changing prefix, suffix mode & separator updates preview live
+    setReactInput(env.window, prefixInput, 'PRO');
+    await flush();
+    assert.equal(singleInput.value, 'PRO-BLUE-RAZZ-ICE');
+
+    env.window.document.querySelector('[data-sku-suffix="abbr"]').click();
+    await flush();
+    assert.equal(singleInput.value, 'PRO-BRI');
+
+    const sepButtons = env.window.document.querySelectorAll('[aria-label="SKU 分隔符"] .oyiso-wc-sku-seg-btn');
+    sepButtons[1].click(); // '_'
+    await flush();
+    assert.equal(singleInput.value, 'PRO_BRI');
+
+    // Direct manual edit in preview input overrides rule until reset
+    setReactInput(env.window, singleInput, 'CUSTOM-SKU-55');
+    await flush();
+    assert.equal(singleInput.value, 'CUSTOM-SKU-55');
+    assert.match(env.$('#oyiso-vi-sku-modal').text(), /手动/);
 
     // Clicking "删除 SKU" opens nested AlertDialog and executes mode=clear
     env.window.document.querySelector('.oyiso-wc-btn--danger-ghost').click();
     await flush();
     const alertDialog = env.window.document.querySelector('.oyiso-wc-modal-alert');
     assert.ok(alertDialog, 'nested delete alert dialog should open');
-    assert.match(alertDialog.textContent, /删除变体 SKU（#55）/);
+    assert.match(alertDialog.textContent, /删除变体 SKU \(#55\)/);
 
     alertDialog.querySelector('.oyiso-wc-btn--danger').click();
     await flush();
@@ -269,6 +295,83 @@ test('SkuConfirmModal renders live single preview and supports nested AlertDialo
     assert.equal(unlocked, 1);
     assert.deepEqual(JSON.parse(JSON.stringify(appliedResults)), [{ variation_id: 55, sku: '' }]);
     assert.match(env.$('#oyiso-vi-sku-modal').text(), /已删除该变体 SKU/);
+});
+
+test('SkuConfirmModal batch mode resolves collisions deterministically, supports sequential numbers and live overwrite toggle', async t => {
+    const env = createEnv(t, `<input id="_sku" value="VAPE" />`);
+    env.window.oyisoWcModals.openSkuConfirm({
+        title: '补全缺失 SKU',
+        message: '',
+        mode: 'missing',
+        variationId: 0,
+        hasSku: false,
+        attrValues: [],
+        config: {
+            ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+            nonce: 'sku-nonce',
+            generate_sku_action: 'gen_sku',
+            clear_covers_action: 'clear_covers',
+        },
+        bridge: {
+            getProductId: () => 99,
+            getParentSku: () => 'VAPE',
+            lockEditor: () => {},
+            unlockEditor: () => {},
+            resetBulkDropdown: () => {},
+            onSkuResults: () => {},
+        },
+    });
+    await flush();
+    assert.equal(env.requests.length, 1);
+    env.requests[0].reply({
+        success: true,
+        data: {
+            message: '将生成 2 个，跳过 1 个',
+            results: [
+                { variation_id: 1, sku: '', current_sku: 'EXISTING-1', attrs: ['Cola Ice'], skipped: true },
+                { variation_id: 2, sku: 'VAPE-BLUE-RAZZ-ICE', current_sku: '', attrs: ['Blue Razz Ice'], skipped: false },
+                { variation_id: 3, sku: 'VAPE-BLUE-RANCH-ICE', current_sku: '', attrs: ['Blue Ranch Ice'], skipped: false },
+            ],
+        },
+    });
+    await flush();
+
+    const doc = env.window.document;
+    // In missing mode (overwrite unchecked), only #2 and #3 appear (1 skipped)
+    let rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
+    assert.equal(rows.length, 2);
+    assert.match(doc.querySelector('.oyiso-wc-sku-preview-stats').textContent, /将更新 2 个 · 跳过 1 个/);
+
+    // Switching to initials resolves collision deterministically (VAPE-BRI & VAPE-BRI-2) with zero extra requests
+    doc.querySelector('[data-sku-suffix="abbr"]').click();
+    await flush();
+    assert.equal(env.requests.length, 1, 'recomputes client-side without extra AJAX');
+    rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
+    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-BRI');
+    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-BRI-2');
+
+    // Toggling "覆盖已有 SKU" immediately includes #1 with overwrite badge and switches to sequential mode
+    doc.querySelector('#oyiso-vi-sku-overwrite').click();
+    await flush();
+    rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
+    assert.equal(rows.length, 3);
+    assert.ok(rows[0].querySelector('.oyiso-wc-sku-overwrite-badge'), 'shows overwrite indicator on existing SKU row');
+
+    doc.querySelector('[data-sku-suffix="seq"]').click();
+    await flush();
+    rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
+    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-01');
+    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-02');
+    assert.equal(rows[2].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-03');
+
+    // Submitting sends mode=all + suffix_mode=seq + prefix_explicit=1
+    doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 2);
+    const submitParams = new URLSearchParams(env.requests[1].options.data);
+    assert.equal(submitParams.get('mode'), 'all');
+    assert.equal(submitParams.get('suffix_mode'), 'seq');
+    assert.equal(submitParams.get('prefix_explicit'), '1');
 });
 
 test('ImageMatchModal mounts native trigger button, scans matches, and applies selected covers', async t => {
@@ -1194,6 +1297,7 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
     assert.equal(skuBtn2.classList.contains('oyiso-vi-sku-status-set'), true);
     assert.equal(rows[0].querySelector('.oyiso-vi-thumb-btn')?.tagName, 'BUTTON');
     assert.equal(rows[0].querySelector('.oyiso-vi-thumb-x')?.tagName, 'BUTTON');
+    assert.equal(rows[0].querySelector(':scope > h3 > .oyiso-vi-thumb') !== null, true, 'cover thumbnail is mounted directly inside h3 left of attribute dropdown');
 
     // Reverse sync from expanded panel: SKU & regular_price enabling sale_price
     const panelSku1 = rows[0].querySelector('input[name="variable_sku[301]"]');
