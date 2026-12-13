@@ -167,11 +167,11 @@ final class Oyiso_Settings_REST
             ? array_keys(oyiso_wc_checkout_form_get_country_options())
             : ['PL'];
 
-        $schema['oyiso_wc_product_table_enabled'] = ['type' => 'bool', 'group' => 'wc_admin', 'label' => '商品信息表', 'default' => false];
+        $schema['oyiso_wc_product_table_enabled'] = ['type' => 'bool', 'group' => 'wc_admin', 'label' => '商品目录', 'default' => false];
         $schema[self::PRODUCT_TABLE_OPTIONS] = [
             'type' => 'object',
             'group' => 'wc_admin',
-            'label' => '商品信息表配置',
+            'label' => '商品目录配置',
             'properties' => [
                 'slug' => ['type' => 'slug', 'label' => '页面路径（Slug）', 'default' => 'catalog'],
                 'extra_fields' => ['type' => 'string_list', 'label' => '显示字段', 'enum' => $productTableFields, 'default' => ['cover', 'link', 'brand', 'type', 'regular_price', 'sale_price', 'specs', 'stock_status']],

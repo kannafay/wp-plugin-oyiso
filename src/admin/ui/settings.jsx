@@ -958,7 +958,7 @@ function syncAdminBarMenu(adminBar) {
                 link.className = 'ab-item';
                 link.href = url;
                 link.target = '_blank';
-                link.textContent = '产品信息表';
+                link.textContent = '商品目录';
                 ptItem.appendChild(link);
                 const checkItem = document.getElementById('wp-admin-bar-oyiso-check-update');
                 if (checkItem && checkItem.parentNode === list) {

@@ -553,3 +553,60 @@ test('Variable products expand inline variations lazily with caching, search, SK
     await flush();
     assert.equal(env.fetchCalls.length, 2, 'manual refresh button triggers fresh AJAX');
 });
+
+test('Pagination stays hidden for <=25 rows and slices large catalogs with page-size switching and cross-page select-all', async t => {
+    const smallEnv = mountApp(t, makeSamplePayload({ isAdmin: false }));
+    await flush();
+    assert.equal(smallEnv.doc.querySelector('[data-pagination]'), null, 'hides pagination chrome for small catalogs');
+
+    const base = makeSamplePayload({ isAdmin: false });
+    const templateRow = base.rows[0];
+    base.rows = Array.from({ length: 65 }, (_, idx) => {
+        const id = 1000 + idx;
+        const num = String(idx + 1).padStart(2, '0');
+        return {
+            ...templateRow,
+            product_id: id,
+            name: `Catalog Item ${num}`,
+            sort_name: `Catalog Item ${num}`,
+            sku: `CAT-${num}`,
+            search_text: `catalog item ${num} cat-${num}`,
+            export_csv: { ...templateRow.export_csv, name: `Catalog Item ${num}` },
+            export_markdown: { ...templateRow.export_markdown, name: `Catalog Item ${num}` },
+        };
+    });
+    base.summary.product_count = 65;
+    base.summary.total_count = 65;
+
+    const env = mountApp(t, base);
+    await flush();
+
+    const nav = env.doc.querySelector('[data-pagination]');
+    assert.ok(nav, 'renders pagination bar when >25 items');
+    assert.equal(env.doc.querySelectorAll('tbody tr[data-product-row]').length, 50, 'defaults to 50 items per page');
+    assert.match(nav.querySelector('.opt-pagination-info').textContent, /第 1-50 项，共 65 项/);
+
+    // Select-all on page 1 selects 50 items and offers cross-page select-all in floating dock
+    env.doc.querySelector('thead .opt-check-zone').click();
+    await flush();
+    assert.match(env.doc.querySelector('.opt-selection-count').textContent, /已选 50 \/ 65/);
+    const selectAllBtn = env.doc.querySelector('.opt-dock-link');
+    assert.ok(selectAllBtn, 'offers one-click select-all across all pages');
+    selectAllBtn.click();
+    await flush();
+    assert.match(env.doc.querySelector('.opt-selection-count').textContent, /已选 65 \/ 65/);
+
+    // Go to page 2 -> renders remaining 15 rows
+    nav.querySelector('button[aria-label="下一页"]').click();
+    await flush();
+    assert.equal(env.doc.querySelectorAll('tbody tr[data-product-row]').length, 15);
+    assert.match(nav.querySelector('.opt-pagination-info').textContent, /第 51-65 项，共 65 项/);
+
+    // Search resets back to page 1 cleanly
+    const searchInput = env.doc.querySelector('.opt-search__input');
+    Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(searchInput, 'item 01');
+    searchInput.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    await flush();
+    assert.equal(env.doc.querySelectorAll('tbody tr[data-product-row]').length, 1);
+    assert.equal(env.doc.querySelector('[data-pagination]'), null, 'hides pagination when filtered count <=25');
+});

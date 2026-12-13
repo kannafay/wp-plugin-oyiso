@@ -2146,6 +2146,126 @@ body.admin-bar .opt-header {
 }
 
 /* ==========================================================================
+   Integrated Workspace Pagination Bar (Shown Only When > 25 Items)
+   ========================================================================== */
+
+.opt-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--oyiso-border);
+    background: #fafbfd;
+}
+
+.opt-pagination-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.opt-pagination-info {
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.opt button.opt-page-size-btn {
+    block-size: 28px;
+    min-block-size: 28px;
+    padding: 0 9px;
+    border-radius: var(--oyiso-radius-sm);
+    font-size: 12px;
+}
+
+.opt-page-size-popup {
+    min-inline-size: 120px;
+}
+
+.opt-pagination-pages {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.opt-pagination-nums {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.opt-pagination-mobile-num {
+    display: none;
+    padding: 0 8px;
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.opt button.opt-page-btn {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 28px;
+    block-size: 28px;
+    margin: 0;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-sidebar-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease, box-shadow 130ms ease;
+}
+
+.opt button.opt-page-btn--nav {
+    padding: 0;
+    border-color: var(--oyiso-border);
+    background: var(--oyiso-bg);
+}
+
+.opt button.opt-page-btn:hover:not(:disabled, .is-active, :focus-visible) {
+    border-color: var(--oyiso-border);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+}
+
+.opt button.opt-page-btn.is-active {
+    border-color: transparent;
+    background: var(--oyiso-color-primary);
+    color: #ffffff;
+}
+
+.opt button.opt-page-btn:focus-visible:not(:disabled) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.opt button.opt-page-btn:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
+.opt-page-ellipsis {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 22px;
+    block-size: 28px;
+    color: var(--oyiso-muted-fg);
+    font-size: 12px;
+    user-select: none;
+}
+
+/* ==========================================================================
    Zero-Layout-Shift Floating Bottom Selection Dock
    ========================================================================== */
 
@@ -2186,6 +2306,33 @@ body.admin-bar .opt-header {
     font-size: 12.5px;
     font-weight: 500;
     white-space: nowrap;
+}
+
+.opt button.opt-dock-link {
+    appearance: none;
+    margin: 0;
+    padding: 3px 7px;
+    border: 0;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #93c5fd;
+    font-family: var(--oyiso-font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 130ms ease, color 130ms ease;
+}
+
+.opt button.opt-dock-link:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.opt button.opt-dock-link:focus-visible {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
 }
 
 .opt-dock-sep {
@@ -3779,6 +3926,19 @@ body.admin-bar .opt-header {
 
     .opt-var-mobile-item .opt-code {
         background: var(--oyiso-bg);
+    }
+
+    .opt-pagination {
+        justify-content: center;
+        padding: 10px 12px;
+    }
+
+    .opt-pagination-nums {
+        display: none;
+    }
+
+    .opt-pagination-mobile-num {
+        display: inline-block;
     }
 
     /* Mobile Floating Dock */

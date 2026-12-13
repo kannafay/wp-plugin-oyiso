@@ -56,14 +56,14 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
             ],
         ]);
 
-        // 子菜单：产品信息表（仅在启用时显示）
+        // 子菜单：商品目录（仅在启用时显示）
         if (class_exists('Oyiso_WC_Product_Table')) {
             $pt_settings = Oyiso_WC_Product_Table::getSettings();
             if (!empty($pt_settings['enabled'])) {
                 $admin_bar->add_node([
                     'id'     => 'oyiso-product-table',
                     'parent' => 'oyiso',
-                    'title'  => '产品信息表',
+                    'title'  => '商品目录',
                     'href'   => Oyiso_WC_Product_Table::getRouteUrl(),
                     'meta'   => [
                         'target' => '_blank',

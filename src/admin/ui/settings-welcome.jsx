@@ -79,8 +79,8 @@ function buildCatalog(hasWooCommerce) {
                 },
                 {
                     key: 'wc_product_table',
-                    title: '商品信息表',
-                    desc: '独立页面统一查看、复制与导出全站商品数据',
+                    title: '商品目录',
+                    desc: '独立页面统一查看、导入、复制与导出全站商品数据',
                     icon: Table2,
                     read: cur => ({ on: Boolean(cur.oyiso_wc_product_table_enabled), partial: false }),
                     write: (out, enabled) => {
@@ -248,7 +248,7 @@ function buildCapabilities(hasWooCommerce, menu) {
             id: 'shop',
             icon: Store,
             title: '店铺管理',
-            summary: '变体色块、行内编辑、商品信息表与结账维护',
+            summary: '变体色块、行内编辑、商品目录与结账维护',
         });
     }
     if (ids.size === 0 || ids.has('content')) {

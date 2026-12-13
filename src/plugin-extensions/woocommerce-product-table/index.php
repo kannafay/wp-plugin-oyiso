@@ -538,10 +538,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         public static function ajaxExportJson(): void
         {
             if (!self::getSettings()['enabled']) {
-                wp_send_json_error(['message' => '商品信息表未启用。'], 403);
+                wp_send_json_error(['message' => '商品目录未启用。'], 403);
             }
             if (!self::canCurrentViewerAccess()) {
-                wp_send_json_error(['message' => '无权访问商品信息表。'], 403);
+                wp_send_json_error(['message' => '无权访问商品目录。'], 403);
             }
             if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
                 wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
@@ -561,10 +561,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         public static function ajaxGetVariations(): void
         {
             if (!self::getSettings()['enabled']) {
-                wp_send_json_error(['message' => '商品信息表未启用。'], 403);
+                wp_send_json_error(['message' => '商品目录未启用。'], 403);
             }
             if (!self::canCurrentViewerAccess()) {
-                wp_send_json_error(['message' => '无权访问商品信息表。'], 403);
+                wp_send_json_error(['message' => '无权访问商品目录。'], 403);
             }
             if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
                 wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);

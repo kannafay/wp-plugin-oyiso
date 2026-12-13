@@ -685,7 +685,7 @@ test('no-reload save syncs WordPress admin bar submenu visibility for product ta
     const adminBar = f.document.getElementById('wpadminbar');
     adminBar.innerHTML = `
         <ul id="wp-admin-bar-oyiso-default">
-            <li id="wp-admin-bar-oyiso-product-table"><a class="ab-item" href="/old-table">产品信息表</a></li>
+            <li id="wp-admin-bar-oyiso-product-table"><a class="ab-item" href="/old-table">商品目录</a></li>
             <li id="wp-admin-bar-oyiso-check-update"><a class="ab-item" href="#check">检查更新</a></li>
             <li id="wp-admin-bar-oyiso-agent"><a class="ab-item" href="#agent">AI 助手</a></li>
         </ul>

@@ -1409,7 +1409,7 @@ export function SettingsOverview({
             {data.productUrl && pageIds.has('plugin-extensions/woocommerce-product-table') ? (
                 <a className="oyiso-overview-action" href={data.productUrl} target="_blank" rel="noopener noreferrer">
                     <ArrowUpRight size={13} strokeWidth={1.8} aria-hidden="true" />
-                    商品信息表
+                    商品目录
                 </a>
             ) : null}
             {backupUrl ? (

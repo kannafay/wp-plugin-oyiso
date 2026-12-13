@@ -9,6 +9,7 @@ import {
     Box,
     Check,
     ChevronDown,
+    ChevronLeft,
     ChevronRight,
     Columns3,
     Copy,
@@ -47,8 +48,56 @@ import { ImportModal } from './import-modal';
 import { SpecsModal } from './specs-modal';
 
 const STORAGE_KEY = 'oyiso_wc_product_table_columns_v2';
+const PAGE_SIZE_STORAGE_KEY = 'oyiso_wc_product_table_page_size_v1';
+const PAGE_SIZE_OPTIONS = [
+    { value: 25, label: '25 条/页' },
+    { value: 50, label: '50 条/页' },
+    { value: 100, label: '100 条/页' },
+    { value: 0, label: '全部' },
+];
 const SORTABLE_COLUMNS = new Set(['name', 'type', 'regular_price', 'sale_price', 'sku', 'stock_status']);
 const NUMERIC_RIGHT_COLUMNS = new Set(['regular_price', 'sale_price']);
+
+function loadSavedPageSize() {
+    try {
+        const stored = window.localStorage.getItem(PAGE_SIZE_STORAGE_KEY);
+        if (stored == null || stored === '') return 50;
+        const raw = Number(stored);
+        if (PAGE_SIZE_OPTIONS.some(opt => opt.value === raw)) return raw;
+    } catch {
+        // Ignore storage errors
+    }
+    return 50;
+}
+
+function buildPageTokens(current, total) {
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, idx) => idx + 1);
+    }
+    const pages = new Set([1, total]);
+    if (current <= 3) {
+        pages.add(2);
+        pages.add(3);
+        pages.add(4);
+    } else if (current >= total - 2) {
+        pages.add(total - 3);
+        pages.add(total - 2);
+        pages.add(total - 1);
+    } else {
+        pages.add(current - 1);
+        pages.add(current);
+        pages.add(current + 1);
+    }
+    const sorted = [...pages].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+    const tokens = [];
+    sorted.forEach((p, idx) => {
+        if (idx > 0 && p - sorted[idx - 1] > 1) {
+            tokens.push(`ellipsis-${idx}`);
+        }
+        tokens.push(p);
+    });
+    return tokens;
+}
 
 const STOCK_DOT_COLORS = {
     instock: '#10b981',
@@ -699,6 +748,120 @@ function VariationsMobilePanel({
     );
 }
 
+function OptPagination({
+    page,
+    totalPages,
+    pageSize,
+    totalItems,
+    pageStart,
+    pageEnd,
+    onPageChange,
+    onPageSizeChange,
+}) {
+    const [sizeOpen, setSizeOpen] = useState(false);
+    const activeSizeOption = PAGE_SIZE_OPTIONS.find(o => o.value === pageSize) || PAGE_SIZE_OPTIONS[1];
+    const pageTokens = useMemo(() => buildPageTokens(page, totalPages), [page, totalPages]);
+
+    return (
+        <nav className="opt-pagination" aria-label="分页导航" data-pagination>
+            <div className="opt-pagination-start">
+                <span className="opt-pagination-info opt-tabular">
+                    第 {pageStart}-{pageEnd} 项，共 {totalItems} 项
+                </span>
+                <Popover.Root open={sizeOpen} onOpenChange={setSizeOpen} modal={false}>
+                    <Popover.Trigger type="button" className="opt-btn opt-btn--filter opt-page-size-btn" data-action="page-size-trigger">
+                        <span>{activeSizeOption.label}</span>
+                        <ChevronDown size={12.5} strokeWidth={2} className="opt-btn-caret" aria-hidden="true" />
+                    </Popover.Trigger>
+                    <Popover.Portal>
+                        <Popover.Positioner
+                            className="opt-popover-positioner"
+                            side="top"
+                            sideOffset={5}
+                            collisionPadding={10}
+                            align="start"
+                            positionMethod="fixed"
+                        >
+                            <Popover.Popup className="opt-popover-popup opt-page-size-popup">
+                                <div className="opt-popover-list">
+                                    {PAGE_SIZE_OPTIONS.map(opt => {
+                                        const selected = opt.value === pageSize;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                className={joinClasses('opt-popover-option', selected && 'is-selected')}
+                                                data-page-size={opt.value}
+                                                onClick={() => {
+                                                    setSizeOpen(false);
+                                                    onPageSizeChange(opt.value);
+                                                }}
+                                            >
+                                                <span className="opt-popover-option-label">{opt.label}</span>
+                                                {selected ? (
+                                                    <span className="opt-popover-check" aria-hidden="true">
+                                                        <Check size={13} strokeWidth={2.3} />
+                                                    </span>
+                                                ) : null}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </Popover.Popup>
+                        </Popover.Positioner>
+                    </Popover.Portal>
+                </Popover.Root>
+            </div>
+
+            {totalPages > 1 ? (
+                <div className="opt-pagination-pages">
+                    <button
+                        type="button"
+                        className="opt-page-btn opt-page-btn--nav"
+                        aria-label="上一页"
+                        disabled={page <= 1}
+                        onClick={() => onPageChange(page - 1)}
+                    >
+                        <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <span className="opt-pagination-mobile-num opt-tabular">
+                        {page} / {totalPages}
+                    </span>
+                    <div className="opt-pagination-nums">
+                        {pageTokens.map(token => {
+                            if (typeof token === 'string') {
+                                return <span key={token} className="opt-page-ellipsis" aria-hidden="true">…</span>;
+                            }
+                            const isActive = token === page;
+                            return (
+                                <button
+                                    key={token}
+                                    type="button"
+                                    className={joinClasses('opt-page-btn opt-tabular', isActive && 'is-active')}
+                                    aria-label={`第 ${token} 页`}
+                                    aria-current={isActive ? 'page' : undefined}
+                                    onClick={() => onPageChange(token)}
+                                >
+                                    {token}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <button
+                        type="button"
+                        className="opt-page-btn opt-page-btn--nav"
+                        aria-label="下一页"
+                        disabled={page >= totalPages}
+                        onClick={() => onPageChange(page + 1)}
+                    >
+                        <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                </div>
+            ) : null}
+        </nav>
+    );
+}
+
 export function ProductTableApp({ initialData }) {
     const columns = useMemo(() => initialData.columns || [], [initialData.columns]);
     const isAdmin = Boolean(initialData.is_admin);
@@ -715,6 +878,8 @@ export function ProductTableApp({ initialData }) {
     const [brandFilter, setBrandFilter] = useState('all');
     const [typeFilter, setTypeFilter] = useState('all');
     const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
+    const [pageSize, setPageSize] = useState(() => loadSavedPageSize());
+    const [page, setPage] = useState(1);
     const [selectedIds, setSelectedIds] = useState(() => new Set());
     const [exportMenuOpen, setExportMenuOpen] = useState(false);
     const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
@@ -736,6 +901,7 @@ export function ProductTableApp({ initialData }) {
     const lastCheckedIdRef = useRef(0);
     const previewTimerRef = useRef(0);
     const searchInputRef = useRef(null);
+    const workspaceCardRef = useRef(null);
     const variationsMapRef = useRef(variationsMap);
     variationsMapRef.current = variationsMap;
 
@@ -926,17 +1092,67 @@ export function ProductTableApp({ initialData }) {
         [filteredAndSortedRows]
     );
 
+    const totalFiltered = filteredAndSortedRows.length;
+    const effectivePageSize = pageSize > 0 ? pageSize : Math.max(totalFiltered, 1);
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / effectivePageSize));
+    const safePage = Math.min(page, totalPages);
+    const pageStartIndex = (safePage - 1) * effectivePageSize;
+    const paginatedRows = useMemo(
+        () => (pageSize > 0
+            ? filteredAndSortedRows.slice(pageStartIndex, pageStartIndex + effectivePageSize)
+            : filteredAndSortedRows),
+        [filteredAndSortedRows, pageSize, pageStartIndex, effectivePageSize]
+    );
+    const showPagination = totalFiltered > 25;
+
+    useEffect(() => {
+        setPage(1);
+    }, [search, statusFilter, stockFilter, categoryFilter, brandFilter, typeFilter, sort, pageSize]);
+
+    useEffect(() => {
+        if (page > totalPages) {
+            setPage(totalPages);
+        }
+    }, [page, totalPages]);
+
+    const handlePageChange = useCallback(nextPage => {
+        const clamped = Math.max(1, Math.min(totalPages, nextPage));
+        setPage(clamped);
+        const cardEl = workspaceCardRef.current;
+        if (cardEl && typeof cardEl.getBoundingClientRect === 'function' && typeof cardEl.scrollIntoView === 'function') {
+            const top = cardEl.getBoundingClientRect().top;
+            if (top < 96) {
+                cardEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    }, [totalPages]);
+
+    const handlePageSizeChange = useCallback(nextSize => {
+        setPageSize(nextSize);
+        setPage(1);
+        try {
+            window.localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(nextSize));
+        } catch {
+            // Ignore private browsing quota errors
+        }
+    }, []);
+
     const selectedVisibleRows = useMemo(
         () => filteredAndSortedRows.filter(r => selectedIds.has(r.product_id)),
         [filteredAndSortedRows, selectedIds]
     );
 
+    const selectedPageCount = useMemo(
+        () => paginatedRows.reduce((acc, r) => acc + (selectedIds.has(r.product_id) ? 1 : 0), 0),
+        [paginatedRows, selectedIds]
+    );
+
     const exportTargetRows = selectedVisibleRows.length > 0 ? selectedVisibleRows : filteredAndSortedRows;
 
-    const allVisibleChecked = filteredAndSortedRows.length > 0
-        && selectedVisibleRows.length === filteredAndSortedRows.length;
-    const someVisibleChecked = selectedVisibleRows.length > 0 && !allVisibleChecked;
+    const allPageChecked = paginatedRows.length > 0 && selectedPageCount === paginatedRows.length;
+    const somePageChecked = selectedPageCount > 0 && !allPageChecked;
     const hasSelection = selectedVisibleRows.length > 0;
+    const canSelectAllFiltered = hasSelection && totalFiltered > paginatedRows.length && selectedVisibleRows.length < totalFiltered;
     const showDock = hasSelection && !importOpen && !specsProduct;
 
     // Global `/` shortcut to focus search & `Escape` to clear selection when idle
@@ -971,7 +1187,7 @@ export function ProductTableApp({ initialData }) {
         setSelectedIds(prev => {
             const next = new Set(prev);
             const willCheck = !next.has(productId);
-            const orderedIds = filteredAndSortedRows.map(r => r.product_id);
+            const orderedIds = paginatedRows.map(r => r.product_id);
             const lastId = lastCheckedIdRef.current;
 
             if (shiftKey && lastId && orderedIds.includes(lastId) && orderedIds.includes(productId)) {
@@ -991,15 +1207,23 @@ export function ProductTableApp({ initialData }) {
             return next;
         });
         lastCheckedIdRef.current = productId;
-    }, [filteredAndSortedRows]);
+    }, [paginatedRows]);
 
-    const toggleAllVisible = nextChecked => {
+    const toggleAllPage = nextChecked => {
         setSelectedIds(prev => {
             const next = new Set(prev);
-            filteredAndSortedRows.forEach(r => {
+            paginatedRows.forEach(r => {
                 if (nextChecked) next.add(r.product_id);
                 else next.delete(r.product_id);
             });
+            return next;
+        });
+    };
+
+    const selectAllFiltered = () => {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            filteredAndSortedRows.forEach(r => next.add(r.product_id));
             return next;
         });
     };
@@ -1516,7 +1740,7 @@ export function ProductTableApp({ initialData }) {
                         ) : null}
                     </div>
                 ) : (
-                    <section className="opt-workspace-card" aria-label="商品目录列表">
+                    <section ref={workspaceCardRef} className="opt-workspace-card" aria-label="商品目录列表">
                         {hasToolbar ? (
                             <div className="opt-toolbar">
                                 <div className="opt-toolbar-start">
@@ -1688,7 +1912,7 @@ export function ProductTableApp({ initialData }) {
                             <>
                                 {/* Desktop / Tablet Editorial Table */}
                                 {(() => {
-                                    const variableVisibleRows = filteredAndSortedRows.filter(r => r.variation_count > 0);
+                                    const variableVisibleRows = paginatedRows.filter(r => r.variation_count > 0);
                                     const hasAnyVariable = variableVisibleRows.length > 0;
                                     const allVarsExpanded = hasAnyVariable && variableVisibleRows.every(r => expandedIds.has(r.product_id));
 
@@ -1725,15 +1949,15 @@ export function ProductTableApp({ initialData }) {
                                                                     className="opt-check-zone"
                                                                     onClick={e => {
                                                                         e.preventDefault();
-                                                                        toggleAllVisible(!allVisibleChecked);
+                                                                        toggleAllPage(!allPageChecked);
                                                                     }}
                                                                 >
                                                                     <OptCheckbox
-                                                                        checked={allVisibleChecked}
-                                                                        indeterminate={someVisibleChecked}
-                                                                        ariaLabel="全选当前列表商品"
+                                                                        checked={allPageChecked}
+                                                                        indeterminate={somePageChecked}
+                                                                        ariaLabel="全选当前页商品"
                                                                         onClick={e => e.stopPropagation()}
-                                                                        onCheckedChange={toggleAllVisible}
+                                                                        onCheckedChange={toggleAllPage}
                                                                     />
                                                                 </div>
                                                             </th>
@@ -1787,7 +2011,7 @@ export function ProductTableApp({ initialData }) {
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {filteredAndSortedRows.map(row => {
+                                                        {paginatedRows.map(row => {
                                                             const isSelected = visibleIdSet.has(row.product_id) && selectedIds.has(row.product_id);
                                                             const isVariable = row.variation_count > 0;
                                                             const isExpanded = isVariable && expandedIds.has(row.product_id);
@@ -1881,15 +2105,15 @@ export function ProductTableApp({ initialData }) {
                                     <div className="opt-cards-head">
                                         <label className="opt-cards-all">
                                             <OptCheckbox
-                                                checked={allVisibleChecked}
-                                                indeterminate={someVisibleChecked}
-                                                ariaLabel="全选商品"
-                                                onCheckedChange={toggleAllVisible}
+                                                checked={allPageChecked}
+                                                indeterminate={somePageChecked}
+                                                ariaLabel="全选当前页商品"
+                                                onCheckedChange={toggleAllPage}
                                             />
-                                            <span>全选 ({filteredAndSortedRows.length})</span>
+                                            <span>{totalPages > 1 ? `全选本页 (${paginatedRows.length})` : `全选 (${paginatedRows.length})`}</span>
                                         </label>
                                     </div>
-                                    {filteredAndSortedRows.map(row => {
+                                    {paginatedRows.map(row => {
                                         const isSelected = selectedIds.has(row.product_id);
                                         return (
                                             <article
@@ -1990,6 +2214,19 @@ export function ProductTableApp({ initialData }) {
                                         );
                                     })}
                                 </div>
+
+                                {showPagination ? (
+                                    <OptPagination
+                                        page={safePage}
+                                        totalPages={totalPages}
+                                        pageSize={pageSize}
+                                        totalItems={totalFiltered}
+                                        pageStart={pageStartIndex + 1}
+                                        pageEnd={Math.min(pageStartIndex + paginatedRows.length, totalFiltered)}
+                                        onPageChange={handlePageChange}
+                                        onPageSizeChange={handlePageSizeChange}
+                                    />
+                                ) : null}
                             </>
                         )}
                     </section>
@@ -2012,6 +2249,16 @@ export function ProductTableApp({ initialData }) {
                     <span className="opt-selection-count opt-tabular">
                         已选 {selectedVisibleRows.length} / {filteredAndSortedRows.length} 项
                     </span>
+                    {canSelectAllFiltered ? (
+                        <button
+                            type="button"
+                            className="opt-dock-link"
+                            tabIndex={showDock ? 0 : -1}
+                            onClick={selectAllFiltered}
+                        >
+                            全选全部 {filteredAndSortedRows.length} 项
+                        </button>
+                    ) : null}
                     <span className="opt-dock-sep" aria-hidden="true" />
                     <div className="opt-selection-actions">
                         <button

@@ -14,14 +14,14 @@ $wc_section_fields = [
     [
         'id' => 'oyiso_wc_product_table_enabled',
         'type' => 'switcher',
-        'title' => '商品信息表',
-        'label' => '生成可直接访问的商品信息表页面，用于统一查看、复制或导出当前站点商品数据。',
+        'title' => '商品目录',
+        'label' => '生成独立商品目录页面，用于统一查看、导入、复制或导出站点商品数据。',
         'default' => false,
     ],
     [
         'id' => 'oyiso_wc_product_table_options',
         'type' => 'tabbed',
-        'title' => '信息表配置',
+        'title' => '目录配置',
         'dependency' => ['oyiso_wc_product_table_enabled', '==', true],
         'tabs' => [
             [

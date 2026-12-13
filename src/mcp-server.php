@@ -268,7 +268,7 @@ final class Oyiso_MCP_Server
                 'mcpName' => 'oyiso-list-dynamic-options',
                 'abilityName' => 'oyiso/list-dynamic-options',
                 'title' => '查询站点动态可选项',
-                'description' => '获取当前站点动态选项列表（支持评论的内容类型、已启用的运输方式、商品属性、缩略图规格、结账定制国家及商品信息表列），便于精准构造设置参数。',
+                'description' => '获取当前站点动态选项列表（支持评论的内容类型、已启用的运输方式、商品属性、缩略图规格、结账定制国家及商品目录列），便于精准构造设置参数。',
                 'inputSchema' => [
                     'type' => 'object',
                     'properties' => (object) [],
