@@ -175,8 +175,6 @@ export function AgentProvidersWidget({ data }) {
 
     function closeProviderDialog() {
         if (busyRef.current || modelDialogOpen) return;
-        setApiKey('');
-        setKeyVisible(false);
         abortModelRequest();
         setDialogOpen(false);
         const opener = providerOpenerRef.current;
@@ -236,8 +234,6 @@ export function AgentProvidersWidget({ data }) {
             setRows(nextRows);
             revisionRef.current += 1;
             announceModels(nextRows);
-            setApiKey('');
-            setKeyVisible(false);
             saved = true;
             setNotice({
                 text: uniqueList.length
@@ -462,8 +458,6 @@ export function AgentProvidersWidget({ data }) {
     function closeModelDialog() {
         abortModelRequest();
         setModelDialogOpen(false);
-        setModelMode('');
-        setManualText('');
         const opener = modelOpenerRef.current;
         queueMicrotask(() => {
             if (opener?.isConnected && !opener.disabled) opener.focus();
@@ -728,6 +722,12 @@ export function AgentProvidersWidget({ data }) {
             <Dialog.Root
                 open={dialogOpen}
                 onOpenChange={nextOpen => { if (!nextOpen) closeProviderDialog(); }}
+                onOpenChangeComplete={nextOpen => {
+                    if (!nextOpen) {
+                        setApiKey('');
+                        setKeyVisible(false);
+                    }
+                }}
             >
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop oyiso-agent-provider-backdrop" />
@@ -949,6 +949,12 @@ export function AgentProvidersWidget({ data }) {
             <Dialog.Root
                 open={modelDialogOpen}
                 onOpenChange={nextOpen => { if (!nextOpen) closeModelDialog(); }}
+                onOpenChangeComplete={nextOpen => {
+                    if (!nextOpen) {
+                        setModelMode('');
+                        setManualText('');
+                    }
+                }}
             >
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop oyiso-agent-model-backdrop" />

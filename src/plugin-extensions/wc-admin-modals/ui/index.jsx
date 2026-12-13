@@ -1,4 +1,4 @@
-import { createRoot, flushSync, useSyncExternalStore } from '@wordpress/element';
+import { createRoot, flushSync, useRef, useSyncExternalStore } from '@wordpress/element';
 import { ImageMatchModal } from './image-match-modal';
 import { WcAlertDialog } from './modal-shell';
 import { QuickAttributesModal } from './quick-attributes-modal';
@@ -102,6 +102,10 @@ const store = createModalStore();
 
 function WcAdminModalsHost() {
     const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+    const lastConfirmRef = useRef(null);
+    if (state.confirmDialog) lastConfirmRef.current = state.confirmDialog;
+    const displayConfirm = state.confirmDialog || lastConfirmRef.current;
+
     return (
         <>
             <QuickAttributesModal
@@ -125,11 +129,11 @@ function WcAdminModalsHost() {
                 onOpenChange={nextOpen => {
                     if (!nextOpen) store.resolveConfirm(false);
                 }}
-                title={state.confirmDialog?.title || '确认操作'}
-                description={state.confirmDialog?.description || ''}
-                cancelLabel={state.confirmDialog?.cancelLabel || '取消'}
-                confirmLabel={state.confirmDialog?.confirmLabel || '确定'}
-                danger={Boolean(state.confirmDialog?.danger)}
+                title={displayConfirm?.title || '确认操作'}
+                description={displayConfirm?.description || ''}
+                cancelLabel={displayConfirm?.cancelLabel || '取消'}
+                confirmLabel={displayConfirm?.confirmLabel || '确定'}
+                danger={Boolean(displayConfirm?.danger)}
                 onConfirm={() => store.resolveConfirm(true)}
             />
         </>

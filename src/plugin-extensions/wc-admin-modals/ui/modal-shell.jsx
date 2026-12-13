@@ -578,6 +578,7 @@ function useSheetDrag({ open, disabled, popupRef, backdropRef, onDismiss }) {
 export function WcModalDialog({
     open,
     onRequestClose,
+    onOpenChangeComplete,
     title,
     titleId,
     size = 'md',
@@ -625,6 +626,7 @@ export function WcModalDialog({
         <Dialog.Root
             open={open}
             onOpenChange={handleOpenChange}
+            onOpenChangeComplete={onOpenChangeComplete}
             modal={modal}
             disablePointerDismissal={busy || inert}
         >
@@ -695,6 +697,7 @@ export function WcModalDialog({
 export function WcAlertDialog({
     open,
     onOpenChange,
+    onOpenChangeComplete,
     title,
     description,
     cancelLabel = '取消',
@@ -721,6 +724,7 @@ export function WcAlertDialog({
                 if (!nextOpen && busy) return;
                 onOpenChange?.(nextOpen);
             }}
+            onOpenChangeComplete={onOpenChangeComplete}
         >
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop ref={backdropRef} className="oyiso-wc-alert-backdrop" />

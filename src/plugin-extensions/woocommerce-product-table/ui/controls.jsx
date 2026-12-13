@@ -154,11 +154,7 @@ export function OptFilterDropdown({
     }, [items, query]);
 
     useEffect(() => {
-        if (!open) {
-            setQuery('');
-            return undefined;
-        }
-        if (!searchable) return undefined;
+        if (!open || !searchable) return undefined;
         const frame = window.requestAnimationFrame(() => {
             searchRef.current?.focus({ preventScroll: true });
         });
@@ -166,7 +162,17 @@ export function OptFilterDropdown({
     }, [open, searchable]);
 
     return (
-        <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+        <Popover.Root
+            open={open}
+            onOpenChange={nextOpen => {
+                if (nextOpen) setQuery('');
+                setOpen(nextOpen);
+            }}
+            onOpenChangeComplete={nextOpen => {
+                if (!nextOpen) setQuery('');
+            }}
+            modal={false}
+        >
             <Popover.Trigger
                 type="button"
                 disabled={disabled}
@@ -312,6 +318,7 @@ function sheetRubberBand(rawDy) {
 export function OptModalDialog({
     open,
     onRequestClose,
+    onOpenChangeComplete,
     title,
     subtitle = null,
     headerLeading = null,
@@ -491,6 +498,7 @@ export function OptModalDialog({
                     onRequestClose?.();
                 }
             }}
+            onOpenChangeComplete={onOpenChangeComplete}
         >
             <Dialog.Portal>
                 <Dialog.Backdrop ref={backdropRef} className="opt-modal-backdrop" />

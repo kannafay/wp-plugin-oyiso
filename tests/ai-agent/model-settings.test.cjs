@@ -564,3 +564,36 @@ test('provider table row checkboxes and header select-all support batch deletion
     assert.match(f.$('[data-provider-rows]').textContent, /还没有模型提供商/);
     assert.equal(f.$('[data-provider-batch-delete]'), null);
 });
+
+test('closing the nested catalog model dialog keeps catalog UI mounted during exit animation', async t => {
+    const f = fixture(t, [row('first', { models: ['kept-model'] })], () => ({
+        models: [{ id: 'gpt-5', name: 'GPT-5' }],
+        truncated: false,
+    }));
+    f.click('[data-provider-rows] [data-provider-edit]');
+    f.click('[data-model-fetch]');
+    await settle();
+    const modelPopup = f.$('[data-model-dialog]');
+    assert.ok(modelPopup);
+    assert.equal(modelPopup.querySelector('#oyiso-model-dialog-title').textContent.trim(), '获取模型列表');
+    assert.ok(modelPopup.querySelector('[data-model-catalog-view]'));
+
+    let finishExit;
+    const finished = new Promise(resolve => { finishExit = resolve; });
+    const anim = {
+        finished,
+        effect: { getTiming: () => ({ duration: 200, iterations: 1 }) },
+    };
+    modelPopup.getAnimations = () => (modelPopup.hasAttribute('data-ending-style') ? [anim] : []);
+
+    f.click('[data-model-close]');
+    await settle();
+    assert.ok(f.$('[data-model-dialog]'), 'model dialog stays mounted during exit transition');
+    assert.equal(modelPopup.querySelector('#oyiso-model-dialog-title').textContent.trim(), '获取模型列表');
+    assert.ok(modelPopup.querySelector('[data-model-catalog-view]'), 'must not swap to manual entry view mid-close');
+    assert.equal(modelPopup.querySelector('[data-model-manual-view]'), null);
+
+    finishExit();
+    await settle();
+    assert.equal(f.$('[data-model-dialog]'), null);
+});

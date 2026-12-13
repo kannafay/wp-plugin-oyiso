@@ -88,14 +88,13 @@ function SearchableSelect({
     }, [open]);
 
     function handleOpenChange(nextOpen) {
+        if (nextOpen) setQuery('');
         setOpen(nextOpen);
-        if (!nextOpen) setQuery('');
     }
 
     function selectItem(item) {
         onValueChange?.(item.value);
         setOpen(false);
-        setQuery('');
     }
 
     function handleSearchKeyDown(event) {
@@ -122,12 +121,18 @@ function SearchableSelect({
         } else if (event.key === 'Escape') {
             event.preventDefault();
             setOpen(false);
-            setQuery('');
         }
     }
 
     return (
-        <Popover.Root open={open} onOpenChange={handleOpenChange} modal={false}>
+        <Popover.Root
+            open={open}
+            onOpenChange={handleOpenChange}
+            onOpenChangeComplete={nextOpen => {
+                if (!nextOpen) setQuery('');
+            }}
+            modal={false}
+        >
             <Popover.Trigger
                 {...trigger}
                 type="button"

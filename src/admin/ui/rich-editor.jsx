@@ -180,12 +180,14 @@ export function RichEditor({ field, revertEpoch = 0 }) {
     function removeLink() {
         if (!editor) return;
         editor.chain().focus().extendMarkRange('link').unsetLink().run();
-        setLinkUrl('');
         setLinkOpen(false);
     }
 
     const isHtml = mode === 'html';
     const hasLink = !!editor?.isActive('link');
+    const lastPopoverHasLinkRef = useRef(false);
+    if (linkOpen) lastPopoverHasLinkRef.current = hasLink;
+    const showRemoveLink = linkOpen ? hasLink : lastPopoverHasLinkRef.current;
 
     return (
         <div className="oyiso-rich-editor" data-mode={mode}>
@@ -267,7 +269,7 @@ export function RichEditor({ field, revertEpoch = 0 }) {
                                         <SettingsButton variant="primary" size="sm" onClick={applyLink}>
                                             应用
                                         </SettingsButton>
-                                        {hasLink ? (
+                                        {showRemoveLink ? (
                                             <SettingsTooltip content="移除链接">
                                                 <button
                                                     type="button"

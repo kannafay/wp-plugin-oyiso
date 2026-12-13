@@ -154,18 +154,15 @@ function CoverPicker({
         if (disabled && nextOpen) return;
         if (nextOpen) {
             onPreviewLeave?.();
-        }
-        setOpen(nextOpen);
-        if (!nextOpen) {
             setQuery('');
         }
+        setOpen(nextOpen);
     };
 
     const chooseImage = nextId => {
         onPreviewLeave?.();
         onPick(row, nextId);
         setOpen(false);
-        setQuery('');
     };
 
     const handleKeyDown = event => {
@@ -206,7 +203,14 @@ function CoverPicker({
 
     return (
         <div className={joinClasses('oyiso-wc-vim-picker-wrap', target && !disabled && 'has-clear')}>
-            <Popover.Root open={open} onOpenChange={handleOpenChange} modal={false}>
+            <Popover.Root
+            open={open}
+            onOpenChange={handleOpenChange}
+            onOpenChangeComplete={nextOpen => {
+                if (!nextOpen) setQuery('');
+            }}
+            modal={false}
+        >
                 <Popover.Trigger
                     type="button"
                     disabled={disabled}
@@ -930,8 +934,13 @@ export function ImageMatchModal({ session, onClose }) {
         media: createSourceState('media'),
     }));
 
+    const lastSessionRef = useRef(session);
+    if (session) lastSessionRef.current = session;
+    const displaySession = session || lastSessionRef.current;
+
     const lastSessionIdRef = useRef(0);
     if (session?.id) lastSessionIdRef.current = session.id;
+    const lastGalleryLiveCountRef = useRef(0);
 
     const sessionRef = useRef(session);
     sessionRef.current = session;
@@ -1475,9 +1484,9 @@ export function ImageMatchModal({ session, onClose }) {
     }, [updateSourceState]);
 
     const evaluatedBySource = useMemo(() => ({
-        gallery: evaluateSourceRows(sourceStates.gallery, overwrite, session?.bridge),
-        media: evaluateSourceRows(sourceStates.media, overwrite, session?.bridge),
-    }), [sourceStates, overwrite, session]);
+        gallery: evaluateSourceRows(sourceStates.gallery, overwrite, displaySession?.bridge),
+        media: evaluateSourceRows(sourceStates.media, overwrite, displaySession?.bridge),
+    }), [sourceStates, overwrite, displaySession]);
 
     const activeState = sourceStates[source];
     const activeEvaluatedRows = evaluatedBySource[source];
@@ -1621,10 +1630,13 @@ export function ImageMatchModal({ session, onClose }) {
     };
 
     const galleryLiveCount = useMemo(() => {
-        if (!open) return 0;
-        if (sourceStates.gallery.gallery.length > 0) return sourceStates.gallery.gallery.length;
-        return session?.bridge?.getGalleryIds?.().length || 0;
-    }, [open, sourceStates.gallery.gallery.length, session]);
+        if (!open) return lastGalleryLiveCountRef.current;
+        const nextCount = sourceStates.gallery.gallery.length > 0
+            ? sourceStates.gallery.gallery.length
+            : (displaySession?.bridge?.getGalleryIds?.().length || 0);
+        lastGalleryLiveCountRef.current = nextCount;
+        return nextCount;
+    }, [open, sourceStates.gallery.gallery.length, displaySession]);
 
     const sourceTabs = useMemo(() => [
         {
@@ -1656,7 +1668,7 @@ export function ImageMatchModal({ session, onClose }) {
 
     const trimmedSep = String(separator || '').trim();
 
-    const scopeCount = Array.isArray(session?.variationIds) ? session.variationIds.length : 0;
+    const scopeCount = Array.isArray(displaySession?.variationIds) ? displaySession.variationIds.length : 0;
     const modalTitle = scopeCount > 0 ? `匹配变体封面 (${scopeCount})` : '匹配变体封面';
 
     return (

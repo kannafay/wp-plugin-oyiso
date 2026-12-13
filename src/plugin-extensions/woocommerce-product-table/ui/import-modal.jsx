@@ -171,12 +171,8 @@ export function ImportModal({
         if (open) return undefined;
         cancelRef.current = true;
         setDragActive(false);
-        if (busy) return undefined;
-        // Wait for the dialog exit transition (200ms) before clearing preview state
-        // so the modal does not shrink or swap content mid-close.
-        const timer = window.setTimeout(resetFileState, 220);
-        return () => window.clearTimeout(timer);
-    }, [open, busy, resetFileState]);
+        return undefined;
+    }, [open]);
 
     const previewItems = useMemo(
         () => matchImportPreviewItems(rawItems, existingRows, conflictMode),
@@ -345,6 +341,9 @@ export function ImportModal({
         <OptModalDialog
             open={open}
             onRequestClose={onClose}
+            onOpenChangeComplete={nextOpen => {
+                if (!nextOpen && !busy) resetFileState();
+            }}
             title="导入商品"
             size="lg"
             busy={busy}

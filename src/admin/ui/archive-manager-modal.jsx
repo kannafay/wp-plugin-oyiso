@@ -447,10 +447,12 @@ export function ArchiveManagerModal({ form }) {
                         if (confirmState) return;
                         clearHtmlTimeout();
                         requestSeq.current += 1;
-                        setFullscreen(false);
                     }
                     openRef.current = nextOpen;
                     setOpen(nextOpen);
+                }}
+                onOpenChangeComplete={nextOpen => {
+                    if (!nextOpen) setFullscreen(false);
                 }}
             >
                 <Dialog.Portal>

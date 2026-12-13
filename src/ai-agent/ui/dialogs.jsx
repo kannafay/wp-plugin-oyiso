@@ -96,6 +96,7 @@ function createDialogStore() {
             try { previewVideoNode.pause(); } catch { /* ignore */ }
             previewVideoNode.removeAttribute('src');
             try { previewVideoNode.load(); } catch { /* ignore */ }
+            previewVideoNode = null;
         }
         if (previewUrl) {
             URL.revokeObjectURL(previewUrl);
@@ -106,20 +107,29 @@ function createDialogStore() {
     function closePreview() {
         if (!state.preview.open) return;
         previewSequence += 1;
+        previewController?.abort();
+        previewController = null;
+        if (previewVideoNode) {
+            try { previewVideoNode.pause(); } catch { /* ignore */ }
+        }
         const trigger = previewCurrent?.trigger;
         previewCurrent = null;
+        setSection('preview', { open: false });
+        if (trigger?.isConnected && !trigger.disabled) {
+            trigger.focus({ preventScroll: true });
+        }
+    }
+
+    function finishClosePreview() {
+        if (state.preview.open) return;
         releasePreviewMedia();
         setSection('preview', {
-            open: false,
             loading: false,
             status: '',
             canRetry: false,
             url: '',
             mediaKind: '',
         });
-        if (trigger?.isConnected && !trigger.disabled) {
-            trigger.focus({ preventScroll: true });
-        }
     }
 
     async function loadPreview() {
@@ -224,9 +234,16 @@ function createDialogStore() {
             open: false,
             onConfirm: null,
             onClose: null,
-            ...(key === 'delete' ? { error: '', busy: false } : {}),
+            ...(key === 'delete' ? { busy: false } : {}),
         });
         onClose?.();
+    }
+
+    function finishCloseConfirm(key) {
+        if (state[key]?.open) return;
+        if (key === 'delete' && (state.delete.error || state.delete.busy)) {
+            setSection('delete', { error: '', busy: false });
+        }
     }
 
     const dialogsApi = {
@@ -270,10 +287,12 @@ function createDialogStore() {
         dialogsApi,
         filePreviewApi,
         closeConfirm,
+        finishCloseConfirm,
         closePreview,
+        finishClosePreview,
         loadPreview,
         downloadPreview,
-        setPreviewVideoNode: node => { previewVideoNode = node; },
+        setPreviewVideoNode: node => { if (node) previewVideoNode = node; },
         getPreviewFileId: () => previewCurrent?.file?.id,
         handlePreviewMediaError: () => {
             if (!state.preview.open) return;
@@ -316,6 +335,7 @@ function ConfirmModal({
     errorAttr,
     onClose,
     onConfirm,
+    onOpenChangeComplete,
 }) {
     const cancelRef = useRef(null);
 
@@ -331,7 +351,11 @@ function ConfirmModal({
     const errProps = errorAttr ? { [errorAttr]: '' } : {};
 
     return (
-        <AlertDialog.Root open={open} onOpenChange={nextOpen => { if (!nextOpen && !busy) onClose(); }}>
+        <AlertDialog.Root
+            open={open}
+            onOpenChange={nextOpen => { if (!nextOpen && !busy) onClose(); }}
+            onOpenChangeComplete={onOpenChangeComplete}
+        >
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-confirm-backdrop" />
                 <AlertDialog.Popup
@@ -431,6 +455,7 @@ export function createAgentDialogs() {
                     descriptionAttr="data-agent-delete-description"
                     errorAttr="data-agent-delete-error"
                     onClose={() => store.closeConfirm('delete')}
+                    onOpenChangeComplete={nextOpen => { if (!nextOpen) store.finishCloseConfirm('delete'); }}
                     onConfirm={() => view.delete.onConfirm?.()}
                 />
 
@@ -486,7 +511,11 @@ export function createAgentDialogs() {
                     onConfirm={() => view.refill.onConfirm?.()}
                 />
 
-                <Dialog.Root open={view.preview.open} onOpenChange={nextOpen => { if (!nextOpen) store.closePreview(); }}>
+                <Dialog.Root
+                    open={view.preview.open}
+                    onOpenChange={nextOpen => { if (!nextOpen) store.closePreview(); }}
+                    onOpenChangeComplete={nextOpen => { if (!nextOpen) store.finishClosePreview(); }}
+                >
                     <Dialog.Portal>
                         <Dialog.Backdrop className="oyiso-confirm-backdrop" />
                         <Dialog.Popup

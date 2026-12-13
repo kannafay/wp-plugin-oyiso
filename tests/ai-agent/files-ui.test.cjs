@@ -273,3 +273,55 @@ test('a changed search aborts pending thumbnails and late private bytes never en
     assert.equal(f.$('[data-files-body] img'), null);
     assert.equal(f.objects.length, 0);
 });
+
+test('delete confirm and file preview preserve content during exit animation and clean up on completion', async t => {
+    const photo = { ...file(7, 'banner.webp'), mime: 'image/webp' };
+    const f = fixture(t, route => route === 'files/7'
+        ? { name: photo.name, mime: photo.mime, data: Buffer.from('private bytes').toString('base64') }
+        : page([photo, file(8, 'note.md')]));
+    await settle();
+
+    const holdExitAnimation = popup => {
+        let finish;
+        const finished = new Promise(resolve => { finish = resolve; });
+        const anim = {
+            finished,
+            effect: { getTiming: () => ({ duration: 200, iterations: 1 }) },
+        };
+        popup.getAnimations = () => (popup.hasAttribute('data-ending-style') ? [anim] : []);
+        return () => finish();
+    };
+
+    // 1. Delete AlertDialog preserves selected count during close animation (never flashes to "0 个")
+    f.click('[data-files-all]');
+    f.click('[data-files-delete-selected]');
+    const deletePopup = f.$('.oyiso-agent-files-confirm');
+    assert.ok(deletePopup);
+    assert.match(deletePopup.querySelector('[data-files-delete-description]').textContent, /所选 2 个/);
+    const finishDeleteExit = holdExitAnimation(deletePopup);
+    f.click('[data-files-delete-cancel]');
+    await settle();
+    assert.ok(f.$('.oyiso-agent-files-confirm'), 'delete dialog stays mounted during exit transition');
+    assert.match(deletePopup.querySelector('[data-files-delete-description]').textContent, /所选 2 个/);
+    finishDeleteExit();
+    await settle();
+    assert.equal(f.$('.oyiso-agent-files-confirm'), null);
+
+    // 2. Preview Dialog preserves image & title during close animation and revokes blob URL once exit completes
+    f.click('[aria-label="在线预览：banner.webp"]');
+    await settle();
+    const previewPopup = f.$('.oyiso-agent-file-preview-popup');
+    assert.ok(previewPopup);
+    assert.equal(previewPopup.querySelector('img')?.src, 'blob:https://vape.local/preview-1');
+    const finishPreviewExit = holdExitAnimation(previewPopup);
+    f.click('[aria-label="关闭预览"]');
+    await settle();
+    assert.ok(f.$('.oyiso-agent-file-preview-popup'), 'preview dialog stays mounted during exit transition');
+    assert.equal(previewPopup.querySelector('h2')?.textContent, 'banner.webp');
+    assert.equal(previewPopup.querySelector('img')?.src, 'blob:https://vape.local/preview-1');
+    assert.deepEqual(f.revoked, [], 'blob URL is not revoked before exit animation finishes');
+    finishPreviewExit();
+    await settle();
+    assert.equal(f.$('.oyiso-agent-file-preview-popup'), null);
+    assert.deepEqual(f.revoked, ['blob:https://vape.local/preview-1']);
+});

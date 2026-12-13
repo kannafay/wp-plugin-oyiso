@@ -1800,3 +1800,128 @@ test('WP Admin Bar update check modal uses standalone transitions, unified chrom
     assert.match(initPhp, /0 0 0 3px var\(--oyiso-upd-ring\)/);
     assert.match(initPhp, /oyiso-admin-update-btn--primary/);
 });
+
+test('ImageMatchModal and WcAlertDialog preserve counts, titles, and danger styling throughout exit transitions', async t => {
+    const env = createEnv(
+        t,
+        `<form id="post">
+            <input id="post_ID" value="21912" />
+            <input id="product_image_gallery" value="701,702" />
+            <div id="woocommerce-product-data">
+                <div id="variable_product_options">
+                    <div class="toolbar toolbar-variations-defaults">
+                        <div class="variations-defaults"></div>
+                        <div class="toolbar-buttons"></div>
+                    </div>
+                    <div class="woocommerce_variations"></div>
+                </div>
+            </div>
+        </form>`,
+        window => {
+            window.oyisoVimConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                preview_action: 'oyiso_vim_preview',
+                apply_action: 'oyiso_vim_apply',
+                nonce: 'vim-nonce',
+            };
+            window.eval(imageMatchBridge);
+        }
+    );
+    const doc = env.window.document;
+    const holdExitAnimation = popup => {
+        let finish;
+        const finished = new Promise(resolve => { finish = resolve; });
+        const anim = {
+            finished,
+            effect: { getTiming: () => ({ duration: 200, iterations: 1 }) },
+        };
+        popup.getAnimations = () => (popup.hasAttribute('data-ending-style') ? [anim] : []);
+        return () => finish();
+    };
+
+    // 1. Open scoped ImageMatchModal with 2 variations & 2 gallery images
+    env.window.oyisoWcModals.openImageMatch({
+        config: env.window.oyisoVimConfig,
+        variationIds: [401, 402],
+        bridge: {
+            getProductId: () => 21912,
+            getGalleryIds: () => [701, 702],
+            isNativeCoverChanged: () => false,
+            hasActiveInlineEdit: () => false,
+            lockEditor: () => {},
+            syncCover: () => {},
+        },
+    });
+    await flush();
+    assert.equal(env.requests.length, 1);
+    env.requests[0].reply({
+        success: true,
+        data: {
+            attribute: 'pa_flavors',
+            attributes: [{ id: 'pa_flavors', label: 'Flavors' }],
+            gallery: [
+                { id: 701, filename: 'cola-ice.webp', url: 'https://example.com/cola-ice.webp' },
+                { id: 702, filename: 'lemon-lime.webp', url: 'https://example.com/lemon-lime.webp' },
+            ],
+            rows: [
+                { id: 401, label: 'Cola Ice', value: 'Cola Ice', separator_invalid: false, current_image_id: 0, current_image_url: '', current_gallery_ids: [], candidates: [{ id: 701, filename: 'cola-ice.webp', url: 'https://example.com/cola-ice.webp', ambiguous: false }], suggested_image_id: 701 },
+                { id: 402, label: 'Lemon Lime', value: 'Lemon Lime', separator_invalid: false, current_image_id: 0, current_image_url: '', current_gallery_ids: [], candidates: [{ id: 702, filename: 'lemon-lime.webp', url: 'https://example.com/lemon-lime.webp', ambiguous: false }], suggested_image_id: 702 },
+            ],
+        },
+    });
+    await flush();
+
+    const vimPopup = doc.querySelector('#oyiso-vim-modal');
+    assert.ok(vimPopup);
+    assert.equal(vimPopup.querySelector('.oyiso-wc-modal-title').textContent.trim(), '匹配变体封面 (2)');
+    assert.equal(vimPopup.querySelector('[data-source-tab="gallery"]').textContent.trim(), '产品画廊 (2)');
+
+    // Hold exit animation and trigger close: counts & title must NOT vanish mid-exit
+    const finishVimExit = holdExitAnimation(vimPopup);
+    vimPopup.querySelector('.oyiso-wc-modal-close').click();
+    await flush();
+
+    assert.ok(doc.querySelector('#oyiso-vim-modal'), 'popup stays mounted during exit transition');
+    assert.equal(vimPopup.hasAttribute('data-ending-style'), true);
+    assert.equal(
+        vimPopup.querySelector('.oyiso-wc-modal-title').textContent.trim(),
+        '匹配变体封面 (2)',
+        'scoped variation count stays frozen during exit transition'
+    );
+    assert.equal(
+        vimPopup.querySelector('[data-source-tab="gallery"]').textContent.trim(),
+        '产品画廊 (2)',
+        'gallery image count stays frozen during exit transition'
+    );
+
+    finishVimExit();
+    await flush();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(doc.querySelector('#oyiso-vim-modal'), null, 'popup unmounts once exit animation completes');
+
+    // 2. Open WcAlertDialog confirm host and hold exit animation: title, description, and danger button stay intact
+    const confirmPromise = env.window.oyisoWcModals.confirm({
+        title: '清除全部封面？',
+        description: '将移除全部 12 个变体的封面图片。',
+        confirmLabel: '确认清除',
+        danger: true,
+    });
+    await flush();
+    const alertPopup = doc.querySelector('.oyiso-wc-modal-alert');
+    assert.ok(alertPopup);
+    const finishAlertExit = holdExitAnimation(alertPopup);
+    alertPopup.querySelector('.oyiso-wc-btn--danger').click();
+    await flush();
+
+    assert.equal(await confirmPromise, true);
+    assert.ok(doc.querySelector('.oyiso-wc-modal-alert'), 'alert dialog stays mounted during exit transition');
+    assert.equal(alertPopup.querySelector('.oyiso-wc-modal-title').textContent.trim(), '清除全部封面？');
+    assert.equal(alertPopup.querySelector('.oyiso-wc-modal-desc').textContent.trim(), '将移除全部 12 个变体的封面图片。');
+    assert.ok(alertPopup.querySelector('.oyiso-wc-btn--danger'), 'danger button styling stays intact during exit');
+    assert.equal(alertPopup.querySelector('.oyiso-wc-btn--danger').textContent.trim(), '确认清除');
+
+    finishAlertExit();
+    await flush();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(doc.querySelector('.oyiso-wc-modal-alert'), null, 'alert dialog unmounts after exit animation');
+});

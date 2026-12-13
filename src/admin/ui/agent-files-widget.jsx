@@ -149,6 +149,8 @@ export function AgentFilesWidget() {
     const previewAbortRef = useRef(null);
     const previewUrlRef = useRef('');
     const previewVideoRef = useRef(null);
+    const previewOpenRef = useRef(false);
+    previewOpenRef.current = preview.open;
     const previewSeqRef = useRef(0);
 
     const sequenceRef = useRef(0);
@@ -294,6 +296,7 @@ export function AgentFilesWidget() {
             try { previewVideoRef.current.pause(); } catch { /* ignore */ }
             previewVideoRef.current.removeAttribute('src');
             try { previewVideoRef.current.load(); } catch { /* ignore */ }
+            previewVideoRef.current = null;
         }
         if (previewUrlRef.current) {
             URL.revokeObjectURL(previewUrlRef.current);
@@ -305,12 +308,22 @@ export function AgentFilesWidget() {
         previewSeqRef.current += 1;
         previewAbortRef.current?.abort();
         previewAbortRef.current = null;
-        releasePreviewResources();
-        setPreview({ open: false, file: null, loading: false, error: '', mediaKind: '', url: '', name: '' });
+        if (previewVideoRef.current) {
+            try { previewVideoRef.current.pause(); } catch { /* ignore */ }
+        }
+        setPreview(prev => (prev.open ? { ...prev, open: false } : prev));
         const trigger = previewTriggerRef.current;
         if (trigger?.isConnected) {
             queueMicrotask(() => trigger.focus({ preventScroll: true }));
         }
+    }, []);
+
+    const finishClosePreview = useCallback(() => {
+        if (previewOpenRef.current) return;
+        releasePreviewResources();
+        setPreview(prev => (prev.open
+            ? prev
+            : { open: false, file: null, loading: false, error: '', mediaKind: '', url: '', name: '' }));
     }, [releasePreviewResources]);
 
     const openPreview = useCallback(async (file, trigger) => {
@@ -374,8 +387,10 @@ export function AgentFilesWidget() {
                     previewSeqRef.current += 1;
                     previewAbortRef.current?.abort();
                     previewAbortRef.current = null;
-                    releasePreviewResources();
-                    return { open: false, file: null, loading: false, error: '', mediaKind: '', url: '', name: '' };
+                    if (previewVideoRef.current) {
+                        try { previewVideoRef.current.pause(); } catch { /* ignore */ }
+                    }
+                    return { ...prev, open: false };
                 }
                 return prev;
             });
@@ -417,7 +432,7 @@ export function AgentFilesWidget() {
 
     function closeDeleteConfirm() {
         if (deleteDialog.busy) return;
-        setDeleteDialog({ open: false, ids: [], error: '', busy: false });
+        setDeleteDialog(prev => ({ ...prev, open: false, busy: false }));
         const trigger = deleteTriggerRef.current;
         if (trigger?.isConnected) {
             queueMicrotask(() => trigger.focus({ preventScroll: true }));
@@ -433,7 +448,7 @@ export function AgentFilesWidget() {
                 body: JSON.stringify({ ids: deleteDialog.ids }),
             });
             document.dispatchEvent(new CustomEvent('oyiso-agent-files-deleted', { detail: result.deleted }));
-            setDeleteDialog({ open: false, ids: [], error: '', busy: false });
+            setDeleteDialog(prev => ({ ...prev, open: false, busy: false }));
             await loadFiles(pageRef.current, searchRef.current, typeRef.current);
         } catch (error) {
             setDeleteDialog(prev => ({
@@ -712,6 +727,11 @@ export function AgentFilesWidget() {
             <AlertDialog.Root
                 open={deleteDialog.open}
                 onOpenChange={nextOpen => { if (!nextOpen) closeDeleteConfirm(); }}
+                onOpenChangeComplete={nextOpen => {
+                    if (!nextOpen) {
+                        setDeleteDialog(prev => (prev.open ? prev : { open: false, ids: [], error: '', busy: false }));
+                    }
+                }}
             >
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
@@ -763,6 +783,7 @@ export function AgentFilesWidget() {
             <Dialog.Root
                 open={preview.open}
                 onOpenChange={nextOpen => { if (!nextOpen) closePreview(); }}
+                onOpenChangeComplete={nextOpen => { if (!nextOpen) finishClosePreview(); }}
             >
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
@@ -800,7 +821,7 @@ export function AgentFilesWidget() {
                                     <img src={preview.url} alt={preview.name} />
                                 ) : null}
                                 {!preview.loading && !preview.error && preview.url && preview.mediaKind === 'video' ? (
-                                    <video ref={previewVideoRef} src={preview.url} controls playsInline preload="metadata" />
+                                    <video ref={node => { if (node) previewVideoRef.current = node; }} src={preview.url} controls playsInline preload="metadata" />
                                 ) : null}
                             </div>
                         </OverlayScrollBox>
