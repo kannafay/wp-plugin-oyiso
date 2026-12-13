@@ -341,7 +341,7 @@
         var selectedValue = opts.value !== undefined ? String(opts.value) : null;
         var searchable = opts.searchable !== undefined ? !!opts.searchable : items.length > 8;
         var query = '';
-        var highlighted = 0;
+        var highlighted = -1;
 
         var $pop = $('<div class="oyiso-vi-popover" role="listbox"></div>');
         var $searchInput = null;
@@ -354,6 +354,10 @@
             $pop.append($searchBox);
         }
         var $list = $('<div class="oyiso-vi-popover-list"></div>').appendTo($pop);
+        $list.on('mouseleave', function () {
+            highlighted = -1;
+            $list.children('.oyiso-vi-popover-option').removeClass('is-highlighted');
+        });
 
         function getFiltered() {
             var term = String(query || '').trim().toLowerCase();
@@ -378,8 +382,8 @@
                 $('<div class="oyiso-vi-popover-empty"></div>').text('没有匹配项').appendTo($list);
                 return;
             }
-            if (highlighted >= filtered.length || highlighted < 0) {
-                highlighted = 0;
+            if (highlighted >= filtered.length) {
+                highlighted = filtered.length ? filtered.length - 1 : -1;
             }
             filtered.forEach(function (item, idx) {
                 var isSelected = selectedValue !== null && String(item.value) === selectedValue;
@@ -411,10 +415,6 @@
             });
         }
 
-        if (selectedValue !== null) {
-            var initialIdx = items.findIndex(function (item) { return String(item.value) === selectedValue; });
-            if (initialIdx >= 0) highlighted = initialIdx;
-        }
         renderOptions();
 
         $pop.appendTo('body');
@@ -441,7 +441,7 @@
         if ($searchInput) {
             $searchInput.on('input', function () {
                 query = $(this).val();
-                highlighted = 0;
+                highlighted = String(query || '').trim() ? 0 : -1;
                 renderOptions();
             });
             setTimeout(function () {
@@ -467,7 +467,7 @@
                 if ($searchInput && query) {
                     query = '';
                     $searchInput.val('');
-                    highlighted = 0;
+                    highlighted = -1;
                     renderOptions();
                     return;
                 }
@@ -475,18 +475,18 @@
             } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 if (!filtered.length) return;
-                highlighted = (highlighted + 1) % filtered.length;
+                highlighted = highlighted < 0 ? 0 : (highlighted + 1) % filtered.length;
                 renderOptions();
                 scrollHighlightedIntoView();
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 if (!filtered.length) return;
-                highlighted = (highlighted - 1 + filtered.length) % filtered.length;
+                highlighted = highlighted <= 0 ? filtered.length - 1 : highlighted - 1;
                 renderOptions();
                 scrollHighlightedIntoView();
             } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (filtered[highlighted]) {
+                if (highlighted >= 0 && filtered[highlighted]) {
+                    e.preventDefault();
                     choose(filtered[highlighted]);
                 }
             }

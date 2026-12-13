@@ -1595,9 +1595,10 @@ test('variation-inline toolbar exposes global & selected SKU/cover tools and mou
     const globalGroup = bulkBar.querySelector('.oyiso-vi-bulk-global');
     assert.equal(globalGroup.hidden, false, 'global SKU & cover tools visible when 0 rows selected');
 
-    // 1. Global SKU -> 生成全部 SKU opens SkuConfirmModal without variation_ids filter
+    // 1. Global SKU -> 生成全部 SKU opens SkuConfirmModal without variation_ids filter (and starts with zero highlighted items)
     globalGroup.querySelector('.oyiso-vi-bulk-sku-global').click();
     await flush();
+    assert.equal(doc.querySelectorAll('.oyiso-vi-popover-option.is-highlighted').length, 0, 'opening menu does not highlight first item by default');
     doc.querySelectorAll('.oyiso-vi-popover-option')[0].click();
     await flush();
     assert.ok(doc.querySelector('#oyiso-vi-sku-modal'));
