@@ -3174,7 +3174,11 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 
 /* Borderless recursive nested panel inside selectable tabbed options */
 .oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tabbar {
-    margin-block-end: 12px;
+    margin-block-end: 0;
+}
+
+.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content:not(:empty) {
+    padding-block-start: 12px;
 }
 
 .oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting-description:first-child {

@@ -50,24 +50,36 @@ $wc_section_fields = [
                     ],
                     [
                         'id' => 'access_mode',
-                        'type' => 'button_set',
+                        'type' => 'tabbed',
                         'title' => '访问权限',
                         'default' => 'public',
-                        'options' => [
-                            'public' => '公开访问',
-                            'admin' => '仅管理员',
-                            'token' => '密钥访问',
-                        ],
                         'sanitize' => 'oyiso_wc_product_table_sanitize_access_mode',
-                    ],
-                    [
-                        'id' => 'access_key',
-                        'type' => 'widget',
-                        'widget' => 'product-table-access-key',
-                        'title' => '访问密钥',
-                        'default' => '',
-                        'dependency' => ['access_mode', '==', 'token'],
-                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_key',
+                        'tabs' => [
+                            [
+                                'value' => 'public',
+                                'title' => '公开访问',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'admin',
+                                'title' => '仅管理员',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'token',
+                                'title' => '密钥访问',
+                                'fields' => [
+                                    [
+                                        'id' => 'access_key',
+                                        'type' => 'widget',
+                                        'widget' => 'product-table-access-key',
+                                        'title' => '访问密钥',
+                                        'default' => '',
+                                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_key',
+                                    ],
+                                ],
+                            ],
+                        ],
                     ],
                 ],
             ],
