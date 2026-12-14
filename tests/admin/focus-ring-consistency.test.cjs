@@ -40,10 +40,24 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     const adminTheme = read('src/admin/assets/admin-theme.css');
     assert.match(adminTheme, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
     assert.match(adminTheme, /\.oyiso-settings\s+:is\(input\[type="text"\][^)]+\):focus\s*\{[\s\S]*?box-shadow:\s*0 0 0 3px var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\);/);
+    assert.doesNotMatch(adminTheme, /outline:\s*2px\s+solid\s+var\(--oyiso-color-primary\)\s*!important/, 'admin-theme button focus must use unified 3px soft ring instead of 2px solid !important outline');
 
     const modals = read('src/admin/assets/modals.css');
     assert.match(modals, /\.oyiso-confirm-dialog\s*\{[^}]*--oyiso-color-primary:\s*#3858e9;[^}]*--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
     assert.match(modals, /\.oyiso-confirm-dialog__close:hover:focus-visible:not\(:disabled\)/);
+    assert.match(modals, /\.oyiso-confirm-dialog\s+\.oyiso-confirm-dialog__footer\s+\.button:not\(\.oyiso-button-danger,\s*:disabled,\s*\.disabled\):focus-visible/);
+
+    const updatePanel = read('src/update-backup/update/assets/update-panel.css');
+    assert.match(updatePanel, /\.oyiso-update-repository:focus-visible/);
+    assert.match(updatePanel, /\.oyiso-update-history-heading\s*>\s*a:focus-visible/);
+    assert.match(updatePanel, /\.oyiso-update-release-body\s*>\s*a:focus-visible/);
+
+    const restApiDocs = read('src/admin/assets/rest-api-docs.css');
+    assert.doesNotMatch(restApiDocs, /\.oyiso-rest-api-docs\s*\{[^}]*overflow-wrap:\s*anywhere;/, 'rest-api-docs root must use overflow-wrap: break-word so CJK labels do not stack vertically');
+    assert.match(restApiDocs, /\.oyiso-rest-api-group-body\s+td\s+code\s*\{[\s\S]*?display:\s*inline-block;[\s\S]*?max-inline-size:\s*100%;/);
+    assert.match(restApiDocs, /\.oyiso-rest-api-docs\s+\.oyiso-vscode-pre::-webkit-scrollbar-thumb/);
+    assert.match(restApiDocs, /\.oyiso-api-toggle-all:focus-visible/);
+    assert.match(restApiDocs, /\.oyiso-vscode-copy:focus-visible/);
 
     const modelSettings = read('src/ai-agent/assets/model-settings.css');
     assert.match(modelSettings, /\.oyiso-agent-provider-fields\s+:is\(input:not\(\[type="checkbox"\]\),\s*select,\s*textarea\):hover:not\(:disabled,\s*:focus\)/);

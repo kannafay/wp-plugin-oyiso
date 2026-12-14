@@ -76,7 +76,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar {
     width: 12px;
     height: 12px;
@@ -109,7 +110,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-track,
 :is(
     .oyiso-settings,
@@ -138,7 +140,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-corner {
     background: transparent;
 }
@@ -170,7 +173,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-button {
     display: none;
     width: 0;
@@ -204,7 +208,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 999px;
@@ -240,7 +245,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-thumb:hover {
     background: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
     background-clip: content-box;
@@ -273,7 +279,8 @@ body {
     .oyiso-agent-message-content pre,
     .oyiso-agent-mcp-result,
     .oyiso-agent-notice,
-    .oyiso-agent-table-wrap
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
 )::-webkit-scrollbar-thumb:active {
     background: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
     background-clip: content-box;
@@ -302,7 +309,13 @@ body {
         .oyiso-agent-file-preview-content,
         .oyiso-agent-attachments,
         .oyiso-agent-scroll,
-        .oyiso-agent-markdown-table
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-notice,
+        .oyiso-agent-table-wrap,
+        .oyiso-rest-api-group-body
     ) {
         scrollbar-width: thin;
         scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
@@ -318,34 +331,37 @@ body {
     --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-active);
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
-    color: var(--oyiso-color-primary);
-    border-color: var(--oyiso-color-primary);
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+    color: #141926;
+    border-color: #d4deec;
     background: #fff;
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    color: var(--oyiso-color-primary-hover);
-    border-color: var(--oyiso-color-primary-hover);
-    background: var(--oyiso-color-primary-soft);
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+    color: #141926;
+    border-color: #bdc9de;
+    background: #f7f9fc;
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: #fff;
-    border-color: var(--oyiso-color-primary);
+    border-color: transparent;
     background: var(--oyiso-color-primary);
 }
 
-:is(.oyiso-settings, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: #fff;
-    border-color: var(--oyiso-color-primary-hover);
+    border-color: transparent;
     background: var(--oyiso-color-primary-hover);
 }
 
-:is(.oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
-    outline: 2px solid var(--oyiso-color-primary) !important;
-    outline-offset: 2px;
-    box-shadow: none;
+:is(.oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
+    outline: none;
+}
+
+:is(.oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
 .oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button) {
