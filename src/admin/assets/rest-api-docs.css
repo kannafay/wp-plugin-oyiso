@@ -239,18 +239,26 @@
     align-items: start;
 }
 
-@container (min-width: 1200px) {
-    .oyiso-api-columns {
-        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    }
-}
-
 .oyiso-api-col-main,
 .oyiso-api-col-side {
     display: flex;
     flex-direction: column;
     gap: 16px;
     min-inline-size: 0;
+}
+
+.oyiso-api-col-side {
+    order: -1;
+}
+
+@container (min-width: 1200px) {
+    .oyiso-api-columns {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+
+    .oyiso-api-col-side {
+        order: 0;
+    }
 }
 
 .oyiso-api-panel {

@@ -58,6 +58,7 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     assert.match(restApiDocs, /\.oyiso-rest-api-docs\s+\.oyiso-vscode-pre::-webkit-scrollbar-thumb/);
     assert.match(restApiDocs, /\.oyiso-api-toggle-all:focus-visible/);
     assert.match(restApiDocs, /\.oyiso-vscode-copy:focus-visible/);
+    assert.match(restApiDocs, /\.oyiso-api-col-side\s*\{\s*order:\s*-1;\s*\}[\s\S]*@container\s*\(min-width:\s*1200px\)\s*\{[\s\S]*\.oyiso-api-col-side\s*\{\s*order:\s*0;\s*\}/);
 
     const modelSettings = read('src/ai-agent/assets/model-settings.css');
     assert.match(modelSettings, /\.oyiso-agent-provider-fields\s+:is\(input:not\(\[type="checkbox"\]\),\s*select,\s*textarea\):hover:not\(:disabled,\s*:focus\)/);
