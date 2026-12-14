@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ChevronDown, CircleAlert, CircleCheck, Image as ImageIcon, LoaderCircle, RefreshCw, Square } from 'lucide-react';
 import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
-import { WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
+import { WcCheckbox, WcModalDialog, joinClasses, requestErrorMessage, responseMessage, sendAjax, useSmoothHeight } from './modal-shell';
 
 const STATUS_LABELS = {
     publish: '发布',
@@ -64,6 +64,7 @@ export function VariationSplitModal({ session, onClose }) {
     const [previewError, setPreviewError] = useState('');
     const [previewData, setPreviewData] = useState(null);
     const [expandedIds, setExpandedIds] = useState(() => new Set());
+    const [selectedVariationIds, setSelectedVariationIds] = useState(() => new Set());
 
     const sessionRef = useRef(session);
     sessionRef.current = session;
@@ -139,6 +140,18 @@ export function VariationSplitModal({ session, onClose }) {
                 p => Boolean(p.eligible) && Array.isArray(p.variations) && p.variations.length > 0
             );
             setExpandedIds(firstExpandable ? new Set([Number(firstExpandable.id)]) : new Set());
+
+            const initialSelected = new Set();
+            previewProducts.forEach(p => {
+                if (!p.eligible || !Array.isArray(p.variations)) return;
+                p.variations.forEach(v => {
+                    const vid = Number(v.id || 0);
+                    if (vid > 0 && !v.already_split) {
+                        initialSelected.add(vid);
+                    }
+                });
+            });
+            setSelectedVariationIds(initialSelected);
         });
     }, [cancelPreview]);
 
@@ -160,6 +173,7 @@ export function VariationSplitModal({ session, onClose }) {
         setPreviewError('');
         setPreviewData(null);
         setExpandedIds(new Set());
+        setSelectedVariationIds(new Set());
         setItemsState(nextProducts.map(createInitialQueueItem));
         setPhase(nextProducts.length > 0 ? 'ready' : 'empty');
 
@@ -197,6 +211,48 @@ export function VariationSplitModal({ session, onClose }) {
         });
     }, []);
 
+    const toggleVariation = useCallback(variationId => {
+        const vid = Number(variationId || 0);
+        if (!vid) return;
+        setSelectedVariationIds(prev => {
+            const next = new Set(prev);
+            if (next.has(vid)) next.delete(vid);
+            else next.add(vid);
+            return next;
+        });
+    }, []);
+
+    const toggleProductVariations = useCallback((item, nextChecked) => {
+        const selectable = (Array.isArray(item.variations) ? item.variations : [])
+            .filter(v => !v.already_split)
+            .map(v => Number(v.id || 0))
+            .filter(Boolean);
+        if (!selectable.length) return;
+        setSelectedVariationIds(prev => {
+            const next = new Set(prev);
+            selectable.forEach(vid => {
+                if (nextChecked) next.add(vid);
+                else next.delete(vid);
+            });
+            return next;
+        });
+    }, []);
+
+    const toggleAllVariations = useCallback(nextChecked => {
+        setSelectedVariationIds(() => {
+            if (!nextChecked) return new Set();
+            const next = new Set();
+            itemsState.forEach(item => {
+                if (!item.eligible || !Array.isArray(item.variations)) return;
+                item.variations.forEach(v => {
+                    const vid = Number(v.id || 0);
+                    if (vid > 0 && !v.already_split) next.add(vid);
+                });
+            });
+            return next;
+        });
+    }, [itemsState]);
+
     const handleStart = async () => {
         const curSession = sessionRef.current;
         if (!curSession || phase !== 'ready' || !total || previewLoading) return;
@@ -206,6 +262,7 @@ export function VariationSplitModal({ session, onClose }) {
             ? itemsState.map(item => ({ ...item }))
             : normalizeProducts(curSession).map(createInitialQueueItem);
         const hasLoadedPreview = Boolean(previewData);
+        const selectedSnapshot = new Set(selectedVariationIds);
 
         stopFlagRef.current = false;
         setStopping(false);
@@ -238,6 +295,22 @@ export function VariationSplitModal({ session, onClose }) {
                 continue;
             }
 
+            const itemSelectableIds = hasLoadedPreview && Array.isArray(item.variations)
+                ? item.variations.filter(v => !v.already_split).map(v => Number(v.id || 0)).filter(Boolean)
+                : [];
+            const itemSelectedIds = itemSelectableIds.filter(vid => selectedSnapshot.has(vid));
+
+            if (hasLoadedPreview && itemSelectableIds.length > 0 && itemSelectedIds.length === 0) {
+                updateItem(i, {
+                    status: 'skipped',
+                    message: '未选择变体，已跳过',
+                    errors: [],
+                });
+                completedCount += 1;
+                setProcessed(completedCount);
+                continue;
+            }
+
             updateItem(i, { status: 'running', message: '正在拆分…', errors: [] });
 
             // Scroll active row into view smoothly when list overflows
@@ -249,14 +322,19 @@ export function VariationSplitModal({ session, onClose }) {
                 }
             });
 
+            const ajaxData = {
+                action: curSession.config.action,
+                nonce: curSession.config.nonce,
+                product_id: item.id,
+            };
+            if (hasLoadedPreview && itemSelectableIds.length > 0) {
+                ajaxData.variation_ids = JSON.stringify(itemSelectedIds);
+            }
+
             const req = sendAjax({
                 url: curSession.config.ajaxurl,
                 timeout: 120000,
-                data: {
-                    action: curSession.config.action,
-                    nonce: curSession.config.nonce,
-                    product_id: item.id,
-                },
+                data: ajaxData,
             });
             activeReqRef.current = req;
             const res = await req.promise;
@@ -321,12 +399,52 @@ export function VariationSplitModal({ session, onClose }) {
     const permissionError = String(previewData?.permission_error || '');
     const copyImage = Boolean(previewConfig?.copy_image);
 
+    const selectionStats = useMemo(() => {
+        let totalSelectable = 0;
+        let totalSelected = 0;
+        let productsWithSelectable = 0;
+        let selectedProducts = 0;
+
+        itemsState.forEach(item => {
+            if (!item.eligible) return;
+            const selectable = (Array.isArray(item.variations) ? item.variations : [])
+                .filter(v => !v.already_split)
+                .map(v => Number(v.id || 0))
+                .filter(Boolean);
+            if (selectable.length > 0) {
+                productsWithSelectable += 1;
+                totalSelectable += selectable.length;
+                const picked = selectable.filter(vid => selectedVariationIds.has(vid)).length;
+                totalSelected += picked;
+                if (picked > 0) selectedProducts += 1;
+            } else if (item.skipCount > 0 && previewConfig?.original_product_action && previewConfig.original_product_action !== 'keep') {
+                selectedProducts += 1;
+            }
+        });
+
+        return {
+            totalSelectable,
+            totalSelected,
+            productsWithSelectable,
+            selectedProducts,
+            allSelected: totalSelectable > 0 && totalSelected === totalSelectable,
+            someSelected: totalSelected > 0 && totalSelected < totalSelectable,
+            isPartial: totalSelectable > 0 && totalSelected > 0 && totalSelected < totalSelectable,
+        };
+    }, [itemsState, selectedVariationIds, previewConfig?.original_product_action]);
+
+    const canProcessOriginalOnly = Boolean(
+        previewSummary
+        && previewSummary.eligible_products > 0
+        && selectionStats.totalSelectable === 0
+        && previewConfig?.original_product_action
+        && previewConfig.original_product_action !== 'keep'
+    );
+
     const nothingToDo = Boolean(
         previewSummary
-        && (
-            previewSummary.eligible_products === 0
-            || (previewSummary.create_variations === 0 && previewConfig?.original_product_action === 'keep')
-        )
+        && selectionStats.totalSelected === 0
+        && !canProcessOriginalOnly
     );
 
     const startDisabled = previewLoading || Boolean(permissionError) || nothingToDo;
@@ -334,9 +452,13 @@ export function VariationSplitModal({ session, onClose }) {
     const startLabel = previewLoading
         ? '加载预览…'
         : previewSummary
-            ? (previewSummary.create_variations > 0
-                ? `开始拆分 (${previewSummary.create_variations})`
-                : (previewSummary.eligible_products > 0 ? `开始处理 (${previewSummary.eligible_products})` : '无可拆分项'))
+            ? (selectionStats.totalSelected > 0
+                ? `开始拆分 (${selectionStats.totalSelected})`
+                : canProcessOriginalOnly
+                    ? `开始处理 (${previewSummary.eligible_products})`
+                    : selectionStats.totalSelectable > 0
+                        ? '请选择变体'
+                        : '无可拆分项')
             : `开始拆分 (${total})`;
 
     const splitStackHeightRef = useSmoothHeight(
@@ -366,7 +488,9 @@ export function VariationSplitModal({ session, onClose }) {
                 <>
                     {!hasStarted && previewSummary ? (
                         <span className="oyiso-wc-modal-footer-meta">
-                            可拆分 {previewSummary.eligible_products} / {previewSummary.total_products} 个产品
+                            {selectionStats.productsWithSelectable > 0
+                                ? `已选 ${selectionStats.selectedProducts} / ${previewSummary.total_products} 个产品`
+                                : `可拆分 ${previewSummary.eligible_products} / ${previewSummary.total_products} 个产品`}
                         </span>
                     ) : null}
                     {isRunning ? (
@@ -449,10 +573,27 @@ export function VariationSplitModal({ session, onClose }) {
                                             </div>
                                         ) : null}
                                         <div className="oyiso-wc-split-summary-bar" data-split-preview-summary="">
-                                            <span className="oyiso-wc-split-summary-stats">
-                                                预计新建 <strong>{previewSummary.create_variations}</strong> 个单品
-                                                {previewSummary.skip_variations > 0 ? ` · 跳过 ${previewSummary.skip_variations} 个已拆分` : ''}
-                                                {previewSummary.skipped_products > 0 ? ` · ${previewSummary.skipped_products} 个不可拆分` : ''}
+                                            <span className="oyiso-wc-split-summary-left">
+                                                {selectionStats.productsWithSelectable > 1 ? (
+                                                    <label className="oyiso-wc-checkbox-label oyiso-wc-split-select-all">
+                                                        <WcCheckbox
+                                                            checked={selectionStats.allSelected}
+                                                            indeterminate={selectionStats.someSelected}
+                                                            aria-label="全选所有可拆分变体"
+                                                            onCheckedChange={checked => toggleAllVariations(Boolean(checked))}
+                                                        />
+                                                        <span>全选</span>
+                                                    </label>
+                                                ) : null}
+                                                <span className="oyiso-wc-split-summary-stats">
+                                                    {selectionStats.totalSelectable > 0 && !selectionStats.allSelected ? (
+                                                        <>已选 <strong>{selectionStats.totalSelected}</strong> / {selectionStats.totalSelectable} 个单品</>
+                                                    ) : (
+                                                        <>预计新建 <strong>{selectionStats.totalSelected}</strong> 个单品</>
+                                                    )}
+                                                    {previewSummary.skip_variations > 0 ? ` · 跳过 ${previewSummary.skip_variations} 个已拆分` : ''}
+                                                    {previewSummary.skipped_products > 0 ? ` · ${previewSummary.skipped_products} 个不可拆分` : ''}
+                                                </span>
                                             </span>
                                             {previewConfig ? (
                                                 <span className="oyiso-wc-split-summary-pills">
@@ -462,11 +603,16 @@ export function VariationSplitModal({ session, onClose }) {
                                                     <span
                                                         className={joinClasses(
                                                             'oyiso-wc-split-pill',
-                                                            previewConfig.original_product_action === 'trash' && 'is-danger',
-                                                            previewConfig.original_product_action === 'draft' && 'is-warn'
+                                                            !selectionStats.isPartial && previewConfig.original_product_action === 'trash' && 'is-danger',
+                                                            !selectionStats.isPartial && previewConfig.original_product_action === 'draft' && 'is-warn'
                                                         )}
+                                                        title={selectionStats.isPartial && previewConfig.original_product_action !== 'keep'
+                                                            ? '仅拆分部分变体时将保留原商品，全部变体拆完后才按原策略处理'
+                                                            : undefined}
                                                     >
-                                                        {ORIGINAL_ACTION_LABELS[previewConfig.original_product_action] || previewConfig.original_product_action}
+                                                        {selectionStats.isPartial && previewConfig.original_product_action !== 'keep'
+                                                            ? '部分拆分保留原商品'
+                                                            : (ORIGINAL_ACTION_LABELS[previewConfig.original_product_action] || previewConfig.original_product_action)}
                                                     </span>
                                                 </span>
                                             ) : null}
@@ -528,7 +674,14 @@ export function VariationSplitModal({ session, onClose }) {
                         {itemsState.map(item => {
                             const hasVariations = Array.isArray(item.variations) && item.variations.length > 0;
                             const isExpanded = hasVariations && expandedIds.has(item.id);
-                            const isIneligiblePreview = !hasStarted && Boolean(previewData) && !item.eligible;
+                            const selectableIds = hasVariations
+                                ? item.variations.filter(v => !v.already_split).map(v => Number(v.id || 0)).filter(Boolean)
+                                : [];
+                            const selectedForItem = selectableIds.filter(vid => selectedVariationIds.has(vid)).length;
+                            const canSelectProduct = !hasStarted && Boolean(previewData) && item.eligible && selectableIds.length > 0;
+                            const productAllChecked = canSelectProduct && selectedForItem === selectableIds.length;
+                            const productSomeChecked = canSelectProduct && selectedForItem > 0 && selectedForItem < selectableIds.length;
+                            const isIneligiblePreview = !hasStarted && Boolean(previewData) && (!item.eligible || (selectableIds.length > 0 && selectedForItem === 0));
 
                             return (
                                 <div
@@ -557,17 +710,32 @@ export function VariationSplitModal({ session, onClose }) {
                                             }
                                         } : undefined}
                                     >
-                                        <span className="oyiso-wc-split-item-icon" aria-hidden="true">
-                                            {item.status === 'running' ? (
-                                                <LoaderCircle size={13.5} strokeWidth={2.1} className="oyiso-wc-spinner" />
-                                            ) : item.status === 'success' ? (
-                                                <CircleCheck size={14} strokeWidth={2} />
-                                            ) : item.status === 'warn' || item.status === 'error' ? (
-                                                <CircleAlert size={14} strokeWidth={2} />
-                                            ) : (
-                                                <span className="oyiso-wc-split-item-dot" />
-                                            )}
-                                        </span>
+                                        {canSelectProduct ? (
+                                            <span
+                                                className="oyiso-wc-split-check-wrap"
+                                                onClick={event => event.stopPropagation()}
+                                                onKeyDown={event => event.stopPropagation()}
+                                            >
+                                                <WcCheckbox
+                                                    checked={productAllChecked}
+                                                    indeterminate={productSomeChecked}
+                                                    aria-label={`选择 ${item.name || `产品 #${item.id}`} 的全部变体`}
+                                                    onCheckedChange={checked => toggleProductVariations(item, Boolean(checked))}
+                                                />
+                                            </span>
+                                        ) : (
+                                            <span className="oyiso-wc-split-item-icon" aria-hidden="true">
+                                                {item.status === 'running' ? (
+                                                    <LoaderCircle size={13.5} strokeWidth={2.1} className="oyiso-wc-spinner" />
+                                                ) : item.status === 'success' ? (
+                                                    <CircleCheck size={14} strokeWidth={2} />
+                                                ) : item.status === 'warn' || item.status === 'error' ? (
+                                                    <CircleAlert size={14} strokeWidth={2} />
+                                                ) : (
+                                                    <span className="oyiso-wc-split-item-dot" />
+                                                )}
+                                            </span>
+                                        )}
                                         <div className="oyiso-wc-split-item-body">
                                             <div className="oyiso-wc-split-item-head">
                                                 <span className="oyiso-wc-split-item-title-wrap">
@@ -582,13 +750,21 @@ export function VariationSplitModal({ session, onClose }) {
                                                             <span className="oyiso-wc-split-count-badge is-muted">
                                                                 {item.reason || '不可拆分'}
                                                             </span>
-                                                        ) : item.createCount === 0 && item.skipCount > 0 ? (
+                                                        ) : selectableIds.length === 0 && item.skipCount > 0 ? (
                                                             <span className="oyiso-wc-split-count-badge is-muted">
                                                                 已全部分拆 ({item.skipCount})
                                                             </span>
+                                                        ) : selectedForItem === 0 ? (
+                                                            <span className="oyiso-wc-split-count-badge is-muted">
+                                                                未选变体
+                                                            </span>
+                                                        ) : selectedForItem < selectableIds.length ? (
+                                                            <span className="oyiso-wc-split-count-badge is-primary">
+                                                                已选 {selectedForItem} / {selectableIds.length}
+                                                            </span>
                                                         ) : (
                                                             <span className="oyiso-wc-split-count-badge is-primary">
-                                                                拆为 {item.createCount} 个
+                                                                拆为 {selectedForItem} 个
                                                                 {item.skipCount > 0 ? ` · 跳过 ${item.skipCount}` : ''}
                                                             </span>
                                                         )
@@ -627,14 +803,32 @@ export function VariationSplitModal({ session, onClose }) {
                                                         const statusLabel = STATUS_LABELS[v.status] || v.status;
                                                         const hasSale = Boolean(v.sale_price && v.regular_price && v.sale_price !== v.regular_price);
                                                         const displayPrice = v.sale_price || v.regular_price || '';
+                                                        const varId = Number(v.id || 0);
+                                                        const canPickVar = !hasStarted && !v.already_split;
+                                                        const isVarChecked = !v.already_split && selectedVariationIds.has(varId);
                                                         return (
                                                             <div
                                                                 key={v.id}
+                                                                data-split-var={v.id}
                                                                 className={joinClasses(
                                                                     'oyiso-wc-split-subrow',
+                                                                    canPickVar && 'is-selectable',
+                                                                    !v.already_split && !isVarChecked && 'is-unchecked',
                                                                     v.already_split && 'is-already-split'
                                                                 )}
+                                                                onClick={canPickVar ? () => toggleVariation(varId) : undefined}
                                                             >
+                                                                <span
+                                                                    className="oyiso-wc-split-subcheck"
+                                                                    onClick={event => event.stopPropagation()}
+                                                                >
+                                                                    <WcCheckbox
+                                                                        checked={isVarChecked}
+                                                                        disabled={!canPickVar}
+                                                                        aria-label={`选择变体 ${v.name}`}
+                                                                        onCheckedChange={() => toggleVariation(varId)}
+                                                                    />
+                                                                </span>
                                                                 {copyImage ? (
                                                                     <span className="oyiso-wc-split-subthumb" aria-hidden="true">
                                                                         {v.image_url ? (

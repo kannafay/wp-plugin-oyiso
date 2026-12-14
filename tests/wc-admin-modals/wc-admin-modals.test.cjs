@@ -1983,7 +1983,7 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
                 total_products: 2,
                 eligible_products: 1,
                 skipped_products: 1,
-                create_variations: 1,
+                create_variations: 2,
                 skip_variations: 1,
             },
             products: [
@@ -1992,7 +1992,7 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
                     name: 'Hifancy Dream 45K',
                     eligible: true,
                     reason: '',
-                    create_count: 1,
+                    create_count: 2,
                     skip_count: 1,
                     variations: [
                         {
@@ -2021,6 +2021,19 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
                             already_split: true,
                             existing_product_id: 777,
                         },
+                        {
+                            id: 903,
+                            name: 'Hifancy Dream 45K Lemon Lime',
+                            sku: 'HIFANCY-LL',
+                            sku_conflict: false,
+                            regular_price: '69,00 zł',
+                            sale_price: '',
+                            status: 'draft',
+                            status_forced_draft: false,
+                            image_url: '',
+                            already_split: false,
+                            existing_product_id: 0,
+                        },
                     ],
                 },
                 {
@@ -2038,12 +2051,12 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
     await flush();
 
     // Summary strip, config pills, and auto-expanded preview list render accurately
-    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /预计新建\s*1\s*个单品/);
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /预计新建\s*2\s*个单品/);
     assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /跳过 1 个已拆分/);
     assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /1 个不可拆分/);
     assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /保留原商品/);
     const subRows = popup.querySelectorAll('[data-split-preview-list="502"] .oyiso-wc-split-subrow');
-    assert.equal(subRows.length, 2);
+    assert.equal(subRows.length, 3);
     assert.match(subRows[0].textContent, /Hifancy Dream 45K Black Dragon Ice/);
     assert.match(subRows[0].textContent, /HIFANCY-BDI/);
     assert.match(subRows[0].textContent, /SKU 冲突将加后缀/);
@@ -2051,15 +2064,38 @@ test('VariationSplitModal loads split preview, auto-expands first product, skips
     assert.equal(subRows[1].classList.contains('is-already-split'), true);
     assert.equal(popup.querySelector('[data-split-item="502"]').classList.contains('is-expanded'), true);
     assert.match(popup.querySelector('[data-split-item="501"]').textContent, /非可变产品/);
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').textContent.trim(), '开始拆分 (2)');
+
+    // Manual variation selection: unchecking #903 updates tri-state checkbox, summary, badge & CTA
+    const productCheckbox = popup.querySelector('[data-split-item="502"] .oyiso-wc-split-check-wrap [role="checkbox"]');
+    assert.equal(productCheckbox.getAttribute('aria-checked'), 'true');
+    subRows[2].click();
+    await flush();
+    assert.equal(subRows[2].classList.contains('is-unchecked'), true);
+    assert.equal(productCheckbox.getAttribute('aria-checked'), 'mixed', 'product checkbox turns indeterminate for partial selection');
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /已选\s*1\s*\/\s*2\s*个单品/);
+    assert.match(popup.querySelector('[data-split-item="502"] .oyiso-wc-split-count-badge').textContent, /已选 1 \/ 2/);
     assert.equal(popup.querySelector('.oyiso-wc-btn--primary').textContent.trim(), '开始拆分 (1)');
 
-    // Clicking start skips ineligible product #501 client-side and only sends split AJAX for #502
+    // Unchecking #901 too disables start button with clear prompt
+    subRows[0].click();
+    await flush();
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').disabled, true);
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').textContent.trim(), '请选择变体');
+
+    // Re-check #901 only and start -> sends variation_ids=[901] and skips ineligible #501
+    subRows[0].click();
+    await flush();
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').disabled, false);
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').textContent.trim(), '开始拆分 (1)');
+
     popup.querySelector('.oyiso-wc-btn--primary').click();
     await flush();
     assert.equal(env.requests.length, 2, 'only dispatches split AJAX for eligible variable product');
     const splitParams = new URLSearchParams(env.requests[1].options.data);
     assert.equal(splitParams.get('action'), 'oyiso_wc_variation_split');
     assert.equal(splitParams.get('product_id'), '502');
+    assert.deepEqual(JSON.parse(splitParams.get('variation_ids')), [901], 'passes only user-selected variation IDs');
     assert.equal(popup.querySelector('[data-split-item="502"]').classList.contains('is-expanded'), false, 'collapses preview drawer while running');
 
     env.requests[1].reply({

@@ -465,10 +465,41 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 wp_send_json_error(['message' => '没有删除原产品的权限。'], 403);
             }
 
-            $variations = array_reverse($product->get_children());
+            $all_variations = $product->get_children();
 
-            if (empty($variations)) {
+            if (empty($all_variations)) {
                 wp_send_json_error(['message' => '产品 #' . $product_id . ' 没有变体']);
+            }
+
+            $selected_variation_ids = null;
+            if (array_key_exists('variation_ids', $_POST)) {
+                $raw_vids = $_POST['variation_ids'];
+                if (is_string($raw_vids)) {
+                    $decoded_vids = json_decode(wp_unslash($raw_vids), true);
+                    $raw_vids = is_array($decoded_vids) ? $decoded_vids : [];
+                }
+                $selected_variation_ids = [];
+                if (is_array($raw_vids)) {
+                    foreach ($raw_vids as $raw_vid) {
+                        $vid = absint($raw_vid);
+                        if ($vid > 0) {
+                            $selected_variation_ids[$vid] = true;
+                        }
+                    }
+                }
+            }
+
+            $variations = array_reverse($all_variations);
+            $is_partial_selection = false;
+            if ($selected_variation_ids !== null) {
+                $variations = array_values(array_filter(
+                    $variations,
+                    static fn($vid) => isset($selected_variation_ids[(int) $vid])
+                ));
+                if (empty($variations)) {
+                    wp_send_json_error(['message' => '未选择可拆分的变体']);
+                }
+                $is_partial_selection = count($variations) < count($all_variations);
             }
 
             $created = [];
@@ -514,19 +545,34 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 wc_update_product_lookup_tables_column('sku');
             }
 
-            // 仅在至少成功拆分或已存在拆分结果时处理原产品，避免全部失败后误下架原产品
+            // 仅在至少成功拆分或已存在拆分结果时处理原产品；部分拆分且仍有未拆分变体时保留原产品
+            $original_kept_for_partial = false;
             if (!empty($created) || $skipped > 0) {
-                self::handleOriginalProduct($product, $config['original_product_action']);
+                if ($is_partial_selection && $config['original_product_action'] !== 'keep') {
+                    $existing_all = self::findExistingSplitProducts($all_variations);
+                    if (count($existing_all) < count($all_variations)) {
+                        $original_kept_for_partial = true;
+                    } else {
+                        self::handleOriginalProduct($product, $config['original_product_action']);
+                    }
+                } else {
+                    self::handleOriginalProduct($product, $config['original_product_action']);
+                }
+            }
+
+            $result_message = sprintf(
+                '产品「%s」拆分完成：成功 %d 个，跳过 %d 个，失败 %d 个',
+                $product->get_name(),
+                count($created),
+                $skipped,
+                count($errors)
+            );
+            if ($original_kept_for_partial) {
+                $result_message .= '（仍有未拆分变体，原商品已保留）';
             }
 
             wp_send_json_success([
-                'message' => sprintf(
-                    '产品「%s」拆分完成：成功 %d 个，跳过 %d 个，失败 %d 个',
-                    $product->get_name(),
-                    count($created),
-                    $skipped,
-                    count($errors)
-                ),
+                'message' => $result_message,
                 'created_ids' => $created,
                 'errors' => $errors,
             ]);
