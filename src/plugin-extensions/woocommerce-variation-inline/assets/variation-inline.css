@@ -246,7 +246,7 @@
     transition: transform 150ms ease, color 140ms ease;
 }
 
-.oyiso-vi-bulk-btn:hover:not(:disabled) svg {
+.oyiso-vi-bulk-btn:hover:not(:disabled, .is-primary, .is-danger) svg {
     color: var(--oyiso-vi-fg);
 }
 
@@ -262,6 +262,10 @@
     box-shadow: 0 1px 2px rgba(56, 88, 233, 0.24);
 }
 
+.oyiso-vi-bulk-btn.is-primary svg {
+    color: currentColor;
+}
+
 .oyiso-vi-bulk-btn.is-primary:hover:not(:disabled, :focus-visible) {
     background: #2444d6;
 }
@@ -274,13 +278,18 @@
 }
 
 .oyiso-vi-bulk-btn.is-danger svg {
-    color: var(--oyiso-vi-destructive);
+    color: currentColor;
 }
 
 .oyiso-vi-bulk-btn.is-danger:hover:not(:disabled, :focus-visible) {
     border-color: #fca5a5;
     background: #fef2f2;
     color: #b91c1c;
+}
+
+.oyiso-vi-bulk-btn.is-danger:focus-visible:not(:disabled) {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
 }
 
 .oyiso-vi-bulk-btn:disabled {

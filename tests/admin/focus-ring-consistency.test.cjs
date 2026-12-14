@@ -104,4 +104,6 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
         'thumbnail delete button opacity: 0 must not use an ID-prefixed selector that defeats hover opacity: 1'
     );
     assert.match(variationInline, /\.oyiso-vi-thumb-has-image:hover\s+button\.oyiso-vi-thumb-x[\s\S]*opacity:\s*1;/);
+    assert.match(variationInline, /\.oyiso-vi-bulk-btn:hover:not\(:disabled,\s*\.is-primary,\s*\.is-danger\)\s+svg/);
+    assert.match(variationInline, /\.oyiso-vi-bulk-btn\.is-danger\s+svg\s*\{\s*color:\s*currentColor;\s*\}/);
 });
