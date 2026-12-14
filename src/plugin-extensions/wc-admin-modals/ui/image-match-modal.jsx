@@ -1754,11 +1754,11 @@ export function ImageMatchModal({ session, onClose }) {
                                 <div className="oyiso-wc-vim-bar-end">
                                     <button
                                         type="button"
-                                        className="oyiso-wc-btn oyiso-wc-btn--sm"
+                                        className="oyiso-wc-btn"
                                         disabled={activeState.loading || busy || (source === 'media' && !mediaImages.length)}
                                         onClick={() => runScan({ source, force: true })}
                                     >
-                                        <RefreshCw size={13} strokeWidth={2} className={activeState.loading ? 'oyiso-wc-spinner' : undefined} aria-hidden="true" />
+                                        <RefreshCw size={14} strokeWidth={2} className={activeState.loading ? 'oyiso-wc-spinner' : undefined} aria-hidden="true" />
                                         重新识别
                                     </button>
                                 </div>

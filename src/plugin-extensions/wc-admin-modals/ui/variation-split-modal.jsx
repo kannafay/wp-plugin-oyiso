@@ -573,27 +573,14 @@ export function VariationSplitModal({ session, onClose }) {
                                             </div>
                                         ) : null}
                                         <div className="oyiso-wc-split-summary-bar" data-split-preview-summary="">
-                                            <span className="oyiso-wc-split-summary-left">
-                                                {selectionStats.productsWithSelectable > 1 ? (
-                                                    <label className="oyiso-wc-checkbox-label oyiso-wc-split-select-all">
-                                                        <WcCheckbox
-                                                            checked={selectionStats.allSelected}
-                                                            indeterminate={selectionStats.someSelected}
-                                                            aria-label="全选所有可拆分变体"
-                                                            onCheckedChange={checked => toggleAllVariations(Boolean(checked))}
-                                                        />
-                                                        <span>全选</span>
-                                                    </label>
-                                                ) : null}
-                                                <span className="oyiso-wc-split-summary-stats">
-                                                    {selectionStats.totalSelectable > 0 && !selectionStats.allSelected ? (
-                                                        <>已选 <strong>{selectionStats.totalSelected}</strong> / {selectionStats.totalSelectable} 个单品</>
-                                                    ) : (
-                                                        <>预计新建 <strong>{selectionStats.totalSelected}</strong> 个单品</>
-                                                    )}
-                                                    {previewSummary.skip_variations > 0 ? ` · 跳过 ${previewSummary.skip_variations} 个已拆分` : ''}
-                                                    {previewSummary.skipped_products > 0 ? ` · ${previewSummary.skipped_products} 个不可拆分` : ''}
-                                                </span>
+                                            <span className="oyiso-wc-split-summary-stats">
+                                                {selectionStats.totalSelectable > 0 && !selectionStats.allSelected ? (
+                                                    <>已选 <strong>{selectionStats.totalSelected}</strong> / {selectionStats.totalSelectable} 个单品</>
+                                                ) : (
+                                                    <>预计新建 <strong>{selectionStats.totalSelected}</strong> 个单品</>
+                                                )}
+                                                {previewSummary.skip_variations > 0 ? ` · 跳过 ${previewSummary.skip_variations} 个已拆分` : ''}
+                                                {previewSummary.skipped_products > 0 ? ` · ${previewSummary.skipped_products} 个不可拆分` : ''}
                                             </span>
                                             {previewConfig ? (
                                                 <span className="oyiso-wc-split-summary-pills">
@@ -663,15 +650,9 @@ export function VariationSplitModal({ session, onClose }) {
                         </div>
                     )}
 
-                    <OverlayScrollBox
-                        className="oyiso-wc-split-queue-box"
-                        viewportClassName="oyiso-wc-split-queue-viewport"
-                        contentClassName="oyiso-wc-split-queue-list"
-                        viewportRef={listViewportRef}
-                        role="log"
-                        aria-live="polite"
-                    >
-                        {itemsState.map(item => {
+                    {(() => {
+                        const isSingleProduct = itemsState.length === 1;
+                        const renderQueueItem = item => {
                             const hasVariations = Array.isArray(item.variations) && item.variations.length > 0;
                             const isExpanded = hasVariations && expandedIds.has(item.id);
                             const selectableIds = hasVariations
@@ -682,6 +663,87 @@ export function VariationSplitModal({ session, onClose }) {
                             const productAllChecked = canSelectProduct && selectedForItem === selectableIds.length;
                             const productSomeChecked = canSelectProduct && selectedForItem > 0 && selectedForItem < selectableIds.length;
                             const isIneligiblePreview = !hasStarted && Boolean(previewData) && (!item.eligible || (selectableIds.length > 0 && selectedForItem === 0));
+
+                            const subRowsContent = hasVariations ? item.variations.map(v => {
+                                const statusLabel = STATUS_LABELS[v.status] || v.status;
+                                const hasSale = Boolean(v.sale_price && v.regular_price && v.sale_price !== v.regular_price);
+                                const displayPrice = v.sale_price || v.regular_price || '';
+                                const varId = Number(v.id || 0);
+                                const canPickVar = !hasStarted && !v.already_split;
+                                const isVarChecked = !v.already_split && selectedVariationIds.has(varId);
+                                return (
+                                    <div
+                                        key={v.id}
+                                        data-split-var={v.id}
+                                        className={joinClasses(
+                                            'oyiso-wc-split-subrow',
+                                            canPickVar && 'is-selectable',
+                                            !v.already_split && !isVarChecked && 'is-unchecked',
+                                            v.already_split && 'is-already-split'
+                                        )}
+                                        onClick={canPickVar ? () => toggleVariation(varId) : undefined}
+                                    >
+                                        <span
+                                            className="oyiso-wc-split-subcheck"
+                                            onClick={event => event.stopPropagation()}
+                                        >
+                                            <WcCheckbox
+                                                checked={isVarChecked}
+                                                disabled={!canPickVar}
+                                                aria-label={`选择变体 ${v.name}`}
+                                                onCheckedChange={() => toggleVariation(varId)}
+                                            />
+                                        </span>
+                                        {copyImage ? (
+                                            <span className="oyiso-wc-split-subthumb" aria-hidden="true">
+                                                {v.image_url ? (
+                                                    <img src={v.image_url} alt="" loading="lazy" />
+                                                ) : (
+                                                    <ImageIcon size={13} strokeWidth={1.8} />
+                                                )}
+                                            </span>
+                                        ) : null}
+                                        <div className="oyiso-wc-split-submain">
+                                            <span className="oyiso-wc-split-subname" title={v.name}>{v.name}</span>
+                                            <span className="oyiso-wc-split-submeta">
+                                                <span className="oyiso-wc-split-subid">#{v.id}</span>
+                                                {v.sku ? (
+                                                    <span className="oyiso-wc-split-subsku">{v.sku}</span>
+                                                ) : null}
+                                                {v.sku_conflict ? (
+                                                    <span className="oyiso-wc-split-subwarn" title="SKU 已存在，拆分时将自动追加随机后缀">
+                                                        SKU 冲突将加后缀
+                                                    </span>
+                                                ) : null}
+                                            </span>
+                                        </div>
+                                        <div className="oyiso-wc-split-subend">
+                                            {displayPrice ? (
+                                                <span className="oyiso-wc-split-subprice">
+                                                    {hasSale ? <del>{v.regular_price}</del> : null}
+                                                    <span>{displayPrice}</span>
+                                                </span>
+                                            ) : null}
+                                            {v.already_split ? (
+                                                <span className="oyiso-wc-split-status-pill is-muted">
+                                                    已拆分 #{v.existing_product_id}
+                                                </span>
+                                            ) : (
+                                                <span
+                                                    className={joinClasses(
+                                                        'oyiso-wc-split-status-pill',
+                                                        v.status === 'publish' && 'is-publish',
+                                                        v.status === 'pending' && 'is-pending'
+                                                    )}
+                                                    title={v.status_forced_draft ? '变体已禁用，强制设为草稿' : undefined}
+                                                >
+                                                    {statusLabel}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            }) : null;
 
                             return (
                                 <div
@@ -798,95 +860,66 @@ export function VariationSplitModal({ session, onClose }) {
                                             aria-hidden={!isExpanded}
                                         >
                                             <div className="oyiso-wc-collapsible-clip">
-                                                <div className="oyiso-wc-split-sublist" data-split-preview-list={item.id}>
-                                                    {item.variations.map(v => {
-                                                        const statusLabel = STATUS_LABELS[v.status] || v.status;
-                                                        const hasSale = Boolean(v.sale_price && v.regular_price && v.sale_price !== v.regular_price);
-                                                        const displayPrice = v.sale_price || v.regular_price || '';
-                                                        const varId = Number(v.id || 0);
-                                                        const canPickVar = !hasStarted && !v.already_split;
-                                                        const isVarChecked = !v.already_split && selectedVariationIds.has(varId);
-                                                        return (
-                                                            <div
-                                                                key={v.id}
-                                                                data-split-var={v.id}
-                                                                className={joinClasses(
-                                                                    'oyiso-wc-split-subrow',
-                                                                    canPickVar && 'is-selectable',
-                                                                    !v.already_split && !isVarChecked && 'is-unchecked',
-                                                                    v.already_split && 'is-already-split'
-                                                                )}
-                                                                onClick={canPickVar ? () => toggleVariation(varId) : undefined}
-                                                            >
-                                                                <span
-                                                                    className="oyiso-wc-split-subcheck"
-                                                                    onClick={event => event.stopPropagation()}
-                                                                >
-                                                                    <WcCheckbox
-                                                                        checked={isVarChecked}
-                                                                        disabled={!canPickVar}
-                                                                        aria-label={`选择变体 ${v.name}`}
-                                                                        onCheckedChange={() => toggleVariation(varId)}
-                                                                    />
-                                                                </span>
-                                                                {copyImage ? (
-                                                                    <span className="oyiso-wc-split-subthumb" aria-hidden="true">
-                                                                        {v.image_url ? (
-                                                                            <img src={v.image_url} alt="" loading="lazy" />
-                                                                        ) : (
-                                                                            <ImageIcon size={13} strokeWidth={1.8} />
-                                                                        )}
-                                                                    </span>
-                                                                ) : null}
-                                                                <div className="oyiso-wc-split-submain">
-                                                                    <span className="oyiso-wc-split-subname" title={v.name}>{v.name}</span>
-                                                                    <span className="oyiso-wc-split-submeta">
-                                                                        <span className="oyiso-wc-split-subid">#{v.id}</span>
-                                                                        {v.sku ? (
-                                                                            <span className="oyiso-wc-split-subsku">{v.sku}</span>
-                                                                        ) : null}
-                                                                        {v.sku_conflict ? (
-                                                                            <span className="oyiso-wc-split-subwarn" title="SKU 已存在，拆分时将自动追加随机后缀">
-                                                                                SKU 冲突将加后缀
-                                                                            </span>
-                                                                        ) : null}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="oyiso-wc-split-subend">
-                                                                    {displayPrice ? (
-                                                                        <span className="oyiso-wc-split-subprice">
-                                                                            {hasSale ? <del>{v.regular_price}</del> : null}
-                                                                            <span>{displayPrice}</span>
-                                                                        </span>
-                                                                    ) : null}
-                                                                    {v.already_split ? (
-                                                                        <span className="oyiso-wc-split-status-pill is-muted">
-                                                                            已拆分 #{v.existing_product_id}
-                                                                        </span>
-                                                                    ) : (
-                                                                        <span
-                                                                            className={joinClasses(
-                                                                                'oyiso-wc-split-status-pill',
-                                                                                v.status === 'publish' && 'is-publish',
-                                                                                v.status === 'pending' && 'is-pending'
-                                                                            )}
-                                                                            title={v.status_forced_draft ? '变体已禁用，强制设为草稿' : undefined}
-                                                                        >
-                                                                            {statusLabel}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
+                                                {isSingleProduct ? (
+                                                    <OverlayScrollBox
+                                                        className="oyiso-wc-split-sublist-scroll"
+                                                        viewportClassName="oyiso-wc-split-sublist-viewport"
+                                                        contentClassName="oyiso-wc-split-sublist"
+                                                        data-split-preview-list={item.id}
+                                                    >
+                                                        {subRowsContent}
+                                                    </OverlayScrollBox>
+                                                ) : (
+                                                    <div className="oyiso-wc-split-sublist" data-split-preview-list={item.id}>
+                                                        {subRowsContent}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ) : null}
                                 </div>
                             );
-                        })}
-                    </OverlayScrollBox>
+                        };
+
+                        if (isSingleProduct) {
+                            return (
+                                <div className="oyiso-wc-split-queue-box is-single" role="log" aria-live="polite">
+                                    {itemsState.map(renderQueueItem)}
+                                </div>
+                            );
+                        }
+
+                        return (
+                            <div className="oyiso-wc-split-queue-box">
+                                {!hasStarted && previewData && selectionStats.productsWithSelectable > 1 ? (
+                                    <div className="oyiso-wc-split-card-head">
+                                        <label className="oyiso-wc-checkbox-label oyiso-wc-split-select-all">
+                                            <WcCheckbox
+                                                checked={selectionStats.allSelected}
+                                                indeterminate={selectionStats.someSelected}
+                                                aria-label="全选所有可拆分变体"
+                                                onCheckedChange={checked => toggleAllVariations(Boolean(checked))}
+                                            />
+                                            <span>全选</span>
+                                        </label>
+                                        <span className="oyiso-wc-split-card-head-meta">
+                                            共 {itemsState.length} 个产品
+                                        </span>
+                                    </div>
+                                ) : null}
+                                <OverlayScrollBox
+                                    className="oyiso-wc-split-queue-scroll"
+                                    viewportClassName="oyiso-wc-split-queue-viewport"
+                                    contentClassName="oyiso-wc-split-queue-list"
+                                    viewportRef={listViewportRef}
+                                    role="log"
+                                    aria-live="polite"
+                                >
+                                    {itemsState.map(renderQueueItem)}
+                                </OverlayScrollBox>
+                            </div>
+                        );
+                    })()}
                 </div>
             )}
         </WcModalDialog>
