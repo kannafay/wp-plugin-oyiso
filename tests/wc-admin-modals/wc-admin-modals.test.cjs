@@ -1242,7 +1242,7 @@ test('all mobile bottom-sheet drawers across the plugin use unified 12px top rad
     }
 });
 
-test('variation-inline renders accessible controls, supports Enter jump-save, reverse-syncs SKU, and reports save errors', async t => {
+test('variation-inline renders accessible controls, stages inline price edits without auto-saving, supports Enter row-jump, explicit save/revert, and protects unsaved prices during non-price saves', async t => {
     const rowHtml = (id, price, sku) => (
         `<div class="woocommerce_variation">`
         + `<h3><strong>#${id}</strong></h3>`
@@ -1287,7 +1287,8 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
 
     await flush();
 
-    const rows = env.window.document.querySelectorAll('.woocommerce_variation');
+    const doc = env.window.document;
+    const rows = doc.querySelectorAll('.woocommerce_variation');
     assert.equal(rows.length, 2);
 
     // Accessible button controls & status dots rendered
@@ -1309,14 +1310,21 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
     const reg1 = rows[0].querySelector('.oyiso-vi-price[data-field="regular_price"]');
     const sale1 = rows[0].querySelector('.oyiso-vi-price[data-field="sale_price"]');
     const reg2 = rows[1].querySelector('.oyiso-vi-price[data-field="regular_price"]');
+    const dirtyBar = doc.querySelector('.oyiso-vi-price-dirty-bar');
     assert.equal(sale1.disabled, true);
+    assert.equal(dirtyBar.hidden, true);
 
-    // Typing price and pressing Enter prevents form submit, saves immediately, flashes saved, and focuses next row
+    // Typing price, pressing Enter (jumps to next row without submitting form), and blurring must NOT auto-save
     let formSubmitted = false;
     env.$('#post').on('submit', e => { formSubmitted = true; e.preventDefault(); });
     reg1.focus();
     env.$(reg1).val('25.5').trigger('input');
     assert.equal(sale1.disabled, false);
+    assert.equal(reg1.classList.contains('oyiso-vi-price-dirty'), true);
+    assert.equal(rows[0].querySelector('input[name="variable_regular_price[301]"]').value, '25.5');
+    assert.equal(rows[0].classList.contains('variation-needs-update'), true);
+    assert.equal(dirtyBar.hidden, false);
+    assert.match(dirtyBar.querySelector('.oyiso-vi-price-dirty-text').textContent, /待保存改价 \(1\)/);
 
     const enterEvent = env.$.Event('keydown', { key: 'Enter' });
     env.$(reg1).trigger(enterEvent);
@@ -1324,22 +1332,78 @@ test('variation-inline renders accessible controls, supports Enter jump-save, re
     assert.equal(formSubmitted, false);
     assert.equal(env.window.document.activeElement, reg2, 'Enter moves focus to next variation price input');
 
-    await flush();
-    assert.equal(env.requests.length, 1, 'Enter triggers immediate save without waiting 500ms');
-    env.requests[0].reply({ success: true, data: {} });
-    await flush();
-    assert.equal(reg1.classList.contains('oyiso-vi-saved'), true, 'successful save shows subtle saved confirmation');
+    // Capture-phase submit guard blocks implicit Enter submission (submitter=null) while allowing explicit submit buttons
+    const implicitSubmit = new env.window.Event('submit', { bubbles: true, cancelable: true });
+    doc.querySelector('#post').dispatchEvent(implicitSubmit);
+    assert.equal(implicitSubmit.defaultPrevented, true, 'implicit form#post submit after price Enter is blocked');
+    assert.equal(formSubmitted, false);
 
-    // Failed save marks control with error class and displays floating error tip
-    reg2.focus();
-    env.$(reg2).val('29.9').trigger('input');
-    env.$(reg2).trigger(env.$.Event('keydown', { key: 'Enter' }));
+    const publishBtn = doc.createElement('button');
+    publishBtn.type = 'submit';
+    doc.querySelector('#post').appendChild(publishBtn);
+    const explicitSubmit = new env.window.Event('submit', { bubbles: true, cancelable: true });
+    Object.defineProperty(explicitSubmit, 'submitter', { value: publishBtn });
+    doc.querySelector('#post').dispatchEvent(explicitSubmit);
+    assert.equal(formSubmitted, true, 'explicit form#post submit via Update button is never blocked');
+    formSubmitted = false;
+
+    env.$(reg1).trigger('blur');
     await flush();
-    assert.equal(env.requests.length, 2);
+    assert.equal(env.requests.length, 0, 'inline price typing, Enter, and blur must never auto-save via AJAX');
+
+    // Clicking "还原" reverts dirty prices cleanly without firing AJAX
+    dirtyBar.querySelector('.oyiso-vi-price-revert').click();
+    assert.equal(reg1.value, '');
+    assert.equal(sale1.disabled, true);
+    assert.equal(reg1.classList.contains('oyiso-vi-price-dirty'), false);
+    assert.equal(dirtyBar.hidden, true);
+    assert.equal(env.requests.length, 0);
+
+    // Explicit "保存改价" submits dirty prices and preserves dirty state on failure for retry/revert
+    env.$(reg1).val('25.5').trigger('input');
+    env.$(reg2).val('29.9').trigger('input');
+    assert.match(dirtyBar.querySelector('.oyiso-vi-price-dirty-text').textContent, /待保存改价 \(2\)/);
+
+    dirtyBar.querySelector('.oyiso-vi-price-save').click();
+    await flush();
+    assert.equal(env.requests.length, 2, 'explicit save submits all modified price fields');
+
+    env.requests[0].reply({ success: true, data: {} });
     env.requests[1].reply({ success: false, data: { message: 'failed' } });
     await flush();
+    assert.equal(reg1.classList.contains('oyiso-vi-saved'), true, 'successful save shows subtle saved confirmation');
+    assert.equal(reg1.classList.contains('oyiso-vi-price-dirty'), false);
     assert.equal(reg2.classList.contains('oyiso-vi-save-error'), true, 'failed save marks input with error style');
+    assert.equal(reg2.classList.contains('oyiso-vi-price-dirty'), true, 'failed save keeps dirty state so user can retry or revert');
+    assert.equal(dirtyBar.hidden, false);
     assert.match(env.$('.oyiso-vi-price-error-tip').text(), /保存失败/);
+
+    // Official WC save path: toggling stock on a variation with unsaved price must NOT leak the unsaved price
+    env.window.oyisoVIConfig.variation_save_action = 'woocommerce_save_variations';
+    env.window.oyisoVIConfig.variation_save_nonce = 'save-nonce';
+    rows[1].querySelector('.oyiso-vi-stock-btn').click();
+    await flush();
+    assert.equal(env.requests.length, 3);
+    const stockParams = new URLSearchParams(env.requests[2].options.data);
+    assert.equal(stockParams.get('variable_regular_price[302]'), '19.9', 'non-price save substitutes last saved price instead of leaking unsaved draft');
+    env.requests[2].reply('');
+    await flush();
+    assert.equal(reg2.classList.contains('oyiso-vi-price-dirty'), true, 'non-price save preserves unsaved price dirty state');
+    assert.equal(rows[1].classList.contains('variation-needs-update'), true);
+
+    // Bulk price apply on row 1 via official save must NOT clear unsaved dirty price on row 2
+    rows[0].querySelector('.oyiso-vi-row-check').click();
+    const bulkReg = doc.querySelector('.oyiso-vi-bulk-price[data-bulk-price="regular_price"]');
+    env.$(bulkReg).val('35').trigger('input');
+    doc.querySelector('.oyiso-vi-bulk-apply-price').click();
+    await flush();
+    assert.equal(env.requests.length, 4);
+    env.requests[3].reply('');
+    await flush();
+    assert.equal(reg1.value, '35');
+    assert.equal(reg1.classList.contains('oyiso-vi-price-dirty'), false);
+    assert.equal(reg2.classList.contains('oyiso-vi-price-dirty'), true, 'saving one row price never clears dirty state on other unsaved rows');
+    assert.equal(dirtyBar.hidden, false);
 });
 
 test('variation-inline enhances whole row (custom select, sort popover, edit chevron, AlertDialog remove) and supports multi-select bulk actions', async t => {

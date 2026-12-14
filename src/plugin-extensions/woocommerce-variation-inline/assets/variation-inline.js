@@ -886,128 +886,176 @@
         }
     }
 
+    var handledPriceKeyEvents = typeof WeakSet === 'function' ? new WeakSet() : null;
+    var lastPriceEnterAt = 0;
+
+    function isPriceInputElement(el) {
+        return !!(el && el.classList && (el.classList.contains('oyiso-vi-price') || el.classList.contains('oyiso-vi-bulk-price')));
+    }
+
+    function isEnterKeyEvent(e) {
+        return e.key === 'Enter' || e.which === 13 || e.keyCode === 13;
+    }
+
+    function isEscapeKeyEvent(e) {
+        return e.key === 'Escape' || e.key === 'Esc' || e.which === 27 || e.keyCode === 27;
+    }
+
+    function markPriceKeyHandled(e) {
+        var raw = (e && e.originalEvent) || e;
+        if (!raw) return false;
+        if (handledPriceKeyEvents) {
+            if (handledPriceKeyEvents.has(raw)) return true;
+            handledPriceKeyEvents.add(raw);
+            return false;
+        }
+        if (raw.__oyisoViKeyHandled) return true;
+        raw.__oyisoViKeyHandled = true;
+        return false;
+    }
+
+    function blurInputElement(el, $input) {
+        if (el && typeof el.blur === 'function') {
+            el.blur();
+        }
+        if (document.activeElement === el && $input && $input.length) {
+            $input.trigger('blur');
+        }
+    }
+
+    function handleInlinePriceKeydown(e, inputEl) {
+        var el = inputEl || e.target;
+        if (!el || !el.classList || !el.classList.contains('oyiso-vi-price')) return false;
+        if (!isEscapeKeyEvent(e) && !isEnterKeyEvent(e)) return false;
+        if (markPriceKeyHandled(e)) return true;
+
+        var $input = $(el);
+        var $variation = $input.closest('.woocommerce_variation');
+
+        if (isEscapeKeyEvent(e)) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            blurInputElement(el, $input);
+            removeInlineTips();
+            return true;
+        }
+
+        lastPriceEnterAt = Date.now();
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+
+        var field = $input.data('field');
+        validatePriceFormat($input);
+        validatePriceCompare($variation);
+        if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
+            return true;
+        }
+
+        var $all = $('#variable_product_options .oyiso-vi-price[data-field="' + field + '"]:enabled');
+        var idx = $all.index($input);
+        if (idx >= 0) {
+            var targetIdx = e.shiftKey ? idx - 1 : idx + 1;
+            if (targetIdx >= 0 && targetIdx < $all.length) {
+                var nextEl = $all.get(targetIdx);
+                nextEl.focus();
+                if (typeof nextEl.select === 'function') nextEl.select();
+                return true;
+            }
+        }
+        blurInputElement(el, $input);
+        return true;
+    }
+
+    function handleBulkPriceKeydown(e, inputEl) {
+        var el = inputEl || e.target;
+        if (!el || !el.classList || !el.classList.contains('oyiso-vi-bulk-price')) return false;
+        if (!isEnterKeyEvent(e)) return false;
+        if (markPriceKeyHandled(e)) return true;
+
+        lastPriceEnterAt = Date.now();
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        var $bar = $(el).closest('.oyiso-vi-bulk-bar');
+        if ($bar.length) {
+            applyBulkPrice($bar);
+        }
+        return true;
+    }
+
+    function handlePriceKeypress(e, inputEl) {
+        var el = inputEl || e.target;
+        if (!el || !el.classList) return false;
+        if (!el.classList.contains('oyiso-vi-price') && !el.classList.contains('oyiso-vi-bulk-price')) return false;
+        if (!isEnterKeyEvent(e)) return false;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return true;
+    }
+
     function bindInlineEvents($variation) {
         // 阻止封面与内联区域点击冒泡到 h3
         $variation.find('.oyiso-vi-thumb, .oyiso-vi-inline').on('click', function (e) {
             e.stopPropagation();
         });
 
-        // 快速价格由即时保存管理，避免 WC 在失焦时再次标记为未保存。
+        // 价格输入：只做即时校验与同步到 WC 原生字段，不自动保存（避免改价中途影响前台下单）
         $variation.find('.oyiso-vi-inline').on('input change', '.oyiso-vi-price', function (e) {
             e.stopPropagation();
         });
 
         var $panel = $variation.find('.woocommerce_variable_attributes');
 
-        // 价格输入：实时同步到隐藏字段，输入时防抖保存
         $variation.find('.oyiso-vi-price').on('input', function () {
             var $in = $(this);
+            $in.removeClass('oyiso-vi-save-error oyiso-vi-saved');
             validatePriceFormat($in);
             validatePriceCompare($variation);
             var field = $in.data('field');
+            var val = $in.val();
             var $hidden = $panel.find(field === 'regular_price' ? 'input[name^="variable_regular_price"]' : 'input[name^="variable_sale_price"]');
-            $hidden[0] && ($hidden[0].dataset.inlineValue = $in.val());
-
-            // 价格错误时拦截 AJAX 保存
-            if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
-                var vid = $variation.find('.variable_post_id').val();
-                if (vid) {
-                    clearTimeout(saveTimers[vid + '_' + field]);
-                    delete saveTimers[vid + '_' + field];
-                }
-                return;
+            if ($hidden.length) {
+                $hidden.val(val);
+                $hidden[0].dataset.inlineValue = val;
             }
-
-            // 常规价为空时禁用销售价
-            saveVariation($variation, field, $in.val(), $in);
 
             if (field === 'regular_price') {
                 var $sale = $variation.find('.oyiso-vi-price[data-field="sale_price"]');
-                if (!$in.val().trim()) {
-                    $sale.val('').prop('disabled', true);
-                    saveVariation($variation, 'sale_price', '', $sale);
+                var $hiddenSale = $panel.find('input[name^="variable_sale_price"]');
+                if (!String(val || '').trim()) {
+                    $sale.val('').prop('disabled', true).removeClass('oyiso-vi-price-error oyiso-vi-price-compare-error oyiso-vi-save-error');
+                    if ($hiddenSale.length) {
+                        $hiddenSale.val('');
+                        $hiddenSale[0].dataset.inlineValue = '';
+                    }
                 } else {
                     $sale.prop('disabled', false);
                 }
+                validatePriceCompare($variation);
             }
+
+            syncInlinePriceDirtyState($variation);
         });
 
-        // 价格输入：Enter 阻止提交整页并立即保存且跳至下一行（Shift+Enter 跳上一行），Esc 失焦
+        // 价格输入：Enter 阻止提交整页并跳至下一行（Shift+Enter 跳上一行），Esc 失焦，均不触发自动保存
         $variation.find('.oyiso-vi-price').on('keydown', function (e) {
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                $(this).trigger('blur');
-                return;
-            }
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            e.stopPropagation();
-
-            var $input = $(this);
-            var field = $input.data('field');
-            var variationId = $variation.find('.variable_post_id').val();
-            validatePriceFormat($input);
-            validatePriceCompare($variation);
-            if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
-                return;
-            }
-
-            if (variationId && field) {
-                var key = variationId + '_' + field;
-                if (saveTimers[key] || lastSavedValues[key] !== $input.val()) {
-                    saveVariation($variation, field, $input.val(), $input, null, true);
-                }
-            }
-
-            var $all = $('#variable_product_options .oyiso-vi-price[data-field="' + field + '"]:enabled');
-            var idx = $all.index($input);
-            if (idx >= 0) {
-                var targetIdx = e.shiftKey ? idx - 1 : idx + 1;
-                if (targetIdx >= 0 && targetIdx < $all.length) {
-                    var nextEl = $all.get(targetIdx);
-                    nextEl.focus();
-                    if (typeof nextEl.select === 'function') nextEl.select();
-                    return;
-                }
-            }
-            $input.trigger('blur');
+            handleInlinePriceKeydown(e, this);
+        }).on('keypress', function (e) {
+            if (handlePriceKeypress(e, this)) return false;
         });
 
-        // 价格输入：聚焦时重新验证显示 tooltip，失焦时隐藏
+        // 价格输入：聚焦时重新验证显示 tooltip，失焦时隐藏提示并同步未保存状态
         $variation.find('.oyiso-vi-price').on('focus', function () {
             validatePriceFormat($(this));
             validatePriceCompare($variation);
         });
 
         $variation.find('.oyiso-vi-price').on('blur', function () {
-            var $input = $(this);
             removeInlineTips();
-
-            if ($variation.find('.oyiso-vi-price-error, .oyiso-vi-price-compare-error').length > 0) {
-                var vid = $variation.find('.variable_post_id').val();
-                var fld = $input.data('field');
-                if (vid && fld) {
-                    clearTimeout(saveTimers[vid + '_' + fld]);
-                    delete saveTimers[vid + '_' + fld];
-                }
-                return;
-            }
-
-            // Only clear the blur marker if this exact variation state was saved.
-            var variationId = $variation.find('.variable_post_id').val();
-            var field = $input.data('field');
-            var value = $input.val();
-            if (!variationId || !field) return;
-
-            var key = variationId + '_' + field;
-            if (lastSavedValues[key] === value && !saveTimers[key]) {
-                if (savedVariationStates[variationId] === variationState($variation)) {
-                    $variation.removeClass('variation-needs-update');
-                }
-                refreshVariationSaveButtons();
-                return;
-            }
-            saveVariation($variation, field, value, $input, null, true);
+            syncInlinePriceDirtyState($variation);
         });
 
         // 封面点击：打开全表共享的媒体库 frame（只切换当前目标，不重新加载）
@@ -1098,12 +1146,15 @@
             });
         });
 
-        // 初始化 lastSavedValues，防止首次失焦重复保存
+        // 初始化 lastSavedValues，记录每个变体价格的已保存基线
         var vid = $variation.find('.variable_post_id').val();
         if (vid) {
             $variation.find('.oyiso-vi-price').each(function () {
-                lastSavedValues[vid + '_' + jQuery(this).data('field')] = jQuery(this).val();
+                var $el = $(this);
+                lastSavedValues[vid + '_' + $el.data('field')] = $el.val();
+                $el.removeClass('oyiso-vi-price-dirty');
             });
+            savedVariationStates[vid] = variationState($variation);
         }
         bindPanelSync($variation);
     }
@@ -1114,13 +1165,27 @@
 
         $panel.find('input[name^="variable_regular_price"]').on('change input', function () {
             var val = $(this).val();
-            $variation.find('.oyiso-vi-price[data-field="regular_price"]').val(val);
-            $variation.find('.oyiso-vi-price[data-field="sale_price"]').prop('disabled', !String(val || '').trim());
+            var $inlineReg = $variation.find('.oyiso-vi-price[data-field="regular_price"]');
+            var $inlineSale = $variation.find('.oyiso-vi-price[data-field="sale_price"]');
+            $inlineReg.val(val);
+            $inlineSale.prop('disabled', !String(val || '').trim());
+            if (!String(val || '').trim()) {
+                $inlineSale.val('');
+                $panel.find('input[name^="variable_sale_price"]').val('');
+            }
             delete this.dataset.inlineValue;
+            validatePriceFormat($inlineReg);
+            validatePriceCompare($variation);
+            syncInlinePriceDirtyState($variation);
         });
         $panel.find('input[name^="variable_sale_price"]').on('change input', function () {
-            $variation.find('.oyiso-vi-price[data-field="sale_price"]').val($(this).val());
+            var val = $(this).val();
+            var $inlineSale = $variation.find('.oyiso-vi-price[data-field="sale_price"]');
+            $inlineSale.val(val);
             delete this.dataset.inlineValue;
+            validatePriceFormat($inlineSale);
+            validatePriceCompare($variation);
+            syncInlinePriceDirtyState($variation);
         });
         $panel.find('select[name^="variable_stock_status"]').on('change', function () {
             var val = $(this).val();
@@ -1150,11 +1215,193 @@
     var lastSavedValues = {};
     var saveQueues = {};
     var savedVariationStates = {};
+    var internalInlineSaveCount = 0;
 
     function variationState($variation) {
         return JSON.stringify($variation.find(':input').add($('.variations-defaults select[name]')).map(function () {
             return [this.name || '', $(this).val(), !!this.checked, this.dataset.inlineValue || ''];
         }).get());
+    }
+
+    function isVariationPriceDirty($variation) {
+        var vid = $variation.find('.variable_post_id').val();
+        if (!vid) return false;
+        var dirty = false;
+        $variation.find('.oyiso-vi-price').each(function () {
+            var $el = $(this);
+            var key = vid + '_' + $el.data('field');
+            if (Object.prototype.hasOwnProperty.call(lastSavedValues, key) && lastSavedValues[key] !== $el.val()) {
+                dirty = true;
+            }
+        });
+        return dirty;
+    }
+
+    function getDirtyPriceEntries() {
+        var entries = [];
+        getAllVariationRows().each(function () {
+            var $row = $(this);
+            var vid = $row.find('.variable_post_id').val();
+            if (!vid) return;
+            $row.find('.oyiso-vi-price').each(function () {
+                var $el = $(this);
+                var field = $el.data('field');
+                var key = vid + '_' + field;
+                if (Object.prototype.hasOwnProperty.call(lastSavedValues, key) && lastSavedValues[key] !== $el.val()) {
+                    entries.push({ $row: $row, vid: vid, field: field, value: $el.val(), $el: $el });
+                }
+            });
+        });
+        return entries;
+    }
+
+    function syncDirtyPriceBar() {
+        var $bar = $('#variable_product_options .oyiso-vi-bulk-bar');
+        if (!$bar.length) return;
+        var entries = getDirtyPriceEntries();
+        var dirtyRowIds = new Set(entries.map(function (item) { return item.vid; }));
+        var count = dirtyRowIds.size;
+        var $dirtyBar = $bar.find('.oyiso-vi-price-dirty-bar');
+        if (!$dirtyBar.length) return;
+        $dirtyBar.prop('hidden', !enableInline || count === 0 || bulkBusy);
+        if (count > 0) {
+            $dirtyBar.find('.oyiso-vi-price-dirty-text').text('待保存改价 (' + count + ')');
+        }
+    }
+
+    function syncInlinePriceDirtyState($variation) {
+        var vid = $variation.find('.variable_post_id').val();
+        if (!vid) return;
+        var anyDirty = false;
+        $variation.find('.oyiso-vi-price').each(function () {
+            var $el = $(this);
+            var key = vid + '_' + $el.data('field');
+            var dirty = Object.prototype.hasOwnProperty.call(lastSavedValues, key) && lastSavedValues[key] !== $el.val();
+            $el.toggleClass('oyiso-vi-price-dirty', dirty);
+            if (dirty) anyDirty = true;
+        });
+
+        if (anyDirty) {
+            $variation.addClass('variation-needs-update');
+        } else if (savedVariationStates[vid] && savedVariationStates[vid] === variationState($variation)) {
+            $variation.removeClass('variation-needs-update');
+        }
+
+        refreshVariationSaveButtons();
+        syncDirtyPriceBar();
+    }
+
+    function validateAllInlinePrices() {
+        var $firstInvalid = $();
+        getAllVariationRows().each(function () {
+            var $row = $(this);
+            $row.find('.oyiso-vi-price').each(function () {
+                validatePriceFormat($(this));
+            });
+            validatePriceCompare($row);
+            if (!$firstInvalid.length) {
+                $firstInvalid = $row.find('.oyiso-vi-price.oyiso-vi-price-error, .oyiso-vi-price.oyiso-vi-price-compare-error').first();
+            }
+        });
+        if ($firstInvalid.length) {
+            $firstInvalid.trigger('focus');
+            validatePriceFormat($firstInvalid);
+            validatePriceCompare($firstInvalid.closest('.woocommerce_variation'));
+            return false;
+        }
+        return true;
+    }
+
+    function revertAllDirtyPrices() {
+        removeInlineTips();
+        getAllVariationRows().each(function () {
+            var $row = $(this);
+            var vid = $row.find('.variable_post_id').val();
+            if (!vid) return;
+            var $panel = $row.find('.woocommerce_variable_attributes');
+            var $reg = $row.find('.oyiso-vi-price[data-field="regular_price"]');
+            var $sale = $row.find('.oyiso-vi-price[data-field="sale_price"]');
+            var savedReg = Object.prototype.hasOwnProperty.call(lastSavedValues, vid + '_regular_price')
+                ? lastSavedValues[vid + '_regular_price']
+                : $reg.val();
+            var savedSale = Object.prototype.hasOwnProperty.call(lastSavedValues, vid + '_sale_price')
+                ? lastSavedValues[vid + '_sale_price']
+                : $sale.val();
+
+            $reg.val(savedReg).removeClass('oyiso-vi-price-error oyiso-vi-price-compare-error oyiso-vi-save-error oyiso-vi-price-dirty');
+            $sale.val(savedSale).prop('disabled', !String(savedReg || '').trim())
+                .removeClass('oyiso-vi-price-error oyiso-vi-price-compare-error oyiso-vi-save-error oyiso-vi-price-dirty');
+
+            var $hiddenReg = $panel.find('input[name^="variable_regular_price"]');
+            var $hiddenSale = $panel.find('input[name^="variable_sale_price"]');
+            if ($hiddenReg.length) {
+                $hiddenReg.val(savedReg);
+                delete $hiddenReg[0].dataset.inlineValue;
+            }
+            if ($hiddenSale.length) {
+                $hiddenSale.val(savedSale);
+                delete $hiddenSale[0].dataset.inlineValue;
+            }
+
+            if (savedVariationStates[vid] && savedVariationStates[vid] === variationState($row)) {
+                $row.removeClass('variation-needs-update');
+            }
+        });
+        refreshVariationSaveButtons();
+        syncDirtyPriceBar();
+    }
+
+    function commitAllInlinePriceBaselines(flashModified) {
+        getAllVariationRows().each(function () {
+            var $row = $(this);
+            var vid = $row.find('.variable_post_id').val();
+            if (!vid) return;
+            var $panel = $row.find('.woocommerce_variable_attributes');
+            $row.find('.oyiso-vi-price').each(function () {
+                var $el = $(this);
+                var field = $el.data('field');
+                var key = vid + '_' + field;
+                var wasDirty = $el.hasClass('oyiso-vi-price-dirty')
+                    || (Object.prototype.hasOwnProperty.call(lastSavedValues, key) && lastSavedValues[key] !== $el.val());
+                lastSavedValues[key] = $el.val();
+                $el.removeClass('oyiso-vi-price-dirty oyiso-vi-save-error');
+                var $hidden = $panel.find(field === 'regular_price' ? 'input[name^="variable_regular_price"]' : 'input[name^="variable_sale_price"]');
+                if ($hidden.length) {
+                    $hidden.val($el.val());
+                    delete $hidden[0].dataset.inlineValue;
+                }
+                if (flashModified && wasDirty) {
+                    flashSaved($el);
+                }
+            });
+            savedVariationStates[vid] = variationState($row);
+        });
+        syncDirtyPriceBar();
+    }
+
+    function saveAllDirtyPrices() {
+        if (bulkBusy) return;
+        var entries = getDirtyPriceEntries();
+        if (!entries.length) {
+            syncDirtyPriceBar();
+            return;
+        }
+        if (!validateAllInlinePrices()) return;
+
+        // 优先复用 WooCommerce 原生「保存更改」，将所有未保存改价合并为单次原子请求
+        var $nativeSaveBtn = $('#variable_product_options button.save-variation-changes').first();
+        if ($nativeSaveBtn.length && !$nativeSaveBtn.prop('disabled')) {
+            $nativeSaveBtn.trigger('click');
+            return;
+        }
+
+        // 回退路径：无原生保存按钮时，显式批量保存全部已修改价格字段
+        runBulkWork(entries, function (entry, done) {
+            saveVariation(entry.$row, entry.field, entry.value, entry.$el, function () {
+                entry.$el.removeClass('oyiso-vi-price-dirty');
+                syncDirtyPriceBar();
+            }, true, done);
+        });
     }
 
     function refreshVariationSaveButtons() {
@@ -1247,6 +1494,27 @@
 
     function buildOfficialVariationSaveData($variation, field) {
         var data = $variation.find(':input[name]').serializeArray();
+        var vid = $variation.find('.variable_post_id').val();
+        var clearingRegularPrice = field === 'regular_price'
+            && !String($variation.find('.oyiso-vi-price[data-field="regular_price"]').val() || '').trim();
+
+        // 保存非目标价格字段时，不把同一变体上未保存的草稿改价顺带提交到线上
+        if (vid) {
+            var savedReg = Object.prototype.hasOwnProperty.call(lastSavedValues, vid + '_regular_price')
+                ? lastSavedValues[vid + '_regular_price']
+                : null;
+            var savedSale = Object.prototype.hasOwnProperty.call(lastSavedValues, vid + '_sale_price')
+                ? lastSavedValues[vid + '_sale_price']
+                : null;
+            data.forEach(function (item) {
+                if (field !== 'regular_price' && savedReg !== null && /^variable_regular_price\[/.test(item.name)) {
+                    item.value = savedReg;
+                } else if (field !== 'sale_price' && !clearingRegularPrice && savedSale !== null && /^variable_sale_price\[/.test(item.name)) {
+                    item.value = savedSale;
+                }
+            });
+        }
+
         var $gallery = $variation.find('.wc-variation-gallery-image-ids');
         var imageId = parseInt($variation.find('.upload_image_id').val(), 10) || 0;
         if (field !== 'image_id' && !imageId && parseInt($gallery.val(), 10) > 0) {
@@ -1281,7 +1549,7 @@
         }
 
         var key = variationId + '_' + field;
-        lastSavedValues[key] = value;
+        var isPriceField = field === 'regular_price' || field === 'sale_price';
         var nativeValue = prepareNativeVariationValue($variation, field, value);
         $variation.addClass('variation-needs-update');
         clearTimeout(saveTimers[key]);
@@ -1323,6 +1591,9 @@
                         saved = true;
                         var unchanged = submittedState === variationState($variation);
                         nativeValue.commit();
+                        if (isPriceField) {
+                            lastSavedValues[key] = value;
+                        }
                         if (submittedGallery) $gallery.data(galleryStateKey, galleryState(submittedGallery.value));
                         if (onSuccess) {
                             onSuccess(resp);
@@ -1330,9 +1601,17 @@
                         if ($el && (field === 'regular_price' || field === 'sale_price' || field === 'image_id')) {
                             flashSaved($el);
                         }
+                        if (isPriceField && $el) {
+                            $el.removeClass('oyiso-vi-price-dirty');
+                        }
                         if (useOfficialSave) {
-                            $('#woocommerce-product-data').trigger('woocommerce_variations_saved');
-                            if (unchanged) savedState = variationState($variation);
+                            internalInlineSaveCount += 1;
+                            try {
+                                $('#woocommerce-product-data').trigger('woocommerce_variations_saved');
+                            } finally {
+                                internalInlineSaveCount = Math.max(0, internalInlineSaveCount - 1);
+                            }
+                            if (unchanged && !isVariationPriceDirty($variation)) savedState = variationState($variation);
                         }
                     },
                     error: function () {
@@ -1341,19 +1620,22 @@
                     complete: function () {
                         if ($el) { $el.removeClass('oyiso-vi-saving'); }
                         if (!saved) {
-                            if (lastSavedValues[key] === value) delete lastSavedValues[key];
                             $variation.addClass('variation-needs-update');
                             markSaveError($el);
                             done();
+                            syncDirtyPriceBar();
                             if (typeof onComplete === 'function') onComplete(false);
                             return;
                         }
 
-                        if (useOfficialSave && savedState !== null && savedState === variationState($variation)) {
+                        if (isVariationPriceDirty($variation)) {
+                            $variation.addClass('variation-needs-update');
+                        } else if (useOfficialSave && savedState !== null && savedState === variationState($variation)) {
                             savedVariationStates[variationId] = savedState;
                             $variation.removeClass('variation-needs-update');
                         }
                         done();
+                        syncDirtyPriceBar();
                         if (typeof onComplete === 'function') onComplete(true);
                     }
                 });
@@ -1440,6 +1722,7 @@
         $bar.find('.oyiso-vi-bulk-global').prop('hidden', !enableBulkActions || (enableInline && selected > 0) || bulkBusy);
         $bar.find('.oyiso-vi-bulk-actions').prop('hidden', !enableInline || selected === 0 || bulkBusy);
         $bar.find('.oyiso-vi-bulk-sku-selected').prop('hidden', !enableBulkActions);
+        syncDirtyPriceBar();
     }
 
     function setBulkBusy(busy, label) {
@@ -1534,7 +1817,9 @@
             if (task.field === 'regular_price') {
                 task.$row.find('.oyiso-vi-price[data-field="sale_price"]').prop('disabled', false);
             }
-            saveVariation(task.$row, task.field, task.value, task.$el, null, true, done);
+            saveVariation(task.$row, task.field, task.value, task.$el, function () {
+                syncInlinePriceDirtyState(task.$row);
+            }, true, done);
         });
     }
 
@@ -1657,6 +1942,11 @@
                     '</div>' +
                     '<span class="oyiso-vi-bulk-title" hidden>批量工具</span>' +
                     '<div class="oyiso-vi-bulk-status" hidden><span class="oyiso-vi-bulk-spinner" aria-hidden="true"></span><span class="oyiso-vi-bulk-status-text">正在处理…</span></div>' +
+                    '<div class="oyiso-vi-price-dirty-bar" hidden>' +
+                        '<span class="oyiso-vi-price-dirty-text">待保存改价</span>' +
+                        '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-price-revert">还原</button>' +
+                        '<button type="button" class="oyiso-vi-bulk-btn is-primary oyiso-vi-price-save">保存改价</button>' +
+                    '</div>' +
                     '<div class="oyiso-vi-bulk-global" hidden>' +
                         '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-sku-global" aria-haspopup="listbox" aria-expanded="false"><span>SKU</span>' + ICON_CHEVRON + '</button>' +
                         '<button type="button" class="oyiso-vi-bulk-btn oyiso-vi-bulk-cover-global" aria-haspopup="listbox" aria-expanded="false"><span>封面</span>' + ICON_CHEVRON + '</button>' +
@@ -1699,16 +1989,23 @@
                 syncSelectionUI();
             });
 
+            $bar.find('.oyiso-vi-price-revert').on('click', function () {
+                if (bulkBusy) return;
+                revertAllDirtyPrices();
+            });
+
+            $bar.find('.oyiso-vi-price-save').on('click', function () {
+                saveAllDirtyPrices();
+            });
+
             $bar.find('.oyiso-vi-bulk-apply-price').on('click', function () {
                 applyBulkPrice($bar);
             });
 
             $bar.find('.oyiso-vi-bulk-price').on('keydown', function (e) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    applyBulkPrice($bar);
-                }
+                handleBulkPriceKeydown(e, this);
+            }).on('keypress', function (e) {
+                if (handlePriceKeypress(e, this)) return false;
             }).on('input', function () {
                 $(this).removeClass('is-error');
             });
@@ -1866,6 +2163,33 @@
         observerTimer = setTimeout(initAll, 100);
     });
 
+    // 捕获阶段拦截价格输入框的 Enter / Escape 及隐式表单提交，避免改价时误提交整页
+    if (enableInline || enableBulkActions) {
+        window.addEventListener('keydown', function (e) {
+            var target = e.target;
+            if (!target || !target.classList) return;
+            if (target.classList.contains('oyiso-vi-price')) {
+                handleInlinePriceKeydown(e, target);
+            } else if (target.classList.contains('oyiso-vi-bulk-price')) {
+                handleBulkPriceKeydown(e, target);
+            }
+        }, true);
+
+        window.addEventListener('keypress', function (e) {
+            handlePriceKeypress(e, e.target);
+        }, true);
+
+        window.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || form.id !== 'post' || e.submitter) return;
+            if (Date.now() - lastPriceEnterAt < 500 || isPriceInputElement(document.activeElement)) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            }
+        }, true);
+    }
+
     // 初始化和观察
     $(function () {
         if (enableInline || enableBulkActions) {
@@ -1906,6 +2230,13 @@
                             return;
                         }
 
+                        var saveChangesBtn = target.closest('button.save-variation-changes');
+                        if (saveChangesBtn && !validateAllInlinePrices()) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            return;
+                        }
+
                         var removeEl = target.closest('.woocommerce_variation.oyiso-vi-enhanced > h3 > a.remove_variation.delete');
                         if (removeEl) {
                             var wcVars = window.woocommerce_admin_meta_boxes_variations || {};
@@ -1922,10 +2253,16 @@
                     }, true);
                 }
             }
-            $('#woocommerce-product-data').on('woocommerce_variations_loaded', initAll);
+            $('#woocommerce-product-data').on('woocommerce_variations_loaded', function () {
+                initAll();
+                commitAllInlinePriceBaselines(false);
+            });
             $('#woocommerce-product-data').on('woocommerce_variations_removed', syncSelectionUI);
             $('#woocommerce-product-data').on('woocommerce_variations_saved', function () {
                 rememberNativeGalleries($container, true);
+                if (internalInlineSaveCount === 0) {
+                    commitAllInlinePriceBaselines(true);
+                }
             });
             $container.on('woocommerce_variations_added', initAll);
         }
