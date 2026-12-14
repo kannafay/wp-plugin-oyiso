@@ -8,6 +8,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
         private const OPTION_ENABLED = 'oyiso_wc_variation_split_enabled';
         private const OPTION_CONFIG = 'oyiso_wc_variation_split_options';
         private const AJAX_ACTION = 'oyiso_wc_variation_split';
+        private const AJAX_PREVIEW_ACTION = 'oyiso_wc_variation_split_preview';
         private const NONCE_ACTION = 'oyiso_wc_variation_split_nonce';
         private const BULK_ACTION_KEY = 'oyiso_split_variations';
 
@@ -22,6 +23,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
             add_filter('bulk_actions-edit-product', [__CLASS__, 'registerBulkAction']);
             add_action('admin_enqueue_scripts', [__CLASS__, 'enqueueAssets']);
             add_action('wp_ajax_' . self::AJAX_ACTION, [__CLASS__, 'ajaxSplitProduct']);
+            add_action('wp_ajax_' . self::AJAX_PREVIEW_ACTION, [__CLASS__, 'ajaxPreviewProducts']);
         }
 
         public static function isEnabled(): bool
@@ -86,9 +88,340 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
             wp_localize_script('oyiso-woocommerce-variation-split', 'oyisoSplitConfig', [
                 'nonce' => wp_create_nonce(self::AJAX_ACTION),
                 'action' => self::AJAX_ACTION,
+                'previewAction' => self::AJAX_PREVIEW_ACTION,
                 'ajaxurl' => admin_url('admin-ajax.php'),
                 'bulkActionKey' => self::BULK_ACTION_KEY,
             ]);
+        }
+
+        public static function ajaxPreviewProducts(): void
+        {
+            check_ajax_referer(self::AJAX_ACTION, 'nonce');
+
+            if (!current_user_can('edit_products')) {
+                wp_send_json_error(['message' => '权限不足'], 403);
+            }
+
+            $raw_ids = $_POST['product_ids'] ?? [];
+            if (is_string($raw_ids)) {
+                $decoded = json_decode(wp_unslash($raw_ids), true);
+                $raw_ids = is_array($decoded) ? $decoded : [];
+            }
+            $product_ids = [];
+            if (is_array($raw_ids)) {
+                foreach ($raw_ids as $raw_id) {
+                    $pid = absint($raw_id);
+                    if ($pid > 0 && !in_array($pid, $product_ids, true)) {
+                        $product_ids[] = $pid;
+                        if (count($product_ids) >= 100) {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (empty($product_ids)) {
+                wp_send_json_error(['message' => '未提供有效的产品 ID']);
+            }
+
+            $config = self::getConfig();
+            $copy_fields = $config['copy_fields'];
+            $copy_sku = in_array('sku', $copy_fields, true);
+            $copy_price = in_array('price', $copy_fields, true);
+            $copy_image = in_array('image', $copy_fields, true);
+
+            $post_type = get_post_type_object('product');
+            $create_capability = $post_type->cap->create_posts ?? '';
+            $publish_capability = $post_type->cap->publish_posts ?? '';
+            $permission_error = '';
+
+            if (!is_string($create_capability) || $create_capability === '' || !current_user_can($create_capability)) {
+                $permission_error = '没有创建产品的权限。';
+            } elseif (in_array($config['new_product_status'], ['publish', 'private', 'future'], true)
+                && (!is_string($publish_capability) || $publish_capability === '' || !current_user_can($publish_capability))) {
+                $permission_error = '没有发布产品的权限，请让管理员将新产品状态设为草稿。';
+            }
+
+            $products_data = [];
+            $eligible_products = 0;
+            $skipped_products = 0;
+            $total_create = 0;
+            $total_skip = 0;
+            $seen_skus = [];
+
+            foreach ($product_ids as $product_id) {
+                $product = wc_get_product($product_id);
+                $product_name = $product ? $product->get_name() : ('产品 #' . $product_id);
+
+                if (!$product) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '产品不存在',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                if (!current_user_can('edit_post', $product_id)) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '无编辑权限',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                if (!$product->is_type('variable')) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '非可变产品',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                if ($config['original_product_action'] === 'trash' && !current_user_can('delete_post', $product_id)) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '无删除原产品权限',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                $variation_ids = array_values($product->get_children());
+                if (empty($variation_ids)) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '暂无变体',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                $existing_map = self::findExistingSplitProducts($variation_ids);
+                $parent_image_url = $copy_image && $product->get_image_id()
+                    ? (string) (wp_get_attachment_image_url($product->get_image_id(), 'thumbnail') ?: '')
+                    : '';
+
+                $variation_rows = [];
+                $product_create = 0;
+                $product_skip = 0;
+
+                foreach ($variation_ids as $variation_id) {
+                    $variation = wc_get_product($variation_id);
+                    if (!$variation || !($variation instanceof WC_Product_Variation)) {
+                        continue;
+                    }
+
+                    $existing_id = $existing_map[$variation_id] ?? 0;
+                    $already_split = $existing_id > 0;
+                    $generated_name = self::generateName($product, $variation, $config['naming_rule']);
+
+                    $sku = $copy_sku ? self::computeVariationSku($product, $variation) : '';
+                    $sku_conflict = false;
+                    if (!$already_split && $sku !== '') {
+                        if (isset($seen_skus[$sku]) || wc_get_product_id_by_sku($sku)) {
+                            $sku_conflict = true;
+                        } else {
+                            $seen_skus[$sku] = true;
+                        }
+                    }
+
+                    $image_url = '';
+                    if ($copy_image) {
+                        $var_image_id = $variation->get_image_id();
+                        if ($var_image_id) {
+                            $image_url = (string) (wp_get_attachment_image_url($var_image_id, 'thumbnail') ?: '');
+                        }
+                        if ($image_url === '') {
+                            $image_url = $parent_image_url;
+                        }
+                    }
+
+                    $regular_price = '';
+                    $sale_price = '';
+                    if ($copy_price) {
+                        $raw_regular = $variation->get_regular_price();
+                        $raw_sale = $variation->get_sale_price();
+                        if ($raw_regular !== '' && $raw_regular !== null) {
+                            $regular_price = self::formatPlainPrice($raw_regular);
+                        }
+                        if ($raw_sale !== '' && $raw_sale !== null) {
+                            $sale_price = self::formatPlainPrice($raw_sale);
+                        }
+                    }
+
+                    $disabled_variation = $variation->get_status() !== 'publish';
+                    $resolved_status = $disabled_variation ? 'draft' : $config['new_product_status'];
+
+                    if ($already_split) {
+                        $product_skip++;
+                    } else {
+                        $product_create++;
+                    }
+
+                    $variation_rows[] = [
+                        'id' => $variation_id,
+                        'name' => $generated_name,
+                        'sku' => $sku,
+                        'sku_conflict' => $sku_conflict,
+                        'regular_price' => $regular_price,
+                        'sale_price' => $sale_price,
+                        'status' => $resolved_status,
+                        'status_forced_draft' => $disabled_variation && $config['new_product_status'] !== 'draft',
+                        'image_url' => $image_url,
+                        'already_split' => $already_split,
+                        'existing_product_id' => $existing_id,
+                    ];
+                }
+
+                if (empty($variation_rows)) {
+                    $skipped_products++;
+                    $products_data[] = [
+                        'id' => $product_id,
+                        'name' => $product_name,
+                        'eligible' => false,
+                        'reason' => '暂无可用变体',
+                        'create_count' => 0,
+                        'skip_count' => 0,
+                        'variations' => [],
+                    ];
+                    continue;
+                }
+
+                $eligible_products++;
+                $total_create += $product_create;
+                $total_skip += $product_skip;
+
+                $products_data[] = [
+                    'id' => $product_id,
+                    'name' => $product_name,
+                    'eligible' => true,
+                    'reason' => '',
+                    'create_count' => $product_create,
+                    'skip_count' => $product_skip,
+                    'variations' => $variation_rows,
+                ];
+            }
+
+            wp_send_json_success([
+                'config' => [
+                    'naming_rule' => $config['naming_rule'],
+                    'new_product_status' => $config['new_product_status'],
+                    'original_product_action' => $config['original_product_action'],
+                    'copy_sku' => $copy_sku,
+                    'copy_price' => $copy_price,
+                    'copy_image' => $copy_image,
+                ],
+                'permission_error' => $permission_error,
+                'summary' => [
+                    'total_products' => count($products_data),
+                    'eligible_products' => $eligible_products,
+                    'skipped_products' => $skipped_products,
+                    'create_variations' => $total_create,
+                    'skip_variations' => $total_skip,
+                ],
+                'products' => $products_data,
+            ]);
+        }
+
+        private static function findExistingSplitProducts(array $variation_ids): array
+        {
+            $ids = array_values(array_filter(array_map('absint', $variation_ids)));
+            if (empty($ids)) {
+                return [];
+            }
+
+            global $wpdb;
+            $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+            $sql = $wpdb->prepare(
+                "SELECT pm.meta_value AS variation_id, MIN(p.ID) AS product_id
+                 FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE pm.meta_key = '_oyiso_split_from_variation'
+                   AND pm.meta_value IN ({$placeholders})
+                   AND p.post_type = 'product'
+                   AND p.post_status IN ('publish', 'draft', 'pending', 'private')
+                 GROUP BY pm.meta_value",
+                ...$ids
+            );
+
+            $rows = $wpdb->get_results($sql);
+            $map = [];
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $vid = absint($row->variation_id ?? 0);
+                    $pid = absint($row->product_id ?? 0);
+                    if ($vid > 0 && $pid > 0) {
+                        $map[$vid] = $pid;
+                    }
+                }
+            }
+            return $map;
+        }
+
+        private static function computeVariationSku(WC_Product_Variable $parent, WC_Product_Variation $variation): string
+        {
+            $parent_sku = (string) get_post_meta($parent->get_id(), '_sku', true);
+            $child_sku = (string) get_post_meta($variation->get_id(), '_sku', true);
+
+            if (!$parent_sku && !$child_sku) {
+                $pending_sku = '';
+            } elseif ($parent_sku && !$child_sku) {
+                $attr_slugs = [];
+                foreach ($variation->get_attributes() as $attr_value) {
+                    if ($attr_value) {
+                        $attr_slugs[] = sanitize_title($attr_value);
+                    }
+                }
+                $pending_sku = $parent_sku . ($attr_slugs ? '-' . implode('-', $attr_slugs) : '');
+            } elseif ($parent_sku && $child_sku) {
+                $p = strtoupper($parent_sku);
+                $c = strtoupper($child_sku);
+                $pending_sku = str_starts_with($c, $p) ? $c : $p . '-' . $c;
+            } else {
+                $pending_sku = $child_sku;
+            }
+
+            return strtoupper(trim($pending_sku, '- '));
+        }
+
+        private static function formatPlainPrice($price): string
+        {
+            if ($price === '' || $price === null) {
+                return '';
+            }
+            if (function_exists('wc_price')) {
+                $formatted = wp_strip_all_tags(wc_price((float) $price));
+                return trim(html_entity_decode($formatted, ENT_QUOTES, 'UTF-8'));
+            }
+            return (string) $price;
         }
 
         public static function ajaxSplitProduct(): void
@@ -235,28 +568,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
 
             // SKU（延迟到保存后通过 post_meta 写入，绕过 WC 唯一性验证）
             if (in_array('sku', $copy_fields, true)) {
-                $parent_sku = get_post_meta($parent->get_id(), '_sku', true);
-                $child_sku = get_post_meta($variation->get_id(), '_sku', true);
-
-                if (!$parent_sku && !$child_sku) {
-                    $pending_sku = '';
-                } elseif ($parent_sku && !$child_sku) {
-                    $attr_slugs = [];
-                    foreach ($variation->get_attributes() as $attr_value) {
-                        if ($attr_value) {
-                            $attr_slugs[] = sanitize_title($attr_value);
-                        }
-                    }
-                    $pending_sku = $parent_sku . ($attr_slugs ? '-' . implode('-', $attr_slugs) : '');
-                } elseif ($parent_sku && $child_sku) {
-                    $p = strtoupper($parent_sku);
-                    $c = strtoupper($child_sku);
-                    $pending_sku = str_starts_with($c, $p) ? $c : $p . '-' . $c;
-                } else {
-                    $pending_sku = $child_sku;
-                }
-
-                $pending_sku = strtoupper(trim($pending_sku, '- '));
+                $pending_sku = self::computeVariationSku($parent, $variation);
             }
 
             // GTIN

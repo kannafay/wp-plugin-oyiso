@@ -1926,3 +1926,148 @@ test('ImageMatchModal and WcAlertDialog preserve counts, titles, and danger styl
     await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(doc.querySelector('.oyiso-wc-modal-alert'), null, 'alert dialog unmounts after exit animation');
 });
+
+test('VariationSplitModal loads split preview, auto-expands first product, skips ineligible items, and displays SKU conflict & already-split badges', async t => {
+    const env = createEnv(
+        t,
+        `<div class="wrap">
+            <select id="bulk-action-selector-top"><option value="oyiso_split_variations">拆分变体为单品</option></select>
+            <input type="submit" id="doaction" value="Apply" />
+            <table><tbody id="the-list">
+                <tr><th class="check-column"><input type="checkbox" value="501" checked /></th><td><a class="row-title">Simple Tee</a></td></tr>
+                <tr><th class="check-column"><input type="checkbox" value="502" checked /></th><td><a class="row-title">Hifancy Dream 45K</a></td></tr>
+            </tbody></table>
+        </div>`,
+        window => {
+            window.oyisoSplitConfig = {
+                ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+                action: 'oyiso_wc_variation_split',
+                previewAction: 'oyiso_wc_variation_split_preview',
+                nonce: 'split-preview-nonce',
+                bulkActionKey: 'oyiso_split_variations',
+            };
+            window.eval(splitBridge);
+        }
+    );
+
+    const doc = env.window.document;
+    doc.querySelector('#bulk-action-selector-top').value = 'oyiso_split_variations';
+    doc.querySelector('#doaction').click();
+    await flush();
+
+    // Opens in lg size and immediately sends read-only preview request for reversed selection [502, 501]
+    const popup = doc.querySelector('#oyiso-split-modal');
+    assert.ok(popup);
+    assert.equal(popup.classList.contains('oyiso-wc-modal-popup--lg'), true);
+    assert.equal(env.requests.length, 1);
+    const previewParams = new URLSearchParams(env.requests[0].options.data);
+    assert.equal(previewParams.get('action'), 'oyiso_wc_variation_split_preview');
+    assert.deepEqual(JSON.parse(previewParams.get('product_ids')), [502, 501]);
+
+    const startBtn = popup.querySelector('.oyiso-wc-btn--primary');
+    assert.equal(startBtn.disabled, true, 'disables start button while preview loads');
+
+    env.requests[0].reply({
+        success: true,
+        data: {
+            config: {
+                naming_rule: '{parent} {attr}',
+                new_product_status: 'draft',
+                original_product_action: 'keep',
+                copy_sku: true,
+                copy_price: true,
+                copy_image: true,
+            },
+            permission_error: '',
+            summary: {
+                total_products: 2,
+                eligible_products: 1,
+                skipped_products: 1,
+                create_variations: 1,
+                skip_variations: 1,
+            },
+            products: [
+                {
+                    id: 502,
+                    name: 'Hifancy Dream 45K',
+                    eligible: true,
+                    reason: '',
+                    create_count: 1,
+                    skip_count: 1,
+                    variations: [
+                        {
+                            id: 901,
+                            name: 'Hifancy Dream 45K Black Dragon Ice',
+                            sku: 'HIFANCY-BDI',
+                            sku_conflict: true,
+                            regular_price: '69,00 zł',
+                            sale_price: '59,00 zł',
+                            status: 'draft',
+                            status_forced_draft: false,
+                            image_url: 'https://example.com/bdi.webp',
+                            already_split: false,
+                            existing_product_id: 0,
+                        },
+                        {
+                            id: 902,
+                            name: 'Hifancy Dream 45K Cola Ice',
+                            sku: 'HIFANCY-CI',
+                            sku_conflict: false,
+                            regular_price: '69,00 zł',
+                            sale_price: '',
+                            status: 'draft',
+                            status_forced_draft: false,
+                            image_url: '',
+                            already_split: true,
+                            existing_product_id: 777,
+                        },
+                    ],
+                },
+                {
+                    id: 501,
+                    name: 'Simple Tee',
+                    eligible: false,
+                    reason: '非可变产品',
+                    create_count: 0,
+                    skip_count: 0,
+                    variations: [],
+                },
+            ],
+        },
+    });
+    await flush();
+
+    // Summary strip, config pills, and auto-expanded preview list render accurately
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /预计新建\s*1\s*个单品/);
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /跳过 1 个已拆分/);
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /1 个不可拆分/);
+    assert.match(popup.querySelector('[data-split-preview-summary]').textContent, /保留原商品/);
+    const subRows = popup.querySelectorAll('[data-split-preview-list="502"] .oyiso-wc-split-subrow');
+    assert.equal(subRows.length, 2);
+    assert.match(subRows[0].textContent, /Hifancy Dream 45K Black Dragon Ice/);
+    assert.match(subRows[0].textContent, /HIFANCY-BDI/);
+    assert.match(subRows[0].textContent, /SKU 冲突将加后缀/);
+    assert.match(subRows[1].textContent, /已拆分 #777/);
+    assert.equal(subRows[1].classList.contains('is-already-split'), true);
+    assert.equal(popup.querySelector('[data-split-item="502"]').classList.contains('is-expanded'), true);
+    assert.match(popup.querySelector('[data-split-item="501"]').textContent, /非可变产品/);
+    assert.equal(popup.querySelector('.oyiso-wc-btn--primary').textContent.trim(), '开始拆分 (1)');
+
+    // Clicking start skips ineligible product #501 client-side and only sends split AJAX for #502
+    popup.querySelector('.oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 2, 'only dispatches split AJAX for eligible variable product');
+    const splitParams = new URLSearchParams(env.requests[1].options.data);
+    assert.equal(splitParams.get('action'), 'oyiso_wc_variation_split');
+    assert.equal(splitParams.get('product_id'), '502');
+    assert.equal(popup.querySelector('[data-split-item="502"]').classList.contains('is-expanded'), false, 'collapses preview drawer while running');
+
+    env.requests[1].reply({
+        success: true,
+        data: { message: '产品「Hifancy Dream 45K」拆分完成：成功 1 个，跳过 1 个，失败 0 个', created_ids: [801], errors: [] },
+    });
+    await flush();
+    assert.equal(env.requests.length, 2, 'skips #501 without sending a failing AJAX request');
+    assert.match(popup.querySelector('[data-split-item="501"]').textContent, /非可变产品，已跳过/);
+    assert.match(popup.textContent, /全部完成/);
+});
