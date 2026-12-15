@@ -6,12 +6,62 @@ import { NumberField } from '@base-ui/react/number-field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Switch } from '@base-ui/react/switch';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Eye, EyeOff, Minus, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    Bell,
+    Check,
+    ChevronDown,
+    Columns3,
+    Copy,
+    Eye,
+    EyeOff,
+    File,
+    FileText,
+    Link2,
+    MessageSquare,
+    Minus,
+    Package,
+    Palette,
+    Plus,
+    RefreshCw,
+    Send,
+    Settings,
+    ShoppingCart,
+    SlidersHorizontal,
+    Trash2,
+    X,
+} from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect, SettingsTooltip } from './form-controls';
 import { CodeEditor } from './code-editor';
 import { RichEditor } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
+
+const SETTINGS_TAB_ICONS = {
+    'fas fa-thumbtack': FileText,
+    'fas fa-box': Package,
+    'fas fa-file': File,
+    'fab fa-weixin': MessageSquare,
+    'fab fa-telegram-plane': Send,
+    'fa fa-bell': Bell,
+    'fas fa-bell': Bell,
+    'fa fa-shopping-cart': ShoppingCart,
+    'fas fa-shopping-cart': ShoppingCart,
+    'fas fa-link': Link2,
+    'fas fa-columns': Columns3,
+    'fas fa-cog': Settings,
+    'fas fa-copy': Copy,
+    'fas fa-sliders-h': SlidersHorizontal,
+    'fas fa-palette': Palette,
+};
+
+export function renderSettingsTabIcon(icon) {
+    if (!icon) return null;
+    if (typeof icon !== 'string') return icon;
+    const Icon = SETTINGS_TAB_ICONS[icon.trim()];
+    return Icon ? <Icon size={13.5} strokeWidth={1.85} aria-hidden="true" /> : null;
+}
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const checked = value => value === true || value === 'true' || value === '1' || value === 1;
@@ -1199,7 +1249,10 @@ function GroupField({ field, config }) {
                                                                     {isSelectableTabbedSchema(source) ? (
                                                                         <SettingsSegmentedTabs
                                                                             keyId={key}
-                                                                            tabs={source.tabs}
+                                                                            tabs={source.tabs.map(tab => ({
+                                                                                ...tab,
+                                                                                icon: renderSettingsTabIcon(tab.icon),
+                                                                            }))}
                                                                             name={child.name}
                                                                             value={child.value}
                                                                             renderPanel={tab => (

@@ -7,7 +7,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Toast } from '@base-ui/react/toast';
 import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { SettingsSegmentedTabs, SettingsTooltip, SettingsTooltipProvider } from './form-controls';
-import { SettingControl, syncSettingDependencies } from './setting-controls';
+import { SettingControl, renderSettingsTabIcon, syncSettingDependencies } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
 import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
 import { SettingsOverview } from './settings-overview';
@@ -2558,12 +2558,16 @@ function Settings({ schema, config, form }) {
         );
         const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
         if (field.type === 'tabbed_select') {
+            const tabItems = (field.tab_titles || []).map((title, index) => ({
+                title,
+                value: field.tab_values?.[index] ?? '',
+                icon: renderSettingsTabIcon(field.tab_icons?.[index]),
+            }));
             return createPortal(
                 <SettingsSegmentedTabs
                     key={field.key}
                     keyId={field.key}
-                    titles={field.tab_titles || []}
-                    values={field.tab_values || []}
+                    tabs={tabItems}
                     name={field.name}
                     value={field.value}
                     revertEpoch={fieldEpoch}
@@ -2610,7 +2614,12 @@ function Settings({ schema, config, form }) {
 
     const tabPortals = useMemo(() => schema.tabs.map(tab => {
         const host = document.getElementById(tab.key);
-        return host ? createPortal(<SettingsSegmentedTabs keyId={tab.key} titles={tab.titles} />, host, tab.key) : null;
+        if (!host) return null;
+        const tabItems = (tab.titles || []).map((title, index) => ({
+            title,
+            icon: renderSettingsTabIcon(tab.icons?.[index]),
+        }));
+        return createPortal(<SettingsSegmentedTabs keyId={tab.key} tabs={tabItems} />, host, tab.key);
     }), [schema.tabs]);
 
     return (

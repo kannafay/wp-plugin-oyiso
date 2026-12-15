@@ -3195,18 +3195,21 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     margin-block-start: 12px;
 }
 
-.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting {
+.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
+.oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
     grid-template-columns: 132px minmax(0, 1fr);
     gap: 8px 16px;
     padding-block: 12px;
     border-block-start: 1px solid var(--oyiso-row-border);
 }
 
-.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting:has(> .oyiso-setting-body:only-child) {
+.oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting:has(> .oyiso-setting-body:only-child),
+.oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting:has(> .oyiso-setting-body:only-child) {
     grid-template-columns: minmax(0, 1fr);
 }
 
-.oyiso-settings .oyiso-settings-nested-panel > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
+.oyiso-settings .oyiso-settings-nested-panel > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])),
+.oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
     border-block-start: 0;
     padding-block-start: 0;
 }
@@ -3216,7 +3219,8 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     padding-block-start: 12px;
 }
 
-.oyiso-settings .oyiso-settings-nested-panel > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
+.oyiso-settings .oyiso-settings-nested-panel > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])),
+.oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
     padding-block-end: 0;
 }
 
@@ -3226,7 +3230,8 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 @container oyiso-settings (max-width: 860px) {
-    .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting {
+    .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
         grid-template-columns: minmax(0, 1fr);
     }
 }
@@ -8213,6 +8218,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     }
 
     .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting,
     .oyiso-settings .oyiso-setting-children > .oyiso-setting,
     .oyiso-settings .oyiso-setting-children > .oyiso-setting:first-child,
     .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,

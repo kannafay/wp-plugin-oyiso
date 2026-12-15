@@ -14,9 +14,16 @@
     var request = null;
     var timer = null;
     var stopped = false;
+    var consecutiveFailures = 0;
     var pollInterval = Math.max(1000, Number(config.pollInterval) || 5000);
     var requestTimeout = Math.max(1000, Number(config.requestTimeout) || 10000);
     var retryDelay = Math.max(1000, Number(config.retryDelay) || 5000);
+    var maxRetryDelay = Math.max(retryDelay, 30000);
+
+    function nextFailureDelay() {
+        consecutiveFailures += 1;
+        return Math.min(maxRetryDelay, retryDelay * Math.pow(2, Math.min(3, consecutiveFailures - 1)));
+    }
 
     function collectState() {
         var postIds = [];
@@ -49,6 +56,18 @@
         timer = window.setTimeout(poll, delay);
     }
 
+    function applyUpdatedMarkup(element, html) {
+        var $next = $(html);
+        if (!$next.length) {
+            return;
+        }
+        $next.addClass('is-updated');
+        $(element).replaceWith($next);
+        window.setTimeout(function () {
+            $next.removeClass('is-updated');
+        }, 900);
+    }
+
     function replaceChangedItems(items) {
         if (!items || typeof items !== 'object') {
             return;
@@ -61,9 +80,16 @@
             }
 
             var element = document.querySelector('[data-oyiso-view-metrics][data-post-id="' + postId + '"]');
-            if (element) {
-                $(element).replaceWith(item.html);
+            if (!element) {
+                return;
             }
+
+            // 悬停或键盘聚焦提示框时不直接销毁节点，避免中断当前查看
+            if (element.matches(':hover') || element.contains(document.activeElement)) {
+                return;
+            }
+
+            applyUpdatedMarkup(element, item.html);
         });
     }
 
@@ -96,16 +122,22 @@
 
         currentRequest.done(function (response) {
             if (!response || response.success !== true || !response.data) {
-                nextDelay = retryDelay;
+                nextDelay = nextFailureDelay();
                 return;
             }
 
+            consecutiveFailures = 0;
             replaceChangedItems(response.data.items);
             nextDelay = pollInterval;
         }).fail(function (xhr, status) {
-            if (status !== 'abort') {
-                nextDelay = retryDelay;
+            if (status === 'abort') {
+                return;
             }
+            if (xhr && (xhr.status === 400 || xhr.status === 403)) {
+                stopped = true;
+                return;
+            }
+            nextDelay = nextFailureDelay();
         }).always(function () {
             if (request === currentRequest) {
                 request = null;
@@ -136,7 +168,7 @@
             return;
         }
 
-        schedule(pollInterval);
+        schedule(Math.min(800, pollInterval));
     });
 
     window.addEventListener('pagehide', function () {

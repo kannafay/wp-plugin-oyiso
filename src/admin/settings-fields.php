@@ -223,7 +223,7 @@ final class Oyiso_Admin_Settings_Fields
         }
         if (isset($field['tabs']) && is_array($field['tabs'])) {
             $result['tabs'] = array_map(static function (array $tab): array {
-                $entry = array_intersect_key($tab, array_flip(['value', 'title', 'desc']));
+                $entry = array_intersect_key($tab, array_flip(['value', 'title', 'desc', 'icon']));
                 if (isset($tab['fields']) && is_array($tab['fields'])) {
                     $entry['fields'] = array_map([self::class, 'descriptor'], $tab['fields']);
                 }
@@ -330,6 +330,7 @@ final class Oyiso_Admin_Settings_Fields
             if (self::isSelectableTabbed($field)) {
                 $tabValues = array_map(static fn(array $tab): string => (string) $tab['value'], $field['tabs']);
                 $tabTitles = array_map(static fn(array $tab): string => (string) ($tab['title'] ?? $tab['value']), $field['tabs']);
+                $tabIcons = array_map(static fn(array $tab): string => (string) ($tab['icon'] ?? ''), $field['tabs']);
                 $current = is_scalar($value) ? (string) $value : '';
                 $activeIndex = array_search($current, $tabValues, true);
                 if ($activeIndex === false) {
@@ -350,6 +351,7 @@ final class Oyiso_Admin_Settings_Fields
                 $control['options'] = (object) $options;
                 $control['tab_values'] = $tabValues;
                 $control['tab_titles'] = $tabTitles;
+                $control['tab_icons'] = $tabIcons;
                 $this->controls[] = $control;
 
                 printf('<div id="%1$s" data-setting-control="%1$s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
@@ -371,7 +373,11 @@ final class Oyiso_Admin_Settings_Fields
             }
             $childPrefix = $name !== '' ? $name : $prefix;
             $childValues = is_array($value) ? $value : [];
-            $this->tabs[] = ['key' => $key, 'titles' => array_column($field['tabs'], 'title')];
+            $this->tabs[] = [
+                'key' => $key,
+                'titles' => array_column($field['tabs'], 'title'),
+                'icons' => array_map(static fn(array $tab): string => (string) ($tab['icon'] ?? ''), $field['tabs']),
+            ];
             printf('<div id="%s" class="oyiso-settings-tabbar"></div>', esc_attr($key));
             printf('<div class="oyiso-settings-tab-panels" data-settings-tab-panels="%s">', esc_attr($key));
             foreach ($field['tabs'] as $index => $tab) {

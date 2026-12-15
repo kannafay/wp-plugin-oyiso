@@ -3050,3 +3050,113 @@ test('VariablePreview renders live template preview, reacts to chip insert, clea
     await settle();
     assert.equal(previewValue(), '示例商品');
 });
+
+test('tabbed controls render Lucide icons from PHP icon classes and support two-level cascading switches', async t => {
+    const f = createFixture(t, {
+        extraTabs: [{
+            key: 'oyiso-setting-cvm-tabs',
+            titles: ['文章', '商品', '页面'],
+            icons: ['fas fa-thumbtack', 'fas fa-box', 'fas fa-file'],
+        }],
+        extraFields: [
+            {
+                key: 'oyiso-setting-cvm-post-enabled',
+                id: 'oyiso_content_view_metrics_post_enabled',
+                name: 'oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]',
+                type: 'switcher',
+                title: '记录浏览量',
+                label: '开启后统计文章前台浏览量。',
+                value: true,
+                default: true,
+            },
+            {
+                key: 'oyiso-setting-cvm-post-column',
+                id: 'oyiso_content_view_metrics_post_show_column',
+                name: 'oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_show_column]',
+                type: 'switcher',
+                title: '列表展示',
+                label: '在后台文章列表新增浏览量列，关闭不影响数据采集。',
+                value: true,
+                default: false,
+            },
+            {
+                key: 'oyiso-setting-cvm-post-polling',
+                id: 'oyiso_content_view_metrics_post_polling',
+                name: 'oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_polling]',
+                type: 'switcher',
+                title: '实时轮询刷新',
+                label: '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
+                value: false,
+                default: false,
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="oyiso_content_view_metrics_options">
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">内容类型</span></div>
+                <div class="oyiso-setting-body">
+                    <div id="oyiso-setting-cvm-tabs" class="oyiso-settings-tabbar"></div>
+                    <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-cvm-tabs">
+                        <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-cvm-tabs" data-tab-index="0">
+                            <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_enabled">
+                                <div class="oyiso-setting-title"><span class="oyiso-setting-label">记录浏览量</span></div>
+                                <div class="oyiso-setting-body">
+                                    <div data-setting-control="oyiso-setting-cvm-post-enabled"></div>
+                                    <div class="oyiso-setting-children">
+                                        <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_show_column" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true]]'>
+                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">列表展示</span></div>
+                                            <div class="oyiso-setting-body">
+                                                <div data-setting-control="oyiso-setting-cvm-post-column"></div>
+                                                <div class="oyiso-setting-children">
+                                                    <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_polling" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true],["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_show_column]","==",true]]'>
+                                                        <div class="oyiso-setting-title"><span class="oyiso-setting-label">实时轮询刷新</span></div>
+                                                        <div class="oyiso-setting-body">
+                                                            <div data-setting-control="oyiso-setting-cvm-post-polling"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-cvm-tabs" data-tab-index="1" hidden></div>
+                        <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-cvm-tabs" data-tab-index="2" hidden></div>
+                    </div>
+                </div>
+            </div>
+        `,
+    });
+    await settle();
+
+    const tabButtons = [...f.document.querySelectorAll('#oyiso-setting-cvm-tabs .oyiso-segmented-item')];
+    assert.equal(tabButtons.length, 3, 'renders all three content type tabs');
+    assert.deepEqual(tabButtons.map(btn => btn.textContent.trim()), ['文章', '商品', '页面']);
+    for (const btn of tabButtons) {
+        assert.ok(btn.querySelector('svg'), `tab "${btn.textContent.trim()}" renders a Lucide SVG icon`);
+    }
+
+    const enabledRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_enabled"]');
+    const columnRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_show_column"]');
+    const pollingRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_polling"]');
+    const outerChildren = enabledRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
+    const innerChildren = columnRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
+
+    assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    assert.equal(outerChildren.classList.contains('oyiso-setting-children-empty'), false);
+    assert.equal(innerChildren.classList.contains('oyiso-setting-children-empty'), false);
+
+    // Turning off show_column hides polling while keeping show_column visible
+    columnRow.querySelector('[data-setting-control="oyiso-setting-cvm-post-column"] [role="switch"]').click();
+    await settle();
+    assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+    assert.equal(innerChildren.classList.contains('oyiso-setting-children-empty'), true);
+    assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+
+    // Turning off enabled hides show_column and collapses outer children container
+    enabledRow.querySelector('[data-setting-control="oyiso-setting-cvm-post-enabled"] [role="switch"]').click();
+    await settle();
+    assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+    assert.equal(outerChildren.classList.contains('oyiso-setting-children-empty'), true);
+});
