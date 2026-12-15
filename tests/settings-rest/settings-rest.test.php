@@ -195,6 +195,8 @@ try {
         'oyiso_wc_product_table_options' => ['slug' => 'catalog', 'access_mode' => 'admin'],
         'oyiso_elementor_widgets_options' => ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false],
         'opt-disable-pingback' => true,
+        'opt-editor-post' => 'oyiso',
+        'opt-editor-page' => 'classic',
         'opt-limit-login' => true,
         'opt-login-max-attempts' => 7,
         'opt-registration-captcha' => true,
@@ -243,6 +245,7 @@ try {
         && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']
         && !oyiso_is_elementor_widget_enabled('coupon_lottery'), 'Elementor widget sub-switches must round-trip and filter enabled widgets.');
     $check($v2Data['opt-login-max-attempts'] === 7 && $v2Data['opt-disable-comments-post-types'] === ['post', 'page'], 'Security and comments settings must round-trip.');
+    $check($v2Data['opt-editor-post'] === 'oyiso' && $v2Data['opt-editor-page'] === 'classic', 'Post and page editor modes must round-trip via REST.');
     $check($v2Data['opt-registration-captcha'] === true
         && $v2Data['oyiso_registration_captcha_options']['provider'] === 'turnstile'
         && $v2Data['oyiso_registration_captcha_options']['builtin_accent'] === '#0f766e'

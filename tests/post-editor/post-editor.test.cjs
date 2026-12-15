@@ -1,0 +1,175 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
+const editorBundle = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/post-editor.js'), 'utf8');
+const editorCss = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/post-editor.css'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
+function bootPostEditorDom(t, initialHtml = '<p>Initial content</p>', config = {}) {
+    const dom = new JSDOM(`<!doctype html><html><body class="oyiso-post-editor-active">
+        <form id="post">
+            <div id="oyiso-post-editor-root" class="oyiso-post-editor-host"></div>
+            <div id="postdivrich">
+                <div id="wp-content-wrap">
+                    <textarea id="content" name="content"></textarea>
+                </div>
+            </div>
+        </form>
+    </body></html>`, {
+        url: 'http://vape.local/wp-admin/post.php?post=12&action=edit',
+        pretendToBeVisual: true,
+        runScripts: 'outside-only',
+    });
+    t.after(() => dom.window.close());
+
+    const { window } = dom;
+    const { document } = window;
+    document.getElementById('content').value = initialHtml;
+
+    // ProseMirror/JSDOM layout polyfills
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    if (!window.Range.prototype.getClientRects) {
+        window.Range.prototype.getClientRects = () => [];
+    }
+    if (!window.Range.prototype.getBoundingClientRect) {
+        window.Range.prototype.getBoundingClientRect = () => ({
+            top: 80, bottom: 100, left: 40, right: 120, width: 80, height: 20,
+        });
+    }
+    if (!window.HTMLElement.prototype.scrollIntoView) {
+        window.HTMLElement.prototype.scrollIntoView = () => {};
+    }
+
+    window.oyisoPostEditor = {
+        postId: 12,
+        postType: 'post',
+        effectiveMode: 'oyiso',
+        defaultMode: 'oyiso',
+        isOverride: false,
+        hasComplexBlocks: false,
+        canUpload: true,
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        uploadAction: 'oyiso_post_editor_upload_image',
+        uploadNonce: 'upload-nonce-1',
+        switchUrls: {
+            block: 'http://vape.local/wp-admin/post.php?post=12&action=edit&oyiso_editor=block',
+            classic: 'http://vape.local/wp-admin/post.php?post=12&action=edit&oyiso_editor=classic',
+            oyiso: 'http://vape.local/wp-admin/post.php?post=12&action=edit&oyiso_editor=oyiso',
+        },
+        settingsUrl: 'http://vape.local/wp-admin/plugins.php?page=oyiso#tab=wp-optimize/gutenberg-editor',
+        ...config,
+    };
+
+    for (const src of reactScripts) window.eval(src);
+    window.eval(editorBundle);
+    return dom;
+}
+
+test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts tables & wp.media images, and syncs AI Assistant updates', async t => {
+    const dom = bootPostEditorDom(t, '<h2>Hello Oyiso</h2><p>测试内容段落</p>', {
+        hasComplexBlocks: true,
+    });
+    const { window } = dom;
+    const { document, Event } = window;
+    await new Promise(r => setTimeout(r, 80));
+
+    const shell = document.querySelector('[data-oyiso-post-editor="ready"]');
+    assert.ok(shell, 'post editor shell mounts cleanly');
+    assert.ok(document.querySelector('.oyiso-pe-canvas .ProseMirror'), 'ProseMirror canvas mounted');
+    assert.match(document.querySelector('.oyiso-pe-canvas .ProseMirror').innerHTML, /Hello Oyiso/);
+    assert.ok(document.querySelector('.oyiso-pe-notice'), 'complex Gutenberg block notice displays');
+    assert.match(document.querySelector('.oyiso-pe-status').textContent, /\d+\s*字/);
+
+    // Dismiss complex notice
+    document.querySelector('.oyiso-pe-notice-close').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(document.querySelector('.oyiso-pe-notice'), null, 'complex notice dismisses');
+
+    // Insert 3x3 table via toolbar button and verify contextual table bar + textarea sync
+    document.querySelector('button[aria-label="插入表格 (3×3)"]').click();
+    await new Promise(r => setTimeout(r, 50));
+    const textarea = document.getElementById('content');
+    assert.match(textarea.value, /<table[\s\S]*<th[\s\S]*<td/, 'inserted table syncs HTML into #content');
+    assert.ok(document.querySelector('[data-oyiso-pe-table-bar]'), 'table context bar appears when cursor is inside table');
+
+    // Mock wp.media picker and insert image
+    window.wp = {
+        media() {
+            const handlers = {};
+            return {
+                on(name, cb) { handlers[name] = cb; },
+                open() {
+                    handlers.select?.();
+                },
+                state() {
+                    return {
+                        get() {
+                            return {
+                                first() {
+                                    return {
+                                        toJSON() {
+                                            return {
+                                                url: 'http://vape.local/wp-content/uploads/demo.webp',
+                                                alt: 'Demo cover',
+                                                width: 800,
+                                                height: 600,
+                                            };
+                                        },
+                                    };
+                                },
+                            };
+                        },
+                    };
+                },
+            };
+        },
+    };
+    document.querySelector('button[aria-label="插入图片（媒体库）"]').click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.match(textarea.value, /<img[^>]+demo\.webp/, 'selected wp.media image inserts cleanly into #content');
+
+    // Switch to HTML source mode, edit source, and switch back to visual
+    const htmlTab = [...document.querySelectorAll('.oyiso-pe-seg-btn')].find(b => b.textContent.trim() === 'HTML');
+    const visualTab = [...document.querySelectorAll('.oyiso-pe-seg-btn')].find(b => b.textContent.trim() === '可视化');
+    htmlTab.click();
+    await new Promise(r => setTimeout(r, 30));
+    const sourceBox = document.querySelector('.oyiso-pe-html-source');
+    assert.ok(sourceBox, 'HTML source textarea renders in HTML mode');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(sourceBox, '<h3>源码标题</h3><p>来自源码编辑</p>');
+    sourceBox.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(textarea.value, '<h3>源码标题</h3><p>来自源码编辑</p>');
+
+    visualTab.click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.match(document.querySelector('.oyiso-pe-canvas .ProseMirror').innerHTML, /源码标题/);
+
+    // External AI Assistant fill via #content input event syncs into ProseMirror live
+    textarea.value = '<h2>AI 生成草稿</h2><p>双向同步成功</p>';
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 50));
+    assert.match(document.querySelector('.oyiso-pe-canvas .ProseMirror').innerHTML, /AI 生成草稿/);
+
+    // Fullscreen toggle and Escape exit
+    document.querySelector('button[aria-label="全屏专注"]').click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.ok(shell.classList.contains('is-fullscreen'));
+    assert.ok(document.body.classList.contains('oyiso-post-editor-fullscreen-open'));
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(shell.classList.contains('is-fullscreen'), false);
+
+    // CSS enforces unified Oyiso blue ring and hides legacy #wp-content-wrap cleanly
+    assert.match(editorCss, /--pe-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
+    assert.match(editorCss, /body\.oyiso-post-editor-active #postdivrich #wp-content-wrap/);
+});

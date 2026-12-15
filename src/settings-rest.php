@@ -101,6 +101,8 @@ final class Oyiso_Settings_REST
 
         $schema = [
             // 编辑器与评论
+            'opt-editor-post' => ['type' => 'enum', 'group' => 'editor_comments', 'label' => '文章编辑器', 'enum' => ['block', 'classic', 'oyiso'], 'default' => 'block'],
+            'opt-editor-page' => ['type' => 'enum', 'group' => 'editor_comments', 'label' => '页面编辑器', 'enum' => ['block', 'classic', 'oyiso'], 'default' => 'block'],
             'opt-gutenberg-post' => ['type' => 'bool', 'group' => 'editor_comments', 'label' => '文章禁用区块编辑器', 'default' => false],
             'opt-gutenberg-page' => ['type' => 'bool', 'group' => 'editor_comments', 'label' => '页面禁用区块编辑器', 'default' => false],
             'opt-disable-comments' => ['type' => 'bool', 'group' => 'editor_comments', 'label' => '禁用评论', 'default' => false],

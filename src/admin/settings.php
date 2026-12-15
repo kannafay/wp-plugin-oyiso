@@ -179,9 +179,20 @@ final class Oyiso_Admin_Settings
         $setBadge('plugin-extensions/woocommerce-product-table', $product_count > 0 ? $product_count . '/7 已启用' : '未启用', $product_count > 0 ? 'success' : 'neutral');
 
         // 编辑器与评论
-        $classicEditor = $on('opt-gutenberg-post') || $on('opt-gutenberg-page');
+        $postEditorMode = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('post', $values)
+            : ($on('opt-gutenberg-post') ? 'classic' : 'block');
+        $pageEditorMode = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('page', $values)
+            : ($on('opt-gutenberg-page') ? 'classic' : 'block');
+        $oyisoEditor = $postEditorMode === 'oyiso' || $pageEditorMode === 'oyiso';
+        $classicEditor = $postEditorMode === 'classic' || $pageEditorMode === 'classic';
         $commentsDisabled = $on('opt-disable-comments');
-        if ($classicEditor && $commentsDisabled) {
+        if ($oyisoEditor && $commentsDisabled) {
+            $setBadge('wp-optimize/gutenberg-editor', '橘子编辑器 · 禁评', 'success');
+        } elseif ($oyisoEditor) {
+            $setBadge('wp-optimize/gutenberg-editor', '橘子编辑器', 'success');
+        } elseif ($classicEditor && $commentsDisabled) {
             $setBadge('wp-optimize/gutenberg-editor', '经典 · 禁评', 'success');
         } elseif ($commentsDisabled) {
             $setBadge('wp-optimize/gutenberg-editor', '已禁评论', 'success');

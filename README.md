@@ -66,7 +66,7 @@
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
-| 停用区块编辑器 | `opt-gutenberg-post`、`opt-gutenberg-page` | 布尔值 |
+| 编辑器切换 | `opt-editor-post`、`opt-editor-page`（兼容旧布尔键 `opt-gutenberg-post`、`opt-gutenberg-page`） | 枚举：`block`（区块）/ `classic`（经典）/ `oyiso`（橘子猫头编辑器） |
 | 禁用评论 | `opt-disable-comments`、`opt-disable-comments-scope`、`opt-disable-comments-post-types`、`opt-disable-comments-show-existing`、`opt-disable-comments-xmlrpc`、`opt-disable-comments-rest` | `scope` 为 `selected`/`all`，`post-types` 为内容类型数组，其余为布尔值 |
 | 浏览量统计 | `oyiso_content_view_metrics_options` | 对象内布尔值：文章/商品/页面对应的 `*_enabled`、`*_show_column`、`*_polling` |
 | 第三方插件扩展 | `opt-elementor-widgets`、`oyiso_elementor_widgets_options`、`oyiso_seopress_remove_archive_links` | 前后两项为布尔值；`oyiso_elementor_widgets_options` 为对象内布尔值：`info_card`、`coupon_display`、`coupon_lottery` |

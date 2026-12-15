@@ -22,6 +22,10 @@ const TARGETS = {
     entry: 'src/plugin-extensions/woocommerce-product-table/ui/index.jsx',
     bundle: 'src/plugin-extensions/woocommerce-product-table/assets/js/product-table',
   },
+  'post-editor': {
+    entry: 'src/wp-optimize/gutenberg-editor/ui/post-editor.jsx',
+    bundle: 'src/wp-optimize/gutenberg-editor/assets/post-editor',
+  },
 };
 const targetKey = process.argv[2] && TARGETS[process.argv[2]] ? process.argv[2] : 'agent';
 const target = TARGETS[targetKey];

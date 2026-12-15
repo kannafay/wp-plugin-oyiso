@@ -407,9 +407,19 @@ final class Oyiso_MCP_Server
             + (int) !empty($settings['opt-ban-wp-plugin-auto-update'])
             + (int) !empty($settings['opt-ban-wp-theme-auto-update']);
 
+        $postEditor = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('post', $settings)
+            : (!empty($settings['opt-gutenberg-post']) ? 'classic' : 'block');
+        $pageEditor = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('page', $settings)
+            : (!empty($settings['opt-gutenberg-page']) ? 'classic' : 'block');
+
         $modules = [
             'editor_comments' => [
-                'classic_editor' => !empty($settings['opt-gutenberg-post']) || !empty($settings['opt-gutenberg-page']),
+                'post_editor' => $postEditor,
+                'page_editor' => $pageEditor,
+                'classic_editor' => $postEditor === 'classic' || $pageEditor === 'classic',
+                'oyiso_editor' => $postEditor === 'oyiso' || $pageEditor === 'oyiso',
                 'disable_comments' => !empty($settings['opt-disable-comments']),
             ],
             'security' => [
