@@ -137,9 +137,10 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     await new Promise(r => setTimeout(r, 50));
     assert.match(textarea.value, /<img[^>]+demo\.webp/, 'selected wp.media image inserts cleanly into #content');
 
-    // Switch to HTML source mode, edit source, and switch back to visual
-    const htmlTab = [...document.querySelectorAll('.oyiso-pe-seg-btn')].find(b => b.textContent.trim() === 'HTML');
-    const visualTab = [...document.querySelectorAll('.oyiso-pe-seg-btn')].find(b => b.textContent.trim() === '可视化');
+    // Switch to HTML source mode via Oyiso SettingsSegmentedControl, edit source, and switch back
+    assert.ok(document.querySelector('.oyiso-rich-editor-mode .oyiso-segmented'), 'uses shared Oyiso segmented control');
+    const htmlTab = document.querySelector('[data-editor-mode="html"]');
+    const visualTab = document.querySelector('[data-editor-mode="visual"]');
     htmlTab.click();
     await new Promise(r => setTimeout(r, 30));
     const sourceBox = document.querySelector('.oyiso-pe-html-source');
@@ -169,7 +170,8 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     await new Promise(r => setTimeout(r, 20));
     assert.equal(shell.classList.contains('is-fullscreen'), false);
 
-    // CSS enforces unified Oyiso blue ring and hides legacy #wp-content-wrap cleanly
-    assert.match(editorCss, /--pe-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
+    // CSS enforces unified Oyiso blue ring, shared segmented slider, and hides legacy #wp-content-wrap cleanly
+    assert.match(editorCss, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
+    assert.match(editorCss, /\.oyiso-pe-shell \.oyiso-segmented-slider\s*\{/);
     assert.match(editorCss, /body\.oyiso-post-editor-active #postdivrich #wp-content-wrap/);
 });

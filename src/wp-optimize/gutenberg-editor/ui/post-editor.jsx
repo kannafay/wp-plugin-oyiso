@@ -8,7 +8,6 @@ import {
     AlignRight,
     ArrowLeftRight,
     Bold,
-    ChevronDown,
     Code,
     Code2,
     Columns3,
@@ -16,7 +15,6 @@ import {
     Heading1,
     Heading2,
     Heading3,
-    Heading4,
     Highlighter,
     Image as ImageIcon,
     Italic,
@@ -29,7 +27,6 @@ import {
     Minimize2,
     Minus,
     Palette,
-    Pilcrow,
     Plus,
     Quote,
     Redo2,
@@ -43,6 +40,14 @@ import {
     Unlink,
     X,
 } from 'lucide-react';
+import {
+    SettingsButton,
+    SettingsInput,
+    SettingsSegmentedControl,
+    SettingsSelect,
+    SettingsTooltip,
+    SettingsTooltipProvider,
+} from '../../../admin/ui/form-controls';
 import {
     OyisoHighlight,
     OyisoImage,
@@ -58,10 +63,18 @@ import {
     sanitizeSafeUrl,
 } from './extensions';
 
+const BLOCK_TYPE_ITEMS = [
+    { value: 'p', label: '正文' },
+    { value: 'h1', label: '标题 1' },
+    { value: 'h2', label: '标题 2' },
+    { value: 'h3', label: '标题 3' },
+    { value: 'h4', label: '标题 4' },
+];
+
 const TEXT_COLORS = [
-    { color: '', label: '默认' },
+    { color: '', label: '默认颜色' },
     { color: '#141926', label: '墨黑' },
-    { color: '#475569', label: '石板灰' },
+    { color: '#4c576e', label: '石板灰' },
     { color: '#3858e9', label: '钴蓝' },
     { color: '#0f766e', label: '深青' },
     { color: '#059669', label: '翠绿' },
@@ -70,7 +83,7 @@ const TEXT_COLORS = [
 ];
 
 const HIGHLIGHT_COLORS = [
-    { color: '', label: '无高亮' },
+    { color: '', label: '清除高亮' },
     { color: '#fef08a', label: '柠檬黄' },
     { color: '#bbf7d0', label: '薄荷绿' },
     { color: '#bfdbfe', label: '浅晴蓝' },
@@ -79,7 +92,7 @@ const HIGHLIGHT_COLORS = [
 ];
 
 const CODE_LANGUAGES = [
-    { value: '', label: '纯文本' },
+    { value: 'plain', label: '纯文本' },
     { value: 'html', label: 'HTML' },
     { value: 'css', label: 'CSS' },
     { value: 'javascript', label: 'JavaScript' },
@@ -128,21 +141,22 @@ function extractOutline(editor) {
     return items;
 }
 
-function ToolButton({ active, disabled, title, onClick, children, className = '' }) {
+function ToolbarButton({ active, disabled, label, onClick, children, danger = false }) {
     return (
-        <button
-            type="button"
-            className={`oyiso-pe-btn ${className}`.trim()}
-            data-active={active ? 'true' : undefined}
-            disabled={disabled}
-            title={title}
-            aria-label={title}
-            aria-pressed={active ? 'true' : undefined}
-            onMouseDown={e => e.preventDefault()}
-            onClick={onClick}
-        >
-            {children}
-        </button>
+        <SettingsTooltip content={label}>
+            <button
+                type="button"
+                className={`oyiso-rich-editor-btn ${danger ? 'oyiso-rich-editor-btn--danger' : ''}`.trim()}
+                data-active={active ? 'true' : undefined}
+                disabled={disabled}
+                aria-label={label}
+                aria-pressed={active ? 'true' : 'false'}
+                onMouseDown={e => e.preventDefault()}
+                onClick={onClick}
+            >
+                {children}
+            </button>
+        </SettingsTooltip>
     );
 }
 
@@ -160,11 +174,11 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const [imageUrl, setImageUrl] = useState('');
     const [imageAltDraft, setImageAltDraft] = useState('');
     const [colorOpen, setColorOpen] = useState(false);
-    const [headingOpen, setHeadingOpen] = useState(false);
+    const [alignOpen, setAlignOpen] = useState(false);
     const [outlineOpen, setOutlineOpen] = useState(false);
     const [switchOpen, setSwitchOpen] = useState(false);
-    const [slashState, setSlashState] = useState(null); // { query, from, to, index, top, left }
-    const [bubbleState, setBubbleState] = useState(null); // { top, left }
+    const [slashState, setSlashState] = useState(null);
+    const [bubbleState, setBubbleState] = useState(null);
     const [, setTick] = useState(0);
 
     const rootRef = useRef(null);
@@ -172,6 +186,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
     const lastSyncedRef = useRef(initialHtml);
+    const lastPopoverHasLinkRef = useRef(false);
     const modeRef = useRef(mode);
     modeRef.current = mode;
 
@@ -196,6 +211,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 heading: { levels: [1, 2, 3, 4] },
                 link: {
                     openOnClick: false,
+                    autolink: true,
                     HTMLAttributes: { rel: 'noopener noreferrer' },
                 },
             }),
@@ -211,6 +227,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             OyisoMarkdownPaste,
         ],
         content: initialHtml,
+        immediatelyRender: false,
         onUpdate({ editor: ed }) {
             const html = normalizeEditorHtml(ed.getHTML());
             setHtmlSource(html);
@@ -224,7 +241,6 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 setImageAltDraft(ed.getAttributes('image')?.alt || '');
             }
 
-            // Slash command detection
             const slash = getSlashContext(ed);
             if (slash && rootRef.current) {
                 try {
@@ -245,7 +261,6 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 setSlashState(null);
             }
 
-            // Selection bubble toolbar
             const { selection } = ed.state;
             if (!selection.empty && !ed.isActive('image') && !ed.isActive('codeBlock') && rootRef.current) {
                 try {
@@ -264,6 +279,9 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 setBubbleState(null);
             }
         },
+        onTransaction() {
+            setTick(t => t + 1);
+        },
         onBlur() {
             window.setTimeout(() => setBubbleState(null), 160);
         },
@@ -280,7 +298,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             dirtyRef.current = true;
             setHtmlSource(next);
             if (!editor.isDestroyed) {
-                editor.commands.setContent(next, false);
+                editor.commands.setContent(next, { emitUpdate: false });
                 setTick(t => t + 1);
             }
         };
@@ -331,7 +349,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             setContent: html => {
                 const safe = String(html ?? '');
                 setHtmlSource(safe);
-                editor.commands.setContent(safe, false);
+                editor.commands.setContent(safe, { emitUpdate: false });
                 writeToTextarea(safe, true);
             },
             getSelectionText: () => {
@@ -412,7 +430,6 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         }
     }, [config, editor]);
 
-    // Image drag-and-drop & paste upload handler
     useEffect(() => {
         const el = canvasRef.current;
         if (!el || !config.canUpload) return undefined;
@@ -444,7 +461,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '标题 1',
             hint: '# 标题',
             keywords: 'h1 heading 标题 一级',
-            icon: <Heading1 size={15} strokeWidth={1.9} />,
+            icon: <Heading1 size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleHeading({ level: 1 }).run(),
         },
         {
@@ -452,7 +469,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '标题 2',
             hint: '## 标题',
             keywords: 'h2 heading 标题 二级',
-            icon: <Heading2 size={15} strokeWidth={1.9} />,
+            icon: <Heading2 size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleHeading({ level: 2 }).run(),
         },
         {
@@ -460,7 +477,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '标题 3',
             hint: '### 标题',
             keywords: 'h3 heading 标题 三级',
-            icon: <Heading3 size={15} strokeWidth={1.9} />,
+            icon: <Heading3 size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleHeading({ level: 3 }).run(),
         },
         {
@@ -468,7 +485,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '无序列表',
             hint: '- 列表',
             keywords: 'ul bullet list 列表 无序',
-            icon: <List size={15} strokeWidth={1.9} />,
+            icon: <List size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleBulletList().run(),
         },
         {
@@ -476,7 +493,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '有序列表',
             hint: '1. 列表',
             keywords: 'ol ordered number 列表 有序 编号',
-            icon: <ListOrdered size={15} strokeWidth={1.9} />,
+            icon: <ListOrdered size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleOrderedList().run(),
         },
         {
@@ -484,7 +501,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '插入图片',
             hint: '媒体库',
             keywords: 'img image photo pic media 图片 插图 媒体',
-            icon: <ImageIcon size={15} strokeWidth={1.9} />,
+            icon: <ImageIcon size={14.5} strokeWidth={1.9} />,
             run: () => openMediaLibrary(false),
         },
         {
@@ -492,7 +509,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '插入表格',
             hint: '3 × 3',
             keywords: 'table grid 表格',
-            icon: <TableIcon size={15} strokeWidth={1.9} />,
+            icon: <TableIcon size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
         },
         {
@@ -500,7 +517,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '引用块',
             hint: '> 引用',
             keywords: 'quote blockquote 引用',
-            icon: <Quote size={15} strokeWidth={1.9} />,
+            icon: <Quote size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleBlockquote().run(),
         },
         {
@@ -508,7 +525,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '代码块',
             hint: '```',
             keywords: 'code codeblock pre 代码 代码块',
-            icon: <Code2 size={15} strokeWidth={1.9} />,
+            icon: <Code2 size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().toggleCodeBlock().run(),
         },
         {
@@ -516,7 +533,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             label: '分隔线',
             hint: '---',
             keywords: 'hr divider line 分隔线 分割线',
-            icon: <Minus size={15} strokeWidth={1.9} />,
+            icon: <Minus size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().setHorizontalRule().run(),
         },
     ], [openMediaLibrary]);
@@ -564,16 +581,29 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         if (nextMode === mode) return;
         setSlashState(null);
         setBubbleState(null);
+        setLinkOpen(false);
         if (nextMode === 'html') {
             const currentHtml = editor && !editor.isDestroyed ? normalizeEditorHtml(editor.getHTML()) : htmlSource;
             setHtmlSource(currentHtml);
             setMode('html');
         } else {
             if (editor && !editor.isDestroyed) {
-                editor.commands.setContent(htmlSource, false);
+                editor.commands.setContent(htmlSource, { emitUpdate: false });
             }
             writeToTextarea(htmlSource, true);
             setMode('visual');
+        }
+    }
+
+    function applyBlockType(val) {
+        if (!editor) return;
+        if (val === 'p') {
+            editor.chain().focus().setParagraph().run();
+            return;
+        }
+        const level = Number(String(val).replace('h', ''));
+        if (level >= 1 && level <= 4) {
+            editor.chain().focus().setHeading({ level }).run();
         }
     }
 
@@ -604,751 +634,733 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     }
 
     const isVisual = mode === 'visual';
+    const hasLink = Boolean(editor?.isActive('link'));
+    if (linkOpen) lastPopoverHasLinkRef.current = hasLink;
+    const showRemoveLink = linkOpen ? hasLink : lastPopoverHasLinkRef.current;
+
     const inTable = Boolean(isVisual && editor?.isActive('table'));
     const inImage = Boolean(isVisual && editor?.isActive('image'));
     const inCodeBlock = Boolean(isVisual && editor?.isActive('codeBlock'));
     const activeHeadingLevel = [1, 2, 3, 4].find(l => editor?.isActive('heading', { level: l })) || 0;
-    const blockTypeLabel = activeHeadingLevel ? `标题 ${activeHeadingLevel}` : '正文';
+    const blockTypeValue = activeHeadingLevel ? `h${activeHeadingLevel}` : 'p';
     const stats = countDocumentStats(isVisual ? (editor?.getText({ blockSeparator: '\n' }) || '') : htmlSource.replace(/<[^>]+>/g, ' '));
     const outline = outlineOpen ? extractOutline(editor) : [];
     const currentAlign = editor?.getAttributes('heading')?.textAlign || editor?.getAttributes('paragraph')?.textAlign || 'left';
     const currentImageAlign = inImage ? (editor?.getAttributes('image')?.align || 'none') : 'none';
-    const currentCodeLang = inCodeBlock ? (editor?.getAttributes('codeBlock')?.language || '') : '';
+    const currentCodeLang = inCodeBlock ? (editor?.getAttributes('codeBlock')?.language || 'plain') : 'plain';
+    const AlignIcon = currentAlign === 'center' ? AlignCenter : currentAlign === 'right' ? AlignRight : AlignLeft;
 
     return (
-        <div
-            ref={rootRef}
-            className={`oyiso-pe-shell ${fullscreen ? 'is-fullscreen' : ''}`}
-            data-oyiso-post-editor="ready"
-            data-mode={mode}
-        >
-            <div className="oyiso-pe-toolbar" role="toolbar" aria-label="文章编辑工具栏">
-                <div className="oyiso-pe-toolbar-group">
-                    <ToolButton
-                        title="撤销 (Ctrl+Z)"
-                        disabled={!isVisual || !editor?.can().undo()}
-                        onClick={() => editor?.chain().focus().undo().run()}
-                    >
-                        <Undo2 size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="重做 (Ctrl+Y)"
-                        disabled={!isVisual || !editor?.can().redo()}
-                        onClick={() => editor?.chain().focus().redo().run()}
-                    >
-                        <Redo2 size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                </div>
-
-                <span className="oyiso-pe-sep" aria-hidden="true" />
-
-                {/* Block Type Dropdown */}
-                <div className="oyiso-pe-toolbar-group">
-                    <Popover.Root open={headingOpen} onOpenChange={setHeadingOpen}>
-                        <Popover.Trigger
-                            className="oyiso-pe-btn oyiso-pe-btn--select"
-                            disabled={!isVisual}
+        <SettingsTooltipProvider delay={260}>
+            <div
+                ref={rootRef}
+                className={`oyiso-pe-shell oyiso-rich-editor ${fullscreen ? 'is-fullscreen' : ''}`}
+                data-oyiso-post-editor="ready"
+                data-mode={mode}
+            >
+                <div className="oyiso-pe-toolbar oyiso-rich-editor-toolbar" role="toolbar" aria-label="文章编辑工具栏">
+                    <div className="oyiso-rich-editor-tools">
+                        <SettingsSelect
+                            className="oyiso-pe-block-select"
+                            items={BLOCK_TYPE_ITEMS}
+                            value={blockTypeValue}
+                            disabled={!isVisual || !editor}
                             aria-label="段落与标题级别"
-                            onMouseDown={e => e.preventDefault()}
+                            onValueChange={applyBlockType}
+                        />
+
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+
+                        <ToolbarButton
+                            label="加粗"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('bold'))}
+                            onClick={() => editor?.chain().focus().toggleBold().run()}
                         >
-                            <span>{blockTypeLabel}</span>
-                            <ChevronDown size={13} strokeWidth={2} />
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                            <Popover.Positioner sideOffset={6} align="start" className="oyiso-pe-popover-pos">
-                                <Popover.Popup className="oyiso-pe-menu">
-                                    <button
-                                        type="button"
-                                        className="oyiso-pe-menu-item"
-                                        data-active={!activeHeadingLevel ? 'true' : undefined}
-                                        onClick={() => {
-                                            editor?.chain().focus().setParagraph().run();
-                                            setHeadingOpen(false);
-                                        }}
-                                    >
-                                        <Pilcrow size={14} strokeWidth={1.9} />
-                                        <span>正文</span>
-                                    </button>
-                                    {[
-                                        { level: 1, label: '标题 1', icon: <Heading1 size={14} strokeWidth={1.9} /> },
-                                        { level: 2, label: '标题 2', icon: <Heading2 size={14} strokeWidth={1.9} /> },
-                                        { level: 3, label: '标题 3', icon: <Heading3 size={14} strokeWidth={1.9} /> },
-                                        { level: 4, label: '标题 4', icon: <Heading4 size={14} strokeWidth={1.9} /> },
-                                    ].map(h => (
-                                        <button
-                                            key={h.level}
-                                            type="button"
-                                            className="oyiso-pe-menu-item"
-                                            data-active={activeHeadingLevel === h.level ? 'true' : undefined}
-                                            onClick={() => {
-                                                editor?.chain().focus().toggleHeading({ level: h.level }).run();
-                                                setHeadingOpen(false);
-                                            }}
-                                        >
-                                            {h.icon}
-                                            <span>{h.label}</span>
-                                        </button>
-                                    ))}
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-                </div>
-
-                <span className="oyiso-pe-sep" aria-hidden="true" />
-
-                {/* Inline formatting */}
-                <div className="oyiso-pe-toolbar-group">
-                    <ToolButton
-                        title="粗体 (Ctrl+B)"
-                        disabled={!isVisual}
-                        active={editor?.isActive('bold')}
-                        onClick={() => editor?.chain().focus().toggleBold().run()}
-                    >
-                        <Bold size={15} strokeWidth={2} />
-                    </ToolButton>
-                    <ToolButton
-                        title="斜体 (Ctrl+I)"
-                        disabled={!isVisual}
-                        active={editor?.isActive('italic')}
-                        onClick={() => editor?.chain().focus().toggleItalic().run()}
-                    >
-                        <Italic size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="下划线 (Ctrl+U)"
-                        disabled={!isVisual}
-                        active={editor?.isActive('underline')}
-                        onClick={() => editor?.chain().focus().toggleUnderline().run()}
-                    >
-                        <Underline size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="删除线"
-                        disabled={!isVisual}
-                        active={editor?.isActive('strike')}
-                        onClick={() => editor?.chain().focus().toggleStrike().run()}
-                    >
-                        <Strikethrough size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="行内代码"
-                        disabled={!isVisual}
-                        active={editor?.isActive('code')}
-                        onClick={() => editor?.chain().focus().toggleCode().run()}
-                    >
-                        <Code size={15} strokeWidth={1.9} />
-                    </ToolButton>
-
-                    {/* Color & Highlight */}
-                    <Popover.Root open={colorOpen} onOpenChange={setColorOpen}>
-                        <Popover.Trigger
-                            className="oyiso-pe-btn"
-                            disabled={!isVisual}
-                            data-active={editor?.isActive('textColor') || editor?.isActive('highlight') ? 'true' : undefined}
-                            title="文字颜色与高亮"
-                            aria-label="文字颜色与高亮"
-                            onMouseDown={e => e.preventDefault()}
+                            <Bold size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="斜体"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('italic'))}
+                            onClick={() => editor?.chain().focus().toggleItalic().run()}
                         >
-                            <Palette size={15} strokeWidth={1.9} />
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                            <Popover.Positioner sideOffset={6} align="start" className="oyiso-pe-popover-pos">
-                                <Popover.Popup className="oyiso-pe-color-popover">
-                                    <div className="oyiso-pe-color-label">文字颜色</div>
-                                    <div className="oyiso-pe-swatch-row">
-                                        {TEXT_COLORS.map(item => (
-                                            <button
-                                                key={item.label}
-                                                type="button"
-                                                className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
-                                                title={item.label}
-                                                aria-label={item.label}
-                                                style={item.color ? { background: item.color } : undefined}
-                                                onClick={() => {
-                                                    if (item.color) editor?.chain().focus().setTextColor(item.color).run();
-                                                    else editor?.chain().focus().unsetTextColor().run();
-                                                    setColorOpen(false);
-                                                }}
-                                            >
-                                                {!item.color ? <X size={11} /> : null}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <div className="oyiso-pe-color-label">背景高亮</div>
-                                    <div className="oyiso-pe-swatch-row">
-                                        {HIGHLIGHT_COLORS.map(item => (
-                                            <button
-                                                key={item.label}
-                                                type="button"
-                                                className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
-                                                title={item.label}
-                                                aria-label={item.label}
-                                                style={item.color ? { background: item.color } : undefined}
-                                                onClick={() => {
-                                                    if (item.color) editor?.chain().focus().setHighlight(item.color).run();
-                                                    else editor?.chain().focus().unsetHighlight().run();
-                                                    setColorOpen(false);
-                                                }}
-                                            >
-                                                {!item.color ? <X size={11} /> : null}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-
-                    {/* Link */}
-                    <Popover.Root
-                        open={linkOpen}
-                        onOpenChange={open => {
-                            setLinkOpen(open);
-                            if (open) setLinkUrl(editor?.getAttributes('link')?.href || '');
-                        }}
-                    >
-                        <Popover.Trigger
-                            className="oyiso-pe-btn"
-                            disabled={!isVisual}
-                            data-active={editor?.isActive('link') ? 'true' : undefined}
-                            title="插入或编辑链接"
-                            aria-label="插入或编辑链接"
-                            onMouseDown={e => e.preventDefault()}
+                            <Italic size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="下划线"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('underline'))}
+                            onClick={() => editor?.chain().focus().toggleUnderline().run()}
                         >
-                            <Link2 size={15} strokeWidth={1.9} />
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                            <Popover.Positioner sideOffset={6} align="start" className="oyiso-pe-popover-pos">
-                                <Popover.Popup className="oyiso-pe-input-popover">
-                                    <form onSubmit={applyLink} className="oyiso-pe-inline-form">
-                                        <input
-                                            type="url"
-                                            className="oyiso-pe-input"
-                                            placeholder="https://example.com"
-                                            value={linkUrl}
-                                            onChange={e => setLinkUrl(e.target.value)}
-                                            autoFocus
-                                        />
-                                        <button type="submit" className="oyiso-pe-action-btn is-primary">确定</button>
-                                        {editor?.isActive('link') ? (
-                                            <button
-                                                type="button"
-                                                className="oyiso-pe-action-btn"
-                                                title="移除链接"
-                                                aria-label="移除链接"
-                                                onClick={() => {
-                                                    editor.chain().focus().extendMarkRange('link').unsetLink().run();
-                                                    setLinkOpen(false);
-                                                }}
-                                            >
-                                                <Unlink size={14} />
-                                            </button>
-                                        ) : null}
-                                    </form>
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-                </div>
-
-                <span className="oyiso-pe-sep" aria-hidden="true" />
-
-                {/* Lists & Alignment */}
-                <div className="oyiso-pe-toolbar-group">
-                    <ToolButton
-                        title="无序列表"
-                        disabled={!isVisual}
-                        active={editor?.isActive('bulletList')}
-                        onClick={() => editor?.chain().focus().toggleBulletList().run()}
-                    >
-                        <List size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="有序列表"
-                        disabled={!isVisual}
-                        active={editor?.isActive('orderedList')}
-                        onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-                    >
-                        <ListOrdered size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="左对齐"
-                        disabled={!isVisual}
-                        active={currentAlign === 'left'}
-                        onClick={() => editor?.chain().focus().setTextAlign('left').run()}
-                    >
-                        <AlignLeft size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="居中对齐"
-                        disabled={!isVisual}
-                        active={currentAlign === 'center'}
-                        onClick={() => editor?.chain().focus().setTextAlign('center').run()}
-                    >
-                        <AlignCenter size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="右对齐"
-                        disabled={!isVisual}
-                        active={currentAlign === 'right'}
-                        onClick={() => editor?.chain().focus().setTextAlign('right').run()}
-                    >
-                        <AlignRight size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                </div>
-
-                <span className="oyiso-pe-sep" aria-hidden="true" />
-
-                {/* Block inserts */}
-                <div className="oyiso-pe-toolbar-group">
-                    <Popover.Root open={imageUrlOpen} onOpenChange={setImageUrlOpen}>
-                        <Popover.Trigger
-                            className="oyiso-pe-btn"
-                            disabled={!isVisual}
-                            data-active={inImage ? 'true' : undefined}
-                            title="插入图片（媒体库）"
-                            aria-label="插入图片（媒体库）"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={e => {
-                                if (typeof window.wp?.media === 'function') {
-                                    e.preventDefault();
-                                    openMediaLibrary(false);
-                                } else {
-                                    setImageUrl('');
-                                }
-                            }}
+                            <Underline size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="删除线"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('strike'))}
+                            onClick={() => editor?.chain().focus().toggleStrike().run()}
                         >
-                            <ImageIcon size={15} strokeWidth={1.9} />
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                            <Popover.Positioner sideOffset={6} align="start" className="oyiso-pe-popover-pos">
-                                <Popover.Popup className="oyiso-pe-input-popover">
-                                    <form onSubmit={applyImageUrl} className="oyiso-pe-inline-form">
-                                        <input
-                                            type="url"
-                                            className="oyiso-pe-input"
-                                            placeholder="输入图片地址 https://..."
-                                            value={imageUrl}
-                                            onChange={e => setImageUrl(e.target.value)}
-                                            autoFocus
-                                        />
-                                        <button type="submit" className="oyiso-pe-action-btn is-primary">插入</button>
-                                    </form>
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-                    <ToolButton
-                        title="插入表格 (3×3)"
-                        disabled={!isVisual}
-                        active={inTable}
-                        onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-                    >
-                        <TableIcon size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="引用块"
-                        disabled={!isVisual}
-                        active={editor?.isActive('blockquote')}
-                        onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-                    >
-                        <Quote size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="代码块"
-                        disabled={!isVisual}
-                        active={inCodeBlock}
-                        onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
-                    >
-                        <Code2 size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                    <ToolButton
-                        title="分隔线"
-                        disabled={!isVisual}
-                        onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-                    >
-                        <Minus size={15} strokeWidth={1.9} />
-                    </ToolButton>
-                </div>
-
-                {/* Right utility bar */}
-                <div className="oyiso-pe-toolbar-right">
-                    <Popover.Root open={outlineOpen} onOpenChange={setOutlineOpen}>
-                        <Popover.Trigger
-                            className="oyiso-pe-btn"
-                            disabled={!isVisual}
-                            title="文章大纲"
-                            aria-label="文章大纲"
-                            onMouseDown={e => e.preventDefault()}
+                            <Strikethrough size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="行内代码"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('code'))}
+                            onClick={() => editor?.chain().focus().toggleCode().run()}
                         >
-                            <ListTree size={15} strokeWidth={1.9} />
-                        </Popover.Trigger>
-                        <Popover.Portal>
-                            <Popover.Positioner sideOffset={6} align="end" className="oyiso-pe-popover-pos">
-                                <Popover.Popup className="oyiso-pe-outline-popover">
-                                    <div className="oyiso-pe-outline-head">目录大纲</div>
-                                    {outline.length === 0 ? (
-                                        <div className="oyiso-pe-outline-empty">暂无标题，使用 H1–H4 自动生成大纲</div>
-                                    ) : (
-                                        <div className="oyiso-pe-outline-list">
-                                            {outline.map((item, idx) => (
-                                                <button
-                                                    key={`${item.pos}-${idx}`}
-                                                    type="button"
-                                                    className="oyiso-pe-outline-item"
-                                                    style={{ paddingInlineStart: `${10 + (item.level - 1) * 12}px` }}
-                                                    onClick={() => {
-                                                        editor?.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run();
-                                                        setOutlineOpen(false);
-                                                    }}
-                                                >
-                                                    <span className="oyiso-pe-outline-tag">H{item.level}</span>
-                                                    <span className="oyiso-pe-outline-text">{item.text}</span>
-                                                </button>
+                            <Code size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+
+                        <Popover.Root open={colorOpen} onOpenChange={setColorOpen}>
+                            <SettingsTooltip content="颜色与高亮">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-rich-editor-btn"
+                                    disabled={!isVisual || !editor}
+                                    data-active={isVisual && (editor?.isActive('textColor') || editor?.isActive('highlight')) ? 'true' : undefined}
+                                    aria-label="文字颜色与高亮"
+                                    onMouseDown={e => e.preventDefault()}
+                                >
+                                    <Palette size={14} strokeWidth={2} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12}>
+                                    <Popover.Popup className="oyiso-pe-color-popover oyiso-settings-popup">
+                                        <div className="oyiso-pe-color-label">文字颜色</div>
+                                        <div className="oyiso-pe-swatch-row">
+                                            {TEXT_COLORS.map(item => (
+                                                <SettingsTooltip key={item.label} content={item.label}>
+                                                    <button
+                                                        type="button"
+                                                        className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
+                                                        aria-label={item.label}
+                                                        style={item.color ? { background: item.color } : undefined}
+                                                        onClick={() => {
+                                                            if (item.color) editor?.chain().focus().setTextColor(item.color).run();
+                                                            else editor?.chain().focus().unsetTextColor().run();
+                                                            setColorOpen(false);
+                                                        }}
+                                                    >
+                                                        {!item.color ? <X size={11} aria-hidden="true" /> : null}
+                                                    </button>
+                                                </SettingsTooltip>
                                             ))}
                                         </div>
-                                    )}
-                                </Popover.Popup>
-                            </Popover.Positioner>
-                        </Popover.Portal>
-                    </Popover.Root>
-
-                    <div className="oyiso-pe-segmented" role="tablist" aria-label="编辑视图">
-                        <button
-                            type="button"
-                            role="tab"
-                            className="oyiso-pe-seg-btn"
-                            aria-selected={mode === 'visual' ? 'true' : 'false'}
-                            data-active={mode === 'visual' ? 'true' : undefined}
-                            onClick={() => switchViewMode('visual')}
-                        >
-                            可视化
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            className="oyiso-pe-seg-btn"
-                            aria-selected={mode === 'html' ? 'true' : 'false'}
-                            data-active={mode === 'html' ? 'true' : undefined}
-                            onClick={() => switchViewMode('html')}
-                        >
-                            HTML
-                        </button>
-                    </div>
-
-                    <ToolButton
-                        title={fullscreen ? '退出全屏 (Esc)' : '全屏专注'}
-                        active={fullscreen}
-                        onClick={() => setFullscreen(v => !v)}
-                    >
-                        {fullscreen ? <Minimize2 size={15} strokeWidth={1.9} /> : <Maximize2 size={15} strokeWidth={1.9} />}
-                    </ToolButton>
-
-                    {config.switchUrls ? (
-                        <Popover.Root open={switchOpen} onOpenChange={setSwitchOpen}>
-                            <Popover.Trigger
-                                className="oyiso-pe-btn"
-                                title="切换编辑器"
-                                aria-label="切换编辑器"
-                                onMouseDown={e => e.preventDefault()}
-                            >
-                                <ArrowLeftRight size={14.5} strokeWidth={1.9} />
-                            </Popover.Trigger>
-                            <Popover.Portal>
-                                <Popover.Positioner sideOffset={6} align="end" className="oyiso-pe-popover-pos">
-                                    <Popover.Popup className="oyiso-pe-menu oyiso-pe-menu--wide">
-                                        <a href={config.switchUrls.block} className="oyiso-pe-menu-item">
-                                            <span>临时切回区块编辑器</span>
-                                        </a>
-                                        <a href={config.switchUrls.classic} className="oyiso-pe-menu-item">
-                                            <span>临时切回经典编辑器</span>
-                                        </a>
-                                        {config.settingsUrl ? (
-                                            <>
-                                                <div className="oyiso-pe-menu-divider" />
-                                                <a href={config.settingsUrl} className="oyiso-pe-menu-item">
-                                                    <span>默认编辑器设置</span>
-                                                    <ExternalLink size={12.5} strokeWidth={1.9} />
-                                                </a>
-                                            </>
-                                        ) : null}
+                                        <div className="oyiso-pe-color-label">背景高亮</div>
+                                        <div className="oyiso-pe-swatch-row">
+                                            {HIGHLIGHT_COLORS.map(item => (
+                                                <SettingsTooltip key={item.label} content={item.label}>
+                                                    <button
+                                                        type="button"
+                                                        className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
+                                                        aria-label={item.label}
+                                                        style={item.color ? { background: item.color } : undefined}
+                                                        onClick={() => {
+                                                            if (item.color) editor?.chain().focus().setHighlight(item.color).run();
+                                                            else editor?.chain().focus().unsetHighlight().run();
+                                                            setColorOpen(false);
+                                                        }}
+                                                    >
+                                                        {!item.color ? <X size={11} aria-hidden="true" /> : null}
+                                                    </button>
+                                                </SettingsTooltip>
+                                            ))}
+                                        </div>
                                     </Popover.Popup>
                                 </Popover.Positioner>
                             </Popover.Portal>
                         </Popover.Root>
-                    ) : null}
-                </div>
-            </div>
 
-            {/* Complex Gutenberg Block Protection Notice */}
-            {showComplexNotice ? (
-                <div className="oyiso-pe-notice" role="status">
-                    <TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
-                    <span>检测到内容含区块编辑器专属模块，建议临时切回区块编辑器编辑以免丢失区块结构。</span>
-                    {config.switchUrls?.block ? (
-                        <a href={config.switchUrls.block} className="oyiso-pe-notice-link">切回区块编辑器</a>
-                    ) : null}
-                    <button
-                        type="button"
-                        className="oyiso-pe-notice-close"
-                        aria-label="关闭提示"
-                        onClick={() => setShowComplexNotice(false)}
-                    >
-                        <X size={13} />
-                    </button>
-                </div>
-            ) : null}
-
-            {/* Contextual Table Controls */}
-            {inTable ? (
-                <div className="oyiso-pe-context-bar" data-oyiso-pe-table-bar="">
-                    <span className="oyiso-pe-context-title">
-                        <TableIcon size={13} /> 表格
-                    </span>
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowBefore().run()}>
-                        <Rows3 size={12.5} /> 前插行
-                    </button>
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowAfter().run()}>
-                        <Plus size={12.5} /> 后插行
-                    </button>
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteRow().run()}>
-                        删行
-                    </button>
-                    <span className="oyiso-pe-sep" aria-hidden="true" />
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnBefore().run()}>
-                        <Columns3 size={12.5} /> 左插列
-                    </button>
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnAfter().run()}>
-                        <Plus size={12.5} /> 右插列
-                    </button>
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteColumn().run()}>
-                        删列
-                    </button>
-                    <span className="oyiso-pe-sep" aria-hidden="true" />
-                    <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
-                        表头行
-                    </button>
-                    <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteTable().run()}>
-                        <Trash2 size={12.5} /> 删表
-                    </button>
-                </div>
-            ) : null}
-
-            {/* Contextual Image Controls */}
-            {inImage ? (
-                <div className="oyiso-pe-context-bar" data-oyiso-pe-image-bar="">
-                    <span className="oyiso-pe-context-title">
-                        <ImageIcon size={13} /> 图片
-                    </span>
-                    {[
-                        { value: 'none', label: '默认' },
-                        { value: 'left', label: '左对齐' },
-                        { value: 'center', label: '居中' },
-                        { value: 'right', label: '右对齐' },
-                        { value: 'full', label: '通栏' },
-                    ].map(opt => (
-                        <button
-                            key={opt.value}
-                            type="button"
-                            className="oyiso-pe-chip"
-                            data-active={currentImageAlign === opt.value ? 'true' : undefined}
-                            onClick={() => editor.chain().focus().updateImageAttrs({ align: opt.value }).run()}
+                        <Popover.Root
+                            open={linkOpen}
+                            onOpenChange={open => {
+                                if (open && editor) setLinkUrl(String(editor.getAttributes('link')?.href || ''));
+                                setLinkOpen(open);
+                            }}
                         >
-                            {opt.label}
-                        </button>
-                    ))}
-                    <span className="oyiso-pe-sep" aria-hidden="true" />
-                    <input
-                        type="text"
-                        className="oyiso-pe-alt-input"
-                        placeholder="图片替代文本 (Alt)"
-                        value={imageAltDraft}
-                        onChange={e => {
-                            setImageAltDraft(e.target.value);
-                            editor.commands.updateImageAttrs({ alt: e.target.value });
-                        }}
-                    />
-                    <button type="button" className="oyiso-pe-chip" onClick={() => openMediaLibrary(true)}>
-                        替换
-                    </button>
-                    <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteSelection().run()}>
-                        <Trash2 size={12.5} /> 删除
-                    </button>
-                </div>
-            ) : null}
+                            <SettingsTooltip content="链接">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-rich-editor-btn"
+                                    disabled={!isVisual || !editor}
+                                    data-active={isVisual && hasLink ? 'true' : undefined}
+                                    aria-label="插入或编辑链接"
+                                    aria-pressed={isVisual && hasLink ? 'true' : 'false'}
+                                    onMouseDown={e => e.preventDefault()}
+                                >
+                                    <Link2 size={14} strokeWidth={2} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={12}>
+                                    <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="设置链接地址">
+                                        <form onSubmit={applyLink} className="oyiso-rich-editor-link-row">
+                                            <SettingsInput
+                                                type="url"
+                                                className="oyiso-rich-editor-link-input"
+                                                placeholder="https://example.com"
+                                                value={linkUrl}
+                                                onChange={e => setLinkUrl(e.target.value)}
+                                                autoFocus
+                                            />
+                                            <SettingsButton type="submit" variant="primary" size="sm">
+                                                应用
+                                            </SettingsButton>
+                                            {showRemoveLink ? (
+                                                <SettingsTooltip content="移除链接">
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-rich-editor-btn oyiso-rich-editor-btn--danger"
+                                                        aria-label="移除链接"
+                                                        onClick={() => {
+                                                            editor?.chain().focus().extendMarkRange('link').unsetLink().run();
+                                                            setLinkOpen(false);
+                                                        }}
+                                                    >
+                                                        <Unlink size={14} strokeWidth={2} aria-hidden="true" />
+                                                    </button>
+                                                </SettingsTooltip>
+                                            ) : null}
+                                        </form>
+                                    </Popover.Popup>
+                                </Popover.Positioner>
+                            </Popover.Portal>
+                        </Popover.Root>
 
-            {/* Contextual Code Block Language Bar */}
-            {inCodeBlock ? (
-                <div className="oyiso-pe-context-bar" data-oyiso-pe-code-bar="">
-                    <span className="oyiso-pe-context-title">
-                        <Code2 size={13} /> 代码块语言
-                    </span>
-                    <select
-                        className="oyiso-pe-lang-select"
-                        aria-label="代码块语言"
-                        value={currentCodeLang}
-                        onChange={e => editor.chain().focus().updateAttributes('codeBlock', { language: e.target.value || null }).run()}
-                    >
-                        {CODE_LANGUAGES.map(lang => (
-                            <option key={lang.label} value={lang.value}>{lang.label}</option>
-                        ))}
-                    </select>
-                </div>
-            ) : null}
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
 
-            {/* Editor Surface */}
-            <div
-                ref={canvasRef}
-                className="oyiso-pe-canvas-wrap"
-                onKeyDownCapture={handleCanvasKeyDownCapture}
-            >
-                {isVisual ? (
-                    <EditorContent editor={editor} className="oyiso-pe-canvas" />
-                ) : (
-                    <textarea
-                        className="oyiso-pe-html-source"
-                        aria-label="HTML 源码"
-                        spellCheck={false}
-                        value={htmlSource}
-                        onChange={e => {
-                            setHtmlSource(e.target.value);
-                            writeToTextarea(e.target.value, true);
-                        }}
-                    />
-                )}
-            </div>
-
-            {/* Floating Selection Bubble Toolbar */}
-            {isVisual && bubbleState && !slashState ? (
-                <div
-                    className="oyiso-pe-bubble"
-                    style={{ top: `${bubbleState.top}px`, left: `${bubbleState.left}px` }}
-                    role="toolbar"
-                    aria-label="选区格式工具栏"
-                >
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('bold') ? 'true' : undefined}
-                        title="粗体"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleBold().run()}
-                    >
-                        <Bold size={13.5} strokeWidth={2.2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('italic') ? 'true' : undefined}
-                        title="斜体"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleItalic().run()}
-                    >
-                        <Italic size={13.5} strokeWidth={2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('underline') ? 'true' : undefined}
-                        title="下划线"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleUnderline().run()}
-                    >
-                        <Underline size={13.5} strokeWidth={2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('strike') ? 'true' : undefined}
-                        title="删除线"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleStrike().run()}
-                    >
-                        <Strikethrough size={13.5} strokeWidth={2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('code') ? 'true' : undefined}
-                        title="行内代码"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleCode().run()}
-                    >
-                        <Code size={13.5} strokeWidth={2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('highlight') ? 'true' : undefined}
-                        title="高亮"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => editor?.chain().focus().toggleHighlight('#fef08a').run()}
-                    >
-                        <Highlighter size={13.5} strokeWidth={2} />
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-bubble-btn"
-                        data-active={editor?.isActive('link') ? 'true' : undefined}
-                        title="链接"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => {
-                            setLinkUrl(editor?.getAttributes('link')?.href || '');
-                            setLinkOpen(true);
-                        }}
-                    >
-                        <Link2 size={13.5} strokeWidth={2} />
-                    </button>
-                </div>
-            ) : null}
-
-            {/* Floating Slash Command Menu */}
-            {isVisual && slashState && filteredSlash.length > 0 ? (
-                <div
-                    className="oyiso-pe-slash-menu"
-                    style={{ top: `${slashState.top}px`, left: `${slashState.left}px` }}
-                    role="listbox"
-                    aria-label="快捷插入菜单"
-                    data-oyiso-pe-slash-menu=""
-                >
-                    {filteredSlash.map((item, idx) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            role="option"
-                            aria-selected={idx === slashState.index ? 'true' : 'false'}
-                            className="oyiso-pe-slash-item"
-                            data-selected={idx === slashState.index ? 'true' : undefined}
-                            onMouseDown={e => e.preventDefault()}
-                            onMouseEnter={() => setSlashState(prev => (prev ? { ...prev, index: idx } : null))}
-                            onClick={() => executeSlashItem(item)}
+                        <ToolbarButton
+                            label="无序列表"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('bulletList'))}
+                            onClick={() => editor?.chain().focus().toggleBulletList().run()}
                         >
-                            <span className="oyiso-pe-slash-icon">{item.icon}</span>
-                            <span className="oyiso-pe-slash-label">{item.label}</span>
-                            <span className="oyiso-pe-slash-hint">{item.hint}</span>
-                        </button>
-                    ))}
-                </div>
-            ) : null}
+                            <List size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="有序列表"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('orderedList'))}
+                            onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+                        >
+                            <ListOrdered size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
 
-            {/* Status Bar */}
-            <div className="oyiso-pe-status">
-                <div className="oyiso-pe-status-left">
-                    <span>{stats.words} 字</span>
-                    {stats.minutes > 0 ? <span>约 {stats.minutes} 分钟阅读</span> : null}
-                    {uploading ? (
-                        <span className="oyiso-pe-status-uploading">
-                            <LoaderCircle size={12.5} className="oyiso-pe-spin" /> 正在上传图片…
+                        <Popover.Root open={alignOpen} onOpenChange={setAlignOpen}>
+                            <SettingsTooltip content="对齐方式">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-rich-editor-btn"
+                                    disabled={!isVisual || !editor}
+                                    data-active={isVisual && currentAlign !== 'left' ? 'true' : undefined}
+                                    aria-label="对齐方式"
+                                    onMouseDown={e => e.preventDefault()}
+                                >
+                                    <AlignIcon size={14} strokeWidth={2} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="center" collisionPadding={12}>
+                                    <Popover.Popup className="oyiso-pe-align-popover oyiso-settings-popup">
+                                        {[
+                                            { val: 'left', label: '左对齐', icon: <AlignLeft size={14} strokeWidth={2} /> },
+                                            { val: 'center', label: '居中对齐', icon: <AlignCenter size={14} strokeWidth={2} /> },
+                                            { val: 'right', label: '右对齐', icon: <AlignRight size={14} strokeWidth={2} /> },
+                                        ].map(opt => (
+                                            <SettingsTooltip key={opt.val} content={opt.label}>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-rich-editor-btn"
+                                                    data-active={currentAlign === opt.val ? 'true' : undefined}
+                                                    aria-label={opt.label}
+                                                    onClick={() => {
+                                                        editor?.chain().focus().setTextAlign(opt.val).run();
+                                                        setAlignOpen(false);
+                                                    }}
+                                                >
+                                                    {opt.icon}
+                                                </button>
+                                            </SettingsTooltip>
+                                        ))}
+                                    </Popover.Popup>
+                                </Popover.Positioner>
+                            </Popover.Portal>
+                        </Popover.Root>
+
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+
+                        <Popover.Root open={imageUrlOpen} onOpenChange={setImageUrlOpen}>
+                            <SettingsTooltip content="插入图片（媒体库）">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-rich-editor-btn"
+                                    disabled={!isVisual || !editor}
+                                    data-active={inImage ? 'true' : undefined}
+                                    aria-label="插入图片（媒体库）"
+                                    onMouseDown={e => e.preventDefault()}
+                                    onClick={e => {
+                                        if (typeof window.wp?.media === 'function') {
+                                            e.preventDefault();
+                                            openMediaLibrary(false);
+                                        } else {
+                                            setImageUrl('');
+                                        }
+                                    }}
+                                >
+                                    <ImageIcon size={14} strokeWidth={2} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12}>
+                                    <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="插入图片地址">
+                                        <form onSubmit={applyImageUrl} className="oyiso-rich-editor-link-row">
+                                            <SettingsInput
+                                                type="url"
+                                                className="oyiso-rich-editor-link-input"
+                                                placeholder="输入图片地址 https://..."
+                                                value={imageUrl}
+                                                onChange={e => setImageUrl(e.target.value)}
+                                                autoFocus
+                                            />
+                                            <SettingsButton type="submit" variant="primary" size="sm">
+                                                插入
+                                            </SettingsButton>
+                                        </form>
+                                    </Popover.Popup>
+                                </Popover.Positioner>
+                            </Popover.Portal>
+                        </Popover.Root>
+
+                        <ToolbarButton
+                            label="插入表格 (3×3)"
+                            disabled={!isVisual || !editor}
+                            active={inTable}
+                            onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+                        >
+                            <TableIcon size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="引用"
+                            disabled={!isVisual || !editor}
+                            active={isVisual && Boolean(editor?.isActive('blockquote'))}
+                            onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+                        >
+                            <Quote size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="代码块"
+                            disabled={!isVisual || !editor}
+                            active={inCodeBlock}
+                            onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+                        >
+                            <Code2 size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="分隔线"
+                            disabled={!isVisual || !editor}
+                            onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+                        >
+                            <Minus size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+
+                        <ToolbarButton
+                            label="撤销"
+                            disabled={!isVisual || !editor?.can().undo()}
+                            onClick={() => editor?.chain().focus().undo().run()}
+                        >
+                            <Undo2 size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                        <ToolbarButton
+                            label="重做"
+                            disabled={!isVisual || !editor?.can().redo()}
+                            onClick={() => editor?.chain().focus().redo().run()}
+                        >
+                            <Redo2 size={14} strokeWidth={2} aria-hidden="true" />
+                        </ToolbarButton>
+                    </div>
+
+                    <div className="oyiso-pe-toolbar-right">
+                        <SettingsSegmentedControl
+                            className="oyiso-rich-editor-mode"
+                            ariaLabel="编辑模式"
+                            size="sm"
+                            value={mode}
+                            onValueChange={switchViewMode}
+                            items={[
+                                {
+                                    value: 'visual',
+                                    label: '可视化',
+                                    itemProps: { 'data-editor-mode': 'visual' },
+                                },
+                                {
+                                    value: 'html',
+                                    label: 'HTML',
+                                    icon: <Code2 size={12.5} strokeWidth={2} aria-hidden="true" />,
+                                    itemProps: { 'data-editor-mode': 'html' },
+                                },
+                            ]}
+                        />
+
+                        <Popover.Root open={outlineOpen} onOpenChange={setOutlineOpen}>
+                            <SettingsTooltip content="目录大纲">
+                                <Popover.Trigger
+                                    type="button"
+                                    className="oyiso-rich-editor-btn"
+                                    disabled={!isVisual || !editor}
+                                    aria-label="目录大纲"
+                                    onMouseDown={e => e.preventDefault()}
+                                >
+                                    <ListTree size={14} strokeWidth={2} aria-hidden="true" />
+                                </Popover.Trigger>
+                            </SettingsTooltip>
+                            <Popover.Portal>
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12}>
+                                    <Popover.Popup className="oyiso-pe-outline-popover oyiso-settings-popup">
+                                        <div className="oyiso-pe-outline-head">目录大纲</div>
+                                        {outline.length === 0 ? (
+                                            <div className="oyiso-pe-outline-empty">使用 H1–H4 标题自动生成大纲</div>
+                                        ) : (
+                                            <div className="oyiso-pe-outline-list">
+                                                {outline.map((item, idx) => (
+                                                    <button
+                                                        key={`${item.pos}-${idx}`}
+                                                        type="button"
+                                                        className="oyiso-pe-outline-item"
+                                                        style={{ paddingInlineStart: `${10 + (item.level - 1) * 12}px` }}
+                                                        onClick={() => {
+                                                            editor?.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run();
+                                                            setOutlineOpen(false);
+                                                        }}
+                                                    >
+                                                        <span className="oyiso-pe-outline-tag">H{item.level}</span>
+                                                        <span className="oyiso-pe-outline-text">{item.text}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </Popover.Popup>
+                                </Popover.Positioner>
+                            </Popover.Portal>
+                        </Popover.Root>
+
+                        <ToolbarButton
+                            label={fullscreen ? '退出全屏 (Esc)' : '全屏专注'}
+                            active={fullscreen}
+                            onClick={() => setFullscreen(v => !v)}
+                        >
+                            {fullscreen
+                                ? <Minimize2 size={14} strokeWidth={2} aria-hidden="true" />
+                                : <Maximize2 size={14} strokeWidth={2} aria-hidden="true" />}
+                        </ToolbarButton>
+
+                        {config.switchUrls ? (
+                            <Popover.Root open={switchOpen} onOpenChange={setSwitchOpen}>
+                                <SettingsTooltip content="切换编辑器">
+                                    <Popover.Trigger
+                                        type="button"
+                                        className="oyiso-rich-editor-btn"
+                                        aria-label="切换编辑器"
+                                        onMouseDown={e => e.preventDefault()}
+                                    >
+                                        <ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" />
+                                    </Popover.Trigger>
+                                </SettingsTooltip>
+                                <Popover.Portal>
+                                    <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12}>
+                                        <Popover.Popup className="oyiso-settings-popup oyiso-settings-menu oyiso-pe-switch-menu">
+                                            <a href={config.switchUrls.block} className="oyiso-pe-menu-item">
+                                                <span>临时切回区块编辑器</span>
+                                            </a>
+                                            <a href={config.switchUrls.classic} className="oyiso-pe-menu-item">
+                                                <span>临时切回经典编辑器</span>
+                                            </a>
+                                            {config.settingsUrl ? (
+                                                <>
+                                                    <div className="oyiso-settings-menu-separator" />
+                                                    <a href={config.settingsUrl} className="oyiso-pe-menu-item">
+                                                        <span>默认编辑器设置</span>
+                                                        <ExternalLink size={12.5} strokeWidth={1.9} aria-hidden="true" />
+                                                    </a>
+                                                </>
+                                            ) : null}
+                                        </Popover.Popup>
+                                    </Popover.Positioner>
+                                </Popover.Portal>
+                            </Popover.Root>
+                        ) : null}
+                    </div>
+                </div>
+
+                {/* Complex Gutenberg Block Safety Notice */}
+                {showComplexNotice ? (
+                    <div className="oyiso-pe-notice" role="status">
+                        <TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>检测到内容含区块编辑器专属模块，建议临时切回区块编辑器以免丢失区块结构。</span>
+                        {config.switchUrls?.block ? (
+                            <a href={config.switchUrls.block} className="oyiso-pe-notice-link">切回区块编辑器</a>
+                        ) : null}
+                        <button
+                            type="button"
+                            className="oyiso-pe-notice-close"
+                            aria-label="关闭提示"
+                            onClick={() => setShowComplexNotice(false)}
+                        >
+                            <X size={13} aria-hidden="true" />
+                        </button>
+                    </div>
+                ) : null}
+
+                {/* Contextual Table Bar */}
+                {inTable ? (
+                    <div className="oyiso-pe-context-bar" data-oyiso-pe-table-bar="">
+                        <span className="oyiso-pe-context-title">
+                            <TableIcon size={13} aria-hidden="true" /> 表格
                         </span>
-                    ) : null}
-                    {uploadError ? <span className="oyiso-pe-status-error">{uploadError}</span> : null}
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowBefore().run()}>
+                            <Rows3 size={12.5} aria-hidden="true" /> 前插行
+                        </button>
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowAfter().run()}>
+                            <Plus size={12.5} aria-hidden="true" /> 后插行
+                        </button>
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteRow().run()}>
+                            删行
+                        </button>
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnBefore().run()}>
+                            <Columns3 size={12.5} aria-hidden="true" /> 左插列
+                        </button>
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+                            <Plus size={12.5} aria-hidden="true" /> 右插列
+                        </button>
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteColumn().run()}>
+                            删列
+                        </button>
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
+                            表头行
+                        </button>
+                        <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteTable().run()}>
+                            <Trash2 size={12.5} aria-hidden="true" /> 删表
+                        </button>
+                    </div>
+                ) : null}
+
+                {/* Contextual Image Bar */}
+                {inImage ? (
+                    <div className="oyiso-pe-context-bar" data-oyiso-pe-image-bar="">
+                        <span className="oyiso-pe-context-title">
+                            <ImageIcon size={13} aria-hidden="true" /> 图片
+                        </span>
+                        {[
+                            { value: 'none', label: '默认' },
+                            { value: 'left', label: '左对齐' },
+                            { value: 'center', label: '居中' },
+                            { value: 'right', label: '右对齐' },
+                            { value: 'full', label: '通栏' },
+                        ].map(opt => (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                className="oyiso-pe-chip"
+                                data-active={currentImageAlign === opt.value ? 'true' : undefined}
+                                onClick={() => editor.chain().focus().updateImageAttrs({ align: opt.value }).run()}
+                            >
+                                {opt.label}
+                            </button>
+                        ))}
+                        <span className="oyiso-rich-editor-sep" aria-hidden="true" />
+                        <SettingsInput
+                            type="text"
+                            className="oyiso-pe-alt-input"
+                            placeholder="图片替代文本 (Alt)"
+                            value={imageAltDraft}
+                            onChange={e => {
+                                setImageAltDraft(e.target.value);
+                                editor.commands.updateImageAttrs({ alt: e.target.value });
+                            }}
+                        />
+                        <button type="button" className="oyiso-pe-chip" onClick={() => openMediaLibrary(true)}>
+                            替换
+                        </button>
+                        <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteSelection().run()}>
+                            <Trash2 size={12.5} aria-hidden="true" /> 删除
+                        </button>
+                    </div>
+                ) : null}
+
+                {/* Contextual Code Block Language Bar */}
+                {inCodeBlock ? (
+                    <div className="oyiso-pe-context-bar" data-oyiso-pe-code-bar="">
+                        <span className="oyiso-pe-context-title">
+                            <Code2 size={13} aria-hidden="true" /> 代码块语言
+                        </span>
+                        <SettingsSelect
+                            className="oyiso-pe-lang-select"
+                            items={CODE_LANGUAGES}
+                            value={currentCodeLang}
+                            aria-label="代码块语言"
+                            onValueChange={val => editor.chain().focus().updateAttributes('codeBlock', { language: val === 'plain' ? null : val }).run()}
+                        />
+                    </div>
+                ) : null}
+
+                {/* Editor Surface */}
+                <div
+                    ref={canvasRef}
+                    className="oyiso-pe-canvas-wrap"
+                    onKeyDownCapture={handleCanvasKeyDownCapture}
+                >
+                    {isVisual ? (
+                        <EditorContent editor={editor} className="oyiso-pe-canvas" />
+                    ) : (
+                        <textarea
+                            className="oyiso-pe-html-source"
+                            aria-label="HTML 源码"
+                            spellCheck={false}
+                            value={htmlSource}
+                            onChange={e => {
+                                setHtmlSource(e.target.value);
+                                writeToTextarea(e.target.value, true);
+                            }}
+                        />
+                    )}
                 </div>
-                <div className="oyiso-pe-status-right">
-                    <span>输入 <code>/</code> 插入块 · 支持 Markdown 与粘贴传图</span>
+
+                {/* Floating Selection Bubble */}
+                {isVisual && bubbleState && !slashState ? (
+                    <div
+                        className="oyiso-pe-bubble"
+                        style={{ top: `${bubbleState.top}px`, left: `${bubbleState.left}px` }}
+                        role="toolbar"
+                        aria-label="选区格式工具栏"
+                    >
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('bold') ? 'true' : undefined}
+                            aria-label="加粗"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleBold().run()}
+                        >
+                            <Bold size={13.5} strokeWidth={2.2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('italic') ? 'true' : undefined}
+                            aria-label="斜体"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleItalic().run()}
+                        >
+                            <Italic size={13.5} strokeWidth={2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('underline') ? 'true' : undefined}
+                            aria-label="下划线"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleUnderline().run()}
+                        >
+                            <Underline size={13.5} strokeWidth={2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('strike') ? 'true' : undefined}
+                            aria-label="删除线"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleStrike().run()}
+                        >
+                            <Strikethrough size={13.5} strokeWidth={2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('code') ? 'true' : undefined}
+                            aria-label="行内代码"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleCode().run()}
+                        >
+                            <Code size={13.5} strokeWidth={2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={editor?.isActive('highlight') ? 'true' : undefined}
+                            aria-label="高亮"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor?.chain().focus().toggleHighlight('#fef08a').run()}
+                        >
+                            <Highlighter size={13.5} strokeWidth={2} />
+                        </button>
+                        <button
+                            type="button"
+                            className="oyiso-pe-bubble-btn"
+                            data-active={hasLink ? 'true' : undefined}
+                            aria-label="链接"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => {
+                                setLinkUrl(String(editor?.getAttributes('link')?.href || ''));
+                                setLinkOpen(true);
+                            }}
+                        >
+                            <Link2 size={13.5} strokeWidth={2} />
+                        </button>
+                    </div>
+                ) : null}
+
+                {/* Floating Slash Command Menu */}
+                {isVisual && slashState && filteredSlash.length > 0 ? (
+                    <div
+                        className="oyiso-pe-slash-menu"
+                        style={{ top: `${slashState.top}px`, left: `${slashState.left}px` }}
+                        role="listbox"
+                        aria-label="快捷插入菜单"
+                        data-oyiso-pe-slash-menu=""
+                    >
+                        {filteredSlash.map((item, idx) => (
+                            <button
+                                key={item.id}
+                                type="button"
+                                role="option"
+                                aria-selected={idx === slashState.index ? 'true' : 'false'}
+                                className="oyiso-pe-slash-item"
+                                data-selected={idx === slashState.index ? 'true' : undefined}
+                                onMouseDown={e => e.preventDefault()}
+                                onMouseEnter={() => setSlashState(prev => (prev ? { ...prev, index: idx } : null))}
+                                onClick={() => executeSlashItem(item)}
+                            >
+                                <span className="oyiso-pe-slash-icon">{item.icon}</span>
+                                <span className="oyiso-pe-slash-label">{item.label}</span>
+                                <span className="oyiso-pe-slash-hint">{item.hint}</span>
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
+
+                {/* Status Bar */}
+                <div className="oyiso-pe-status">
+                    <div className="oyiso-pe-status-left">
+                        <span>{stats.words} 字</span>
+                        {stats.minutes > 0 ? <span>约 {stats.minutes} 分钟阅读</span> : null}
+                        {uploading ? (
+                            <span className="oyiso-pe-status-uploading">
+                                <LoaderCircle size={12.5} className="oyiso-pe-spin" aria-hidden="true" /> 正在上传图片…
+                            </span>
+                        ) : null}
+                        {uploadError ? <span className="oyiso-pe-status-error">{uploadError}</span> : null}
+                    </div>
+                    <div className="oyiso-pe-status-right">
+                        <span>输入 <code>/</code> 插入块 · 支持 Markdown 与粘贴传图</span>
+                    </div>
                 </div>
             </div>
-        </div>
+        </SettingsTooltipProvider>
     );
 }
 

@@ -481,7 +481,19 @@ final class Oyiso_Post_Editor
             : (file_exists($baseDir . 'post-editor.js') ? (string) filemtime($baseDir . 'post-editor.js') : '2.0.0');
         $cssVer = file_exists($baseDir . 'post-editor.css') ? (string) filemtime($baseDir . 'post-editor.css') : '2.0.0';
 
-        wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'post-editor.css', [], $cssVer);
+        $osCssFile = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
+        $styleDeps = [];
+        if (file_exists($osCssFile)) {
+            wp_enqueue_style(
+                'oyiso-overlayscrollbars',
+                plugins_url('../../admin/assets/overlayscrollbars.min.css', __FILE__),
+                [],
+                (string) filemtime($osCssFile)
+            );
+            $styleDeps[] = 'oyiso-overlayscrollbars';
+        }
+
+        wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'post-editor.css', $styleDeps, $cssVer);
         wp_enqueue_script(self::ASSET_HANDLE, $baseUrl . 'post-editor.js', $deps, $ver, true);
 
         $post = self::$screenPost;
