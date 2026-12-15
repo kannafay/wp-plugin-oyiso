@@ -1120,3 +1120,95 @@ test('inline +N expand chip toggles collapsed swatches, aria-label and tooltip t
     assert.equal(btn.getAttribute('data-oyiso-tooltip'), 'More');
     assert.equal(hidden.classList.contains('is-collapsed'), true);
 });
+
+test('swatches CSS aligns z-index above WP admin bar/AI assistant, unifies 3px focus rings, and protects active press states', () => {
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\.oyiso-swatch-modal\s*\{[\s\S]*?z-index:\s*170010;/);
+    assert.match(css, /\.oyiso-swatch-toast\s*\{[\s\S]*?z-index:\s*170015;[\s\S]*?visibility:\s*hidden;/);
+    assert.match(css, /\.oyiso-swatch-tooltip\s*\{[\s\S]*?z-index:\s*170020;/);
+    assert.doesNotMatch(css, /\.oyiso-swatch:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/);
+    assert.doesNotMatch(css, /\.oyiso-swatch-toast__close:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/);
+    assert.match(css, /\.oyiso-swatch-modal__close:focus-visible\s*\{/);
+    assert.match(css, /\.oyiso-swatch-qty__btn:focus-visible\s*\{/);
+    assert.match(css, /\.oyiso-swatch-modal__submit:focus-visible\s*\{/);
+    assert.match(css, /\.oyiso-swatch-modal__close:active\s*\{[^}]*transform:\s*scale\(0\.92\)\s*!important;/);
+    assert.match(css, /\.oyiso-swatch-spinner\s*\{\s*animation:\s*none\s*!important;/);
+});
+
+test('hybrid card image swap never overwrites a swatch thumbnail and OOS preselect does not lock modal attributes', async () => {
+    const preloaded = {
+        777: {
+            product_id: 777,
+            title: 'Test Pod',
+            permalink: 'http://vape.local/product/test-pod/',
+            image: '',
+            thumb: '',
+            price_html: '$10',
+            attributes: [
+                {
+                    name: 'pa_flavor',
+                    key: 'attribute_pa_flavor',
+                    label: 'Flavor',
+                    style: 'label',
+                    terms: [
+                        { slug: 'mint', label: 'Mint' },
+                        { slug: 'cola', label: 'Cola' },
+                    ],
+                },
+                {
+                    name: 'pa_nic',
+                    key: 'attribute_pa_nic',
+                    label: 'Nicotine',
+                    style: 'label',
+                    terms: [{ slug: '2', label: '2%' }],
+                },
+            ],
+            variations: [
+                { variation_id: 7771, attributes: { attribute_pa_flavor: 'mint', attribute_pa_nic: '2' }, in_stock: false, is_purchasable: false, price_html: '$10' },
+                { variation_id: 7772, attributes: { attribute_pa_flavor: 'cola', attribute_pa_nic: '2' }, in_stock: true, is_purchasable: true, price_html: '$10' },
+            ],
+        },
+    };
+    const { window, document } = bootDom(`
+        <script type="application/json" id="oyiso-swatch-preload">${JSON.stringify(preloaded)}</script>
+        <li class="product">
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="777" data-oyiso-attr-count="2">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor">
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image is-oos" data-value="mint" data-image="http://vape.local/mint.jpg"><span class="oyiso-swatch__media"><img src="http://vape.local/thumb-mint.jpg" /></span></button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="777" data-oyiso-swatch-mode="hybrid" data-oyiso-tooltip="More">+1</button>
+                </div>
+            </div>
+        </li>
+    `);
+
+    const swatchBtn = document.querySelector('.oyiso-swatch[data-value="mint"]');
+    const thumbImg = swatchBtn.querySelector('img');
+    swatchBtn.click();
+    assert.equal(thumbImg.getAttribute('src'), 'http://vape.local/thumb-mint.jpg', 'must not overwrite swatch thumbnail when card lacks product image');
+
+    const moreBtn = document.querySelector('.oyiso-swatch--more');
+    moreBtn.click();
+    await new Promise(r => setTimeout(r, 30));
+
+    const modal = document.getElementById('oyiso-swatch-modal');
+    assert.ok(modal.classList.contains('is-open'));
+    assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="mint"]').classList.contains('is-selected'), false, 'OOS preselect must be ignored');
+    assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_nic"][data-value="2"]').disabled, false, 'sibling attribute stays selectable');
+
+    // Closing modal restores focus to opener without popping a stray tooltip
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(modal.classList.contains('is-open'), false);
+    assert.equal(modal.getAttribute('aria-hidden'), 'true');
+    assert.equal(document.activeElement, moreBtn);
+    const tip = document.getElementById('oyiso-swatch-tooltip');
+    assert.equal(Boolean(tip && tip.classList.contains('is-visible')), false, 'closing modal must not trigger opener tooltip');
+
+    // Opening and closing synchronously before rAF must not zombie-reopen the modal
+    moreBtn.click();
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(modal.classList.contains('is-open'), false, 'stale rAF must not reopen closed modal');
+});

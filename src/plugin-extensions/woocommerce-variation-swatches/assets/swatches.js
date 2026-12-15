@@ -232,16 +232,29 @@
         return { width: w, height: h };
     }
 
+    function getAdminBarOffset() {
+        const bar = document.getElementById('wpadminbar');
+        if (!bar) return 0;
+        const style = window.getComputedStyle ? window.getComputedStyle(bar) : null;
+        if (style && style.position !== 'fixed') return 0;
+        const rect = bar.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top <= 1 ? Math.ceil(rect.bottom) : 0;
+    }
+
     function computeTooltipPosition(target, size) {
         const rect = target.getBoundingClientRect();
         const tipWidth = size.width;
         const tipHeight = size.height;
         const pad = 8;
+        const topMin = pad + getAdminBarOffset();
         let left = rect.left + rect.width / 2 - tipWidth / 2;
         left = Math.max(pad, Math.min(window.innerWidth - tipWidth - pad, left));
         let top = rect.top - tipHeight - 8;
-        if (top < pad) {
+        if (top < topMin) {
             top = rect.bottom + 8;
+            if (window.innerHeight > 0 && top + tipHeight > window.innerHeight - pad) {
+                top = Math.max(topMin, window.innerHeight - tipHeight - pad);
+            }
         }
         return { x: Math.round(left), y: Math.round(top) };
     }
@@ -386,10 +399,22 @@
             hideTooltip(false);
         }
     });
+    let suppressFocusTooltip = false;
+
     document.addEventListener('focusin', e => {
-        if (isTouchInteraction()) return;
+        if (isTouchInteraction() || suppressFocusTooltip) return;
         const btn = closestEl(e.target, '[data-oyiso-tooltip]');
-        if (btn) showTooltip(btn);
+        if (!btn) return;
+        if (document.activeElement === btn) {
+            try {
+                if (btn.matches && !btn.matches(':focus-visible') && lastPointerType === 'mouse') {
+                    return;
+                }
+            } catch {
+                // Older browsers without :focus-visible
+            }
+        }
+        showTooltip(btn);
     });
     document.addEventListener('focusout', e => {
         if (isTouchInteraction()) return;
@@ -630,7 +655,17 @@
 
     function findCardImage(card) {
         if (!card) return null;
-        return card.querySelector('.wc-block-components-product-image img, .woocommerce-loop-product__link img, .product-element-top img, .attachment-woocommerce_thumbnail, img.wp-post-image, img');
+        const preferred = card.querySelector('.wc-block-components-product-image img, .woocommerce-loop-product__link img, .product-element-top img, .attachment-woocommerce_thumbnail, img.wp-post-image');
+        if (preferred && !preferred.closest('.oyiso-swatches, .oyiso-card-swatches')) {
+            return preferred;
+        }
+        const imgs = card.querySelectorAll('img');
+        for (let i = 0; i < imgs.length; i++) {
+            if (!imgs[i].closest('.oyiso-swatches, .oyiso-card-swatches')) {
+                return imgs[i];
+            }
+        }
+        return null;
     }
 
     function findCardPrice(card) {
@@ -930,7 +965,16 @@
                     swapCardImage(card, img, inlineSwatch.getAttribute('data-srcset') || '', inlineSwatch.getAttribute('data-sizes') || '');
                 }
             } else {
-                swapCardImage(card, '', '', '');
+                const fallbackSelected = Array.from(container.querySelectorAll('.oyiso-swatch[data-value][data-image]')).find(btn => {
+                    const g = btn.closest('.oyiso-swatches');
+                    const k = g ? g.getAttribute('data-oyiso-attr') || '' : '';
+                    return k && st.selected[k] && st.selected[k] === (btn.getAttribute('data-value') || '') && (btn.getAttribute('data-image') || '');
+                });
+                if (fallbackSelected) {
+                    swapCardImage(card, fallbackSelected.getAttribute('data-image') || '', fallbackSelected.getAttribute('data-srcset') || '', fallbackSelected.getAttribute('data-sizes') || '');
+                } else {
+                    swapCardImage(card, '', '', '');
+                }
                 swapCardPrice(card, '');
             }
 
@@ -1038,12 +1082,26 @@
                         tmp.innerHTML = html;
                         if (tmp.firstElementChild) {
                             node.replaceWith(tmp.firstElementChild);
+                        } else if (tmp.childNodes.length > 0) {
+                            node.innerHTML = html;
                         }
                     });
                 } catch {
                     // Ignore third-party non-CSS fragment keys (e.g. jQuery-only selectors)
                 }
             });
+            try {
+                const fragParams = window.wc_cart_fragments_params;
+                if (fragParams && fragParams.fragment_name && window.sessionStorage) {
+                    window.sessionStorage.setItem(fragParams.fragment_name, JSON.stringify(data.fragments));
+                    if (data.cart_hash && fragParams.cart_hash_key) {
+                        window.sessionStorage.setItem(fragParams.cart_hash_key, data.cart_hash);
+                        if (window.localStorage) window.localStorage.setItem(fragParams.cart_hash_key, data.cart_hash);
+                    }
+                }
+            } catch {
+                // Ignore storage quota/privacy mode errors
+            }
         }
 
         // Sync WooCommerce Blocks Mini-Cart store if present
@@ -1100,7 +1158,7 @@
             root.setAttribute('aria-hidden', 'true');
             root.setAttribute('data-oos-behavior', settings.oosBehavior || 'cross');
             root.innerHTML = '<div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>'
-                + '<div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title"></div>';
+                + '<div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title" tabindex="-1"></div>';
             document.body.appendChild(root);
         }
         return root;
@@ -1445,12 +1503,35 @@
         });
     }
 
+    let modalOpenRafSeq = 0;
+
+    function getModalFocusable(dialog) {
+        if (!dialog) return [];
+        return Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+            .filter(el => el.offsetParent !== null || el.getClientRects().length > 0);
+    }
+
+    function cancelSheetDrag() {
+        if (!sheetDrag) return;
+        const drag = sheetDrag;
+        sheetDrag = null;
+        if (drag.dialog) {
+            drag.dialog.classList.remove('is-dragging');
+            drag.dialog.style.transform = '';
+        }
+        if (drag.backdrop) {
+            drag.backdrop.classList.remove('is-dragging');
+            drag.backdrop.style.opacity = '';
+        }
+    }
+
     function renderModal() {
         const root = getModalRoot();
         const dialog = root.querySelector('.oyiso-swatch-modal__dialog');
         if (!dialog) return;
 
         if (!modalState.open) {
+            modalOpenRafSeq += 1;
             clearTimeout(modalSizeTimer);
             modalSizeTimer = null;
             resetDialogSizeStyles(dialog);
@@ -1459,6 +1540,8 @@
             unlockPageScroll();
             return;
         }
+
+        const wasOpen = root.classList.contains('is-open');
 
         if (modalState.loading) {
             destroyModalScrollbar();
@@ -1486,32 +1569,57 @@
         }
 
         lockPageScroll();
+        const rafToken = ++modalOpenRafSeq;
         requestAnimationFrame(() => {
+            if (!modalState.open || rafToken !== modalOpenRafSeq) return;
             root.classList.add('is-open');
             root.setAttribute('aria-hidden', 'false');
+            if (!wasOpen && !root.contains(document.activeElement)) {
+                if (!dialog.hasAttribute('tabindex')) {
+                    dialog.setAttribute('tabindex', '-1');
+                }
+                if (typeof dialog.focus === 'function') {
+                    dialog.focus({ preventScroll: true });
+                }
+            }
         });
     }
 
     function closeModal() {
         modalRequestSeq += 1;
+        modalOpenRafSeq += 1;
+        cancelSheetDrag();
         hideTooltip(true);
+        const opener = modalState.opener;
+        const root = document.getElementById('oyiso-swatch-modal');
         modalState.open = false;
         modalState.submitting = false;
-        renderModal();
-        if (modalState.opener && modalState.opener.isConnected) {
-            modalState.opener.focus({ preventScroll: true });
-        }
         modalState.opener = null;
+        // Move focus out of modal before setting aria-hidden="true" to avoid Chromium focus-descendant warnings
+        if (opener && opener.isConnected && typeof opener.focus === 'function') {
+            suppressFocusTooltip = true;
+            try {
+                opener.focus({ preventScroll: true });
+            } finally {
+                suppressFocusTooltip = false;
+            }
+        } else if (root && root.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        renderModal();
     }
 
     function seedModalSelection(product, preselect) {
         const initial = {};
+        const variations = product.variations || [];
         if (preselect && preselect.attr && preselect.val) {
-            initial[preselect.attr] = preselect.val;
+            if (isTermAvailable(variations, preselect.attr, preselect.val, initial)) {
+                initial[preselect.attr] = preselect.val;
+            }
         }
         (product.attributes || []).forEach(attr => {
             if (!initial[attr.key] && attr.default) {
-                if (isTermAvailable(product.variations || [], attr.key, attr.default, initial)) {
+                if (isTermAvailable(variations, attr.key, attr.default, initial)) {
                     initial[attr.key] = attr.default;
                 }
             }
@@ -1597,7 +1705,7 @@
 
         // Modal swatch click
         const modalSwatch = closestEl(e.target, '[data-oyiso-modal-swatch]');
-        if (modalSwatch && !modalSwatch.disabled && modalState.product) {
+        if (modalSwatch && !modalSwatch.disabled && modalState.product && !modalState.submitting) {
             e.preventDefault();
             handleSwatchClickTooltip(modalSwatch);
             const attrKey = modalSwatch.getAttribute('data-oyiso-modal-swatch') || '';
@@ -1619,7 +1727,7 @@
 
         // Modal quantity click
         const qtyBtn = closestEl(e.target, '[data-oyiso-modal-qty]');
-        if (qtyBtn && !qtyBtn.disabled) {
+        if (qtyBtn && !qtyBtn.disabled && !modalState.submitting) {
             e.preventDefault();
             const delta = parseInt(qtyBtn.getAttribute('data-oyiso-modal-qty') || '0', 10);
             modalState.qty = Math.max(1, modalState.qty + delta);
@@ -1792,6 +1900,23 @@
                 input.blur();
                 return;
             }
+        }
+        if (e.key === 'Tab' && modalState.open) {
+            const root = document.getElementById('oyiso-swatch-modal');
+            const dialog = root && root.querySelector('.oyiso-swatch-modal__dialog');
+            const focusables = getModalFocusable(dialog);
+            if (focusables.length > 0) {
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            }
+            return;
         }
         if (e.key === 'Escape' && modalState.open) {
             closeModal();
@@ -2071,7 +2196,7 @@
     }
     if (window.jQuery) {
         window.jQuery(document).on(
-            'wc_variation_form quick-view-displayed wood-images-loaded wdShopPageInit facetwp-loaded post-load',
+            'wc_variation_form quick-view-displayed wood-images-loaded wdShopPageInit facetwp-loaded post-load elementor/popup/show',
             initDynamicElements
         );
     }

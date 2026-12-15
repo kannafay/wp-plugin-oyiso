@@ -540,6 +540,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'loadError' => oyiso_t('Unable to load product options. Please try again.'),
                     'close' => oyiso_t('Close'),
                     'quantity' => oyiso_t('Quantity'),
+                    'decrease' => oyiso_t('Decrease quantity'),
+                    'increase' => oyiso_t('Increase quantity'),
                     'sku' => oyiso_t('SKU'),
                     'more' => oyiso_t('More'),
                     'less' => oyiso_t('Less'),
@@ -563,7 +565,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             <?php if ($settings['card_mode'] !== 'off'): ?>
                 <div id="oyiso-swatch-modal" class="oyiso-swatch-modal" aria-hidden="true" data-oos-behavior="<?php echo esc_attr($settings['oos_behavior']); ?>">
                     <div class="oyiso-swatch-modal__backdrop" data-oyiso-modal-close></div>
-                    <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title"></div>
+                    <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title" tabindex="-1"></div>
                 </div>
                 <?php
                 if (self::$modalPreloadIds !== []) {

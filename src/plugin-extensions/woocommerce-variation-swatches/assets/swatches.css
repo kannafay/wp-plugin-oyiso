@@ -200,6 +200,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     border-radius: var(--oyiso-swatch-radius) !important;
     box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 0 rgba(17, 24, 39, 0) !important;
     outline: none;
+    float: none !important;
+    text-shadow: none !important;
     cursor: pointer;
     user-select: none;
     vertical-align: middle;
@@ -242,8 +244,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatches .oyiso-swatch:focus-visible {
-    outline: 2px solid var(--oyiso-swatch-accent) !important;
-    outline-offset: 2px;
+    outline: none !important;
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
 }
 
 /* Selected state: bold 2px solid accent ring + clear outer halo + inner white contrast edge; immutable on hover */
@@ -296,11 +300,15 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     transition: filter 200ms var(--oyiso-swatch-ease), opacity 200ms ease;
 }
 
+.oyiso-swatches .oyiso-swatch__media img,
+.oyiso-swatches .oyiso-swatch__thumb img,
 .oyiso-swatch__media img,
 .oyiso-swatch__thumb img {
     display: block !important;
     width: 100% !important;
     height: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
@@ -470,7 +478,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatches .oyiso-swatch--more:focus-visible {
-    outline-color: currentColor !important;
+    outline: none !important;
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
 }
 
 /* Out-of-stock / unavailable states: dim inner media/text only so border & slash stay crisp */
@@ -641,7 +652,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 99998;
+    z-index: 170020;
     padding: 0;
     border-radius: 6px;
     background: #111827;
@@ -713,7 +724,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 99990;
+    z-index: 170010;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -760,12 +771,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     width: 100%;
     max-width: 460px;
     max-height: 86vh;
+    max-height: 86dvh;
     display: flex;
     flex-direction: column;
     background: #ffffff;
     color: var(--oyiso-swatch-text);
     border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 10px;
+    border-radius: 12px;
     box-shadow: 0 22px 48px -12px rgba(15, 23, 42, 0.28);
     overflow: hidden;
     opacity: 0;
@@ -773,6 +785,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     transition:
         opacity 200ms ease,
         transform 240ms var(--oyiso-swatch-ease);
+}
+
+.oyiso-swatch-modal__dialog:focus {
+    outline: none;
 }
 
 .oyiso-swatch-modal.is-open .oyiso-swatch-modal__dialog {
@@ -852,10 +868,20 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     color: inherit !important;
     text-decoration: none !important;
     background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 4px;
+    outline: none;
 }
 
 .oyiso-swatch-modal__title a:hover {
     text-decoration: underline !important;
+}
+
+.oyiso-swatch-modal__title a:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
 }
 
 .oyiso-swatch-modal__price-row {
@@ -948,8 +974,21 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     color: var(--oyiso-swatch-muted) !important;
     line-height: 1 !important;
     box-shadow: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-swatch-modal__close svg,
+.oyiso-swatch-qty__icon,
+.oyiso-swatch-btn-icon,
+.oyiso-swatch-toast__close svg {
+    fill: none !important;
+    stroke: currentColor !important;
 }
 
 .oyiso-swatch-modal__close:hover {
@@ -959,7 +998,15 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatch-modal__close:active {
-    transform: scale(0.92);
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-modal__close:focus-visible {
+    outline: none !important;
+    background: #f1f5f9 !important;
+    color: var(--oyiso-swatch-text) !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
 }
 
 /* Body (OverlayScrollbars v2 host with graceful native fallback) */
@@ -971,6 +1018,27 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     overflow-x: hidden;
     overscroll-behavior-y: contain;
     background: #ffffff;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.36) transparent;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar {
+    width: 10px;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(100, 116, 139, 0.34);
+    background-clip: content-box;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.56);
 }
 
 .oyiso-swatch-modal__body [data-overlayscrollbars-viewport] {
@@ -1092,8 +1160,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 
 .oyiso-swatch-qty:focus-within {
     border-color: var(--oyiso-swatch-accent);
-    box-shadow: 0 0 0 2.5px rgba(17, 24, 39, 0.16);
-    box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
 }
 
 .oyiso-swatch-qty__btn {
@@ -1114,8 +1182,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     color: var(--oyiso-swatch-text) !important;
     line-height: 1 !important;
     box-shadow: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
     cursor: pointer;
-    transition: background-color 140ms ease, transform 100ms ease, opacity 140ms ease;
+    transition: background-color 140ms ease, transform 100ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
 
 .oyiso-swatch-qty__icon {
@@ -1130,7 +1203,14 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatch-qty__btn:active:not(:disabled) {
-    transform: scale(0.92);
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-qty__btn:focus-visible {
+    outline: none !important;
+    background: #f1f5f9 !important;
+    box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.18) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--oyiso-swatch-accent) 32%, transparent) !important;
 }
 
 .oyiso-swatch-qty__btn:disabled {
@@ -1169,6 +1249,8 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 
 .oyiso-swatch-modal__submit {
     flex: 1;
+    width: auto !important;
+    min-width: 0 !important;
     height: 40px !important;
     min-height: 0 !important;
     margin: 0 !important;
@@ -1187,9 +1269,14 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     line-height: 1 !important;
     letter-spacing: normal !important;
     text-transform: none !important;
+    text-shadow: none !important;
+    float: none !important;
     box-shadow: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
     cursor: pointer;
-    transition: filter 150ms ease, opacity 150ms ease, transform 110ms var(--oyiso-swatch-ease);
+    transition: filter 150ms ease, opacity 150ms ease, transform 110ms var(--oyiso-swatch-ease), box-shadow 140ms ease;
 }
 
 .oyiso-swatch-btn-icon {
@@ -1217,7 +1304,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatch-modal__submit:active:not(:disabled) {
-    transform: scale(0.985);
+    transform: scale(0.985) !important;
+}
+
+.oyiso-swatch-modal__submit:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 30%, transparent) !important;
 }
 
 .oyiso-swatch-modal__submit:disabled {
@@ -1230,7 +1323,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     position: fixed;
     left: 50%;
     bottom: 20px;
-    z-index: 99995;
+    z-index: 170015;
     display: inline-flex;
     align-items: center;
     gap: 10px;
@@ -1245,16 +1338,19 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     letter-spacing: normal;
     text-transform: none;
     box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
     transform: translate3d(-50%, 8px, 0);
-    transition: opacity 180ms ease, transform 200ms var(--oyiso-swatch-ease);
+    transition: opacity 180ms ease, transform 200ms var(--oyiso-swatch-ease), visibility 0ms linear 180ms;
 }
 
 .oyiso-swatch-toast.is-visible {
+    visibility: visible;
     opacity: 1;
     pointer-events: auto;
     transform: translate3d(-50%, 0, 0);
+    transition: opacity 180ms ease, transform 200ms var(--oyiso-swatch-ease), visibility 0ms;
 }
 
 .oyiso-swatch-toast a {
@@ -1262,6 +1358,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     text-decoration: underline !important;
     font-weight: 500;
     white-space: nowrap;
+    border-radius: 4px;
+    outline: none;
+}
+
+.oyiso-swatch-toast a:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.45) !important;
 }
 
 .oyiso-swatch-toast__close {
@@ -1306,8 +1409,10 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatch-toast__close:focus-visible {
-    outline: 2px solid #93c5fd !important;
-    outline-offset: 1px;
+    outline: none !important;
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.45) !important;
 }
 
 /* Mobile bottom sheet (< 640px) */
@@ -1320,6 +1425,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     .oyiso-swatch-modal__dialog {
         max-width: none;
         max-height: calc(88vh + 48px);
+        max-height: calc(88dvh + 48px);
         border-radius: 12px 12px 0 0;
         border-bottom: 0;
         padding-bottom: 48px;
@@ -1403,14 +1509,29 @@ html.oyiso-swatch-scroll-lock-no-bar {
 
 @media (prefers-reduced-motion: reduce) {
     .oyiso-swatches .oyiso-swatch,
+    .oyiso-swatches .oyiso-swatch--auto-image::before,
+    .oyiso-swatches .oyiso-swatch--color::before,
+    .oyiso-swatch__media,
+    .oyiso-swatch__color,
     .oyiso-swatch-tooltip,
     .oyiso-swatch-tooltip__text,
     .oyiso-swatch-modal,
     .oyiso-swatch-modal__backdrop,
     .oyiso-swatch-modal__dialog,
+    .oyiso-swatch-modal__header,
+    .oyiso-swatch-modal__group-head,
     .oyiso-swatch-modal__thumb img,
+    .oyiso-swatch-modal__close,
+    .oyiso-swatch-qty,
+    .oyiso-swatch-qty__btn,
+    .oyiso-swatch-modal__submit,
+    .oyiso-swatch-modal__handle::before,
     .oyiso-swatch-toast,
     .oyiso-swatch-toast__close {
         transition-duration: 0.01ms !important;
+    }
+
+    .oyiso-swatch-spinner {
+        animation: none !important;
     }
 }
