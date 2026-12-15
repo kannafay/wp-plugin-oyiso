@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { SettingsCascader, SettingsCheckbox, SettingsSegmentedTabs, SettingsSelect, SettingsTooltip } from './form-controls';
 import { CodeEditor } from './code-editor';
-import { RichEditor } from './rich-editor';
+import { RichEditor, TokenTextInput, resolveFieldTokens } from './rich-editor';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingAfterWidget, SettingWidget } from './settings-widgets';
 
@@ -1560,6 +1560,9 @@ function VariableChips({ variables, targetId, disabled = false }) {
         if (disabled) return;
         const input = document.getElementById(targetId);
         if (!input || input.disabled || input.readOnly) return;
+        if (typeof input.__oyisoInsertToken === 'function' && input.__oyisoInsertToken(token)) {
+            return;
+        }
         const value = input.value ?? '';
         const start = typeof input.selectionStart === 'number' ? input.selectionStart : value.length;
         const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : value.length;
@@ -1648,109 +1651,6 @@ function VariablePreview({ preview, targetId, initialValue = '', revertEpoch = 0
     );
 }
 
-function resolveFieldTokens(field) {
-    const raw = [];
-    if (Array.isArray(field?.tokens)) raw.push(...field.tokens);
-    if (field?.variables && typeof field.variables === 'object') {
-        raw.push(...Object.keys(field.variables));
-    }
-    return [...new Set(raw.map(item => String(item ?? '').trim()).filter(Boolean))]
-        .sort((a, b) => b.length - a.length);
-}
-
-function splitTokenSegments(value, tokens) {
-    const str = String(value ?? '');
-    if (!str || !tokens.length) return str ? [{ text: str, token: false }] : [];
-    const escaped = tokens.map(token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const regex = new RegExp(escaped.join('|'), 'g');
-    const segments = [];
-    let cursor = 0;
-    let match;
-    while ((match = regex.exec(str)) !== null) {
-        if (match.index > cursor) {
-            segments.push({ text: str.slice(cursor, match.index), token: false });
-        }
-        segments.push({ text: match[0], token: true });
-        cursor = match.index + match[0].length;
-    }
-    if (cursor < str.length) {
-        segments.push({ text: str.slice(cursor), token: false });
-    }
-    return segments;
-}
-
-function TokenTextInput({ field, props, tokens }) {
-    const initial = text(field.value);
-    const [value, setValue] = useState(initial);
-    const [composing, setComposing] = useState(false);
-    const inputRef = useRef(null);
-    const trackRef = useRef(null);
-
-    const syncScroll = () => {
-        const input = inputRef.current;
-        const track = trackRef.current;
-        if (!input || !track) return;
-        const left = input.scrollLeft || 0;
-        track.style.transform = left ? `translateX(${-left}px)` : '';
-    };
-
-    useEffect(() => {
-        const input = inputRef.current;
-        if (!input) return undefined;
-        const sync = () => {
-            setValue(input.value ?? '');
-            syncScroll();
-        };
-        const onReset = () => window.requestAnimationFrame(sync);
-        const form = input.form;
-        input.addEventListener('input', sync);
-        input.addEventListener('change', sync);
-        form?.addEventListener('reset', onReset);
-        return () => {
-            input.removeEventListener('input', sync);
-            input.removeEventListener('change', sync);
-            form?.removeEventListener('reset', onReset);
-        };
-    }, []);
-
-    const segments = splitTokenSegments(value, tokens);
-
-    return (
-        <span className="oyiso-setting-input">
-            <span className="oyiso-token-input-wrap" data-composing={composing ? 'true' : undefined}>
-                <span className="oyiso-token-input-mirror" aria-hidden="true">
-                    <span ref={trackRef} className="oyiso-token-input-mirror-track">
-                        {segments.map((seg, index) => (
-                            seg.token
-                                ? <mark key={index} className="oyiso-token-mark" data-oyiso-token={seg.text}>{seg.text}</mark>
-                                : <span key={index}>{seg.text}</span>
-                        ))}
-                        {'\u200b'}
-                    </span>
-                </span>
-                <Input
-                    {...props}
-                    ref={inputRef}
-                    type={field.attributes?.type || 'text'}
-                    className="oyiso-token-input-field"
-                    defaultValue={initial}
-                    onScroll={syncScroll}
-                    onKeyUp={syncScroll}
-                    onClick={syncScroll}
-                    onSelect={syncScroll}
-                    onCompositionStart={() => setComposing(true)}
-                    onCompositionEnd={event => {
-                        setComposing(false);
-                        setValue(event.currentTarget.value ?? '');
-                        syncScroll();
-                    }}
-                />
-            </span>
-            {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
-        </span>
-    );
-}
-
 export function SettingControl({ field, config, scope, onToggleChange, revertEpoch = 0, onOptionsRefreshed, onWidgetDataRefreshed, onNotify }) {
     const props = propsFor(field);
     let control;
@@ -1797,7 +1697,7 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else {
         const highlightTokens = resolveFieldTokens(field);
         control = highlightTokens.length ? (
-            <TokenTextInput field={field} props={props} tokens={highlightTokens} />
+            <TokenTextInput field={field} props={props} tokens={highlightTokens} revertEpoch={revertEpoch} />
         ) : (
             <span className="oyiso-setting-input">
                 <Input {...props} type={field.attributes?.type || 'text'} defaultValue={text(field.value)} />

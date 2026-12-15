@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Popover } from '@base-ui/react/popover';
-import { EditorContent, Extension, useEditor } from '@tiptap/react';
+import { EditorContent, Extension, Node, useEditor } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
@@ -42,7 +42,7 @@ function parseEditorHeight(height) {
     return Number.isFinite(parsed) && parsed >= 100 ? parsed : 180;
 }
 
-function resolveFieldTokens(field) {
+export function resolveFieldTokens(field) {
     const raw = [];
     if (Array.isArray(field?.tokens)) raw.push(...field.tokens);
     if (field?.variables && typeof field.variables === 'object') {
@@ -50,6 +50,76 @@ function resolveFieldTokens(field) {
     }
     return [...new Set(raw.map(item => String(item ?? '').trim()).filter(Boolean))]
         .sort((a, b) => b.length - a.length);
+}
+
+function singleLineDoc(str) {
+    const normalized = String(str ?? '').replace(/[\r\n]+/g, ' ');
+    return {
+        type: 'doc',
+        content: [
+            normalized
+                ? { type: 'paragraph', content: [{ type: 'text', text: normalized }] }
+                : { type: 'paragraph' },
+        ],
+    };
+}
+
+function readSingleLineText(editor) {
+    if (!editor || editor.isDestroyed) return '';
+    return editor.getText({ blockSeparator: ' ' }).replace(/[\r\n]+/g, ' ');
+}
+
+const SingleLineDocument = Node.create({
+    name: 'doc',
+    topNode: true,
+    content: 'paragraph',
+});
+
+function createSingleLineBehaviorExtension() {
+    return Extension.create({
+        name: 'oyisoSingleLine',
+        priority: 1000,
+        addKeyboardShortcuts() {
+            return {
+                Enter: () => true,
+                'Shift-Enter': () => true,
+                'Mod-Enter': () => true,
+            };
+        },
+        addProseMirrorPlugins() {
+            return [
+                new Plugin({
+                    key: new PluginKey('oyisoSingleLine'),
+                    props: {
+                        handleKeyDown(_view, event) {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                return true;
+                            }
+                            return false;
+                        },
+                        handleDOMEvents: {
+                            beforeinput(_view, event) {
+                                if (event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') {
+                                    event.preventDefault();
+                                    return true;
+                                }
+                                return false;
+                            },
+                        },
+                        handlePaste(view, event) {
+                            const plain = event.clipboardData?.getData('text/plain');
+                            if (typeof plain !== 'string') return false;
+                            event.preventDefault();
+                            const flattened = plain.replace(/[\r\n]+/g, ' ');
+                            view.dispatch(view.state.tr.insertText(flattened));
+                            return true;
+                        },
+                    },
+                }),
+            ];
+        },
+    });
 }
 
 function createTokenHighlightExtension(tokens) {
@@ -440,5 +510,181 @@ export function RichEditor({ field, revertEpoch = 0 }) {
                 )}
             </div>
         </div>
+    );
+}
+
+export function TokenTextInput({ field, props, tokens, revertEpoch = 0 }) {
+    const initial = field.value === true
+        ? '1'
+        : (typeof field.value === 'string' || typeof field.value === 'number' ? String(field.value) : '');
+    const [value, setValue] = useState(initial);
+    const inputRef = useRef(null);
+    const lastCommittedRef = useRef(initial);
+    const baselineRef = useRef(initial);
+    const lastRevertRef = useRef(revertEpoch);
+    const syncingFromEditorRef = useRef(false);
+
+    if (baselineRef.current !== initial || lastRevertRef.current !== revertEpoch) {
+        baselineRef.current = initial;
+        lastRevertRef.current = revertEpoch;
+        if (lastCommittedRef.current !== initial) {
+            lastCommittedRef.current = initial;
+            if (value !== initial) setValue(initial);
+        }
+    }
+
+    const tokensKey = (Array.isArray(tokens) ? tokens : resolveFieldTokens(field)).join('\0');
+    const extensions = useMemo(() => {
+        const list = [
+            SingleLineDocument,
+            StarterKit.configure({
+                document: false,
+                blockquote: false,
+                bold: false,
+                bulletList: false,
+                code: false,
+                codeBlock: false,
+                dropcursor: false,
+                gapcursor: false,
+                hardBreak: false,
+                heading: false,
+                horizontalRule: false,
+                italic: false,
+                link: false,
+                listItem: false,
+                listKeymap: false,
+                orderedList: false,
+                strike: false,
+                trailingNode: false,
+                underline: false,
+            }),
+            createSingleLineBehaviorExtension(),
+        ];
+        const tokenList = tokensKey ? tokensKey.split('\0') : [];
+        const tokenExtension = createTokenHighlightExtension(tokenList);
+        if (tokenExtension) list.push(tokenExtension);
+        return list;
+    }, [tokensKey]);
+
+    const writeHiddenInput = useCallback((next, dispatch = true) => {
+        const input = inputRef.current;
+        if (!input) return;
+        const proto = window.HTMLInputElement?.prototype;
+        const setter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
+        syncingFromEditorRef.current = true;
+        try {
+            if (setter) setter.call(input, next);
+            else input.value = next;
+            if (dispatch) {
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } finally {
+            syncingFromEditorRef.current = false;
+        }
+    }, []);
+
+    const editor = useEditor({
+        extensions,
+        content: singleLineDoc(initial),
+        editable: !props.disabled,
+        immediatelyRender: false,
+        editorProps: {
+            attributes: {
+                class: 'oyiso-token-input-prosemirror',
+                role: 'textbox',
+                'aria-multiline': 'false',
+                ...(props['aria-labelledby'] ? { 'aria-labelledby': props['aria-labelledby'] } : {}),
+                ...(props['aria-describedby'] ? { 'aria-describedby': props['aria-describedby'] } : {}),
+                ...(props.disabled ? { 'aria-disabled': 'true' } : {}),
+            },
+        },
+        onUpdate({ editor: instance }) {
+            const next = readSingleLineText(instance);
+            if (next === lastCommittedRef.current) return;
+            lastCommittedRef.current = next;
+            setValue(next);
+            queueMicrotask(() => writeHiddenInput(next, true));
+        },
+    });
+
+    useEffect(() => {
+        if (!editor || editor.isDestroyed) return;
+        editor.setEditable(!props.disabled);
+    }, [editor, props.disabled]);
+
+    useEffect(() => {
+        if (!editor || editor.isDestroyed) return;
+        if (readSingleLineText(editor) !== initial) {
+            editor.commands.setContent(singleLineDoc(initial), { emitUpdate: false });
+        }
+        if (inputRef.current && inputRef.current.value !== initial) {
+            writeHiddenInput(initial, false);
+        }
+    }, [editor, initial, revertEpoch, writeHiddenInput]);
+
+    useEffect(() => {
+        const input = inputRef.current;
+        if (!input) return undefined;
+        const syncFromInput = () => {
+            if (syncingFromEditorRef.current) return;
+            const next = String(input.value ?? '').replace(/[\r\n]+/g, ' ');
+            lastCommittedRef.current = next;
+            setValue(next);
+            if (editor && !editor.isDestroyed && readSingleLineText(editor) !== next) {
+                editor.commands.setContent(singleLineDoc(next), { emitUpdate: false });
+            }
+        };
+        const onReset = () => window.requestAnimationFrame(syncFromInput);
+        const form = input.form;
+        input.__oyisoInsertToken = token => {
+            if (!editor || editor.isDestroyed || props.disabled || !editor.isFocused) return false;
+            editor.chain().focus().insertContent({ type: 'text', text: String(token ?? '') }).run();
+            return true;
+        };
+        input.addEventListener('input', syncFromInput);
+        input.addEventListener('change', syncFromInput);
+        form?.addEventListener('reset', onReset);
+        return () => {
+            delete input.__oyisoInsertToken;
+            input.removeEventListener('input', syncFromInput);
+            input.removeEventListener('change', syncFromInput);
+            form?.removeEventListener('reset', onReset);
+        };
+    }, [editor, props.disabled]);
+
+    function handleShellMouseDown(event) {
+        if (props.disabled || !editor || editor.isDestroyed) return;
+        if (event.target.closest?.('.oyiso-token-input-prosemirror')) return;
+        event.preventDefault();
+        editor.commands.focus('end');
+    }
+
+    return (
+        <span className="oyiso-setting-input">
+            <span
+                className="oyiso-token-input"
+                data-empty={!value ? 'true' : undefined}
+                data-disabled={props.disabled ? 'true' : undefined}
+                onMouseDown={handleShellMouseDown}
+            >
+                <input
+                    ref={inputRef}
+                    id={props.id}
+                    name={props.name}
+                    type="text"
+                    className="oyiso-token-input-sync"
+                    defaultValue={initial}
+                    disabled={props.disabled}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                />
+                {!value && props.placeholder ? (
+                    <span className="oyiso-token-input-placeholder" aria-hidden="true">{props.placeholder}</span>
+                ) : null}
+                <EditorContent editor={editor} className="oyiso-token-input-content" />
+            </span>
+            {field.unit ? <span className="oyiso-setting-unit">{field.unit}</span> : null}
+        </span>
     );
 }

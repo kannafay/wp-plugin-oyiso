@@ -3420,21 +3420,27 @@ test('TokenTextInput and RichEditor highlight configured placeholder tokens inli
     });
     await settle(60);
 
-    const btnWrap = f.document.querySelector('[data-setting-id="age_confirm_button"] .oyiso-token-input-wrap');
-    assert.ok(btnWrap, 'text field with tokens mounts TokenTextInput mirror wrapper');
-    const btnMarks = [...btnWrap.querySelectorAll('.oyiso-token-input-mirror .oyiso-token-mark')];
+    const btnShell = f.document.querySelector('[data-setting-id="age_confirm_button"] .oyiso-token-input');
+    assert.ok(btnShell, 'text field with tokens mounts single-line ProseMirror TokenTextInput');
+    const btnMarks = [...btnShell.querySelectorAll('.oyiso-token-input-prosemirror .oyiso-token-mark')];
     assert.deepEqual(btnMarks.map(el => el.textContent), ['{age}']);
 
-    const input = btnWrap.querySelector('input[name="oyiso[age_confirm_button]"]');
+    const input = btnShell.querySelector('input[name="oyiso[age_confirm_button]"]');
     assert.equal(input.value, 'I am {age}+, Enter');
     input.value = 'Confirm {age} and {age}+';
     input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
-    await settle();
+    await settle(40);
     assert.deepEqual(
-        [...btnWrap.querySelectorAll('.oyiso-token-input-mirror .oyiso-token-mark')].map(el => el.textContent),
+        [...btnShell.querySelectorAll('.oyiso-token-input-prosemirror .oyiso-token-mark')].map(el => el.textContent),
         ['{age}', '{age}'],
-        'mirror updates live as tokens are edited'
+        'single-line ProseMirror token marks update live as input changes'
     );
+
+    // Pressing Enter inside TokenTextInput never splits into a second paragraph
+    const pmEl = btnShell.querySelector('.oyiso-token-input-prosemirror');
+    pmEl.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle();
+    assert.equal(pmEl.querySelectorAll('p').length, 1, 'TokenTextInput stays strictly single-line on Enter');
 
     const editorHost = f.document.querySelector('[data-setting-id="age_message"]');
     const editorHidden = editorHost.querySelector('textarea[name="oyiso[age_message]"]');
