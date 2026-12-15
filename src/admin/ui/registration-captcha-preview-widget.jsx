@@ -309,22 +309,23 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         const clamped = Math.max(0, Math.min(max, px));
         d.currentX = clamped;
         const ratio = max > 0 ? clamped / max : 0;
-        const fillScale = clamped <= 0
+        const fillRatio = clamped <= 0
             ? 0
             : clamped >= max
                 ? 1
                 : Math.min(1, (clamped + handleW * 0.5) / innerW);
-        const spring = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+        const rightClip = ((1 - fillRatio) * 100).toFixed(3);
+        const ease = '280ms cubic-bezier(0.22, 1, 0.36, 1)';
         if (handleRef.current) {
             handleRef.current.style.transition = animate
-                ? `${spring}, background-color 160ms ease, color 160ms ease, box-shadow 150ms ease`
+                ? `transform ${ease}, background-color 160ms ease, color 160ms ease, box-shadow 150ms ease`
                 : 'background-color 120ms ease, color 120ms ease, box-shadow 120ms ease';
             handleRef.current.style.transform = `translate3d(${clamped.toFixed(2)}px, 0, 0)`;
             handleRef.current.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
         }
         if (fillRef.current) {
-            fillRef.current.style.transition = animate ? `${spring}, background-color 180ms ease` : 'none';
-            fillRef.current.style.transform = `scaleX(${fillScale.toFixed(4)})`;
+            fillRef.current.style.transition = animate ? `clip-path ${ease}, background-color 180ms ease` : 'none';
+            fillRef.current.style.clipPath = `inset(0 ${rightClip}% 0 0 round 6px)`;
         }
         if (promptRef.current) {
             promptRef.current.style.opacity = isDragging ? String(Math.max(0, 1 - ratio * 1.65).toFixed(3)) : '';

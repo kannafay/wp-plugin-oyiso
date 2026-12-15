@@ -111,7 +111,7 @@
     min-height: 44px;
     padding: 3px;
     border: 1px solid var(--oyiso-rc-border);
-    border-radius: 9px;
+    border-radius: 10px;
     background: var(--oyiso-rc-track);
     overflow: hidden;
     user-select: none;
@@ -150,15 +150,14 @@
     inset: 3px;
     border-radius: 6px;
     background: var(--oyiso-rc-fill-bg);
-    transform-origin: left center;
-    transform: scaleX(0);
-    will-change: transform;
+    clip-path: inset(0 100% 0 0 round 6px);
+    will-change: clip-path;
     pointer-events: none;
     transition: background-color 180ms ease;
 }
 
 .oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-fill {
-    transform: scaleX(1) !important;
+    clip-path: inset(0 0% 0 0 round 6px) !important;
     background: var(--oyiso-rc-success-bg);
 }
 
@@ -256,14 +255,16 @@
     display: none !important;
 }
 
-.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:hover:not(:disabled) {
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="idle"] button.oyiso-captcha-handle:hover:not(:disabled) {
     background: var(--oyiso-rc-handle-bg) !important;
     color: var(--oyiso-rc-primary) !important;
     box-shadow: var(--oyiso-rc-handle-shadow-hover) !important;
 }
 
 .oyiso-captcha-field .oyiso-captcha-slider[data-state="dragging"] button.oyiso-captcha-handle,
-.oyiso-captcha-field .oyiso-captcha-slider[data-state="verifying"] button.oyiso-captcha-handle {
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="dragging"] button.oyiso-captcha-handle:hover,
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verifying"] button.oyiso-captcha-handle,
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verifying"] button.oyiso-captcha-handle:hover {
     background: var(--oyiso-rc-primary) !important;
     color: var(--oyiso-rc-primary-fg) !important;
     box-shadow: 0 3px 10px -2px var(--oyiso-rc-ring), 0 1px 2px rgba(15, 23, 42, 0.14) !important;

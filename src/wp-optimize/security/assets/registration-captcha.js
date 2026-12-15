@@ -175,16 +175,17 @@
             var clamped = Math.max(0, Math.min(max, px));
             currentX = clamped;
             var ratio = max > 0 ? clamped / max : 0;
-            var fillScale = clamped <= 0
+            var fillRatio = clamped <= 0
                 ? 0
                 : clamped >= max
                     ? 1
                     : Math.min(1, (clamped + geom.handleW * 0.5) / geom.innerW);
-            var spring = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
-            handle.style.transition = animate ? spring + ', background-color 160ms ease, color 160ms ease, box-shadow 150ms ease' : 'background-color 120ms ease, color 120ms ease, box-shadow 120ms ease';
-            fill.style.transition = animate ? spring + ', background-color 180ms ease' : 'none';
+            var rightClip = ((1 - fillRatio) * 100).toFixed(3);
+            var ease = '280ms cubic-bezier(0.22, 1, 0.36, 1)';
+            handle.style.transition = animate ? 'transform ' + ease + ', background-color 160ms ease, color 160ms ease, box-shadow 150ms ease' : 'background-color 120ms ease, color 120ms ease, box-shadow 120ms ease';
+            fill.style.transition = animate ? 'clip-path ' + ease + ', background-color 180ms ease' : 'none';
             handle.style.transform = 'translate3d(' + clamped.toFixed(2) + 'px, 0, 0)';
-            fill.style.transform = 'scaleX(' + fillScale.toFixed(4) + ')';
+            fill.style.clipPath = 'inset(0 ' + rightClip + '% 0 0 round 6px)';
             if (promptEl && dragging) {
                 promptEl.style.opacity = String(Math.max(0, 1 - ratio * 1.65).toFixed(3));
             } else if (promptEl) {

@@ -210,10 +210,10 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     dom.window.oyisoRegCaptchaRuntime.resetAllWidgets('wc_checkout_register');
     assert.deepEqual(resetIds, ['widget-1'], 'resets only the targeted checkout widget');
 
-    // CSS uses GPU-composited scaleX fill, offscreen honeypot positioning, and universal theme-proof button resets
+    // CSS uses undistorted clip-path fill, offscreen honeypot positioning, and universal theme-proof button resets
     assert.match(runtimeCss, /--oyiso-rc-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.24\)/);
     assert.match(runtimeCss, /\.oyiso-captcha-hp\s*\{[\s\S]*left:\s*-9999px/);
-    assert.match(runtimeCss, /\.oyiso-captcha-fill\s*\{[\s\S]*transform:\s*scaleX\(0\);/);
+    assert.match(runtimeCss, /\.oyiso-captcha-fill\s*\{[\s\S]*clip-path:\s*inset\(0 100% 0 0 round 6px\);/);
     assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle\s*\{[\s\S]*position:\s*absolute !important;[\s\S]*padding:\s*0 !important;/);
     assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle::before[\s\S]*content:\s*none !important;/);
     assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle svg\s*\{[\s\S]*fill:\s*none !important;/);
