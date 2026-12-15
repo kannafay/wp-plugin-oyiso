@@ -206,9 +206,12 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     dom.window.oyisoRegCaptchaRuntime.resetAllWidgets('wc_checkout_register');
     assert.deepEqual(resetIds, ['widget-1'], 'resets only the targeted checkout widget');
 
-    // CSS uses unified blue focus rings and offscreen honeypot positioning
+    // CSS uses unified blue focus rings, offscreen honeypot positioning, and theme-proof button resets
     assert.match(runtimeCss, /--oyiso-rc-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
     assert.match(runtimeCss, /\.oyiso-captcha-hp\s*\{[\s\S]*left:\s*-9999px/);
+    assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle\s*\{[\s\S]*position:\s*absolute !important;[\s\S]*padding:\s*0 !important;/);
+    assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-math button\.oyiso-captcha-refresh\s*\{[\s\S]*min-height:\s*26px !important;[\s\S]*padding:\s*0 !important;/);
+    assert.match(runtimeCss, /\.oyiso-captcha-slider\s*\{[\s\S]*max-width:\s*100%;/);
 });
 
 test('settings preview widget switches languages, modes, themes, and runs real AJAX verification flow', async t => {

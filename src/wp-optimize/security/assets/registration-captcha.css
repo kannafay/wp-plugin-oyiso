@@ -91,11 +91,6 @@
 /* Built-in interactive slider */
 .oyiso-captcha-slider {
     width: 100%;
-    max-width: 340px;
-}
-
-body.login .oyiso-captcha-slider,
-body.login .oyiso-captcha-math {
     max-width: 100%;
 }
 
@@ -165,64 +160,94 @@ body.login .oyiso-captcha-math {
     color: var(--oyiso-rc-danger);
 }
 
-.oyiso-captcha-handle {
-    position: absolute;
-    left: 3px;
-    top: 3px;
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle {
+    position: absolute !important;
+    left: 3px !important;
+    top: 3px !important;
+    right: auto !important;
+    bottom: auto !important;
     z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: var(--oyiso-rc-handle-bg);
-    color: var(--oyiso-rc-fg);
-    box-shadow: var(--oyiso-rc-handle-shadow);
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: var(--oyiso-rc-handle-bg) !important;
+    color: var(--oyiso-rc-fg) !important;
+    box-shadow: var(--oyiso-rc-handle-shadow) !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
     cursor: grab;
     touch-action: none;
-    outline: none;
+    outline: none !important;
+    appearance: none;
+    -webkit-appearance: none;
     transition: background-color 160ms ease, color 160ms ease, box-shadow 150ms ease;
 }
 
-.oyiso-captcha-handle:hover {
-    color: var(--oyiso-rc-primary);
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:hover:not(:disabled) {
+    background: var(--oyiso-rc-handle-bg) !important;
+    color: var(--oyiso-rc-primary) !important;
+    box-shadow: var(--oyiso-rc-handle-shadow) !important;
 }
 
-.oyiso-captcha-handle:active {
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:active:not(:disabled) {
     cursor: grabbing;
 }
 
-.oyiso-captcha-handle:focus-visible {
-    box-shadow: 0 0 0 3px var(--oyiso-rc-ring);
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring) !important;
 }
 
-.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle {
-    background: var(--oyiso-rc-success);
-    color: #ffffff;
-    cursor: default;
-    box-shadow: 0 1px 3px rgba(5, 150, 105, 0.28);
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle,
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle:hover,
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle:disabled {
+    background: var(--oyiso-rc-success) !important;
+    color: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(5, 150, 105, 0.28) !important;
+    opacity: 1 !important;
+    cursor: default !important;
 }
 
-.oyiso-captcha-handle .oyiso-captcha-icon-check {
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    margin: 0;
+    pointer-events: none;
+}
+
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle .oyiso-captcha-icon-arrow {
+    display: block;
+}
+
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle .oyiso-captcha-icon-check {
     display: none;
 }
 
-.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle .oyiso-captcha-icon-arrow {
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle .oyiso-captcha-icon-arrow {
     display: none;
 }
 
-.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle .oyiso-captcha-icon-check {
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle .oyiso-captcha-icon-check {
     display: block;
 }
 
 /* Built-in SVG math challenge */
 .oyiso-captcha-math {
     width: 100%;
-    max-width: 340px;
+    max-width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--oyiso-rc-border);
     border-radius: 8px;
@@ -244,35 +269,57 @@ body.login .oyiso-captcha-math {
     line-height: 1.3;
 }
 
-.oyiso-captcha-refresh {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--oyiso-rc-border);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--oyiso-rc-muted);
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh {
+    position: static !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    width: 26px !important;
+    min-width: 26px !important;
+    max-width: 26px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    max-height: 26px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 1px solid var(--oyiso-rc-border) !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--oyiso-rc-muted) !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    text-transform: none !important;
     cursor: pointer;
-    outline: none;
+    outline: none !important;
+    appearance: none;
+    -webkit-appearance: none;
     transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-captcha-refresh:hover:not(:disabled) {
-    border-color: var(--oyiso-rc-border-hover);
-    background: var(--oyiso-rc-track);
-    color: var(--oyiso-rc-fg);
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    margin: 0;
+    pointer-events: none;
 }
 
-.oyiso-captcha-refresh:focus-visible {
-    border-color: var(--oyiso-rc-primary);
-    box-shadow: 0 0 0 3px var(--oyiso-rc-ring);
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh:hover:not(:disabled) {
+    border-color: var(--oyiso-rc-border-hover) !important;
+    background: var(--oyiso-rc-track) !important;
+    color: var(--oyiso-rc-fg) !important;
+    box-shadow: none !important;
 }
 
-.oyiso-captcha-refresh[data-loading="true"] svg {
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh:focus-visible {
+    border-color: var(--oyiso-rc-primary) !important;
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring) !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh[data-loading="true"] svg {
     animation: oyiso-captcha-spin 700ms linear infinite;
 }
 
@@ -314,10 +361,11 @@ body.login .oyiso-captcha-math {
     stroke-opacity: 0.34;
 }
 
-.oyiso-captcha-math-input {
-    flex: 1 1 auto;
+.oyiso-captcha-field .oyiso-captcha-math input.oyiso-captcha-math-input {
+    flex: 1 1 0;
     min-width: 68px;
-    width: 100%;
+    width: auto !important;
+    max-width: 100%;
     height: 38px !important;
     min-height: 38px !important;
     margin: 0 !important;
@@ -333,11 +381,11 @@ body.login .oyiso-captcha-math {
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-.oyiso-captcha-math-input:hover {
+.oyiso-captcha-field .oyiso-captcha-math input.oyiso-captcha-math-input:hover {
     border-color: var(--oyiso-rc-border-hover) !important;
 }
 
-.oyiso-captcha-math-input:focus {
+.oyiso-captcha-field .oyiso-captcha-math input.oyiso-captcha-math-input:focus {
     border-color: var(--oyiso-rc-primary) !important;
     box-shadow: 0 0 0 3px var(--oyiso-rc-ring) !important;
 }
@@ -371,7 +419,7 @@ body.login .oyiso-turnstile-slot {
 
 @media (prefers-reduced-motion: reduce) {
     .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track,
-    .oyiso-captcha-refresh[data-loading="true"] svg {
+    .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh[data-loading="true"] svg {
         animation: none;
     }
 }
