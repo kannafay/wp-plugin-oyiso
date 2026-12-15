@@ -349,6 +349,10 @@ dialog.oyiso-compliance-dialog.is-closing::backdrop {
     color: var(--oyiso-c-btn-hover-fg);
 }
 
+.oyiso-compliance-dialog:focus {
+    outline: none;
+}
+
 .oyiso-compliance-dialog button:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgb(56 88 233 / 24%);

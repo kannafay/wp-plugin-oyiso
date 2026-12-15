@@ -63,6 +63,7 @@ export function CompliancePopupPreviewWidget({ data, revertEpoch = 0 }) {
     const [modalPayload, setModalPayload] = useState(null);
     const busyRef = useRef(false);
     const containerRef = useRef(null);
+    const popupRef = useRef(null);
 
     const readLiveSettings = useCallback(() => {
         const next = { ...defaults, ...(data?.initial || {}) };
@@ -341,6 +342,8 @@ export function CompliancePopupPreviewWidget({ data, revertEpoch = 0 }) {
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-compliance-backdrop" />
                     <Dialog.Popup
+                        ref={popupRef}
+                        initialFocus={popupRef}
                         className={popupSurfaceClass}
                         data-template={activeModal.template || 'default'}
                         data-theme={activeModal.theme === 'dark' ? 'dark' : 'light'}

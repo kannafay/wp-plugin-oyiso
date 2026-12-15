@@ -21,7 +21,7 @@ function createFrontendDom(t, { config = {}, userAgent = 'Mozilla/5.0 Chrome/130
     const dom = new JSDOM(`<!doctype html><html><body>
         <button id="reopen-cookie" type="button" data-oyiso-cookie-reopen>Cookie Settings</button>
         <div id="oyiso-compliance-root" class="oyiso-compliance-root" data-oyiso-compliance-root data-nosnippet>
-            <dialog id="oyiso-compliance-age-dialog" class="oyiso-compliance-dialog oyiso-compliance-dialog--age" data-oyiso-compliance-age data-template="default" data-theme="light">
+            <dialog id="oyiso-compliance-age-dialog" class="oyiso-compliance-dialog oyiso-compliance-dialog--age" data-oyiso-compliance-age data-template="default" data-theme="light" tabindex="-1">
                 <div class="oyiso-compliance-dialog__content" data-oyiso-age-main>
                     <button type="button" data-oyiso-age-deny>Under 18</button>
                     <button type="button" data-oyiso-age-confirm>I am 18+</button>
@@ -50,7 +50,11 @@ function createFrontendDom(t, { config = {}, userAgent = 'Mozilla/5.0 Chrome/130
     for (const item of cookies) document.cookie = item;
 
     const ageDialog = document.querySelector('[data-oyiso-compliance-age]');
-    ageDialog.showModal = function showModal() { this.open = true; this.setAttribute('open', ''); };
+    ageDialog.showModal = function showModal() {
+        this.open = true;
+        this.setAttribute('open', '');
+        this.querySelector('button')?.focus();
+    };
     ageDialog.close = function close() { this.open = false; this.removeAttribute('open'); };
 
     window.oyisoCompliancePopup = {
@@ -124,6 +128,7 @@ test('age gate inline deny fallback switches to restricted view and supports ret
     const deniedPane = ageDialog.querySelector('[data-oyiso-age-denied]');
 
     assert.equal(ageDialog.open, true);
+    assert.equal(document.activeElement, ageDialog, 'dialog container takes initial focus instead of pre-selecting the deny button');
     assert.equal(mainPane.hidden, false);
     assert.equal(deniedPane.hidden, true);
 
@@ -288,6 +293,8 @@ test('compliance-popup CSS & PHP enforce neutral 0.36 backdrop, 12px mobile bott
     for (const tpl of ['minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact']) {
         assert.match(complianceCss, new RegExp(`\\.oyiso-compliance-dialog\\[data-template="${tpl}"\\]`));
     }
+    assert.match(complianceCss, /\.oyiso-compliance-dialog:focus\s*\{\s*outline:\s*none;\s*\}/);
     assert.match(compliancePhp, /data-nosnippet/);
+    assert.match(compliancePhp, /tabindex="-1"/);
     assert.doesNotMatch(compliancePhp, /<h[12]\b/i, 'compliance markup must not inject H1/H2 headings that pollute page SEO outline');
 });

@@ -90,6 +90,9 @@
                     el.setAttribute('open', '');
                 }
             }
+            if (typeof el.focus === 'function') {
+                el.focus({ preventScroll: true });
+            }
             document.documentElement.classList.add('oyiso-compliance-open');
         } else {
             el.hidden = false;

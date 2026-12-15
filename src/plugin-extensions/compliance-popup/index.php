@@ -589,6 +589,7 @@ final class Oyiso_Compliance_Popup
                     data-nosnippet
                     style="<?php echo esc_attr($colorStyle); ?>"
                     aria-modal="true"
+                    tabindex="-1"
                     aria-labelledby="oyiso-compliance-age-title"
                     aria-describedby="oyiso-compliance-age-message"
                 >
@@ -660,6 +661,7 @@ final class Oyiso_Compliance_Popup
                     style="<?php echo esc_attr($colorStyle); ?>"
                     role="dialog"
                     aria-modal="<?php echo $isCookieModal ? 'true' : 'false'; ?>"
+                    <?php echo $isCookieModal ? 'tabindex="-1"' : ''; ?>
                     aria-labelledby="oyiso-compliance-cookie-title"
                     aria-describedby="oyiso-compliance-cookie-message"
                     <?php echo $isCookieModal ? '' : 'hidden'; ?>
