@@ -5,16 +5,17 @@
 ## 核心功能
 
 ### WooCommerce 增强
-*   **变体拆分**：支持将 WooCommerce 可变产品一键拆分为独立的单品。支持复制父级与变体的多项数据（图片、价格、SKU、重量尺寸、库存等），并支持完美适配 Woodmart 主题附加设置及 SEOPress（SEO 标题和描述）。
-*   **产品信息表**：为网站生成直观的商品信息前端表格，方便查看、分享、复制和导出站点商品数据。
+*   **商品目录**：生成独立无主题/无 SEO 干扰的商品目录页（默认路径 `/catalog`），支持公开/管理员/密钥访问控制、可变商品树形展开、规格查看、批量导出与导入。
+*   **变体拆分与快捷运维**：支持可变商品拆分预览、按需勾选拆分，以及后台快速属性、行内改价（显式保存/还原）、封面自动匹配、单个/批量 SKU 生成与不分页加载。
+*   **前台变体色块**：支持详情页与商品卡片变体色块/选规格弹窗、主图切换、缺货样式与加购行为配置。
+*   **结账与配送**：支持下单维护拦截与下单前二次确认弹窗（8 套模板与明暗主题）、运输方式维护规则、波兰等国家结账表单定制。
+*   **订单通知与归档**：支持新订单 Telegram / 企业微信推送与邮件 HTML 截图归档管理。
 
-### Elementor 扩展
-*   **专属小部件**：为 Elementor 页面编辑器提供橘子猫头专属的小部件分类及组件扩展。
-
-### 辅助与优化
-*   **自定义代码**：支持在站点的 `<head>` 或 `<footer>` 区域便捷插入自定义代码（如统计代码、CSS样式、JS脚本等），无需修改主题源码。
-*   **WP 优化**：提供多项 WordPress 核心功能及编辑器优化与调整。
-*   **通知与备份**：集成网站消息通知（如 Telegram 提醒）与更新备份功能。
+### 内容、扩展与 AI 助手
+*   **Elementor 小部件**：提供信息卡片、优惠券展示与优惠券抽奖 3 个专属小部件，支持按项开关注册与多语言适配。
+*   **内容优化与统计**：支持文章/商品/页面浏览量统计与后台实时轮询列、经典编辑器切换、评论防护、SEOPress 站点地图归档去重与自定义 `<head>`/`<footer>` 代码注入。
+*   **站点安全与维护**：提供登录限流、Pingback/XML-RPC/文件编辑防护、结账输入防护、核心/插件/主题自动更新屏蔽，以及设置导入导出备份与 GitHub 检查更新。
+*   **AI 助手与开放接口**：内置多模型源 AI 助手（前后台可用、附件管理、工具权限控制），并提供设置 REST API 与 MCP 服务。
 
 ## 后台框架
 - 插件设置与 AI 助手采用 React 和 Base UI。升级后直接读取原有设置，备份文件可继续导入。
@@ -35,8 +36,8 @@
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
-| 商品信息表开关 | `oyiso_wc_product_table_enabled` | 布尔值 |
-| 商品信息表配置 | `oyiso_wc_product_table_options` | 对象：`slug`（字符串）、`extra_fields`（字段名数组） |
+| 商品目录开关 | `oyiso_wc_product_table_enabled` | 布尔值 |
+| 商品目录配置 | `oyiso_wc_product_table_options` | 对象：`slug`（字符串，默认 `catalog`）、`access_mode`（`public`/`admin`/`token`，访问密钥不通过 API 暴露）、`extra_fields`（字段名数组） |
 | 变体拆分开关 | `oyiso_wc_variation_split_enabled` | 布尔值 |
 | 变体拆分配置 | `oyiso_wc_variation_split_options` | 对象：`naming_rule`、`new_product_status`（`publish`/`draft`/`pending`）、`original_product_action`（`keep`/`draft`/`trash`）、`copy_fields`（数组） |
 | 变体快捷运维 | `oyiso_wc_variation_quick_ops` | 对象内布尔值：`oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_sku_batch_enabled`、`oyiso_wc_variation_inline_unlimited_pagination` |
@@ -46,7 +47,7 @@
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
 | 变体色块开关 | `oyiso_wc_variation_swatches_enabled` | 布尔值 |
-| 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`stay`/`drawer`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`color`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72）、`card_swatch_size`（18–56）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
+| 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`stay`/`drawer`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72）、`card_swatch_size`（18–56）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
 
 #### 结账与配送
 
@@ -66,7 +67,7 @@
 | 停用区块编辑器 | `opt-gutenberg-post`、`opt-gutenberg-page` | 布尔值 |
 | 禁用评论 | `opt-disable-comments`、`opt-disable-comments-scope`、`opt-disable-comments-post-types`、`opt-disable-comments-show-existing`、`opt-disable-comments-xmlrpc`、`opt-disable-comments-rest` | `scope` 为 `selected`/`all`，`post-types` 为内容类型数组，其余为布尔值 |
 | 浏览量统计 | `oyiso_content_view_metrics_options` | 对象内布尔值：文章/商品/页面对应的 `*_enabled`、`*_show_column`、`*_polling` |
-| 第三方插件扩展 | `opt-elementor-widgets`、`oyiso_seopress_remove_archive_links` | 布尔值 |
+| 第三方插件扩展 | `opt-elementor-widgets`、`oyiso_elementor_widgets_options`、`oyiso_seopress_remove_archive_links` | 前后两项为布尔值；`oyiso_elementor_widgets_options` 为对象内布尔值：`info_card`、`coupon_display`、`coupon_lottery` |
 
 #### 安全与自动更新
 

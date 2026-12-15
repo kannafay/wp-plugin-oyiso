@@ -184,6 +184,7 @@ final class Oyiso_Settings_REST
             'label' => '商品目录配置',
             'properties' => [
                 'slug' => ['type' => 'slug', 'label' => '页面路径（Slug）', 'default' => 'catalog'],
+                'access_mode' => ['type' => 'enum', 'label' => '访问权限', 'enum' => ['public', 'admin', 'token'], 'default' => 'public'],
                 'extra_fields' => ['type' => 'string_list', 'label' => '显示字段', 'enum' => $productTableFields, 'default' => ['cover', 'link', 'brand', 'type', 'regular_price', 'sale_price', 'specs', 'stock_status']],
             ],
         ];
@@ -348,12 +349,15 @@ final class Oyiso_Settings_REST
             $slug = function_exists('oyiso_wc_product_table_sanitize_slug')
                 ? oyiso_wc_product_table_sanitize_slug($raw['slug'] ?? 'catalog')
                 : (is_string($raw['slug'] ?? null) && $raw['slug'] !== '' ? $raw['slug'] : 'catalog');
+            $accessMode = function_exists('oyiso_wc_product_table_sanitize_access_mode')
+                ? oyiso_wc_product_table_sanitize_access_mode($raw['access_mode'] ?? 'public')
+                : (in_array($raw['access_mode'] ?? null, ['public', 'admin', 'token'], true) ? $raw['access_mode'] : 'public');
             $extra = array_key_exists('extra_fields', $raw)
                 ? (function_exists('oyiso_wc_product_table_sanitize_extra_fields')
                     ? oyiso_wc_product_table_sanitize_extra_fields($raw['extra_fields'])
                     : (is_array($raw['extra_fields']) ? array_values($raw['extra_fields']) : []))
                 : $spec['properties']['extra_fields']['default'];
-            return ['slug' => $slug, 'extra_fields' => $extra];
+            return ['slug' => $slug, 'access_mode' => $accessMode, 'extra_fields' => $extra];
         }
         if ($key === self::VARIATION_SPLIT_OPTIONS) {
             $raw = is_array($options[$key] ?? null) ? $options[$key] : [];

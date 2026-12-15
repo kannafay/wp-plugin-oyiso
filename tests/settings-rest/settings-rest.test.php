@@ -123,6 +123,7 @@ try {
         ['opt-login-max-attempts' => 99],
         ['opt-disable-comments-scope' => 'invalid'],
         ['oyiso_wc_variation_swatches_options' => ['card_mode' => 'invalid']],
+        ['oyiso_wc_product_table_options' => ['access_mode' => 'invalid']],
         ['oyiso_elementor_widgets_options' => ['coupon_lottery' => 'no']],
         [$variation => []],
     ] as $invalid) {
@@ -174,6 +175,7 @@ try {
     $v2 = $patch([
         'oyiso_wc_variation_swatches_enabled' => true,
         'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_max_swatches' => 8, 'accent_color' => '#2563EB'],
+        'oyiso_wc_product_table_options' => ['slug' => 'catalog', 'access_mode' => 'admin'],
         'oyiso_elementor_widgets_options' => ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false],
         'opt-disable-pingback' => true,
         'opt-limit-login' => true,
@@ -193,6 +195,8 @@ try {
         && $v2Data['oyiso_wc_variation_swatches_options']['card_mode'] === 'modal'
         && $v2Data['oyiso_wc_variation_swatches_options']['card_max_swatches'] === 8
         && $v2Data['oyiso_wc_variation_swatches_options']['accent_color'] === '#2563eb', 'Swatches settings must round-trip cleanly.');
+    $check($v2Data['oyiso_wc_product_table_options']['access_mode'] === 'admin'
+        && !array_key_exists('access_key', $v2Data['oyiso_wc_product_table_options']), 'Product table access_mode must round-trip without exposing access_key.');
     $check($v2Data['oyiso_elementor_widgets_options'] === ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false]
         && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']
         && !oyiso_is_elementor_widget_enabled('coupon_lottery'), 'Elementor widget sub-switches must round-trip and filter enabled widgets.');

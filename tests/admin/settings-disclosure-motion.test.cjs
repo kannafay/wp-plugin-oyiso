@@ -2886,9 +2886,15 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
 
     f.window.location.hash = '#tab=overview';
     f.window.dispatchEvent(new f.window.Event('hashchange'));
-    await settle();
-    f.triggerResizeAll();
-    await settle(60);
+    for (let attempt = 0; attempt < 25; attempt++) {
+        await settle(40);
+        f.triggerResizeAll();
+        if (f.document.querySelector('[data-oyiso-sales-charts] [data-sales-chart="revenue"] svg.recharts-surface')
+            && f.document.querySelector('[data-oyiso-sales-charts] [data-sales-chart="products"] svg.recharts-surface')
+            && f.document.querySelector('[data-oyiso-sales-charts] [data-sales-chart="daily-products"] svg.recharts-surface')) {
+            break;
+        }
+    }
 
     const chartsWrap = f.document.querySelector('[data-oyiso-sales-charts]');
     assert.ok(chartsWrap, 'sales charts container renders inside sales overview');
