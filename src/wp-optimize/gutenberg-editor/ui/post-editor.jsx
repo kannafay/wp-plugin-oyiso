@@ -1,4 +1,5 @@
 import { createRoot, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -712,7 +713,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                             <Code size={14} strokeWidth={2} aria-hidden="true" />
                         </ToolbarButton>
 
-                        <Popover.Root open={colorOpen} onOpenChange={setColorOpen}>
+                        <Popover.Root modal={false} open={colorOpen} onOpenChange={setColorOpen}>
                             <SettingsTooltip content="颜色与高亮">
                                 <Popover.Trigger
                                     type="button"
@@ -726,8 +727,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 </Popover.Trigger>
                             </SettingsTooltip>
                             <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12}>
-                                    <Popover.Popup className="oyiso-pe-color-popover oyiso-settings-popup">
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12} positionMethod="fixed">
+                                    <Popover.Popup
+                                        initialFocus={openType => openType === 'keyboard'}
+                                        finalFocus={closeType => closeType === 'keyboard'}
+                                        className="oyiso-pe-color-popover oyiso-settings-popup"
+                                    >
                                         <div className="oyiso-pe-color-label">文字颜色</div>
                                         <div className="oyiso-pe-swatch-row">
                                             {TEXT_COLORS.map(item => (
@@ -774,6 +779,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         </Popover.Root>
 
                         <Popover.Root
+                            modal={false}
                             open={linkOpen}
                             onOpenChange={open => {
                                 if (open && editor) setLinkUrl(String(editor.getAttributes('link')?.href || ''));
@@ -794,8 +800,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 </Popover.Trigger>
                             </SettingsTooltip>
                             <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={12}>
-                                    <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="设置链接地址">
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={6} collisionPadding={12} positionMethod="fixed">
+                                    <Popover.Popup
+                                        finalFocus={closeType => closeType === 'keyboard'}
+                                        className="oyiso-rich-editor-link-popover"
+                                        aria-label="设置链接地址"
+                                    >
                                         <form onSubmit={applyLink} className="oyiso-rich-editor-link-row">
                                             <SettingsInput
                                                 type="url"
@@ -848,7 +858,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                             <ListOrdered size={14} strokeWidth={2} aria-hidden="true" />
                         </ToolbarButton>
 
-                        <Popover.Root open={alignOpen} onOpenChange={setAlignOpen}>
+                        <Popover.Root modal={false} open={alignOpen} onOpenChange={setAlignOpen}>
                             <SettingsTooltip content="对齐方式">
                                 <Popover.Trigger
                                     type="button"
@@ -862,8 +872,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 </Popover.Trigger>
                             </SettingsTooltip>
                             <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="center" collisionPadding={12}>
-                                    <Popover.Popup className="oyiso-pe-align-popover oyiso-settings-popup">
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="center" collisionPadding={12} positionMethod="fixed">
+                                    <Popover.Popup
+                                        initialFocus={openType => openType === 'keyboard'}
+                                        finalFocus={closeType => closeType === 'keyboard'}
+                                        className="oyiso-pe-align-popover oyiso-settings-popup"
+                                    >
                                         {[
                                             { val: 'left', label: '左对齐', icon: <AlignLeft size={14} strokeWidth={2} /> },
                                             { val: 'center', label: '居中对齐', icon: <AlignCenter size={14} strokeWidth={2} /> },
@@ -891,7 +905,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
 
                         <span className="oyiso-rich-editor-sep" aria-hidden="true" />
 
-                        <Popover.Root open={imageUrlOpen} onOpenChange={setImageUrlOpen}>
+                        <Popover.Root modal={false} open={imageUrlOpen} onOpenChange={setImageUrlOpen}>
                             <SettingsTooltip content="插入图片（媒体库）">
                                 <Popover.Trigger
                                     type="button"
@@ -913,8 +927,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 </Popover.Trigger>
                             </SettingsTooltip>
                             <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12}>
-                                    <Popover.Popup className="oyiso-rich-editor-link-popover" aria-label="插入图片地址">
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="start" collisionPadding={12} positionMethod="fixed">
+                                    <Popover.Popup
+                                        finalFocus={closeType => closeType === 'keyboard'}
+                                        className="oyiso-rich-editor-link-popover"
+                                        aria-label="插入图片地址"
+                                    >
                                         <form onSubmit={applyImageUrl} className="oyiso-rich-editor-link-row">
                                             <SettingsInput
                                                 type="url"
@@ -1005,7 +1023,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                             ]}
                         />
 
-                        <Popover.Root open={outlineOpen} onOpenChange={setOutlineOpen}>
+                        <Popover.Root modal={false} open={outlineOpen} onOpenChange={setOutlineOpen}>
                             <SettingsTooltip content="目录大纲">
                                 <Popover.Trigger
                                     type="button"
@@ -1018,8 +1036,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 </Popover.Trigger>
                             </SettingsTooltip>
                             <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12}>
-                                    <Popover.Popup className="oyiso-pe-outline-popover oyiso-settings-popup">
+                                <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12} positionMethod="fixed">
+                                    <Popover.Popup
+                                        initialFocus={openType => openType === 'keyboard'}
+                                        finalFocus={closeType => closeType === 'keyboard'}
+                                        className="oyiso-pe-outline-popover oyiso-settings-popup"
+                                    >
                                         <div className="oyiso-pe-outline-head">目录大纲</div>
                                         {outline.length === 0 ? (
                                             <div className="oyiso-pe-outline-empty">使用 H1–H4 标题自动生成大纲</div>
@@ -1058,39 +1080,51 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         </ToolbarButton>
 
                         {config.switchUrls ? (
-                            <Popover.Root open={switchOpen} onOpenChange={setSwitchOpen}>
+                            <Menu.Root modal={false} open={switchOpen} onOpenChange={setSwitchOpen}>
                                 <SettingsTooltip content="切换编辑器">
-                                    <Popover.Trigger
+                                    <Menu.Trigger
                                         type="button"
                                         className="oyiso-rich-editor-btn"
                                         aria-label="切换编辑器"
                                         onMouseDown={e => e.preventDefault()}
                                     >
                                         <ArrowLeftRight size={14} strokeWidth={2} aria-hidden="true" />
-                                    </Popover.Trigger>
+                                    </Menu.Trigger>
                                 </SettingsTooltip>
-                                <Popover.Portal>
-                                    <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12}>
-                                        <Popover.Popup className="oyiso-settings-popup oyiso-settings-menu oyiso-pe-switch-menu">
-                                            <a href={config.switchUrls.block} className="oyiso-pe-menu-item">
+                                <Menu.Portal>
+                                    <Menu.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12} positionMethod="fixed">
+                                        <Menu.Popup
+                                            finalFocus={closeType => closeType === 'keyboard'}
+                                            className="oyiso-settings-popup oyiso-settings-menu oyiso-pe-switch-menu"
+                                        >
+                                            <Menu.Item
+                                                className="oyiso-settings-popup-item oyiso-pe-menu-item"
+                                                render={<a href={config.switchUrls.block} />}
+                                            >
                                                 <span>临时切回区块编辑器</span>
-                                            </a>
-                                            <a href={config.switchUrls.classic} className="oyiso-pe-menu-item">
+                                            </Menu.Item>
+                                            <Menu.Item
+                                                className="oyiso-settings-popup-item oyiso-pe-menu-item"
+                                                render={<a href={config.switchUrls.classic} />}
+                                            >
                                                 <span>临时切回经典编辑器</span>
-                                            </a>
+                                            </Menu.Item>
                                             {config.settingsUrl ? (
                                                 <>
-                                                    <div className="oyiso-settings-menu-separator" />
-                                                    <a href={config.settingsUrl} className="oyiso-pe-menu-item">
+                                                    <Menu.Separator className="oyiso-settings-menu-separator" />
+                                                    <Menu.Item
+                                                        className="oyiso-settings-popup-item oyiso-pe-menu-item"
+                                                        render={<a href={config.settingsUrl} />}
+                                                    >
                                                         <span>默认编辑器设置</span>
                                                         <ExternalLink size={12.5} strokeWidth={1.9} aria-hidden="true" />
-                                                    </a>
+                                                    </Menu.Item>
                                                 </>
                                             ) : null}
-                                        </Popover.Popup>
-                                    </Popover.Positioner>
-                                </Popover.Portal>
-                            </Popover.Root>
+                                        </Menu.Popup>
+                                    </Menu.Positioner>
+                                </Menu.Portal>
+                            </Menu.Root>
                         ) : null}
                     </div>
                 </div>

@@ -53,6 +53,24 @@ body.oyiso-post-editor-fullscreen-open {
     box-sizing: border-box;
 }
 
+/* Neutralize WP common.css global `a:focus` / `button:focus` thick blue rings inside editor & portaled popups */
+.oyiso-pe-shell a:focus,
+.oyiso-settings-popup a:focus,
+.oyiso-rich-editor-link-popover a:focus,
+.oyiso-settings-options a:focus,
+.oyiso-editor-pub-switcher a:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-pe-shell button:focus:not(:focus-visible),
+.oyiso-settings-popup button:focus:not(:focus-visible),
+.oyiso-rich-editor-link-popover button:focus:not(:focus-visible),
+.oyiso-settings-options button:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
 /* Shell — matches .oyiso-rich-editor verbatim */
 .oyiso-pe-shell {
     position: relative;
@@ -534,6 +552,16 @@ body.oyiso-post-editor-fullscreen-open {
     background: var(--oyiso-color-primary-hover);
 }
 
+.oyiso-rich-editor-link-popover .button-primary.button-small:focus:not(:focus-visible) {
+    box-shadow: 0 1px 2px rgba(56, 88, 233, 0.25);
+    outline: none;
+}
+
+.oyiso-rich-editor-link-popover .button-primary.button-small:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+    outline: none;
+}
+
 .oyiso-pe-align-popover {
     display: inline-flex;
     align-items: center;
@@ -550,34 +578,48 @@ body.oyiso-post-editor-fullscreen-open {
 
 .oyiso-settings-menu-separator {
     block-size: 1px;
-    margin: 3px 4px;
+    margin: 2px -4px;
     background: var(--oyiso-border);
 }
 
-.oyiso-pe-menu-item {
+.oyiso-settings-popup .oyiso-settings-popup-item,
+.oyiso-settings-popup .oyiso-pe-menu-item {
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 7px 10px;
+    block-size: 32px;
+    padding: 0 10px;
     border: 0;
     border-radius: var(--oyiso-radius-sm);
     background: transparent;
     color: var(--oyiso-fg);
     font: inherit;
-    font-size: 12.5px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 400;
     text-decoration: none;
+    outline: none;
+    user-select: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
     cursor: pointer;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-pe-menu-item:hover {
-    background: var(--oyiso-muted);
+.oyiso-settings-popup .oyiso-settings-popup-item:focus,
+.oyiso-settings-popup .oyiso-pe-menu-item:focus {
     color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
 }
 
-.oyiso-pe-menu-item > svg:last-child:not(:first-child) {
+.oyiso-settings-popup .oyiso-settings-popup-item:is(:hover, [data-highlighted]),
+.oyiso-settings-popup .oyiso-pe-menu-item:is(:hover, [data-highlighted]) {
+    color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-settings-popup .oyiso-pe-menu-item > svg:last-child:not(:first-child) {
     margin-inline-start: auto;
     color: var(--oyiso-muted-fg);
 }
@@ -615,10 +657,12 @@ body.oyiso-post-editor-fullscreen-open {
     background: var(--oyiso-bg);
     color: var(--oyiso-muted-fg);
     cursor: pointer;
+    outline: none;
     transition: transform 140ms var(--oyiso-settings-easing), box-shadow 140ms ease;
 }
 
-.oyiso-pe-swatch:hover {
+.oyiso-pe-swatch:hover,
+.oyiso-pe-swatch:focus-visible {
     transform: scale(1.12);
     box-shadow: 0 0 0 2px var(--oyiso-ring);
 }
@@ -663,10 +707,12 @@ body.oyiso-post-editor-fullscreen-open {
     font-size: 12.5px;
     text-align: left;
     cursor: pointer;
+    outline: none;
     transition: background-color 120ms ease, color 120ms ease;
 }
 
-.oyiso-pe-outline-item:hover {
+.oyiso-pe-outline-item:hover,
+.oyiso-pe-outline-item:focus-visible {
     background: var(--oyiso-muted);
     color: var(--oyiso-color-primary);
 }
@@ -771,7 +817,12 @@ body.oyiso-post-editor-fullscreen-open {
     font-weight: 500;
     box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
     cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-pe-chip:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
 }
 
 .oyiso-pe-chip:hover {
@@ -1060,6 +1111,7 @@ body.oyiso-post-editor-fullscreen-open {
     background: transparent;
     color: #e2e8f0;
     cursor: pointer;
+    outline: none;
     transition: background-color 120ms ease, color 120ms ease;
 }
 
@@ -1102,6 +1154,7 @@ body.oyiso-post-editor-fullscreen-open {
     font-size: 13px;
     text-align: left;
     cursor: pointer;
+    outline: none;
     transition: background-color 110ms ease, color 110ms ease;
 }
 

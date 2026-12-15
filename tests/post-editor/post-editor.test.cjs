@@ -170,8 +170,38 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     await new Promise(r => setTimeout(r, 20));
     assert.equal(shell.classList.contains('is-fullscreen'), false);
 
-    // CSS enforces unified Oyiso blue ring, shared segmented slider, and hides legacy #wp-content-wrap cleanly
+    // Switcher menu & popovers do not auto-focus / highlight the first item on pointer click
+    const pointerClick = el => {
+        el.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    };
+
+    const switchBtn = document.querySelector('button[aria-label="切换编辑器"]');
+    pointerClick(switchBtn);
+    await new Promise(r => setTimeout(r, 40));
+    const switchMenu = document.querySelector('.oyiso-pe-switch-menu');
+    assert.ok(switchMenu, 'switcher menu renders on click');
+    const switchItems = Array.from(switchMenu.querySelectorAll('.oyiso-pe-menu-item'));
+    assert.equal(switchItems.length, 3, 'switcher menu renders block, classic, and settings items');
+    assert.equal(switchItems.some(el => el.hasAttribute('data-highlighted')), false, 'no menu item is highlighted by default on pointer open');
+    assert.equal(switchItems.includes(document.activeElement), false, 'first menu link is not focused on pointer open');
+    pointerClick(switchBtn);
+    await new Promise(r => setTimeout(r, 30));
+
+    const colorBtn = document.querySelector('button[aria-label="文字颜色与高亮"]');
+    pointerClick(colorBtn);
+    await new Promise(r => setTimeout(r, 40));
+    const colorPopup = document.querySelector('.oyiso-pe-color-popover');
+    assert.ok(colorPopup, 'color popover opens on click');
+    assert.equal(colorPopup.contains(document.activeElement), false, 'color swatch is not auto-focused on pointer open');
+    pointerClick(colorBtn);
+    await new Promise(r => setTimeout(r, 30));
+
+    // CSS enforces unified Oyiso blue ring, shared segmented slider, neutralizes WP a:focus rings, and hides legacy #wp-content-wrap cleanly
     assert.match(editorCss, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
     assert.match(editorCss, /\.oyiso-pe-shell \.oyiso-segmented-slider\s*\{/);
+    assert.match(editorCss, /\.oyiso-settings-popup a:focus/);
     assert.match(editorCss, /body\.oyiso-post-editor-active #postdivrich #wp-content-wrap/);
 });
