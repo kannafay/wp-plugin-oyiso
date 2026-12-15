@@ -152,7 +152,11 @@ final class Oyiso_Admin_Settings
         $third_party_count = (int) $on('opt-elementor-widgets') + (int) $on('oyiso_seopress_remove_archive_links');
         $setBadge('content/third-party', $third_party_count > 0 ? $third_party_count . '/2 已启用' : '未启用', $third_party_count > 0 ? 'success' : 'neutral');
 
-        if ($on('oyiso_wc_variation_swatches_enabled')) {
+        $swatchesEnabled = $on('oyiso_wc_variation_swatches_enabled');
+        $complianceEnabled = $on('oyiso_compliance_popup_enabled');
+        if ($swatchesEnabled && $complianceEnabled) {
+            $setBadge('shop/storefront-display', '2/2 已启用', 'success');
+        } elseif ($swatchesEnabled) {
             $swOpts = is_array($values['oyiso_wc_variation_swatches_options'] ?? null) ? $values['oyiso_wc_variation_swatches_options'] : [];
             $cardMode = is_string($swOpts['card_mode'] ?? null) ? $swOpts['card_mode'] : 'hybrid';
             $swLabel = match ($cardMode) {
@@ -161,6 +165,8 @@ final class Oyiso_Admin_Settings
                 default => '卡片+弹窗',
             };
             $setBadge('shop/storefront-display', $swLabel, 'success');
+        } elseif ($complianceEnabled) {
+            $setBadge('shop/storefront-display', '合规弹窗', 'success');
         } else {
             $setBadge('shop/storefront-display', '未启用', 'neutral');
         }

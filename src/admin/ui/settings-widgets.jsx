@@ -986,6 +986,7 @@ import {
     CheckoutMaintenancePreviewWidget,
     CheckoutMaintenanceTemplateWidget,
 } from './checkout-maintenance-widgets';
+import { CompliancePopupPreviewWidget } from './compliance-popup-widgets';
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
@@ -1012,10 +1013,15 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     }
     if (field.widget === 'agent-files') return <AgentFilesWidget />;
     if (field.widget === 'agent-providers') return <AgentProvidersWidget data={field.widget_data} />;
-    if (field.widget === 'checkout-maintenance-template') return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;
-    if (field.widget === 'checkout-maintenance-accent') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
+    if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
+        return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;
+    }
+    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent') {
+        return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
+    }
     if (field.widget === 'color-picker') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} broadcast={false} />;
     if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
+    if (field.widget === 'compliance-popup-preview') return <CompliancePopupPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     return null;
 }
 

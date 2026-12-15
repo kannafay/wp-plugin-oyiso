@@ -730,3 +730,51 @@ msgstr "Increase quantity"
 msgid "Please review your order details and shipping address before submitting."
 msgstr "Please review your order details and shipping address before submitting."
 
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Accept All"
+msgstr "Accept All"
+
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+msgid "Access Restricted"
+msgstr "Access Restricted"
+
+#: src/plugin-extensions/compliance-popup/index.php:33
+msgid "Age Verification"
+msgstr "Age Verification"
+
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+msgid "Go Back"
+msgstr "Go Back"
+
+#: src/plugin-extensions/compliance-popup/index.php:35
+msgid "I am {age}+, Enter"
+msgstr "I am {age}+, Enter"
+
+#: src/plugin-extensions/compliance-popup/index.php:46
+msgid "Privacy Policy"
+msgstr "Privacy Policy"
+
+#: src/plugin-extensions/compliance-popup/index.php:44
+msgid "Reject Non-Essential"
+msgstr "Reject Non-Essential"
+
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Sorry, you do not meet the minimum age requirement to access this website."
+
+#: src/plugin-extensions/compliance-popup/index.php:36
+msgid "Under {age}, Exit"
+msgstr "Under {age}, Exit"
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "We use cookies"
+msgstr "We use cookies"
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "We use cookies to improve your browsing experience, personalise content, and analyse site traffic."
+
+#: src/plugin-extensions/compliance-popup/index.php:34
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+

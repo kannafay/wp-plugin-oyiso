@@ -124,6 +124,9 @@ try {
         ['opt-disable-comments-scope' => 'invalid'],
         ['oyiso_wc_variation_swatches_options' => ['card_mode' => 'invalid']],
         ['oyiso_wc_product_table_options' => ['access_mode' => 'invalid']],
+        ['oyiso_compliance_popup_options' => ['age_minimum' => 10]],
+        ['oyiso_compliance_popup_options' => ['age_deny_url' => 'javascript:alert(1)']],
+        ['oyiso_compliance_popup_options' => ['excluded_pages' => ['abc']]],
         ['oyiso_elementor_widgets_options' => ['coupon_lottery' => 'no']],
         [$variation => []],
     ] as $invalid) {
@@ -175,6 +178,20 @@ try {
     $v2 = $patch([
         'oyiso_wc_variation_swatches_enabled' => true,
         'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_max_swatches' => 8, 'accent_color' => '#2563EB'],
+        'oyiso_compliance_popup_enabled' => true,
+        'oyiso_compliance_popup_options' => [
+            'age_enabled' => true,
+            'age_minimum' => 21,
+            'age_deny_url' => 'https://example.com/exit',
+            'cookie_enabled' => true,
+            'cookie_layout' => 'banner',
+            'template' => 'editorial',
+            'theme' => 'dark',
+            'accent' => '#3858E9',
+            'bypass_role' => 'logged_in',
+            'excluded_pages' => ['12', '45'],
+            'seo_allow_bots' => true,
+        ],
         'oyiso_wc_product_table_options' => ['slug' => 'catalog', 'access_mode' => 'admin'],
         'oyiso_elementor_widgets_options' => ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false],
         'opt-disable-pingback' => true,
@@ -197,6 +214,16 @@ try {
         && $v2Data['oyiso_wc_variation_swatches_options']['accent_color'] === '#2563eb', 'Swatches settings must round-trip cleanly.');
     $check($v2Data['oyiso_wc_product_table_options']['access_mode'] === 'admin'
         && !array_key_exists('access_key', $v2Data['oyiso_wc_product_table_options']), 'Product table access_mode must round-trip without exposing access_key.');
+    $check($v2Data['oyiso_compliance_popup_enabled'] === true
+        && $v2Data['oyiso_compliance_popup_options']['age_minimum'] === 21
+        && $v2Data['oyiso_compliance_popup_options']['cookie_layout'] === 'banner'
+        && $v2Data['oyiso_compliance_popup_options']['template'] === 'editorial'
+        && $v2Data['oyiso_compliance_popup_options']['theme'] === 'dark'
+        && $v2Data['oyiso_compliance_popup_options']['accent'] === '#3858e9'
+        && $v2Data['oyiso_compliance_popup_options']['excluded_pages'] === ['12', '45']
+        && Oyiso_Compliance_Popup::isCrawlerUserAgent('Mozilla/5.0 (compatible; Googlebot/2.1)')
+        && !Oyiso_Compliance_Popup::isCrawlerUserAgent('Mozilla/5.0 Chrome/130.0')
+        && Oyiso_Compliance_Popup::sanitizeUrl('javascript:alert(1)') === '', 'Compliance popup settings, crawler detection, and URL sanitization must work cleanly.');
     $check($v2Data['oyiso_elementor_widgets_options'] === ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false]
         && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']
         && !oyiso_is_elementor_widget_enabled('coupon_lottery'), 'Elementor widget sub-switches must round-trip and filter enabled widgets.');

@@ -40,7 +40,7 @@ const PAGE_EXTRA_KEYWORDS = {
     'ai-agent/agent-tools': 'ai agent mcp tools permissions write 工具 权限 写操作 命名空间',
     'ai-agent/agent-records': 'ai agent records history chat 对话记录 历史 会话',
     'ai-agent/agent-files': 'ai agent files upload attachments 附件 文件 上传 预览',
-    'shop/storefront-display': 'woocommerce swatches variation 变体 色块 规格 弹窗 商品卡片 详情页',
+    'shop/storefront-display': 'woocommerce swatches variation compliance age gate 18+ 21+ cookie gdpr 变体 色块 规格 合规 弹窗 年龄 验证 隐私 商品卡片 详情页',
     'shop/checkout-shipping': 'woocommerce checkout shipping maintenance 下单 结账 配送 运输 维护 弹窗',
     'shop/order-notifications': 'woocommerce order notify telegram wecom email html 订单 通知 企业微信 邮件 归档 截图',
     'plugin-extensions/woocommerce-product-table': 'woocommerce catalog product table variation split inline sku attributes 商品目录 商品信息表 变体 拆分 快捷属性 批量',

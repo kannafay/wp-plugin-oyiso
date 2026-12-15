@@ -13,11 +13,13 @@ import {
     Check,
     ChevronDown,
     Columns3,
+    Cookie,
     Copy,
     Eye,
     EyeOff,
     File,
     FileText,
+    Filter,
     Link2,
     MessageSquare,
     Minus,
@@ -27,6 +29,7 @@ import {
     RefreshCw,
     Send,
     Settings,
+    ShieldCheck,
     ShoppingCart,
     SlidersHorizontal,
     Trash2,
@@ -54,6 +57,9 @@ const SETTINGS_TAB_ICONS = {
     'fas fa-copy': Copy,
     'fas fa-sliders-h': SlidersHorizontal,
     'fas fa-palette': Palette,
+    'fas fa-shield-alt': ShieldCheck,
+    'fas fa-cookie-bite': Cookie,
+    'fas fa-filter': Filter,
 };
 
 export function renderSettingsTabIcon(icon) {

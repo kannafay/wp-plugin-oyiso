@@ -502,7 +502,7 @@ function truncateText(value, max = 18) {
 }
 
 function ownedOptionNames(field) {
-    if (field.widget === 'checkout-maintenance-template' && typeof field.name === 'string') {
+    if ((field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') && typeof field.name === 'string') {
         const themeName = field.name.replace(/\[template\]$/, '[theme]');
         return themeName !== field.name ? [field.name, themeName] : [field.name];
     }
@@ -572,7 +572,7 @@ function formatFieldChange(field, beforeValues, afterValues) {
         const isOn = val => val === true || val === 1 || val === '1' || val === 'true';
         return isOn(after) ? diffPair('关', '开') : diffPair('开', '关');
     }
-    if (field.widget === 'checkout-maintenance-template') {
+    if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
         const templates = Array.isArray(field.widget_data?.templates) ? field.widget_data.templates : [];
         const tplName = id => templates.find(item => item.id === id)?.label || String(id || '默认');
         const themeName = val => (val === 'dark' ? '深色' : '浅色');
@@ -588,7 +588,7 @@ function formatFieldChange(field, beforeValues, afterValues) {
         }
         return diffNote('样式已修改');
     }
-    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'color-picker') {
+    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent' || field.widget === 'color-picker') {
         const prev = String(before || '默认');
         const next = String(after || '默认');
         return diffPair(prev, next, {
@@ -637,6 +637,8 @@ const WIDGET_FALLBACK_TITLES = {
     'agent-permissions': '工具与写操作权限',
     'checkout-maintenance-template': '弹窗样式与主题',
     'checkout-maintenance-accent': '主题强调色',
+    'compliance-popup-template': '合规弹窗样式与主题',
+    'compliance-popup-accent': '合规弹窗强调色',
 };
 
 function resolveFieldTitle(field, host) {
@@ -864,7 +866,7 @@ function applyOptionsToFields(previous, options) {
             };
         }
         const nextValue = readByName(options, field.name);
-        if (field.widget === 'checkout-maintenance-template') {
+        if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
             const themeName = typeof field.name === 'string'
                 ? field.name.replace(/\[template\]$/, '[theme]')
                 : 'oyiso[oyiso_wc_checkout_maintenance_options][theme]';
@@ -2553,6 +2555,8 @@ function Settings({ schema, config, form }) {
             || field.type === 'cascader'
             || field.widget === 'checkout-maintenance-template'
             || field.widget === 'checkout-maintenance-accent'
+            || field.widget === 'compliance-popup-template'
+            || field.widget === 'compliance-popup-accent'
             || field.widget === 'product-table-routes'
             || field.widget === 'product-table-access-key'
         );
@@ -2581,7 +2585,7 @@ function Settings({ schema, config, form }) {
                 key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}
                 field={field}
                 config={config}
-                revertEpoch={inPlaceRevert ? fieldEpoch : (field.widget === 'checkout-maintenance-preview' ? revertEpoch + singleRevertTick : 0)}
+                revertEpoch={inPlaceRevert ? fieldEpoch : ((field.widget === 'checkout-maintenance-preview' || field.widget === 'compliance-popup-preview') ? revertEpoch + singleRevertTick : 0)}
                 onOptionsRefreshed={handleOptionsRefreshed}
                 onWidgetDataRefreshed={handleWidgetDataRefreshed}
                 onNotify={handleControlNotify}

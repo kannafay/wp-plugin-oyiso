@@ -84,7 +84,7 @@ function contrastingText(hex) {
     return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
 }
 
-function computeColorVars(value, fallback = DEFAULT_ACCENT) {
+export function computeSurfaceColorVars(value, fallback = DEFAULT_ACCENT, prefix = '--oyiso-maintenance') {
     const accent = normalizeMaintenanceColor(value, fallback);
     const lum = colorLuminance(accent);
     const hover = lum < 0.04
@@ -97,30 +97,41 @@ function computeColorVars(value, fallback = DEFAULT_ACCENT) {
     const darkSurfaceAccent = lum < 0.06 ? '#f4f4f5' : accent;
     const darkSurfaceHover = lum < 0.06 ? '#ffffff' : hover;
     return {
-        '--oyiso-maintenance-accent': accent,
-        '--oyiso-maintenance-on-accent': contrastingText(accent),
-        '--oyiso-maintenance-accent-hover': hover,
-        '--oyiso-maintenance-on-accent-hover': contrastingText(hover),
-        '--oyiso-maintenance-dark-accent': darkSurfaceAccent,
-        '--oyiso-maintenance-on-dark-accent': contrastingText(darkSurfaceAccent),
-        '--oyiso-maintenance-dark-accent-hover': darkSurfaceHover,
-        '--oyiso-maintenance-on-dark-accent-hover': contrastingText(darkSurfaceHover),
+        [`${prefix}-accent`]: accent,
+        [`${prefix}-on-accent`]: contrastingText(accent),
+        [`${prefix}-accent-hover`]: hover,
+        [`${prefix}-on-accent-hover`]: contrastingText(hover),
+        [`${prefix}-dark-accent`]: darkSurfaceAccent,
+        [`${prefix}-on-dark-accent`]: contrastingText(darkSurfaceAccent),
+        [`${prefix}-dark-accent-hover`]: darkSurfaceHover,
+        [`${prefix}-on-dark-accent-hover`]: contrastingText(darkSurfaceHover),
     };
+}
+
+function computeColorVars(value, fallback = DEFAULT_ACCENT) {
+    return computeSurfaceColorVars(value, fallback, '--oyiso-maintenance');
 }
 
 function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function broadcastAccent(color) {
-    document.dispatchEvent(new CustomEvent('oyiso-maintenance-accent-preview', { detail: color }));
+export function previewEventName(channel, kind) {
+    return channel && channel !== 'maintenance'
+        ? `oyiso-${channel}-${kind}-preview`
+        : `oyiso-maintenance-${kind}-preview`;
 }
 
-function broadcastTheme(theme) {
-    document.dispatchEvent(new CustomEvent('oyiso-maintenance-theme-preview', { detail: theme }));
+function broadcastAccent(color, channel = 'maintenance') {
+    document.dispatchEvent(new CustomEvent(previewEventName(channel, 'accent'), { detail: color }));
+}
+
+function broadcastTheme(theme, channel = 'maintenance') {
+    document.dispatchEvent(new CustomEvent(previewEventName(channel, 'theme'), { detail: theme }));
 }
 
 export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
+    const channel = field.widget_data?.channel || 'maintenance';
     const fallback = field.widget_data?.default || field.default || 'default';
     const initialTheme = field.widget_data?.theme === 'dark' || field.value === 'dark' ? 'dark' : 'light';
     const themeName = typeof field.name === 'string'
@@ -174,26 +185,27 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
     }
 
     useEffect(() => {
-        broadcastTheme(theme);
-    }, [theme, revertEpoch]);
+        broadcastTheme(theme, channel);
+    }, [theme, revertEpoch, channel]);
 
     useEffect(() => {
+        const accentEvent = previewEventName(channel, 'accent');
         const onAccent = event => {
             if (typeof event.detail === 'string') {
-                setPreviewAccent(normalizeMaintenanceColor(event.detail, DEFAULT_ACCENT));
+                setPreviewAccent(normalizeMaintenanceColor(event.detail, resolvedAccent));
             }
         };
         const onSaved = event => {
             if (event?.detail?.operation && event.detail.operation !== 'save') return;
             savedThemeRef.current = themeRef.current;
         };
-        document.addEventListener('oyiso-maintenance-accent-preview', onAccent);
+        document.addEventListener(accentEvent, onAccent);
         document.addEventListener('oyiso-settings-saved', onSaved);
         return () => {
-            document.removeEventListener('oyiso-maintenance-accent-preview', onAccent);
+            document.removeEventListener(accentEvent, onAccent);
             document.removeEventListener('oyiso-settings-saved', onSaved);
         };
-    }, []);
+    }, [channel, resolvedAccent]);
 
     function selectTemplate(id) {
         if (id === selected) return;
@@ -205,7 +217,7 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
         const resolved = nextTheme === 'dark' ? 'dark' : 'light';
         if (resolved === theme) return;
         setTheme(resolved);
-        broadcastTheme(resolved);
+        broadcastTheme(resolved, channel);
         queueMicrotask(() => notifyFormChange(themeInputRef.current));
     }
 
@@ -274,6 +286,7 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
 }
 
 export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadcast = true }) {
+    const channel = field.widget_data?.channel || 'maintenance';
     const fallback = normalizeMaintenanceColor(field.widget_data?.default || field.default || DEFAULT_ACCENT, DEFAULT_ACCENT);
     const presets = useMemo(
         () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
@@ -301,19 +314,19 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
     }
 
     useEffect(() => {
-        if (broadcast) broadcastAccent(accent);
-    }, [accent, revertEpoch, broadcast]);
+        if (broadcast) broadcastAccent(accent, channel);
+    }, [accent, revertEpoch, broadcast, channel]);
 
     const commitColor = useCallback((rawValue, notify = true) => {
         const next = normalizeMaintenanceColor(rawValue, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        if (broadcast) broadcastAccent(next);
+        if (broadcast) broadcastAccent(next, channel);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, [fallback, broadcast]);
+    }, [fallback, broadcast, channel]);
 
     const commitHsv = useCallback((nextHsv, notify = true) => {
         const clamped = {
@@ -325,18 +338,18 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
         setHsv(clamped);
         setAccent(next);
         setHexText(next);
-        if (broadcast) broadcastAccent(next);
+        if (broadcast) broadcastAccent(next, channel);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, [broadcast]);
+    }, [broadcast, channel]);
 
     function handleNativeChange(event) {
         const next = normalizeMaintenanceColor(event.target.value, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        if (broadcast) broadcastAccent(next);
+        if (broadcast) broadcastAccent(next, channel);
     }
 
     function handleHexInput(event) {
@@ -346,7 +359,7 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
             const next = normalizeMaintenanceColor(raw, fallback);
             setAccent(next);
             setHsv(hexToHsv(next));
-            if (broadcast) broadcastAccent(next);
+            if (broadcast) broadcastAccent(next, channel);
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
     }
@@ -643,7 +656,7 @@ function convertSafeNode(node, key) {
     return createElement(tag, { key }, children);
 }
 
-function renderSafePreviewMessage(raw) {
+export function renderSafePreviewMessage(raw) {
     if (typeof raw !== 'string' || !raw.trim()) {
         return { isHtml: false, content: '' };
     }

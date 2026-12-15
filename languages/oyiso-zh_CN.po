@@ -730,3 +730,51 @@ msgstr "增加数量"
 msgid "Please review your order details and shipping address before submitting."
 msgstr "提交前请核对您的订单详情和收货地址。"
 
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Accept All"
+msgstr "全部接受"
+
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+msgid "Access Restricted"
+msgstr "访问受限"
+
+#: src/plugin-extensions/compliance-popup/index.php:33
+msgid "Age Verification"
+msgstr "年龄验证"
+
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+msgid "Go Back"
+msgstr "返回"
+
+#: src/plugin-extensions/compliance-popup/index.php:35
+msgid "I am {age}+, Enter"
+msgstr "我已满 {age} 岁，进入网站"
+
+#: src/plugin-extensions/compliance-popup/index.php:46
+msgid "Privacy Policy"
+msgstr "隐私政策"
+
+#: src/plugin-extensions/compliance-popup/index.php:44
+msgid "Reject Non-Essential"
+msgstr "仅保留必要"
+
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "很抱歉，您尚未达到访问本网站的法定最低年龄要求。"
+
+#: src/plugin-extensions/compliance-popup/index.php:36
+msgid "Under {age}, Exit"
+msgstr "未满 {age} 岁，离开"
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "We use cookies"
+msgstr "我们使用 Cookie"
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "我们使用 Cookie 以优化您的浏览体验、提供个性化内容并分析网站流量。"
+
+#: src/plugin-extensions/compliance-popup/index.php:34
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "您必须年满 {age} 周岁方可访问本网站。请确认您的年龄后继续。"
+

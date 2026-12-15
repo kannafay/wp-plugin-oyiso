@@ -7,7 +7,7 @@
 ### WooCommerce 增强
 *   **商品目录**：生成独立无主题/无 SEO 干扰的商品目录页（默认路径 `/catalog`），支持公开/管理员/密钥访问控制、可变商品树形展开、规格查看、批量导出与导入。
 *   **变体拆分与快捷运维**：支持可变商品拆分预览、按需勾选拆分，以及后台快速属性、行内改价（显式保存/还原）、封面自动匹配、单个/批量 SKU 生成与不分页加载。
-*   **前台变体色块**：支持详情页与商品卡片变体色块/选规格弹窗、主图切换、缺货样式与加购行为配置。
+*   **前台变体色块与合规弹窗**：支持详情页与商品卡片变体色块/选规格弹窗、主图切换、缺货样式与加购行为配置，以及面向首次访客的年龄验证（18+/21+）与 GDPR Cookie 同意弹窗（8 套模板、明暗主题与 SEO 爬虫放行）。
 *   **结账与配送**：支持下单维护拦截与下单前二次确认弹窗（8 套模板与明暗主题）、运输方式维护规则、波兰等国家结账表单定制。
 *   **订单通知与归档**：支持新订单 Telegram / 企业微信推送与邮件 HTML 截图归档管理。
 
@@ -48,6 +48,8 @@
 | --- | --- | --- |
 | 变体色块开关 | `oyiso_wc_variation_swatches_enabled` | 布尔值 |
 | 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`stay`/`drawer`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72）、`card_swatch_size`（18–56）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
+| 网站合规弹窗开关 | `oyiso_compliance_popup_enabled` | 布尔值 |
+| 网站合规弹窗配置 | `oyiso_compliance_popup_options` | 对象：`age_enabled`、`age_minimum`（13–25）、`age_title`、`age_message`、`age_confirm_button`、`age_deny_button`、`age_deny_url`、`age_remember_days`（0–365）、`cookie_enabled`、`cookie_layout`（`card`/`banner`/`modal`）、`cookie_title`、`cookie_message`、`cookie_accept_button`、`cookie_reject_button`、`cookie_privacy_url`、`cookie_privacy_label`、`cookie_remember_days`（1–365）、`template`、`theme`（`light`/`dark`）、`accent`、`bypass_role`（`off`/`admin`/`logged_in`）、`excluded_pages`（页面 ID 字符串数组）、`seo_allow_bots` |
 
 #### 结账与配送
 

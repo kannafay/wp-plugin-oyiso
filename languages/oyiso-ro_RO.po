@@ -730,3 +730,51 @@ msgstr "Crește cantitatea"
 msgid "Please review your order details and shipping address before submitting."
 msgstr "Te rugăm să verifici detaliile comenzii și adresa de livrare înainte de trimitere."
 
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Accept All"
+msgstr "Acceptă toate"
+
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+msgid "Access Restricted"
+msgstr "Acces restricționat"
+
+#: src/plugin-extensions/compliance-popup/index.php:33
+msgid "Age Verification"
+msgstr "Verificarea vârstei"
+
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+msgid "Go Back"
+msgstr "Înapoi"
+
+#: src/plugin-extensions/compliance-popup/index.php:35
+msgid "I am {age}+, Enter"
+msgstr "Am {age}+ ani, intră"
+
+#: src/plugin-extensions/compliance-popup/index.php:46
+msgid "Privacy Policy"
+msgstr "Politica de confidențialitate"
+
+#: src/plugin-extensions/compliance-popup/index.php:44
+msgid "Reject Non-Essential"
+msgstr "Respinge neesențiale"
+
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Ne pare rău, nu îndeplinești vârsta minimă necesară pentru a accesa acest site."
+
+#: src/plugin-extensions/compliance-popup/index.php:36
+msgid "Under {age}, Exit"
+msgstr "Sub {age} ani, ieși"
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "We use cookies"
+msgstr "Folosim cookie-uri"
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "Folosim cookie-uri pentru a îmbunătăți experiența de navigare, a personaliza conținutul și a analiza traficul site-ului."
+
+#: src/plugin-extensions/compliance-popup/index.php:34
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "Trebuie să ai cel puțin {age} ani pentru a accesa acest site. Te rugăm să confirmi vârsta pentru a continua."
+

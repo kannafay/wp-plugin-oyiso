@@ -15,6 +15,7 @@ final class Oyiso_Settings_REST
     private const PRODUCT_TABLE_OPTIONS = 'oyiso_wc_product_table_options';
     private const VARIATION_SPLIT_OPTIONS = 'oyiso_wc_variation_split_options';
     private const VIEW_METRICS_OPTIONS = 'oyiso_content_view_metrics_options';
+    private const COMPLIANCE_OPTIONS = 'oyiso_compliance_popup_options';
     private const SHIPPING_RULES = 'oyiso_wc_shipping_maintenance_rules';
 
     private const SPLIT_COPY_FIELDS = [
@@ -163,6 +164,42 @@ final class Oyiso_Settings_REST
             'agent_reply_detail' => ['type' => 'enum', 'group' => 'ai_agent', 'label' => 'AI 回复详略', 'enum' => ['concise', 'standard', 'detailed'], 'default' => 'standard'],
             'agent_instructions' => ['type' => 'string', 'group' => 'ai_agent', 'label' => 'AI 助手偏好', 'maxLength' => 12000, 'multiline' => true, 'default' => ''],
         ];
+
+        if (class_exists('Oyiso_Compliance_Popup')) {
+            $complianceDefaults = Oyiso_Compliance_Popup::getDefaults();
+            $complianceTemplates = array_keys(Oyiso_Compliance_Popup::getTemplateOptions());
+            $schema['oyiso_compliance_popup_enabled'] = ['type' => 'bool', 'group' => 'wc_swatches', 'label' => '网站合规弹窗', 'default' => false];
+            $schema[self::COMPLIANCE_OPTIONS] = [
+                'type' => 'object',
+                'group' => 'wc_swatches',
+                'label' => '网站合规弹窗配置',
+                'properties' => [
+                    'age_enabled' => ['type' => 'bool', 'label' => '启用年龄验证', 'default' => (bool) $complianceDefaults['age_enabled']],
+                    'age_minimum' => ['type' => 'int', 'label' => '法定最低年龄', 'min' => 13, 'max' => 25, 'default' => (int) $complianceDefaults['age_minimum']],
+                    'age_title' => ['type' => 'string', 'label' => '年龄弹窗标题', 'maxLength' => 200, 'default' => (string) $complianceDefaults['age_title']],
+                    'age_message' => ['type' => 'string', 'label' => '年龄验证说明', 'maxLength' => 4000, 'multiline' => true, 'default' => (string) $complianceDefaults['age_message']],
+                    'age_confirm_button' => ['type' => 'string', 'label' => '确认进入按钮', 'maxLength' => 120, 'default' => (string) $complianceDefaults['age_confirm_button']],
+                    'age_deny_button' => ['type' => 'string', 'label' => '拒绝离开按钮', 'maxLength' => 120, 'default' => (string) $complianceDefaults['age_deny_button']],
+                    'age_deny_url' => ['type' => 'url', 'label' => '拒绝后跳转链接', 'allowEmpty' => true, 'default' => (string) $complianceDefaults['age_deny_url']],
+                    'age_remember_days' => ['type' => 'int', 'label' => '记住验证天数', 'min' => 0, 'max' => 365, 'default' => (int) $complianceDefaults['age_remember_days']],
+                    'cookie_enabled' => ['type' => 'bool', 'label' => '启用 Cookie 同意', 'default' => (bool) $complianceDefaults['cookie_enabled']],
+                    'cookie_layout' => ['type' => 'enum', 'label' => 'Cookie 展示形态', 'enum' => ['card', 'banner', 'modal'], 'default' => (string) $complianceDefaults['cookie_layout']],
+                    'cookie_title' => ['type' => 'string', 'label' => 'Cookie 标题', 'maxLength' => 200, 'default' => (string) $complianceDefaults['cookie_title']],
+                    'cookie_message' => ['type' => 'string', 'label' => 'Cookie 说明内容', 'maxLength' => 4000, 'multiline' => true, 'default' => (string) $complianceDefaults['cookie_message']],
+                    'cookie_accept_button' => ['type' => 'string', 'label' => '接受按钮文案', 'maxLength' => 120, 'default' => (string) $complianceDefaults['cookie_accept_button']],
+                    'cookie_reject_button' => ['type' => 'string', 'label' => '拒绝按钮文案', 'maxLength' => 120, 'default' => (string) $complianceDefaults['cookie_reject_button']],
+                    'cookie_privacy_url' => ['type' => 'url', 'label' => '隐私政策链接', 'allowEmpty' => true, 'default' => (string) $complianceDefaults['cookie_privacy_url']],
+                    'cookie_privacy_label' => ['type' => 'string', 'label' => '隐私链接文案', 'maxLength' => 120, 'default' => (string) $complianceDefaults['cookie_privacy_label']],
+                    'cookie_remember_days' => ['type' => 'int', 'label' => '记住选择天数', 'min' => 1, 'max' => 365, 'default' => (int) $complianceDefaults['cookie_remember_days']],
+                    'template' => ['type' => 'enum', 'label' => '弹窗模板', 'enum' => $complianceTemplates, 'default' => (string) $complianceDefaults['template']],
+                    'theme' => ['type' => 'enum', 'label' => '弹窗主题', 'enum' => ['light', 'dark'], 'default' => (string) $complianceDefaults['theme']],
+                    'accent' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => false, 'default' => (string) $complianceDefaults['accent']],
+                    'bypass_role' => ['type' => 'enum', 'label' => '登录用户免弹窗', 'enum' => ['off', 'admin', 'logged_in'], 'default' => (string) $complianceDefaults['bypass_role']],
+                    'excluded_pages' => ['type' => 'page_id_list', 'label' => '排除页面 ID 列表', 'default' => []],
+                    'seo_allow_bots' => ['type' => 'bool', 'label' => 'SEO 友好（放行爬虫）', 'default' => (bool) $complianceDefaults['seo_allow_bots']],
+                ],
+            ];
+        }
 
         if (!class_exists('Oyiso_WC_Checkout_Maintenance')) {
             return $schema;
@@ -341,6 +378,13 @@ final class Oyiso_Settings_REST
             $current = Oyiso_WC_Variation_Swatches::getSettings();
             return array_intersect_key($current, $spec['properties']);
         }
+        if ($key === 'oyiso_compliance_popup_enabled' && class_exists('Oyiso_Compliance_Popup')) {
+            return Oyiso_Compliance_Popup::isEnabled();
+        }
+        if ($key === self::COMPLIANCE_OPTIONS && class_exists('Oyiso_Compliance_Popup')) {
+            $current = Oyiso_Compliance_Popup::getSettings();
+            return array_intersect_key($current, $spec['properties']);
+        }
         if ($key === self::SHIPPING_RULES && class_exists('Oyiso_WC_Shipping_Maintenance')) {
             return Oyiso_WC_Shipping_Maintenance::sanitizeRules($options[$key] ?? []);
         }
@@ -512,6 +556,11 @@ final class Oyiso_Settings_REST
             $sanitized[self::SWATCHES_OPTIONS] = array_intersect_key(Oyiso_WC_Variation_Swatches::sanitizeSettings($copy), $copy);
         }
 
+        if (isset($sanitized[self::COMPLIANCE_OPTIONS]) && class_exists('Oyiso_Compliance_Popup')) {
+            $copy = $sanitized[self::COMPLIANCE_OPTIONS];
+            $sanitized[self::COMPLIANCE_OPTIONS] = array_intersect_key(Oyiso_Compliance_Popup::sanitizeSettings($copy), $copy);
+        }
+
         return $sanitized;
     }
 
@@ -600,6 +649,42 @@ final class Oyiso_Settings_REST
             return function_exists('oyiso_wc_product_table_sanitize_slug')
                 ? oyiso_wc_product_table_sanitize_slug($value)
                 : sanitize_title($value);
+        }
+
+        if ($type === 'url') {
+            if (!is_string($value)) {
+                return new WP_Error('oyiso_settings_invalid_value', '链接必须为字符串。', ['status' => 400, 'param' => $path]);
+            }
+            $trimmed = trim($value);
+            if ($trimmed === '') {
+                return !empty($spec['allowEmpty'])
+                    ? ''
+                    : new WP_Error('oyiso_settings_invalid_value', '链接不能为空。', ['status' => 400, 'param' => $path]);
+            }
+            $sanitized = class_exists('Oyiso_Compliance_Popup')
+                ? Oyiso_Compliance_Popup::sanitizeUrl($trimmed)
+                : esc_url_raw($trimmed, ['http', 'https']);
+            if ($sanitized === '') {
+                return new WP_Error('oyiso_settings_invalid_value', '链接格式不正确，仅支持 http/https 或站内相对路径。', ['status' => 400, 'param' => $path]);
+            }
+            return $sanitized;
+        }
+
+        if ($type === 'page_id_list') {
+            if (!is_array($value) || ($value !== [] && !array_is_list($value))) {
+                return new WP_Error('oyiso_settings_invalid_value', '页面列表必须为数组。', ['status' => 400, 'param' => $path]);
+            }
+            $clean = [];
+            foreach ($value as $item) {
+                if (!(is_int($item) || (is_string($item) && preg_match('/^[1-9][0-9]*$/D', $item))) || (int) $item <= 0) {
+                    return new WP_Error('oyiso_settings_invalid_value', '页面 ID 必须为正整数。', ['status' => 400, 'param' => $path]);
+                }
+                $id = (string) (int) $item;
+                if (!in_array($id, $clean, true)) {
+                    $clean[] = $id;
+                }
+            }
+            return $clean;
         }
 
         if ($type === 'attribute_slug') {

@@ -730,3 +730,51 @@ msgstr "Mennyiség növelése"
 msgid "Please review your order details and shipping address before submitting."
 msgstr "Kérjük, beküldés előtt ellenőrizze a rendelés adatait és a szállítási címet."
 
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Accept All"
+msgstr "Összes elfogadása"
+
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+msgid "Access Restricted"
+msgstr "Hozzáférés korlátozva"
+
+#: src/plugin-extensions/compliance-popup/index.php:33
+msgid "Age Verification"
+msgstr "Életkor ellenőrzése"
+
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+msgid "Go Back"
+msgstr "Vissza"
+
+#: src/plugin-extensions/compliance-popup/index.php:35
+msgid "I am {age}+, Enter"
+msgstr "Elmúltam {age} éves, belépés"
+
+#: src/plugin-extensions/compliance-popup/index.php:46
+msgid "Privacy Policy"
+msgstr "Adatvédelmi irányelvek"
+
+#: src/plugin-extensions/compliance-popup/index.php:44
+msgid "Reject Non-Essential"
+msgstr "Nem alapvetők elutasítása"
+
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Sajnáljuk, nem felel meg a weboldal eléréséhez szükséges alsó korhatárnak."
+
+#: src/plugin-extensions/compliance-popup/index.php:36
+msgid "Under {age}, Exit"
+msgstr "{age} év alatt, kilépés"
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "We use cookies"
+msgstr "Sütiket használunk"
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "Sütiket használunk a böngészési élmény javítása, a tartalom személyre szabása és a weboldal forgalmának elemzése érdekében."
+
+#: src/plugin-extensions/compliance-popup/index.php:34
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "A weboldal megtekintéséhez legalább {age} évesnek kell lennie. A folytatáshoz kérjük, erősítse meg életkorát."
+

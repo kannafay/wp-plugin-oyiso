@@ -15,6 +15,8 @@ require_once __DIR__ . '/elementor-widgets/settings.php';
 require_once __DIR__ . '/elementor-widgets/index.php';
 require_once __DIR__ . '/seopress/index.php';
 require_once __DIR__ . '/seopress/settings.php';
+require_once __DIR__ . '/compliance-popup/index.php';
+require_once __DIR__ . '/compliance-popup/settings.php';
 
 if (class_exists(Oyiso_Admin_Settings::class)) {
     $third_party_fields = [];
@@ -61,3 +63,29 @@ add_action('plugins_loaded', function () {
     require_once __DIR__ . '/woocommerce-product-table/settings.php';
     require_once __DIR__ . '/woocommerce-quick-attributes/index.php';
 });
+
+add_action('plugins_loaded', static function (): void {
+    if (!class_exists(Oyiso_Admin_Settings::class)) {
+        return;
+    }
+
+    $storefront_fields = [];
+    if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
+        $storefront_fields = array_merge($storefront_fields, oyiso_wc_variation_swatches_get_fields());
+    }
+    if (function_exists('oyiso_compliance_popup_get_fields')) {
+        $storefront_fields = array_merge($storefront_fields, oyiso_compliance_popup_get_fields());
+    }
+
+    if ($storefront_fields !== []) {
+        Oyiso_Admin_Settings::register([
+            'parent' => 'plugin-extensions',
+            'id' => 'wc-storefront-display',
+            'tab_id' => 'shop/storefront-display',
+            'title' => '前台展示',
+            'icon' => 'fas fa-store',
+            'priority' => 9,
+            'fields' => $storefront_fields,
+        ]);
+    }
+}, 20);

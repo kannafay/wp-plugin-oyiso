@@ -134,26 +134,6 @@ Oyiso_Admin_Settings::register([
     'fields' => $wc_section_fields,
 ]);
 
-if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
-    Oyiso_Admin_Settings::register([
-        'parent' => 'plugin-extensions',
-        'id' => 'wc-storefront-display',
-        'tab_id' => 'shop/storefront-display',
-        'title' => '前台展示',
-        'icon' => 'fas fa-store',
-        'priority' => 9,
-        'fields' => array_merge(
-            [
-                [
-                    'type' => 'heading',
-                    'content' => '前台展示',
-                ],
-            ],
-            oyiso_wc_variation_swatches_get_fields()
-        ),
-    ]);
-}
-
 $checkout_fields = [];
 if (function_exists('oyiso_wc_checkout_form_get_fields')) {
     $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_form_get_fields());

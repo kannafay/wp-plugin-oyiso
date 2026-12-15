@@ -730,3 +730,51 @@ msgstr "Zvýšit množství"
 msgid "Please review your order details and shipping address before submitting."
 msgstr "Před odesláním prosím zkontrolujte údaje objednávky a doručovací adresu."
 
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Accept All"
+msgstr "Přijmout vše"
+
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+msgid "Access Restricted"
+msgstr "Přístup omezen"
+
+#: src/plugin-extensions/compliance-popup/index.php:33
+msgid "Age Verification"
+msgstr "Ověření věku"
+
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+msgid "Go Back"
+msgstr "Zpět"
+
+#: src/plugin-extensions/compliance-popup/index.php:35
+msgid "I am {age}+, Enter"
+msgstr "Je mi {age}+, vstoupit"
+
+#: src/plugin-extensions/compliance-popup/index.php:46
+msgid "Privacy Policy"
+msgstr "Zásady ochrany osobních údajů"
+
+#: src/plugin-extensions/compliance-popup/index.php:44
+msgid "Reject Non-Essential"
+msgstr "Odmítnout nezbytně nenutné"
+
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Omlouváme se, ale nesplňujete minimální věkovou hranici pro přístup na tento web."
+
+#: src/plugin-extensions/compliance-popup/index.php:36
+msgid "Under {age}, Exit"
+msgstr "Méně než {age}, odejít"
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "We use cookies"
+msgstr "Používáme soubory cookie"
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "Používáme soubory cookie ke zlepšení vašeho zážitku z prohlížení, personalizaci obsahu a analýze návštěvnosti."
+
+#: src/plugin-extensions/compliance-popup/index.php:34
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "Pro vstup na tento web vám musí být alespoň {age} let. Pro pokračování prosím potvrďte svůj věk."
+

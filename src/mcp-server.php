@@ -422,6 +422,7 @@ final class Oyiso_MCP_Server
             'extensions' => [
                 'elementor_widgets' => !empty($settings['opt-elementor-widgets']),
                 'seopress_remove_archive_links' => !empty($settings['oyiso_seopress_remove_archive_links']),
+                'compliance_popup_enabled' => !empty($settings['oyiso_compliance_popup_enabled']),
             ],
             'ai_agent' => [
                 'enabled' => !empty($settings['agent_enabled']),
