@@ -2,13 +2,13 @@
    Oyiso WooCommerce Product Table - Unified Oyiso Settings Editorial System
    ========================================================================== */
 
-/* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent (synced with settings.css) */
+/* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent while preserving full descenders (synced with settings.css) */
 @font-face {
     font-family: "Oyiso Sans";
     src: local("Segoe UI");
     font-weight: 400;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -16,8 +16,8 @@
     font-family: "Oyiso Sans";
     src: local("Segoe UI Semibold"), local("Segoe UI");
     font-weight: 500 600;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -25,8 +25,8 @@
     font-family: "Oyiso Sans";
     src: local("Segoe UI Bold");
     font-weight: 700;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -34,8 +34,8 @@
     font-family: "Oyiso YaHei";
     src: local("Microsoft YaHei UI"), local("Microsoft YaHei");
     font-weight: 400 500;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -43,8 +43,8 @@
     font-family: "Oyiso YaHei";
     src: local("Microsoft YaHei UI Bold"), local("Microsoft YaHei Bold");
     font-weight: 600 700;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 

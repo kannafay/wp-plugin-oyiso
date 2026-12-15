@@ -104,153 +104,232 @@ function stopRowMotion(row) {
     return prev;
 }
 
-function animateDependentRow(row, visible, form) {
-    const existing = rowMotionState.get(row);
-    const computed = window.getComputedStyle?.(row);
-    const curHeight = existing ? row.getBoundingClientRect().height : 0;
-    const curPadTop = existing && computed ? readPx(computed.paddingTop) : 0;
-    const curPadBottom = existing && computed ? readPx(computed.paddingBottom) : 0;
-    const curMarginTop = existing && computed ? readPx(computed.marginTop) : 0;
-    const curMarginBottom = existing && computed ? readPx(computed.marginBottom) : 0;
-    const curBorderTop = existing && computed ? readPx(computed.borderTopWidth) : 0;
-    const curBorderBottom = existing && computed ? readPx(computed.borderBottomWidth) : 0;
-    const curOpacity = existing && computed ? Number.parseFloat(computed.opacity || '1') : (visible ? 0 : 1);
-
-    if (existing) {
-        rowMotionState.delete(row);
-        existing.anim.cancel();
-    }
-
-    if (visible) {
-        row.classList.remove('oyiso-setting-dependent-hidden');
-        row.style.overflow = '';
-        const naturalStyle = window.getComputedStyle?.(row);
-        const targetHeight = row.getBoundingClientRect().height;
-        if (targetHeight <= 0) return;
-        const targetPadTop = naturalStyle ? readPx(naturalStyle.paddingTop) : 0;
-        const targetPadBottom = naturalStyle ? readPx(naturalStyle.paddingBottom) : 0;
-        const targetMarginTop = naturalStyle ? readPx(naturalStyle.marginTop) : 0;
-        const targetMarginBottom = naturalStyle ? readPx(naturalStyle.marginBottom) : 0;
-        const targetBorderTop = naturalStyle ? readPx(naturalStyle.borderTopWidth) : 0;
-        const targetBorderBottom = naturalStyle ? readPx(naturalStyle.borderBottomWidth) : 0;
-        const startHeight = existing ? curHeight : 0;
-        const startPadTop = existing ? curPadTop : 0;
-        const startPadBottom = existing ? curPadBottom : 0;
-        const startMarginTop = existing ? curMarginTop : 0;
-        const startMarginBottom = existing ? curMarginBottom : 0;
-        const startBorderTop = existing ? curBorderTop : 0;
-        const startBorderBottom = existing ? curBorderBottom : 0;
-        const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 0;
-
-        row.style.overflow = 'hidden';
-        const anim = row.animate(
-            [
-                {
-                    height: `${startHeight}px`,
-                    paddingTop: `${startPadTop}px`,
-                    paddingBottom: `${startPadBottom}px`,
-                    marginTop: `${startMarginTop}px`,
-                    marginBottom: `${startMarginBottom}px`,
-                    borderTopWidth: `${startBorderTop}px`,
-                    borderBottomWidth: `${startBorderBottom}px`,
-                    opacity: startOpacity,
-                },
-                {
-                    height: `${targetHeight}px`,
-                    paddingTop: `${targetPadTop}px`,
-                    paddingBottom: `${targetPadBottom}px`,
-                    marginTop: `${targetMarginTop}px`,
-                    marginBottom: `${targetMarginBottom}px`,
-                    borderTopWidth: `${targetBorderTop}px`,
-                    borderBottomWidth: `${targetBorderBottom}px`,
-                    opacity: 1,
-                },
-            ],
-            { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-        );
-        const entry = { anim, direction: 'show' };
-        rowMotionState.set(row, entry);
-        const cleanup = () => {
-            if (rowMotionState.get(row) === entry) {
-                rowMotionState.delete(row);
-                row.style.overflow = '';
-            }
-        };
-        anim.addEventListener('finish', cleanup, { once: true });
-        anim.addEventListener('cancel', cleanup, { once: true });
-        form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
-        return;
-    }
-
-    const startHeight = existing ? curHeight : row.getBoundingClientRect().height;
-    if (startHeight <= 0) {
-        row.classList.add('oyiso-setting-dependent-hidden');
-        row.style.overflow = '';
-        return;
-    }
-    const startPadTop = existing ? curPadTop : (computed ? readPx(computed.paddingTop) : 0);
-    const startPadBottom = existing ? curPadBottom : (computed ? readPx(computed.paddingBottom) : 0);
-    const startMarginTop = existing ? curMarginTop : (computed ? readPx(computed.marginTop) : 0);
-    const startMarginBottom = existing ? curMarginBottom : (computed ? readPx(computed.marginBottom) : 0);
-    const startBorderTop = existing ? curBorderTop : (computed ? readPx(computed.borderTopWidth) : 0);
-    const startBorderBottom = existing ? curBorderBottom : (computed ? readPx(computed.borderBottomWidth) : 0);
-    const startOpacity = existing && Number.isFinite(curOpacity) ? curOpacity : 1;
-
-    row.style.overflow = 'hidden';
-    const anim = row.animate(
-        [
-            {
-                height: `${startHeight}px`,
-                paddingTop: `${startPadTop}px`,
-                paddingBottom: `${startPadBottom}px`,
-                marginTop: `${startMarginTop}px`,
-                marginBottom: `${startMarginBottom}px`,
-                borderTopWidth: `${startBorderTop}px`,
-                borderBottomWidth: `${startBorderBottom}px`,
-                opacity: startOpacity,
-            },
-            {
-                height: '0px',
-                paddingTop: '0px',
-                paddingBottom: '0px',
-                marginTop: '0px',
-                marginBottom: '0px',
-                borderTopWidth: '0px',
-                borderBottomWidth: '0px',
-                opacity: 0,
-            },
-        ],
-        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
-    );
-    const entry = { anim, direction: 'hide' };
-    rowMotionState.set(row, entry);
-    anim.addEventListener('finish', () => {
-        if (rowMotionState.get(row) === entry) {
-            rowMotionState.delete(row);
-            row.classList.add('oyiso-setting-dependent-hidden');
-            row.style.overflow = '';
-        }
-    }, { once: true });
-    anim.addEventListener('cancel', () => {
-        if (rowMotionState.get(row) === entry) {
-            rowMotionState.delete(row);
-            row.style.overflow = '';
-        }
-    }, { once: true });
-    form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
-}
-
-function stopChildrenMotion(container) {
+function stopChildrenMotion(container, { applyPendingHide = false } = {}) {
     const prev = childrenMotionState.get(container);
-    if (!prev) return;
+    if (!prev) return null;
     childrenMotionState.delete(container);
+    if (applyPendingHide && prev.direction === 'hide') {
+        for (const child of prev.pendingHideRows || []) {
+            child.classList.add('oyiso-setting-dependent-hidden');
+        }
+        for (const nested of prev.pendingHideContainers || []) {
+            nested.classList.add('oyiso-setting-children-empty');
+        }
+        container.classList.add('oyiso-setting-children-empty');
+    }
+    container.style.overflow = '';
     prev.anim.cancel();
+    return prev;
 }
 
-function animateChildrenMargin(container, hasVisible, form) {
+function animateDependentRowsBatch(items, form, onReveal) {
+    if (!items.length) return;
+    const showItems = [];
+    const hideItems = [];
+    for (const item of items) {
+        if (item.visible) showItems.push(item);
+        else hideItems.push(item);
+    }
+
+    let dispatched = false;
+
+    // Show in two phases: reveal all newly-visible rows first so :nth-child / :nth-last-child
+    // selectors settle on the true final visible set before measuring natural target heights.
+    if (showItems.length) {
+        const prepared = showItems.map(({ row, wasHidden }) => {
+            const existing = rowMotionState.get(row);
+            const computed = existing ? window.getComputedStyle?.(row) : null;
+            const curHeight = existing ? row.getBoundingClientRect().height : 0;
+            const curPadTop = existing && computed ? readPx(computed.paddingTop) : 0;
+            const curPadBottom = existing && computed ? readPx(computed.paddingBottom) : 0;
+            const curMarginTop = existing && computed ? readPx(computed.marginTop) : 0;
+            const curMarginBottom = existing && computed ? readPx(computed.marginBottom) : 0;
+            const curBorderTop = existing && computed ? readPx(computed.borderTopWidth) : 0;
+            const curBorderBottom = existing && computed ? readPx(computed.borderBottomWidth) : 0;
+            const curOpacity = existing && computed ? Number.parseFloat(computed.opacity || '1') : 0;
+            if (existing) {
+                rowMotionState.delete(row);
+                existing.anim.cancel();
+            }
+            row.classList.remove('oyiso-setting-dependent-hidden');
+            row.style.overflow = '';
+            return {
+                row,
+                wasHidden,
+                existing: Boolean(existing),
+                curHeight,
+                curPadTop,
+                curPadBottom,
+                curMarginTop,
+                curMarginBottom,
+                curBorderTop,
+                curBorderBottom,
+                curOpacity,
+            };
+        });
+
+        const measured = prepared.map(item => {
+            const naturalStyle = window.getComputedStyle?.(item.row);
+            return {
+                ...item,
+                targetHeight: item.row.getBoundingClientRect().height,
+                targetPadTop: naturalStyle ? readPx(naturalStyle.paddingTop) : 0,
+                targetPadBottom: naturalStyle ? readPx(naturalStyle.paddingBottom) : 0,
+                targetMarginTop: naturalStyle ? readPx(naturalStyle.marginTop) : 0,
+                targetMarginBottom: naturalStyle ? readPx(naturalStyle.marginBottom) : 0,
+                targetBorderTop: naturalStyle ? readPx(naturalStyle.borderTopWidth) : 0,
+                targetBorderBottom: naturalStyle ? readPx(naturalStyle.borderBottomWidth) : 0,
+            };
+        });
+
+        for (const item of measured) {
+            if (item.targetHeight > 0) {
+                const startHeight = item.existing ? item.curHeight : 0;
+                const startPadTop = item.existing ? item.curPadTop : 0;
+                const startPadBottom = item.existing ? item.curPadBottom : 0;
+                const startMarginTop = item.existing ? item.curMarginTop : 0;
+                const startMarginBottom = item.existing ? item.curMarginBottom : 0;
+                const startBorderTop = item.existing ? item.curBorderTop : 0;
+                const startBorderBottom = item.existing ? item.curBorderBottom : 0;
+                const startOpacity = item.existing && Number.isFinite(item.curOpacity) ? item.curOpacity : 0;
+
+                item.row.style.overflow = 'hidden';
+                const anim = item.row.animate(
+                    [
+                        {
+                            height: `${startHeight}px`,
+                            paddingTop: `${startPadTop}px`,
+                            paddingBottom: `${startPadBottom}px`,
+                            marginTop: `${startMarginTop}px`,
+                            marginBottom: `${startMarginBottom}px`,
+                            borderTopWidth: `${startBorderTop}px`,
+                            borderBottomWidth: `${startBorderBottom}px`,
+                            opacity: startOpacity,
+                        },
+                        {
+                            height: `${item.targetHeight}px`,
+                            paddingTop: `${item.targetPadTop}px`,
+                            paddingBottom: `${item.targetPadBottom}px`,
+                            marginTop: `${item.targetMarginTop}px`,
+                            marginBottom: `${item.targetMarginBottom}px`,
+                            borderTopWidth: `${item.targetBorderTop}px`,
+                            borderBottomWidth: `${item.targetBorderBottom}px`,
+                            opacity: 1,
+                        },
+                    ],
+                    { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                );
+                const entry = { anim, direction: 'show' };
+                rowMotionState.set(item.row, entry);
+                const cleanup = () => {
+                    if (rowMotionState.get(item.row) === entry) {
+                        rowMotionState.delete(item.row);
+                        item.row.style.overflow = '';
+                    }
+                };
+                anim.addEventListener('finish', cleanup, { once: true });
+                anim.addEventListener('cancel', cleanup, { once: true });
+                dispatched = true;
+            }
+            if (onReveal && item.wasHidden) onReveal(item.row);
+        }
+    }
+
+    if (hideItems.length) {
+        const prepared = hideItems.map(({ row }) => {
+            const existing = rowMotionState.get(row);
+            const computed = window.getComputedStyle?.(row);
+            const startHeight = row.getBoundingClientRect().height;
+            const startPadTop = computed ? readPx(computed.paddingTop) : 0;
+            const startPadBottom = computed ? readPx(computed.paddingBottom) : 0;
+            const startMarginTop = computed ? readPx(computed.marginTop) : 0;
+            const startMarginBottom = computed ? readPx(computed.marginBottom) : 0;
+            const startBorderTop = computed ? readPx(computed.borderTopWidth) : 0;
+            const startBorderBottom = computed ? readPx(computed.borderBottomWidth) : 0;
+            const rawOpacity = computed ? Number.parseFloat(computed.opacity || '1') : 1;
+            const startOpacity = existing && Number.isFinite(rawOpacity) ? rawOpacity : 1;
+            return {
+                row,
+                existing,
+                startHeight,
+                startPadTop,
+                startPadBottom,
+                startMarginTop,
+                startMarginBottom,
+                startBorderTop,
+                startBorderBottom,
+                startOpacity,
+            };
+        });
+
+        for (const item of prepared) {
+            if (item.existing) {
+                rowMotionState.delete(item.row);
+                item.existing.anim.cancel();
+            }
+            if (item.startHeight <= 0) {
+                item.row.classList.add('oyiso-setting-dependent-hidden');
+                item.row.style.overflow = '';
+                continue;
+            }
+
+            item.row.style.overflow = 'hidden';
+            const anim = item.row.animate(
+                [
+                    {
+                        height: `${item.startHeight}px`,
+                        paddingTop: `${item.startPadTop}px`,
+                        paddingBottom: `${item.startPadBottom}px`,
+                        marginTop: `${item.startMarginTop}px`,
+                        marginBottom: `${item.startMarginBottom}px`,
+                        borderTopWidth: `${item.startBorderTop}px`,
+                        borderBottomWidth: `${item.startBorderBottom}px`,
+                        opacity: item.startOpacity,
+                    },
+                    {
+                        height: '0px',
+                        paddingTop: '0px',
+                        paddingBottom: '0px',
+                        marginTop: '0px',
+                        marginBottom: '0px',
+                        borderTopWidth: '0px',
+                        borderBottomWidth: '0px',
+                        opacity: 0,
+                    },
+                ],
+                { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
+            );
+            const entry = { anim, direction: 'hide' };
+            rowMotionState.set(item.row, entry);
+            anim.addEventListener('finish', () => {
+                if (rowMotionState.get(item.row) === entry) {
+                    rowMotionState.delete(item.row);
+                    item.row.classList.add('oyiso-setting-dependent-hidden');
+                    item.row.style.overflow = '';
+                    anim.cancel();
+                }
+            }, { once: true });
+            anim.addEventListener('cancel', () => {
+                if (rowMotionState.get(item.row) === entry) {
+                    rowMotionState.delete(item.row);
+                    item.row.style.overflow = '';
+                }
+            }, { once: true });
+            dispatched = true;
+        }
+    }
+
+    if (dispatched) {
+        form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
+    }
+}
+
+function animateChildrenContainer(container, hasVisible, pendingHideRows, pendingHideContainers, form) {
     const existing = childrenMotionState.get(container);
     const computed = window.getComputedStyle?.(container);
-    const curMarginTop = existing && computed ? readPx(computed.marginTop) : (hasVisible ? 0 : null);
+    const curHeight = existing ? container.getBoundingClientRect().height : 0;
+    const curMarginTop = existing && computed ? readPx(computed.marginTop) : 0;
+    const rawCurOpacity = existing && computed ? Number.parseFloat(computed.opacity || '1') : (hasVisible ? 0 : 1);
 
     if (existing) {
         childrenMotionState.delete(container);
@@ -259,22 +338,41 @@ function animateChildrenMargin(container, hasVisible, form) {
 
     if (hasVisible) {
         container.classList.remove('oyiso-setting-children-empty');
+        container.style.overflow = '';
         const naturalStyle = window.getComputedStyle?.(container);
+        const targetHeight = container.getBoundingClientRect().height;
         const targetMarginTop = naturalStyle ? readPx(naturalStyle.marginTop) : 0;
-        if (targetMarginTop <= 0) return;
+        if (targetHeight <= 0 && targetMarginTop <= 0) return;
+
+        const startHeight = existing ? curHeight : 0;
         const startMarginTop = existing ? curMarginTop : 0;
+        const startOpacity = existing && Number.isFinite(rawCurOpacity) ? rawCurOpacity : 0;
+        const duration = targetHeight > 320
+            ? Math.round(Math.min(300, Math.max(220, 180 + targetHeight * 0.12)))
+            : 220;
+
+        container.style.overflow = 'hidden';
         const anim = container.animate(
             [
-                { marginTop: `${startMarginTop}px` },
-                { marginTop: `${targetMarginTop}px` },
+                {
+                    height: `${startHeight}px`,
+                    marginTop: `${startMarginTop}px`,
+                    opacity: startOpacity,
+                },
+                {
+                    height: `${targetHeight}px`,
+                    marginTop: `${targetMarginTop}px`,
+                    opacity: 1,
+                },
             ],
-            { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
         );
-        const entry = { anim, direction: 'show' };
+        const entry = { anim, direction: 'show', pendingHideRows: [], pendingHideContainers: [] };
         childrenMotionState.set(container, entry);
         const cleanup = () => {
             if (childrenMotionState.get(container) === entry) {
                 childrenMotionState.delete(container);
+                container.style.overflow = '';
             }
         };
         anim.addEventListener('finish', cleanup, { once: true });
@@ -283,29 +381,60 @@ function animateChildrenMargin(container, hasVisible, form) {
         return;
     }
 
+    const startHeight = existing ? curHeight : container.getBoundingClientRect().height;
     const startMarginTop = existing ? curMarginTop : (computed ? readPx(computed.marginTop) : 0);
-    if (startMarginTop <= 0) {
+    const startOpacity = existing && Number.isFinite(rawCurOpacity) ? rawCurOpacity : 1;
+    if (startHeight <= 0 && startMarginTop <= 0) {
+        for (const child of pendingHideRows) {
+            child.classList.add('oyiso-setting-dependent-hidden');
+        }
+        for (const nested of pendingHideContainers) {
+            nested.classList.add('oyiso-setting-children-empty');
+        }
         container.classList.add('oyiso-setting-children-empty');
+        container.style.overflow = '';
         return;
     }
+
+    const duration = startHeight > 320
+        ? Math.round(Math.min(260, Math.max(190, 160 + startHeight * 0.1)))
+        : 190;
+    container.style.overflow = 'hidden';
     const anim = container.animate(
         [
-            { marginTop: `${startMarginTop}px` },
-            { marginTop: '0px' },
+            {
+                height: `${startHeight}px`,
+                marginTop: `${startMarginTop}px`,
+                opacity: startOpacity,
+            },
+            {
+                height: '0px',
+                marginTop: '0px',
+                opacity: 0,
+            },
         ],
-        { duration: 190, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+        { duration, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
     );
-    const entry = { anim, direction: 'hide' };
+    const entry = { anim, direction: 'hide', pendingHideRows, pendingHideContainers };
     childrenMotionState.set(container, entry);
     anim.addEventListener('finish', () => {
         if (childrenMotionState.get(container) === entry) {
             childrenMotionState.delete(container);
+            for (const child of pendingHideRows) {
+                child.classList.add('oyiso-setting-dependent-hidden');
+            }
+            for (const nested of pendingHideContainers) {
+                nested.classList.add('oyiso-setting-children-empty');
+            }
             container.classList.add('oyiso-setting-children-empty');
+            container.style.overflow = '';
+            anim.cancel();
         }
     }, { once: true });
     anim.addEventListener('cancel', () => {
         if (childrenMotionState.get(container) === entry) {
             childrenMotionState.delete(container);
+            container.style.overflow = '';
         }
     }, { once: true });
     form?.dispatchEvent?.(new CustomEvent('oyiso-layout-transition'));
@@ -317,11 +446,31 @@ export function syncSettingDependencies(scope, form = scope?.closest?.('form') |
     const shouldAnimate = typeof options === 'object' && options !== null ? !!options.animate : false;
     const reducedMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    const isInVisibleSection = el => !el.closest?.('[data-section-id][hidden]') && !el.closest?.('.oyiso-settings-tab-content[hidden]');
+
+    const childContainers = [...scope.querySelectorAll('.oyiso-setting-children')];
+    for (const container of childContainers) {
+        if (!isInVisibleSection(container) && childrenMotionState.get(container)) {
+            stopChildrenMotion(container, { applyPendingHide: true });
+        }
+    }
+
+    const isInsideHidingContainer = el => {
+        let cur = el.parentElement?.closest?.('.oyiso-setting-children');
+        while (cur) {
+            if (childrenMotionState.get(cur)?.direction === 'hide') return true;
+            cur = cur.parentElement?.closest?.('.oyiso-setting-children');
+        }
+        return false;
+    };
+
     const rows = [...scope.querySelectorAll('[data-setting-when]')];
     const evaluations = rows.map(row => {
         const rules = JSON.parse(row.dataset.settingWhen);
         const motion = rowMotionState.get(row);
-        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden') || motion?.direction === 'hide';
+        const wasHidden = row.classList.contains('oyiso-setting-dependent-hidden')
+            || motion?.direction === 'hide'
+            || isInsideHidingContainer(row);
         const visible = rules.every(([name, operator, expected]) => {
             const value = readDependencyValue(form, name);
             let equal = String(value) === String(expected);
@@ -347,28 +496,9 @@ export function syncSettingDependencies(scope, form = scope?.closest?.('form') |
         return false;
     };
 
-    const deferredAnimate = [];
-
-    // Pass 1: apply instant changes first (including nested children inside a changing/hidden ancestor)
-    // so outer ancestors measure their exact final height before animating.
-    for (const item of evaluations) {
-        if (!item.changed) continue;
-        const { row, visible, wasHidden } = item;
-        const inVisibleSection = !row.closest?.('[data-section-id][hidden]') && !row.closest?.('.oyiso-settings-tab-content[hidden]');
-        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && !hasBlockedAncestor(row) && typeof row.animate === 'function';
-        if (canAnimate) {
-            deferredAnimate.push(item);
-            continue;
-        }
-        stopRowMotion(row);
-        row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
-        if (onReveal && visible && wasHidden) onReveal(row);
-    }
-
-    const childContainers = [...scope.querySelectorAll('.oyiso-setting-children')];
-    const showContainers = [];
-    const hideContainers = [];
-    for (const container of childContainers) {
+    // Determine which .oyiso-setting-children containers transition between empty <-> non-empty
+    // so the entire dependent block animates smoothly as a single clipped drawer.
+    const containerStates = childContainers.map(container => {
         const directChildren = [...container.children].filter(el => el.classList?.contains('oyiso-setting'));
         const hasVisible = directChildren.some(child => {
             if (child.classList.contains('hidden') || child.hasAttribute('hidden')) return false;
@@ -380,36 +510,130 @@ export function syncSettingDependencies(scope, form = scope?.closest?.('form') |
         });
         const containerMotion = childrenMotionState.get(container);
         const wasEmpty = container.classList.contains('oyiso-setting-children-empty') || containerMotion?.direction === 'hide';
-        if (hasVisible === !wasEmpty) continue;
+        const changed = hasVisible !== !wasEmpty;
+        return { container, hasVisible, wasEmpty, changed, containerMotion };
+    });
 
+    const showContainerSet = new Set();
+    const hideContainerSet = new Set();
+    const instantContainers = [];
+    const activeHideContainerSet = new Set();
+
+    const findAncestorInSet = (el, set) => {
+        let cur = el.parentElement?.closest?.('.oyiso-setting-children');
+        let found = null;
+        while (cur) {
+            if (set.has(cur)) found = cur;
+            cur = cur.parentElement?.closest?.('.oyiso-setting-children');
+        }
+        return found;
+    };
+
+    for (const state of containerStates) {
+        const { container, hasVisible, changed, containerMotion } = state;
+        if (!changed) {
+            if (containerMotion?.direction === 'hide' && !hasVisible) {
+                activeHideContainerSet.add(container);
+            }
+            continue;
+        }
         const parentSetting = container.closest?.('[data-setting-when]');
         const parentBlocked = parentSetting && (
             changingRows.has(parentSetting)
             || hasBlockedAncestor(parentSetting)
             || parentSetting.classList.contains('oyiso-setting-dependent-hidden')
         );
-        const inVisibleSection = !container.closest?.('[data-section-id][hidden]') && !container.closest?.('.oyiso-settings-tab-content[hidden]');
-        const canAnimate = shouldAnimate && !reducedMotion && inVisibleSection && !parentBlocked && typeof container.animate === 'function';
+        const nestedUnderAnimating = Boolean(
+            findAncestorInSet(container, showContainerSet) || findAncestorInSet(container, hideContainerSet)
+        );
+        const canAnimate = shouldAnimate
+            && !reducedMotion
+            && isInVisibleSection(container)
+            && !parentBlocked
+            && !nestedUnderAnimating
+            && typeof container.animate === 'function';
         if (canAnimate) {
-            if (hasVisible) showContainers.push(container);
-            else hideContainers.push(container);
+            if (hasVisible) showContainerSet.add(container);
+            else {
+                hideContainerSet.add(container);
+                activeHideContainerSet.add(container);
+            }
         } else {
-            stopChildrenMotion(container);
-            container.classList.toggle('oyiso-setting-children-empty', !hasVisible);
+            instantContainers.push(state);
         }
     }
 
-    // Pass 2: reveal expanding child containers first so nested rows can measure natural heights,
-    // animate rows, then collapse emptying child containers.
-    for (const container of showContainers) {
-        animateChildrenMargin(container, true, form);
-    }
-    for (const { row, visible, wasHidden } of deferredAnimate) {
-        animateDependentRow(row, visible, form);
+    const pendingHideRowsByContainer = new Map([...hideContainerSet].map(c => [c, []]));
+    const pendingHideNestedContainers = new Map([...hideContainerSet].map(c => [c, []]));
+    const pendingRevealByContainer = new Map([...showContainerSet].map(c => [c, []]));
+    const deferredAnimateRows = [];
+
+    for (const item of evaluations) {
+        const { row, visible, wasHidden, changed } = item;
+        const hideOwner = findAncestorInSet(row, hideContainerSet);
+        if (hideOwner) {
+            stopRowMotion(row);
+            if (!visible) pendingHideRowsByContainer.get(hideOwner).push(row);
+            continue;
+        }
+        const activeHideOwner = findAncestorInSet(row, activeHideContainerSet);
+        if (activeHideOwner && !visible) {
+            continue;
+        }
+        const showOwner = findAncestorInSet(row, showContainerSet);
+        if (showOwner) {
+            stopRowMotion(row);
+            row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
+            if (onReveal && visible && wasHidden) {
+                pendingRevealByContainer.get(showOwner).push(row);
+            }
+            continue;
+        }
+        if (!changed) continue;
+        const canAnimate = shouldAnimate
+            && !reducedMotion
+            && isInVisibleSection(row)
+            && !hasBlockedAncestor(row)
+            && typeof row.animate === 'function';
+        if (canAnimate) {
+            deferredAnimateRows.push(item);
+            continue;
+        }
+        stopRowMotion(row);
+        row.classList.toggle('oyiso-setting-dependent-hidden', !visible);
         if (onReveal && visible && wasHidden) onReveal(row);
     }
-    for (const container of hideContainers) {
-        animateChildrenMargin(container, false, form);
+
+    for (const { container, hasVisible } of instantContainers) {
+        const hideOwner = findAncestorInSet(container, hideContainerSet);
+        if (hideOwner && !hasVisible) {
+            stopChildrenMotion(container);
+            pendingHideNestedContainers.get(hideOwner).push(container);
+            continue;
+        }
+        stopChildrenMotion(container);
+        container.classList.toggle('oyiso-setting-children-empty', !hasVisible);
+    }
+
+    for (const container of showContainerSet) {
+        animateChildrenContainer(container, true, [], [], form);
+        if (onReveal) {
+            for (const row of pendingRevealByContainer.get(container) || []) {
+                onReveal(row);
+            }
+        }
+    }
+
+    animateDependentRowsBatch(deferredAnimateRows, form, onReveal);
+
+    for (const container of hideContainerSet) {
+        animateChildrenContainer(
+            container,
+            false,
+            pendingHideRowsByContainer.get(container) || [],
+            pendingHideNestedContainers.get(container) || [],
+            form
+        );
     }
 }
 

@@ -3165,3 +3165,184 @@ test('tabbed controls render Lucide icons from PHP icon classes and support flat
     assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
     assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), true);
 });
+
+test('dependent children container animates as a single clipped drawer with zero post-finish snap and survives mid-collapse mutations', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-drawer-toggle',
+                id: 'drawer_enabled',
+                name: 'oyiso[drawer_enabled]',
+                type: 'switcher',
+                title: '启用子项抽屉',
+                value: true,
+                default: true,
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="drawer_enabled">
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">启用子项抽屉</span></div>
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-drawer-toggle"></div>
+                    <div class="oyiso-setting-children">
+                        <div class="oyiso-setting oyiso-setting-text" data-setting-id="drawer_child_1" data-setting-when='[["oyiso[drawer_enabled]","==",true]]'>
+                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">子项 1</span></div>
+                            <div class="oyiso-setting-body">A</div>
+                        </div>
+                        <div class="oyiso-setting oyiso-setting-text" data-setting-id="drawer_child_2" data-setting-when='[["oyiso[drawer_enabled]","==",true]]'>
+                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">子项 2</span></div>
+                            <div class="oyiso-setting-body">B</div>
+                        </div>
+                        <div class="oyiso-setting oyiso-setting-text" data-setting-id="drawer_child_3" data-setting-when='[["oyiso[drawer_enabled]","==",true]]'>
+                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">子项 3</span></div>
+                            <div class="oyiso-setting-body">C</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `,
+    });
+    await settle();
+
+    const container = f.document.querySelector('[data-setting-id="drawer_enabled"] .oyiso-setting-children');
+    const children = [...container.querySelectorAll(':scope > .oyiso-setting')];
+    const containerCalls = [];
+    const rowCalls = [];
+
+    const mockAnimate = bucket => (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            cancelled: false,
+            addEventListener(type, fn) { listeners.set(type, fn); },
+            cancel() {
+                this.cancelled = true;
+                listeners.get('cancel')?.();
+            },
+            finish() { listeners.get('finish')?.(); },
+        };
+        bucket.push(anim);
+        return anim;
+    };
+
+    // Simulate real browser :nth-last-child(1 of :not(.oyiso-setting-dependent-hidden)) height dependency:
+    // non-last visible rows are 60px, last visible row is 48px.
+    const visibleChildren = () => children.filter(el => !el.classList.contains('oyiso-setting-dependent-hidden'));
+    container.getBoundingClientRect = () => {
+        if (container.classList.contains('oyiso-setting-children-empty')) return { height: 0, width: 400, top: 0, bottom: 0, left: 0, right: 400 };
+        const vis = visibleChildren();
+        const h = vis.reduce((sum, _, idx) => sum + (idx === vis.length - 1 ? 48 : 60), 0);
+        return { height: h, width: 400, top: 0, bottom: h, left: 0, right: 400 };
+    };
+    container.animate = mockAnimate(containerCalls);
+    for (const row of children) {
+        row.getBoundingClientRect = () => {
+            const vis = visibleChildren();
+            const idx = vis.indexOf(row);
+            const h = idx === -1 ? 0 : (idx === vis.length - 1 ? 48 : 60);
+            return { height: h, width: 400, top: 0, bottom: h, left: 0, right: 400 };
+        };
+        row.animate = mockAnimate(rowCalls);
+    }
+
+    const toggle = f.document.querySelector('[data-setting-id="drawer_enabled"] .oyiso-switch');
+
+    // Collapse: animates container once with fill:'forwards' while keeping rows visible until finish
+    toggle.click();
+    await settle();
+
+    assert.equal(containerCalls.length, 1, 'container animates as a single unified drawer on collapse');
+    assert.equal(rowCalls.length, 0, 'individual child rows do not squish separately when whole container collapses');
+    assert.equal(containerCalls[0].keyframes[0].height, '168px');
+    assert.equal(containerCalls[0].keyframes[1].height, '0px');
+    assert.equal(containerCalls[0].opts.fill, 'forwards');
+    assert.equal(children.every(row => !row.classList.contains('oyiso-setting-dependent-hidden')), true, 'children stay visible until drawer finishes collapsing');
+
+    // Unrelated DOM mutation mid-collapse must not snap children hidden prematurely
+    const probe = f.document.createElement('span');
+    f.document.querySelector('form').appendChild(probe);
+    await settle();
+    assert.equal(children.every(row => !row.classList.contains('oyiso-setting-dependent-hidden')), true, 'MutationObserver mid-collapse keeps children intact');
+    probe.remove();
+
+    containerCalls[0].finish();
+    assert.equal(container.classList.contains('oyiso-setting-children-empty'), true);
+    assert.equal(children.every(row => row.classList.contains('oyiso-setting-dependent-hidden')), true);
+    assert.equal(containerCalls[0].cancelled, true, 'releases fill:forwards after display:none is applied');
+
+    // Expand: reveals all children BEFORE measuring container height -> exact 168px (not 3*48=144px)
+    toggle.click();
+    await settle();
+
+    assert.equal(containerCalls.length, 2, 'container animates as a single unified drawer on expand');
+    assert.equal(rowCalls.length, 0, 'individual child rows do not animate separately when whole container expands');
+    assert.equal(containerCalls[1].keyframes[0].height, '0px');
+    assert.equal(containerCalls[1].keyframes[1].height, '168px', 'measures true final height after revealing all children');
+    assert.equal(children.every(row => !row.classList.contains('oyiso-setting-dependent-hidden')), true);
+    containerCalls[1].finish();
+    assert.equal(container.style.overflow, '');
+});
+
+test('batch flat dependent rows reveal all before measuring and font metrics preserve Latin descenders', async t => {
+    const f = createFixture(t, {
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-dependent-hidden" data-setting-id="batch_1" data-setting-when='[["oyiso[oyiso_wc_checkout_maintenance_enabled]","==","1"]]'>
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">行 1</span></div>
+                <div class="oyiso-setting-body">1</div>
+            </div>
+            <div class="oyiso-setting oyiso-setting-dependent-hidden" data-setting-id="batch_2" data-setting-when='[["oyiso[oyiso_wc_checkout_maintenance_enabled]","==","1"]]'>
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">行 2</span></div>
+                <div class="oyiso-setting-body">2</div>
+            </div>
+        `,
+    });
+    await settle();
+
+    const rows = [
+        f.document.querySelector('[data-setting-id="batch_1"]'),
+        f.document.querySelector('[data-setting-id="batch_2"]'),
+    ];
+    const anims = [];
+    for (const row of rows) {
+        row.getBoundingClientRect = () => {
+            const vis = rows.filter(el => !el.classList.contains('oyiso-setting-dependent-hidden'));
+            const idx = vis.indexOf(row);
+            const h = idx === -1 ? 0 : (idx === vis.length - 1 ? 48 : 60);
+            return { height: h, width: 400, top: 0, bottom: h, left: 0, right: 400 };
+        };
+        row.animate = (keyframes, opts) => {
+            const listeners = new Map();
+            const anim = {
+                row,
+                keyframes,
+                opts,
+                addEventListener(type, fn) { listeners.set(type, fn); },
+                cancel() { listeners.get('cancel')?.(); },
+                finish() { listeners.get('finish')?.(); },
+            };
+            anims.push(anim);
+            return anim;
+        };
+    }
+
+    const toggle = f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] .oyiso-switch');
+    toggle.click();
+    await settle();
+
+    assert.equal(anims.length, 2);
+    assert.equal(anims[0].keyframes[1].height, '60px', 'first sibling measures non-last height because second sibling is already unhidden');
+    assert.equal(anims[1].keyframes[1].height, '48px', 'last sibling measures last-child height');
+
+    for (const cssPath of [
+        path.join(repo, 'src/admin/assets/settings.css'),
+        path.join(repo, 'src/plugin-extensions/woocommerce-product-table/assets/css/product-table.css'),
+    ]) {
+        const css = fs.readFileSync(cssPath, 'utf8');
+        const descents = [...css.matchAll(/descent-override:\s*(\d+)%/g)].map(m => Number(m[1]));
+        assert.ok(descents.length >= 5, `${path.basename(cssPath)} defines Oyiso font-face overrides`);
+        for (const pct of descents) {
+            assert.ok(pct >= 26, `${path.basename(cssPath)} descent-override (${pct}%) must be >= 26% to avoid clipping Segoe UI / YaHei descenders`);
+        }
+    }
+});

@@ -2,13 +2,13 @@
    Oyiso Settings - WordPress 7.0 Clean Editorial Shell (Prototype Spec)
    ========================================================================== */
 
-/* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent so CJK text centers vertically */
+/* Normalize Windows Segoe UI / Microsoft YaHei asymmetric top ascent while preserving full descenders */
 @font-face {
     font-family: "Oyiso Sans";
     src: local("Segoe UI");
     font-weight: 400;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -16,8 +16,8 @@
     font-family: "Oyiso Sans";
     src: local("Segoe UI Semibold"), local("Segoe UI");
     font-weight: 500 600;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -25,8 +25,8 @@
     font-family: "Oyiso Sans";
     src: local("Segoe UI Bold");
     font-weight: 700;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -34,8 +34,8 @@
     font-family: "Oyiso YaHei";
     src: local("Microsoft YaHei UI"), local("Microsoft YaHei");
     font-weight: 400 500;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -43,8 +43,8 @@
     font-family: "Oyiso YaHei";
     src: local("Microsoft YaHei UI Bold"), local("Microsoft YaHei Bold");
     font-weight: 600 700;
-    ascent-override: 90%;
-    descent-override: 19%;
+    ascent-override: 97%;
+    descent-override: 27%;
     line-gap-override: 0%;
 }
 
@@ -3434,6 +3434,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     color: var(--oyiso-fg);
     font-family: var(--oyiso-font-sans);
     font-size: 13.5px;
+    line-height: 1.45;
     box-shadow: none;
     transition: border-color 120ms ease, box-shadow 120ms ease;
 }
