@@ -102,6 +102,17 @@
         return normalized;
     }
 
+    function unbindSettingsModel() {
+        if (!currentBinding) {
+            return;
+        }
+        if (currentBinding.settingsModel && typeof currentBinding.settingsModel.off === 'function') {
+            currentBinding.settingsModel.off('change', currentBinding.handler);
+            currentBinding.settingsModel.off('destroy', unbindSettingsModel);
+        }
+        currentBinding = null;
+    }
+
     function bindSettingsModel(model) {
         var settingsModel = model && typeof model.get === 'function' ? model.get('settings') : null;
 
@@ -114,9 +125,7 @@
             return;
         }
 
-        if (currentBinding) {
-            currentBinding.settingsModel.off('change', currentBinding.handler);
-        }
+        unbindSettingsModel();
 
         var syncing = false;
         var handler = function () {
@@ -125,15 +134,16 @@
             }
 
             syncing = true;
+            try {
+                var currentSettings = settingsModel.toJSON();
+                var normalizedSettings = normalizeSettings(currentSettings);
 
-            var currentSettings = settingsModel.toJSON();
-            var normalizedSettings = normalizeSettings(currentSettings);
-
-            if (JSON.stringify(currentSettings) !== JSON.stringify(normalizedSettings)) {
-                settingsModel.set(normalizedSettings);
+                if (JSON.stringify(currentSettings) !== JSON.stringify(normalizedSettings)) {
+                    settingsModel.set(normalizedSettings);
+                }
+            } finally {
+                syncing = false;
             }
-
-            syncing = false;
         };
 
         currentBinding = {
@@ -142,17 +152,27 @@
         };
 
         settingsModel.on('change', handler);
+        if (typeof settingsModel.on === 'function') {
+            settingsModel.on('destroy', unbindSettingsModel);
+        }
         handler();
     }
 
     function boot() {
-        if (!window.elementor || !window.elementor.hooks) {
+        if (window.oyisoCouponLotteryEditorBooted || !window.elementor || !window.elementor.hooks) {
             return;
         }
+        window.oyisoCouponLotteryEditorBooted = true;
 
-        window.elementor.hooks.addAction('panel/open_editor/widget/' + WIDGET_TYPE, function (panel, model) {
-            bindSettingsModel(model);
+        window.elementor.hooks.addAction('panel/open_editor/widget', function (panel, model) {
+            if (model && typeof model.get === 'function' && model.get('widgetType') === WIDGET_TYPE) {
+                bindSettingsModel(model);
+            } else {
+                unbindSettingsModel();
+            }
         });
+
+        window.elementor.hooks.addAction('panel/close_editor/widget', unbindSettingsModel);
 
         if (typeof window.elementor.getCurrentElement === 'function') {
             var currentElement = window.elementor.getCurrentElement();

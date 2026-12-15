@@ -39,10 +39,29 @@
         '--oyiso-scope-group-color'
     ];
 
+    var i18n = window.oyisoCouponLotteryI18n || {};
+
+    function getErrorMessage(error, fallback) {
+        if (error && error.oyisoServerMessage) {
+            return error.oyisoServerMessage;
+        }
+        return fallback || i18n.loadFailed || 'Request failed. Please try again.';
+    }
+
+    function createServerError(message) {
+        var err = new Error(message || i18n.loadFailed || 'Request failed.');
+        err.oyisoServerMessage = err.message;
+        return err;
+    }
+
     function post(action, widget, extra) {
+        if (!i18n.ajaxUrl || !i18n.nonce) {
+            return Promise.reject(createServerError(i18n.loadFailed));
+        }
+
         var params = new URLSearchParams();
         params.set('action', action);
-        params.set('nonce', oyisoCouponLotteryI18n.nonce);
+        params.set('nonce', i18n.nonce);
         params.set('payload', widget.dataset.payload || '');
         params.set('signature', widget.dataset.signature || '');
 
@@ -50,7 +69,7 @@
             params.set(key, extra[key]);
         });
 
-        return fetch(oyisoCouponLotteryI18n.ajaxUrl, {
+        return fetch(i18n.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {
@@ -62,7 +81,7 @@
                 return {
                     success: false,
                     data: {
-                        message: oyisoCouponLotteryI18n.loadFailed
+                        message: i18n.loadFailed
                     }
                 };
             });
@@ -85,22 +104,50 @@
             .replace(/^-+|-+$/g, '') || 'default';
     }
 
+    function copyTextFallback(text) {
+        var textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '0';
+        textarea.style.left = '-9999px';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        var copied = false;
+        try {
+            copied = Boolean(document.execCommand('copy'));
+        } catch (err) {
+            copied = false;
+        }
+        document.body.removeChild(textarea);
+        return copied ? Promise.resolve() : Promise.reject(new Error('copy_failed'));
+    }
+
     function copyText(text) {
         if (!text) {
-            return Promise.reject();
+            return Promise.reject(new Error('empty_copy'));
         }
 
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            return navigator.clipboard.writeText(text);
+        if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(function () {
+                return copyTextFallback(text);
+            });
         }
 
-        var input = document.createElement('input');
-        input.value = text;
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-        return Promise.resolve();
+        return copyTextFallback(text);
+    }
+
+    function flashCopiedLabel(button, copiedLabel, defaultLabel) {
+        if (!button) return;
+        if (!button.dataset.oyisoOriginalLabel) {
+            button.dataset.oyisoOriginalLabel = defaultLabel || button.textContent || '';
+        }
+        window.clearTimeout(button._oyisoCopyTimer);
+        button.textContent = copiedLabel;
+        button._oyisoCopyTimer = window.setTimeout(function () {
+            button.textContent = button.dataset.oyisoOriginalLabel;
+        }, 1600);
     }
 
     function setStatus(widget, text, isError) {
@@ -402,14 +449,21 @@
         drawAgainButton.textContent = oyisoCouponLotteryI18n.drawAgain;
     }
 
-    function openModal(modal) {
+    function openModal(modal, opener) {
         if (!modal || !document.body.contains(modal)) {
             return;
         }
 
+        window.clearTimeout(modal._oyisoCloseTimer);
+        modal._oyisoCloseTimer = null;
+        modal._oyisoOpener = opener || document.activeElement || null;
         modal.hidden = false;
         modal.classList.remove('is-closing');
         syncBodyModalState();
+        var closeBtn = modal.querySelector('[data-lottery-close], [data-lottery-records-close]');
+        if (closeBtn && typeof closeBtn.focus === 'function') {
+            closeBtn.focus({ preventScroll: true });
+        }
     }
 
     function closeModal(modal) {
@@ -422,11 +476,18 @@
         }
 
         modal.classList.add('is-closing');
+        var opener = modal._oyisoOpener;
+        modal._oyisoOpener = null;
 
-        window.setTimeout(function () {
+        window.clearTimeout(modal._oyisoCloseTimer);
+        modal._oyisoCloseTimer = window.setTimeout(function () {
+            modal._oyisoCloseTimer = null;
             modal.hidden = true;
             modal.classList.remove('is-closing');
             syncBodyModalState();
+            if (opener && opener.isConnected && typeof opener.focus === 'function') {
+                opener.focus({ preventScroll: true });
+            }
         }, 180);
     }
 
@@ -457,7 +518,7 @@
         var scopeColor = getWidgetScopeColor(widget);
 
         if (record.canClaim) {
-            actions += '<button type="button" class="oyiso-coupon-lottery__inline-button oyiso-coupon-lottery__inline-button--primary" data-lottery-record-claim="' + record.id + '">' + escapeHtml(oyisoCouponLotteryI18n.claimButton) + '</button>';
+            actions += '<button type="button" class="oyiso-coupon-lottery__inline-button oyiso-coupon-lottery__inline-button--primary" data-lottery-record-claim="' + escapeHtml(String(record.id || '')) + '">' + escapeHtml(i18n.claimButton) + '</button>';
         }
 
         if (record.resultType === 'win' && record.scopeHtml) {
@@ -526,7 +587,7 @@
         var actions = renderRecordActions(widget, record);
 
         return '' +
-            '<article class="oyiso-coupon-lottery__record-item oyiso-coupon-lottery__record-item--' + recordStatusClass + '" data-lottery-record-id="' + record.id + '">' +
+            '<article class="oyiso-coupon-lottery__record-item oyiso-coupon-lottery__record-item--' + recordStatusClass + '" data-lottery-record-id="' + escapeHtml(String(record.id || '')) + '">' +
                 '<div class="oyiso-coupon-lottery__record-main">' +
                     '<div class="oyiso-coupon-lottery__record-head">' +
                         '<div class="oyiso-coupon-lottery__record-title">' + escapeHtml(record.prizeLabel) + '</div>' +
@@ -556,7 +617,12 @@
             return;
         }
 
-        recordsModal.querySelectorAll('[data-lottery-record-id="' + record.id + '"]').forEach(function (item) {
+        var safeId = String(record.id);
+        var escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(safeId)
+            : safeId.replace(/["\\]/g, '\\$&');
+
+        recordsModal.querySelectorAll('[data-lottery-record-id="' + escapedId + '"]').forEach(function (item) {
             var panel = item.closest('[data-lottery-record-panel]');
             var key = panel ? panel.dataset.lotteryRecordPanel : 'mine';
 
@@ -721,8 +787,9 @@
 
         window.setTimeout(function () {
             syncWidgetModals(widget);
-            openModal(resultModal);
+            openModal(resultModal, widget.querySelector('[data-lottery-draw]'));
             updateAvailability(widget, response.data.availability || null);
+            widget._oyisoDrawing = false;
             finishDrawingState(widget);
         }, 920);
     }
@@ -730,10 +797,11 @@
     function startDraw(widget) {
         var drawButton = widget ? widget.querySelector('[data-lottery-draw]') : null;
 
-        if (!widget || !drawButton) {
+        if (!widget || !drawButton || widget._oyisoDrawing || drawButton.disabled) {
             return;
         }
 
+        widget._oyisoDrawing = true;
         drawButton.disabled = true;
         toggleDrawAgainButton(widget, false);
         setDrawingState(widget, true);
@@ -742,38 +810,47 @@
             if (!response || !response.success) {
                 if (response && response.data && response.data.availability) {
                     updateAvailability(widget, response.data.availability);
-                    var handledAvailabilityError = new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
+                    var handledAvailabilityError = createServerError(response && response.data && response.data.message ? response.data.message : i18n.loadFailed);
                     handledAvailabilityError.oyisoHandledAvailability = true;
                     throw handledAvailabilityError;
                 }
-                throw new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
+                throw createServerError(response && response.data && response.data.message ? response.data.message : i18n.loadFailed);
             }
 
             handleDrawSuccess(widget, response);
         }).catch(function (error) {
             if (!error || !error.oyisoHandledAvailability) {
-                setStatus(widget, error.message || oyisoCouponLotteryI18n.loadFailed, true);
+                setStatus(widget, getErrorMessage(error, i18n.loadFailed), true);
             }
+            widget._oyisoDrawing = false;
             finishDrawingState(widget);
         });
     }
 
     function loadRecords(widget) {
         var panelsRoot = getRecordsElement(widget, '[data-lottery-record-panels]');
+        var reqSeq = (widget._oyisoRecordsSeq || 0) + 1;
+        widget._oyisoRecordsSeq = reqSeq;
 
         if (panelsRoot) {
-            panelsRoot.innerHTML = '<div class="oyiso-coupon-lottery__empty">' + escapeHtml(oyisoCouponLotteryI18n.loading) + '</div>';
+            panelsRoot.innerHTML = '<div class="oyiso-coupon-lottery__empty">' + escapeHtml(i18n.loading) + '</div>';
         }
 
         return post('oyiso_coupon_lottery_records', widget, {}).then(function (response) {
+            if (widget._oyisoRecordsSeq !== reqSeq) {
+                return;
+            }
             if (!response || !response.success) {
-                throw new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
+                throw createServerError(response && response.data && response.data.message ? response.data.message : i18n.loadFailed);
             }
 
             renderRecordsModal(widget, response.data.records || {});
         }).catch(function (error) {
+            if (widget._oyisoRecordsSeq !== reqSeq) {
+                return;
+            }
             if (panelsRoot) {
-                panelsRoot.innerHTML = '<div class="oyiso-coupon-lottery__empty">' + escapeHtml(error.message || oyisoCouponLotteryI18n.loadFailed) + '</div>';
+                panelsRoot.innerHTML = '<div class="oyiso-coupon-lottery__empty">' + escapeHtml(getErrorMessage(error, i18n.loadFailed)) + '</div>';
             }
         });
     }
@@ -883,12 +960,15 @@
         if (drawAgainButton) {
             var drawAgainWidget = getWidgetFromNode(drawAgainButton);
 
-            if (!drawAgainWidget) {
+            if (!drawAgainWidget || drawAgainButton.disabled || drawAgainWidget._oyisoDrawing || drawAgainWidget._oyisoDrawAgainPending) {
                 return;
             }
 
+            drawAgainButton.disabled = true;
+            drawAgainWidget._oyisoDrawAgainPending = true;
             closeModal(getResultModal(drawAgainWidget));
             window.setTimeout(function () {
+                drawAgainWidget._oyisoDrawAgainPending = false;
                 startDraw(drawAgainWidget);
             }, 180);
             return;
@@ -933,7 +1013,7 @@
             }
 
             syncWidgetModals(recordsWidget);
-            openModal(getRecordsModal(recordsWidget));
+            openModal(getRecordsModal(recordsWidget), recordsButton);
             loadRecords(recordsWidget);
             return;
         }
@@ -970,11 +1050,8 @@
 
         if (claimCopyButton) {
             copyText(claimCopyButton.dataset.lotteryCopy || '').then(function () {
-                claimCopyButton.textContent = oyisoCouponLotteryI18n.copied;
-                window.setTimeout(function () {
-                    claimCopyButton.textContent = oyisoCouponLotteryI18n.copy;
-                }, 1600);
-            });
+                flashCopiedLabel(claimCopyButton, i18n.copied, i18n.copy);
+            }).catch(function () {});
 
             return;
         }
@@ -997,22 +1074,16 @@
             var codeTarget = resultWidget ? getResultElement(resultWidget, '[data-lottery-coupon-code]') : null;
 
             copyText(codeTarget ? codeTarget.textContent : '').then(function () {
-                copyButton.textContent = oyisoCouponLotteryI18n.copied;
-                window.setTimeout(function () {
-                    copyButton.textContent = oyisoCouponLotteryI18n.copy;
-                }, 1600);
-            });
+                flashCopiedLabel(copyButton, i18n.copied, i18n.copy);
+            }).catch(function () {});
 
             return;
         }
 
         if (recordCopyButton) {
             copyText(recordCopyButton.dataset.lotteryRecordCopy || '').then(function () {
-                recordCopyButton.textContent = oyisoCouponLotteryI18n.copied;
-                window.setTimeout(function () {
-                    recordCopyButton.textContent = oyisoCouponLotteryI18n.recordCopy || oyisoCouponLotteryI18n.copy;
-                }, 1600);
-            });
+                flashCopiedLabel(recordCopyButton, i18n.copied, i18n.recordCopy || i18n.copy);
+            }).catch(function () {});
 
             return;
         }
@@ -1039,10 +1110,21 @@
                     id: recordClaimId
                 }, response.data || {}));
             }).catch(function (error) {
-                setStatus(recordWidget, error.message || oyisoCouponLotteryI18n.loadFailed, true);
+                setStatus(recordWidget, getErrorMessage(error, i18n.loadFailed), true);
             }).finally(function () {
                 recordClaimButton.disabled = false;
             });
         }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+        var activeScopeDialog = document.querySelector('[data-oyiso-scope-dialog]:not([hidden]):not(.is-closing)');
+        if (activeScopeDialog) {
+            return;
+        }
+        document.querySelectorAll('[data-lottery-result-modal]:not([hidden]):not(.is-closing), [data-lottery-records-modal]:not([hidden]):not(.is-closing)').forEach(closeModal);
     });
 })();

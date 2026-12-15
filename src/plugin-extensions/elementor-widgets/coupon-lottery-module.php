@@ -424,6 +424,12 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
         public static function handleRecords(): void {
             check_ajax_referer('oyiso_coupon_lottery_nonce', 'nonce');
 
+            if (!class_exists('WooCommerce')) {
+                wp_send_json_error([
+                    'message' => oyiso_t('WooCommerce is not active.'),
+                ], 400);
+            }
+
             if (!is_user_logged_in()) {
                 wp_send_json_error([
                     'message' => oyiso_t('Please sign in to view draw history.'),
@@ -1158,13 +1164,21 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
         }
 
         private static function generateRangeValues(float $min, float $max, string $range_type): array {
+            $max_steps = 500;
+
             if ($range_type === 'amount') {
                 $start = (int) round($min * 10);
                 $end = (int) round($max * 10);
+                $span = max(0, $end - $start);
+                $step = $span > $max_steps ? (int) ceil($span / $max_steps) : 1;
                 $values = [];
 
-                for ($i = $start; $i <= $end; $i++) {
+                for ($i = $start; $i <= $end; $i += $step) {
                     $values[] = round($i / 10, 1);
+                }
+
+                if ($values === [] || end($values) !== round($end / 10, 1)) {
+                    $values[] = round($end / 10, 1);
                 }
 
                 return $values;
@@ -1172,10 +1186,16 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             $start = (int) round($min);
             $end = (int) round($max);
+            $span = max(0, $end - $start);
+            $step = $span > $max_steps ? (int) ceil($span / $max_steps) : 1;
             $values = [];
 
-            for ($i = $start; $i <= $end; $i++) {
+            for ($i = $start; $i <= $end; $i += $step) {
                 $values[] = (float) $i;
+            }
+
+            if ($values === [] || end($values) !== (float) $end) {
+                $values[] = (float) $end;
             }
 
             return $values;
@@ -1210,7 +1230,11 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 ];
             }
 
-            $random = mt_rand() / mt_getrandmax() * $total;
+            try {
+                $random = (random_int(0, 1000000) / 1000000) * $total;
+            } catch (Throwable $e) {
+                $random = (mt_rand() / mt_getrandmax()) * $total;
+            }
             $cursor = 0.0;
 
             foreach ($prizes as $prize) {

@@ -138,6 +138,11 @@ body .oyiso-coupons-theme-dark .oyiso-coupons .oyiso-coupon-card__copy-button.is
     background: #222c38;
 }
 
+.oyiso-scope-dialog.oyiso-coupons-theme-dark {
+    --oyiso-coupon-dark: #eef4fb;
+    color-scheme: dark;
+}
+
 .oyiso-coupons-theme-dark .oyiso-scope-dialog__backdrop {
     background: rgba(0, 0, 0, 0.68);
 }
@@ -246,10 +251,15 @@ body .oyiso-scope-dialog.oyiso-coupons-theme-dark .oyiso-scope-dialog__close:foc
     transition: background-color .2s ease, color .2s ease, filter .2s ease;
 }
 
-.oyiso-info-card__button:hover,
-.oyiso-info-card__button:focus {
+.oyiso-info-card__button:hover {
     color: #fff;
     filter: brightness(0.95);
+}
+
+.oyiso-info-card__button:focus-visible {
+    outline: none;
+    color: #fff;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-accent-color, #3858e9) 28%, transparent);
 }
 
 .oyiso-coupon-lottery {
@@ -505,7 +515,8 @@ body .oyiso-coupon-lottery .oyiso-coupon-lottery__text-action:focus {
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__text-action:focus-visible {
     outline: none;
-    box-shadow: none;
+    border-radius: 4px;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-lottery-accent, #e5702a) 26%, transparent);
 }
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__button,
@@ -542,26 +553,13 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button {
 }
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__button:hover,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__button:focus,
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button:hover,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button:focus,
 body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button:focus,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button:focus {
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button:hover {
     border-color: color-mix(in srgb, var(--oyiso-lottery-line), #0f172a 14%);
     background: color-mix(in srgb, var(--oyiso-lottery-secondary-bg), #0f172a 4%);
     color: var(--oyiso-lottery-text-strong);
     box-shadow: none;
-}
-
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__button:focus-visible,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button:focus-visible,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button:focus-visible,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button:focus-visible {
-    outline: none;
-    box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--oyiso-lottery-accent), transparent 84%);
 }
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--primary,
@@ -579,13 +577,9 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button--primary 
 }
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--primary:hover,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--primary:focus,
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button--primary:hover,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button--primary:focus,
 body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--primary:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--primary:focus,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button--primary:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button--primary:focus {
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button--primary:hover {
     border-color: transparent;
     background: color-mix(in srgb, var(--oyiso-lottery-primary-bg), #0f172a 8%);
     color: var(--oyiso-lottery-primary-text);
@@ -601,12 +595,18 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--secondary {
 }
 
 body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--secondary:hover,
-body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--secondary:focus,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--secondary:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--secondary:focus {
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--secondary:hover {
     border-color: color-mix(in srgb, var(--oyiso-lottery-line), #0f172a 14%);
     background: color-mix(in srgb, var(--oyiso-lottery-secondary-bg), #0f172a 4%);
     color: var(--oyiso-lottery-text-strong);
+}
+
+body .oyiso-coupon-lottery .oyiso-coupon-lottery__button:focus-visible,
+body .oyiso-coupon-lottery .oyiso-coupon-lottery__inline-button:focus-visible,
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button:focus-visible,
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__inline-button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-lottery-accent, #e5702a) 28%, transparent);
 }
 
 .oyiso-coupon-lottery__button-shine {
@@ -853,16 +853,16 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--secondary:disab
 }
 
 body.oyiso-lottery-modal-open {
-    overflow: auto;
-    touch-action: none;
+    overflow: hidden;
 }
 
-.oyiso-coupon-lottery__modal {
+.oyiso-scope-dialog.oyiso-coupon-lottery__modal {
     --oyiso-scope-group-color: var(--oyiso-lottery-accent, #e5702a);
+    z-index: 170010;
 }
 
 .oyiso-coupon-lottery__modal.is-closing {
-    animation: none;
+    pointer-events: none;
 }
 
 .oyiso-coupon-lottery__modal-backdrop {
@@ -872,10 +872,7 @@ body.oyiso-lottery-modal-open {
 body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel {
     width: min(460px, calc(100vw - 36px));
     max-height: calc(100vh - 36px);
-}
-
-.oyiso-coupon-lottery__modal.is-closing .oyiso-coupon-lottery__modal-panel {
-    animation: none;
+    max-height: calc(100dvh - 36px);
 }
 
 body .oyiso-coupon-lottery__modal .oyiso-scope-dialog__panel {
@@ -909,6 +906,7 @@ body .oyiso-coupon-lottery__modal .oyiso-scope-dialog__close:focus {
 body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel--wide {
     width: min(760px, calc(100vw - 36px));
     max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
 }
 
 .oyiso-coupon-lottery__modal-content {
@@ -1116,10 +1114,14 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab {
     cursor: pointer;
 }
 
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab:hover,
-body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab:focus {
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab:hover {
     background: color-mix(in srgb, var(--oyiso-lottery-surface-soft), #ffffff 18%);
     color: var(--oyiso-lottery-text-strong);
+}
+
+body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-lottery-accent, #e5702a) 28%, transparent);
 }
 
 body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__tab.is-active {
@@ -1434,13 +1436,13 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__record-actions .oyiso-c
         flex-direction: column;
     }
 
-    .oyiso-coupon-lottery__button,
-    .oyiso-coupon-lottery__inline-button {
+    body .oyiso-coupon-lottery .oyiso-coupon-lottery__button,
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button {
         width: 100%;
     }
 
-    .oyiso-coupon-lottery__button--primary,
-    .oyiso-coupon-lottery__inline-button--primary {
+    body .oyiso-coupon-lottery .oyiso-coupon-lottery__button--primary,
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__button--primary {
         font-size: 15px;
     }
 
@@ -1466,15 +1468,18 @@ body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__record-actions .oyiso-c
         padding: 18px;
     }
 
-    .oyiso-coupon-lottery__modal-panel,
-    .oyiso-coupon-lottery__modal-panel--wide {
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel,
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel--wide,
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel--result {
         width: min(100%, calc(100vw - 28px));
         max-height: calc(100vh - 28px);
+        max-height: calc(100dvh - 28px);
         border-radius: 12px;
     }
 
-    .oyiso-coupon-lottery__modal-panel--wide {
+    body .oyiso-coupon-lottery__modal .oyiso-coupon-lottery__modal-panel--wide {
         max-height: calc(100vh - 40px);
+        max-height: calc(100dvh - 40px);
     }
 
     .oyiso-coupon-lottery__modal-content,
@@ -2584,7 +2589,13 @@ body .oyiso-coupons .oyiso-coupons__tab {
     transform: none;
     cursor: pointer;
     white-space: nowrap;
+    outline: none;
     transition: border-color .2s ease, box-shadow .2s ease, color .2s ease, background-color .2s ease, transform .2s ease;
+}
+
+body .oyiso-coupons .oyiso-coupons__tab:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-coupon-accent, #e5702a) 28%, transparent) !important;
 }
 
 body .oyiso-coupons .oyiso-coupons__tab::after {
@@ -3082,11 +3093,16 @@ body .oyiso-coupons .oyiso-coupon-card__description-toggle[hidden] {
     background: transparent;
 }
 
-body .oyiso-coupons .oyiso-coupon-card__description-toggle:hover,
-body .oyiso-coupons .oyiso-coupon-card__description-toggle:focus {
+body .oyiso-coupons .oyiso-coupon-card__description-toggle:hover {
     background: color-mix(in srgb, var(--oyiso-group-color, var(--oyiso-coupon-accent)), #fff 92%);
     box-shadow: none;
     color: var(--oyiso-group-color, var(--oyiso-coupon-accent));
+}
+
+body .oyiso-coupons .oyiso-coupon-card__description-toggle:focus-visible {
+    outline: none;
+    color: var(--oyiso-group-color, var(--oyiso-coupon-accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-group-color, var(--oyiso-coupon-accent)) 28%, transparent);
 }
 
 body .oyiso-coupons .oyiso-coupon-card__scope-button,
@@ -3124,14 +3140,19 @@ body .oyiso-coupons .oyiso-coupon-card__copy-button {
 }
 
 body .oyiso-coupons .oyiso-coupon-card__scope-button:hover,
-body .oyiso-coupons .oyiso-coupon-card__scope-button:focus,
 body .oyiso-coupons .oyiso-coupon-card__copy-button:hover,
-body .oyiso-coupons .oyiso-coupon-card__copy-button:focus,
 body .oyiso-coupons .oyiso-coupon-card__copy-button.is-copied {
     border-color: var(--oyiso-group-color, var(--oyiso-coupon-accent));
     background: #fff;
     box-shadow: none;
     color: var(--oyiso-group-color, var(--oyiso-coupon-accent));
+}
+
+body .oyiso-coupons .oyiso-coupon-card__scope-button:focus-visible,
+body .oyiso-coupons .oyiso-coupon-card__copy-button:focus-visible {
+    outline: none;
+    border-color: var(--oyiso-group-color, var(--oyiso-coupon-accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-group-color, var(--oyiso-coupon-accent)) 26%, transparent);
 }
 
 .oyiso-coupon-card__code {
@@ -3225,21 +3246,27 @@ body .oyiso-coupons .oyiso-coupon-card__copy-button.is-copied {
 }
 
 body.oyiso-scope-dialog-open {
-    overflow: auto;
+    overflow: hidden;
 }
 
 .oyiso-scope-dialog {
     position: fixed;
     inset: 0;
-    z-index: 9999;
+    z-index: 170015;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 18px;
+    box-sizing: border-box;
     animation: oyiso-dialog-fade .18s ease both;
 }
 
+.oyiso-scope-dialog[data-oyiso-scope-dialog] {
+    z-index: 170015;
+}
+
 .oyiso-scope-dialog.is-closing {
+    pointer-events: none;
     animation: oyiso-dialog-fade-out .18s ease both;
 }
 
@@ -3254,11 +3281,10 @@ body.oyiso-scope-dialog-open {
     z-index: 1;
     width: min(460px, calc(100vw - 36px));
     max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
     padding: 0;
     border-radius: 12px;
     background: #fff;
@@ -3315,8 +3341,7 @@ body.oyiso-scope-dialog-open {
 }
 
 .oyiso-scope-dialog__header {
-    position: sticky;
-    top: 0;
+    flex-shrink: 0;
     z-index: 2;
     display: flex;
     align-items: center;
@@ -3380,22 +3405,15 @@ body .oyiso-scope-dialog .oyiso-scope-dialog__close::after {
     content: none !important;
 }
 
-body .oyiso-scope-dialog .oyiso-scope-dialog__close:hover,
-body .oyiso-scope-dialog .oyiso-scope-dialog__close:focus {
+body .oyiso-scope-dialog .oyiso-scope-dialog__close:hover {
     background: #e6ebf1 !important;
     color: #334152;
     box-shadow: none;
 }
 
-body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close {
-    background: #1a2330 !important;
-    color: #d6deea;
-}
-
-body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close:hover,
-body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close:focus {
-    background: #222d3a !important;
-    color: #eef4fb;
+body .oyiso-scope-dialog .oyiso-scope-dialog__close:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-scope-group-color, var(--oyiso-coupon-accent, #e5702a)) 30%, transparent) !important;
 }
 
 .oyiso-scope-dialog__title {
@@ -3405,7 +3423,7 @@ body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close:fo
     padding: 0;
     border-bottom: 0;
     background: transparent;
-    color: var(--oyiso-coupon-dark);
+    color: var(--oyiso-coupon-dark, #25201b);
     font-size: 18px;
     font-weight: 700;
     line-height: 1.3;
@@ -3413,16 +3431,40 @@ body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close:fo
 }
 
 .oyiso-scope-dialog__content {
+    flex: 1 1 auto;
+    min-height: 0;
     display: grid;
     gap: 16px;
     padding: 18px 24px 24px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     color: #71665d;
     font-size: 14px;
     line-height: 1.7;
     overflow-wrap: anywhere;
     word-break: break-word;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.36) transparent;
+}
+
+.oyiso-scope-dialog__content::-webkit-scrollbar {
+    width: 10px;
+}
+
+.oyiso-scope-dialog__content::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.oyiso-scope-dialog__content::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(100, 116, 139, 0.34);
+    background-clip: content-box;
+}
+
+.oyiso-scope-dialog__content::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.56);
 }
 
 .oyiso-scope-dialog__summary {
@@ -3942,5 +3984,28 @@ body .oyiso-coupons-theme-dark .oyiso-scope-dialog .oyiso-scope-dialog__close:fo
         text-overflow: ellipsis;
         white-space: nowrap;
         text-align: left;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-scope-dialog,
+    .oyiso-scope-dialog.is-closing,
+    .oyiso-scope-dialog__panel,
+    .oyiso-scope-dialog.is-closing .oyiso-scope-dialog__panel,
+    .oyiso-coupon-lottery *,
+    .oyiso-coupons__banner * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+
+    .oyiso-coupons__tabs-slider,
+    .oyiso-coupons__tab,
+    .oyiso-coupon-card__scope-button,
+    .oyiso-coupon-card__copy-button,
+    .oyiso-coupon-lottery__button,
+    .oyiso-coupon-lottery__inline-button,
+    .oyiso-coupon-lottery__tab,
+    .oyiso-info-card__button {
+        transition-duration: 0.01ms !important;
     }
 }
