@@ -49,6 +49,7 @@ import {
     SettingsTooltip,
     SettingsTooltipProvider,
 } from '../../../admin/ui/form-controls';
+import { OverlayScrollBox } from '../../../admin/ui/scrollbar';
 import {
     OyisoHighlight,
     OyisoImage,
@@ -184,6 +185,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
 
     const rootRef = useRef(null);
     const canvasRef = useRef(null);
+    const slashViewportRef = useRef(null);
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
     const lastSyncedRef = useRef(initialHtml);
@@ -556,6 +558,11 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         setSlashState(null);
         item.run(editor);
     }, [editor, slashState]);
+
+    useEffect(() => {
+        if (!slashState) return;
+        slashViewportRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+    }, [slashState?.index, slashState?.query]);
 
     function handleCanvasKeyDownCapture(event) {
         if (!slashState || filteredSlash.length === 0) return;
@@ -1082,23 +1089,29 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                         {outline.length === 0 ? (
                                             <div className="oyiso-pe-outline-empty">使用 H1–H4 标题自动生成大纲</div>
                                         ) : (
-                                            <div className="oyiso-pe-outline-list">
-                                                {outline.map((item, idx) => (
-                                                    <button
-                                                        key={`${item.pos}-${idx}`}
-                                                        type="button"
-                                                        className="oyiso-pe-outline-item"
-                                                        style={{ paddingInlineStart: `${10 + (item.level - 1) * 12}px` }}
-                                                        onClick={() => {
-                                                            editor?.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run();
-                                                            setOutlineOpen(false);
-                                                        }}
-                                                    >
-                                                        <span className="oyiso-pe-outline-tag">H{item.level}</span>
-                                                        <span className="oyiso-pe-outline-text">{item.text}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
+                                            <OverlayScrollBox
+                                                className="oyiso-pe-outline-scroll"
+                                                viewportClassName="oyiso-pe-outline-viewport"
+                                                contentClassName="oyiso-pe-outline-content"
+                                            >
+                                                <div className="oyiso-pe-outline-list">
+                                                    {outline.map((item, idx) => (
+                                                        <button
+                                                            key={`${item.pos}-${idx}`}
+                                                            type="button"
+                                                            className="oyiso-pe-outline-item"
+                                                            style={{ paddingInlineStart: `${10 + (item.level - 1) * 12}px` }}
+                                                            onClick={() => {
+                                                                editor?.chain().focus().setTextSelection(item.pos + 1).scrollIntoView().run();
+                                                                setOutlineOpen(false);
+                                                            }}
+                                                        >
+                                                            <span className="oyiso-pe-outline-tag">H{item.level}</span>
+                                                            <span className="oyiso-pe-outline-text">{item.text}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </OverlayScrollBox>
                                         )}
                                     </Popover.Popup>
                                 </Popover.Positioner>
@@ -1391,27 +1404,34 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                     <div
                         className="oyiso-pe-slash-menu"
                         style={{ top: `${slashState.top}px`, left: `${slashState.left}px` }}
-                        role="listbox"
-                        aria-label="快捷插入菜单"
                         data-oyiso-pe-slash-menu=""
                     >
-                        {filteredSlash.map((item, idx) => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                role="option"
-                                aria-selected={idx === slashState.index ? 'true' : 'false'}
-                                className="oyiso-pe-slash-item"
-                                data-selected={idx === slashState.index ? 'true' : undefined}
-                                onMouseDown={e => e.preventDefault()}
-                                onMouseEnter={() => setSlashState(prev => (prev ? { ...prev, index: idx } : null))}
-                                onClick={() => executeSlashItem(item)}
-                            >
-                                <span className="oyiso-pe-slash-icon">{item.icon}</span>
-                                <span className="oyiso-pe-slash-label">{item.label}</span>
-                                <span className="oyiso-pe-slash-hint">{item.hint}</span>
-                            </button>
-                        ))}
+                        <OverlayScrollBox
+                            className="oyiso-pe-slash-scroll"
+                            viewportClassName="oyiso-pe-slash-viewport"
+                            contentClassName="oyiso-pe-slash-content"
+                            viewportRef={slashViewportRef}
+                        >
+                            <div role="listbox" aria-label="快捷插入菜单" className="oyiso-pe-slash-list">
+                                {filteredSlash.map((item, idx) => (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={idx === slashState.index ? 'true' : 'false'}
+                                        className="oyiso-pe-slash-item"
+                                        data-selected={idx === slashState.index ? 'true' : undefined}
+                                        onMouseDown={e => e.preventDefault()}
+                                        onMouseEnter={() => setSlashState(prev => (prev ? { ...prev, index: idx } : null))}
+                                        onClick={() => executeSlashItem(item)}
+                                    >
+                                        <span className="oyiso-pe-slash-icon">{item.icon}</span>
+                                        <span className="oyiso-pe-slash-label">{item.label}</span>
+                                        <span className="oyiso-pe-slash-hint">{item.hint}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </OverlayScrollBox>
                     </div>
                 ) : null}
 

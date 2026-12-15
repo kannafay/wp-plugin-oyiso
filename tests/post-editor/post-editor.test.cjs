@@ -201,9 +201,11 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     pointerClick(colorBtn);
     await new Promise(r => setTimeout(r, 30));
 
-    // CSS enforces unified Oyiso blue ring, shared segmented slider, neutralizes WP a:focus rings, and hides legacy #wp-content-wrap cleanly
+    // CSS enforces unified Oyiso blue ring, shared segmented slider, OverlayScrollbars theme, neutralizes WP a:focus rings, and hides legacy #wp-content-wrap cleanly
     assert.match(editorCss, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
     assert.match(editorCss, /\.oyiso-pe-shell \.oyiso-segmented-slider\s*\{/);
+    assert.match(editorCss, /\.os-theme-oyiso\s*\{/);
+    assert.match(editorCss, /\.oyiso-pe-slash-scroll\s*\{/);
     assert.match(editorCss, /\.oyiso-settings-popup a:focus/);
     assert.match(editorCss, /body\.oyiso-post-editor-active #postdivrich #wp-content-wrap/);
 });

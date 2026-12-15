@@ -436,6 +436,24 @@ body.oyiso-post-editor-fullscreen-open {
     overflow: hidden;
 }
 
+/* OverlayScrollbars — Unified Oyiso Editorial Theme */
+.os-theme-oyiso {
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    --os-handle-min-size: 36px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}
+
 .oyiso-select-scroll {
     max-block-size: min(280px, var(--available-height, 280px));
 }
@@ -446,6 +464,10 @@ body.oyiso-post-editor-fullscreen-open {
 
 .oyiso-select-scroll-content {
     padding: 4px;
+}
+
+.oyiso-select-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-select-scroll-content {
+    padding-inline-end: 12px;
 }
 
 .oyiso-combobox-option {
@@ -680,23 +702,39 @@ body.oyiso-post-editor-fullscreen-open {
 
 .oyiso-pe-outline-popover {
     width: 248px;
-    max-height: 320px;
-    overflow-y: auto;
-    padding: 8px;
+    padding: 0;
+    overflow: hidden;
 }
 
 .oyiso-pe-outline-head {
-    padding: 2px 6px 6px;
+    padding: 9px 12px 7px;
+    border-bottom: 1px solid var(--oyiso-border);
     color: var(--oyiso-muted-fg);
     font-size: 11.5px;
     font-weight: 600;
 }
 
 .oyiso-pe-outline-empty {
-    padding: 14px 6px;
+    padding: 16px 12px;
     color: var(--oyiso-muted-fg);
     font-size: 12px;
     text-align: center;
+}
+
+.oyiso-pe-outline-scroll {
+    max-block-size: 276px;
+}
+
+.oyiso-pe-outline-viewport {
+    max-block-size: inherit;
+}
+
+.oyiso-pe-outline-content {
+    padding: 4px;
+}
+
+.oyiso-pe-outline-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-pe-outline-content {
+    padding-inline-end: 12px;
 }
 
 .oyiso-pe-outline-list {
@@ -1140,15 +1178,81 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-slash-menu {
     position: absolute;
     z-index: 40;
-    width: 232px;
-    max-height: 312px;
-    overflow-y: auto;
-    padding: 4px;
+    width: 240px;
+    padding: 0;
+    overflow: hidden;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
     background: var(--oyiso-bg);
     box-shadow: 0 14px 36px -10px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.05);
     animation: oyiso-pe-pop-in 130ms var(--oyiso-settings-easing);
+}
+
+.oyiso-pe-slash-scroll {
+    max-block-size: 312px;
+}
+
+.oyiso-pe-slash-viewport {
+    max-block-size: inherit;
+}
+
+.oyiso-pe-slash-content {
+    padding: 4px;
+}
+
+.oyiso-pe-slash-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-pe-slash-content {
+    padding-inline-end: 12px;
+}
+
+.oyiso-pe-slash-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+/* Native-only scroll surfaces (fullscreen canvas, HTML textarea, code blocks) match Oyiso pill scrollbar */
+.oyiso-pe-canvas-wrap,
+.oyiso-pe-html-source,
+.oyiso-pe-canvas .ProseMirror pre {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+}
+
+.oyiso-pe-canvas-wrap::-webkit-scrollbar,
+.oyiso-pe-html-source::-webkit-scrollbar,
+.oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.oyiso-pe-canvas-wrap::-webkit-scrollbar-track,
+.oyiso-pe-html-source::-webkit-scrollbar-track,
+.oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.oyiso-pe-canvas-wrap::-webkit-scrollbar-thumb,
+.oyiso-pe-html-source::-webkit-scrollbar-thumb,
+.oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: rgba(100, 116, 139, 0.34);
+    background-clip: padding-box;
+}
+
+.oyiso-pe-canvas-wrap::-webkit-scrollbar-thumb:hover,
+.oyiso-pe-html-source::-webkit-scrollbar-thumb:hover,
+.oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.56);
+    background-clip: padding-box;
+}
+
+.oyiso-pe-canvas-wrap::-webkit-scrollbar-button,
+.oyiso-pe-html-source::-webkit-scrollbar-button,
+.oyiso-pe-canvas .ProseMirror pre::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .oyiso-pe-slash-item {
