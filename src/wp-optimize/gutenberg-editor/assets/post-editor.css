@@ -624,6 +624,17 @@ body.oyiso-post-editor-fullscreen-open {
     color: var(--oyiso-muted-fg);
 }
 
+.oyiso-settings-popup .oyiso-pe-menu-badge {
+    margin-inline-start: auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
 .oyiso-pe-color-popover {
     padding: 10px 12px;
 }

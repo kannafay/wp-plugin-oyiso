@@ -8,6 +8,8 @@ const repo = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const editorBundle = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/post-editor.js'), 'utf8');
 const editorCss = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/post-editor.css'), 'utf8');
+const switcherScript = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/editor-switcher.js'), 'utf8');
+const switcherCss = fs.readFileSync(path.join(repo, 'src/wp-optimize/gutenberg-editor/assets/editor-switcher.css'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
     .map(file => {
         const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
@@ -204,4 +206,114 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     assert.match(editorCss, /\.oyiso-pe-shell \.oyiso-segmented-slider\s*\{/);
     assert.match(editorCss, /\.oyiso-settings-popup a:focus/);
     assert.match(editorCss, /body\.oyiso-post-editor-active #postdivrich #wp-content-wrap/);
+});
+
+test('Editor switcher injects return bar & Gutenberg plugin in Block mode and enhances Classic mode without focus rings', async t => {
+    // 1. Block Editor (temporarily overridden from default oyiso)
+    const blockDom = new JSDOM(`<!doctype html><html><body>
+        <div class="editor-header">
+            <div class="editor-header__settings">
+                <button class="components-button">保存草稿</button>
+            </div>
+        </div>
+    </body></html>`, {
+        url: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=block',
+        pretendToBeVisual: true,
+        runScripts: 'outside-only',
+    });
+    t.after(() => blockDom.window.close());
+
+    let registeredPlugin = null;
+    blockDom.window.wp = {
+        plugins: {
+            registerPlugin(name, def) { registeredPlugin = { name, def }; },
+        },
+        element: {
+            createElement(type, props, ...children) { return { type, props, children }; },
+            Fragment: 'Fragment',
+        },
+        editor: {
+            PluginMoreMenuItem: 'PluginMoreMenuItem',
+            PluginDocumentSettingPanel: 'PluginDocumentSettingPanel',
+        },
+        data: {
+            select(store) {
+                if (store !== 'core/editor') return null;
+                return {
+                    getCurrentPostId: () => 88,
+                    getCurrentPostAttribute: attr => (attr === 'status' ? 'draft' : ''),
+                };
+            },
+        },
+    };
+    blockDom.window.oyisoEditorSwitcher = {
+        postId: 0,
+        postType: 'post',
+        effectiveMode: 'block',
+        defaultMode: 'oyiso',
+        isOverride: true,
+        adminPostUrl: 'http://vape.local/wp-admin/post.php',
+        adminNewUrl: 'http://vape.local/wp-admin/post-new.php',
+        switchUrls: {
+            oyiso: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=oyiso',
+            block: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=block',
+            classic: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=classic',
+        },
+        settingsUrl: 'http://vape.local/wp-admin/plugins.php?page=oyiso#tab=wp-optimize/gutenberg-editor',
+    };
+
+    blockDom.window.eval(switcherScript);
+    await new Promise(r => setTimeout(r, 20));
+    const bar = blockDom.window.document.getElementById('oyiso-editor-switcher-bar');
+    assert.ok(bar, 'switcher bar mounts inside Gutenberg .editor-header__settings');
+    const returnLink = bar.querySelector('.oyiso-es-btn--return');
+    assert.ok(returnLink, 'one-click return pill renders when temporarily overridden');
+    assert.match(returnLink.textContent, /切回橘子猫头/);
+    assert.equal(returnLink.href, 'http://vape.local/wp-admin/post.php?post=88&action=edit', 'resolves saved draft ID and strips oyiso_editor when returning to default');
+    assert.equal(registeredPlugin?.name, 'oyiso-editor-switcher', 'registers native Gutenberg plugin');
+
+    // Open caret menu -> shows classic + settings
+    bar.querySelector('.oyiso-es-caret').click();
+    const pop = blockDom.window.document.querySelector('.oyiso-es-popover');
+    assert.ok(pop, 'caret opens floating switcher menu');
+    const menuLinks = Array.from(pop.querySelectorAll('.oyiso-es-popover-item'));
+    assert.equal(menuLinks.length, 2, 'caret menu lists classic editor and settings');
+    assert.match(menuLinks[0].href, /post=88&action=edit&oyiso_editor=classic/);
+
+    // 2. Classic Editor mode binds media-button switcher
+    const classicDom = new JSDOM(`<!doctype html><html><body>
+        <div class="oyiso-es-wrap oyiso-es-wrap--classic" data-oyiso-editor-switcher="classic">
+            <div class="oyiso-es-split">
+                <a href="http://vape.local/wp-admin/post-new.php" class="oyiso-es-btn oyiso-es-btn--return" data-oyiso-switch-mode="oyiso">切回橘子猫头</a>
+                <button type="button" class="oyiso-es-caret" data-oyiso-es-menu-trigger="1" data-include-default="0"></button>
+            </div>
+        </div>
+    </body></html>`, {
+        url: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=classic',
+        pretendToBeVisual: true,
+        runScripts: 'outside-only',
+    });
+    t.after(() => classicDom.window.close());
+    classicDom.window.oyisoEditorSwitcher = {
+        postId: 0,
+        postType: 'post',
+        effectiveMode: 'classic',
+        defaultMode: 'oyiso',
+        isOverride: true,
+        adminPostUrl: 'http://vape.local/wp-admin/post.php',
+        adminNewUrl: 'http://vape.local/wp-admin/post-new.php',
+        switchUrls: {
+            oyiso: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=oyiso',
+            block: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=block',
+            classic: 'http://vape.local/wp-admin/post-new.php?oyiso_editor=classic',
+        },
+        settingsUrl: 'http://vape.local/wp-admin/plugins.php?page=oyiso#tab=wp-optimize/gutenberg-editor',
+    };
+    classicDom.window.eval(switcherScript);
+    await new Promise(r => setTimeout(r, 20));
+    classicDom.window.document.querySelector('[data-oyiso-es-menu-trigger]').click();
+    const classicPop = classicDom.window.document.querySelector('.oyiso-es-popover');
+    assert.ok(classicPop, 'classic switcher caret opens floating menu');
+    assert.match(classicPop.textContent, /区块编辑器/);
+    assert.match(switcherCss, /\.oyiso-es-popover a:focus/);
 });

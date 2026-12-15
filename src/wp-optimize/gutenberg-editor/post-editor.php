@@ -15,6 +15,7 @@ final class Oyiso_Post_Editor
     public const UPLOAD_ACTION = 'oyiso_post_editor_upload_image';
     public const UPLOAD_NONCE = 'oyiso_post_editor_upload';
     public const ASSET_HANDLE = 'oyiso-post-editor';
+    public const SWITCHER_HANDLE = 'oyiso-editor-switcher';
 
     /** @var list<string> */
     public const MODES = ['block', 'classic', 'oyiso'];
@@ -325,6 +326,12 @@ final class Oyiso_Post_Editor
         add_action('post_submitbox_misc_actions', [self::class, 'renderSubmitBoxSwitcher']);
 
         if (!self::$activeOnCurrentScreen) {
+            if (self::$screenEffectiveMode === 'block') {
+                add_action('enqueue_block_editor_assets', [self::class, 'enqueueBlockEditorSwitcher'], 25);
+            } elseif (self::$screenEffectiveMode === 'classic') {
+                add_action('media_buttons', [self::class, 'renderClassicMediaSwitcher'], 20);
+                add_action('admin_enqueue_scripts', [self::class, 'enqueueClassicSwitcherAssets'], 25);
+            }
             return;
         }
 
@@ -367,7 +374,11 @@ final class Oyiso_Post_Editor
         if (!in_array($post->post_type, self::SUPPORTED_TYPES, true) || self::isElementorPost((int) $post->ID)) {
             return;
         }
-        $urls = self::buildSwitchUrls((int) $post->ID, $post->post_type);
+        $targetPostId = $post->post_status !== 'auto-draft' ? (int) $post->ID : 0;
+        $urls = self::buildSwitchUrls($targetPostId, $post->post_type);
+        $baseUrl = $targetPostId > 0
+            ? admin_url('post.php?post=' . $targetPostId . '&action=edit')
+            : ($post->post_type === 'page' ? admin_url('post-new.php?post_type=page') : admin_url('post-new.php'));
         $labels = [
             'block' => '区块',
             'classic' => '经典',
@@ -379,9 +390,10 @@ final class Oyiso_Post_Editor
             if ($mode === self::$screenEffectiveMode) {
                 continue;
             }
+            $href = $mode === self::$screenDefaultMode ? $baseUrl : $urls[$mode];
             $others[] = sprintf(
                 '<a href="%s" class="oyiso-editor-switch-link" style="white-space:nowrap;">%s</a>',
-                esc_url($urls[$mode]),
+                esc_url($href),
                 esc_html($labels[$mode])
             );
         }
@@ -392,6 +404,113 @@ final class Oyiso_Post_Editor
             echo ' <span class="oyiso-editor-switch-sep" style="color:#8c8f94;white-space:nowrap;">· 切至 ' . implode(' / ', $others) . '</span>';
         }
         echo '</div>';
+    }
+
+    public static function renderClassicMediaSwitcher(string $editorId = ''): void
+    {
+        if ($editorId !== 'content' || self::$screenEffectiveMode !== 'classic') {
+            return;
+        }
+        $post = self::$screenPost;
+        $postId = ($post instanceof WP_Post && $post->post_status !== 'auto-draft') ? (int) $post->ID : 0;
+        $postType = self::$screenPostType ?: 'post';
+        $isOverride = self::$screenOverride !== null && self::$screenEffectiveMode !== self::$screenDefaultMode;
+
+        $shortLabels = [
+            'oyiso' => '橘子猫头',
+            'block' => '区块',
+            'classic' => '经典',
+        ];
+        $fullLabels = [
+            'oyiso' => '橘子猫头编辑器',
+            'block' => '区块编辑器',
+            'classic' => '经典编辑器',
+        ];
+
+        $iconSwitch = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>';
+        $iconChevron = '<svg class="oyiso-es-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+        echo '<div class="oyiso-es-wrap oyiso-es-wrap--classic" data-oyiso-editor-switcher="classic">';
+        if ($isOverride && self::$screenDefaultMode !== 'classic') {
+            $returnMode = self::$screenDefaultMode;
+            $returnUrl = $postId > 0
+                ? admin_url('post.php?post=' . $postId . '&action=edit')
+                : ($postType === 'page' ? admin_url('post-new.php?post_type=page') : admin_url('post-new.php'));
+            $returnShort = $shortLabels[$returnMode] ?? $returnMode;
+            $returnFull = $fullLabels[$returnMode] ?? $returnMode;
+            echo '<div class="oyiso-es-split">';
+            printf(
+                '<a href="%s" class="oyiso-es-btn oyiso-es-btn--return" data-oyiso-switch-mode="%s" aria-label="%s">%s<span class="oyiso-es-label">切回%s</span></a>',
+                esc_url($returnUrl),
+                esc_attr($returnMode),
+                esc_attr('切回' . $returnFull),
+                $iconSwitch,
+                esc_html($returnShort)
+            );
+            printf(
+                '<button type="button" class="oyiso-es-caret" data-oyiso-es-menu-trigger="1" data-include-default="0" aria-label="更多编辑器选项" aria-haspopup="menu" aria-expanded="false">%s</button>',
+                $iconChevron
+            );
+            echo '</div>';
+        } else {
+            printf(
+                '<button type="button" class="oyiso-es-btn oyiso-es-btn--trigger" data-oyiso-es-menu-trigger="1" data-include-default="1" aria-label="切换编辑器" aria-haspopup="menu" aria-expanded="false">%s<span class="oyiso-es-label">切换编辑器</span>%s</button>',
+                $iconSwitch,
+                $iconChevron
+            );
+        }
+        echo '</div>';
+    }
+
+    /** @return array<string, mixed> */
+    public static function buildSwitcherPayload(): array
+    {
+        $post = self::$screenPost;
+        $postId = ($post instanceof WP_Post && $post->post_status !== 'auto-draft') ? (int) $post->ID : 0;
+        $postType = self::$screenPostType ?: 'post';
+
+        return [
+            'postId' => $postId,
+            'postType' => $postType,
+            'effectiveMode' => self::$screenEffectiveMode,
+            'defaultMode' => self::$screenDefaultMode,
+            'isOverride' => self::$screenOverride !== null && self::$screenEffectiveMode !== self::$screenDefaultMode,
+            'adminPostUrl' => admin_url('post.php'),
+            'adminNewUrl' => admin_url('post-new.php'),
+            'switchUrls' => self::buildSwitchUrls($postId, $postType),
+            'settingsUrl' => function_exists('oyiso_get_settings_page_url')
+                ? oyiso_get_settings_page_url() . '#tab=wp-optimize/gutenberg-editor'
+                : admin_url('plugins.php?page=oyiso#tab=wp-optimize/gutenberg-editor'),
+        ];
+    }
+
+    public static function enqueueBlockEditorSwitcher(): void
+    {
+        if (self::$screenEffectiveMode !== 'block') {
+            return;
+        }
+        self::enqueueSwitcherAssets(['wp-plugins', 'wp-element']);
+    }
+
+    public static function enqueueClassicSwitcherAssets(): void
+    {
+        if (self::$screenEffectiveMode !== 'classic') {
+            return;
+        }
+        self::enqueueSwitcherAssets([]);
+    }
+
+    /** @param list<string> $deps */
+    private static function enqueueSwitcherAssets(array $deps): void
+    {
+        $baseDir = __DIR__ . '/assets/';
+        $baseUrl = plugin_dir_url(__FILE__) . 'assets/';
+        $cssVer = file_exists($baseDir . 'editor-switcher.css') ? (string) filemtime($baseDir . 'editor-switcher.css') : '2.0.0';
+        $jsVer = file_exists($baseDir . 'editor-switcher.js') ? (string) filemtime($baseDir . 'editor-switcher.js') : '2.0.0';
+
+        wp_enqueue_style(self::SWITCHER_HANDLE, $baseUrl . 'editor-switcher.css', [], $cssVer);
+        wp_enqueue_script(self::SWITCHER_HANDLE, $baseUrl . 'editor-switcher.js', $deps, $jsVer, true);
+        wp_localize_script(self::SWITCHER_HANDLE, 'oyisoEditorSwitcher', self::buildSwitcherPayload());
     }
 
     /** @return array<string, string> */
@@ -506,10 +625,12 @@ final class Oyiso_Post_Editor
             'postType' => $postType,
             'effectiveMode' => self::$screenEffectiveMode,
             'defaultMode' => self::$screenDefaultMode,
-            'isOverride' => self::$screenOverride !== null,
+            'isOverride' => self::$screenOverride !== null && self::$screenEffectiveMode !== self::$screenDefaultMode,
             'hasComplexBlocks' => self::detectComplexGutenbergBlocks($content),
             'canUpload' => current_user_can('upload_files'),
             'ajaxUrl' => admin_url('admin-ajax.php'),
+            'adminPostUrl' => admin_url('post.php'),
+            'adminNewUrl' => admin_url('post-new.php'),
             'uploadAction' => self::UPLOAD_ACTION,
             'uploadNonce' => wp_create_nonce(self::UPLOAD_NONCE),
             'switchUrls' => self::buildSwitchUrls($postId, $postType),

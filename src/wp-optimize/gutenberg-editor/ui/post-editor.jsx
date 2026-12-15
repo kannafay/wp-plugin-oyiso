@@ -634,6 +634,42 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         setImageUrlOpen(false);
     }
 
+    function resolveSwitchUrl(targetMode) {
+        const fallback = config.switchUrls?.[targetMode] || '#';
+        try {
+            let liveId = Number(config.postId || 0);
+            if (!liveId) {
+                const idEl = document.getElementById('post_ID');
+                const statusEl = document.getElementById('original_post_status');
+                const domId = Number(idEl?.value || 0);
+                if (domId > 0 && statusEl?.value && statusEl.value !== 'auto-draft') {
+                    liveId = domId;
+                }
+            }
+            let url;
+            if (liveId > 0 && config.adminPostUrl) {
+                url = new URL(config.adminPostUrl, window.location.origin);
+                url.searchParams.set('post', String(liveId));
+                url.searchParams.set('action', 'edit');
+            } else if (config.adminNewUrl) {
+                url = new URL(config.adminNewUrl, window.location.origin);
+                if (config.postType && config.postType !== 'post') {
+                    url.searchParams.set('post_type', config.postType);
+                }
+            } else {
+                url = new URL(fallback, window.location.origin);
+            }
+            if (targetMode === config.defaultMode) {
+                url.searchParams.delete('oyiso_editor');
+            } else {
+                url.searchParams.set('oyiso_editor', targetMode);
+            }
+            return url.toString();
+        } catch {
+            return fallback;
+        }
+    }
+
     const isVisual = mode === 'visual';
     const hasLink = Boolean(editor?.isActive('link'));
     if (linkOpen) lastPopoverHasLinkRef.current = hasLink;
@@ -1099,15 +1135,17 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                         >
                                             <Menu.Item
                                                 className="oyiso-settings-popup-item oyiso-pe-menu-item"
-                                                render={<a href={config.switchUrls.block} />}
+                                                render={<a href={resolveSwitchUrl('block')} />}
                                             >
-                                                <span>临时切回区块编辑器</span>
+                                                <span>{config.defaultMode === 'block' ? '切回区块编辑器' : '临时切至区块编辑器'}</span>
+                                                {config.defaultMode === 'block' ? <span className="oyiso-pe-menu-badge">默认</span> : null}
                                             </Menu.Item>
                                             <Menu.Item
                                                 className="oyiso-settings-popup-item oyiso-pe-menu-item"
-                                                render={<a href={config.switchUrls.classic} />}
+                                                render={<a href={resolveSwitchUrl('classic')} />}
                                             >
-                                                <span>临时切回经典编辑器</span>
+                                                <span>{config.defaultMode === 'classic' ? '切回经典编辑器' : '临时切至经典编辑器'}</span>
+                                                {config.defaultMode === 'classic' ? <span className="oyiso-pe-menu-badge">默认</span> : null}
                                             </Menu.Item>
                                             {config.settingsUrl ? (
                                                 <>
