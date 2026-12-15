@@ -1,34 +1,34 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"POT-Creation-Date: 2026-12-07 09:57+0000\n"
+"POT-Creation-Date: 2026-12-15 04:01+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: oyiso\n"
 "X-Generator: scripts/update-oyiso-pot.php\n"
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1874
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885
 msgid "%1$d / %2$d"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:644
+#: src/plugin-extensions/elementor-widgets/index.php:738
 msgid "%1$s - Offer Details"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1781 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1822
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1792 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1833
 msgid "%d more"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1190
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1210
 msgid "%s%% off"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:661
+#: src/plugin-extensions/elementor-widgets/index.php:759
 msgid "Action failed. Please try again later."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1254
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1265
 msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
 msgstr ""
 
@@ -36,95 +36,107 @@ msgstr ""
 msgid "Add a short description for this card in Elementor."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:373
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:530
 msgid "Add to cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:302 src/plugin-extensions/woocommerce-variation-swatches/index.php:375
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:426 src/plugin-extensions/woocommerce-variation-swatches/index.php:532
 msgid "Added to cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:374
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:531
 msgid "Adding…"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1440 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1532
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1451 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1543
 msgid "All"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:669
+#: src/plugin-extensions/elementor-widgets/index.php:767
 msgid "All Entries"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:891
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:897
 msgid "All prizes have been claimed. This draw has ended."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1627
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1638
 msgid "Applies to Brands"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1649 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1605
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1673 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1616
 msgid "Applies to Categories"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1642 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1598
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1609
 msgid "Applies to Products"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1665
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr ""
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1717 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1676
 msgid "Cannot Be Combined"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
 msgid "Checkout is currently under maintenance. Please try placing your order again later."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:32
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:33
 msgid "Checkout is under maintenance"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:673 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:771 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
 msgid "Claim Coupon"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1524 src/plugin-extensions/elementor-widgets/index.php:684
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1548 src/plugin-extensions/elementor-widgets/index.php:782
 msgid "Claimed"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:645 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975 src/plugin-extensions/woocommerce-variation-swatches/index.php:384
+#: src/plugin-extensions/elementor-widgets/index.php:739 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:923 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:975 src/plugin-extensions/woocommerce-variation-swatches/index.php:541
 msgid "Close"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1527
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1551
 msgid "Completed"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1729 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1702
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1713
 msgid "Conditions"
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
 msgstr ""
 
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
 msgid "Congratulations! Claim your reward to generate your promo code."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:641 src/plugin-extensions/elementor-widgets/index.php:667 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1955 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2029
+#: src/plugin-extensions/elementor-widgets/index.php:735 src/plugin-extensions/elementor-widgets/index.php:765 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1966 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2040
 msgid "Copied"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:677
+#: src/plugin-extensions/elementor-widgets/index.php:775
 msgid "Copy"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1957 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1968 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2042
 msgid "Copy Code"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:666 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
+#: src/plugin-extensions/elementor-widgets/index.php:764 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:960
 msgid "Copy Promo Code"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:268 src/plugin-extensions/woocommerce-variation-swatches/index.php:278
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:386 src/plugin-extensions/woocommerce-variation-swatches/index.php:396
 msgid "Could not add this item to cart."
 msgstr ""
 
@@ -136,11 +148,11 @@ msgstr ""
 msgid "Could not complete your claim. Please try again."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1354
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1378
 msgid "Could not issue your coupon. Please try again later."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:511
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:517
 msgid "Could not load the draw configuration."
 msgstr ""
 
@@ -148,11 +160,11 @@ msgstr ""
 msgid "Could not save your draw entry. Please try again later."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:675 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+#: src/plugin-extensions/elementor-widgets/index.php:773 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
 msgid "Coupon Details"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1810
 msgid "Coupon Type"
 msgstr ""
 
@@ -164,19 +176,23 @@ msgstr ""
 msgid "Current Result"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1753
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1777
 msgid "Daily Draws per Member"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1757
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1781
 msgid "Daily Wins per Member"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:676 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1971 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2020
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr ""
+
+#: src/plugin-extensions/elementor-widgets/index.php:774 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1982 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
 msgid "Details"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:678 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
+#: src/plugin-extensions/elementor-widgets/index.php:776 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:963
 msgid "Draw Again"
 msgstr ""
 
@@ -196,11 +212,11 @@ msgstr ""
 msgid "Draw Rules"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:519 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:638 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:650
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:525 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:644 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:656
 msgid "Draw configuration check failed. Please refresh the page and try again."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:503
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:509
 msgid "Draw configuration is unavailable. Please refresh the page and try again."
 msgstr ""
 
@@ -208,23 +224,23 @@ msgstr ""
 msgid "Draw entry not found."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:660
+#: src/plugin-extensions/elementor-widgets/index.php:758
 msgid "Drawing..."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:674
+#: src/plugin-extensions/elementor-widgets/index.php:772
 msgid "Edit"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1728 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1701
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1752 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1712
 msgid "Eligibility"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1244
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1255
 msgid "Enable WooCommerce before using the Coupons widget."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1779
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1803
 msgid "End Time"
 msgstr ""
 
@@ -232,27 +248,27 @@ msgstr ""
 msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1492
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1503
 msgid "Enter this promo code at checkout to apply the discount."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1672
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1724 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1683
 msgid "Exclude Sale Items"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1634
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1645
 msgid "Excluded Brands"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1656 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1612
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1680 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1623
 msgid "Excluded Categories"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1663 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1619
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1630
 msgid "Excluded Products"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1550
 msgid "Expired"
 msgstr ""
 
@@ -264,23 +280,23 @@ msgstr ""
 msgid "Featured Offers"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1375
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1399
 msgid "Fixed Amount"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1811
 msgid "Fixed Amount Discount"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1658
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1710 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1669
 msgid "Free Shipping"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:34
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:35
 msgid "Got it"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1395
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1406
 msgid "Group %d"
 msgstr ""
 
@@ -288,11 +304,15 @@ msgstr ""
 msgid "High demand right now. Please try again in a moment."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:379
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:536
 msgid "In stock"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1292
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr ""
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1316
 msgid "Invalid account details. Unable to issue the coupon."
 msgstr ""
 
@@ -300,23 +320,23 @@ msgstr ""
 msgid "Invalid claim parameters."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:527
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:533
 msgid "Invalid draw configuration format."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1275
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1299
 msgid "Invalid draw entry. Unable to issue the coupon."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:438
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:444
 msgid "Invalid draw identifier."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:471
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:477
 msgid "Invalid history tab."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1301
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1325
 msgid "Invalid reward value. Unable to issue the coupon."
 msgstr ""
 
@@ -324,11 +344,11 @@ msgstr ""
 msgid "Learn More"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:388
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:547
 msgid "Less"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1688
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1699
 msgid "Limit per Customer"
 msgstr ""
 
@@ -336,15 +356,15 @@ msgstr ""
 msgid "Limited-Time Offers"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:671
+#: src/plugin-extensions/elementor-widgets/index.php:769
 msgid "Load More"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:382
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:539
 msgid "Loading options…"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:672
+#: src/plugin-extensions/elementor-widgets/index.php:770
 msgid "Loading..."
 msgstr ""
 
@@ -356,47 +376,47 @@ msgstr ""
 msgid "Lucky Draw"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1377
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1401
 msgid "Lucky Draw Reward - %1$s %2$s"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1695
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1706
 msgid "Max Eligible Items"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1679 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1651
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1703 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1662
 msgid "Maximum Spend"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1672 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1644
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1696 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1655
 msgid "Minimum Spend"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:387
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:546 src/plugin-extensions/woocommerce-variation-swatches/index.php:920
 msgid "More"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:668
+#: src/plugin-extensions/elementor-widgets/index.php:766
 msgid "My Entries"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1886
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1897
 msgid "No Expiry"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1794
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1818
 msgid "No Expiry Date"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1545
 msgid "No Win"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1253
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1264
 msgid "No active coupons are available right now."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:670
+#: src/plugin-extensions/elementor-widgets/index.php:768
 msgid "No draw history yet."
 msgstr ""
 
@@ -404,31 +424,31 @@ msgstr ""
 msgid "No rewards are currently available for this draw."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1582
 msgid "Offer"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:643 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
+#: src/plugin-extensions/elementor-widgets/index.php:737 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:944
 msgid "Offer Details"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1564
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1575
 msgid "Order Discount"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:94 src/plugin-extensions/woocommerce-variation-swatches/index.php:378 src/plugin-extensions/woocommerce-variation-swatches/index.php:765
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:535 src/plugin-extensions/woocommerce-variation-swatches/index.php:989
 msgid "Out of stock"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1741
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765
 msgid "Participants"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1827
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1851
 msgid "Participation Rules"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1374 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1787 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1560
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1398 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1811 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
 msgid "Percentage Discount"
 msgstr ""
 
@@ -436,15 +456,19 @@ msgstr ""
 msgid "Please check your contact details, address and order notes, then try again."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
 msgid "Please enable WooCommerce first."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:381
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:538
 msgid "Please select options"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:259
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "Please select valid product options."
 msgstr ""
 
@@ -456,103 +480,103 @@ msgstr ""
 msgid "Please sign in to enter the draw."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:435
 msgid "Please sign in to view draw history."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1761
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1785
 msgid "Prize Pool"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1829
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1853
 msgid "Prize Rules"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1828
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1852
 msgid "Prize Settings"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:665 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+#: src/plugin-extensions/elementor-widgets/index.php:763 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
 msgid "Prizes remaining: %d"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:659
+#: src/plugin-extensions/elementor-widgets/index.php:757
 msgid "Processing, please wait..."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1568
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1579
 msgid "Product Discount"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:390
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:461
 msgid "Product is unavailable."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/data.php:386
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:457
 msgid "Product not found or not variable."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:247
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:365
 msgid "Product not found or unavailable."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:642 src/plugin-extensions/elementor-widgets/index.php:681 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
+#: src/plugin-extensions/elementor-widgets/index.php:736 src/plugin-extensions/elementor-widgets/index.php:779 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:952
 msgid "Promo Code"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:542
 msgid "Quantity"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1703
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1754 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1714
 msgid "Redemption Limits"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1766
 msgid "Registered members only"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1864 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1873
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1875 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1884
 msgid "Remaining"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:664 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+#: src/plugin-extensions/elementor-widgets/index.php:762 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
 msgid "Remaining today: %d"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:683
+#: src/plugin-extensions/elementor-widgets/index.php:781
 msgid "Result"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:386
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:545
 msgid "SKU"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:228
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:346
 msgid "Security check failed. Please refresh and try again."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:372 src/plugin-extensions/woocommerce-variation-swatches/index.php:580
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:529 src/plugin-extensions/woocommerce-variation-swatches/index.php:787
 msgid "Select options"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:640 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1992
+#: src/plugin-extensions/elementor-widgets/index.php:734 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2003
 msgid "Show Less"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:639 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1991 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1996
+#: src/plugin-extensions/elementor-widgets/index.php:733 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2002 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2007
 msgid "Show More"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1796
 msgid "Start Time"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:682
+#: src/plugin-extensions/elementor-widgets/index.php:780
 msgid "Status"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1088 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1103 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1118 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1130 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1186 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1208 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1553 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1821
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1094 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1109 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1124 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1136 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1206 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1228 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1252 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1577 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1845
 msgid "Thanks for participating"
 msgstr ""
 
@@ -564,15 +588,15 @@ msgstr ""
 msgid "The claim window has expired and this coupon can no longer be issued."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:864
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:870
 msgid "The event has ended."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:854
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:860
 msgid "The event has not started yet."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1286 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1310 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
 msgid "This coupon has already been claimed. Copy the code below to use it."
 msgstr ""
 
@@ -584,91 +608,91 @@ msgstr ""
 msgid "This entry is not a winning draw and cannot be claimed."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:263
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:381
 msgid "This variation is currently out of stock."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:680
+#: src/plugin-extensions/elementor-widgets/index.php:778
 msgid "Time"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1769
 msgid "Total Draws per Member"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1681
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1692
 msgid "Total Redemptions"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1742
 msgid "Total Uses per Coupon"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1749
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1773
 msgid "Total Wins per Member"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:663 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+#: src/plugin-extensions/elementor-widgets/index.php:761 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
 msgid "Total remaining: %d"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:383
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:540
 msgid "Unable to load product options. Please try again."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:537
 msgid "Unavailable"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1526
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1550
 msgid "Unclaimed"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1765 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1951 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1865
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1789 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1975 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1876
 msgid "Unlimited"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:679
+#: src/plugin-extensions/elementor-widgets/index.php:777
 msgid "User"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1722
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1746
 msgid "Uses per Customer"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1899
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1731 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1896 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1910
 msgid "Valid Until"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1735 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1817
 msgid "Valid for %s days after winning"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1790
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1814
 msgid "Validity Period"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:208 src/plugin-extensions/woocommerce-variation-swatches/index.php:223
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:326 src/plugin-extensions/woocommerce-variation-swatches/index.php:341
 msgid "Variation swatches are disabled."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:376
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:533
 msgid "View cart"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:534
 msgid "View details"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1521
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1545
 msgid "Won"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1687 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1694 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1701 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1659 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1666 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1673
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1711 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1718 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1725 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1670 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1677 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1684
 msgid "Yes"
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/index.php:662 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+#: src/plugin-extensions/elementor-widgets/index.php:760 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
 msgid "You are eligible to enter the draw."
 msgstr ""
 
@@ -676,19 +700,19 @@ msgstr ""
 msgid "You are not allowed to claim this coupon."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:921
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:927
 msgid "You have reached the entry limit for this event."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:901
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:907
 msgid "You have reached the win limit for this event."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:911
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:917
 msgid "You have reached today's win limit."
 msgstr ""
 
-#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:931
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:937
 msgid "You have used all your draws for today."
 msgstr ""
 

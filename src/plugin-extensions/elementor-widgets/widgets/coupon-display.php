@@ -652,25 +652,36 @@ class Coupons extends Widget_Base
             return;
         }
 
+        $instance_suffix = sanitize_html_class((string) $this->get_id());
+        if ($instance_suffix === '') {
+            static $art_instance = 0;
+            $art_instance++;
+            $instance_suffix = 'inst-' . $art_instance;
+        }
+
+        ob_start();
+        switch ($preset_key) {
+            case 'mall_parade':
+                $this->render_banner_art_mall_parade();
+                break;
+            case 'diamond_vault':
+                $this->render_banner_art_diamond_vault();
+                break;
+            case 'ocean_treasure':
+                $this->render_banner_art_ocean_treasure();
+                break;
+            case 'cosmic_sale':
+            default:
+                $this->render_banner_art_cosmic_sale();
+                break;
+        }
+        $svg = (string) ob_get_clean();
+        $svg = (string) preg_replace('/\bid="(oyiso-[a-z0-9-]+)"/i', 'id="$1-' . $instance_suffix . '"', $svg);
+        $svg = (string) preg_replace('/url\(#(oyiso-[a-z0-9-]+)\)/i', 'url(#$1-' . $instance_suffix . ')', $svg);
+
         ?>
         <div class="oyiso-coupons__banner-art oyiso-coupons__banner-art--<?php echo esc_attr($preset_key); ?>" aria-hidden="true">
-            <?php
-            switch ($preset_key) {
-                case 'mall_parade':
-                    $this->render_banner_art_mall_parade();
-                    break;
-                case 'diamond_vault':
-                    $this->render_banner_art_diamond_vault();
-                    break;
-                case 'ocean_treasure':
-                    $this->render_banner_art_ocean_treasure();
-                    break;
-                case 'cosmic_sale':
-                default:
-                    $this->render_banner_art_cosmic_sale();
-                    break;
-            }
-            ?>
+            <?php echo $svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static trusted SVG preset markup with sanitized instance suffix. ?>
         </div>
         <?php
     }
@@ -784,24 +795,24 @@ class Coupons extends Widget_Base
                 <path d="M176 156C334 110 536 98 750 124C956 150 1146 214 1348 312" />
             </g>
             <g class="oyiso-meteor oyiso-meteor--one">
-                <path class="oyiso-meteor__tail" d="M0 0C-42 -10 -106 -30 -192 -66" />
+                <path class="oyiso-meteor__tail" stroke="url(#oyiso-meteor-tail)" d="M0 0C-42 -10 -106 -30 -192 -66" />
                 <path class="oyiso-meteor__spark" d="M-84 -14L-134 -30" />
-                <circle class="oyiso-meteor__head" cx="0" cy="0" r="10" />
+                <circle class="oyiso-meteor__head" fill="url(#oyiso-meteor-head)" cx="0" cy="0" r="10" />
             </g>
             <g class="oyiso-meteor oyiso-meteor--two">
-                <path class="oyiso-meteor__tail" d="M0 0C-34 -8 -86 -24 -154 -52" />
+                <path class="oyiso-meteor__tail" stroke="url(#oyiso-meteor-tail)" d="M0 0C-34 -8 -86 -24 -154 -52" />
                 <path class="oyiso-meteor__spark" d="M-62 -10L-104 -24" />
-                <circle class="oyiso-meteor__head" cx="0" cy="0" r="8" />
+                <circle class="oyiso-meteor__head" fill="url(#oyiso-meteor-head)" cx="0" cy="0" r="8" />
             </g>
             <g class="oyiso-planet">
-                <circle cx="254" cy="154" r="74" />
-                <ellipse cx="254" cy="162" rx="124" ry="28" />
+                <circle fill="url(#oyiso-planet-fill)" cx="254" cy="154" r="74" />
+                <ellipse stroke="url(#oyiso-planet-ring)" cx="254" cy="162" rx="124" ry="28" />
                 <circle class="oyiso-planet__moon" cx="404" cy="234" r="14" />
             </g>
             <g class="oyiso-coupon-card">
-                <path class="oyiso-coupon-card__glow" d="M868 172C892 142 948 126 1018 126H1066C1134 126 1188 144 1210 174C1230 202 1238 238 1238 260C1238 282 1230 318 1210 346C1188 376 1134 394 1066 394H1018C948 394 892 378 868 348C844 318 836 282 836 260C836 238 844 202 868 172Z" />
-                <path class="oyiso-coupon-card__body" d="M924 146H1140C1174 146 1202 174 1202 208V226C1188 232 1178 246 1178 262C1178 278 1188 292 1202 298V312C1202 346 1174 374 1140 374H924C890 374 862 346 862 312V298C876 292 886 278 886 262C886 246 876 232 862 226V208C862 174 890 146 924 146Z" />
-                <path class="oyiso-coupon-card__edge" d="M924 146H1140C1174 146 1202 174 1202 208V226C1188 232 1178 246 1178 262C1178 278 1188 292 1202 298V312C1202 346 1174 374 1140 374H924C890 374 862 346 862 312V298C876 292 886 278 886 262C886 246 876 232 862 226V208C862 174 890 146 924 146Z" />
+                <path class="oyiso-coupon-card__glow" fill="url(#oyiso-ticket-glow)" d="M868 172C892 142 948 126 1018 126H1066C1134 126 1188 144 1210 174C1230 202 1238 238 1238 260C1238 282 1230 318 1210 346C1188 376 1134 394 1066 394H1018C948 394 892 378 868 348C844 318 836 282 836 260C836 238 844 202 868 172Z" />
+                <path class="oyiso-coupon-card__body" fill="url(#oyiso-ticket-fill)" d="M924 146H1140C1174 146 1202 174 1202 208V226C1188 232 1178 246 1178 262C1178 278 1188 292 1202 298V312C1202 346 1174 374 1140 374H924C890 374 862 346 862 312V298C876 292 886 278 886 262C886 246 876 232 862 226V208C862 174 890 146 924 146Z" />
+                <path class="oyiso-coupon-card__edge" stroke="url(#oyiso-ticket-stroke)" d="M924 146H1140C1174 146 1202 174 1202 208V226C1188 232 1178 246 1178 262C1178 278 1188 292 1202 298V312C1202 346 1174 374 1140 374H924C890 374 862 346 862 312V298C876 292 886 278 886 262C886 246 876 232 862 226V208C862 174 890 146 924 146Z" />
                 <path class="oyiso-coupon-card__shine" d="M902 166C970 152 1060 156 1142 184C1170 194 1192 210 1206 228C1198 190 1172 146 1112 146H924C892 146 864 170 862 204C874 186 886 174 902 166Z" />
                 <circle class="oyiso-coupon-card__seal" cx="948" cy="260" r="38" />
                 <path class="oyiso-coupon-card__seal-mark" d="M948 238V282" />
@@ -812,10 +823,10 @@ class Coupons extends Widget_Base
                 <path class="oyiso-coupon-card__corner" d="M1158 168L1198 208" />
             </g>
             <g class="oyiso-ship-route">
-                <path d="M486 348C602 308 746 280 900 272" />
+                <path stroke="url(#oyiso-ship-trail)" d="M486 348C602 308 746 280 900 272" />
             </g>
             <g class="oyiso-ship">
-                <path class="oyiso-ship__trail" d="M482 350C564 320 644 298 726 288" />
+                <path class="oyiso-ship__trail" stroke="url(#oyiso-ship-trail)" d="M482 350C564 320 644 298 726 288" />
                 <g transform="translate(486 348) rotate(-14)">
                     <path class="oyiso-ship__body" d="M0 0C14 -22 46 -40 98 -48C144 -54 188 -50 214 -30C226 -20 228 -8 218 6C204 26 166 38 106 44C58 48 22 42 6 26C0 20 -2 10 0 0Z" />
                     <path class="oyiso-ship__glass" d="M134 -38C154 -40 174 -34 186 -20C172 -6 148 2 112 4C112 -14 118 -30 134 -38Z" />
@@ -889,7 +900,7 @@ class Coupons extends Widget_Base
             <rect width="1600" height="520" fill="url(#oyiso-ocean-bg)" />
             <rect width="1600" height="520" fill="url(#oyiso-ocean-glow-left)" />
             <rect width="1600" height="520" fill="url(#oyiso-ocean-glow-right)" />
-            <g class="oyiso-water-rays">
+            <g class="oyiso-water-rays" fill="url(#oyiso-water-ray)">
                 <path d="M206 0L304 0L382 340L292 340Z" />
                 <path d="M506 0L606 0L674 300L588 300Z" />
                 <path d="M1178 0L1270 0L1356 328L1278 328Z" />
@@ -905,14 +916,14 @@ class Coupons extends Widget_Base
                 <circle class="oyiso-bubble oyiso-bubble--d" cx="1224" cy="276" r="4.5" />
                 <circle class="oyiso-bubble oyiso-bubble--e" cx="1438" cy="244" r="6" />
             </g>
-            <g class="oyiso-reef">
+            <g class="oyiso-reef" fill="url(#oyiso-reef-fill)">
                 <path d="M0 520V424C86 388 174 380 246 402C330 428 416 430 502 414C614 392 694 360 832 360C962 360 1036 396 1144 420C1240 442 1330 436 1416 398C1488 366 1550 366 1600 384V520H0Z" />
             </g>
-            <g class="oyiso-kelp oyiso-kelp--left">
+            <g class="oyiso-kelp oyiso-kelp--left" fill="url(#oyiso-kelp-fill)">
                 <path d="M140 520C150 428 122 342 144 266C160 214 196 174 226 132C234 206 216 260 218 332C220 404 236 454 252 520H140Z" />
                 <path d="M228 520C242 430 222 354 238 282C250 226 286 188 312 152C318 222 300 276 302 342C304 410 320 458 338 520H228Z" />
             </g>
-            <g class="oyiso-kelp oyiso-kelp--right">
+            <g class="oyiso-kelp oyiso-kelp--right" fill="url(#oyiso-kelp-fill)">
                 <path d="M1288 520C1300 434 1278 366 1290 292C1300 238 1334 194 1358 158C1366 226 1350 282 1350 346C1350 410 1366 458 1386 520H1288Z" />
                 <path d="M1380 520C1390 438 1378 380 1388 316C1396 260 1424 224 1444 190C1454 246 1442 296 1442 358C1442 416 1454 460 1472 520H1380Z" />
             </g>
@@ -922,16 +933,16 @@ class Coupons extends Widget_Base
             <g class="oyiso-coral oyiso-coral--right">
                 <path d="M1124 520C1142 486 1164 466 1198 458C1230 450 1256 430 1274 404C1288 382 1294 360 1294 332C1328 354 1350 382 1358 418C1364 450 1354 480 1338 520H1124Z" />
             </g>
-            <g class="oyiso-ocean-coins">
+            <g class="oyiso-ocean-coins" fill="url(#oyiso-coin-fill)">
                 <circle class="oyiso-ocean-coin oyiso-ocean-coin--a" cx="1038" cy="414" r="28" />
                 <circle class="oyiso-ocean-coin oyiso-ocean-coin--b" cx="1104" cy="436" r="22" />
                 <circle class="oyiso-ocean-coin oyiso-ocean-coin--c" cx="960" cy="444" r="20" />
             </g>
             <g class="oyiso-ocean-card">
-                <path class="oyiso-ocean-card__glow" d="M902 180C930 150 982 136 1044 136H1088C1152 136 1206 152 1230 182C1254 212 1264 248 1264 274C1264 300 1254 336 1230 366C1206 396 1152 412 1088 412H1044C982 412 930 398 902 368C876 340 866 304 866 274C866 244 876 208 902 180Z" />
+                <path class="oyiso-ocean-card__glow" fill="url(#oyiso-ocean-card-glow)" d="M902 180C930 150 982 136 1044 136H1088C1152 136 1206 152 1230 182C1254 212 1264 248 1264 274C1264 300 1254 336 1230 366C1206 396 1152 412 1088 412H1044C982 412 930 398 902 368C876 340 866 304 866 274C866 244 876 208 902 180Z" />
                 <g transform="translate(1064 274) rotate(-10)">
-                    <path class="oyiso-ocean-card__body" d="M-178 -98H162C198 -98 228 -68 228 -32V-10C212 -4 202 10 202 26C202 42 212 56 228 62V84C228 120 198 150 162 150H-178C-214 150 -244 120 -244 84V62C-228 56 -218 42 -218 26C-218 10 -228 -4 -244 -10V-32C-244 -68 -214 -98 -178 -98Z" />
-                    <path class="oyiso-ocean-card__edge" d="M-178 -98H162C198 -98 228 -68 228 -32V-10C212 -4 202 10 202 26C202 42 212 56 228 62V84C228 120 198 150 162 150H-178C-214 150 -244 120 -244 84V62C-228 56 -218 42 -218 26C-218 10 -228 -4 -244 -10V-32C-244 -68 -214 -98 -178 -98Z" />
+                    <path class="oyiso-ocean-card__body" fill="url(#oyiso-ocean-card-fill)" d="M-178 -98H162C198 -98 228 -68 228 -32V-10C212 -4 202 10 202 26C202 42 212 56 228 62V84C228 120 198 150 162 150H-178C-214 150 -244 120 -244 84V62C-228 56 -218 42 -218 26C-218 10 -228 -4 -244 -10V-32C-244 -68 -214 -98 -178 -98Z" />
+                    <path class="oyiso-ocean-card__edge" stroke="url(#oyiso-ocean-card-stroke)" d="M-178 -98H162C198 -98 228 -68 228 -32V-10C212 -4 202 10 202 26C202 42 212 56 228 62V84C228 120 198 150 162 150H-178C-214 150 -244 120 -244 84V62C-228 56 -218 42 -218 26C-218 10 -228 -4 -244 -10V-32C-244 -68 -214 -98 -178 -98Z" />
                     <path class="oyiso-ocean-card__shine" d="M-202 -72C-144 -92 -34 -96 102 -62C156 -48 198 -28 224 6C220 -42 190 -98 136 -98H-178C-204 -98 -228 -82 -238 -58C-232 -64 -220 -68 -202 -72Z" />
                     <circle class="oyiso-ocean-card__seal" cx="-132" cy="28" r="42" />
                     <path class="oyiso-ocean-card__seal-wave" d="M-154 30C-146 16 -136 10 -124 10C-110 10 -100 18 -92 34C-84 50 -74 58 -62 58" />
@@ -942,12 +953,12 @@ class Coupons extends Widget_Base
                     <path class="oyiso-ocean-card__corner" d="M170 -72L220 -22" />
                 </g>
             </g>
-            <g class="oyiso-fish oyiso-fish--one">
+            <g class="oyiso-fish oyiso-fish--one" fill="url(#oyiso-fish-fill)">
                 <path d="M0 0C34 -26 108 -24 152 0C108 24 34 26 0 0Z" />
                 <path d="M146 0L186 -26V26L146 0Z" />
                 <path d="M32 -6C52 -12 72 -12 92 0C72 12 52 12 32 -6Z" />
             </g>
-            <g class="oyiso-fish oyiso-fish--two">
+            <g class="oyiso-fish oyiso-fish--two" fill="url(#oyiso-fish-fill)">
                 <path d="M0 0C28 -20 88 -18 122 0C88 18 28 20 0 0Z" />
                 <path d="M118 0L148 -18V18L118 0Z" />
                 <path d="M26 -4C42 -10 58 -10 74 0C58 10 42 10 26 -4Z" />
@@ -1017,7 +1028,7 @@ class Coupons extends Widget_Base
             <rect width="1600" height="520" fill="url(#oyiso-diamond-bg)" />
             <rect width="1600" height="520" fill="url(#oyiso-diamond-glow-left)" />
             <rect width="1600" height="520" fill="url(#oyiso-diamond-glow-right)" />
-            <g class="oyiso-prism-haze">
+            <g class="oyiso-prism-haze" fill="url(#oyiso-prism-beam)">
                 <path d="M152 56L412 0L578 188L306 244Z" />
                 <path d="M968 52L1282 38L1498 230L1158 244Z" />
                 <path d="M1116 316L1456 276L1600 430L1278 456Z" />
@@ -1027,12 +1038,12 @@ class Coupons extends Widget_Base
                 <path d="M240 108C402 74 584 78 790 122C986 164 1164 234 1360 330" />
             </g>
             <g class="oyiso-vault-card">
-                <path class="oyiso-vault-card__glow" d="M720 188C744 156 798 140 860 140H910C970 140 1020 154 1044 184C1066 214 1074 248 1074 276C1074 304 1066 338 1044 368C1020 398 970 412 910 412H860C798 412 744 398 720 366C698 336 690 304 690 276C690 248 698 216 720 188Z" />
-                <path class="oyiso-vault-card__body" d="M760 164H1006C1042 164 1072 194 1072 230V246C1056 252 1046 266 1046 282C1046 298 1056 312 1072 318V334C1072 370 1042 400 1006 400H760C724 400 694 370 694 334V318C710 312 720 298 720 282C720 266 710 252 694 246V230C694 194 724 164 760 164Z" />
-                <path class="oyiso-vault-card__edge" d="M760 164H1006C1042 164 1072 194 1072 230V246C1056 252 1046 266 1046 282C1046 298 1056 312 1072 318V334C1072 370 1042 400 1006 400H760C724 400 694 370 694 334V318C710 312 720 298 720 282C720 266 710 252 694 246V230C694 194 724 164 760 164Z" />
+                <path class="oyiso-vault-card__glow" fill="url(#oyiso-vault-card-glow)" d="M720 188C744 156 798 140 860 140H910C970 140 1020 154 1044 184C1066 214 1074 248 1074 276C1074 304 1066 338 1044 368C1020 398 970 412 910 412H860C798 412 744 398 720 366C698 336 690 304 690 276C690 248 698 216 720 188Z" />
+                <path class="oyiso-vault-card__body" fill="url(#oyiso-vault-card-fill)" d="M760 164H1006C1042 164 1072 194 1072 230V246C1056 252 1046 266 1046 282C1046 298 1056 312 1072 318V334C1072 370 1042 400 1006 400H760C724 400 694 370 694 334V318C710 312 720 298 720 282C720 266 710 252 694 246V230C694 194 724 164 760 164Z" />
+                <path class="oyiso-vault-card__edge" stroke="url(#oyiso-vault-card-stroke)" d="M760 164H1006C1042 164 1072 194 1072 230V246C1056 252 1046 266 1046 282C1046 298 1056 312 1072 318V334C1072 370 1042 400 1006 400H760C724 400 694 370 694 334V318C710 312 720 298 720 282C720 266 710 252 694 246V230C694 194 724 164 760 164Z" />
                 <path class="oyiso-vault-card__shine" d="M732 192C792 172 876 172 962 198C1016 214 1050 238 1070 264C1064 210 1032 164 978 164H760C736 164 714 176 702 196C710 194 720 194 732 192Z" />
                 <g class="oyiso-vault-card__badge" transform="translate(786 282)">
-                    <path class="oyiso-vault-card__gem" d="M0 -36L28 -6L0 36L-28 -6L0 -36Z" />
+                    <path class="oyiso-vault-card__gem" fill="url(#oyiso-vault-gem)" d="M0 -36L28 -6L0 36L-28 -6L0 -36Z" />
                     <path class="oyiso-vault-card__gem-facet" d="M0 -36V36" />
                     <path class="oyiso-vault-card__gem-facet" d="M-28 -6H28" />
                 </g>
@@ -1042,23 +1053,23 @@ class Coupons extends Widget_Base
                 <path class="oyiso-vault-card__corner" d="M1018 188L1062 232" />
             </g>
             <g class="oyiso-diamond-cluster">
-                <g class="oyiso-diamond oyiso-diamond--main" transform="translate(1230 236)">
+                <g class="oyiso-diamond oyiso-diamond--main" fill="url(#oyiso-diamond-fill-main)" stroke="url(#oyiso-diamond-stroke)" transform="translate(1230 236)">
                     <path d="M0 -110L92 -12L0 122L-92 -12L0 -110Z" />
                     <path d="M0 -110L0 122" />
                     <path d="M-92 -12H92" />
                     <path d="M-92 -12L0 30L92 -12" />
                 </g>
-                <g class="oyiso-diamond oyiso-diamond--b" transform="translate(1098 158)">
+                <g class="oyiso-diamond oyiso-diamond--b" fill="url(#oyiso-diamond-fill-soft)" stroke="url(#oyiso-diamond-stroke)" transform="translate(1098 158)">
                     <path d="M0 -64L54 -8L0 72L-54 -8L0 -64Z" />
                     <path d="M0 -64L0 72" />
                     <path d="M-54 -8H54" />
                 </g>
-                <g class="oyiso-diamond oyiso-diamond--c" transform="translate(1388 344)">
+                <g class="oyiso-diamond oyiso-diamond--c" fill="url(#oyiso-diamond-fill-soft)" stroke="url(#oyiso-diamond-stroke)" transform="translate(1388 344)">
                     <path d="M0 -48L42 -6L0 56L-42 -6L0 -48Z" />
                     <path d="M0 -48L0 56" />
                     <path d="M-42 -6H42" />
                 </g>
-                <g class="oyiso-diamond oyiso-diamond--d" transform="translate(992 358)">
+                <g class="oyiso-diamond oyiso-diamond--d" fill="url(#oyiso-diamond-fill-soft)" stroke="url(#oyiso-diamond-stroke)" transform="translate(992 358)">
                     <path d="M0 -38L34 -4L0 44L-34 -4L0 -38Z" />
                     <path d="M0 -38L0 44" />
                     <path d="M-34 -4H34" />
@@ -1147,40 +1158,40 @@ class Coupons extends Widget_Base
                 <path d="M1240 248V124H1360V248" />
                 <path d="M1408 248V158H1502V248" />
             </g>
-            <rect class="oyiso-mall-floor" y="334" width="1600" height="186" />
+            <rect class="oyiso-mall-floor" fill="url(#oyiso-mall-floor)" y="334" width="1600" height="186" />
             <g class="oyiso-mall-lanes">
                 <path d="M250 436H564" />
                 <path d="M1036 436H1368" />
             </g>
             <g class="oyiso-storefront oyiso-storefront--left">
                 <rect class="oyiso-storefront__shell" x="126" y="132" width="286" height="210" rx="26" />
-                <rect class="oyiso-storefront__glass" x="152" y="158" width="234" height="138" rx="18" />
-                <rect class="oyiso-storefront__window" x="176" y="182" width="82" height="90" rx="14" />
-                <rect class="oyiso-storefront__window" x="276" y="182" width="82" height="90" rx="14" />
-                <rect class="oyiso-storefront__awning" x="170" y="120" width="198" height="24" rx="12" />
+                <rect class="oyiso-storefront__glass" fill="url(#oyiso-mall-glass)" x="152" y="158" width="234" height="138" rx="18" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="176" y="182" width="82" height="90" rx="14" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="276" y="182" width="82" height="90" rx="14" />
+                <rect class="oyiso-storefront__awning" fill="url(#oyiso-mall-awning)" x="170" y="120" width="198" height="24" rx="12" />
                 <rect class="oyiso-storefront__plate" x="202" y="306" width="134" height="10" rx="5" />
             </g>
             <g class="oyiso-storefront oyiso-storefront--center">
                 <rect class="oyiso-storefront__shell" x="520" y="94" width="398" height="248" rx="30" />
-                <rect class="oyiso-storefront__glass" x="552" y="128" width="334" height="164" rx="22" />
-                <rect class="oyiso-storefront__window" x="586" y="156" width="116" height="108" rx="16" />
-                <rect class="oyiso-storefront__window" x="722" y="156" width="130" height="108" rx="16" />
-                <rect class="oyiso-storefront__awning" x="596" y="82" width="246" height="28" rx="14" />
+                <rect class="oyiso-storefront__glass" fill="url(#oyiso-mall-glass)" x="552" y="128" width="334" height="164" rx="22" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="586" y="156" width="116" height="108" rx="16" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="722" y="156" width="130" height="108" rx="16" />
+                <rect class="oyiso-storefront__awning" fill="url(#oyiso-mall-awning)" x="596" y="82" width="246" height="28" rx="14" />
                 <rect class="oyiso-storefront__plate" x="650" y="306" width="136" height="10" rx="5" />
             </g>
             <g class="oyiso-storefront oyiso-storefront--right">
                 <rect class="oyiso-storefront__shell" x="1038" y="128" width="312" height="214" rx="26" />
-                <rect class="oyiso-storefront__glass" x="1068" y="156" width="252" height="140" rx="18" />
-                <rect class="oyiso-storefront__window" x="1096" y="182" width="86" height="90" rx="14" />
-                <rect class="oyiso-storefront__window" x="1204" y="182" width="86" height="90" rx="14" />
-                <rect class="oyiso-storefront__awning" x="1088" y="116" width="214" height="24" rx="12" />
+                <rect class="oyiso-storefront__glass" fill="url(#oyiso-mall-glass)" x="1068" y="156" width="252" height="140" rx="18" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="1096" y="182" width="86" height="90" rx="14" />
+                <rect class="oyiso-storefront__window" fill="url(#oyiso-mall-window)" x="1204" y="182" width="86" height="90" rx="14" />
+                <rect class="oyiso-storefront__awning" fill="url(#oyiso-mall-awning)" x="1088" y="116" width="214" height="24" rx="12" />
                 <rect class="oyiso-storefront__plate" x="1118" y="306" width="152" height="10" rx="5" />
             </g>
             <g class="oyiso-mall-sign">
-                <path class="oyiso-mall-sign__glow" d="M764 132C786 108 832 96 882 96C934 96 980 108 1002 132C1022 156 1030 186 1030 208C1030 230 1022 260 1002 284C980 308 934 320 882 320C832 320 786 308 764 284C744 260 736 230 736 208C736 186 744 156 764 132Z" />
+                <path class="oyiso-mall-sign__glow" fill="url(#oyiso-mall-sign-glow)" d="M764 132C786 108 832 96 882 96C934 96 980 108 1002 132C1022 156 1030 186 1030 208C1030 230 1022 260 1002 284C980 308 934 320 882 320C832 320 786 308 764 284C744 260 736 230 736 208C736 186 744 156 764 132Z" />
                 <g transform="translate(882 208) rotate(-7)">
-                    <path class="oyiso-mall-sign__body" d="M-118 -74H98C132 -74 160 -46 160 -12V6C146 12 138 24 138 38C138 52 146 64 160 70V88C160 122 132 150 98 150H-118C-152 150 -180 122 -180 88V70C-166 64 -158 52 -158 38C-158 24 -166 12 -180 6V-12C-180 -46 -152 -74 -118 -74Z" />
-                    <path class="oyiso-mall-sign__edge" d="M-118 -74H98C132 -74 160 -46 160 -12V6C146 12 138 24 138 38C138 52 146 64 160 70V88C160 122 132 150 98 150H-118C-152 150 -180 122 -180 88V70C-166 64 -158 52 -158 38C-158 24 -166 12 -180 6V-12C-180 -46 -152 -74 -118 -74Z" />
+                    <path class="oyiso-mall-sign__body" fill="url(#oyiso-mall-sign-fill)" d="M-118 -74H98C132 -74 160 -46 160 -12V6C146 12 138 24 138 38C138 52 146 64 160 70V88C160 122 132 150 98 150H-118C-152 150 -180 122 -180 88V70C-166 64 -158 52 -158 38C-158 24 -166 12 -180 6V-12C-180 -46 -152 -74 -118 -74Z" />
+                    <path class="oyiso-mall-sign__edge" stroke="url(#oyiso-mall-sign-stroke)" d="M-118 -74H98C132 -74 160 -46 160 -12V6C146 12 138 24 138 38C138 52 146 64 160 70V88C160 122 132 150 98 150H-118C-152 150 -180 122 -180 88V70C-166 64 -158 52 -158 38C-158 24 -166 12 -180 6V-12C-180 -46 -152 -74 -118 -74Z" />
                     <path class="oyiso-mall-sign__shine" d="M-142 -52C-86 -70 -10 -68 68 -42C110 -28 138 -8 156 18C152 -26 124 -74 78 -74H-118C-142 -74 -162 -62 -174 -42C-168 -46 -158 -50 -142 -52Z" />
                     <circle class="oyiso-mall-sign__dot" cx="-82" cy="38" r="26" />
                     <rect class="oyiso-mall-sign__line oyiso-mall-sign__line--one" x="-32" y="2" width="112" height="14" rx="7" />

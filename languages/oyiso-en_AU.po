@@ -705,3 +705,28 @@ msgstr "View cart"
 #: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "View details"
 msgstr "View details"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr "Confirm order"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
+msgstr "Confirm your order"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr "Decrease quantity"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr "Increase quantity"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Please review your order details and shipping address before submitting."
+

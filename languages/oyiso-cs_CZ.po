@@ -705,3 +705,28 @@ msgstr "Zobrazit košík"
 #: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "View details"
 msgstr "Zobrazit detail"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr "Zrušit"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr "Potvrdit objednávku"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
+msgstr "Potvrďte svou objednávku"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr "Snížit množství"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr "Zvýšit množství"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Před odesláním prosím zkontrolujte údaje objednávky a doručovací adresu."
+

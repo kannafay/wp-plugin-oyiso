@@ -705,3 +705,28 @@ msgstr "查看购物车"
 #: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "View details"
 msgstr "查看详情"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr "取消"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr "确认下单"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
+msgstr "请确认您的订单"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr "减少数量"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr "增加数量"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr "提交前请核对您的订单详情和收货地址。"
+

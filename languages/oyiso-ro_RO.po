@@ -705,3 +705,28 @@ msgstr "Vezi coșul"
 #: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "View details"
 msgstr "Vezi detalii"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr "Anulează"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr "Confirmă comanda"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
+msgstr "Confirmă-ți comanda"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr "Scade cantitatea"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr "Crește cantitatea"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Te rugăm să verifici detaliile comenzii și adresa de livrare înainte de trimitere."
+

@@ -426,7 +426,7 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
 
             if (!class_exists('WooCommerce')) {
                 wp_send_json_error([
-                    'message' => oyiso_t('WooCommerce is not active.'),
+                    'message' => oyiso_t('Please enable WooCommerce first.'),
                 ], 400);
             }
 

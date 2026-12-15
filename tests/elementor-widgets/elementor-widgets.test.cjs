@@ -9,6 +9,9 @@ const rootDir = path.resolve(__dirname, '..', '..');
 const tabsJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'assets', 'js', 'coupon-tabs.js');
 const lotteryJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'assets', 'js', 'coupon-lottery.js');
 const widgetsCssPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'assets', 'css', 'elementor-widgets.css');
+const widgetsIndexPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'index.php');
+const widgetsSettingsPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'settings.php');
+const couponDisplayPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'widgets', 'coupon-display.php');
 const lotteryPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'elementor-widgets', 'coupon-lottery-module.php');
 const polandJsPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-poland-checkout', 'assets', 'checkout.js');
 const polandPhpPath = path.join(rootDir, 'src', 'plugin-extensions', 'woocommerce-poland-checkout', 'index.php');
@@ -174,4 +177,35 @@ test('elementor-widgets CSS & PHP and poland-checkout enforce z-index, dark scop
     assert.match(polandPhp, /if\s*\(has_block\('woocommerce\/checkout'\)\)/);
     const polandJs = fs.readFileSync(polandJsPath, 'utf8');
     assert.match(polandJs, /oyiso-original-placeholder/);
+});
+
+test('elementor-widgets supports per-widget toggle registry, scoped SVG IDs, dark fixes, and Info_Card polish', () => {
+    const indexPhp = fs.readFileSync(widgetsIndexPhpPath, 'utf8');
+    assert.match(indexPhp, /function oyiso_get_elementor_widget_registry\(/);
+    assert.match(indexPhp, /'info_card'\s*=>\s*\[/);
+    assert.match(indexPhp, /'coupon_display'\s*=>\s*\[/);
+    assert.match(indexPhp, /'coupon_lottery'\s*=>\s*\[/);
+    assert.match(indexPhp, /oyiso_is_elementor_widget_enabled\(\$key\)/);
+
+    const settingsPhp = fs.readFileSync(widgetsSettingsPhpPath, 'utf8');
+    assert.match(settingsPhp, /'id'\s*=>\s*'oyiso_elementor_widgets_options'/);
+    assert.match(settingsPhp, /'type'\s*=>\s*'fieldset'/);
+    assert.match(settingsPhp, /'dependency'\s*=>\s*\['opt-elementor-widgets',\s*'==',\s*true\]/);
+
+    const displayPhp = fs.readFileSync(couponDisplayPhpPath, 'utf8');
+    assert.match(displayPhp, /preg_replace\('\/\\bid="\(oyiso-\[a-z0-9-\]\+\)"\/i'/);
+    assert.match(displayPhp, /preg_replace\('\/url\\\(\#\(oyiso-\[a-z0-9-\]\+\)\\\)\/i'/);
+    const defs = [...displayPhp.matchAll(/\bid="(oyiso-[a-z0-9-]+)"/gi)].map(m => m[1]);
+    const refs = new Set([...displayPhp.matchAll(/url\(#(oyiso-[a-z0-9-]+)\)/gi)].map(m => m[1]));
+    assert.ok(defs.length > 0, 'banner presets should define SVG gradients');
+    assert.deepEqual(defs.filter(id => !refs.has(id)), [], 'all banner SVG defs must be referenced inline');
+
+    const css = fs.readFileSync(widgetsCssPath, 'utf8');
+    assert.equal((css.match(/url\(#oyiso-[a-z0-9-]+\)/gi) || []).length, 0, 'CSS must not hardcode unscoped SVG gradient URLs');
+    assert.match(css, /\.oyiso-info-card__button:active\s*\{\s*transform:\s*scale\(0\.98\);/);
+    assert.match(css, /\.oyiso-coupon-card__icon svg,\s*\.oyiso-coupon-card__icon i\s*\{/);
+    assert.match(css, /\.oyiso-coupons-theme-dark\.oyiso-coupons-tabs-style-segmented \.oyiso-coupons \.oyiso-coupons__tab\.is-active \.oyiso-coupons__tab-count\s*\{/);
+    assert.match(css, /body \.oyiso-coupons-theme-dark \.oyiso-coupons \.oyiso-coupon-card__description-toggle:hover\s*\{/);
+    assert.match(css, /\.oyiso-coupon-lottery__badge\s*\{[\s\S]*?text-overflow:\s*ellipsis;/);
+    assert.match(css, /\.oyiso-coupon-lottery__status-pill\s*\{[\s\S]*?text-overflow:\s*ellipsis;/);
 });

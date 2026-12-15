@@ -98,6 +98,8 @@ try {
     ], 'GET must return all non-sensitive checkout maintenance fields.');
     $check($settings[$maintenance]['theme'] === 'dark' && $settings[$maintenance]['template'] === 'default', 'GET must normalize legacy dark template into theme.');
     $check(array_key_exists('oyiso_wc_variation_swatches_enabled', $settings)
+        && array_key_exists('oyiso_elementor_widgets_options', $settings)
+        && $settings['oyiso_elementor_widgets_options'] === ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => true]
         && array_key_exists('opt-disable-pingback', $settings)
         && array_key_exists('opt-disable-comments', $settings)
         && array_key_exists('oyiso_content_view_metrics_options', $settings)
@@ -121,6 +123,7 @@ try {
         ['opt-login-max-attempts' => 99],
         ['opt-disable-comments-scope' => 'invalid'],
         ['oyiso_wc_variation_swatches_options' => ['card_mode' => 'invalid']],
+        ['oyiso_elementor_widgets_options' => ['coupon_lottery' => 'no']],
         [$variation => []],
     ] as $invalid) {
         $check($patch($invalid)->get_status() === 400, 'An unsupported field or incorrect JSON type must be rejected.');
@@ -171,6 +174,7 @@ try {
     $v2 = $patch([
         'oyiso_wc_variation_swatches_enabled' => true,
         'oyiso_wc_variation_swatches_options' => ['card_mode' => 'modal', 'card_max_swatches' => 8, 'accent_color' => '#2563EB'],
+        'oyiso_elementor_widgets_options' => ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false],
         'opt-disable-pingback' => true,
         'opt-limit-login' => true,
         'opt-login-max-attempts' => 7,
@@ -189,6 +193,9 @@ try {
         && $v2Data['oyiso_wc_variation_swatches_options']['card_mode'] === 'modal'
         && $v2Data['oyiso_wc_variation_swatches_options']['card_max_swatches'] === 8
         && $v2Data['oyiso_wc_variation_swatches_options']['accent_color'] === '#2563eb', 'Swatches settings must round-trip cleanly.');
+    $check($v2Data['oyiso_elementor_widgets_options'] === ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false]
+        && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']
+        && !oyiso_is_elementor_widget_enabled('coupon_lottery'), 'Elementor widget sub-switches must round-trip and filter enabled widgets.');
     $check($v2Data['opt-login-max-attempts'] === 7 && $v2Data['opt-disable-comments-post-types'] === ['post', 'page'], 'Security and comments settings must round-trip.');
     $check($v2Data[$maintenance]['template'] === 'minimal' && $v2Data[$maintenance]['theme'] === 'light' && $v2Data[$maintenance]['accent'] === '#112233', 'Checkout maintenance style fields must round-trip.');
     $check(count($v2Data['oyiso_wc_shipping_maintenance_rules']) === 1 && $v2Data['oyiso_wc_shipping_maintenance_rules'][0]['method'] === 'flat_rate:4', 'Shipping rules must round-trip.');

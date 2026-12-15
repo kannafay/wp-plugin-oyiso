@@ -143,6 +143,16 @@ final class Oyiso_Settings_REST
 
             // 插件扩展
             'opt-elementor-widgets' => ['type' => 'bool', 'group' => 'extensions', 'label' => 'Elementor 专属小部件', 'default' => false],
+            'oyiso_elementor_widgets_options' => [
+                'type' => 'object',
+                'group' => 'extensions',
+                'label' => 'Elementor 小部件子开关',
+                'properties' => [
+                    'info_card' => ['type' => 'bool', 'label' => '信息卡片', 'default' => true],
+                    'coupon_display' => ['type' => 'bool', 'label' => '优惠券展示', 'default' => true],
+                    'coupon_lottery' => ['type' => 'bool', 'label' => '优惠券抽奖', 'default' => true],
+                ],
+            ],
             'oyiso_seopress_remove_archive_links' => ['type' => 'bool', 'group' => 'extensions', 'label' => 'SEOPress 站点地图归档去重', 'default' => false],
 
             // AI 助手基础设置

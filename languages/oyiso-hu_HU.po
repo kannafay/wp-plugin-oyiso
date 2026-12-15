@@ -705,3 +705,28 @@ msgstr "Kosár megtekintése"
 #: src/plugin-extensions/woocommerce-variation-swatches/index.php:377
 msgid "View details"
 msgstr "Részletek megtekintése"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:39
+msgid "Cancel"
+msgstr "Mégse"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:38
+msgid "Confirm order"
+msgstr "Rendelés megerősítése"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:36
+msgid "Confirm your order"
+msgstr "Erősítse meg a rendelését"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:543
+msgid "Decrease quantity"
+msgstr "Mennyiség csökkentése"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:544
+msgid "Increase quantity"
+msgstr "Mennyiség növelése"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:37
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Kérjük, beküldés előtt ellenőrizze a rendelés adatait és a szállítási címet."
+
