@@ -203,8 +203,8 @@ final class Oyiso_Admin_Settings
         $update_blocked = (int) $on('opt-ban-wp-core-auto-update') + (int) $on('opt-ban-wp-plugin-auto-update') + (int) $on('opt-ban-wp-theme-auto-update');
         $setBadge('wp-optimize/wp-update', $update_blocked > 0 ? $update_blocked . '/3 已屏蔽' : '默认更新', $update_blocked > 0 ? 'default' : 'neutral');
 
-        $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection');
-        $setBadge('wp-optimize/security', $security_on . '/5 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
+        $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection') + (int) $on('opt-registration-captcha');
+        $setBadge('wp-optimize/security', $security_on . '/6 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
 
         $has_custom_code = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer');
         $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');

@@ -778,3 +778,83 @@ msgstr "Používáme soubory cookie ke zlepšení vašeho zážitku z prohlíže
 msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
 msgstr "Pro vstup na tento web vám musí být alespoň {age} let. Pro pokračování prosím potvrďte svůj věk."
 
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Answer"
+msgstr "Výsledek"
+
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Enter the result"
+msgstr "Zadejte výsledek"
+
+#: src/wp-optimize/security/registration-captcha.php:1198
+msgid "Human Verification"
+msgstr "Ověření"
+
+#: src/wp-optimize/security/registration-captcha.php:846 src/wp-optimize/security/registration-captcha.php:856
+msgid "Human verification failed. Please slide to verify again."
+msgstr "Ověření se nezdařilo. Posuňte posuvník znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:797 src/wp-optimize/security/registration-captcha.php:814 src/wp-optimize/security/registration-captcha.php:925
+msgid "Human verification failed. Please try again."
+msgstr "Ověření se nezdařilo. Zkuste to prosím znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:829
+msgid "Incorrect verification answer. Please try again."
+msgstr "Nesprávná odpověď ověření. Zkuste to prosím znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:592
+msgid "Invalid verification scope."
+msgstr "Neplatný rozsah ověření."
+
+#: src/wp-optimize/security/registration-captcha.php:1287 src/wp-optimize/security/registration-captcha.php:779 src/wp-optimize/security/registration-captcha.php:824 src/wp-optimize/security/registration-captcha.php:841 src/wp-optimize/security/registration-captcha.php:875
+msgid "Please complete the human verification."
+msgstr "Dokončete prosím ověření."
+
+#: src/wp-optimize/security/registration-captcha.php:1180 src/wp-optimize/security/registration-captcha.php:1226
+msgid "Please enable JavaScript to complete human verification."
+msgstr "Pro dokončení ověření povolte prosím JavaScript."
+
+#: src/wp-optimize/security/registration-captcha.php:1199
+msgid "Refresh verification"
+msgstr "Obnovit ověření"
+
+#: src/wp-optimize/security/registration-captcha.php:1220 src/wp-optimize/security/registration-captcha.php:1221 src/wp-optimize/security/registration-captcha.php:1283
+msgid "Slide right to verify"
+msgstr "Posunutím doprava ověřte"
+
+#: src/wp-optimize/security/registration-captcha.php:686
+msgid "Submitted too quickly. Please wait a moment and try again."
+msgstr "Odesláno příliš rychle. Chvíli počkejte a zkuste to znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:947
+msgid "Too many registration attempts. Please try again later."
+msgstr "Příliš mnoho pokusů o registraci. Zkuste to prosím později."
+
+#: src/wp-optimize/security/registration-captcha.php:669 src/wp-optimize/security/registration-captcha.php:678 src/wp-optimize/security/registration-captcha.php:692 src/wp-optimize/security/registration-captcha.php:790 src/wp-optimize/security/registration-captcha.php:805
+msgid "Verification expired. Please refresh the page and try again."
+msgstr "Platnost ověření vypršela. Obnovte stránku a zkuste to znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:1286
+msgid "Verification failed, try again"
+msgstr "Ověření selhalo, zkuste to znovu"
+
+#: src/wp-optimize/security/registration-captcha.php:655
+msgid "Verification failed. Please refresh the page and try again."
+msgstr "Ověření se nezdařilo. Obnovte stránku a zkuste to znovu."
+
+#: src/wp-optimize/security/registration-captcha.php:1133
+msgid "Verification is disabled."
+msgstr "Ověření je vypnuto."
+
+#: src/wp-optimize/security/registration-captcha.php:904 src/wp-optimize/security/registration-captcha.php:918
+msgid "Verification service unavailable. Please try again later."
+msgstr "Ověřovací služba je dočasně nedostupná. Zkuste to prosím později."
+
+#: src/wp-optimize/security/registration-captcha.php:1285
+msgid "Verified"
+msgstr "Ověřeno"
+
+#: src/wp-optimize/security/registration-captcha.php:1284
+msgid "Verifying…"
+msgstr "Ověřování…"
+

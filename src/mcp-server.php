@@ -400,7 +400,8 @@ final class Oyiso_MCP_Server
             + (int) !empty($settings['opt-disable-xmlrpc'])
             + (int) !empty($settings['opt-disable-file-edit'])
             + (int) !empty($settings['opt-limit-login'])
-            + (int) !empty($settings['opt-checkout-input-protection']);
+            + (int) !empty($settings['opt-checkout-input-protection'])
+            + (int) !empty($settings['opt-registration-captcha']);
 
         $updateBlocked = (int) !empty($settings['opt-ban-wp-core-auto-update'])
             + (int) !empty($settings['opt-ban-wp-plugin-auto-update'])
@@ -413,7 +414,7 @@ final class Oyiso_MCP_Server
             ],
             'security' => [
                 'enabled_count' => $securityCount,
-                'total' => 5,
+                'total' => 6,
             ],
             'auto_updates_blocked' => [
                 'blocked_count' => $updateBlocked,

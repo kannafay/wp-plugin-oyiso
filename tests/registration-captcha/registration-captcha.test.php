@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+$wpLoad = getenv('OYISO_WP_LOAD') ?: dirname(__DIR__, 5) . '/wp-load.php';
+require_once $wpLoad;
+
+$checks = 0;
+$check = static function (bool $condition, string $message) use (&$checks): void {
+    $checks++;
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: {$message}\n");
+        exit(1);
+    }
+};
+
+$solvePow = static function (string $salt, string $prefix = '000'): string {
+    for ($i = 0; $i < 250000; $i++) {
+        $nonce = base_convert((string) $i, 10, 36);
+        if (str_starts_with(hash('sha256', $salt . ':' . $nonce), $prefix)) {
+            return $nonce;
+        }
+    }
+    return '';
+};
+
+$_SERVER['REMOTE_ADDR'] = '203.0.113.42';
+
+// 1. Defaults & sanitization
+$defaults = Oyiso_Registration_Captcha::getDefaults();
+$check($defaults['provider'] === 'builtin' && $defaults['builtin_mode'] === 'slider', 'Default provider must be built-in slider.');
+$check($defaults['wp_register'] === true && $defaults['wc_register'] === true && $defaults['wc_checkout_register'] === true, 'Registration scopes default on.');
+$check($defaults['wp_login'] === false && $defaults['lost_password'] === false, 'Login and lost password scopes default off.');
+
+$sanitized = Oyiso_Registration_Captcha::sanitizeSettings([
+    'provider' => 'invalid',
+    'builtin_mode' => 'math',
+    'min_submit_seconds' => 99,
+    'rate_limit_max' => 0,
+    'rate_limit_window_minutes' => 9999,
+    'turnstile_site_key' => " 0x4AAA_test \n ",
+]);
+$check($sanitized['provider'] === 'builtin', 'Invalid provider falls back to builtin.');
+$check($sanitized['builtin_mode'] === 'math', 'Valid builtin_mode preserved.');
+$check($sanitized['min_submit_seconds'] === 15, 'min_submit_seconds clamped to 15.');
+$check($sanitized['rate_limit_max'] === 1, 'rate_limit_max clamped to 1.');
+$check($sanitized['rate_limit_window_minutes'] === 1440, 'rate_limit_window_minutes clamped to 1440.');
+$check($sanitized['turnstile_site_key'] === '0x4AAA_test', 'Turnstile key stripped of whitespace/control chars.');
+
+// 2. Built-in slider: PoW + single-use + scope + duration/moves checks
+$sliderSettings = array_merge($defaults, ['honeypot_enabled' => false, 'rate_limit_enabled' => false]);
+$ch = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'slider');
+$pow = $solvePow((string) $ch['salt'], (string) $ch['prefix']);
+$check($pow !== '', 'PoW solver finds valid nonce.');
+
+// Wrong scope rejected (and consumes challenge)
+Oyiso_Registration_Captcha::resetRequestState();
+$wrongScope = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $ch['id'],
+    'oyiso_captcha_pow' => $pow,
+    'oyiso_captcha_duration' => 450,
+    'oyiso_captcha_moves' => 8,
+], $sliderSettings);
+$check(is_wp_error($wrongScope), 'Challenge issued for wp_register must fail on wc_register.');
+
+// Valid slider verification succeeds once, then replay fails
+$ch2 = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'slider');
+$pow2 = $solvePow((string) $ch2['salt'], (string) $ch2['prefix']);
+Oyiso_Registration_Captcha::resetRequestState();
+$okSlider = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $ch2['id'],
+    'oyiso_captcha_pow' => $pow2,
+    'oyiso_captcha_duration' => 520,
+    'oyiso_captcha_moves' => 12,
+], $sliderSettings);
+$check($okSlider === true, 'Valid slider PoW + telemetry passes verification.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$replay = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $ch2['id'],
+    'oyiso_captcha_pow' => $pow2,
+    'oyiso_captcha_duration' => 520,
+    'oyiso_captcha_moves' => 12,
+], $sliderSettings);
+$check(is_wp_error($replay), 'Replaying consumed slider challenge must fail.');
+
+// Bad moves / instant drag fails
+$ch3 = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'slider');
+$pow3 = $solvePow((string) $ch3['salt'], (string) $ch3['prefix']);
+Oyiso_Registration_Captcha::resetRequestState();
+$badDrag = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $ch3['id'],
+    'oyiso_captcha_pow' => $pow3,
+    'oyiso_captcha_duration' => 20,
+    'oyiso_captcha_moves' => 1,
+], $sliderSettings);
+$check(is_wp_error($badDrag), 'Sub-human drag duration/moves must fail.');
+
+// 3. Built-in math challenge
+$mathSettings = array_merge($sliderSettings, ['builtin_mode' => 'math']);
+$mch = Oyiso_Registration_Captcha::issueChallenge('wc_register', 'math');
+$check(str_contains((string) $mch['svg'], '<svg') && str_contains((string) $mch['svg'], 'oyiso-captcha-math-svg'), 'Math challenge emits inline SVG.');
+$stored = get_transient('oyiso_captcha_ch_' . $mch['id']);
+$check(is_array($stored) && isset($stored['answer']), 'Math challenge stored in transient.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$okMath = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $mch['id'],
+    'oyiso_captcha_answer' => $stored['answer'],
+], $mathSettings);
+$check($okMath === true, 'Correct math answer passes.');
+
+$mchWrong = Oyiso_Registration_Captcha::issueChallenge('wc_register', 'math');
+Oyiso_Registration_Captcha::resetRequestState();
+$badMath = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $mchWrong['id'],
+    'oyiso_captcha_answer' => '999',
+], $mathSettings);
+$check(is_wp_error($badMath), 'Wrong math answer fails.');
+
+// 4. Honeypot & timing checks
+$hpSettings = array_merge($defaults, ['honeypot_enabled' => true, 'min_submit_seconds' => 3]);
+$nowTs = time();
+$validTs = $nowTs - 5;
+
+$trapFilled = Oyiso_Registration_Captcha::verifyHoneypot('wp_register', [
+    'oyiso_hp_website' => 'https://spam.example',
+    'oyiso_hp_ts' => (string) $validTs,
+    'oyiso_hp_sig' => Oyiso_Registration_Captcha::signTimestamp('wp_register', $validTs),
+], $hpSettings);
+$check(is_wp_error($trapFilled) && $trapFilled->get_error_code() === 'oyiso_captcha_honeypot', 'Filled honeypot must be rejected.');
+
+$tooFast = Oyiso_Registration_Captcha::verifyHoneypot('wp_register', [
+    'oyiso_hp_website' => '',
+    'oyiso_hp_ts' => (string) $nowTs,
+    'oyiso_hp_sig' => Oyiso_Registration_Captcha::signTimestamp('wp_register', $nowTs),
+], $hpSettings);
+$check(is_wp_error($tooFast) && $tooFast->get_error_code() === 'oyiso_captcha_too_fast', 'Too-fast registration submit must be rejected.');
+
+$tamperedSig = Oyiso_Registration_Captcha::verifyHoneypot('wp_register', [
+    'oyiso_hp_website' => '',
+    'oyiso_hp_ts' => (string) $validTs,
+    'oyiso_hp_sig' => 'bad-signature',
+], $hpSettings);
+$check(is_wp_error($tamperedSig), 'Tampered timestamp signature must be rejected.');
+
+$hpOk = Oyiso_Registration_Captcha::verifyHoneypot('wp_register', [
+    'oyiso_hp_website' => '',
+    'oyiso_hp_ts' => (string) $validTs,
+    'oyiso_hp_sig' => Oyiso_Registration_Captcha::signTimestamp('wp_register', $validTs),
+], $hpSettings);
+$check($hpOk === true, 'Clean honeypot with valid elapsed time passes.');
+
+$loginFastOk = Oyiso_Registration_Captcha::verifyHoneypot('wp_login', [
+    'oyiso_hp_website' => '',
+], $hpSettings);
+$check($loginFastOk === true, 'wp_login skips min_submit_seconds to avoid breaking password managers.');
+
+// 5. Turnstile verification via filter override (no real network call)
+$tsSettings = array_merge($defaults, [
+    'provider' => 'turnstile',
+    'turnstile_site_key' => '0x4AAA_site',
+    'turnstile_secret_key' => '0x4AAA_secret',
+    'honeypot_enabled' => false,
+    'rate_limit_enabled' => false,
+]);
+
+$passFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => true])];
+add_filter('oyiso_turnstile_verify_response', $passFilter, 10, 4);
+Oyiso_Registration_Captcha::resetRequestState();
+$tsPass = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'valid-token'], $tsSettings);
+remove_filter('oyiso_turnstile_verify_response', $passFilter, 10);
+$check($tsPass === true, 'Turnstile success response passes verification.');
+
+$failFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => false, 'error-codes' => ['invalid-input-response']])];
+add_filter('oyiso_turnstile_verify_response', $failFilter, 10, 4);
+Oyiso_Registration_Captcha::resetRequestState();
+$tsFail = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'bad-token'], $tsSettings);
+remove_filter('oyiso_turnstile_verify_response', $failFilter, 10);
+$check(is_wp_error($tsFail), 'Turnstile failure response rejects submission.');
+
+$netErrFilter = static fn() => new WP_Error('http_request_failed', 'timeout');
+add_filter('oyiso_turnstile_verify_response', $netErrFilter, 10, 4);
+Oyiso_Registration_Captcha::resetRequestState();
+$tsClosed = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'tok'], array_merge($tsSettings, ['turnstile_fail_open' => false]));
+Oyiso_Registration_Captcha::resetRequestState();
+$tsOpen = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'tok'], array_merge($tsSettings, ['turnstile_fail_open' => true]));
+remove_filter('oyiso_turnstile_verify_response', $netErrFilter, 10);
+$check(is_wp_error($tsClosed) && $tsOpen === true, 'Turnstile network failure respects turnstile_fail_open.');
+
+// Unconfigured Turnstile keys never lock out login
+Oyiso_Registration_Captcha::resetRequestState();
+$tsNoKeys = Oyiso_Registration_Captcha::verifySubmission('wp_login', [], array_merge($tsSettings, ['turnstile_site_key' => '', 'turnstile_secret_key' => '']));
+$check($tsNoKeys === true, 'Incomplete Turnstile keys safely skip enforcement on login.');
+
+// 6. Per-IP registration rate limit (isolated DB option cleaned up in finally)
+global $wpdb;
+$rlIp = '198.51.100.' . random_int(10, 240);
+$_SERVER['REMOTE_ADDR'] = $rlIp;
+$rlSettings = array_merge($defaults, [
+    'honeypot_enabled' => false,
+    'rate_limit_enabled' => true,
+    'rate_limit_max' => 2,
+    'rate_limit_window_minutes' => 15,
+]);
+try {
+    for ($attempt = 1; $attempt <= 2; $attempt++) {
+        $rch = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'slider');
+        $rpow = $solvePow((string) $rch['salt'], (string) $rch['prefix']);
+        Oyiso_Registration_Captcha::resetRequestState();
+        $res = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+            'oyiso_captcha_id' => $rch['id'],
+            'oyiso_captcha_pow' => $rpow,
+            'oyiso_captcha_duration' => 320,
+            'oyiso_captcha_moves' => 6,
+        ], $rlSettings);
+        $check($res === true, "Registration attempt {$attempt}/2 should pass rate limit.");
+    }
+    $rch3 = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'slider');
+    $rpow3 = $solvePow((string) $rch3['salt'], (string) $rch3['prefix']);
+    Oyiso_Registration_Captcha::resetRequestState();
+    $res3 = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+        'oyiso_captcha_id' => $rch3['id'],
+        'oyiso_captcha_pow' => $rpow3,
+        'oyiso_captcha_duration' => 320,
+        'oyiso_captcha_moves' => 6,
+    ], $rlSettings);
+    $check(is_wp_error($res3) && $res3->get_error_code() === 'oyiso_reg_rate_limited', '3rd registration attempt within limit=2 must be rate-limited.');
+} finally {
+    $hash = hash_hmac('sha256', $rlIp, wp_salt('auth'));
+    $wpdb->delete($wpdb->options, ['option_name' => '_oyiso_reg_rl_' . substr($hash, 0, 48)]);
+}
+
+// 7. Checkout guest without createaccount is not validated
+wp_set_current_user(0);
+$_POST = [];
+$check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 0]) === false, 'Guest checkout without createaccount must skip registration CAPTCHA.');
+$check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 1]) === true, 'Guest checkout with createaccount must enforce registration CAPTCHA.');
+
+echo "Registration CAPTCHA PHP checks passed ({$checks} assertions).\n";

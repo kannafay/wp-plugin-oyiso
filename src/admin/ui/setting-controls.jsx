@@ -21,6 +21,7 @@ import {
     FileText,
     Filter,
     Link2,
+    Lock,
     MessageSquare,
     Minus,
     Package,
@@ -60,6 +61,7 @@ const SETTINGS_TAB_ICONS = {
     'fas fa-shield-alt': ShieldCheck,
     'fas fa-cookie-bite': Cookie,
     'fas fa-filter': Filter,
+    'fas fa-lock': Lock,
 };
 
 export function renderSettingsTabIcon(icon) {

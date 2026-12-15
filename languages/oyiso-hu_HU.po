@@ -778,3 +778,83 @@ msgstr "Sütiket használunk a böngészési élmény javítása, a tartalom sze
 msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
 msgstr "A weboldal megtekintéséhez legalább {age} évesnek kell lennie. A folytatáshoz kérjük, erősítse meg életkorát."
 
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Answer"
+msgstr "Eredmény"
+
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Enter the result"
+msgstr "Adja meg az eredményt"
+
+#: src/wp-optimize/security/registration-captcha.php:1198
+msgid "Human Verification"
+msgstr "Emberi ellenőrzés"
+
+#: src/wp-optimize/security/registration-captcha.php:846 src/wp-optimize/security/registration-captcha.php:856
+msgid "Human verification failed. Please slide to verify again."
+msgstr "Az ellenőrzés sikertelen. Húzza el ismét a csúszkát."
+
+#: src/wp-optimize/security/registration-captcha.php:797 src/wp-optimize/security/registration-captcha.php:814 src/wp-optimize/security/registration-captcha.php:925
+msgid "Human verification failed. Please try again."
+msgstr "Az ellenőrzés sikertelen. Kérjük, próbálja újra."
+
+#: src/wp-optimize/security/registration-captcha.php:829
+msgid "Incorrect verification answer. Please try again."
+msgstr "Helytelen válasz. Kérjük, próbálja újra."
+
+#: src/wp-optimize/security/registration-captcha.php:592
+msgid "Invalid verification scope."
+msgstr "Érvénytelen ellenőrzési hatókör."
+
+#: src/wp-optimize/security/registration-captcha.php:1287 src/wp-optimize/security/registration-captcha.php:779 src/wp-optimize/security/registration-captcha.php:824 src/wp-optimize/security/registration-captcha.php:841 src/wp-optimize/security/registration-captcha.php:875
+msgid "Please complete the human verification."
+msgstr "Kérjük, végezze el az ellenőrzést."
+
+#: src/wp-optimize/security/registration-captcha.php:1180 src/wp-optimize/security/registration-captcha.php:1226
+msgid "Please enable JavaScript to complete human verification."
+msgstr "Az ellenőrzéshez kérjük, engedélyezze a JavaScriptet."
+
+#: src/wp-optimize/security/registration-captcha.php:1199
+msgid "Refresh verification"
+msgstr "Ellenőrzés frissítése"
+
+#: src/wp-optimize/security/registration-captcha.php:1220 src/wp-optimize/security/registration-captcha.php:1221 src/wp-optimize/security/registration-captcha.php:1283
+msgid "Slide right to verify"
+msgstr "Húzza jobbra az ellenőrzéshez"
+
+#: src/wp-optimize/security/registration-captcha.php:686
+msgid "Submitted too quickly. Please wait a moment and try again."
+msgstr "Túl gyors beküldés. Várjon egy pillanatot, majd próbálja újra."
+
+#: src/wp-optimize/security/registration-captcha.php:947
+msgid "Too many registration attempts. Please try again later."
+msgstr "Túl sok regisztrációs kísérlet. Kérjük, próbálja később."
+
+#: src/wp-optimize/security/registration-captcha.php:669 src/wp-optimize/security/registration-captcha.php:678 src/wp-optimize/security/registration-captcha.php:692 src/wp-optimize/security/registration-captcha.php:790 src/wp-optimize/security/registration-captcha.php:805
+msgid "Verification expired. Please refresh the page and try again."
+msgstr "Az ellenőrzés lejárt. Frissítse az oldalt, majd próbálja újra."
+
+#: src/wp-optimize/security/registration-captcha.php:1286
+msgid "Verification failed, try again"
+msgstr "Sikertelen ellenőrzés, próbálja újra"
+
+#: src/wp-optimize/security/registration-captcha.php:655
+msgid "Verification failed. Please refresh the page and try again."
+msgstr "Az ellenőrzés sikertelen. Frissítse az oldalt, majd próbálja újra."
+
+#: src/wp-optimize/security/registration-captcha.php:1133
+msgid "Verification is disabled."
+msgstr "Az ellenőrzés ki van kapcsolva."
+
+#: src/wp-optimize/security/registration-captcha.php:904 src/wp-optimize/security/registration-captcha.php:918
+msgid "Verification service unavailable. Please try again later."
+msgstr "Az ellenőrző szolgáltatás átmenetileg nem elérhető. Próbálja később."
+
+#: src/wp-optimize/security/registration-captcha.php:1285
+msgid "Verified"
+msgstr "Ellenőrizve"
+
+#: src/wp-optimize/security/registration-captcha.php:1284
+msgid "Verifying…"
+msgstr "Ellenőrzés…"
+

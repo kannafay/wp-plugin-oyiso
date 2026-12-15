@@ -1,0 +1,377 @@
+/* ==========================================================================
+   Oyiso Registration CAPTCHA - Built-in Slider / Math & Cloudflare Turnstile
+   ========================================================================== */
+
+.oyiso-captcha-field {
+    --oyiso-rc-bg: #ffffff;
+    --oyiso-rc-track: #f1f5f9;
+    --oyiso-rc-border: #d8e1ee;
+    --oyiso-rc-border-hover: #b8c7dc;
+    --oyiso-rc-fg: #141926;
+    --oyiso-rc-muted: #64748b;
+    --oyiso-rc-primary: #3858e9;
+    --oyiso-rc-primary-soft: rgba(56, 88, 233, 0.14);
+    --oyiso-rc-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-rc-success: #059669;
+    --oyiso-rc-success-bg: #ecfdf5;
+    --oyiso-rc-success-border: rgba(5, 150, 105, 0.34);
+    --oyiso-rc-danger: #dc2626;
+    --oyiso-rc-danger-bg: #fef2f2;
+    --oyiso-rc-handle-bg: #ffffff;
+    --oyiso-rc-handle-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
+
+    position: relative;
+    margin: 12px 0 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    box-sizing: border-box;
+}
+
+.oyiso-captcha-field *,
+.oyiso-captcha-field *::before,
+.oyiso-captcha-field *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-captcha-field[data-oyiso-captcha-theme="dark"] {
+    --oyiso-rc-bg: #18181b;
+    --oyiso-rc-track: #27272a;
+    --oyiso-rc-border: #3f3f46;
+    --oyiso-rc-border-hover: #52525b;
+    --oyiso-rc-fg: #f4f4f5;
+    --oyiso-rc-muted: #a1a1aa;
+    --oyiso-rc-primary: #6382ff;
+    --oyiso-rc-primary-soft: rgba(99, 130, 255, 0.2);
+    --oyiso-rc-ring: rgba(99, 130, 255, 0.32);
+    --oyiso-rc-success: #34d399;
+    --oyiso-rc-success-bg: rgba(16, 185, 129, 0.16);
+    --oyiso-rc-success-border: rgba(52, 211, 153, 0.36);
+    --oyiso-rc-danger: #f87171;
+    --oyiso-rc-danger-bg: rgba(239, 68, 68, 0.14);
+    --oyiso-rc-handle-bg: #27272a;
+    --oyiso-rc-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+    .oyiso-captcha-field[data-oyiso-captcha-theme="auto"] {
+        --oyiso-rc-bg: #18181b;
+        --oyiso-rc-track: #27272a;
+        --oyiso-rc-border: #3f3f46;
+        --oyiso-rc-border-hover: #52525b;
+        --oyiso-rc-fg: #f4f4f5;
+        --oyiso-rc-muted: #a1a1aa;
+        --oyiso-rc-primary: #6382ff;
+        --oyiso-rc-primary-soft: rgba(99, 130, 255, 0.2);
+        --oyiso-rc-ring: rgba(99, 130, 255, 0.32);
+        --oyiso-rc-success: #34d399;
+        --oyiso-rc-success-bg: rgba(16, 185, 129, 0.16);
+        --oyiso-rc-success-border: rgba(52, 211, 153, 0.36);
+        --oyiso-rc-danger: #f87171;
+        --oyiso-rc-danger-bg: rgba(239, 68, 68, 0.14);
+        --oyiso-rc-handle-bg: #27272a;
+        --oyiso-rc-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+}
+
+/* Visually hidden honeypot field (kept in DOM layout for basic bots) */
+.oyiso-captcha-hp {
+    position: absolute !important;
+    left: -9999px !important;
+    top: auto !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.oyiso-captcha-checkout-wrap[hidden] {
+    display: none !important;
+}
+
+/* Built-in interactive slider */
+.oyiso-captcha-slider {
+    width: 100%;
+    max-width: 340px;
+}
+
+body.login .oyiso-captcha-slider,
+body.login .oyiso-captcha-math {
+    max-width: 100%;
+}
+
+.oyiso-captcha-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    padding: 3px;
+    border: 1px solid var(--oyiso-rc-border);
+    border-radius: 8px;
+    background: var(--oyiso-rc-track);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: border-color 150ms ease, background-color 180ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-track {
+    border-color: var(--oyiso-rc-success-border);
+    background: var(--oyiso-rc-success-bg);
+}
+
+.oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track {
+    border-color: var(--oyiso-rc-danger);
+    background: var(--oyiso-rc-danger-bg);
+    animation: oyiso-captcha-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.oyiso-captcha-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: var(--oyiso-rc-primary-soft);
+    pointer-events: none;
+    transition: background-color 180ms ease;
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-fill {
+    width: 100% !important;
+    background: var(--oyiso-rc-success-bg);
+}
+
+.oyiso-captcha-prompt {
+    position: relative;
+    z-index: 1;
+    padding: 0 44px;
+    color: var(--oyiso-rc-muted);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transition: color 160ms ease;
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-prompt {
+    color: var(--oyiso-rc-success);
+}
+
+.oyiso-captcha-slider[data-state="error"] .oyiso-captcha-prompt {
+    color: var(--oyiso-rc-danger);
+}
+
+.oyiso-captcha-handle {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: var(--oyiso-rc-handle-bg);
+    color: var(--oyiso-rc-fg);
+    box-shadow: var(--oyiso-rc-handle-shadow);
+    cursor: grab;
+    touch-action: none;
+    outline: none;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-captcha-handle:hover {
+    color: var(--oyiso-rc-primary);
+}
+
+.oyiso-captcha-handle:active {
+    cursor: grabbing;
+}
+
+.oyiso-captcha-handle:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring);
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle {
+    background: var(--oyiso-rc-success);
+    color: #ffffff;
+    cursor: default;
+    box-shadow: 0 1px 3px rgba(5, 150, 105, 0.28);
+}
+
+.oyiso-captcha-handle .oyiso-captcha-icon-check {
+    display: none;
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle .oyiso-captcha-icon-arrow {
+    display: none;
+}
+
+.oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-handle .oyiso-captcha-icon-check {
+    display: block;
+}
+
+/* Built-in SVG math challenge */
+.oyiso-captcha-math {
+    width: 100%;
+    max-width: 340px;
+    padding: 10px 12px;
+    border: 1px solid var(--oyiso-rc-border);
+    border-radius: 8px;
+    background: var(--oyiso-rc-bg);
+}
+
+.oyiso-captcha-math-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.oyiso-captcha-math-label {
+    color: var(--oyiso-rc-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.oyiso-captcha-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--oyiso-rc-border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--oyiso-rc-muted);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-captcha-refresh:hover:not(:disabled) {
+    border-color: var(--oyiso-rc-border-hover);
+    background: var(--oyiso-rc-track);
+    color: var(--oyiso-rc-fg);
+}
+
+.oyiso-captcha-refresh:focus-visible {
+    border-color: var(--oyiso-rc-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring);
+}
+
+.oyiso-captcha-refresh[data-loading="true"] svg {
+    animation: oyiso-captcha-spin 700ms linear infinite;
+}
+
+.oyiso-captcha-math-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.oyiso-captcha-math-visual {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    border: 1px solid var(--oyiso-rc-border);
+    border-radius: 6px;
+    background: var(--oyiso-rc-track);
+    overflow: hidden;
+    user-select: none;
+}
+
+.oyiso-captcha-math-svg {
+    display: block;
+    width: 136px;
+    height: 38px;
+}
+
+.oyiso-captcha-svg-char {
+    fill: var(--oyiso-rc-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.oyiso-captcha-svg-noise {
+    stroke: var(--oyiso-rc-muted);
+    stroke-width: 1.1;
+    stroke-opacity: 0.34;
+}
+
+.oyiso-captcha-math-input {
+    flex: 1 1 auto;
+    min-width: 68px;
+    width: 100%;
+    height: 38px !important;
+    min-height: 38px !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    border: 1px solid var(--oyiso-rc-border) !important;
+    border-radius: 6px !important;
+    background: var(--oyiso-rc-bg) !important;
+    color: var(--oyiso-rc-fg) !important;
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-captcha-math-input:hover {
+    border-color: var(--oyiso-rc-border-hover) !important;
+}
+
+.oyiso-captcha-math-input:focus {
+    border-color: var(--oyiso-rc-primary) !important;
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring) !important;
+}
+
+/* Turnstile container */
+.oyiso-turnstile-slot {
+    min-height: 65px;
+    max-width: 100%;
+}
+
+body.login .oyiso-turnstile-slot {
+    overflow: hidden;
+}
+
+.oyiso-captcha-noscript {
+    margin: 6px 0 0;
+    color: var(--oyiso-rc-danger);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+@keyframes oyiso-captcha-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+}
+
+@keyframes oyiso-captcha-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track,
+    .oyiso-captcha-refresh[data-loading="true"] svg {
+        animation: none;
+    }
+}

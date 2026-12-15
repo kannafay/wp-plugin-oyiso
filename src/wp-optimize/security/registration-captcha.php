@@ -1,0 +1,1303 @@
+<?php
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+final class Oyiso_Registration_Captcha
+{
+    public const OPTION_ENABLED = 'opt-registration-captcha';
+    public const OPTION_SETTINGS = 'oyiso_registration_captcha_options';
+    public const REFRESH_ACTION = 'oyiso_captcha_refresh';
+    public const CLEANUP_HOOK = 'oyiso_cleanup_reg_limits';
+
+    private const CHALLENGE_PREFIX = 'oyiso_captcha_ch_';
+    private const RATE_PREFIX = '_oyiso_reg_rl_';
+    private const CHALLENGE_TTL = 600;
+    private const TIMESTAMP_MAX_AGE = 7200;
+    private const POW_PREFIX = '000';
+    private const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+    private const TURNSTILE_SCRIPT_HANDLE = 'oyiso-cf-turnstile';
+    private const ASSET_HANDLE = 'oyiso-registration-captcha';
+
+    private const SCOPES = [
+        'wp_register',
+        'wc_register',
+        'wc_checkout_register',
+        'wp_login',
+        'lost_password',
+    ];
+
+    private const REGISTRATION_SCOPES = [
+        'wp_register',
+        'wc_register',
+        'wc_checkout_register',
+    ];
+
+    /** @var array<string, true> */
+    private static array $verifiedInRequest = [];
+    private static bool $assetsEnqueued = false;
+    private static bool $turnstileScriptQueued = false;
+
+    /** @return array<string, mixed> */
+    public static function getDefaults(): array
+    {
+        return [
+            'provider' => 'builtin',
+            'builtin_mode' => 'slider',
+            'builtin_theme' => 'light',
+            'turnstile_site_key' => '',
+            'turnstile_secret_key' => '',
+            'turnstile_theme' => 'auto',
+            'turnstile_size' => 'normal',
+            'turnstile_fail_open' => false,
+            'wp_register' => true,
+            'wc_register' => true,
+            'wc_checkout_register' => true,
+            'wp_login' => false,
+            'lost_password' => false,
+            'honeypot_enabled' => true,
+            'min_submit_seconds' => 2,
+            'rate_limit_enabled' => true,
+            'rate_limit_max' => 5,
+            'rate_limit_window_minutes' => 60,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function sanitizeSettings(mixed $raw): array
+    {
+        $defaults = self::getDefaults();
+        if (!is_array($raw)) {
+            return $defaults;
+        }
+
+        $bool = static fn(string $key): bool => array_key_exists($key, $raw)
+            ? filter_var($raw[$key], FILTER_VALIDATE_BOOLEAN)
+            : (bool) $defaults[$key];
+
+        $enum = static function (string $key, array $allowed) use ($raw, $defaults): string {
+            $val = is_string($raw[$key] ?? null) ? trim($raw[$key]) : '';
+            return in_array($val, $allowed, true) ? $val : (string) $defaults[$key];
+        };
+
+        $boundedInt = static function (string $key, int $min, int $max) use ($raw, $defaults): int {
+            $val = $raw[$key] ?? null;
+            return is_numeric($val) ? max($min, min($max, (int) $val)) : (int) $defaults[$key];
+        };
+
+        $cleanKey = static function (string $key) use ($raw): string {
+            $val = is_string($raw[$key] ?? null) ? trim($raw[$key]) : '';
+            $val = preg_replace('/[^\x21-\x7E]/', '', $val) ?? '';
+            return substr($val, 0, 128);
+        };
+
+        return [
+            'provider' => $enum('provider', ['builtin', 'turnstile']),
+            'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
+            'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
+            'turnstile_site_key' => $cleanKey('turnstile_site_key'),
+            'turnstile_secret_key' => $cleanKey('turnstile_secret_key'),
+            'turnstile_theme' => $enum('turnstile_theme', ['auto', 'light', 'dark']),
+            'turnstile_size' => $enum('turnstile_size', ['normal', 'flexible', 'compact']),
+            'turnstile_fail_open' => $bool('turnstile_fail_open'),
+            'wp_register' => $bool('wp_register'),
+            'wc_register' => $bool('wc_register'),
+            'wc_checkout_register' => $bool('wc_checkout_register'),
+            'wp_login' => $bool('wp_login'),
+            'lost_password' => $bool('lost_password'),
+            'honeypot_enabled' => $bool('honeypot_enabled'),
+            'min_submit_seconds' => $boundedInt('min_submit_seconds', 0, 15),
+            'rate_limit_enabled' => $bool('rate_limit_enabled'),
+            'rate_limit_max' => $boundedInt('rate_limit_max', 1, 50),
+            'rate_limit_window_minutes' => $boundedInt('rate_limit_window_minutes', 5, 1440),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function getSettings(?array $options = null): array
+    {
+        if ($options === null) {
+            $saved = get_option('oyiso', []);
+            $options = is_array($saved) ? $saved : [];
+        }
+        return self::sanitizeSettings($options[self::OPTION_SETTINGS] ?? []);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function getSettingsFields(): array
+    {
+        $defaults = self::getDefaults();
+
+        return [
+            [
+                'id' => self::OPTION_ENABLED,
+                'type' => 'switcher',
+                'title' => '注册人机验证',
+                'label' => '拦截批量垃圾注册与自动化脚本提交，支持内置零依赖验证与 Cloudflare Turnstile 双模式。',
+                'default' => false,
+            ],
+            [
+                'id' => self::OPTION_SETTINGS,
+                'type' => 'tabbed',
+                'title' => '人机验证配置',
+                'dependency' => [self::OPTION_ENABLED, '==', true],
+                'sanitize' => [self::class, 'sanitizeSettings'],
+                'tabs' => [
+                    [
+                        'title' => '验证方式',
+                        'icon' => 'fas fa-shield-alt',
+                        'fields' => [
+                            [
+                                'id' => 'provider',
+                                'type' => 'tabbed',
+                                'title' => '验证引擎',
+                                'default' => $defaults['provider'],
+                                'tabs' => [
+                                    [
+                                        'value' => 'builtin',
+                                        'title' => '内置零依赖',
+                                        'desc' => '无需申请外部密钥，完全在本地生成一次性签名挑战并完成校验。',
+                                        'fields' => [
+                                            [
+                                                'id' => 'builtin_mode',
+                                                'type' => 'tabbed',
+                                                'title' => '交互形态',
+                                                'default' => $defaults['builtin_mode'],
+                                                'tabs' => [
+                                                    [
+                                                        'value' => 'slider',
+                                                        'title' => '滑块验证',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'math',
+                                                        'title' => '算术验证码',
+                                                        'fields' => [],
+                                                    ],
+                                                ],
+                                            ],
+                                            [
+                                                'id' => 'builtin_theme',
+                                                'type' => 'tabbed',
+                                                'title' => '组件主题',
+                                                'default' => $defaults['builtin_theme'],
+                                                'tabs' => [
+                                                    [
+                                                        'value' => 'light',
+                                                        'title' => '浅色',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'dark',
+                                                        'title' => '深色',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'auto',
+                                                        'title' => '跟随系统',
+                                                        'fields' => [],
+                                                    ],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                    [
+                                        'value' => 'turnstile',
+                                        'title' => 'Cloudflare Turnstile',
+                                        'desc' => '在 Cloudflare 控制台创建免费 Turnstile 站点后填入密钥；密钥留空时自动跳过验证以防锁死。',
+                                        'fields' => [
+                                            [
+                                                'id' => 'turnstile_site_key',
+                                                'type' => 'text',
+                                                'title' => 'Site Key',
+                                                'placeholder' => '0x4AAAAAAA...',
+                                                'default' => $defaults['turnstile_site_key'],
+                                            ],
+                                            [
+                                                'id' => 'turnstile_secret_key',
+                                                'type' => 'text',
+                                                'class' => 'oyiso-secret-field',
+                                                'title' => 'Secret Key',
+                                                'placeholder' => '0x4AAAAAAA...',
+                                                'default' => $defaults['turnstile_secret_key'],
+                                                'desc' => '仅用于服务端校验，不通过 REST API 或 MCP 暴露。',
+                                            ],
+                                            [
+                                                'id' => 'turnstile_theme',
+                                                'type' => 'tabbed',
+                                                'title' => '外观主题',
+                                                'default' => $defaults['turnstile_theme'],
+                                                'tabs' => [
+                                                    [
+                                                        'value' => 'auto',
+                                                        'title' => '跟随系统',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'light',
+                                                        'title' => '浅色',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'dark',
+                                                        'title' => '深色',
+                                                        'fields' => [],
+                                                    ],
+                                                ],
+                                            ],
+                                            [
+                                                'id' => 'turnstile_size',
+                                                'type' => 'tabbed',
+                                                'title' => '展示尺寸',
+                                                'default' => $defaults['turnstile_size'],
+                                                'tabs' => [
+                                                    [
+                                                        'value' => 'normal',
+                                                        'title' => '标准',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'flexible',
+                                                        'title' => '自适应',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'compact',
+                                                        'title' => '紧凑',
+                                                        'fields' => [],
+                                                    ],
+                                                ],
+                                            ],
+                                            [
+                                                'id' => 'turnstile_fail_open',
+                                                'type' => 'switcher',
+                                                'title' => '接口异常放行',
+                                                'label' => '当 Cloudflare 校验服务超时或网络异常时放行请求，避免误伤正常访客。',
+                                                'default' => $defaults['turnstile_fail_open'],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                    [
+                        'title' => '保护入口',
+                        'icon' => 'fas fa-lock',
+                        'fields' => [
+                            [
+                                'id' => 'wp_register',
+                                'type' => 'switcher',
+                                'title' => 'WordPress 默认注册页',
+                                'label' => '保护 wp-login.php?action=register 注册表单。',
+                                'default' => $defaults['wp_register'],
+                            ],
+                            [
+                                'id' => 'wc_register',
+                                'type' => 'switcher',
+                                'title' => 'WooCommerce 我的账户注册',
+                                'label' => '保护商城「我的账户」页面中的新用户注册表单。',
+                                'default' => $defaults['wc_register'],
+                            ],
+                            [
+                                'id' => 'wc_checkout_register',
+                                'type' => 'switcher',
+                                'title' => 'WooCommerce 结账页注册',
+                                'label' => '仅当访客在结账页勾选「创建账户」或商城强制结账注册时触发，不影响普通游客下单。',
+                                'default' => $defaults['wc_checkout_register'],
+                            ],
+                            [
+                                'id' => 'wp_login',
+                                'type' => 'switcher',
+                                'title' => '登录表单',
+                                'label' => '同时保护 WordPress 与 WooCommerce 登录页（不影响 REST API / 应用程序密码）。',
+                                'default' => $defaults['wp_login'],
+                            ],
+                            [
+                                'id' => 'lost_password',
+                                'type' => 'switcher',
+                                'title' => '找回密码表单',
+                                'label' => '同时保护 WordPress 与 WooCommerce 找回密码入口，防止邮件轰炸。',
+                                'default' => $defaults['lost_password'],
+                            ],
+                        ],
+                    ],
+                    [
+                        'title' => '防刷策略',
+                        'icon' => 'fas fa-filter',
+                        'fields' => [
+                            [
+                                'id' => 'honeypot_enabled',
+                                'type' => 'switcher',
+                                'title' => '隐形蜜罐与过快提交拦截',
+                                'label' => '注入不可见诱饵字段与服务端签名时间戳，自动拦截脚本极速提交。',
+                                'default' => $defaults['honeypot_enabled'],
+                            ],
+                            [
+                                'id' => 'min_submit_seconds',
+                                'type' => 'number',
+                                'title' => '最短提交耗时',
+                                'min' => 0,
+                                'max' => 15,
+                                'step' => 1,
+                                'unit' => '秒',
+                                'default' => $defaults['min_submit_seconds'],
+                                'desc' => '表单渲染后低于该秒数即提交会被拦截（填 0 仅保留蜜罐检测；不作用于登录页以避免影响密码管理器）。',
+                                'dependency' => ['honeypot_enabled', '==', true],
+                            ],
+                            [
+                                'id' => 'rate_limit_enabled',
+                                'type' => 'switcher',
+                                'title' => '同 IP 注册频率限制',
+                                'label' => '限制同一 IP 在指定时间窗口内的最大注册次数，防止批量灌水注册。',
+                                'default' => $defaults['rate_limit_enabled'],
+                            ],
+                            [
+                                'id' => 'rate_limit_max',
+                                'type' => 'number',
+                                'title' => '单时段注册上限',
+                                'min' => 1,
+                                'max' => 50,
+                                'step' => 1,
+                                'unit' => '次',
+                                'default' => $defaults['rate_limit_max'],
+                                'dependency' => ['rate_limit_enabled', '==', true],
+                            ],
+                            [
+                                'id' => 'rate_limit_window_minutes',
+                                'type' => 'number',
+                                'title' => '统计时段',
+                                'min' => 5,
+                                'max' => 1440,
+                                'step' => 5,
+                                'unit' => '分钟',
+                                'default' => $defaults['rate_limit_window_minutes'],
+                                'dependency' => ['rate_limit_enabled', '==', true],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $options */
+    public static function register(array $options): void
+    {
+        add_action(self::CLEANUP_HOOK, [self::class, 'cleanupRateLimits']);
+
+        if (empty($options[self::OPTION_ENABLED])) {
+            return;
+        }
+
+        $settings = self::getSettings($options);
+
+        // AJAX challenge refresh for built-in slider/math modes
+        add_action('wp_ajax_' . self::REFRESH_ACTION, [self::class, 'ajaxRefresh']);
+        add_action('wp_ajax_nopriv_' . self::REFRESH_ACTION, [self::class, 'ajaxRefresh']);
+
+        // WordPress login screen hooks (register / login / lostpassword)
+        if (!empty($settings['wp_register']) || !empty($settings['wp_login']) || !empty($settings['lost_password'])) {
+            add_action('login_enqueue_scripts', static function () use ($settings): void {
+                self::enqueueLoginAssets($settings);
+            });
+        }
+
+        if (!empty($settings['wp_register'])) {
+            add_action('register_form', static function () use ($settings): void {
+                self::renderField('wp_register', $settings);
+            });
+            add_filter('registration_errors', static function (WP_Error $errors) use ($settings): WP_Error {
+                return self::validateIntoError('wp_register', $errors, $settings);
+            }, 20);
+        }
+
+        if (!empty($settings['wp_login'])) {
+            add_action('login_form', static function () use ($settings): void {
+                self::renderField('wp_login', $settings);
+            });
+            add_action('woocommerce_login_form', static function () use ($settings): void {
+                self::renderField('wp_login', $settings);
+            });
+            add_filter('woocommerce_process_login_errors', static function (WP_Error $errors) use ($settings): WP_Error {
+                return self::validateIntoError('wp_login', $errors, $settings);
+            }, 20);
+            add_filter('authenticate', static function (
+                WP_User|WP_Error|null|false $user,
+                string $username,
+                string $password
+            ) use ($settings): WP_User|WP_Error|null|false {
+                return self::guardAuthenticate($user, $username, $password, $settings);
+            }, 30, 3);
+        }
+
+        if (!empty($settings['lost_password'])) {
+            add_action('lostpassword_form', static function () use ($settings): void {
+                self::renderField('lost_password', $settings);
+            });
+            add_action('woocommerce_lostpassword_form', static function () use ($settings): void {
+                self::renderField('lost_password', $settings);
+            });
+            add_action('lostpassword_post', static function (WP_Error $errors) use ($settings): void {
+                self::validateIntoError('lost_password', $errors, $settings);
+            }, 20, 1);
+        }
+
+        // WooCommerce frontend registration & checkout hooks
+        $hasWcFront = !empty($settings['wc_register'])
+            || !empty($settings['wc_checkout_register'])
+            || !empty($settings['wp_login'])
+            || !empty($settings['lost_password']);
+
+        if ($hasWcFront) {
+            add_action('wp_enqueue_scripts', static function () use ($settings): void {
+                self::enqueueStorefrontAssets($settings);
+            }, 25);
+        }
+
+        if (!empty($settings['wc_register'])) {
+            add_action('woocommerce_register_form', static function () use ($settings): void {
+                self::renderField('wc_register', $settings);
+            });
+            add_filter('woocommerce_registration_errors', static function (WP_Error $errors) use ($settings): WP_Error {
+                return self::validateIntoError('wc_register', $errors, $settings);
+            }, 20);
+        }
+
+        if (!empty($settings['wc_checkout_register'])) {
+            add_action('woocommerce_after_checkout_registration_form', static function () use ($settings): void {
+                if (is_user_logged_in()) {
+                    return;
+                }
+                echo '<div class="oyiso-captcha-checkout-wrap">';
+                self::renderField('wc_checkout_register', $settings);
+                echo '</div>';
+            });
+            add_action('woocommerce_after_checkout_validation', static function (array $data, WP_Error $errors) use ($settings): void {
+                if (!self::shouldValidateCheckoutRegistration($data)) {
+                    return;
+                }
+                self::validateIntoError('wc_checkout_register', $errors, $settings);
+            }, 20, 2);
+        }
+    }
+
+    public static function resetRequestState(): void
+    {
+        self::$verifiedInRequest = [];
+        self::$assetsEnqueued = false;
+        self::$turnstileScriptQueued = false;
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function shouldValidateCheckoutRegistration(array $data): bool
+    {
+        if (is_user_logged_in()) {
+            return false;
+        }
+        if (!empty($data['createaccount']) || !empty($_POST['createaccount'])) {
+            return true;
+        }
+        if (function_exists('WC') && WC() && method_exists(WC(), 'checkout')) {
+            $checkout = WC()->checkout();
+            if ($checkout && method_exists($checkout, 'is_registration_required') && $checkout->is_registration_required()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function isTurnstileReady(array $settings): bool
+    {
+        return ($settings['provider'] ?? 'builtin') === 'turnstile'
+            && trim((string) ($settings['turnstile_site_key'] ?? '')) !== ''
+            && trim((string) ($settings['turnstile_secret_key'] ?? '')) !== '';
+    }
+
+    private static function shouldSkipNonInteractiveRequest(): bool
+    {
+        if (defined('WP_CLI') && WP_CLI) {
+            return true;
+        }
+        if ((defined('REST_REQUEST') && REST_REQUEST) || (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST)) {
+            return true;
+        }
+        if (defined('DOING_CRON') && DOING_CRON) {
+            return true;
+        }
+        return false;
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function guardAuthenticate(
+        WP_User|WP_Error|null|false $user,
+        string $username,
+        string $password,
+        array $settings
+    ): WP_User|WP_Error|null|false {
+        if ($username === '' && $password === '') {
+            return $user;
+        }
+        if (self::shouldSkipNonInteractiveRequest()) {
+            return $user;
+        }
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? ''));
+        if ($method !== 'POST') {
+            return $user;
+        }
+        // Only guard interactive web form logins (WP wp-login.php or WooCommerce login form).
+        $isFormLogin = isset($_POST['wp-submit'])
+            || isset($_POST['log'])
+            || isset($_POST['woocommerce-login-nonce'])
+            || isset($_POST['login']);
+        if (!$isFormLogin) {
+            return $user;
+        }
+        if (isset(self::$verifiedInRequest['wp_login'])) {
+            return $user;
+        }
+
+        $result = self::verifySubmission('wp_login', $_POST, $settings);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        return $user;
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function validateIntoError(string $scope, WP_Error $errors, array $settings): WP_Error
+    {
+        if (self::shouldSkipNonInteractiveRequest()) {
+            return $errors;
+        }
+        $result = self::verifySubmission($scope, $_POST, $settings);
+        if (is_wp_error($result)) {
+            foreach ($result->get_error_codes() as $code) {
+                $errors->add($code, $result->get_error_message($code));
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Full server-side verification pipeline: honeypot/timing -> rate limit -> CAPTCHA provider.
+     *
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $settings
+     */
+    public static function verifySubmission(string $scope, array $post, array $settings): true|WP_Error
+    {
+        if (!in_array($scope, self::SCOPES, true)) {
+            return new WP_Error('oyiso_captcha_scope', oyiso_t('Invalid verification scope.'));
+        }
+        if (isset(self::$verifiedInRequest[$scope])) {
+            return true;
+        }
+
+        $provider = (string) ($settings['provider'] ?? 'builtin');
+        if ($provider === 'turnstile' && !self::isTurnstileReady($settings)) {
+            // Never lock out when Turnstile keys are incomplete; still run honeypot/rate-limit on registrations.
+            if ($scope === 'wp_login') {
+                return true;
+            }
+        }
+
+        // 1. Honeypot & minimum submit time
+        $hpResult = self::verifyHoneypot($scope, $post, $settings);
+        if (is_wp_error($hpResult)) {
+            return $hpResult;
+        }
+
+        // 2. Per-IP registration rate limit check (before consuming or issuing further work)
+        $isRegistration = in_array($scope, self::REGISTRATION_SCOPES, true);
+        if ($isRegistration && !empty($settings['rate_limit_enabled'])) {
+            $rlCheck = self::checkRateLimit($settings);
+            if (is_wp_error($rlCheck)) {
+                return $rlCheck;
+            }
+        }
+
+        // 3. Human challenge verification
+        if ($provider === 'turnstile') {
+            $captchaResult = self::verifyTurnstile($scope, $post, $settings);
+        } else {
+            $captchaResult = self::verifyBuiltin($scope, $post, $settings);
+        }
+
+        if (is_wp_error($captchaResult)) {
+            return $captchaResult;
+        }
+
+        // 4. Record registration rate-limit hit after passing human verification
+        if ($isRegistration && !empty($settings['rate_limit_enabled'])) {
+            self::recordRateLimitHit($settings);
+        }
+
+        self::$verifiedInRequest[$scope] = true;
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $settings
+     */
+    public static function verifyHoneypot(string $scope, array $post, array $settings): true|WP_Error
+    {
+        if (empty($settings['honeypot_enabled'])) {
+            return true;
+        }
+
+        $trap = trim((string) ($post['oyiso_hp_website'] ?? ''));
+        if ($trap !== '') {
+            return new WP_Error(
+                'oyiso_captcha_honeypot',
+                oyiso_t('Verification failed. Please refresh the page and try again.')
+            );
+        }
+
+        $minSeconds = (int) ($settings['min_submit_seconds'] ?? 2);
+        if ($scope === 'wp_login' || $minSeconds <= 0) {
+            return true;
+        }
+
+        $rawTs = $post['oyiso_hp_ts'] ?? '';
+        $sig = is_string($post['oyiso_hp_sig'] ?? null) ? trim($post['oyiso_hp_sig']) : '';
+        if (!is_scalar($rawTs) || !ctype_digit((string) $rawTs) || $sig === '') {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                oyiso_t('Verification expired. Please refresh the page and try again.')
+            );
+        }
+
+        $ts = (int) $rawTs;
+        $expectedSig = self::signTimestamp($scope, $ts);
+        if (!hash_equals($expectedSig, $sig)) {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                oyiso_t('Verification expired. Please refresh the page and try again.')
+            );
+        }
+
+        $elapsed = time() - $ts;
+        if ($elapsed < $minSeconds) {
+            return new WP_Error(
+                'oyiso_captcha_too_fast',
+                oyiso_t('Submitted too quickly. Please wait a moment and try again.')
+            );
+        }
+        if ($elapsed > self::TIMESTAMP_MAX_AGE) {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                oyiso_t('Verification expired. Please refresh the page and try again.')
+            );
+        }
+
+        return true;
+    }
+
+    public static function signTimestamp(string $scope, int $ts): string
+    {
+        return hash_hmac('sha256', $scope . '|' . $ts, wp_salt('nonce'));
+    }
+
+    /** @return array<string, mixed> */
+    public static function issueChallenge(string $scope, string $mode = 'slider'): array
+    {
+        if (!in_array($scope, self::SCOPES, true)) {
+            $scope = 'wp_register';
+        }
+        $mode = $mode === 'math' ? 'math' : 'slider';
+        $id = bin2hex(random_bytes(12));
+        $ipHash = self::clientIpHash();
+        $now = time();
+
+        if ($mode === 'math') {
+            $isAdd = random_int(0, 1) === 0;
+            if ($isAdd) {
+                $a = random_int(2, 15);
+                $b = random_int(1, 14);
+                $op = '+';
+                $answer = $a + $b;
+            } else {
+                $a = random_int(8, 22);
+                $b = random_int(1, $a - 1);
+                $op = '-';
+                $answer = $a - $b;
+            }
+            $payload = [
+                'scope' => $scope,
+                'mode' => 'math',
+                'answer' => (string) $answer,
+                'issued_at' => $now,
+                'ip_hash' => $ipHash,
+            ];
+            set_transient(self::CHALLENGE_PREFIX . $id, $payload, self::CHALLENGE_TTL);
+            $expr = sprintf('%d %s %d = ?', $a, $op, $b);
+
+            return [
+                'id' => $id,
+                'scope' => $scope,
+                'mode' => 'math',
+                'svg' => self::renderMathSvg($a, $op, $b),
+                'expr_aria' => $expr,
+                'ts' => $now,
+                'sig' => self::signTimestamp($scope, $now),
+            ];
+        }
+
+        $salt = bin2hex(random_bytes(10));
+        $payload = [
+            'scope' => $scope,
+            'mode' => 'slider',
+            'salt' => $salt,
+            'prefix' => self::POW_PREFIX,
+            'issued_at' => $now,
+            'ip_hash' => $ipHash,
+        ];
+        set_transient(self::CHALLENGE_PREFIX . $id, $payload, self::CHALLENGE_TTL);
+
+        return [
+            'id' => $id,
+            'scope' => $scope,
+            'mode' => 'slider',
+            'salt' => $salt,
+            'prefix' => self::POW_PREFIX,
+            'ts' => $now,
+            'sig' => self::signTimestamp($scope, $now),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $settings
+     */
+    public static function verifyBuiltin(string $scope, array $post, array $settings): true|WP_Error
+    {
+        $id = is_string($post['oyiso_captcha_id'] ?? null) ? trim($post['oyiso_captcha_id']) : '';
+        if (!preg_match('/^[a-f0-9]{24}$/', $id)) {
+            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+        }
+
+        $transientKey = self::CHALLENGE_PREFIX . $id;
+        $record = get_transient($transientKey);
+        // Strictly single-use: delete immediately on first verification attempt.
+        delete_transient($transientKey);
+
+        if (!is_array($record)) {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                oyiso_t('Verification expired. Please refresh the page and try again.')
+            );
+        }
+
+        if (($record['scope'] ?? '') !== $scope) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                oyiso_t('Human verification failed. Please try again.')
+            );
+        }
+
+        $issuedAt = (int) ($record['issued_at'] ?? 0);
+        if ($issuedAt <= 0 || (time() - $issuedAt) > self::CHALLENGE_TTL) {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                oyiso_t('Verification expired. Please refresh the page and try again.')
+            );
+        }
+
+        $expectedIpHash = (string) ($record['ip_hash'] ?? '');
+        $currentIpHash = self::clientIpHash();
+        if ($expectedIpHash !== '' && $currentIpHash !== '' && !hash_equals($expectedIpHash, $currentIpHash)) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                oyiso_t('Human verification failed. Please try again.')
+            );
+        }
+
+        $mode = (string) ($record['mode'] ?? 'slider');
+        if ($mode === 'math') {
+            $answer = is_scalar($post['oyiso_captcha_answer'] ?? null)
+                ? trim((string) $post['oyiso_captcha_answer'])
+                : '';
+            if ($answer === '') {
+                return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+            }
+            if (!preg_match('/^-?\d{1,4}$/', $answer) || !hash_equals((string) ($record['answer'] ?? ''), $answer)) {
+                return new WP_Error(
+                    'oyiso_captcha_invalid',
+                    oyiso_t('Incorrect verification answer. Please try again.')
+                );
+            }
+            return true;
+        }
+
+        // Built-in slider: verify proof-of-work digest + plausible drag/keyboard telemetry
+        $pow = is_scalar($post['oyiso_captcha_pow'] ?? null) ? trim((string) $post['oyiso_captcha_pow']) : '';
+        $duration = is_numeric($post['oyiso_captcha_duration'] ?? null) ? (int) $post['oyiso_captcha_duration'] : 0;
+        $moves = is_numeric($post['oyiso_captcha_moves'] ?? null) ? (int) $post['oyiso_captcha_moves'] : 0;
+
+        if ($pow === '' || strlen($pow) > 64) {
+            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+        }
+        if ($duration < 120 || $duration > 600000 || $moves < 2) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                oyiso_t('Human verification failed. Please slide to verify again.')
+            );
+        }
+
+        $salt = (string) ($record['salt'] ?? '');
+        $prefix = (string) ($record['prefix'] ?? self::POW_PREFIX);
+        $digest = hash('sha256', $salt . ':' . $pow);
+        if ($salt === '' || !str_starts_with($digest, $prefix)) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                oyiso_t('Human verification failed. Please slide to verify again.')
+            );
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $settings
+     */
+    public static function verifyTurnstile(string $scope, array $post, array $settings): true|WP_Error
+    {
+        if (!self::isTurnstileReady($settings)) {
+            return true;
+        }
+
+        $token = is_string($post['cf-turnstile-response'] ?? null) ? trim($post['cf-turnstile-response']) : '';
+        if ($token === '' || strlen($token) > 4096) {
+            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+        }
+
+        $secret = trim((string) $settings['turnstile_secret_key']);
+        $remoteIp = self::clientIp();
+
+        $override = apply_filters('oyiso_turnstile_verify_response', null, $token, $settings, $scope);
+        if ($override !== null) {
+            $response = $override;
+        } else {
+            $body = [
+                'secret' => $secret,
+                'response' => $token,
+            ];
+            if ($remoteIp !== '') {
+                $body['remoteip'] = $remoteIp;
+            }
+            $response = wp_remote_post(self::TURNSTILE_VERIFY_URL, [
+                'body' => $body,
+                'timeout' => 8,
+            ]);
+        }
+
+        if (is_wp_error($response)) {
+            if (!empty($settings['turnstile_fail_open'])) {
+                return true;
+            }
+            return new WP_Error(
+                'oyiso_captcha_unavailable',
+                oyiso_t('Verification service unavailable. Please try again later.')
+            );
+        }
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $rawBody = wp_remote_retrieve_body($response);
+        $decoded = is_string($rawBody) ? json_decode($rawBody, true) : null;
+
+        if ($code < 200 || $code >= 300 || !is_array($decoded)) {
+            if (!empty($settings['turnstile_fail_open'])) {
+                return true;
+            }
+            return new WP_Error(
+                'oyiso_captcha_unavailable',
+                oyiso_t('Verification service unavailable. Please try again later.')
+            );
+        }
+
+        if (empty($decoded['success'])) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                oyiso_t('Human verification failed. Please try again.')
+            );
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function checkRateLimit(array $settings): true|WP_Error
+    {
+        $key = self::rateLimitKey();
+        if ($key === null) {
+            return true;
+        }
+        $max = max(1, (int) ($settings['rate_limit_max'] ?? 5));
+        $now = time();
+        $raw = self::readRateRecord($key);
+        [$expires, $count] = self::parseRateRecord($raw, $now);
+
+        if ($expires > $now && $count >= $max) {
+            return new WP_Error(
+                'oyiso_reg_rate_limited',
+                oyiso_t('Too many registration attempts. Please try again later.')
+            );
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function recordRateLimitHit(array $settings): void
+    {
+        global $wpdb;
+        $key = self::rateLimitKey();
+        if ($key === null || !isset($wpdb) || !is_object($wpdb)) {
+            return;
+        }
+
+        $windowSeconds = max(300, (int) ($settings['rate_limit_window_minutes'] ?? 60) * 60);
+        for ($retry = 0; $retry < 8; $retry++) {
+            $now = time();
+            $previous = self::readRateRecord($key);
+            [$expires, $count] = self::parseRateRecord($previous, $now);
+            if ($expires <= $now) {
+                $expires = $now + $windowSeconds;
+                $count = 0;
+            }
+            $count++;
+            $next = $expires . ':' . $count;
+
+            $updated = $previous === null
+                ? $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+                    $wpdb->options,
+                    $key,
+                    $next
+                ))
+                : $wpdb->query($wpdb->prepare(
+                    'UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value = %s',
+                    $wpdb->options,
+                    $next,
+                    $key,
+                    $previous
+                ));
+
+            if ($updated === 1) {
+                if (!wp_next_scheduled(self::CLEANUP_HOOK)) {
+                    wp_schedule_single_event($now + HOUR_IN_SECONDS, self::CLEANUP_HOOK);
+                }
+                return;
+            }
+            if ($updated === false) {
+                return;
+            }
+        }
+    }
+
+    public static function cleanupRateLimits(): void
+    {
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb)) {
+            return;
+        }
+        $pattern = $wpdb->esc_like(self::RATE_PREFIX) . '%';
+        $wpdb->query($wpdb->prepare(
+            "DELETE FROM %i WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) <= %d",
+            $wpdb->options,
+            $pattern,
+            time()
+        ));
+    }
+
+    private static function readRateRecord(string $key): ?string
+    {
+        global $wpdb;
+        if (!isset($wpdb) || !is_object($wpdb)) {
+            return null;
+        }
+        $val = $wpdb->get_var($wpdb->prepare(
+            'SELECT option_value FROM %i WHERE option_name = %s',
+            $wpdb->options,
+            $key
+        ));
+        return is_string($val) ? $val : null;
+    }
+
+    /** @return array{0: int, 1: int} */
+    private static function parseRateRecord(?string $raw, int $now): array
+    {
+        if ($raw !== null && preg_match('/^(\d+):(\d+)$/D', $raw, $m)) {
+            $expires = (int) $m[1];
+            $count = (int) $m[2];
+            if ($expires > $now) {
+                return [$expires, $count];
+            }
+        }
+        return [0, 0];
+    }
+
+    private static function clientIp(): string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return '';
+        }
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return $ip;
+        }
+        if (strlen($packed) === 16 && substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            $packed = substr($packed, 12);
+        }
+        $normalized = @inet_ntop($packed);
+        return is_string($normalized) ? $normalized : $ip;
+    }
+
+    private static function clientIpHash(): string
+    {
+        $ip = self::clientIp();
+        if ($ip === '') {
+            return '';
+        }
+        return hash_hmac('sha256', $ip, wp_salt('auth'));
+    }
+
+    private static function rateLimitKey(): ?string
+    {
+        $hash = self::clientIpHash();
+        return $hash !== '' ? self::RATE_PREFIX . substr($hash, 0, 48) : null;
+    }
+
+    public static function renderMathSvg(int $a, string $op, int $b): string
+    {
+        $chars = str_split($a . ' ' . $op . ' ' . $b . ' = ?');
+        $width = 136;
+        $height = 38;
+        $x = 12;
+        $textNodes = '';
+        foreach ($chars as $ch) {
+            if ($ch === ' ') {
+                $x += 6;
+                continue;
+            }
+            $rot = random_int(-10, 10);
+            $dy = random_int(-2, 2);
+            $y = 25 + $dy;
+            $escaped = htmlspecialchars($ch, ENT_QUOTES, 'UTF-8');
+            $textNodes .= sprintf(
+                '<text x="%d" y="%d" transform="rotate(%d %d %d)" class="oyiso-captcha-svg-char">%s</text>',
+                $x,
+                $y,
+                $rot,
+                $x + 5,
+                $y - 6,
+                $escaped
+            );
+            $x += strlen($ch) > 1 ? 14 : 11;
+        }
+
+        $y1 = random_int(8, 30);
+        $y2 = random_int(8, 30);
+        $y3 = random_int(6, 32);
+        $y4 = random_int(6, 32);
+
+        return sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="oyiso-captcha-math-svg" role="img" aria-label="%s">'
+            . '<path d="M4 %d Q 68 %d 132 %d" class="oyiso-captcha-svg-noise" fill="none" />'
+            . '<path d="M8 %d Q 68 %d 128 %d" class="oyiso-captcha-svg-noise" fill="none" />'
+            . '%s</svg>',
+            $width,
+            $height,
+            $width,
+            $height,
+            esc_attr(sprintf('%d %s %d = ?', $a, $op, $b)),
+            $y1,
+            $y3,
+            $y2,
+            $y4,
+            $y1,
+            $y3,
+            $textNodes
+        );
+    }
+
+    public static function ajaxRefresh(): void
+    {
+        $options = get_option('oyiso', []);
+        if (!is_array($options) || empty($options[self::OPTION_ENABLED])) {
+            wp_send_json_error(['message' => oyiso_t('Verification is disabled.')], 403);
+        }
+
+        $settings = self::getSettings($options);
+        $scope = is_string($_POST['scope'] ?? null) ? trim($_POST['scope']) : 'wp_register';
+        if (!in_array($scope, self::SCOPES, true)) {
+            $scope = 'wp_register';
+        }
+        $mode = ($settings['builtin_mode'] ?? 'slider') === 'math' ? 'math' : 'slider';
+        $challenge = self::issueChallenge($scope, $mode);
+
+        wp_send_json_success($challenge);
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function renderField(string $scope, array $settings): void
+    {
+        self::enqueueRuntimeAssets($settings);
+
+        $provider = (string) ($settings['provider'] ?? 'builtin');
+        $useTurnstile = $provider === 'turnstile' && self::isTurnstileReady($settings);
+        $theme = $useTurnstile
+            ? (string) ($settings['turnstile_theme'] ?? 'auto')
+            : (string) ($settings['builtin_theme'] ?? 'light');
+        $now = time();
+        $sig = self::signTimestamp($scope, $now);
+
+        echo '<div class="oyiso-captcha-field" data-oyiso-captcha-scope="' . esc_attr($scope) . '" data-oyiso-captcha-provider="' . esc_attr($useTurnstile ? 'turnstile' : 'builtin') . '" data-oyiso-captcha-theme="' . esc_attr($theme) . '">';
+
+        // Honeypot + signed render timestamp
+        if (!empty($settings['honeypot_enabled'])) {
+            echo '<div class="oyiso-captcha-hp" aria-hidden="true">';
+            echo '<label for="oyiso_hp_' . esc_attr($scope) . '">Website</label>';
+            echo '<input type="text" id="oyiso_hp_' . esc_attr($scope) . '" name="oyiso_hp_website" value="" autocomplete="new-password" tabindex="-1" />';
+            echo '</div>';
+            echo '<input type="hidden" name="oyiso_hp_ts" value="' . esc_attr((string) $now) . '" data-oyiso-hp-ts="" />';
+            echo '<input type="hidden" name="oyiso_hp_sig" value="' . esc_attr($sig) . '" data-oyiso-hp-sig="" />';
+        }
+
+        if ($useTurnstile) {
+            printf(
+                '<div class="oyiso-turnstile-slot" data-sitekey="%s" data-theme="%s" data-size="%s" data-action="%s"></div>',
+                esc_attr((string) $settings['turnstile_site_key']),
+                esc_attr((string) ($settings['turnstile_theme'] ?? 'auto')),
+                esc_attr((string) ($settings['turnstile_size'] ?? 'normal')),
+                esc_attr($scope)
+            );
+            echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(oyiso_t('Please enable JavaScript to complete human verification.')) . '</p></noscript>';
+            echo '</div>';
+            return;
+        }
+
+        if ($provider === 'turnstile') {
+            // Turnstile selected without keys: skip widget so forms stay usable.
+            echo '</div>';
+            return;
+        }
+
+        $mode = ($settings['builtin_mode'] ?? 'slider') === 'math' ? 'math' : 'slider';
+        $challenge = self::issueChallenge($scope, $mode);
+
+        if ($mode === 'math') {
+            echo '<div class="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">';
+            echo '<input type="hidden" name="oyiso_captcha_id" value="' . esc_attr((string) $challenge['id']) . '" data-oyiso-captcha-id="" />';
+            echo '<div class="oyiso-captcha-math-top">';
+            echo '<span class="oyiso-captcha-math-label">' . esc_html(oyiso_t('Human Verification')) . '</span>';
+            echo '<button type="button" class="oyiso-captcha-refresh" data-oyiso-captcha-refresh="" aria-label="' . esc_attr(oyiso_t('Refresh verification')) . '">';
+            echo '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
+            echo '</button>';
+            echo '</div>';
+            echo '<div class="oyiso-captcha-math-row">';
+            echo '<div class="oyiso-captcha-math-visual" data-oyiso-captcha-svg="">' . $challenge['svg'] . '</div>';
+            echo '<input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="oyiso-captcha-math-input" name="oyiso_captcha_answer" placeholder="' . esc_attr(oyiso_t('Answer')) . '" aria-label="' . esc_attr(oyiso_t('Enter the result')) . '" required />';
+            echo '</div>';
+            echo '</div>';
+            echo '</div>';
+            return;
+        }
+
+        // Built-in interactive slider challenge
+        echo '<div class="oyiso-captcha-box oyiso-captcha-slider" data-oyiso-captcha-mode="slider" data-state="idle" data-salt="' . esc_attr((string) $challenge['salt']) . '" data-prefix="' . esc_attr((string) $challenge['prefix']) . '">';
+        echo '<input type="hidden" name="oyiso_captcha_id" value="' . esc_attr((string) $challenge['id']) . '" data-oyiso-captcha-id="" />';
+        echo '<input type="hidden" name="oyiso_captcha_pow" value="" data-oyiso-captcha-pow="" />';
+        echo '<input type="hidden" name="oyiso_captcha_duration" value="" data-oyiso-captcha-duration="" />';
+        echo '<input type="hidden" name="oyiso_captcha_moves" value="" data-oyiso-captcha-moves="" />';
+        echo '<div class="oyiso-captcha-track" data-oyiso-captcha-track="">';
+        echo '<div class="oyiso-captcha-fill" data-oyiso-captcha-fill=""></div>';
+        echo '<span class="oyiso-captcha-prompt" data-oyiso-captcha-prompt="" aria-live="polite">' . esc_html(oyiso_t('Slide right to verify')) . '</span>';
+        echo '<button type="button" class="oyiso-captcha-handle" data-oyiso-captcha-handle="" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="' . esc_attr(oyiso_t('Slide right to verify')) . '">';
+        echo '<svg class="oyiso-captcha-icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+        echo '<svg class="oyiso-captcha-icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+        echo '</button>';
+        echo '</div>';
+        echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(oyiso_t('Please enable JavaScript to complete human verification.')) . '</p></noscript>';
+        echo '</div>';
+        echo '</div>';
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function enqueueLoginAssets(array $settings): void
+    {
+        $action = is_string($_REQUEST['action'] ?? null) ? $_REQUEST['action'] : 'login';
+        $needed = ($action === 'register' && !empty($settings['wp_register']))
+            || (($action === 'lostpassword' || $action === 'retrievepassword') && !empty($settings['lost_password']))
+            || (($action === 'login' || $action === '') && !empty($settings['wp_login']));
+
+        if ($needed) {
+            self::enqueueRuntimeAssets($settings);
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function enqueueStorefrontAssets(array $settings): void
+    {
+        $isAccount = function_exists('is_account_page') && is_account_page();
+        $isCheckout = function_exists('is_checkout') && is_checkout();
+        $needed = ($isAccount && (!empty($settings['wc_register']) || !empty($settings['wp_login']) || !empty($settings['lost_password'])))
+            || ($isCheckout && !is_user_logged_in() && !empty($settings['wc_checkout_register']));
+
+        if (!$needed && is_singular()) {
+            $post = get_post();
+            if ($post && is_string($post->post_content)) {
+                if (str_contains($post->post_content, 'woocommerce_my_account') || str_contains($post->post_content, 'woocommerce_checkout')) {
+                    $needed = true;
+                }
+            }
+        }
+
+        if ($needed) {
+            self::enqueueRuntimeAssets($settings);
+        }
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function enqueueRuntimeAssets(array $settings): void
+    {
+        if (!self::$assetsEnqueued) {
+            self::$assetsEnqueued = true;
+            $baseUrl = plugin_dir_url(__FILE__) . 'assets/';
+            $baseDir = __DIR__ . '/assets/';
+
+            $cssVer = file_exists($baseDir . 'registration-captcha.css') ? (string) filemtime($baseDir . 'registration-captcha.css') : '2.0.0';
+            $jsVer = file_exists($baseDir . 'registration-captcha.js') ? (string) filemtime($baseDir . 'registration-captcha.js') : '2.0.0';
+
+            wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'registration-captcha.css', [], $cssVer);
+            wp_enqueue_script(self::ASSET_HANDLE, $baseUrl . 'registration-captcha.js', [], $jsVer, true);
+            wp_localize_script(self::ASSET_HANDLE, 'oyisoRegCaptcha', [
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'refreshAction' => self::REFRESH_ACTION,
+                'i18n' => [
+                    'slidePrompt' => oyiso_t('Slide right to verify'),
+                    'verifying' => oyiso_t('Verifying…'),
+                    'verified' => oyiso_t('Verified'),
+                    'failed' => oyiso_t('Verification failed, try again'),
+                    'completeFirst' => oyiso_t('Please complete the human verification.'),
+                ],
+            ]);
+        }
+
+        if (self::isTurnstileReady($settings) && !self::$turnstileScriptQueued) {
+            self::$turnstileScriptQueued = true;
+            wp_enqueue_script(
+                self::TURNSTILE_SCRIPT_HANDLE,
+                'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=oyisoTurnstileReady',
+                [self::ASSET_HANDLE],
+                null,
+                true
+            );
+        }
+    }
+}

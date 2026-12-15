@@ -5,6 +5,7 @@ declare(strict_types=1);
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/login-protection.php';
+require_once __DIR__ . '/registration-captcha.php';
 require_once __DIR__ . '/xmlrpc-protection.php';
 require_once __DIR__ . '/comments-protection.php';
 
@@ -18,7 +19,7 @@ Oyiso_Admin_Settings::register([
     'title'    => '安全防护',
     'icon'     => 'fas fa-shield-alt',
     'priority' => 20,
-    'fields' => [
+    'fields' => array_merge([
         [
             'type' => 'heading',
             'content' => '安全防护',
@@ -107,7 +108,7 @@ Oyiso_Admin_Settings::register([
             'desc' => '兼容 WooCommerce 经典与区块结账；姓名、地址及订单备注仅允许纯文本，拒绝 HTML 标签、事件属性与脚本协议。',
             'default' => false,
         ],
-    ]
+    ], Oyiso_Registration_Captcha::getSettingsFields()),
 ]);
 }
 
@@ -121,6 +122,7 @@ if (!empty($options['opt-disable-file-edit'])) {
 }
 
 Oyiso_Login_Protection::register(is_array($options) ? $options : []);
+Oyiso_Registration_Captcha::register(is_array($options) ? $options : []);
 Oyiso_Xmlrpc_Protection::register(!empty($options['opt-disable-xmlrpc']));
 Oyiso_Comments_Protection::register(is_array($options) ? $options : []);
 

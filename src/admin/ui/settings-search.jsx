@@ -44,7 +44,7 @@ const PAGE_EXTRA_KEYWORDS = {
     'shop/checkout-shipping': 'woocommerce checkout shipping maintenance 下单 结账 配送 运输 维护 弹窗',
     'shop/order-notifications': 'woocommerce order notify telegram wecom email html 订单 通知 企业微信 邮件 归档 截图',
     'plugin-extensions/woocommerce-product-table': 'woocommerce catalog product table variation split inline sku attributes 商品目录 商品信息表 变体 拆分 快捷属性 批量',
-    'wp-optimize/security': 'security pingback xmlrpc file edit limit login checkout protection 安全 登录限制 保护',
+    'wp-optimize/security': 'security pingback xmlrpc file edit limit login checkout protection captcha turnstile register honeypot rate limit 安全 登录限制 注册 人机验证 验证码 防刷 蜜罐 保护',
     'wp-optimize/gutenberg-editor': 'gutenberg classic editor comments 区块 经典 编辑器 评论',
     'wp-optimize/wp-update': 'wordpress core plugin theme auto update 自动更新 屏蔽',
     'code-analytics/content-view-metrics': 'views analytics metrics 浏览量 统计',

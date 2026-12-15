@@ -16,6 +16,7 @@ final class Oyiso_Settings_REST
     private const VARIATION_SPLIT_OPTIONS = 'oyiso_wc_variation_split_options';
     private const VIEW_METRICS_OPTIONS = 'oyiso_content_view_metrics_options';
     private const COMPLIANCE_OPTIONS = 'oyiso_compliance_popup_options';
+    private const REGISTRATION_CAPTCHA_OPTIONS = 'oyiso_registration_captcha_options';
     private const SHIPPING_RULES = 'oyiso_wc_shipping_maintenance_rules';
 
     private const SPLIT_COPY_FIELDS = [
@@ -118,6 +119,31 @@ final class Oyiso_Settings_REST
             'opt-login-window-minutes' => ['type' => 'int', 'group' => 'security', 'label' => '登录失败统计时段（分钟）', 'min' => 1, 'max' => 60, 'default' => 15],
             'opt-login-lock-minutes' => ['type' => 'int', 'group' => 'security', 'label' => '登录锁定时长（分钟）', 'min' => 1, 'max' => 1440, 'default' => 15],
             'opt-checkout-input-protection' => ['type' => 'bool', 'group' => 'security', 'label' => '结账恶意输入拦截', 'default' => false],
+            'opt-registration-captcha' => ['type' => 'bool', 'group' => 'security', 'label' => '注册人机验证', 'default' => false],
+            self::REGISTRATION_CAPTCHA_OPTIONS => [
+                'type' => 'object',
+                'group' => 'security',
+                'label' => '注册人机验证配置',
+                'properties' => [
+                    'provider' => ['type' => 'enum', 'label' => '验证引擎', 'enum' => ['builtin', 'turnstile'], 'default' => 'builtin'],
+                    'builtin_mode' => ['type' => 'enum', 'label' => '内置交互形态', 'enum' => ['slider', 'math'], 'default' => 'slider'],
+                    'builtin_theme' => ['type' => 'enum', 'label' => '内置组件主题', 'enum' => ['light', 'dark', 'auto'], 'default' => 'light'],
+                    'turnstile_site_key' => ['type' => 'string', 'label' => 'Turnstile Site Key', 'maxLength' => 128, 'default' => ''],
+                    'turnstile_theme' => ['type' => 'enum', 'label' => 'Turnstile 外观主题', 'enum' => ['auto', 'light', 'dark'], 'default' => 'auto'],
+                    'turnstile_size' => ['type' => 'enum', 'label' => 'Turnstile 展示尺寸', 'enum' => ['normal', 'flexible', 'compact'], 'default' => 'normal'],
+                    'turnstile_fail_open' => ['type' => 'bool', 'label' => 'Turnstile 接口异常放行', 'default' => false],
+                    'wp_register' => ['type' => 'bool', 'label' => 'WordPress 默认注册页', 'default' => true],
+                    'wc_register' => ['type' => 'bool', 'label' => 'WooCommerce 我的账户注册', 'default' => true],
+                    'wc_checkout_register' => ['type' => 'bool', 'label' => 'WooCommerce 结账页注册', 'default' => true],
+                    'wp_login' => ['type' => 'bool', 'label' => '登录表单', 'default' => false],
+                    'lost_password' => ['type' => 'bool', 'label' => '找回密码表单', 'default' => false],
+                    'honeypot_enabled' => ['type' => 'bool', 'label' => '隐形蜜罐与过快提交拦截', 'default' => true],
+                    'min_submit_seconds' => ['type' => 'int', 'label' => '最短提交耗时（秒）', 'min' => 0, 'max' => 15, 'default' => 2],
+                    'rate_limit_enabled' => ['type' => 'bool', 'label' => '同 IP 注册频率限制', 'default' => true],
+                    'rate_limit_max' => ['type' => 'int', 'label' => '单时段注册上限', 'min' => 1, 'max' => 50, 'default' => 5],
+                    'rate_limit_window_minutes' => ['type' => 'int', 'label' => '频率统计时段（分钟）', 'min' => 5, 'max' => 1440, 'default' => 60],
+                ],
+            ],
 
             // 自动更新控制
             'opt-ban-wp-core-auto-update' => ['type' => 'bool', 'group' => 'updates', 'label' => '禁用 WordPress 核心自动更新', 'default' => false],

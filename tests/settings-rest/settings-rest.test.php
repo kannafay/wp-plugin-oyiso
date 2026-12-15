@@ -197,6 +197,18 @@ try {
         'opt-disable-pingback' => true,
         'opt-limit-login' => true,
         'opt-login-max-attempts' => 7,
+        'opt-registration-captcha' => true,
+        'oyiso_registration_captcha_options' => [
+            'provider' => 'turnstile',
+            'builtin_mode' => 'math',
+            'turnstile_site_key' => '0x4AAA_demo_key',
+            'turnstile_theme' => 'dark',
+            'turnstile_size' => 'flexible',
+            'turnstile_fail_open' => true,
+            'wp_login' => true,
+            'min_submit_seconds' => 4,
+            'rate_limit_max' => 8,
+        ],
         'opt-disable-comments' => true,
         'opt-disable-comments-scope' => 'selected',
         'opt-disable-comments-post-types' => ['post', 'page'],
@@ -229,6 +241,12 @@ try {
         && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']
         && !oyiso_is_elementor_widget_enabled('coupon_lottery'), 'Elementor widget sub-switches must round-trip and filter enabled widgets.');
     $check($v2Data['opt-login-max-attempts'] === 7 && $v2Data['opt-disable-comments-post-types'] === ['post', 'page'], 'Security and comments settings must round-trip.');
+    $check($v2Data['opt-registration-captcha'] === true
+        && $v2Data['oyiso_registration_captcha_options']['provider'] === 'turnstile'
+        && $v2Data['oyiso_registration_captcha_options']['turnstile_site_key'] === '0x4AAA_demo_key'
+        && $v2Data['oyiso_registration_captcha_options']['min_submit_seconds'] === 4
+        && $v2Data['oyiso_registration_captcha_options']['rate_limit_max'] === 8
+        && !array_key_exists('turnstile_secret_key', $v2Data['oyiso_registration_captcha_options']), 'Registration CAPTCHA settings must round-trip without exposing turnstile_secret_key.');
     $check($v2Data[$maintenance]['template'] === 'minimal' && $v2Data[$maintenance]['theme'] === 'light' && $v2Data[$maintenance]['accent'] === '#112233', 'Checkout maintenance style fields must round-trip.');
     $check(count($v2Data['oyiso_wc_shipping_maintenance_rules']) === 1 && $v2Data['oyiso_wc_shipping_maintenance_rules'][0]['method'] === 'flat_rate:4', 'Shipping rules must round-trip.');
 

@@ -14,7 +14,7 @@
 ### 内容、扩展与 AI 助手
 *   **Elementor 小部件**：提供信息卡片、优惠券展示与优惠券抽奖 3 个专属小部件，支持按项开关注册与多语言适配。
 *   **内容优化与统计**：支持文章/商品/页面浏览量统计与后台实时轮询列、经典编辑器切换、评论防护、SEOPress 站点地图归档去重与自定义 `<head>`/`<footer>` 代码注入。
-*   **站点安全与维护**：提供登录限流、Pingback/XML-RPC/文件编辑防护、结账输入防护、核心/插件/主题自动更新屏蔽，以及设置导入导出备份与 GitHub 检查更新。
+*   **站点安全与维护**：提供登录限流、注册人机验证（内置滑块/算术与 Cloudflare Turnstile、蜜罐防刷与 IP 频率限制）、Pingback/XML-RPC/文件编辑防护、结账输入防护、核心/插件/主题自动更新屏蔽，以及设置导入导出备份与 GitHub 检查更新。
 *   **AI 助手与开放接口**：内置多模型源 AI 助手（前后台可用、附件管理、工具权限控制），并提供设置 REST API 与 MCP 服务。
 
 ## 后台框架
@@ -77,6 +77,7 @@
 | --- | --- | --- |
 | 基础安全防护 | `opt-disable-pingback`、`opt-disable-xmlrpc`、`opt-disable-file-edit`、`opt-checkout-input-protection` | 布尔值 |
 | 登录尝试限制 | `opt-limit-login`、`opt-login-max-attempts`（3–20）、`opt-login-window-minutes`（1–60）、`opt-login-lock-minutes`（1–1440） | 开关为布尔值，阈值为整数 |
+| 注册人机验证 | `opt-registration-captcha`、`oyiso_registration_captcha_options` | 开关为布尔值；配置对象含 `provider`（`builtin`/`turnstile`）、`builtin_mode`（`slider`/`math`）、`builtin_theme`、`turnstile_site_key`（Secret Key 不通过 API 暴露）、`turnstile_theme`、`turnstile_size`、`turnstile_fail_open`、`wp_register`、`wc_register`、`wc_checkout_register`、`wp_login`、`lost_password`、`honeypot_enabled`、`min_submit_seconds`（0–15）、`rate_limit_enabled`、`rate_limit_max`（1–50）、`rate_limit_window_minutes`（5–1440） |
 | 屏蔽自动更新 | `opt-ban-wp-core-auto-update`、`opt-ban-wp-plugin-auto-update`、`opt-ban-wp-theme-auto-update` | 布尔值 |
 
 #### AI 助手基础设置

@@ -778,3 +778,83 @@ msgstr "Folosim cookie-uri pentru a îmbunătăți experiența de navigare, a pe
 msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
 msgstr "Trebuie să ai cel puțin {age} ani pentru a accesa acest site. Te rugăm să confirmi vârsta pentru a continua."
 
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Answer"
+msgstr "Răspuns"
+
+#: src/wp-optimize/security/registration-captcha.php:1205
+msgid "Enter the result"
+msgstr "Introduceți rezultatul"
+
+#: src/wp-optimize/security/registration-captcha.php:1198
+msgid "Human Verification"
+msgstr "Verificare umană"
+
+#: src/wp-optimize/security/registration-captcha.php:846 src/wp-optimize/security/registration-captcha.php:856
+msgid "Human verification failed. Please slide to verify again."
+msgstr "Verificarea a eșuat. Glisați din nou pentru verificare."
+
+#: src/wp-optimize/security/registration-captcha.php:797 src/wp-optimize/security/registration-captcha.php:814 src/wp-optimize/security/registration-captcha.php:925
+msgid "Human verification failed. Please try again."
+msgstr "Verificarea a eșuat. Vă rugăm să încercați din nou."
+
+#: src/wp-optimize/security/registration-captcha.php:829
+msgid "Incorrect verification answer. Please try again."
+msgstr "Răspuns incorect. Vă rugăm să încercați din nou."
+
+#: src/wp-optimize/security/registration-captcha.php:592
+msgid "Invalid verification scope."
+msgstr "Domeniu de verificare invalid."
+
+#: src/wp-optimize/security/registration-captcha.php:1287 src/wp-optimize/security/registration-captcha.php:779 src/wp-optimize/security/registration-captcha.php:824 src/wp-optimize/security/registration-captcha.php:841 src/wp-optimize/security/registration-captcha.php:875
+msgid "Please complete the human verification."
+msgstr "Vă rugăm să finalizați verificarea umană."
+
+#: src/wp-optimize/security/registration-captcha.php:1180 src/wp-optimize/security/registration-captcha.php:1226
+msgid "Please enable JavaScript to complete human verification."
+msgstr "Activați JavaScript pentru a finaliza verificarea umană."
+
+#: src/wp-optimize/security/registration-captcha.php:1199
+msgid "Refresh verification"
+msgstr "Reîmprospătați verificarea"
+
+#: src/wp-optimize/security/registration-captcha.php:1220 src/wp-optimize/security/registration-captcha.php:1221 src/wp-optimize/security/registration-captcha.php:1283
+msgid "Slide right to verify"
+msgstr "Glisați spre dreapta pentru verificare"
+
+#: src/wp-optimize/security/registration-captcha.php:686
+msgid "Submitted too quickly. Please wait a moment and try again."
+msgstr "Trimis prea rapid. Așteptați un moment și încercați din nou."
+
+#: src/wp-optimize/security/registration-captcha.php:947
+msgid "Too many registration attempts. Please try again later."
+msgstr "Prea multe încercări de înregistrare. Încercați mai târziu."
+
+#: src/wp-optimize/security/registration-captcha.php:669 src/wp-optimize/security/registration-captcha.php:678 src/wp-optimize/security/registration-captcha.php:692 src/wp-optimize/security/registration-captcha.php:790 src/wp-optimize/security/registration-captcha.php:805
+msgid "Verification expired. Please refresh the page and try again."
+msgstr "Verificarea a expirat. Reîncărcați pagina și încercați din nou."
+
+#: src/wp-optimize/security/registration-captcha.php:1286
+msgid "Verification failed, try again"
+msgstr "Verificare eșuată, încercați din nou"
+
+#: src/wp-optimize/security/registration-captcha.php:655
+msgid "Verification failed. Please refresh the page and try again."
+msgstr "Verificarea a eșuat. Reîncărcați pagina și încercați din nou."
+
+#: src/wp-optimize/security/registration-captcha.php:1133
+msgid "Verification is disabled."
+msgstr "Verificarea este dezactivată."
+
+#: src/wp-optimize/security/registration-captcha.php:904 src/wp-optimize/security/registration-captcha.php:918
+msgid "Verification service unavailable. Please try again later."
+msgstr "Serviciul de verificare este temporar indisponibil. Încercați mai târziu."
+
+#: src/wp-optimize/security/registration-captcha.php:1285
+msgid "Verified"
+msgstr "Verificat"
+
+#: src/wp-optimize/security/registration-captcha.php:1284
+msgid "Verifying…"
+msgstr "Se verifică…"
+
