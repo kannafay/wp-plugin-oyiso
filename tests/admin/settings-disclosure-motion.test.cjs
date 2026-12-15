@@ -3051,7 +3051,7 @@ test('VariablePreview renders live template preview, reacts to chip insert, clea
     assert.equal(previewValue(), '示例商品');
 });
 
-test('tabbed controls render Lucide icons from PHP icon classes and support two-level cascading switches', async t => {
+test('tabbed controls render Lucide icons from PHP icon classes and support flat aligned cascading switches', async t => {
     const f = createFixture(t, {
         extraTabs: [{
             key: 'oyiso-setting-cvm-tabs',
@@ -3101,22 +3101,18 @@ test('tabbed controls render Lucide icons from PHP icon classes and support two-
                                 <div class="oyiso-setting-title"><span class="oyiso-setting-label">记录浏览量</span></div>
                                 <div class="oyiso-setting-body">
                                     <div data-setting-control="oyiso-setting-cvm-post-enabled"></div>
-                                    <div class="oyiso-setting-children">
-                                        <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_show_column" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true]]'>
-                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">列表展示</span></div>
-                                            <div class="oyiso-setting-body">
-                                                <div data-setting-control="oyiso-setting-cvm-post-column"></div>
-                                                <div class="oyiso-setting-children">
-                                                    <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_polling" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true],["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_show_column]","==",true]]'>
-                                                        <div class="oyiso-setting-title"><span class="oyiso-setting-label">实时轮询刷新</span></div>
-                                                        <div class="oyiso-setting-body">
-                                                            <div data-setting-control="oyiso-setting-cvm-post-polling"></div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
+                                </div>
+                            </div>
+                            <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_show_column" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true]]'>
+                                <div class="oyiso-setting-title"><span class="oyiso-setting-label">列表展示</span></div>
+                                <div class="oyiso-setting-body">
+                                    <div data-setting-control="oyiso-setting-cvm-post-column"></div>
+                                </div>
+                            </div>
+                            <div class="oyiso-setting oyiso-setting-switcher" data-setting-id="oyiso_content_view_metrics_post_polling" data-setting-when='[["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_enabled]","==",true],["oyiso[oyiso_content_view_metrics_options][oyiso_content_view_metrics_post_show_column]","==",true]]'>
+                                <div class="oyiso-setting-title"><span class="oyiso-setting-label">实时轮询刷新</span></div>
+                                <div class="oyiso-setting-body">
+                                    <div data-setting-control="oyiso-setting-cvm-post-polling"></div>
                                 </div>
                             </div>
                         </div>
@@ -3136,27 +3132,30 @@ test('tabbed controls render Lucide icons from PHP icon classes and support two-
         assert.ok(btn.querySelector('svg'), `tab "${btn.textContent.trim()}" renders a Lucide SVG icon`);
     }
 
-    const enabledRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_enabled"]');
-    const columnRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_show_column"]');
-    const pollingRow = f.document.querySelector('[data-setting-id="oyiso_content_view_metrics_post_polling"]');
-    const outerChildren = enabledRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
-    const innerChildren = columnRow.querySelector(':scope > .oyiso-setting-body > .oyiso-setting-children');
+    const panel = f.document.querySelector('[data-settings-tab="oyiso-setting-cvm-tabs"][data-tab-index="0"]');
+    const enabledRow = panel.querySelector(':scope > [data-setting-id="oyiso_content_view_metrics_post_enabled"]');
+    const columnRow = panel.querySelector(':scope > [data-setting-id="oyiso_content_view_metrics_post_show_column"]');
+    const pollingRow = panel.querySelector(':scope > [data-setting-id="oyiso_content_view_metrics_post_polling"]');
 
+    assert.ok(enabledRow && columnRow && pollingRow, 'all three switches sit as direct sibling rows');
+    assert.equal(panel.querySelector('.oyiso-setting-children'), null, 'flat sibling switches do not wrap in nested children');
     assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
     assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), false);
-    assert.equal(outerChildren.classList.contains('oyiso-setting-children-empty'), false);
-    assert.equal(innerChildren.classList.contains('oyiso-setting-children-empty'), false);
 
     // Turning off show_column hides polling while keeping show_column visible
     columnRow.querySelector('[data-setting-control="oyiso-setting-cvm-post-column"] [role="switch"]').click();
     await settle();
     assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), true);
-    assert.equal(innerChildren.classList.contains('oyiso-setting-children-empty'), true);
     assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
 
-    // Turning off enabled hides show_column and collapses outer children container
+    // Turning off enabled hides both dependent rows; turning back on restores show_column (polling stays hidden since column is off)
     enabledRow.querySelector('[data-setting-control="oyiso-setting-cvm-post-enabled"] [role="switch"]').click();
     await settle();
     assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), true);
-    assert.equal(outerChildren.classList.contains('oyiso-setting-children-empty'), true);
+    assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), true);
+
+    enabledRow.querySelector('[data-setting-control="oyiso-setting-cvm-post-enabled"] [role="switch"]').click();
+    await settle();
+    assert.equal(columnRow.classList.contains('oyiso-setting-dependent-hidden'), false);
+    assert.equal(pollingRow.classList.contains('oyiso-setting-dependent-hidden'), true);
 });

@@ -39,6 +39,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '列表展示',
                                 'label'      => '在后台文章列表新增浏览量列，关闭不影响数据采集。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => ['oyiso_content_view_metrics_post_enabled', '==', true],
                             ],
                             [
@@ -47,6 +48,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时轮询刷新',
                                 'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => [
                                     ['oyiso_content_view_metrics_post_enabled', '==', true],
                                     ['oyiso_content_view_metrics_post_show_column', '==', true],
@@ -71,6 +73,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '列表展示',
                                 'label'      => '在后台商品列表新增浏览量列，关闭不影响数据采集。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => ['oyiso_content_view_metrics_product_enabled', '==', true],
                             ],
                             [
@@ -79,6 +82,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时轮询刷新',
                                 'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => [
                                     ['oyiso_content_view_metrics_product_enabled', '==', true],
                                     ['oyiso_content_view_metrics_product_show_column', '==', true],
@@ -103,6 +107,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '列表展示',
                                 'label'      => '在后台页面列表新增浏览量列，关闭不影响数据采集。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => ['oyiso_content_view_metrics_page_enabled', '==', true],
                             ],
                             [
@@ -111,6 +116,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'title'      => '实时轮询刷新',
                                 'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
                                 'default'    => false,
+                                'nest'       => false,
                                 'dependency' => [
                                     ['oyiso_content_view_metrics_page_enabled', '==', true],
                                     ['oyiso_content_view_metrics_page_show_column', '==', true],

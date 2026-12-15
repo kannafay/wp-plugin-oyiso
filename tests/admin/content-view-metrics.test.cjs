@@ -224,8 +224,8 @@ test('content-view-metrics PHP config wires tab icons, cascading switches, and 1
     assert.match(php, /'icon'\s*=>\s*'fas fa-file'/);
 
     for (const type of ['post', 'product', 'page']) {
-        assert.match(php, new RegExp(`'dependency'\\s*=>\\s*\\['oyiso_content_view_metrics_${type}_enabled',\\s*'==',\\s*true\\]`));
-        assert.match(php, new RegExp(`\\['oyiso_content_view_metrics_${type}_show_column',\\s*'==',\\s*true\\]`));
+        assert.match(php, new RegExp(`'nest'\\s*=>\\s*false,[\\s\\S]{0,120}'dependency'\\s*=>\\s*\\['oyiso_content_view_metrics_${type}_enabled',\\s*'==',\\s*true\\]`));
+        assert.match(php, new RegExp(`'nest'\\s*=>\\s*false,[\\s\\S]{0,240}\\['oyiso_content_view_metrics_${type}_show_column',\\s*'==',\\s*true\\]`));
     }
 
     assert.match(php, /private static function getVisibleColumnPostTypes\(\): array/);

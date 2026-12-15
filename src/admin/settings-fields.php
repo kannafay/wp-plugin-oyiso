@@ -86,7 +86,7 @@ final class Oyiso_Admin_Settings_Fields
         $count = count($fields);
         for ($j = $index + 1; $j < $count; $j++) {
             $candidate = $fields[$j] ?? null;
-            if (!is_array($candidate) || ($candidate['type'] ?? '') === 'heading') {
+            if (!is_array($candidate) || ($candidate['type'] ?? '') === 'heading' || ($candidate['nest'] ?? true) === false) {
                 break;
             }
             $conds = self::conditions($candidate, $prefix);
