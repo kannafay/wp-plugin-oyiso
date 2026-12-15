@@ -1,0 +1,605 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Check, ChevronRight, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
+import { SettingsButton, SettingsTooltip } from './form-controls';
+
+const SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function sha256Hex(ascii) {
+    const bytes = [];
+    for (let i = 0; i < ascii.length; i++) {
+        const code = ascii.charCodeAt(i);
+        if (code < 0x80) bytes.push(code);
+        else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+        else bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    }
+    const bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    const hi = Math.floor(bitLen / 0x100000000);
+    const lo = bitLen >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+
+    let h0 = 0x6a09e667;
+    let h1 = 0xbb67ae85;
+    let h2 = 0x3c6ef372;
+    let h3 = 0xa54ff53a;
+    let h4 = 0x510e527f;
+    let h5 = 0x9b05688c;
+    let h6 = 0x1f83d9ab;
+    let h7 = 0x5be0cd19;
+    const w = new Array(64);
+
+    for (let offset = 0; offset < bytes.length; offset += 64) {
+        for (let j = 0; j < 16; j++) {
+            const idx = offset + j * 4;
+            w[j] = ((bytes[idx] << 24) | (bytes[idx + 1] << 16) | (bytes[idx + 2] << 8) | bytes[idx + 3]) >>> 0;
+        }
+        for (let j = 16; j < 64; j++) {
+            const s0 = ((w[j - 15] >>> 7) | (w[j - 15] << 25)) ^ ((w[j - 15] >>> 18) | (w[j - 15] << 14)) ^ (w[j - 15] >>> 3);
+            const s1 = ((w[j - 2] >>> 17) | (w[j - 2] << 15)) ^ ((w[j - 2] >>> 19) | (w[j - 2] << 13)) ^ (w[j - 2] >>> 10);
+            w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+        }
+        let a = h0;
+        let b = h1;
+        let c = h2;
+        let d = h3;
+        let e = h4;
+        let f = h5;
+        let g = h6;
+        let h = h7;
+        for (let r = 0; r < 64; r++) {
+            const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+            const ch = (e & f) ^ ((~e) & g);
+            const temp1 = (h + S1 + ch + SHA_K[r] + w[r]) >>> 0;
+            const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h = g;
+            g = f;
+            f = e;
+            e = (d + temp1) >>> 0;
+            d = c;
+            c = b;
+            b = a;
+            a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0;
+        h1 = (h1 + b) >>> 0;
+        h2 = (h2 + c) >>> 0;
+        h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0;
+        h5 = (h5 + f) >>> 0;
+        h6 = (h6 + g) >>> 0;
+        h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map(word => ('00000000' + word.toString(16)).slice(-8)).join('');
+}
+
+function solvePow(salt, prefix = '000') {
+    for (let nonce = 0; nonce < 250000; nonce++) {
+        const token = nonce.toString(36);
+        if (sha256Hex(`${salt}:${token}`).startsWith(prefix)) return token;
+    }
+    return '';
+}
+
+function resolveBrowserLocale(bundles, siteLocale) {
+    const nav = typeof navigator !== 'undefined' ? String(navigator.language || '').toLowerCase() : '';
+    const map = { zh: 'zh_CN', pl: 'pl_PL', cs: 'cs_CZ', hu: 'hu_HU', ro: 'ro_RO', en: 'en_AU' };
+    const primary = nav.replace('_', '-').split('-')[0];
+    if (map[primary] && bundles[map[primary]]) return map[primary];
+    return siteLocale;
+}
+
+function turnstileLangCode(language, siteLocale) {
+    if (language === 'auto') return 'auto';
+    const locale = language === 'site' ? siteLocale : language;
+    const norm = String(locale || 'en').toLowerCase().replace('_', '-');
+    if (norm.startsWith('zh-tw') || norm.startsWith('zh-hk')) return 'zh-tw';
+    if (norm.startsWith('zh')) return 'zh-cn';
+    return norm.split('-')[0] || 'auto';
+}
+
+const DEFAULT_BUNDLE = {
+    humanVerification: 'Human Verification',
+    slidePrompt: 'Slide right to verify',
+    verifying: 'Verifying…',
+    verified: 'Verified',
+    failed: 'Verification failed, try again',
+    completeFirst: 'Please complete the human verification.',
+    answer: 'Answer',
+    enterResult: 'Enter the result',
+    refresh: 'Refresh verification',
+};
+
+export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
+    const ajaxUrl = data?.ajaxUrl || '';
+    const nonce = data?.nonce || '';
+    const challengeAction = data?.challengeAction || 'oyiso_captcha_preview_challenge';
+    const verifyAction = data?.verifyAction || 'oyiso_captcha_preview_verify';
+    const siteLocale = data?.siteLocale || 'en_AU';
+    const localeLabels = data?.localeLabels || {};
+    const bundles = data?.bundles || {};
+    const initial = data?.initial || {};
+
+    const rootRef = useRef(null);
+    const trackRef = useRef(null);
+    const handleRef = useRef(null);
+    const dragRef = useRef({ active: false, startX: 0, startTime: 0, moves: 0, currentX: 0, keyProgress: 0 });
+    const reqSeqRef = useRef(0);
+
+    const readLive = useCallback(() => {
+        const form = rootRef.current?.closest?.('form') || document.querySelector('#oyiso-settings-form, form');
+        const findField = name => {
+            const full = `oyiso[oyiso_registration_captcha_options][${name}]`;
+            return form?.elements?.namedItem?.(full)
+                || form?.querySelector?.(`[name="${full.replace(/["\\]/g, '\\$&')}"]`);
+        };
+        const readEnum = (name, fallback) => {
+            const el = findField(name);
+            return el && typeof el.value === 'string' && el.value !== '' ? el.value : fallback;
+        };
+        const siteKeyEl = findField('turnstile_site_key');
+        const siteKeyRaw = siteKeyEl && typeof siteKeyEl.value === 'string'
+            ? siteKeyEl.value
+            : (initial.turnstile_site_key || '');
+        const secretEl = findField('turnstile_secret_key');
+        const hasSecret = secretEl && typeof secretEl.value === 'string'
+            ? secretEl.value.trim() !== ''
+            : Boolean(initial.has_secret_key);
+        return {
+            provider: readEnum('provider', initial.provider || 'builtin'),
+            builtin_mode: readEnum('builtin_mode', initial.builtin_mode || 'slider'),
+            builtin_theme: readEnum('builtin_theme', initial.builtin_theme || 'light'),
+            language: readEnum('language', initial.language || 'site'),
+            turnstile_site_key: siteKeyRaw.trim(),
+            has_secret_key: hasSecret,
+            turnstile_theme: readEnum('turnstile_theme', initial.turnstile_theme || 'auto'),
+            turnstile_size: readEnum('turnstile_size', initial.turnstile_size || 'normal'),
+        };
+    }, [initial]);
+
+    const [live, setLive] = useState(() => ({
+        provider: initial.provider || 'builtin',
+        builtin_mode: initial.builtin_mode || 'slider',
+        builtin_theme: initial.builtin_theme || 'light',
+        language: initial.language || 'site',
+        turnstile_site_key: initial.turnstile_site_key || '',
+        has_secret_key: Boolean(initial.has_secret_key),
+        turnstile_theme: initial.turnstile_theme || 'auto',
+        turnstile_size: initial.turnstile_size || 'normal',
+    }));
+
+    const [challenge, setChallenge] = useState(null);
+    const [loadingChallenge, setLoadingChallenge] = useState(false);
+    const [sliderState, setSliderState] = useState('idle'); // idle | dragging | verifying | verified | error
+    const [sliderX, setSliderX] = useState(0);
+    const [sliderAnimate, setSliderAnimate] = useState(false);
+    const [mathAnswer, setMathAnswer] = useState('');
+    const [verifying, setVerifying] = useState(false);
+    const [statusNote, setStatusNote] = useState(null); // { tone: 'success'|'error', text: string }
+
+    useEffect(() => {
+        const form = rootRef.current?.closest?.('form') || document.querySelector('#oyiso-settings-form, form');
+        const sync = () => {
+            const next = readLive();
+            setLive(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        };
+        sync();
+        const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(sync) : 0;
+        if (!form) {
+            return () => {
+                if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            };
+        }
+        form.addEventListener('change', sync);
+        form.addEventListener('input', sync);
+        const onReset = () => window.requestAnimationFrame(sync);
+        form.addEventListener('reset', onReset);
+        return () => {
+            if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            form.removeEventListener('change', sync);
+            form.removeEventListener('input', sync);
+            form.removeEventListener('reset', onReset);
+        };
+    }, [readLive, revertEpoch]);
+
+    const activeLocale = useMemo(() => {
+        if (live.language === 'auto') return resolveBrowserLocale(bundles, siteLocale);
+        if (live.language !== 'site' && bundles[live.language]) return live.language;
+        return siteLocale;
+    }, [live.language, bundles, siteLocale]);
+
+    const i18n = bundles[activeLocale] || bundles[siteLocale] || DEFAULT_BUNDLE;
+
+    const loadChallenge = useCallback(async mode => {
+        if (!ajaxUrl || !nonce) return;
+        const seq = ++reqSeqRef.current;
+        setLoadingChallenge(true);
+        setSliderState('idle');
+        setSliderX(0);
+        setSliderAnimate(true);
+        setMathAnswer('');
+        setStatusNote(null);
+        dragRef.current = { active: false, startX: 0, startTime: 0, moves: 0, currentX: 0, keyProgress: 0 };
+
+        const body = new URLSearchParams();
+        body.set('action', challengeAction);
+        body.set('nonce', nonce);
+        body.set('mode', mode);
+        try {
+            const res = await fetch(ajaxUrl, { method: 'POST', credentials: 'same-origin', body });
+            const json = await res.json().catch(() => null);
+            if (seq !== reqSeqRef.current) return;
+            if (res.ok && json?.success && json.data) {
+                setChallenge(json.data);
+            }
+        } catch {
+            if (seq === reqSeqRef.current) {
+                setStatusNote({ tone: 'error', text: '无法获取测试挑战，请重试。' });
+            }
+        } finally {
+            if (seq === reqSeqRef.current) setLoadingChallenge(false);
+        }
+    }, [ajaxUrl, nonce, challengeAction]);
+
+    useEffect(() => {
+        if (live.provider !== 'builtin') return;
+        loadChallenge(live.builtin_mode);
+    }, [live.provider, live.builtin_mode, loadChallenge]);
+
+    const maxOffset = useCallback(() => {
+        const trackW = trackRef.current?.clientWidth || 260;
+        const handleW = handleRef.current?.offsetWidth || 36;
+        return Math.max(40, trackW - handleW - 8);
+    }, []);
+
+    const verifyOnServer = useCallback(async payload => {
+        if (!ajaxUrl || !nonce || !challenge?.id) return { ok: false, message: '缺少服务端挑战令牌' };
+        setVerifying(true);
+        const body = new URLSearchParams();
+        body.set('action', verifyAction);
+        body.set('nonce', nonce);
+        body.set('language', live.language);
+        body.set('oyiso_captcha_id', challenge.id);
+        for (const [k, v] of Object.entries(payload)) {
+            body.set(k, String(v));
+        }
+        try {
+            const res = await fetch(ajaxUrl, { method: 'POST', credentials: 'same-origin', body });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json?.success) {
+                return { ok: true, message: json.data?.message || i18n.verified };
+            }
+            return { ok: false, message: json?.data?.message || i18n.failed };
+        } catch {
+            return { ok: false, message: i18n.failed };
+        } finally {
+            setVerifying(false);
+        }
+    }, [ajaxUrl, nonce, verifyAction, challenge, live.language, i18n]);
+
+    const completeSlider = useCallback(async (elapsedMs, moveCount) => {
+        if (!challenge?.salt) {
+            setSliderState('error');
+            setSliderX(0);
+            setSliderAnimate(true);
+            return;
+        }
+        setSliderState('verifying');
+        setSliderAnimate(true);
+        setSliderX(maxOffset());
+
+        const t0 = performance.now ? performance.now() : Date.now();
+        const pow = solvePow(challenge.salt, challenge.prefix || '000');
+        const powMs = Math.max(1, Math.round((performance.now ? performance.now() : Date.now()) - t0));
+        if (!pow) {
+            setSliderState('error');
+            setSliderX(0);
+            setStatusNote({ tone: 'error', text: i18n.failed });
+            return;
+        }
+
+        const duration = Math.max(150, Math.round(elapsedMs));
+        const moves = Math.max(3, moveCount);
+        const res = await verifyOnServer({
+            oyiso_captcha_pow: pow,
+            oyiso_captcha_duration: duration,
+            oyiso_captcha_moves: moves,
+        });
+        if (res.ok) {
+            setSliderState('verified');
+            setStatusNote({
+                tone: 'success',
+                text: `服务端校验通过（PoW ${powMs}ms · 单次令牌已销毁）`,
+            });
+        } else {
+            setSliderState('error');
+            setSliderX(0);
+            setStatusNote({ tone: 'error', text: res.message });
+            window.setTimeout(() => loadChallenge('slider'), 700);
+        }
+    }, [challenge, maxOffset, verifyOnServer, i18n, loadChallenge]);
+
+    useEffect(() => {
+        const onMove = event => {
+            const d = dragRef.current;
+            if (!d.active) return;
+            d.moves++;
+            const max = maxOffset();
+            const clamped = Math.max(0, Math.min(max, event.clientX - d.startX));
+            d.currentX = clamped;
+            setSliderAnimate(false);
+            setSliderX(clamped);
+            if (clamped >= max * 0.94) {
+                d.active = false;
+                completeSlider(Date.now() - d.startTime, d.moves);
+            }
+        };
+        const onUp = () => {
+            const d = dragRef.current;
+            if (!d.active) return;
+            d.active = false;
+            const max = maxOffset();
+            if (d.currentX >= max * 0.94) {
+                completeSlider(Date.now() - d.startTime, d.moves);
+            } else {
+                setSliderState('idle');
+                setSliderAnimate(true);
+                setSliderX(0);
+            }
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+        };
+    }, [maxOffset, completeSlider]);
+
+    function handlePointerDown(event) {
+        if (sliderState === 'verified' || sliderState === 'verifying' || loadingChallenge) return;
+        if (event.button !== undefined && event.button !== 0) return;
+        dragRef.current = {
+            active: true,
+            startX: event.clientX,
+            startTime: Date.now(),
+            moves: 1,
+            currentX: 0,
+            keyProgress: 0,
+        };
+        setSliderState('dragging');
+        setStatusNote(null);
+        if (typeof handleRef.current?.setPointerCapture === 'function' && event.pointerId !== undefined) {
+            try { handleRef.current.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+        }
+        event.preventDefault();
+    }
+
+    function handleSliderKeyDown(event) {
+        if (sliderState === 'verified' || sliderState === 'verifying' || loadingChallenge) return;
+        const max = maxOffset();
+        const d = dragRef.current;
+        if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            if (!d.startTime) d.startTime = Date.now();
+            d.moves += 2;
+            d.keyProgress = Math.min(1, d.keyProgress + 0.25);
+            setSliderAnimate(true);
+            setSliderX(max * d.keyProgress);
+            if (d.keyProgress >= 0.99) {
+                completeSlider(Math.max(220, Date.now() - d.startTime), Math.max(4, d.moves));
+            }
+        } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            d.keyProgress = Math.max(0, d.keyProgress - 0.25);
+            setSliderAnimate(true);
+            setSliderX(max * d.keyProgress);
+        } else if (event.key === 'Enter' || event.key === ' ' || event.key === 'End') {
+            event.preventDefault();
+            completeSlider(260, 5);
+        }
+    }
+
+    async function handleMathVerify() {
+        if (verifying || loadingChallenge || !challenge?.id) return;
+        const res = await verifyOnServer({ oyiso_captcha_answer: mathAnswer.trim() });
+        if (res.ok) {
+            setStatusNote({ tone: 'success', text: '服务端校验通过（答案已校验且单次令牌已销毁）' });
+        } else {
+            setStatusNote({ tone: 'error', text: res.message });
+        }
+        // Single-use challenge was consumed on verify; issue a fresh one right after feedback
+        const body = new URLSearchParams();
+        body.set('action', challengeAction);
+        body.set('nonce', nonce);
+        body.set('mode', 'math');
+        try {
+            const nextRes = await fetch(ajaxUrl, { method: 'POST', credentials: 'same-origin', body });
+            const json = await nextRes.json().catch(() => null);
+            if (nextRes.ok && json?.success && json.data) {
+                setChallenge(json.data);
+                setMathAnswer('');
+            }
+        } catch { /* ignore */ }
+    }
+
+    const handleW = handleRef.current?.offsetWidth || 36;
+    const pct = Math.min(100, Math.round((sliderX / maxOffset()) * 100));
+    const sliderPrompt = sliderState === 'verified'
+        ? i18n.verified
+        : sliderState === 'verifying'
+            ? i18n.verifying
+            : sliderState === 'error'
+                ? i18n.failed
+                : i18n.slidePrompt;
+
+    const turnstileReady = live.turnstile_site_key !== '' && live.has_secret_key;
+    const tsLang = turnstileLangCode(live.language, siteLocale);
+    const activeLocaleLabel = localeLabels[activeLocale] || activeLocale;
+
+    return (
+        <div ref={rootRef} className="oyiso-captcha-preview-widget" data-oyiso-captcha-preview={live.provider}>
+            {live.provider === 'builtin' ? (
+                <>
+                    <div className="oyiso-captcha-preview-stage" data-theme={live.builtin_theme}>
+                        <div
+                            className="oyiso-captcha-field oyiso-captcha-preview-field"
+                            data-oyiso-captcha-provider="builtin"
+                            data-oyiso-captcha-theme={live.builtin_theme}
+                        >
+                            {live.builtin_mode === 'math' ? (
+                                <div className="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">
+                                    <div className="oyiso-captcha-math-top">
+                                        <span className="oyiso-captcha-math-label">{i18n.humanVerification}</span>
+                                        <SettingsTooltip content={i18n.refresh}>
+                                            <button
+                                                type="button"
+                                                className="oyiso-captcha-refresh"
+                                                data-loading={loadingChallenge ? 'true' : undefined}
+                                                aria-label={i18n.refresh}
+                                                disabled={loadingChallenge}
+                                                onClick={() => loadChallenge('math')}
+                                            >
+                                                <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+                                            </button>
+                                        </SettingsTooltip>
+                                    </div>
+                                    <div className="oyiso-captcha-math-row">
+                                        <div
+                                            className="oyiso-captcha-math-visual"
+                                            data-oyiso-preview-math-svg=""
+                                            dangerouslySetInnerHTML={{ __html: challenge?.mode === 'math' && challenge.svg ? challenge.svg : '' }}
+                                        />
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            className="oyiso-captcha-math-input"
+                                            placeholder={i18n.answer}
+                                            aria-label={i18n.enterResult}
+                                            value={mathAnswer}
+                                            onChange={e => setMathAnswer(e.target.value)}
+                                            onKeyDown={e => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    handleMathVerify();
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div
+                                    className="oyiso-captcha-box oyiso-captcha-slider"
+                                    data-oyiso-captcha-mode="slider"
+                                    data-state={sliderState}
+                                >
+                                    <div ref={trackRef} className="oyiso-captcha-track">
+                                        <div
+                                            className="oyiso-captcha-fill"
+                                            style={{
+                                                width: sliderState === 'verified' ? '100%' : `${sliderX > 0 ? sliderX + handleW / 2 + 3 : 0}px`,
+                                                transition: sliderAnimate ? 'width 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+                                            }}
+                                        />
+                                        <span className="oyiso-captcha-prompt" aria-live="polite">{sliderPrompt}</span>
+                                        <button
+                                            ref={handleRef}
+                                            type="button"
+                                            className="oyiso-captcha-handle"
+                                            role="slider"
+                                            aria-valuemin={0}
+                                            aria-valuemax={100}
+                                            aria-valuenow={sliderState === 'verified' ? 100 : pct}
+                                            aria-label={i18n.slidePrompt}
+                                            disabled={sliderState === 'verified' || loadingChallenge}
+                                            style={{
+                                                transform: `translateX(${sliderX}px)`,
+                                                transition: sliderAnimate ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+                                            }}
+                                            onPointerDown={handlePointerDown}
+                                            onKeyDown={handleSliderKeyDown}
+                                        >
+                                            {sliderState === 'verified'
+                                                ? <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                                                : <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" />}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="oyiso-captcha-preview-footer">
+                        <div className="oyiso-captcha-preview-actions">
+                            {live.builtin_mode === 'math' ? (
+                                <SettingsButton
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={verifying || loadingChallenge || !mathAnswer.trim()}
+                                    onClick={handleMathVerify}
+                                >
+                                    测试服务端校验
+                                </SettingsButton>
+                            ) : (
+                                <SettingsButton
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={loadingChallenge}
+                                    onClick={() => loadChallenge('slider')}
+                                >
+                                    <RotateCcw size={12.5} strokeWidth={2} aria-hidden="true" />
+                                    重置体验
+                                </SettingsButton>
+                            )}
+                            <span className="oyiso-captcha-preview-meta" data-oyiso-captcha-preview-locale={activeLocale}>
+                                {activeLocaleLabel}
+                            </span>
+                        </div>
+                        {statusNote ? (
+                            <span className="oyiso-captcha-preview-status" data-tone={statusNote.tone} role="status">
+                                {statusNote.text}
+                            </span>
+                        ) : null}
+                    </div>
+                </>
+            ) : (
+                <>
+                    <div className="oyiso-captcha-preview-stage oyiso-captcha-preview-stage--turnstile" data-theme={live.turnstile_theme}>
+                        <div className="oyiso-captcha-turnstile-mock" data-size={live.turnstile_size} data-theme={live.turnstile_theme}>
+                            <div className="oyiso-captcha-turnstile-mock-left">
+                                <span className="oyiso-captcha-turnstile-mock-check" aria-hidden="true">
+                                    <ShieldCheck size={16} strokeWidth={2} />
+                                </span>
+                                <span className="oyiso-captcha-turnstile-mock-text">{i18n.humanVerification}</span>
+                            </div>
+                            <span className="oyiso-captcha-turnstile-mock-brand">Turnstile · {tsLang}</span>
+                        </div>
+                    </div>
+                    <div className="oyiso-captcha-preview-footer">
+                        <span
+                            className="oyiso-captcha-preview-status"
+                            data-tone={turnstileReady ? 'success' : 'warning'}
+                        >
+                            {turnstileReady
+                                ? `密钥已就绪（主题：${live.turnstile_theme} · 尺寸：${live.turnstile_size} · 语言：${tsLang}）`
+                                : '尚未填全 Site Key / Secret Key（留空期间前台自动跳过以防锁死）'}
+                        </span>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}

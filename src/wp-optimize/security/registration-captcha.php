@@ -9,7 +9,30 @@ final class Oyiso_Registration_Captcha
     public const OPTION_ENABLED = 'opt-registration-captcha';
     public const OPTION_SETTINGS = 'oyiso_registration_captcha_options';
     public const REFRESH_ACTION = 'oyiso_captcha_refresh';
+    public const PREVIEW_CHALLENGE_ACTION = 'oyiso_captcha_preview_challenge';
+    public const PREVIEW_VERIFY_ACTION = 'oyiso_captcha_preview_verify';
+    public const PREVIEW_NONCE_ACTION = 'oyiso_captcha_preview';
     public const CLEANUP_HOOK = 'oyiso_cleanup_reg_limits';
+
+    private const SUPPORTED_LOCALES = [
+        'en_AU' => 'English',
+        'pl_PL' => 'Polski',
+        'cs_CZ' => 'Čeština',
+        'hu_HU' => 'Magyar',
+        'ro_RO' => 'Română',
+        'zh_CN' => '简体中文',
+    ];
+
+    private const LANGUAGE_OPTIONS = [
+        'site' => '跟随站点语言',
+        'auto' => '跟随访客浏览器',
+        'en_AU' => 'English',
+        'pl_PL' => 'Polski',
+        'cs_CZ' => 'Čeština',
+        'hu_HU' => 'Magyar',
+        'ro_RO' => 'Română',
+        'zh_CN' => '简体中文',
+    ];
 
     private const CHALLENGE_PREFIX = 'oyiso_captcha_ch_';
     private const RATE_PREFIX = '_oyiso_reg_rl_';
@@ -46,6 +69,7 @@ final class Oyiso_Registration_Captcha
             'provider' => 'builtin',
             'builtin_mode' => 'slider',
             'builtin_theme' => 'light',
+            'language' => 'site',
             'turnstile_site_key' => '',
             'turnstile_secret_key' => '',
             'turnstile_theme' => 'auto',
@@ -96,6 +120,7 @@ final class Oyiso_Registration_Captcha
             'provider' => $enum('provider', ['builtin', 'turnstile']),
             'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
             'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
+            'language' => $enum('language', array_keys(self::LANGUAGE_OPTIONS)),
             'turnstile_site_key' => $cleanKey('turnstile_site_key'),
             'turnstile_secret_key' => $cleanKey('turnstile_secret_key'),
             'turnstile_theme' => $enum('turnstile_theme', ['auto', 'light', 'dark']),
@@ -280,6 +305,20 @@ final class Oyiso_Registration_Captcha
                                     ],
                                 ],
                             ],
+                            [
+                                'id' => 'language',
+                                'type' => 'select',
+                                'title' => '显示语言',
+                                'options' => self::LANGUAGE_OPTIONS,
+                                'default' => $defaults['language'],
+                                'desc' => '默认跟随 WordPress 站点语言，同时作用于内置验证与 Cloudflare Turnstile。',
+                            ],
+                            [
+                                'type' => 'widget',
+                                'widget' => 'registration-captcha-preview',
+                                'title' => '实时体验',
+                                'widget_data' => [self::class, 'previewWidgetData'],
+                            ],
                         ],
                     ],
                     [
@@ -386,6 +425,9 @@ final class Oyiso_Registration_Captcha
     public static function register(array $options): void
     {
         add_action(self::CLEANUP_HOOK, [self::class, 'cleanupRateLimits']);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets'], 25);
+        add_action('wp_ajax_' . self::PREVIEW_CHALLENGE_ACTION, [self::class, 'ajaxPreviewChallenge']);
+        add_action('wp_ajax_' . self::PREVIEW_VERIFY_ACTION, [self::class, 'ajaxPreviewVerify']);
 
         if (empty($options[self::OPTION_ENABLED])) {
             return;
@@ -515,6 +557,228 @@ final class Oyiso_Registration_Captcha
             && trim((string) ($settings['turnstile_secret_key'] ?? '')) !== '';
     }
 
+    /** @return array<string, string> */
+    private static function i18nTemplates(): array
+    {
+        return [
+            'Answer' => oyiso_t('Answer'),
+            'Enter the result' => oyiso_t('Enter the result'),
+            'Human Verification' => oyiso_t('Human Verification'),
+            'Human verification failed. Please slide to verify again.' => oyiso_t('Human verification failed. Please slide to verify again.'),
+            'Human verification failed. Please try again.' => oyiso_t('Human verification failed. Please try again.'),
+            'Incorrect verification answer. Please try again.' => oyiso_t('Incorrect verification answer. Please try again.'),
+            'Invalid verification scope.' => oyiso_t('Invalid verification scope.'),
+            'Please complete the human verification.' => oyiso_t('Please complete the human verification.'),
+            'Please enable JavaScript to complete human verification.' => oyiso_t('Please enable JavaScript to complete human verification.'),
+            'Refresh verification' => oyiso_t('Refresh verification'),
+            'Slide right to verify' => oyiso_t('Slide right to verify'),
+            'Submitted too quickly. Please wait a moment and try again.' => oyiso_t('Submitted too quickly. Please wait a moment and try again.'),
+            'Too many registration attempts. Please try again later.' => oyiso_t('Too many registration attempts. Please try again later.'),
+            'Verification expired. Please refresh the page and try again.' => oyiso_t('Verification expired. Please refresh the page and try again.'),
+            'Verification failed, try again' => oyiso_t('Verification failed, try again'),
+            'Verification failed. Please refresh the page and try again.' => oyiso_t('Verification failed. Please refresh the page and try again.'),
+            'Verification is disabled.' => oyiso_t('Verification is disabled.'),
+            'Verification service unavailable. Please try again later.' => oyiso_t('Verification service unavailable. Please try again later.'),
+            'Verified' => oyiso_t('Verified'),
+            'Verifying…' => oyiso_t('Verifying…'),
+        ];
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function resolveLocale(array $settings, ?string $acceptLanguage = null): string
+    {
+        $configured = is_string($settings['language'] ?? null) ? trim($settings['language']) : 'site';
+        if (isset(self::SUPPORTED_LOCALES[$configured])) {
+            return $configured;
+        }
+        if ($configured === 'auto') {
+            $header = $acceptLanguage ?? (is_string($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? null) ? $_SERVER['HTTP_ACCEPT_LANGUAGE'] : '');
+            $detected = self::matchAcceptLanguage($header);
+            if ($detected !== '') {
+                return $detected;
+            }
+        }
+        return function_exists('oyiso_get_site_locale') ? oyiso_get_site_locale() : 'en_US';
+    }
+
+    public static function matchAcceptLanguage(string $header): string
+    {
+        if (trim($header) === '') {
+            return '';
+        }
+        $prefixMap = [
+            'zh' => 'zh_CN',
+            'pl' => 'pl_PL',
+            'cs' => 'cs_CZ',
+            'hu' => 'hu_HU',
+            'ro' => 'ro_RO',
+            'en' => 'en_AU',
+        ];
+        $candidates = [];
+        foreach (explode(',', strtolower($header)) as $index => $part) {
+            $segments = array_map('trim', explode(';', $part));
+            $tag = $segments[0] ?? '';
+            if ($tag === '' || $tag === '*') {
+                continue;
+            }
+            $quality = 1.0;
+            foreach (array_slice($segments, 1) as $param) {
+                if (preg_match('/^q\s*=\s*([0-9]*\.?[0-9]+)$/', $param, $m)) {
+                    $quality = (float) $m[1];
+                }
+            }
+            if ($quality <= 0.0) {
+                continue;
+            }
+            $primary = explode('-', str_replace('_', '-', $tag), 2)[0];
+            if (isset($prefixMap[$primary])) {
+                $candidates[] = ['locale' => $prefixMap[$primary], 'q' => $quality, 'i' => $index];
+            }
+        }
+        if ($candidates === []) {
+            return '';
+        }
+        usort($candidates, static fn(array $a, array $b): int => ($b['q'] <=> $a['q']) ?: ($a['i'] <=> $b['i']));
+        return (string) $candidates[0]['locale'];
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function resolveTurnstileLanguage(array $settings): string
+    {
+        $configured = is_string($settings['language'] ?? null) ? trim($settings['language']) : 'site';
+        if ($configured === 'auto') {
+            return 'auto';
+        }
+        $locale = self::resolveLocale($settings);
+        $norm = strtolower(str_replace('_', '-', $locale));
+        if (str_starts_with($norm, 'zh-tw') || str_starts_with($norm, 'zh-hk') || str_starts_with($norm, 'zh-hant')) {
+            return 'zh-tw';
+        }
+        if (str_starts_with($norm, 'zh')) {
+            return 'zh-cn';
+        }
+        $primary = explode('-', $norm, 2)[0];
+        return preg_match('/^[a-z]{2}$/', $primary) ? $primary : 'auto';
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function translate(string $msgid, array $settings): string
+    {
+        $locale = self::resolveLocale($settings);
+        if (function_exists('oyiso_translate_for_locale')) {
+            return oyiso_translate_for_locale($msgid, $locale);
+        }
+        if (function_exists('oyiso_t')) {
+            return oyiso_t($msgid);
+        }
+        return $msgid;
+    }
+
+    /** @return array<string, mixed> */
+    public static function previewWidgetData(): array
+    {
+        $settings = self::getSettings();
+        $siteLocale = function_exists('oyiso_get_site_locale') ? oyiso_get_site_locale() : 'en_US';
+        $keys = [
+            'humanVerification' => 'Human Verification',
+            'slidePrompt' => 'Slide right to verify',
+            'verifying' => 'Verifying…',
+            'verified' => 'Verified',
+            'failed' => 'Verification failed, try again',
+            'completeFirst' => 'Please complete the human verification.',
+            'answer' => 'Answer',
+            'enterResult' => 'Enter the result',
+            'refresh' => 'Refresh verification',
+        ];
+        $buildBundle = static function (string $locale) use ($keys): array {
+            $bundle = [];
+            foreach ($keys as $prop => $msgid) {
+                $bundle[$prop] = function_exists('oyiso_translate_for_locale')
+                    ? oyiso_translate_for_locale($msgid, $locale)
+                    : $msgid;
+            }
+            return $bundle;
+        };
+
+        $bundles = [];
+        foreach (array_keys(self::SUPPORTED_LOCALES) as $loc) {
+            $bundles[$loc] = $buildBundle($loc);
+        }
+        if (!isset($bundles[$siteLocale])) {
+            $bundles[$siteLocale] = $buildBundle($siteLocale);
+        }
+
+        $localeLabels = self::SUPPORTED_LOCALES;
+        if (!isset($localeLabels[$siteLocale])) {
+            $localeLabels[$siteLocale] = str_starts_with(strtolower($siteLocale), 'en') ? 'English' : $siteLocale;
+        }
+
+        return [
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce(self::PREVIEW_NONCE_ACTION),
+            'challengeAction' => self::PREVIEW_CHALLENGE_ACTION,
+            'verifyAction' => self::PREVIEW_VERIFY_ACTION,
+            'siteLocale' => $siteLocale,
+            'siteLocaleLabel' => $localeLabels[$siteLocale],
+            'localeLabels' => $localeLabels,
+            'bundles' => $bundles,
+            'initial' => [
+                'provider' => $settings['provider'],
+                'builtin_mode' => $settings['builtin_mode'],
+                'builtin_theme' => $settings['builtin_theme'],
+                'language' => $settings['language'],
+                'turnstile_site_key' => $settings['turnstile_site_key'],
+                'has_secret_key' => trim((string) $settings['turnstile_secret_key']) !== '',
+                'turnstile_theme' => $settings['turnstile_theme'],
+                'turnstile_size' => $settings['turnstile_size'],
+            ],
+        ];
+    }
+
+    public static function enqueueAdminAssets(string $hook): void
+    {
+        if ($hook !== 'toplevel_page_oyiso') {
+            return;
+        }
+        $baseUrl = plugin_dir_url(__FILE__) . 'assets/';
+        $baseDir = __DIR__ . '/assets/';
+        $cssVer = file_exists($baseDir . 'registration-captcha.css') ? (string) filemtime($baseDir . 'registration-captcha.css') : '2.0.0';
+        wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'registration-captcha.css', [], $cssVer);
+    }
+
+    public static function ajaxPreviewChallenge(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => '权限不足'], 403);
+        }
+        check_ajax_referer(self::PREVIEW_NONCE_ACTION, 'nonce');
+        $mode = is_string($_POST['mode'] ?? null) && trim($_POST['mode']) === 'math' ? 'math' : 'slider';
+        wp_send_json_success(self::issueChallenge('preview', $mode));
+    }
+
+    public static function ajaxPreviewVerify(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => '权限不足'], 403);
+        }
+        check_ajax_referer(self::PREVIEW_NONCE_ACTION, 'nonce');
+        $settings = self::getSettings();
+        if (is_string($_POST['language'] ?? null) && isset(self::LANGUAGE_OPTIONS[trim($_POST['language'])])) {
+            $settings['language'] = trim($_POST['language']);
+        }
+        $result = self::verifyBuiltin('preview', $_POST, $settings);
+        if (is_wp_error($result)) {
+            wp_send_json_error([
+                'code' => $result->get_error_code(),
+                'message' => $result->get_error_message(),
+            ], 400);
+        }
+        wp_send_json_success([
+            'verified' => true,
+            'message' => self::translate('Verified', $settings),
+        ]);
+    }
+
     private static function shouldSkipNonInteractiveRequest(): bool
     {
         if (defined('WP_CLI') && WP_CLI) {
@@ -589,7 +853,7 @@ final class Oyiso_Registration_Captcha
     public static function verifySubmission(string $scope, array $post, array $settings): true|WP_Error
     {
         if (!in_array($scope, self::SCOPES, true)) {
-            return new WP_Error('oyiso_captcha_scope', oyiso_t('Invalid verification scope.'));
+            return new WP_Error('oyiso_captcha_scope', self::translate('Invalid verification scope.', $settings));
         }
         if (isset(self::$verifiedInRequest[$scope])) {
             return true;
@@ -652,7 +916,7 @@ final class Oyiso_Registration_Captcha
         if ($trap !== '') {
             return new WP_Error(
                 'oyiso_captcha_honeypot',
-                oyiso_t('Verification failed. Please refresh the page and try again.')
+                self::translate('Verification failed. Please refresh the page and try again.', $settings)
             );
         }
 
@@ -666,7 +930,7 @@ final class Oyiso_Registration_Captcha
         if (!is_scalar($rawTs) || !ctype_digit((string) $rawTs) || $sig === '') {
             return new WP_Error(
                 'oyiso_captcha_expired',
-                oyiso_t('Verification expired. Please refresh the page and try again.')
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
@@ -675,7 +939,7 @@ final class Oyiso_Registration_Captcha
         if (!hash_equals($expectedSig, $sig)) {
             return new WP_Error(
                 'oyiso_captcha_expired',
-                oyiso_t('Verification expired. Please refresh the page and try again.')
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
@@ -683,13 +947,13 @@ final class Oyiso_Registration_Captcha
         if ($elapsed < $minSeconds) {
             return new WP_Error(
                 'oyiso_captcha_too_fast',
-                oyiso_t('Submitted too quickly. Please wait a moment and try again.')
+                self::translate('Submitted too quickly. Please wait a moment and try again.', $settings)
             );
         }
         if ($elapsed > self::TIMESTAMP_MAX_AGE) {
             return new WP_Error(
                 'oyiso_captcha_expired',
-                oyiso_t('Verification expired. Please refresh the page and try again.')
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
@@ -704,7 +968,7 @@ final class Oyiso_Registration_Captcha
     /** @return array<string, mixed> */
     public static function issueChallenge(string $scope, string $mode = 'slider'): array
     {
-        if (!in_array($scope, self::SCOPES, true)) {
+        if ($scope !== 'preview' && !in_array($scope, self::SCOPES, true)) {
             $scope = 'wp_register';
         }
         $mode = $mode === 'math' ? 'math' : 'slider';
@@ -776,7 +1040,7 @@ final class Oyiso_Registration_Captcha
     {
         $id = is_string($post['oyiso_captcha_id'] ?? null) ? trim($post['oyiso_captcha_id']) : '';
         if (!preg_match('/^[a-f0-9]{24}$/', $id)) {
-            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+            return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
         }
 
         $transientKey = self::CHALLENGE_PREFIX . $id;
@@ -787,14 +1051,14 @@ final class Oyiso_Registration_Captcha
         if (!is_array($record)) {
             return new WP_Error(
                 'oyiso_captcha_expired',
-                oyiso_t('Verification expired. Please refresh the page and try again.')
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
         if (($record['scope'] ?? '') !== $scope) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
-                oyiso_t('Human verification failed. Please try again.')
+                self::translate('Human verification failed. Please try again.', $settings)
             );
         }
 
@@ -802,7 +1066,7 @@ final class Oyiso_Registration_Captcha
         if ($issuedAt <= 0 || (time() - $issuedAt) > self::CHALLENGE_TTL) {
             return new WP_Error(
                 'oyiso_captcha_expired',
-                oyiso_t('Verification expired. Please refresh the page and try again.')
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
@@ -811,7 +1075,7 @@ final class Oyiso_Registration_Captcha
         if ($expectedIpHash !== '' && $currentIpHash !== '' && !hash_equals($expectedIpHash, $currentIpHash)) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
-                oyiso_t('Human verification failed. Please try again.')
+                self::translate('Human verification failed. Please try again.', $settings)
             );
         }
 
@@ -821,12 +1085,12 @@ final class Oyiso_Registration_Captcha
                 ? trim((string) $post['oyiso_captcha_answer'])
                 : '';
             if ($answer === '') {
-                return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+                return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
             }
             if (!preg_match('/^-?\d{1,4}$/', $answer) || !hash_equals((string) ($record['answer'] ?? ''), $answer)) {
                 return new WP_Error(
                     'oyiso_captcha_invalid',
-                    oyiso_t('Incorrect verification answer. Please try again.')
+                    self::translate('Incorrect verification answer. Please try again.', $settings)
                 );
             }
             return true;
@@ -838,12 +1102,12 @@ final class Oyiso_Registration_Captcha
         $moves = is_numeric($post['oyiso_captcha_moves'] ?? null) ? (int) $post['oyiso_captcha_moves'] : 0;
 
         if ($pow === '' || strlen($pow) > 64) {
-            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+            return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
         }
         if ($duration < 120 || $duration > 600000 || $moves < 2) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
-                oyiso_t('Human verification failed. Please slide to verify again.')
+                self::translate('Human verification failed. Please slide to verify again.', $settings)
             );
         }
 
@@ -853,7 +1117,7 @@ final class Oyiso_Registration_Captcha
         if ($salt === '' || !str_starts_with($digest, $prefix)) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
-                oyiso_t('Human verification failed. Please slide to verify again.')
+                self::translate('Human verification failed. Please slide to verify again.', $settings)
             );
         }
 
@@ -872,7 +1136,7 @@ final class Oyiso_Registration_Captcha
 
         $token = is_string($post['cf-turnstile-response'] ?? null) ? trim($post['cf-turnstile-response']) : '';
         if ($token === '' || strlen($token) > 4096) {
-            return new WP_Error('oyiso_captcha_missing', oyiso_t('Please complete the human verification.'));
+            return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
         }
 
         $secret = trim((string) $settings['turnstile_secret_key']);
@@ -901,7 +1165,7 @@ final class Oyiso_Registration_Captcha
             }
             return new WP_Error(
                 'oyiso_captcha_unavailable',
-                oyiso_t('Verification service unavailable. Please try again later.')
+                self::translate('Verification service unavailable. Please try again later.', $settings)
             );
         }
 
@@ -915,14 +1179,14 @@ final class Oyiso_Registration_Captcha
             }
             return new WP_Error(
                 'oyiso_captcha_unavailable',
-                oyiso_t('Verification service unavailable. Please try again later.')
+                self::translate('Verification service unavailable. Please try again later.', $settings)
             );
         }
 
         if (empty($decoded['success'])) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
-                oyiso_t('Human verification failed. Please try again.')
+                self::translate('Human verification failed. Please try again.', $settings)
             );
         }
 
@@ -944,7 +1208,7 @@ final class Oyiso_Registration_Captcha
         if ($expires > $now && $count >= $max) {
             return new WP_Error(
                 'oyiso_reg_rate_limited',
-                oyiso_t('Too many registration attempts. Please try again later.')
+                self::translate('Too many registration attempts. Please try again later.', $settings)
             );
         }
 
@@ -1171,13 +1435,14 @@ final class Oyiso_Registration_Captcha
 
         if ($useTurnstile) {
             printf(
-                '<div class="oyiso-turnstile-slot" data-sitekey="%s" data-theme="%s" data-size="%s" data-action="%s"></div>',
+                '<div class="oyiso-turnstile-slot" data-sitekey="%s" data-theme="%s" data-size="%s" data-language="%s" data-action="%s"></div>',
                 esc_attr((string) $settings['turnstile_site_key']),
                 esc_attr((string) ($settings['turnstile_theme'] ?? 'auto')),
                 esc_attr((string) ($settings['turnstile_size'] ?? 'normal')),
+                esc_attr(self::resolveTurnstileLanguage($settings)),
                 esc_attr($scope)
             );
-            echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(oyiso_t('Please enable JavaScript to complete human verification.')) . '</p></noscript>';
+            echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(self::translate('Please enable JavaScript to complete human verification.', $settings)) . '</p></noscript>';
             echo '</div>';
             return;
         }
@@ -1195,14 +1460,14 @@ final class Oyiso_Registration_Captcha
             echo '<div class="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">';
             echo '<input type="hidden" name="oyiso_captcha_id" value="' . esc_attr((string) $challenge['id']) . '" data-oyiso-captcha-id="" />';
             echo '<div class="oyiso-captcha-math-top">';
-            echo '<span class="oyiso-captcha-math-label">' . esc_html(oyiso_t('Human Verification')) . '</span>';
-            echo '<button type="button" class="oyiso-captcha-refresh" data-oyiso-captcha-refresh="" aria-label="' . esc_attr(oyiso_t('Refresh verification')) . '">';
+            echo '<span class="oyiso-captcha-math-label">' . esc_html(self::translate('Human Verification', $settings)) . '</span>';
+            echo '<button type="button" class="oyiso-captcha-refresh" data-oyiso-captcha-refresh="" aria-label="' . esc_attr(self::translate('Refresh verification', $settings)) . '">';
             echo '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
             echo '</button>';
             echo '</div>';
             echo '<div class="oyiso-captcha-math-row">';
             echo '<div class="oyiso-captcha-math-visual" data-oyiso-captcha-svg="">' . $challenge['svg'] . '</div>';
-            echo '<input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="oyiso-captcha-math-input" name="oyiso_captcha_answer" placeholder="' . esc_attr(oyiso_t('Answer')) . '" aria-label="' . esc_attr(oyiso_t('Enter the result')) . '" required />';
+            echo '<input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="oyiso-captcha-math-input" name="oyiso_captcha_answer" placeholder="' . esc_attr(self::translate('Answer', $settings)) . '" aria-label="' . esc_attr(self::translate('Enter the result', $settings)) . '" required />';
             echo '</div>';
             echo '</div>';
             echo '</div>';
@@ -1217,13 +1482,13 @@ final class Oyiso_Registration_Captcha
         echo '<input type="hidden" name="oyiso_captcha_moves" value="" data-oyiso-captcha-moves="" />';
         echo '<div class="oyiso-captcha-track" data-oyiso-captcha-track="">';
         echo '<div class="oyiso-captcha-fill" data-oyiso-captcha-fill=""></div>';
-        echo '<span class="oyiso-captcha-prompt" data-oyiso-captcha-prompt="" aria-live="polite">' . esc_html(oyiso_t('Slide right to verify')) . '</span>';
-        echo '<button type="button" class="oyiso-captcha-handle" data-oyiso-captcha-handle="" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="' . esc_attr(oyiso_t('Slide right to verify')) . '">';
+        echo '<span class="oyiso-captcha-prompt" data-oyiso-captcha-prompt="" aria-live="polite">' . esc_html(self::translate('Slide right to verify', $settings)) . '</span>';
+        echo '<button type="button" class="oyiso-captcha-handle" data-oyiso-captcha-handle="" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="' . esc_attr(self::translate('Slide right to verify', $settings)) . '">';
         echo '<svg class="oyiso-captcha-icon-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
         echo '<svg class="oyiso-captcha-icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
         echo '</button>';
         echo '</div>';
-        echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(oyiso_t('Please enable JavaScript to complete human verification.')) . '</p></noscript>';
+        echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(self::translate('Please enable JavaScript to complete human verification.', $settings)) . '</p></noscript>';
         echo '</div>';
         echo '</div>';
     }
@@ -1280,11 +1545,11 @@ final class Oyiso_Registration_Captcha
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'refreshAction' => self::REFRESH_ACTION,
                 'i18n' => [
-                    'slidePrompt' => oyiso_t('Slide right to verify'),
-                    'verifying' => oyiso_t('Verifying…'),
-                    'verified' => oyiso_t('Verified'),
-                    'failed' => oyiso_t('Verification failed, try again'),
-                    'completeFirst' => oyiso_t('Please complete the human verification.'),
+                    'slidePrompt' => self::translate('Slide right to verify', $settings),
+                    'verifying' => self::translate('Verifying…', $settings),
+                    'verified' => self::translate('Verified', $settings),
+                    'failed' => self::translate('Verification failed, try again', $settings),
+                    'completeFirst' => self::translate('Please complete the human verification.', $settings),
                 ],
             ]);
         }

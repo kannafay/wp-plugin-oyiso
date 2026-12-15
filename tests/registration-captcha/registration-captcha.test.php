@@ -29,12 +29,14 @@ $_SERVER['REMOTE_ADDR'] = '203.0.113.42';
 // 1. Defaults & sanitization
 $defaults = Oyiso_Registration_Captcha::getDefaults();
 $check($defaults['provider'] === 'builtin' && $defaults['builtin_mode'] === 'slider', 'Default provider must be built-in slider.');
+$check($defaults['language'] === 'site', 'Default language must follow site locale.');
 $check($defaults['wp_register'] === true && $defaults['wc_register'] === true && $defaults['wc_checkout_register'] === true, 'Registration scopes default on.');
 $check($defaults['wp_login'] === false && $defaults['lost_password'] === false, 'Login and lost password scopes default off.');
 
 $sanitized = Oyiso_Registration_Captcha::sanitizeSettings([
     'provider' => 'invalid',
     'builtin_mode' => 'math',
+    'language' => 'pl_PL',
     'min_submit_seconds' => 99,
     'rate_limit_max' => 0,
     'rate_limit_window_minutes' => 9999,
@@ -42,10 +44,59 @@ $sanitized = Oyiso_Registration_Captcha::sanitizeSettings([
 ]);
 $check($sanitized['provider'] === 'builtin', 'Invalid provider falls back to builtin.');
 $check($sanitized['builtin_mode'] === 'math', 'Valid builtin_mode preserved.');
+$check($sanitized['language'] === 'pl_PL', 'Valid language preserved.');
+$check(Oyiso_Registration_Captcha::sanitizeSettings(['language' => 'xx_XX'])['language'] === 'site', 'Invalid language falls back to site.');
 $check($sanitized['min_submit_seconds'] === 15, 'min_submit_seconds clamped to 15.');
 $check($sanitized['rate_limit_max'] === 1, 'rate_limit_max clamped to 1.');
 $check($sanitized['rate_limit_window_minutes'] === 1440, 'rate_limit_window_minutes clamped to 1440.');
 $check($sanitized['turnstile_site_key'] === '0x4AAA_test', 'Turnstile key stripped of whitespace/control chars.');
+
+// 1b. Language resolution, Accept-Language q-weights, Turnstile language mapping, and preview widget data
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'zh_CN']) === 'zh_CN', 'Explicit zh_CN locale resolves directly.');
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'fr-FR;q=0.9, pl-PL;q=0.7, en-US;q=0.5') === 'pl_PL', 'Auto mode picks highest-q supported language.');
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'en-US;q=0.6, zh-CN;q=0.9') === 'zh_CN', 'Auto mode respects q-weight over header order.');
+$check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'auto']) === 'auto', 'Turnstile auto language maps to auto.');
+$check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'zh_CN']) === 'zh-cn', 'Turnstile zh_CN maps to zh-cn.');
+$check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'pl_PL']) === 'pl', 'Turnstile pl_PL maps to pl.');
+$check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'en_AU']) === 'en', 'Turnstile en_AU maps to en.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'zh_CN']) === '向右拖动滑块完成验证', 'Built-in translate loads zh_CN catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'pl_PL']) === 'Przesuń w prawo, aby zweryfikować', 'Built-in translate loads pl_PL catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'en_AU']) === 'Slide right to verify', 'Built-in translate loads en_AU catalog.');
+
+$previewData = Oyiso_Registration_Captcha::previewWidgetData();
+$check(
+    is_array($previewData['bundles'] ?? null)
+    && isset($previewData['bundles']['pl_PL']['slidePrompt'], $previewData['bundles']['zh_CN']['slidePrompt'])
+    && $previewData['bundles']['pl_PL']['slidePrompt'] === 'Przesuń w prawo, aby zweryfikować'
+    && $previewData['bundles']['zh_CN']['slidePrompt'] === '向右拖动滑块完成验证'
+    && !empty($previewData['nonce'])
+    && isset($previewData['localeLabels']['pl_PL']),
+    'previewWidgetData exposes all localized bundles, labels, and AJAX preview config.'
+);
+
+// Preview scope verifies once on server and cannot be replayed on wp_register
+$pch = Oyiso_Registration_Captcha::issueChallenge('preview', 'slider');
+$ppow = $solvePow((string) $pch['salt'], (string) $pch['prefix']);
+$check(
+    Oyiso_Registration_Captcha::verifyBuiltin('preview', [
+        'oyiso_captcha_id' => $pch['id'],
+        'oyiso_captcha_pow' => $ppow,
+        'oyiso_captcha_duration' => 300,
+        'oyiso_captcha_moves' => 5,
+    ], $defaults) === true,
+    'Preview slider challenge verifies through real server-side PoW check.'
+);
+$pchCross = Oyiso_Registration_Captcha::issueChallenge('preview', 'slider');
+$ppowCross = $solvePow((string) $pchCross['salt'], (string) $pchCross['prefix']);
+$check(
+    is_wp_error(Oyiso_Registration_Captcha::verifyBuiltin('wp_register', [
+        'oyiso_captcha_id' => $pchCross['id'],
+        'oyiso_captcha_pow' => $ppowCross,
+        'oyiso_captcha_duration' => 300,
+        'oyiso_captcha_moves' => 5,
+    ], $defaults)),
+    'Preview challenge token cannot be replayed against wp_register.'
+);
 
 // 2. Built-in slider: PoW + single-use + scope + duration/moves checks
 $sliderSettings = array_merge($defaults, ['honeypot_enabled' => false, 'rate_limit_enabled' => false]);

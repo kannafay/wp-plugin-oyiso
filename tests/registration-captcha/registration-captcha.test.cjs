@@ -7,8 +7,14 @@ const vm = require('node:vm');
 const { JSDOM } = require('jsdom');
 
 const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const runtimeJs = fs.readFileSync(path.join(repo, 'src/wp-optimize/security/assets/registration-captcha.js'), 'utf8');
 const runtimeCss = fs.readFileSync(path.join(repo, 'src/wp-optimize/security/assets/registration-captcha.css'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
 
 function bootCaptchaDom(t, html, options = {}) {
     const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
@@ -165,7 +171,7 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     const mockTurnstile = {
         render(el, opts) {
             const id = 'widget-' + seq++;
-            rendered.push({ action: opts.action, sitekey: opts.sitekey, theme: opts.theme, size: opts.size });
+            rendered.push({ action: opts.action, sitekey: opts.sitekey, theme: opts.theme, size: opts.size, language: opts.language });
             return id;
         },
         reset(id) {
@@ -177,7 +183,7 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
         <input type="checkbox" id="createaccount" />
         <div class="oyiso-captcha-checkout-wrap">
             <div class="oyiso-captcha-field" data-oyiso-captcha-scope="wc_checkout_register" data-oyiso-captcha-provider="turnstile">
-                <div class="oyiso-turnstile-slot" data-sitekey="0x4AAA_demo" data-theme="dark" data-size="flexible" data-action="wc_checkout_register"></div>
+                <div class="oyiso-turnstile-slot" data-sitekey="0x4AAA_demo" data-theme="dark" data-size="flexible" data-language="pl" data-action="wc_checkout_register"></div>
             </div>
         </div>
         <div class="oyiso-captcha-field" data-oyiso-captcha-scope="wp_login" data-oyiso-captcha-provider="turnstile">
@@ -187,6 +193,7 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     const dom = bootCaptchaDom(t, html, { turnstile: mockTurnstile });
     assert.equal(rendered.length, 2, 'renders both checkout and login Turnstile slots independently');
     assert.deepEqual(rendered.map(r => r.action), ['wc_checkout_register', 'wp_login']);
+    assert.deepEqual(rendered.map(r => r.language), ['pl', 'auto'], 'passes slot data-language into turnstile.render');
 
     const wrap = dom.window.document.querySelector('.oyiso-captcha-checkout-wrap');
     const checkbox = dom.window.document.getElementById('createaccount');
@@ -202,4 +209,193 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     // CSS uses unified blue focus rings and offscreen honeypot positioning
     assert.match(runtimeCss, /--oyiso-rc-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
     assert.match(runtimeCss, /\.oyiso-captcha-hp\s*\{[\s\S]*left:\s*-9999px/);
+});
+
+test('settings preview widget switches languages, modes, themes, and runs real AJAX verification flow', async t => {
+    const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
+    const ajaxCalls = [];
+    const mockFetch = async (url, init) => {
+        const body = init.body.toString();
+        ajaxCalls.push(body);
+        const params = new URLSearchParams(body);
+        const action = params.get('action');
+        if (action === 'oyiso_captcha_preview_challenge') {
+            const mode = params.get('mode') || 'slider';
+            return {
+                ok: true,
+                async json() {
+                    if (mode === 'math') {
+                        return {
+                            success: true,
+                            data: {
+                                id: 'aaaaaaaaaaaaaaaaaaaaaaaa',
+                                mode: 'math',
+                                scope: 'preview',
+                                svg: '<svg class="oyiso-captcha-math-svg"><text>6 + 5 = ?</text></svg>',
+                            },
+                        };
+                    }
+                    return {
+                        success: true,
+                        data: {
+                            id: 'bbbbbbbbbbbbbbbbbbbbbbbb',
+                            mode: 'slider',
+                            scope: 'preview',
+                            salt: 'preview_salt_0123456',
+                            prefix: '000',
+                        },
+                    };
+                },
+            };
+        }
+        if (action === 'oyiso_captcha_preview_verify') {
+            const pow = params.get('oyiso_captcha_pow');
+            const answer = params.get('oyiso_captcha_answer');
+            const ok = (pow && crypto.createHash('sha256').update(`preview_salt_0123456:${pow}`).digest('hex').startsWith('000'))
+                || answer === '11';
+            return {
+                ok,
+                async json() {
+                    return ok
+                        ? { success: true, data: { verified: true, message: 'Verified' } }
+                        : { success: false, data: { message: 'Incorrect verification answer.' } };
+                },
+            };
+        }
+        return { ok: false, async json() { return { success: false }; } };
+    };
+
+    const schema = {
+        version: '2.0.0',
+        menu: [{ id: 'wp-optimize', title: '站点维护', pages: [{ id: 'wp-optimize/security', title: '安全防护' }] }],
+        fields: [
+            {
+                key: 'oyiso-setting-captcha-preview',
+                type: 'widget',
+                widget: 'registration-captcha-preview',
+                title: '实时体验',
+                widget_data: {
+                    ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+                    nonce: 'preview-nonce',
+                    challengeAction: 'oyiso_captcha_preview_challenge',
+                    verifyAction: 'oyiso_captcha_preview_verify',
+                    siteLocale: 'zh_CN',
+                    localeLabels: { zh_CN: '简体中文', pl_PL: 'Polski', en_AU: 'English' },
+                    bundles: {
+                        zh_CN: {
+                            humanVerification: '人机验证',
+                            slidePrompt: '向右拖动滑块完成验证',
+                            verifying: '验证中…',
+                            verified: '验证通过',
+                            failed: '验证失败，请重试',
+                            completeFirst: '请先完成人机验证。',
+                            answer: '结果',
+                            enterResult: '输入计算结果',
+                            refresh: '刷新验证码',
+                        },
+                        pl_PL: {
+                            humanVerification: 'Weryfikacja',
+                            slidePrompt: 'Przesuń w prawo, aby zweryfikować',
+                            verifying: 'Weryfikacja…',
+                            verified: 'Zweryfikowano',
+                            failed: 'Weryfikacja nie powiodła się',
+                            completeFirst: 'Ukończ weryfikację.',
+                            answer: 'Wynik',
+                            enterResult: 'Wpisz wynik',
+                            refresh: 'Odśwież weryfikację',
+                        },
+                    },
+                    initial: {
+                        provider: 'builtin',
+                        builtin_mode: 'slider',
+                        builtin_theme: 'light',
+                        language: 'site',
+                        turnstile_site_key: '',
+                        has_secret_key: false,
+                        turnstile_theme: 'auto',
+                        turnstile_size: 'normal',
+                    },
+                },
+            },
+        ],
+        tabs: [],
+        overview: {},
+    };
+
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="wp-optimize/security">
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][provider]" value="builtin" />
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][builtin_mode]" value="slider" />
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][builtin_theme]" value="light" />
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][language]" value="site" />
+                        <input type="text" name="oyiso[oyiso_registration_captcha_options][turnstile_site_key]" value="" />
+                        <input type="text" name="oyiso[oyiso_registration_captcha_options][turnstile_secret_key]" value="" />
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][turnstile_theme]" value="auto" />
+                        <input type="hidden" name="oyiso[oyiso_registration_captcha_options][turnstile_size]" value="normal" />
+                        <div data-setting-control="oyiso-setting-captcha-preview"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+        </div>
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=wp-optimize/security', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+
+    const { window } = dom;
+    const { document, Event, KeyboardEvent } = window;
+    window.matchMedia = () => ({ matches: true });
+    window.fetch = mockFetch;
+    window.oyisoSettings = { endpoint: 'http://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'n1' };
+    for (const src of reactScripts) window.eval(src);
+    window.eval(settingsScript);
+    await new Promise(r => setTimeout(r, 60));
+
+    // Initial built-in slider in zh_CN
+    assert.equal(document.querySelector('.oyiso-captcha-prompt').textContent, '向右拖动滑块完成验证');
+    assert.equal(document.querySelector('[data-oyiso-captcha-preview-locale]').textContent, '简体中文');
+
+    // Keyboard complete triggers real PoW solve + preview server verify AJAX
+    const handle = document.querySelector('.oyiso-captcha-handle');
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(document.querySelector('.oyiso-captcha-slider').dataset.state, 'verified');
+    assert.match(document.querySelector('.oyiso-captcha-preview-status').textContent, /服务端校验通过/);
+
+    // Switch language to pl_PL and theme to dark
+    const langInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][language]"]');
+    langInput.value = 'pl_PL';
+    langInput.dispatchEvent(new Event('change', { bubbles: true }));
+    const themeInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][builtin_theme]"]');
+    themeInput.value = 'dark';
+    themeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(document.querySelector('.oyiso-captcha-prompt').textContent, 'Zweryfikowano');
+    assert.equal(document.querySelector('[data-oyiso-captcha-preview-locale]').textContent, 'Polski');
+    assert.equal(document.querySelector('.oyiso-captcha-preview-stage').dataset.theme, 'dark');
+
+    // Switch to math mode and verify server answer
+    const modeInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][builtin_mode]"]');
+    modeInput.value = 'math';
+    modeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 60));
+    assert.match(document.querySelector('[data-oyiso-preview-math-svg]').innerHTML, /6 \+ 5 = \?/);
+    assert.equal(document.querySelector('.oyiso-captcha-math-label').textContent, 'Weryfikacja');
+
+    // Switch to Turnstile provider and verify language + compact size + key status
+    const providerInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][provider]"]');
+    providerInput.value = 'turnstile';
+    providerInput.dispatchEvent(new Event('change', { bubbles: true }));
+    const sizeInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][turnstile_size]"]');
+    sizeInput.value = 'compact';
+    sizeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 40));
+    const tsMock = document.querySelector('.oyiso-captcha-turnstile-mock');
+    assert.equal(tsMock.dataset.size, 'compact');
+    assert.equal(document.querySelector('.oyiso-captcha-turnstile-mock-brand').textContent, 'Turnstile · pl');
+    assert.equal(document.querySelector('.oyiso-captcha-preview-status').dataset.tone, 'warning');
 });

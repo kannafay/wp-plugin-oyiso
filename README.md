@@ -77,7 +77,7 @@
 | --- | --- | --- |
 | 基础安全防护 | `opt-disable-pingback`、`opt-disable-xmlrpc`、`opt-disable-file-edit`、`opt-checkout-input-protection` | 布尔值 |
 | 登录尝试限制 | `opt-limit-login`、`opt-login-max-attempts`（3–20）、`opt-login-window-minutes`（1–60）、`opt-login-lock-minutes`（1–1440） | 开关为布尔值，阈值为整数 |
-| 注册人机验证 | `opt-registration-captcha`、`oyiso_registration_captcha_options` | 开关为布尔值；配置对象含 `provider`（`builtin`/`turnstile`）、`builtin_mode`（`slider`/`math`）、`builtin_theme`、`turnstile_site_key`（Secret Key 不通过 API 暴露）、`turnstile_theme`、`turnstile_size`、`turnstile_fail_open`、`wp_register`、`wc_register`、`wc_checkout_register`、`wp_login`、`lost_password`、`honeypot_enabled`、`min_submit_seconds`（0–15）、`rate_limit_enabled`、`rate_limit_max`（1–50）、`rate_limit_window_minutes`（5–1440） |
+| 注册人机验证 | `opt-registration-captcha`、`oyiso_registration_captcha_options` | 开关为布尔值；配置对象含 `provider`（`builtin`/`turnstile`）、`builtin_mode`（`slider`/`math`）、`builtin_theme`、`language`（`site`/`auto`/语言代码）、`turnstile_site_key`（Secret Key 不通过 API 暴露）、`turnstile_theme`、`turnstile_size`、`turnstile_fail_open`、`wp_register`、`wc_register`、`wc_checkout_register`、`wp_login`、`lost_password`、`honeypot_enabled`、`min_submit_seconds`（0–15）、`rate_limit_enabled`、`rate_limit_max`（1–50）、`rate_limit_window_minutes`（5–1440） |
 | 屏蔽自动更新 | `opt-ban-wp-core-auto-update`、`opt-ban-wp-plugin-auto-update`、`opt-ban-wp-theme-auto-update` | 布尔值 |
 
 #### AI 助手基础设置

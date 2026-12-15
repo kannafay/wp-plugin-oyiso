@@ -201,6 +201,7 @@ try {
         'oyiso_registration_captcha_options' => [
             'provider' => 'turnstile',
             'builtin_mode' => 'math',
+            'language' => 'pl_PL',
             'turnstile_site_key' => '0x4AAA_demo_key',
             'turnstile_theme' => 'dark',
             'turnstile_size' => 'flexible',
@@ -243,6 +244,7 @@ try {
     $check($v2Data['opt-login-max-attempts'] === 7 && $v2Data['opt-disable-comments-post-types'] === ['post', 'page'], 'Security and comments settings must round-trip.');
     $check($v2Data['opt-registration-captcha'] === true
         && $v2Data['oyiso_registration_captcha_options']['provider'] === 'turnstile'
+        && $v2Data['oyiso_registration_captcha_options']['language'] === 'pl_PL'
         && $v2Data['oyiso_registration_captcha_options']['turnstile_site_key'] === '0x4AAA_demo_key'
         && $v2Data['oyiso_registration_captcha_options']['min_submit_seconds'] === 4
         && $v2Data['oyiso_registration_captcha_options']['rate_limit_max'] === 8

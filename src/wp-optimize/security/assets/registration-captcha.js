@@ -337,6 +337,7 @@
                     sitekey: sitekey,
                     theme: slot.dataset.theme || 'auto',
                     size: slot.dataset.size || 'normal',
+                    language: slot.dataset.language || 'auto',
                     action: slot.dataset.action || 'register'
                 });
                 slot.dataset.oyisoWidgetId = String(widgetId);

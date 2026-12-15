@@ -128,6 +128,7 @@ final class Oyiso_Settings_REST
                     'provider' => ['type' => 'enum', 'label' => '验证引擎', 'enum' => ['builtin', 'turnstile'], 'default' => 'builtin'],
                     'builtin_mode' => ['type' => 'enum', 'label' => '内置交互形态', 'enum' => ['slider', 'math'], 'default' => 'slider'],
                     'builtin_theme' => ['type' => 'enum', 'label' => '内置组件主题', 'enum' => ['light', 'dark', 'auto'], 'default' => 'light'],
+                    'language' => ['type' => 'enum', 'label' => '显示语言', 'enum' => ['site', 'auto', 'en_AU', 'pl_PL', 'cs_CZ', 'hu_HU', 'ro_RO', 'zh_CN'], 'default' => 'site'],
                     'turnstile_site_key' => ['type' => 'string', 'label' => 'Turnstile Site Key', 'maxLength' => 128, 'default' => ''],
                     'turnstile_theme' => ['type' => 'enum', 'label' => 'Turnstile 外观主题', 'enum' => ['auto', 'light', 'dark'], 'default' => 'auto'],
                     'turnstile_size' => ['type' => 'enum', 'label' => 'Turnstile 展示尺寸', 'enum' => ['normal', 'flexible', 'compact'], 'default' => 'normal'],

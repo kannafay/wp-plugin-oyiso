@@ -987,6 +987,7 @@ import {
     CheckoutMaintenanceTemplateWidget,
 } from './checkout-maintenance-widgets';
 import { CompliancePopupPreviewWidget } from './compliance-popup-widgets';
+import { RegistrationCaptchaPreviewWidget } from './registration-captcha-preview-widget';
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
@@ -1022,6 +1023,7 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     if (field.widget === 'color-picker') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} broadcast={false} />;
     if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'compliance-popup-preview') return <CompliancePopupPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
+    if (field.widget === 'registration-captcha-preview') return <RegistrationCaptchaPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     return null;
 }
 
