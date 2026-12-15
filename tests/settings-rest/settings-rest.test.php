@@ -223,6 +223,7 @@ try {
         && $v2Data['oyiso_compliance_popup_options']['excluded_pages'] === ['12', '45']
         && Oyiso_Compliance_Popup::isCrawlerUserAgent('Mozilla/5.0 (compatible; Googlebot/2.1)')
         && !Oyiso_Compliance_Popup::isCrawlerUserAgent('Mozilla/5.0 Chrome/130.0')
+        && Oyiso_Compliance_Popup::getDefaults()['bypass_role'] === 'off'
         && Oyiso_Compliance_Popup::sanitizeUrl('javascript:alert(1)') === '', 'Compliance popup settings, crawler detection, and URL sanitization must work cleanly.');
     $check($v2Data['oyiso_elementor_widgets_options'] === ['info_card' => true, 'coupon_display' => true, 'coupon_lottery' => false]
         && oyiso_get_enabled_elementor_widgets() === ['info_card', 'coupon_display']

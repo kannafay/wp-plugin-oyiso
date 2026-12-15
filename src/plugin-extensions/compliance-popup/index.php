@@ -48,7 +48,7 @@ final class Oyiso_Compliance_Popup
             'template' => 'default',
             'theme' => 'light',
             'accent' => '#18181b',
-            'bypass_role' => 'admin',
+            'bypass_role' => 'off',
             'excluded_pages' => [],
             'seo_allow_bots' => true,
         ];
@@ -337,7 +337,7 @@ final class Oyiso_Compliance_Popup
             return false;
         }
 
-        $bypassRole = (string) ($settings['bypass_role'] ?? 'admin');
+        $bypassRole = (string) ($settings['bypass_role'] ?? 'off');
         if ($bypassRole === 'admin' && current_user_can('manage_options')) {
             return false;
         }
