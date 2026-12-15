@@ -737,7 +737,10 @@ final class Oyiso_Registration_Captcha
 
     public static function enqueueAdminAssets(string $hook): void
     {
-        if ($hook !== 'toplevel_page_oyiso') {
+        if (!function_exists('oyiso_is_settings_page_hook') || !oyiso_is_settings_page_hook($hook)) {
+            return;
+        }
+        if (function_exists('oyiso_can_access_settings_page') && !oyiso_can_access_settings_page()) {
             return;
         }
         $baseUrl = plugin_dir_url(__FILE__) . 'assets/';

@@ -288,4 +288,17 @@ $_POST = [];
 $check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 0]) === false, 'Guest checkout without createaccount must skip registration CAPTCHA.');
 $check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 1]) === true, 'Guest checkout with createaccount must enforce registration CAPTCHA.');
 
+// 8. Admin preview stylesheet enqueues on plugins_page_oyiso (and skips unrelated admin screens)
+$admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
+if (!empty($admins)) {
+    wp_set_current_user((int) $admins[0]);
+    wp_dequeue_style('oyiso-registration-captcha');
+    Oyiso_Registration_Captcha::enqueueAdminAssets('edit.php');
+    $check(!wp_style_is('oyiso-registration-captcha', 'enqueued'), 'Captcha stylesheet must not enqueue on unrelated admin pages.');
+    Oyiso_Registration_Captcha::enqueueAdminAssets('plugins_page_oyiso');
+    $check(wp_style_is('oyiso-registration-captcha', 'enqueued'), 'Captcha stylesheet must enqueue on Oyiso settings page (plugins_page_oyiso).');
+    wp_dequeue_style('oyiso-registration-captcha');
+    wp_set_current_user(0);
+}
+
 echo "Registration CAPTCHA PHP checks passed ({$checks} assertions).\n";
