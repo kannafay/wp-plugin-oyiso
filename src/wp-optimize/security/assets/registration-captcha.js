@@ -85,6 +85,43 @@
         return '';
     }
 
+    function solvePowAsync(salt, prefix, onDone) {
+        var target = prefix || '000';
+        var nonce = 0;
+        var limit = 250000;
+        var chunk = 450;
+        var cancelled = false;
+
+        function step() {
+            if (cancelled) return;
+            var end = Math.min(limit, nonce + chunk);
+            for (; nonce < end; nonce++) {
+                var token = nonce.toString(36);
+                if (sha256Hex(salt + ':' + token).indexOf(target) === 0) {
+                    onDone(token);
+                    return;
+                }
+            }
+            if (nonce < limit) {
+                window.setTimeout(step, 0);
+            } else {
+                onDone('');
+            }
+        }
+
+        if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(function () {
+                window.setTimeout(step, 0);
+            });
+        } else {
+            window.setTimeout(step, 0);
+        }
+
+        return function cancel() {
+            cancelled = true;
+        };
+    }
+
     function isElementVisible(el) {
         if (!el) return false;
         if (el.hidden || el.closest('[hidden]')) return false;
@@ -110,58 +147,114 @@
         if (!track || !fill || !handle || !powInput) return;
 
         var dragging = false;
+        var verifying = false;
         var verified = false;
         var startClientX = 0;
+        var dragOriginX = 0;
         var startTime = 0;
         var moves = 0;
         var currentX = 0;
+        var pendingX = 0;
+        var rafId = 0;
         var keyProgress = 0;
+        var cancelPow = null;
+        var geom = { innerW: 254, handleW: 44, max: 210 };
 
-        function maxOffset() {
+        function measure() {
             var trackW = track.clientWidth || 260;
-            var handleW = handle.offsetWidth || 36;
-            return Math.max(40, trackW - handleW - 8);
+            var handleW = handle.offsetWidth || 44;
+            var innerW = Math.max(handleW + 40, trackW - 6);
+            geom.innerW = innerW;
+            geom.handleW = handleW;
+            geom.max = Math.max(40, innerW - handleW);
+            return geom;
+        }
+
+        function applyVisual(px, animate) {
+            var max = geom.max;
+            var clamped = Math.max(0, Math.min(max, px));
+            currentX = clamped;
+            var ratio = max > 0 ? clamped / max : 0;
+            var fillScale = clamped <= 0
+                ? 0
+                : clamped >= max
+                    ? 1
+                    : Math.min(1, (clamped + geom.handleW * 0.5) / geom.innerW);
+            var spring = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+            handle.style.transition = animate ? spring + ', background-color 160ms ease, color 160ms ease, box-shadow 150ms ease' : 'background-color 120ms ease, color 120ms ease, box-shadow 120ms ease';
+            fill.style.transition = animate ? spring + ', background-color 180ms ease' : 'none';
+            handle.style.transform = 'translate3d(' + clamped.toFixed(2) + 'px, 0, 0)';
+            fill.style.transform = 'scaleX(' + fillScale.toFixed(4) + ')';
+            if (promptEl && dragging) {
+                promptEl.style.opacity = String(Math.max(0, 1 - ratio * 1.65).toFixed(3));
+            } else if (promptEl) {
+                promptEl.style.opacity = '';
+            }
+            handle.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
         }
 
         function setPosition(px, animate) {
-            var max = maxOffset();
-            var clamped = Math.max(0, Math.min(max, px));
-            currentX = clamped;
-            var pct = Math.round((clamped / max) * 100);
-            handle.style.transition = animate ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-            fill.style.transition = animate ? 'width 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-            handle.style.transform = 'translateX(' + clamped + 'px)';
-            fill.style.width = (clamped + (handle.offsetWidth || 36) / 2 + 3) + 'px';
-            handle.setAttribute('aria-valuenow', String(pct));
+            measure();
+            applyVisual(px, animate);
+        }
+
+        function cancelScheduledFrame() {
+            if (rafId && typeof window.cancelAnimationFrame === 'function') {
+                window.cancelAnimationFrame(rafId);
+            }
+            rafId = 0;
         }
 
         function completeVerification(elapsedMs, moveCount) {
-            var salt = box.dataset.salt || '';
-            var prefix = box.dataset.prefix || '000';
+            if (verified || verifying) return;
+            verifying = true;
+            dragging = false;
+            cancelScheduledFrame();
+            measure();
+            applyVisual(geom.max, true);
             box.dataset.state = 'verifying';
-            if (promptEl) promptEl.textContent = i18n.verifying || 'Verifying…';
-
-            var pow = solvePow(salt, prefix);
-            if (!pow) {
-                box.dataset.state = 'error';
-                if (promptEl) promptEl.textContent = i18n.failed || 'Verification failed, try again';
-                setPosition(0, true);
-                return;
+            if (promptEl) {
+                promptEl.style.opacity = '';
+                promptEl.textContent = i18n.verifying || 'Verifying…';
             }
 
-            verified = true;
-            powInput.value = pow;
-            if (durInput) durInput.value = String(Math.max(150, Math.round(elapsedMs)));
-            if (movesInput) movesInput.value = String(Math.max(3, moveCount));
-            setPosition(maxOffset(), true);
-            box.dataset.state = 'verified';
-            if (promptEl) promptEl.textContent = i18n.verified || 'Verified';
-            handle.setAttribute('aria-valuenow', '100');
-            handle.disabled = true;
+            var salt = box.dataset.salt || '';
+            var prefix = box.dataset.prefix || '000';
+            if (cancelPow) cancelPow();
+            cancelPow = solvePowAsync(salt, prefix, function (pow) {
+                cancelPow = null;
+                verifying = false;
+                if (!pow) {
+                    box.dataset.state = 'error';
+                    if (promptEl) promptEl.textContent = i18n.failed || 'Verification failed, try again';
+                    setPosition(0, true);
+                    return;
+                }
+
+                verified = true;
+                powInput.value = pow;
+                if (durInput) durInput.value = String(Math.max(150, Math.round(elapsedMs)));
+                if (movesInput) movesInput.value = String(Math.max(3, moveCount));
+                measure();
+                applyVisual(geom.max, true);
+                box.dataset.state = 'verified';
+                if (promptEl) {
+                    promptEl.style.opacity = '';
+                    promptEl.textContent = i18n.verified || 'Verified';
+                }
+                handle.setAttribute('aria-valuenow', '100');
+                handle.disabled = true;
+            });
         }
 
         function resetSlider() {
+            if (cancelPow) {
+                cancelPow();
+                cancelPow = null;
+            }
+            cancelScheduledFrame();
             verified = false;
+            verifying = false;
             dragging = false;
             keyProgress = 0;
             moves = 0;
@@ -170,14 +263,20 @@
             if (movesInput) movesInput.value = '';
             handle.disabled = false;
             box.dataset.state = 'idle';
-            if (promptEl) promptEl.textContent = i18n.slidePrompt || 'Slide right to verify';
+            if (promptEl) {
+                promptEl.style.opacity = '';
+                promptEl.textContent = i18n.slidePrompt || 'Slide right to verify';
+            }
             setPosition(0, true);
         }
 
         function onPointerDown(event) {
-            if (verified) return;
+            if (verified || verifying) return;
             if (event.button !== undefined && event.button !== 0) return;
+            measure();
+            cancelScheduledFrame();
             dragging = true;
+            dragOriginX = currentX;
             startClientX = event.clientX;
             startTime = Date.now();
             moves = 1;
@@ -190,26 +289,37 @@
         }
 
         function onPointerMove(event) {
-            if (!dragging || verified) return;
+            if (!dragging || verified || verifying) return;
             moves++;
-            var delta = event.clientX - startClientX;
-            var max = maxOffset();
-            setPosition(delta, false);
-            if (delta >= max * 0.94) {
-                dragging = false;
+            var nextX = dragOriginX + (event.clientX - startClientX);
+            pendingX = nextX;
+            if (nextX >= geom.max - 2) {
                 completeVerification(Date.now() - startTime, moves);
+                return;
+            }
+            if (!rafId) {
+                if (typeof window.requestAnimationFrame === 'function') {
+                    rafId = window.requestAnimationFrame(function () {
+                        rafId = 0;
+                        if (dragging && !verified && !verifying) {
+                            applyVisual(pendingX, false);
+                        }
+                    });
+                } else {
+                    applyVisual(pendingX, false);
+                }
             }
         }
 
         function onPointerUp() {
-            if (!dragging || verified) return;
+            if (!dragging || verified || verifying) return;
             dragging = false;
-            var max = maxOffset();
-            if (currentX >= max * 0.94) {
+            cancelScheduledFrame();
+            if (currentX >= geom.max * 0.90) {
                 completeVerification(Date.now() - startTime, moves);
             } else {
                 box.dataset.state = 'idle';
-                setPosition(0, true);
+                applyVisual(0, true);
             }
         }
 
@@ -217,23 +327,29 @@
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
         window.addEventListener('pointercancel', onPointerUp);
+        window.addEventListener('resize', function () {
+            if (verified || verifying) {
+                measure();
+                applyVisual(geom.max, false);
+            }
+        });
 
         handle.addEventListener('keydown', function (event) {
-            if (verified) return;
-            var max = maxOffset();
+            if (verified || verifying) return;
+            measure();
             if (event.key === 'ArrowRight') {
                 event.preventDefault();
                 if (!startTime) startTime = Date.now();
                 moves += 2;
                 keyProgress = Math.min(1, keyProgress + 0.25);
-                setPosition(max * keyProgress, true);
+                applyVisual(geom.max * keyProgress, true);
                 if (keyProgress >= 0.99) {
                     completeVerification(Math.max(220, Date.now() - startTime), Math.max(4, moves));
                 }
             } else if (event.key === 'ArrowLeft') {
                 event.preventDefault();
                 keyProgress = Math.max(0, keyProgress - 0.25);
-                setPosition(max * keyProgress, true);
+                applyVisual(geom.max * keyProgress, true);
             } else if (event.key === 'Enter' || event.key === ' ' || event.key === 'End') {
                 event.preventDefault();
                 completeVerification(260, 5);

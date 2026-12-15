@@ -1017,7 +1017,7 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
         return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;
     }
-    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent') {
+    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent' || field.widget === 'registration-captcha-accent') {
         return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
     }
     if (field.widget === 'color-picker') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} broadcast={false} />;

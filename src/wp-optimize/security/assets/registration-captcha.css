@@ -10,8 +10,12 @@
     --oyiso-rc-fg: #141926;
     --oyiso-rc-muted: #64748b;
     --oyiso-rc-primary: #3858e9;
+    --oyiso-rc-primary-fg: #ffffff;
     --oyiso-rc-primary-soft: rgba(56, 88, 233, 0.14);
-    --oyiso-rc-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-rc-primary-soft-dark: rgba(56, 88, 233, 0.22);
+    --oyiso-rc-primary-border: rgba(56, 88, 233, 0.46);
+    --oyiso-rc-ring: rgba(56, 88, 233, 0.24);
+    --oyiso-rc-fill-bg: var(--oyiso-rc-primary-soft);
     --oyiso-rc-success: #059669;
     --oyiso-rc-success-bg: #ecfdf5;
     --oyiso-rc-success-border: rgba(5, 150, 105, 0.34);
@@ -19,11 +23,14 @@
     --oyiso-rc-danger-bg: #fef2f2;
     --oyiso-rc-handle-bg: #ffffff;
     --oyiso-rc-handle-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    --oyiso-rc-handle-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);
+    --oyiso-rc-shimmer-hi: #1e293b;
 
     position: relative;
     margin: 12px 0 16px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
     box-sizing: border-box;
+    text-align: left;
 }
 
 .oyiso-captcha-field *,
@@ -39,9 +46,7 @@
     --oyiso-rc-border-hover: #52525b;
     --oyiso-rc-fg: #f4f4f5;
     --oyiso-rc-muted: #a1a1aa;
-    --oyiso-rc-primary: #6382ff;
-    --oyiso-rc-primary-soft: rgba(99, 130, 255, 0.2);
-    --oyiso-rc-ring: rgba(99, 130, 255, 0.32);
+    --oyiso-rc-fill-bg: var(--oyiso-rc-primary-soft-dark);
     --oyiso-rc-success: #34d399;
     --oyiso-rc-success-bg: rgba(16, 185, 129, 0.16);
     --oyiso-rc-success-border: rgba(52, 211, 153, 0.36);
@@ -49,6 +54,8 @@
     --oyiso-rc-danger-bg: rgba(239, 68, 68, 0.14);
     --oyiso-rc-handle-bg: #27272a;
     --oyiso-rc-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --oyiso-rc-handle-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+    --oyiso-rc-shimmer-hi: #f4f4f5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -59,9 +66,7 @@
         --oyiso-rc-border-hover: #52525b;
         --oyiso-rc-fg: #f4f4f5;
         --oyiso-rc-muted: #a1a1aa;
-        --oyiso-rc-primary: #6382ff;
-        --oyiso-rc-primary-soft: rgba(99, 130, 255, 0.2);
-        --oyiso-rc-ring: rgba(99, 130, 255, 0.32);
+        --oyiso-rc-fill-bg: var(--oyiso-rc-primary-soft-dark);
         --oyiso-rc-success: #34d399;
         --oyiso-rc-success-bg: rgba(16, 185, 129, 0.16);
         --oyiso-rc-success-border: rgba(52, 211, 153, 0.36);
@@ -69,6 +74,8 @@
         --oyiso-rc-danger-bg: rgba(239, 68, 68, 0.14);
         --oyiso-rc-handle-bg: #27272a;
         --oyiso-rc-handle-shadow: 0 1px 4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+        --oyiso-rc-handle-shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+        --oyiso-rc-shimmer-hi: #f4f4f5;
     }
 }
 
@@ -101,19 +108,35 @@
     justify-content: center;
     width: 100%;
     height: 44px;
+    min-height: 44px;
     padding: 3px;
     border: 1px solid var(--oyiso-rc-border);
-    border-radius: 8px;
+    border-radius: 9px;
     background: var(--oyiso-rc-track);
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    transition: border-color 150ms ease, background-color 180ms ease, box-shadow 150ms ease;
+    touch-action: pan-y;
+    transition: border-color 160ms ease, background-color 180ms ease, box-shadow 160ms ease;
+}
+
+.oyiso-captcha-slider[data-state="idle"] .oyiso-captcha-track:hover {
+    border-color: var(--oyiso-rc-border-hover);
+}
+
+.oyiso-captcha-slider[data-state="dragging"] .oyiso-captcha-track {
+    border-color: var(--oyiso-rc-primary-border);
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring);
+}
+
+.oyiso-captcha-slider[data-state="verifying"] .oyiso-captcha-track {
+    border-color: var(--oyiso-rc-primary-border);
 }
 
 .oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-track {
     border-color: var(--oyiso-rc-success-border);
     background: var(--oyiso-rc-success-bg);
+    box-shadow: none;
 }
 
 .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track {
@@ -124,22 +147,25 @@
 
 .oyiso-captcha-fill {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 0;
-    background: var(--oyiso-rc-primary-soft);
+    inset: 3px;
+    border-radius: 6px;
+    background: var(--oyiso-rc-fill-bg);
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
     pointer-events: none;
     transition: background-color 180ms ease;
 }
 
 .oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-fill {
-    width: 100% !important;
+    transform: scaleX(1) !important;
     background: var(--oyiso-rc-success-bg);
 }
 
 .oyiso-captcha-prompt {
     position: relative;
     z-index: 1;
-    padding: 0 44px;
+    padding: 0 54px;
     color: var(--oyiso-rc-muted);
     font-size: 13px;
     font-weight: 500;
@@ -149,15 +175,38 @@
     overflow: hidden;
     text-overflow: ellipsis;
     pointer-events: none;
-    transition: color 160ms ease;
+    transition: color 160ms ease, opacity 120ms ease;
+}
+
+.oyiso-captcha-slider[data-state="idle"] .oyiso-captcha-prompt {
+    background: linear-gradient(
+        105deg,
+        var(--oyiso-rc-muted) 0%,
+        var(--oyiso-rc-muted) 38%,
+        var(--oyiso-rc-shimmer-hi) 50%,
+        var(--oyiso-rc-muted) 62%,
+        var(--oyiso-rc-muted) 100%
+    );
+    background-size: 220% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: oyiso-captcha-shimmer 2.8s ease-in-out infinite;
+}
+
+.oyiso-captcha-slider[data-state="dragging"] .oyiso-captcha-prompt {
+    transition: none;
 }
 
 .oyiso-captcha-slider[data-state="verified"] .oyiso-captcha-prompt {
     color: var(--oyiso-rc-success);
+    opacity: 1 !important;
 }
 
 .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-prompt {
     color: var(--oyiso-rc-danger);
+    opacity: 1 !important;
 }
 
 .oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle {
@@ -171,9 +220,10 @@
     align-items: center !important;
     justify-content: center !important;
     gap: 0 !important;
-    width: 36px !important;
-    min-width: 36px !important;
-    max-width: 36px !important;
+    float: none !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    max-width: 44px !important;
     height: 36px !important;
     min-height: 36px !important;
     max-height: 36px !important;
@@ -182,27 +232,41 @@
     border: 0 !important;
     border-radius: 6px !important;
     background: var(--oyiso-rc-handle-bg) !important;
-    color: var(--oyiso-rc-fg) !important;
+    color: var(--oyiso-rc-primary) !important;
     box-shadow: var(--oyiso-rc-handle-shadow) !important;
     font-size: 16px !important;
     line-height: 1 !important;
     text-transform: none !important;
+    text-decoration: none !important;
+    text-shadow: none !important;
     letter-spacing: 0 !important;
+    filter: none !important;
     cursor: grab;
     touch-action: none;
     outline: none !important;
     appearance: none;
     -webkit-appearance: none;
+    will-change: transform;
     transition: background-color 160ms ease, color 160ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle::before,
+.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle::after {
+    content: none !important;
+    display: none !important;
 }
 
 .oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:hover:not(:disabled) {
     background: var(--oyiso-rc-handle-bg) !important;
     color: var(--oyiso-rc-primary) !important;
-    box-shadow: var(--oyiso-rc-handle-shadow) !important;
+    box-shadow: var(--oyiso-rc-handle-shadow-hover) !important;
 }
 
-.oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle:active:not(:disabled) {
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="dragging"] button.oyiso-captcha-handle,
+.oyiso-captcha-field .oyiso-captcha-slider[data-state="verifying"] button.oyiso-captcha-handle {
+    background: var(--oyiso-rc-primary) !important;
+    color: var(--oyiso-rc-primary-fg) !important;
+    box-shadow: 0 3px 10px -2px var(--oyiso-rc-ring), 0 1px 2px rgba(15, 23, 42, 0.14) !important;
     cursor: grabbing;
 }
 
@@ -221,10 +285,12 @@
 }
 
 .oyiso-captcha-field .oyiso-captcha-slider button.oyiso-captcha-handle svg {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     flex: none;
     margin: 0;
+    fill: none !important;
+    stroke: currentColor !important;
     pointer-events: none;
 }
 
@@ -242,6 +308,7 @@
 
 .oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle .oyiso-captcha-icon-check {
     display: block;
+    animation: oyiso-captcha-check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Built-in SVG math challenge */
@@ -250,7 +317,7 @@
     max-width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--oyiso-rc-border);
-    border-radius: 8px;
+    border-radius: 9px;
     background: var(--oyiso-rc-bg);
 }
 
@@ -275,6 +342,7 @@
     align-items: center !important;
     justify-content: center !important;
     gap: 0 !important;
+    float: none !important;
     width: 26px !important;
     min-width: 26px !important;
     max-width: 26px !important;
@@ -291,11 +359,21 @@
     font-size: 13px !important;
     line-height: 1 !important;
     text-transform: none !important;
+    text-decoration: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    transform: none !important;
     cursor: pointer;
     outline: none !important;
     appearance: none;
     -webkit-appearance: none;
     transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh::before,
+.oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh::after {
+    content: none !important;
+    display: none !important;
 }
 
 .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh svg {
@@ -304,14 +382,17 @@
     height: 14px;
     flex: none;
     margin: 0;
+    fill: none !important;
+    stroke: currentColor !important;
     pointer-events: none;
 }
 
 .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh:hover:not(:disabled) {
-    border-color: var(--oyiso-rc-border-hover) !important;
-    background: var(--oyiso-rc-track) !important;
-    color: var(--oyiso-rc-fg) !important;
+    border-color: var(--oyiso-rc-primary-border) !important;
+    background: var(--oyiso-rc-fill-bg) !important;
+    color: var(--oyiso-rc-primary) !important;
     box-shadow: none !important;
+    transform: none !important;
 }
 
 .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh:focus-visible {
@@ -356,9 +437,9 @@
 }
 
 .oyiso-captcha-svg-noise {
-    stroke: var(--oyiso-rc-muted);
-    stroke-width: 1.1;
-    stroke-opacity: 0.34;
+    stroke: var(--oyiso-rc-primary);
+    stroke-width: 1.15;
+    stroke-opacity: 0.28;
 }
 
 .oyiso-captcha-field .oyiso-captcha-math input.oyiso-captcha-math-input {
@@ -376,8 +457,11 @@
     color: var(--oyiso-rc-fg) !important;
     font-size: 14px !important;
     line-height: 1.4 !important;
+    text-indent: 0 !important;
     box-shadow: none !important;
     outline: none !important;
+    appearance: none;
+    -webkit-appearance: none;
     transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -417,8 +501,26 @@ body.login .oyiso-turnstile-slot {
     to { transform: rotate(360deg); }
 }
 
+@keyframes oyiso-captcha-shimmer {
+    0%, 15% { background-position: 100% 0; }
+    85%, 100% { background-position: -100% 0; }
+}
+
+@keyframes oyiso-captcha-check-pop {
+    0% { transform: scale(0.55); opacity: 0.4; }
+    65% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .oyiso-captcha-slider[data-state="idle"] .oyiso-captcha-prompt {
+        background: none;
+        -webkit-text-fill-color: currentColor;
+        animation: none;
+    }
+
     .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track,
+    .oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle .oyiso-captcha-icon-check,
     .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh[data-loading="true"] svg {
         animation: none;
     }

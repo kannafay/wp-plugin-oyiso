@@ -29,6 +29,7 @@ $_SERVER['REMOTE_ADDR'] = '203.0.113.42';
 // 1. Defaults & sanitization
 $defaults = Oyiso_Registration_Captcha::getDefaults();
 $check($defaults['provider'] === 'builtin' && $defaults['builtin_mode'] === 'slider', 'Default provider must be built-in slider.');
+$check($defaults['builtin_accent'] === '#3858e9', 'Default built-in accent must be #3858e9.');
 $check($defaults['language'] === 'site', 'Default language must follow site locale.');
 $check($defaults['wp_register'] === true && $defaults['wc_register'] === true && $defaults['wc_checkout_register'] === true, 'Registration scopes default on.');
 $check($defaults['wp_login'] === false && $defaults['lost_password'] === false, 'Login and lost password scopes default off.');
@@ -36,6 +37,7 @@ $check($defaults['wp_login'] === false && $defaults['lost_password'] === false, 
 $sanitized = Oyiso_Registration_Captcha::sanitizeSettings([
     'provider' => 'invalid',
     'builtin_mode' => 'math',
+    'builtin_accent' => '#0F8',
     'language' => 'pl_PL',
     'min_submit_seconds' => 99,
     'rate_limit_max' => 0,
@@ -44,6 +46,8 @@ $sanitized = Oyiso_Registration_Captcha::sanitizeSettings([
 ]);
 $check($sanitized['provider'] === 'builtin', 'Invalid provider falls back to builtin.');
 $check($sanitized['builtin_mode'] === 'math', 'Valid builtin_mode preserved.');
+$check($sanitized['builtin_accent'] === '#00ff88', '3-char hex builtin_accent normalized to lowercase 6-char hex.');
+$check(Oyiso_Registration_Captcha::sanitizeSettings(['builtin_accent' => 'javascript:alert(1)'])['builtin_accent'] === '#3858e9', 'Invalid builtin_accent falls back to default.');
 $check($sanitized['language'] === 'pl_PL', 'Valid language preserved.');
 $check(Oyiso_Registration_Captcha::sanitizeSettings(['language' => 'xx_XX'])['language'] === 'site', 'Invalid language falls back to site.');
 $check($sanitized['min_submit_seconds'] === 15, 'min_submit_seconds clamped to 15.');
@@ -70,9 +74,26 @@ $check(
     && $previewData['bundles']['pl_PL']['slidePrompt'] === 'Przesuń w prawo, aby zweryfikować'
     && $previewData['bundles']['zh_CN']['slidePrompt'] === '向右拖动滑块完成验证'
     && !empty($previewData['nonce'])
-    && isset($previewData['localeLabels']['pl_PL']),
-    'previewWidgetData exposes all localized bundles, labels, and AJAX preview config.'
+    && isset($previewData['localeLabels']['pl_PL'])
+    && ($previewData['accentChannel'] ?? '') === 'captcha'
+    && isset($previewData['initial']['builtin_accent']),
+    'previewWidgetData exposes all localized bundles, labels, accent channel, and AJAX preview config.'
 );
+
+$accentVars = Oyiso_Registration_Captcha::buildAccentStyleVars('#0f766e');
+$check(
+    str_contains($accentVars, '--oyiso-rc-primary:#0f766e;')
+    && str_contains($accentVars, '--oyiso-rc-primary-fg:#ffffff;')
+    && str_contains($accentVars, '--oyiso-rc-ring:rgba(15,118,110,0.24);'),
+    'buildAccentStyleVars computes CSS custom properties from accent hex.'
+);
+$lightAccentVars = Oyiso_Registration_Captcha::buildAccentStyleVars('#facc15');
+$check(str_contains($lightAccentVars, '--oyiso-rc-primary-fg:#141926;'), 'High-luminance accent picks dark foreground for icon contrast.');
+
+ob_start();
+Oyiso_Registration_Captcha::renderField('wp_register', array_merge($defaults, ['builtin_accent' => '#0f766e']));
+$builtinHtml = (string) ob_get_clean();
+$check(str_contains($builtinHtml, '--oyiso-rc-primary:#0f766e;'), 'Built-in renderField outputs accent CSS variables on wrapper.');
 
 // Preview scope verifies once on server and cannot be replayed on wp_register
 $pch = Oyiso_Registration_Captcha::issueChallenge('preview', 'slider');

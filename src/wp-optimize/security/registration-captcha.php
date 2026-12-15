@@ -34,6 +34,8 @@ final class Oyiso_Registration_Captcha
         'zh_CN' => '简体中文',
     ];
 
+    public const DEFAULT_BUILTIN_ACCENT = '#3858e9';
+
     private const CHALLENGE_PREFIX = 'oyiso_captcha_ch_';
     private const RATE_PREFIX = '_oyiso_reg_rl_';
     private const CHALLENGE_TTL = 600;
@@ -69,6 +71,7 @@ final class Oyiso_Registration_Captcha
             'provider' => 'builtin',
             'builtin_mode' => 'slider',
             'builtin_theme' => 'light',
+            'builtin_accent' => self::DEFAULT_BUILTIN_ACCENT,
             'language' => 'site',
             'turnstile_site_key' => '',
             'turnstile_secret_key' => '',
@@ -120,6 +123,7 @@ final class Oyiso_Registration_Captcha
             'provider' => $enum('provider', ['builtin', 'turnstile']),
             'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
             'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
+            'builtin_accent' => self::normalizeHexColor($raw['builtin_accent'] ?? null, self::DEFAULT_BUILTIN_ACCENT),
             'language' => $enum('language', array_keys(self::LANGUAGE_OPTIONS)),
             'turnstile_site_key' => $cleanKey('turnstile_site_key'),
             'turnstile_secret_key' => $cleanKey('turnstile_secret_key'),
@@ -224,6 +228,14 @@ final class Oyiso_Registration_Captcha
                                                         'fields' => [],
                                                     ],
                                                 ],
+                                            ],
+                                            [
+                                                'id' => 'builtin_accent',
+                                                'type' => 'widget',
+                                                'widget' => 'registration-captcha-accent',
+                                                'title' => '强调色',
+                                                'default' => $defaults['builtin_accent'],
+                                                'widget_data' => [self::class, 'accentWidgetData'],
                                             ],
                                         ],
                                     ],
@@ -674,6 +686,67 @@ final class Oyiso_Registration_Captcha
         return $msgid;
     }
 
+    public static function normalizeHexColor(mixed $value, string $fallback = self::DEFAULT_BUILTIN_ACCENT): string
+    {
+        if (!is_string($value)) {
+            return $fallback;
+        }
+        $trimmed = trim($value);
+        if (preg_match('/^#([0-9a-fA-F]{3})$/', $trimmed, $m)) {
+            $hex = strtolower($m[1]);
+            return '#' . $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $trimmed)) {
+            return strtolower($trimmed);
+        }
+        return $fallback;
+    }
+
+    public static function buildAccentStyleVars(string $color): string
+    {
+        $hex = self::normalizeHexColor($color, self::DEFAULT_BUILTIN_ACCENT);
+        $r = hexdec(substr($hex, 1, 2));
+        $g = hexdec(substr($hex, 3, 2));
+        $b = hexdec(substr($hex, 5, 2));
+        $lum = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255;
+        $fg = $lum > 0.62 ? '#141926' : '#ffffff';
+
+        return sprintf(
+            '--oyiso-rc-primary:%s;--oyiso-rc-primary-fg:%s;--oyiso-rc-primary-soft:rgba(%d,%d,%d,0.14);--oyiso-rc-primary-soft-dark:rgba(%d,%d,%d,0.22);--oyiso-rc-primary-border:rgba(%d,%d,%d,0.46);--oyiso-rc-ring:rgba(%d,%d,%d,0.24);',
+            $hex,
+            $fg,
+            $r,
+            $g,
+            $b,
+            $r,
+            $g,
+            $b,
+            $r,
+            $g,
+            $b,
+            $r,
+            $g,
+            $b
+        );
+    }
+
+    /** @return array<string, mixed> */
+    public static function accentWidgetData(): array
+    {
+        return [
+            'default' => self::DEFAULT_BUILTIN_ACCENT,
+            'channel' => 'captcha',
+            'presets' => [
+                ['color' => '#3858e9', 'label' => '钴蓝'],
+                ['color' => '#18181b', 'label' => '曜石'],
+                ['color' => '#059669', 'label' => '翠绿'],
+                ['color' => '#0f766e', 'label' => '深青'],
+                ['color' => '#a36616', 'label' => '琥珀'],
+                ['color' => '#e11d48', 'label' => '绯红'],
+            ],
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function previewWidgetData(): array
     {
@@ -721,11 +794,13 @@ final class Oyiso_Registration_Captcha
             'siteLocale' => $siteLocale,
             'siteLocaleLabel' => $localeLabels[$siteLocale],
             'localeLabels' => $localeLabels,
+            'accentChannel' => 'captcha',
             'bundles' => $bundles,
             'initial' => [
                 'provider' => $settings['provider'],
                 'builtin_mode' => $settings['builtin_mode'],
                 'builtin_theme' => $settings['builtin_theme'],
+                'builtin_accent' => $settings['builtin_accent'],
                 'language' => $settings['language'],
                 'turnstile_site_key' => $settings['turnstile_site_key'],
                 'has_secret_key' => trim((string) $settings['turnstile_secret_key']) !== '',
@@ -742,6 +817,15 @@ final class Oyiso_Registration_Captcha
         }
         if (function_exists('oyiso_can_access_settings_page') && !oyiso_can_access_settings_page()) {
             return;
+        }
+        $maintStyle = dirname(__DIR__, 2) . '/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css';
+        if (file_exists($maintStyle) && !wp_style_is('oyiso-wc-checkout-maintenance', 'enqueued')) {
+            wp_enqueue_style(
+                'oyiso-wc-checkout-maintenance',
+                plugins_url('../../plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css', __FILE__),
+                [],
+                (string) filemtime($maintStyle)
+            );
         }
         $baseUrl = plugin_dir_url(__FILE__) . 'assets/';
         $baseDir = __DIR__ . '/assets/';
@@ -1423,8 +1507,11 @@ final class Oyiso_Registration_Captcha
             : (string) ($settings['builtin_theme'] ?? 'light');
         $now = time();
         $sig = self::signTimestamp($scope, $now);
+        $accentStyle = !$useTurnstile && $provider === 'builtin'
+            ? ' style="' . esc_attr(self::buildAccentStyleVars((string) ($settings['builtin_accent'] ?? self::DEFAULT_BUILTIN_ACCENT))) . '"'
+            : '';
 
-        echo '<div class="oyiso-captcha-field" data-oyiso-captcha-scope="' . esc_attr($scope) . '" data-oyiso-captcha-provider="' . esc_attr($useTurnstile ? 'turnstile' : 'builtin') . '" data-oyiso-captcha-theme="' . esc_attr($theme) . '">';
+        echo '<div class="oyiso-captcha-field" data-oyiso-captcha-scope="' . esc_attr($scope) . '" data-oyiso-captcha-provider="' . esc_attr($useTurnstile ? 'turnstile' : 'builtin') . '" data-oyiso-captcha-theme="' . esc_attr($theme) . '"' . $accentStyle . '>';
 
         // Honeypot + signed render timestamp
         if (!empty($settings['honeypot_enabled'])) {

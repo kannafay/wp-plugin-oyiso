@@ -62,7 +62,7 @@ test('pure-JS sha256Hex and solvePow match Node crypto SHA-256 identically', t =
     assert.ok(digest.startsWith('000'), `digest "${digest}" must start with "000"`);
 });
 
-test('built-in slider blocks unverified submit, completes via pointer drag or keyboard, and populates valid PoW', t => {
+test('built-in slider blocks unverified submit, completes via pointer drag or keyboard, and populates valid PoW', async t => {
     const salt = 'abcdef01234567890123';
     const html = `
         <form id="reg-form">
@@ -96,9 +96,13 @@ test('built-in slider blocks unverified submit, completes via pointer drag or ke
     assert.equal(box.dataset.state, 'error');
     assert.equal(promptEl.textContent, '请先完成人机验证。');
 
-    // Keyboard ArrowRight 4x completes smoothly
+    // Keyboard ArrowRight 4x completes smoothly via non-blocking async PoW
     for (let i = 0; i < 4; i++) {
         handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    }
+    const deadline = Date.now() + 2000;
+    while (box.dataset.state !== 'verified' && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 15));
     }
     assert.equal(box.dataset.state, 'verified');
     assert.equal(promptEl.textContent, '验证通过');
@@ -206,10 +210,13 @@ test('Turnstile renders multiple independent slots and checkout #createaccount t
     dom.window.oyisoRegCaptchaRuntime.resetAllWidgets('wc_checkout_register');
     assert.deepEqual(resetIds, ['widget-1'], 'resets only the targeted checkout widget');
 
-    // CSS uses unified blue focus rings, offscreen honeypot positioning, and theme-proof button resets
-    assert.match(runtimeCss, /--oyiso-rc-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
+    // CSS uses GPU-composited scaleX fill, offscreen honeypot positioning, and universal theme-proof button resets
+    assert.match(runtimeCss, /--oyiso-rc-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.24\)/);
     assert.match(runtimeCss, /\.oyiso-captcha-hp\s*\{[\s\S]*left:\s*-9999px/);
+    assert.match(runtimeCss, /\.oyiso-captcha-fill\s*\{[\s\S]*transform:\s*scaleX\(0\);/);
     assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle\s*\{[\s\S]*position:\s*absolute !important;[\s\S]*padding:\s*0 !important;/);
+    assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle::before[\s\S]*content:\s*none !important;/);
+    assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-slider button\.oyiso-captcha-handle svg\s*\{[\s\S]*fill:\s*none !important;/);
     assert.match(runtimeCss, /\.oyiso-captcha-field \.oyiso-captcha-math button\.oyiso-captcha-refresh\s*\{[\s\S]*min-height:\s*26px !important;[\s\S]*padding:\s*0 !important;/);
     assert.match(runtimeCss, /\.oyiso-captcha-slider\s*\{[\s\S]*max-width:\s*100%;/);
 });
@@ -284,6 +291,7 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                     verifyAction: 'oyiso_captcha_preview_verify',
                     siteLocale: 'zh_CN',
                     localeLabels: { zh_CN: '简体中文', pl_PL: 'Polski', en_AU: 'English' },
+                    accentChannel: 'captcha',
                     bundles: {
                         zh_CN: {
                             humanVerification: '人机验证',
@@ -312,6 +320,7 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                         provider: 'builtin',
                         builtin_mode: 'slider',
                         builtin_theme: 'light',
+                        builtin_accent: '#3858e9',
                         language: 'site',
                         turnstile_site_key: '',
                         has_secret_key: false,
@@ -335,6 +344,7 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                         <input type="hidden" name="oyiso[oyiso_registration_captcha_options][provider]" value="builtin" />
                         <input type="hidden" name="oyiso[oyiso_registration_captcha_options][builtin_mode]" value="slider" />
                         <input type="hidden" name="oyiso[oyiso_registration_captcha_options][builtin_theme]" value="light" />
+                        <input type="color" name="oyiso[oyiso_registration_captcha_options][builtin_accent]" value="#3858e9" />
                         <input type="hidden" name="oyiso[oyiso_registration_captcha_options][language]" value="site" />
                         <input type="text" name="oyiso[oyiso_registration_captcha_options][turnstile_site_key]" value="" />
                         <input type="text" name="oyiso[oyiso_registration_captcha_options][turnstile_secret_key]" value="" />
@@ -362,10 +372,20 @@ test('settings preview widget switches languages, modes, themes, and runs real A
     assert.equal(document.querySelector('.oyiso-captcha-prompt').textContent, '向右拖动滑块完成验证');
     assert.equal(document.querySelector('[data-oyiso-captcha-preview-locale]').textContent, '简体中文');
 
-    // Keyboard complete triggers real PoW solve + preview server verify AJAX
+    // Live accent color broadcast updates built-in preview variables immediately
+    document.dispatchEvent(new window.CustomEvent('oyiso-captcha-accent-preview', { detail: '#059669' }));
+    await new Promise(r => setTimeout(r, 25));
+    const previewField = document.querySelector('.oyiso-captcha-preview-field');
+    assert.equal(previewField.dataset.oyisoCaptchaAccent, '#059669');
+    assert.equal(previewField.style.getPropertyValue('--oyiso-rc-primary'), '#059669');
+
+    // Keyboard complete triggers non-blocking PoW solve + preview server verify AJAX
     const handle = document.querySelector('.oyiso-captcha-handle');
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    await new Promise(r => setTimeout(r, 60));
+    const deadline = Date.now() + 2000;
+    while (document.querySelector('.oyiso-captcha-slider').dataset.state !== 'verified' && Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 20));
+    }
     assert.equal(document.querySelector('.oyiso-captcha-slider').dataset.state, 'verified');
     assert.match(document.querySelector('.oyiso-captcha-preview-status').textContent, /服务端校验通过/);
 

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Check, ChevronRight, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { SettingsButton, SettingsTooltip } from './form-controls';
+import { normalizeMaintenanceColor, previewEventName } from './checkout-maintenance-widgets';
+
+const DEFAULT_ACCENT = '#3858e9';
 
 const SHA_K = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -85,12 +88,50 @@ function sha256Hex(ascii) {
     return [h0, h1, h2, h3, h4, h5, h6, h7].map(word => ('00000000' + word.toString(16)).slice(-8)).join('');
 }
 
-function solvePow(salt, prefix = '000') {
-    for (let nonce = 0; nonce < 250000; nonce++) {
-        const token = nonce.toString(36);
-        if (sha256Hex(`${salt}:${token}`).startsWith(prefix)) return token;
-    }
-    return '';
+function solvePowAsync(salt, prefix = '000') {
+    return new Promise(resolve => {
+        let nonce = 0;
+        const limit = 250000;
+        const chunk = 450;
+
+        const step = () => {
+            const end = Math.min(limit, nonce + chunk);
+            for (; nonce < end; nonce++) {
+                const token = nonce.toString(36);
+                if (sha256Hex(`${salt}:${token}`).startsWith(prefix)) {
+                    resolve(token);
+                    return;
+                }
+            }
+            if (nonce < limit) {
+                window.setTimeout(step, 0);
+            } else {
+                resolve('');
+            }
+        };
+
+        if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => window.setTimeout(step, 0));
+        } else {
+            window.setTimeout(step, 0);
+        }
+    });
+}
+
+function computeCaptchaAccentVars(rawColor) {
+    const hex = normalizeMaintenanceColor(rawColor, DEFAULT_ACCENT);
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    return {
+        '--oyiso-rc-primary': hex,
+        '--oyiso-rc-primary-fg': lum > 0.62 ? '#141926' : '#ffffff',
+        '--oyiso-rc-primary-soft': `rgba(${r}, ${g}, ${b}, 0.14)`,
+        '--oyiso-rc-primary-soft-dark': `rgba(${r}, ${g}, ${b}, 0.22)`,
+        '--oyiso-rc-primary-border': `rgba(${r}, ${g}, ${b}, 0.46)`,
+        '--oyiso-rc-ring': `rgba(${r}, ${g}, ${b}, 0.24)`,
+    };
 }
 
 function resolveBrowserLocale(bundles, siteLocale) {
@@ -129,14 +170,29 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
     const verifyAction = data?.verifyAction || 'oyiso_captcha_preview_verify';
     const siteLocale = data?.siteLocale || 'en_AU';
     const localeLabels = data?.localeLabels || {};
+    const accentChannel = data?.accentChannel || 'captcha';
     const bundles = data?.bundles || {};
     const initial = data?.initial || {};
 
     const rootRef = useRef(null);
     const trackRef = useRef(null);
+    const fillRef = useRef(null);
+    const promptRef = useRef(null);
     const handleRef = useRef(null);
-    const dragRef = useRef({ active: false, startX: 0, startTime: 0, moves: 0, currentX: 0, keyProgress: 0 });
+    const dragRef = useRef({
+        active: false,
+        startX: 0,
+        originX: 0,
+        startTime: 0,
+        moves: 0,
+        currentX: 0,
+        pendingX: 0,
+        rafId: 0,
+        keyProgress: 0,
+        geom: { innerW: 254, handleW: 44, max: 210 },
+    });
     const reqSeqRef = useRef(0);
+    const sliderStateRef = useRef('idle');
 
     const readLive = useCallback(() => {
         const form = rootRef.current?.closest?.('form') || document.querySelector('#oyiso-settings-form, form');
@@ -157,10 +213,15 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         const hasSecret = secretEl && typeof secretEl.value === 'string'
             ? secretEl.value.trim() !== ''
             : Boolean(initial.has_secret_key);
+        const accentEl = findField('builtin_accent');
+        const rawAccent = accentEl && typeof accentEl.value === 'string' && accentEl.value !== ''
+            ? accentEl.value
+            : (initial.builtin_accent || DEFAULT_ACCENT);
         return {
             provider: readEnum('provider', initial.provider || 'builtin'),
             builtin_mode: readEnum('builtin_mode', initial.builtin_mode || 'slider'),
             builtin_theme: readEnum('builtin_theme', initial.builtin_theme || 'light'),
+            builtin_accent: normalizeMaintenanceColor(rawAccent, DEFAULT_ACCENT),
             language: readEnum('language', initial.language || 'site'),
             turnstile_site_key: siteKeyRaw.trim(),
             has_secret_key: hasSecret,
@@ -173,6 +234,7 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         provider: initial.provider || 'builtin',
         builtin_mode: initial.builtin_mode || 'slider',
         builtin_theme: initial.builtin_theme || 'light',
+        builtin_accent: normalizeMaintenanceColor(initial.builtin_accent, DEFAULT_ACCENT),
         language: initial.language || 'site',
         turnstile_site_key: initial.turnstile_site_key || '',
         has_secret_key: Boolean(initial.has_secret_key),
@@ -183,23 +245,31 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
     const [challenge, setChallenge] = useState(null);
     const [loadingChallenge, setLoadingChallenge] = useState(false);
     const [sliderState, setSliderState] = useState('idle'); // idle | dragging | verifying | verified | error
-    const [sliderX, setSliderX] = useState(0);
-    const [sliderAnimate, setSliderAnimate] = useState(false);
     const [mathAnswer, setMathAnswer] = useState('');
     const [verifying, setVerifying] = useState(false);
     const [statusNote, setStatusNote] = useState(null); // { tone: 'success'|'error', text: string }
 
+    sliderStateRef.current = sliderState;
+
     useEffect(() => {
         const form = rootRef.current?.closest?.('form') || document.querySelector('#oyiso-settings-form, form');
+        const accentEvent = previewEventName(accentChannel, 'accent');
         const sync = () => {
             const next = readLive();
             setLive(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
         };
+        const onAccentPreview = event => {
+            if (typeof event.detail !== 'string') return;
+            const nextAccent = normalizeMaintenanceColor(event.detail, DEFAULT_ACCENT);
+            setLive(prev => (prev.builtin_accent === nextAccent ? prev : { ...prev, builtin_accent: nextAccent }));
+        };
         sync();
         const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(sync) : 0;
+        document.addEventListener(accentEvent, onAccentPreview);
         if (!form) {
             return () => {
                 if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+                document.removeEventListener(accentEvent, onAccentPreview);
             };
         }
         form.addEventListener('change', sync);
@@ -208,11 +278,12 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         form.addEventListener('reset', onReset);
         return () => {
             if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+            document.removeEventListener(accentEvent, onAccentPreview);
             form.removeEventListener('change', sync);
             form.removeEventListener('input', sync);
             form.removeEventListener('reset', onReset);
         };
-    }, [readLive, revertEpoch]);
+    }, [readLive, revertEpoch, accentChannel]);
 
     const activeLocale = useMemo(() => {
         if (live.language === 'auto') return resolveBrowserLocale(bundles, siteLocale);
@@ -221,17 +292,65 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
     }, [live.language, bundles, siteLocale]);
 
     const i18n = bundles[activeLocale] || bundles[siteLocale] || DEFAULT_BUNDLE;
+    const accentVars = useMemo(() => computeCaptchaAccentVars(live.builtin_accent), [live.builtin_accent]);
+
+    const measureSlider = useCallback(() => {
+        const trackW = trackRef.current?.clientWidth || 260;
+        const handleW = handleRef.current?.offsetWidth || 44;
+        const innerW = Math.max(handleW + 40, trackW - 6);
+        const max = Math.max(40, innerW - handleW);
+        dragRef.current.geom = { innerW, handleW, max };
+        return dragRef.current.geom;
+    }, []);
+
+    const applySliderDom = useCallback((px, animate, isDragging = false) => {
+        const d = dragRef.current;
+        const { innerW, handleW, max } = d.geom;
+        const clamped = Math.max(0, Math.min(max, px));
+        d.currentX = clamped;
+        const ratio = max > 0 ? clamped / max : 0;
+        const fillScale = clamped <= 0
+            ? 0
+            : clamped >= max
+                ? 1
+                : Math.min(1, (clamped + handleW * 0.5) / innerW);
+        const spring = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+        if (handleRef.current) {
+            handleRef.current.style.transition = animate
+                ? `${spring}, background-color 160ms ease, color 160ms ease, box-shadow 150ms ease`
+                : 'background-color 120ms ease, color 120ms ease, box-shadow 120ms ease';
+            handleRef.current.style.transform = `translate3d(${clamped.toFixed(2)}px, 0, 0)`;
+            handleRef.current.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+        }
+        if (fillRef.current) {
+            fillRef.current.style.transition = animate ? `${spring}, background-color 180ms ease` : 'none';
+            fillRef.current.style.transform = `scaleX(${fillScale.toFixed(4)})`;
+        }
+        if (promptRef.current) {
+            promptRef.current.style.opacity = isDragging ? String(Math.max(0, 1 - ratio * 1.65).toFixed(3)) : '';
+        }
+    }, []);
 
     const loadChallenge = useCallback(async mode => {
         if (!ajaxUrl || !nonce) return;
         const seq = ++reqSeqRef.current;
+        const d = dragRef.current;
+        if (d.rafId && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(d.rafId);
+        }
+        d.active = false;
+        d.rafId = 0;
+        d.currentX = 0;
+        d.pendingX = 0;
+        d.originX = 0;
+        d.keyProgress = 0;
+        d.moves = 0;
         setLoadingChallenge(true);
         setSliderState('idle');
-        setSliderX(0);
-        setSliderAnimate(true);
         setMathAnswer('');
         setStatusNote(null);
-        dragRef.current = { active: false, startX: 0, startTime: 0, moves: 0, currentX: 0, keyProgress: 0 };
+        measureSlider();
+        applySliderDom(0, true, false);
 
         const body = new URLSearchParams();
         body.set('action', challengeAction);
@@ -251,18 +370,12 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         } finally {
             if (seq === reqSeqRef.current) setLoadingChallenge(false);
         }
-    }, [ajaxUrl, nonce, challengeAction]);
+    }, [ajaxUrl, nonce, challengeAction, measureSlider, applySliderDom]);
 
     useEffect(() => {
         if (live.provider !== 'builtin') return;
         loadChallenge(live.builtin_mode);
     }, [live.provider, live.builtin_mode, loadChallenge]);
-
-    const maxOffset = useCallback(() => {
-        const trackW = trackRef.current?.clientWidth || 260;
-        const handleW = handleRef.current?.offsetWidth || 36;
-        return Math.max(40, trackW - handleW - 8);
-    }, []);
 
     const verifyOnServer = useCallback(async payload => {
         if (!ajaxUrl || !nonce || !challenge?.id) return { ok: false, message: '缺少服务端挑战令牌' };
@@ -290,22 +403,29 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
     }, [ajaxUrl, nonce, verifyAction, challenge, live.language, i18n]);
 
     const completeSlider = useCallback(async (elapsedMs, moveCount) => {
+        if (sliderStateRef.current === 'verified' || sliderStateRef.current === 'verifying') return;
+        const d = dragRef.current;
+        if (d.rafId && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(d.rafId);
+            d.rafId = 0;
+        }
+        d.active = false;
+        const geom = measureSlider();
         if (!challenge?.salt) {
             setSliderState('error');
-            setSliderX(0);
-            setSliderAnimate(true);
+            applySliderDom(0, true, false);
             return;
         }
+
         setSliderState('verifying');
-        setSliderAnimate(true);
-        setSliderX(maxOffset());
+        applySliderDom(geom.max, true, false);
 
         const t0 = performance.now ? performance.now() : Date.now();
-        const pow = solvePow(challenge.salt, challenge.prefix || '000');
+        const pow = await solvePowAsync(challenge.salt, challenge.prefix || '000');
         const powMs = Math.max(1, Math.round((performance.now ? performance.now() : Date.now()) - t0));
         if (!pow) {
             setSliderState('error');
-            setSliderX(0);
+            applySliderDom(0, true, false);
             setStatusNote({ tone: 'error', text: i18n.failed });
             return;
         }
@@ -319,67 +439,93 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         });
         if (res.ok) {
             setSliderState('verified');
+            const latestGeom = measureSlider();
+            applySliderDom(latestGeom.max, true, false);
             setStatusNote({
                 tone: 'success',
                 text: `服务端校验通过（PoW ${powMs}ms · 单次令牌已销毁）`,
             });
         } else {
             setSliderState('error');
-            setSliderX(0);
+            applySliderDom(0, true, false);
             setStatusNote({ tone: 'error', text: res.message });
             window.setTimeout(() => loadChallenge('slider'), 700);
         }
-    }, [challenge, maxOffset, verifyOnServer, i18n, loadChallenge]);
+    }, [challenge, measureSlider, applySliderDom, verifyOnServer, i18n, loadChallenge]);
 
     useEffect(() => {
         const onMove = event => {
             const d = dragRef.current;
             if (!d.active) return;
             d.moves++;
-            const max = maxOffset();
-            const clamped = Math.max(0, Math.min(max, event.clientX - d.startX));
-            d.currentX = clamped;
-            setSliderAnimate(false);
-            setSliderX(clamped);
-            if (clamped >= max * 0.94) {
+            const nextX = d.originX + (event.clientX - d.startX);
+            d.pendingX = nextX;
+            if (nextX >= d.geom.max - 2) {
                 d.active = false;
                 completeSlider(Date.now() - d.startTime, d.moves);
+                return;
+            }
+            if (!d.rafId) {
+                if (typeof window.requestAnimationFrame === 'function') {
+                    d.rafId = window.requestAnimationFrame(() => {
+                        d.rafId = 0;
+                        if (d.active) {
+                            applySliderDom(d.pendingX, false, true);
+                        }
+                    });
+                } else {
+                    applySliderDom(d.pendingX, false, true);
+                }
             }
         };
         const onUp = () => {
             const d = dragRef.current;
             if (!d.active) return;
             d.active = false;
-            const max = maxOffset();
-            if (d.currentX >= max * 0.94) {
+            if (d.rafId && typeof window.cancelAnimationFrame === 'function') {
+                window.cancelAnimationFrame(d.rafId);
+                d.rafId = 0;
+            }
+            if (d.currentX >= d.geom.max * 0.90) {
                 completeSlider(Date.now() - d.startTime, d.moves);
             } else {
                 setSliderState('idle');
-                setSliderAnimate(true);
-                setSliderX(0);
+                applySliderDom(0, true, false);
+            }
+        };
+        const onResize = () => {
+            if (sliderStateRef.current === 'verified' || sliderStateRef.current === 'verifying') {
+                const geom = measureSlider();
+                applySliderDom(geom.max, false, false);
             }
         };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
+        window.addEventListener('resize', onResize);
         return () => {
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
             window.removeEventListener('pointercancel', onUp);
+            window.removeEventListener('resize', onResize);
         };
-    }, [maxOffset, completeSlider]);
+    }, [completeSlider, applySliderDom, measureSlider]);
 
     function handlePointerDown(event) {
         if (sliderState === 'verified' || sliderState === 'verifying' || loadingChallenge) return;
         if (event.button !== undefined && event.button !== 0) return;
-        dragRef.current = {
-            active: true,
-            startX: event.clientX,
-            startTime: Date.now(),
-            moves: 1,
-            currentX: 0,
-            keyProgress: 0,
-        };
+        const d = dragRef.current;
+        if (d.rafId && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(d.rafId);
+            d.rafId = 0;
+        }
+        measureSlider();
+        d.active = true;
+        d.originX = d.currentX;
+        d.startX = event.clientX;
+        d.startTime = Date.now();
+        d.moves = 1;
+        d.keyProgress = 0;
         setSliderState('dragging');
         setStatusNote(null);
         if (typeof handleRef.current?.setPointerCapture === 'function' && event.pointerId !== undefined) {
@@ -390,23 +536,21 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
 
     function handleSliderKeyDown(event) {
         if (sliderState === 'verified' || sliderState === 'verifying' || loadingChallenge) return;
-        const max = maxOffset();
+        const geom = measureSlider();
         const d = dragRef.current;
         if (event.key === 'ArrowRight') {
             event.preventDefault();
             if (!d.startTime) d.startTime = Date.now();
             d.moves += 2;
             d.keyProgress = Math.min(1, d.keyProgress + 0.25);
-            setSliderAnimate(true);
-            setSliderX(max * d.keyProgress);
+            applySliderDom(geom.max * d.keyProgress, true, false);
             if (d.keyProgress >= 0.99) {
                 completeSlider(Math.max(220, Date.now() - d.startTime), Math.max(4, d.moves));
             }
         } else if (event.key === 'ArrowLeft') {
             event.preventDefault();
             d.keyProgress = Math.max(0, d.keyProgress - 0.25);
-            setSliderAnimate(true);
-            setSliderX(max * d.keyProgress);
+            applySliderDom(geom.max * d.keyProgress, true, false);
         } else if (event.key === 'Enter' || event.key === ' ' || event.key === 'End') {
             event.preventDefault();
             completeSlider(260, 5);
@@ -421,7 +565,6 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         } else {
             setStatusNote({ tone: 'error', text: res.message });
         }
-        // Single-use challenge was consumed on verify; issue a fresh one right after feedback
         const body = new URLSearchParams();
         body.set('action', challengeAction);
         body.set('nonce', nonce);
@@ -436,8 +579,6 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         } catch { /* ignore */ }
     }
 
-    const handleW = handleRef.current?.offsetWidth || 36;
-    const pct = Math.min(100, Math.round((sliderX / maxOffset()) * 100));
     const sliderPrompt = sliderState === 'verified'
         ? i18n.verified
         : sliderState === 'verifying'
@@ -459,6 +600,8 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                             className="oyiso-captcha-field oyiso-captcha-preview-field"
                             data-oyiso-captcha-provider="builtin"
                             data-oyiso-captcha-theme={live.builtin_theme}
+                            data-oyiso-captcha-accent={live.builtin_accent}
+                            style={accentVars}
                         >
                             {live.builtin_mode === 'math' ? (
                                 <div className="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">
@@ -507,14 +650,8 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                                     data-state={sliderState}
                                 >
                                     <div ref={trackRef} className="oyiso-captcha-track">
-                                        <div
-                                            className="oyiso-captcha-fill"
-                                            style={{
-                                                width: sliderState === 'verified' ? '100%' : `${sliderX > 0 ? sliderX + handleW / 2 + 3 : 0}px`,
-                                                transition: sliderAnimate ? 'width 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-                                            }}
-                                        />
-                                        <span className="oyiso-captcha-prompt" aria-live="polite">{sliderPrompt}</span>
+                                        <div ref={fillRef} className="oyiso-captcha-fill" />
+                                        <span ref={promptRef} className="oyiso-captcha-prompt" aria-live="polite">{sliderPrompt}</span>
                                         <button
                                             ref={handleRef}
                                             type="button"
@@ -522,19 +659,14 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                                             role="slider"
                                             aria-valuemin={0}
                                             aria-valuemax={100}
-                                            aria-valuenow={sliderState === 'verified' ? 100 : pct}
+                                            aria-valuenow={sliderState === 'verified' ? 100 : 0}
                                             aria-label={i18n.slidePrompt}
                                             disabled={sliderState === 'verified' || loadingChallenge}
-                                            style={{
-                                                transform: `translateX(${sliderX}px)`,
-                                                transition: sliderAnimate ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-                                            }}
                                             onPointerDown={handlePointerDown}
                                             onKeyDown={handleSliderKeyDown}
                                         >
-                                            {sliderState === 'verified'
-                                                ? <Check size={16} strokeWidth={2.5} aria-hidden="true" />
-                                                : <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" />}
+                                            <ChevronRight className="oyiso-captcha-icon-arrow" size={17} strokeWidth={2.2} aria-hidden="true" />
+                                            <Check className="oyiso-captcha-icon-check" size={17} strokeWidth={2.5} aria-hidden="true" />
                                         </button>
                                     </div>
                                 </div>
