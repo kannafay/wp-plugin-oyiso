@@ -49,7 +49,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'step' => 1,
                                 'unit' => '岁',
                                 'default' => $defaults['age_minimum'],
-                                'desc' => '文案中的 {age} 占位符将自动替换为该数值。',
+                                'desc' => '文案中的 <code class="oyiso-copy-code">{age}</code> 占位符将自动替换为该数值。',
                                 'dependency' => ['age_enabled', '==', true],
                             ],
                             [
@@ -66,7 +66,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'title' => '验证说明',
                                 'default' => $defaults['age_message'],
                                 'height' => '100px',
-                                'desc' => '支持可视化编辑与 {age} 占位符；留空时自动使用站点语言默认文案。',
+                                'desc' => '支持可视化编辑与 <code class="oyiso-copy-code">{age}</code> 占位符；留空时自动使用站点语言默认文案。',
                                 'dependency' => ['age_enabled', '==', true],
                             ],
                             [

@@ -3346,3 +3346,39 @@ test('batch flat dependent rows reveal all before measuring and font metrics pre
         }
     }
 });
+
+test('inline code.oyiso-copy-code in setting descriptions upgrades to click-to-copy button with feedback', async t => {
+    const f = createFixture(t, {
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-number" data-setting-id="age_minimum">
+                <div class="oyiso-setting-title"><span class="oyiso-setting-label">法定最低年龄</span></div>
+                <div class="oyiso-setting-body">
+                    <p class="oyiso-setting-description">文案中的 <code class="oyiso-copy-code">{age}</code> 占位符将自动替换为该数值。</p>
+                </div>
+            </div>
+        `,
+    });
+    await settle();
+
+    const copiedTexts = [];
+    Object.defineProperty(f.window.navigator, 'clipboard', {
+        configurable: true,
+        value: {
+            writeText: async value => {
+                copiedTexts.push(value);
+            },
+        },
+    });
+
+    const chip = f.document.querySelector('[data-setting-id="age_minimum"] button.oyiso-copy-code');
+    assert.ok(chip, 'code.oyiso-copy-code upgrades into button.oyiso-copy-code');
+    assert.equal(chip.querySelector('code')?.textContent, '{age}');
+    assert.equal(chip.getAttribute('title'), null, 'uses Base UI tooltip instead of native title attribute');
+
+    chip.click();
+    await settle();
+
+    assert.deepEqual(copiedTexts, ['{age}']);
+    assert.equal(chip.getAttribute('data-copied'), 'true');
+    assert.match(f.document.body.textContent, /已复制 \{age\}/);
+});

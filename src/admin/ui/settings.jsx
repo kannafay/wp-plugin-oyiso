@@ -5,7 +5,7 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Toast } from '@base-ui/react/toast';
-import { Check, ChevronDown, ChevronRight, CircleAlert, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, CircleAlert, Copy, Ellipsis, LoaderCircle, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { SettingsSegmentedTabs, SettingsTooltip, SettingsTooltipProvider } from './form-controls';
 import { SettingControl, renderSettingsTabIcon, syncSettingDependencies } from './setting-controls';
 import { MobileSettingsMenu, SidebarMenu } from './settings-navigation';
@@ -28,6 +28,71 @@ function readOverviewAutoRefresh() {
         }
     } catch { /* ignore storage errors */ }
     return 5;
+}
+
+function copyTextToClipboard(value) {
+    const str = String(value ?? '');
+    if (!str) return Promise.resolve(false);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(str).then(() => true, () => fallbackCopyText(str));
+    }
+    return Promise.resolve(fallbackCopyText(str));
+}
+
+function fallbackCopyText(value) {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-9999px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { copied = false; } finally { area.remove(); }
+    return copied;
+}
+
+function CopyCodeChip({ value, onNotify }) {
+    const [copied, setCopied] = useState(false);
+    const timerRef = useRef(0);
+
+    useEffect(() => () => {
+        if (timerRef.current) clearTimeout(timerRef.current);
+    }, []);
+
+    async function handleCopy() {
+        const ok = await copyTextToClipboard(value);
+        if (!ok) {
+            onNotify?.(`复制 ${value} 失败，请手动复制`, 'error');
+            return;
+        }
+        setCopied(true);
+        onNotify?.(`已复制 ${value}`, 'success');
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => {
+            timerRef.current = 0;
+            setCopied(false);
+        }, 1600);
+    }
+
+    return (
+        <SettingsTooltip content={copied ? '已复制' : '点击复制'}>
+            <button
+                type="button"
+                className="oyiso-copy-code"
+                data-copied={copied ? 'true' : undefined}
+                aria-label={copied ? `已复制 ${value}` : `复制 ${value}`}
+                onClick={handleCopy}
+            >
+                <code>{value}</code>
+                {copied
+                    ? <Check size={11} strokeWidth={2.3} className="oyiso-copy-code-icon" aria-hidden="true" />
+                    : <Copy size={11} strokeWidth={1.9} className="oyiso-copy-code-icon" aria-hidden="true" />}
+            </button>
+        </SettingsTooltip>
+    );
 }
 
 function HeaderActions({ saving, unsaved, onRevert, reset, menuTrigger, pageEditable }) {
@@ -999,6 +1064,25 @@ function Settings({ schema, config, form }) {
     const fieldHosts = useMemo(() => new Map([...form.querySelectorAll('[data-setting-control]')].map(el => [el.dataset.settingControl, el])), [form]);
     const advancedHost = useMemo(() => form.querySelector('#oyiso-agent-advanced'), [form]);
     const advancedFields = useMemo(() => form.querySelector('#oyiso-agent-advanced-fields'), [form]);
+    const copyCodeTargets = useMemo(() => {
+        const items = [];
+        let index = 0;
+        for (const node of [...form.querySelectorAll('code.oyiso-copy-code, .oyiso-copy-code-host')]) {
+            if (node.classList.contains('oyiso-copy-code-host')) {
+                const val = (node.dataset.copyValue || '').trim();
+                if (val) items.push({ key: 'copy-code-' + index++, host: node, value: val });
+                continue;
+            }
+            const val = (node.textContent || '').trim();
+            if (!val || !node.parentNode) continue;
+            const host = document.createElement('span');
+            host.className = 'oyiso-copy-code-host';
+            host.dataset.copyValue = val;
+            node.parentNode.replaceChild(host, node);
+            items.push({ key: 'copy-code-' + index++, host, value: val });
+        }
+        return items;
+    }, [form]);
     const dependentDisclosures = useMemo(() => (
         [...form.querySelectorAll('[data-setting-collapsible]')].map(host => {
             const key = host.dataset.settingCollapsible;
@@ -2616,6 +2700,12 @@ function Settings({ schema, config, form }) {
         item.key
     )), [dependentDisclosures, errors, saving]);
 
+    const copyCodePortals = useMemo(() => copyCodeTargets.map(item => createPortal(
+        <CopyCodeChip value={item.value} onNotify={handleControlNotify} />,
+        item.host,
+        item.key
+    )), [copyCodeTargets, handleControlNotify]);
+
     const tabPortals = useMemo(() => schema.tabs.map(tab => {
         const host = document.getElementById(tab.key);
         if (!host) return null;
@@ -2683,6 +2773,7 @@ function Settings({ schema, config, form }) {
             {fieldPortals}
             {advancedPortal}
             {disclosurePortals}
+            {copyCodePortals}
             {tabPortals}
             {Object.entries(errors).map(([id, message]) => {
                 const escaped = CSS.escape(id);
