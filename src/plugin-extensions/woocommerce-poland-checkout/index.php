@@ -401,7 +401,11 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                 return;
             }
             wp_enqueue_style('oyiso-poland-checkout', plugins_url('assets/checkout.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/checkout.css'));
-            wp_enqueue_script('oyiso-poland-checkout', plugins_url('assets/checkout.js', __FILE__), ['jquery', 'wp-data', 'wc-blocks-data-store', 'wc-blocks-checkout-events'], (string) filemtime(__DIR__ . '/assets/checkout.js'), true);
+            $deps = ['jquery'];
+            if (has_block('woocommerce/checkout')) {
+                $deps = array_merge($deps, ['wp-data', 'wc-blocks-data-store', 'wc-blocks-checkout-events']);
+            }
+            wp_enqueue_script('oyiso-poland-checkout', plugins_url('assets/checkout.js', __FILE__), $deps, (string) filemtime(__DIR__ . '/assets/checkout.js'), true);
             wp_localize_script('oyiso-poland-checkout', 'oyisoPolandCheckout', [
                 'otherPhoneRequired' => get_option('woocommerce_checkout_phone_field') === 'required',
                 'phoneError' => self::PHONE_ERROR,

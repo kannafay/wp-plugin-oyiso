@@ -304,11 +304,12 @@ final class Oyiso_WC_Checkout_Maintenance
     {
         wp_enqueue_style(self::ASSET_HANDLE, plugins_url('assets/checkout-maintenance.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/checkout-maintenance.css'));
         wp_enqueue_script(self::ASSET_HANDLE, plugins_url('assets/checkout-maintenance.js', __FILE__), $dependencies, (string) filemtime(__DIR__ . '/assets/checkout-maintenance.js'), true);
+        $enabled = self::isEnabled();
         $config = [
-            'enabled' => self::isEnabled(),
+            'enabled' => $enabled,
             'defaults' => self::getDefaults(),
             'templates' => array_keys(self::getTemplateOptions()),
-            'settings' => self::prepareSettings(self::getSettings()),
+            'settings' => ($enabled || is_admin()) ? self::prepareSettings(self::getSettings()) : null,
             'settingsRoot' => 'oyiso[' . self::OPTION_SETTINGS . ']',
             'statusUrl' => rest_url('oyiso/v1/checkout-maintenance'),
         ];

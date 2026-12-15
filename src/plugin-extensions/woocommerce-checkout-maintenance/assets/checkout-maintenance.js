@@ -7,6 +7,7 @@
     const dialog = document.getElementById('oyiso-checkout-maintenance-dialog');
     if (!dialog) return;
 
+    const contentEl = dialog.querySelector('.oyiso-checkout-maintenance-dialog__content');
     const title = dialog.querySelector('.oyiso-checkout-maintenance-dialog__title');
     const message = dialog.querySelector('.oyiso-checkout-maintenance-dialog__message');
     const button = dialog.querySelector('.oyiso-checkout-maintenance-dialog__button');
@@ -15,7 +16,9 @@
     let previousFocus = null;
     let pendingConfirm = null;
     let confirmedOnce = false;
+    let confirmResetTimer = null;
     let skipRestoreFocus = false;
+    let backdropPointerDown = false;
 
     function normalizeColor(value) {
         if (typeof value !== 'string' || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value.trim())) return config.defaults.accent;
@@ -107,21 +110,27 @@
         dialog.dataset.template = templates.includes(resolvedTemplate) ? resolvedTemplate : 'default';
         dialog.dataset.theme = resolvedTheme;
         applyColor(content.accent);
-        if (dialog.open) return;
+        if (contentEl) contentEl.scrollTop = 0;
+        if (dialog.open || dialog.hasAttribute('open')) return;
 
         previousFocus = focusOrigin || document.activeElement;
         if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open', '');
+        else {
+            dialog.setAttribute('open', '');
+            dialog.setAttribute('aria-modal', 'true');
+        }
         document.documentElement.classList.add('oyiso-checkout-maintenance-open');
-        button.focus({ preventScroll: true });
+        const initialFocus = (isConfirm && cancelButton && !cancelButton.hidden) ? cancelButton : button;
+        if (initialFocus && typeof initialFocus.focus === 'function') initialFocus.focus({ preventScroll: true });
     }
 
     function finishClose() {
         document.documentElement.classList.remove('oyiso-checkout-maintenance-open');
+        dialog.removeAttribute('aria-modal');
         const restore = !skipRestoreFocus;
         skipRestoreFocus = false;
         pendingConfirm = null;
-        if (restore && previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+        if (restore && previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus({ preventScroll: true });
         previousFocus = null;
     }
 
@@ -133,8 +142,18 @@
         }
     }
 
+    function isOutsideDialogBounds(event) {
+        const bounds = dialog.getBoundingClientRect();
+        return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
+    }
+
     dialog.addEventListener('close', finishClose);
+    dialog.addEventListener('pointerdown', function (event) {
+        backdropPointerDown = event.target === dialog && isOutsideDialogBounds(event);
+    });
     dialog.addEventListener('click', function (event) {
+        const wasBackdropDown = backdropPointerDown;
+        backdropPointerDown = false;
         if (event.target.closest('[data-oyiso-maintenance-confirm]') && pendingConfirm) {
             const action = pendingConfirm;
             pendingConfirm = null;
@@ -144,13 +163,14 @@
             return;
         }
         if (event.target.closest('[data-oyiso-maintenance-close]')) closeDialog();
-        else if (event.target === dialog) {
-            const bounds = dialog.getBoundingClientRect();
-            if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeDialog();
+        else if (event.target === dialog && wasBackdropDown && isOutsideDialogBounds(event)) {
+            closeDialog();
         }
     });
-    dialog.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && typeof dialog.close !== 'function') closeDialog();
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && typeof dialog.close !== 'function' && (dialog.open || dialog.hasAttribute('open'))) {
+            closeDialog();
+        }
     });
 
     function showClassicNotice() {
@@ -184,7 +204,7 @@
         try {
             if (response && typeof response.clone === 'function') {
                 // Blocks requests a raw Response to read nonce headers. Read a clone without consuming its body.
-                if (!response.ok || /\/batch(?:[/?]|$)/.test(options.path || options.url || '')) showStoreApiResponse(await response.clone().json());
+                if (!response.ok || /\/batch(?:[/?&]|$)|%2Fbatch(?:%2F|%3F|&|$)/i.test(options.path || options.url || '')) showStoreApiResponse(await response.clone().json());
             } else showStoreApiResponse(response);
         } catch (error) { /* A preview/DOM failure must never replace WooCommerce's original response. */ }
     }
@@ -225,29 +245,37 @@
             .finally(function () { statusRequest = null; });
     }
 
-    function interceptConfirmSubmit(event, replay) {
+    function interceptConfirmSubmit(event, focusOrigin, replay) {
         if (!isConfirmModeActive()) return false;
-        if (confirmedOnce) {
-            confirmedOnce = false;
-            return false;
-        }
+        // Keep confirmedOnce true across the synchronous click -> submit replay pair on <button type="submit">.
+        if (confirmedOnce) return false;
         event.preventDefault();
         event.stopImmediatePropagation();
-        openDialog(Object.assign({}, config.settings, { mode: 'confirm' }), event.target, function () {
+        openDialog(Object.assign({}, config.settings, { mode: 'confirm' }), focusOrigin, function () {
             confirmedOnce = true;
-            replay();
-            window.setTimeout(function () { confirmedOnce = false; }, 0);
+            window.clearTimeout(confirmResetTimer);
+            try {
+                replay();
+            } finally {
+                confirmResetTimer = window.setTimeout(function () { confirmedOnce = false; }, 0);
+            }
         });
         return true;
     }
 
+    function findCheckoutSubmitButton(form) {
+        if (!form || typeof form.querySelector !== 'function') return null;
+        return form.querySelector('#place_order, .wc-block-components-checkout-place-order-button');
+    }
+
     document.addEventListener('submit', function (event) {
         if (!event.target || !event.target.matches('form.checkout, form.wc-block-checkout__form')) return;
-        if (event.target.matches('form.checkout') && isConfirmModeActive()) {
+        if (isConfirmModeActive()) {
             const form = event.target;
-            interceptConfirmSubmit(event, function () {
-                const orderBtn = form.querySelector('#place_order');
-                if (orderBtn && !orderBtn.disabled) {
+            const focusTarget = findCheckoutSubmitButton(form) || document.activeElement;
+            interceptConfirmSubmit(event, focusTarget, function () {
+                const orderBtn = findCheckoutSubmitButton(form);
+                if (orderBtn && orderBtn.isConnected && !orderBtn.disabled && orderBtn.getAttribute('aria-disabled') !== 'true') {
                     orderBtn.click();
                 } else if (typeof form.requestSubmit === 'function') {
                     form.requestSubmit();
@@ -327,8 +355,13 @@
         if (orderButton) {
             if (isConfirmModeActive()) {
                 if (orderButton.disabled || orderButton.getAttribute('aria-disabled') === 'true') return;
-                interceptConfirmSubmit(event, function () {
-                    orderButton.click();
+                interceptConfirmSubmit(event, orderButton, function () {
+                    const liveBtn = orderButton.isConnected
+                        ? orderButton
+                        : document.querySelector('form.checkout #place_order, .wc-block-components-checkout-place-order-button');
+                    if (liveBtn && !liveBtn.disabled && liveBtn.getAttribute('aria-disabled') !== 'true') {
+                        liveBtn.click();
+                    }
                 });
                 return;
             }

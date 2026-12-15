@@ -80,14 +80,17 @@
                     ? ($field.is($postcode) ? 'form-row-first' : 'form-row-last')
                     : 'form-row-wide');
             });
+            var $addressInput = $address.find('input');
             if (!$address.data('oyiso-original-label')) {
                 $address.data('oyiso-original-label', $address.children('label').html());
+                $address.data('oyiso-original-placeholder', $addressInput.attr('placeholder') || '');
             }
             if (poland) {
                 $address.children('label').html('Ulica <abbr class="required" title="wymagane">*</abbr>');
-                $address.find('input').attr('placeholder', 'np. Marszałkowska');
+                $addressInput.attr('placeholder', 'np. Marszałkowska');
             } else {
                 $address.children('label').html($address.data('oyiso-original-label'));
+                $addressInput.attr('placeholder', $address.data('oyiso-original-placeholder') || '');
             }
             if (group === 'billing') {
                 setRequired($('#billing_phone_field'), poland || Boolean(window.oyisoPolandCheckout && window.oyisoPolandCheckout.otherPhoneRequired));
