@@ -190,7 +190,11 @@ test('elementor-widgets supports per-widget toggle registry, scoped SVG IDs, dar
     const settingsPhp = fs.readFileSync(widgetsSettingsPhpPath, 'utf8');
     assert.match(settingsPhp, /'id'\s*=>\s*'oyiso_elementor_widgets_options'/);
     assert.match(settingsPhp, /'type'\s*=>\s*'fieldset'/);
+    assert.match(settingsPhp, /'class'\s*=>\s*'oyiso-switcher-grid'/);
     assert.match(settingsPhp, /'dependency'\s*=>\s*\['opt-elementor-widgets',\s*'==',\s*true\]/);
+
+    const settingsCss = fs.readFileSync(path.join(rootDir, 'src/admin/assets/settings.css'), 'utf8');
+    assert.match(settingsCss, /\.oyiso-switcher-grid[\s\S]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(180px,\s*1fr\)\);/);
 
     const displayPhp = fs.readFileSync(couponDisplayPhpPath, 'utf8');
     assert.match(displayPhp, /preg_replace\('\/\\bid="\(oyiso-\[a-z0-9-\]\+\)"\/i'/);

@@ -35,6 +35,7 @@ function oyiso_elementor_widgets_get_fields(): array
         [
             'id'         => 'oyiso_elementor_widgets_options',
             'type'       => 'fieldset',
+            'class'      => 'oyiso-switcher-grid',
             'title'      => 'Elementor 小部件配置',
             'dependency' => ['opt-elementor-widgets', '==', true],
             'fields'     => $widget_fields,

@@ -9948,6 +9948,100 @@ body.oyiso-welcome-open {
     }
 }
 
+/* ==========================================================================
+   Reusable Switcher Card Grid (e.g. Elementor Widgets toggle grid)
+   ========================================================================== */
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    padding: 2px 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher,
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > :nth-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])),
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > :nth-last-child(1 of .oyiso-setting:not(.hidden, .oyiso-setting-dependent-hidden, [hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: var(--oyiso-bg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.03);
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:hover {
+    border-color: #c5d1e5;
+    background: #fbfcff;
+}
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:has(.oyiso-switch[data-checked]) {
+    border-color: rgba(56, 88, 233, 0.24);
+    background: linear-gradient(180deg, rgba(56, 88, 233, 0.035) 0%, var(--oyiso-bg) 62%);
+}
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:has(.oyiso-switch[data-checked]):hover {
+    border-color: rgba(56, 88, 233, 0.38);
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher > .oyiso-setting-title {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    min-block-size: 22px;
+    padding: 0;
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher > .oyiso-setting-title > .oyiso-setting-label {
+    padding: 0;
+    color: var(--oyiso-fg);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher > .oyiso-setting-body,
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher > .oyiso-setting-body > [data-setting-control],
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher .oyiso-setting-toggle {
+    display: contents;
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher .oyiso-switch {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+    margin: 0;
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher .oyiso-switch-label {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+    color: var(--oyiso-muted-fg);
+    font-size: 12.5px;
+    line-height: 1.55;
+    transition: opacity 160ms ease;
+}
+
+.oyiso-settings .oyiso-switcher-grid [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-switcher:has(.oyiso-switch:not([data-checked])) .oyiso-switch-label {
+    opacity: 0.72;
+}
+
+.oyiso-settings .oyiso-switcher-grid .oyiso-dependent-disclosure-panel [data-setting-collapsible-body] > .oyiso-setting.oyiso-setting-locate-target::after {
+    inset: -3px;
+    border-radius: calc(var(--oyiso-radius-lg) + 3px);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .oyiso-settings *,
     .oyiso-settings-popup,
