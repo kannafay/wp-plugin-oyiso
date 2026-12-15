@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Popover } from '@base-ui/react/popover';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, Extension, useEditor } from '@tiptap/react';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import {
     Bold,
@@ -40,6 +42,62 @@ function parseEditorHeight(height) {
     return Number.isFinite(parsed) && parsed >= 100 ? parsed : 180;
 }
 
+function resolveFieldTokens(field) {
+    const raw = [];
+    if (Array.isArray(field?.tokens)) raw.push(...field.tokens);
+    if (field?.variables && typeof field.variables === 'object') {
+        raw.push(...Object.keys(field.variables));
+    }
+    return [...new Set(raw.map(item => String(item ?? '').trim()).filter(Boolean))]
+        .sort((a, b) => b.length - a.length);
+}
+
+function createTokenHighlightExtension(tokens) {
+    if (!tokens.length) return null;
+    const escaped = tokens.map(token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = new RegExp(escaped.join('|'), 'g');
+    const pluginKey = new PluginKey('oyisoTokenHighlight');
+
+    const buildDecorations = doc => {
+        const decorations = [];
+        doc.descendants((node, pos) => {
+            if (!node.isText || !node.text) return;
+            regex.lastIndex = 0;
+            let match;
+            while ((match = regex.exec(node.text)) !== null) {
+                const start = pos + match.index;
+                decorations.push(
+                    Decoration.inline(start, start + match[0].length, {
+                        class: 'oyiso-token-mark',
+                        'data-oyiso-token': match[0],
+                    })
+                );
+            }
+        });
+        return DecorationSet.create(doc, decorations);
+    };
+
+    return Extension.create({
+        name: 'oyisoTokenHighlight',
+        addProseMirrorPlugins() {
+            return [
+                new Plugin({
+                    key: pluginKey,
+                    state: {
+                        init: (_, state) => buildDecorations(state.doc),
+                        apply: (tr, old) => (tr.docChanged ? buildDecorations(tr.doc) : old),
+                    },
+                    props: {
+                        decorations(state) {
+                            return pluginKey.getState(state);
+                        },
+                    },
+                }),
+            ];
+        },
+    });
+}
+
 function ToolbarButton({ active, disabled, label, onClick, children }) {
     return (
         <SettingsTooltip content={label}>
@@ -72,6 +130,27 @@ export function RichEditor({ field, revertEpoch = 0 }) {
     const baselineRef = useRef(initialHtml);
     const lastRevertRef = useRef(revertEpoch);
     const minHeight = parseEditorHeight(field.height);
+    const tokensKey = resolveFieldTokens(field).join('\0');
+    const extensions = useMemo(() => {
+        const list = [
+            StarterKit.configure({
+                heading: false,
+                codeBlock: false,
+                horizontalRule: false,
+                link: {
+                    openOnClick: false,
+                    autolink: true,
+                    HTMLAttributes: {
+                        rel: 'noopener noreferrer',
+                    },
+                },
+            }),
+        ];
+        const tokens = tokensKey ? tokensKey.split('\0') : [];
+        const tokenExtension = createTokenHighlightExtension(tokens);
+        if (tokenExtension) list.push(tokenExtension);
+        return list;
+    }, [tokensKey]);
 
     // Keep hidden textarea synced synchronously during render on baseline/revert changes
     // so parent formSnapshot() reads the exact restored HTML before paint.
@@ -92,20 +171,7 @@ export function RichEditor({ field, revertEpoch = 0 }) {
     }, []);
 
     const editor = useEditor({
-        extensions: [
-            StarterKit.configure({
-                heading: false,
-                codeBlock: false,
-                horizontalRule: false,
-                link: {
-                    openOnClick: false,
-                    autolink: true,
-                    HTMLAttributes: {
-                        rel: 'noopener noreferrer',
-                    },
-                },
-            }),
-        ],
+        extensions,
         content: initialHtml,
         immediatelyRender: false,
         editorProps: {

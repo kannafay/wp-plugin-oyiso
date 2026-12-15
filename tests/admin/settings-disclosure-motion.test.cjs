@@ -3382,3 +3382,63 @@ test('inline code.oyiso-copy-code in setting descriptions upgrades to click-to-c
     assert.equal(chip.getAttribute('data-copied'), 'true');
     assert.match(f.document.body.textContent, /已复制 \{age\}/);
 });
+
+test('TokenTextInput and RichEditor highlight configured placeholder tokens inline without mutating saved values', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-age-btn',
+                id: 'age_confirm_button',
+                name: 'oyiso[age_confirm_button]',
+                type: 'text',
+                title: '确认进入按钮',
+                value: 'I am {age}+, Enter',
+                default: 'I am {age}+, Enter',
+                tokens: ['{age}'],
+            },
+            {
+                key: 'oyiso-setting-age-msg',
+                id: 'age_message',
+                name: 'oyiso[age_message]',
+                type: 'wp_editor',
+                title: '验证说明',
+                value: '<p>You must be at least {age} years old.</p>',
+                default: '<p>You must be at least {age} years old.</p>',
+                tokens: ['{age}'],
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-text" data-setting-id="age_confirm_button">
+                <div class="oyiso-setting-title"><span id="oyiso-setting-age-btn-label" class="oyiso-setting-label">确认进入按钮</span></div>
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-age-btn"></div></div>
+            </div>
+            <div class="oyiso-setting oyiso-setting-wp_editor" data-setting-id="age_message">
+                <div class="oyiso-setting-title"><span id="oyiso-setting-age-msg-label" class="oyiso-setting-label">验证说明</span></div>
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-age-msg"></div></div>
+            </div>
+        `,
+    });
+    await settle(60);
+
+    const btnWrap = f.document.querySelector('[data-setting-id="age_confirm_button"] .oyiso-token-input-wrap');
+    assert.ok(btnWrap, 'text field with tokens mounts TokenTextInput mirror wrapper');
+    const btnMarks = [...btnWrap.querySelectorAll('.oyiso-token-input-mirror .oyiso-token-mark')];
+    assert.deepEqual(btnMarks.map(el => el.textContent), ['{age}']);
+
+    const input = btnWrap.querySelector('input[name="oyiso[age_confirm_button]"]');
+    assert.equal(input.value, 'I am {age}+, Enter');
+    input.value = 'Confirm {age} and {age}+';
+    input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    await settle();
+    assert.deepEqual(
+        [...btnWrap.querySelectorAll('.oyiso-token-input-mirror .oyiso-token-mark')].map(el => el.textContent),
+        ['{age}', '{age}'],
+        'mirror updates live as tokens are edited'
+    );
+
+    const editorHost = f.document.querySelector('[data-setting-id="age_message"]');
+    const editorHidden = editorHost.querySelector('textarea[name="oyiso[age_message]"]');
+    assert.equal(editorHidden.value, '<p>You must be at least {age} years old.</p>', 'saved HTML stays clean without wrapper tags');
+    const pmMarks = [...editorHost.querySelectorAll('.oyiso-rich-editor-prosemirror .oyiso-token-mark')];
+    assert.deepEqual(pmMarks.map(el => el.textContent), ['{age}'], 'ProseMirror decorates {age} inline');
+});

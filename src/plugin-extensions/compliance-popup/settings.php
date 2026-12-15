@@ -57,6 +57,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'type' => 'text',
                                 'title' => '弹窗标题',
                                 'default' => $defaults['age_title'],
+                                'tokens' => ['{age}'],
                                 'dependency' => ['age_enabled', '==', true],
                             ],
                             [
@@ -66,6 +67,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'title' => '验证说明',
                                 'default' => $defaults['age_message'],
                                 'height' => '100px',
+                                'tokens' => ['{age}'],
                                 'desc' => '支持可视化编辑与 <code class="oyiso-copy-code">{age}</code> 占位符；留空时自动使用站点语言默认文案。',
                                 'dependency' => ['age_enabled', '==', true],
                             ],
@@ -74,6 +76,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'type' => 'text',
                                 'title' => '确认进入按钮',
                                 'default' => $defaults['age_confirm_button'],
+                                'tokens' => ['{age}'],
                                 'dependency' => ['age_enabled', '==', true],
                             ],
                             [
@@ -81,6 +84,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'type' => 'text',
                                 'title' => '拒绝离开按钮',
                                 'default' => $defaults['age_deny_button'],
+                                'tokens' => ['{age}'],
                                 'dependency' => ['age_enabled', '==', true],
                             ],
                             [
