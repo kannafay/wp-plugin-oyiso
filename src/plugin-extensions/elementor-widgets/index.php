@@ -697,7 +697,7 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
 
             printf(
                 '<div class="notice notice-warning"><p>%s</p></div>',
-                esc_html__('橘子猫头 Elementor 小部件已启用，但 Elementor 未安装或未激活。')
+                esc_html('橘子猫头 Elementor 小部件已启用，但 Elementor 未安装或未激活。')
             );
         }
 

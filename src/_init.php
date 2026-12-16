@@ -76,11 +76,13 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
             }
         }
 
+        $isStandaloneProductTable = class_exists('Oyiso_WC_Product_Table') && Oyiso_WC_Product_Table::isCurrentRequest();
+
         $admin_bar->add_node([
             'id'     => 'oyiso-check-update',
             'parent' => 'oyiso',
             'title'  => '检查更新',
-            'href'   => '#oyiso-check-update',
+            'href'   => $isStandaloneProductTable ? oyiso_get_update_page_url() : '#oyiso-check-update',
             'meta'   => [
                 'class' => 'oyiso-admin-bar-check-update',
                 'title' => '检查橘子猫头更新',
@@ -162,7 +164,7 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             --oyiso-upd-ring: var(--oyiso-ring, rgba(56, 88, 233, 0.22));
             position: fixed;
             inset: 0;
-            z-index: 160500;
+            z-index: 170030;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -833,8 +835,35 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
             });
 
             document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+                if (!modal.classList.contains('is-open')) {
+                    return;
+                }
+                if (event.key === 'Escape') {
                     setOpen(false);
+                    return;
+                }
+                if (event.key === 'Tab') {
+                    var focusables = Array.prototype.slice.call(
+                        surface.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+                    ).filter(function (el) {
+                        return !el.hidden && el.offsetParent !== null;
+                    });
+                    if (!focusables.length) {
+                        event.preventDefault();
+                        surface.focus({ preventScroll: true });
+                        return;
+                    }
+                    var first = focusables[0];
+                    var last = focusables[focusables.length - 1];
+                    if (event.shiftKey) {
+                        if (document.activeElement === first || !surface.contains(document.activeElement)) {
+                            event.preventDefault();
+                            last.focus({ preventScroll: true });
+                        }
+                    } else if (document.activeElement === last || !surface.contains(document.activeElement)) {
+                        event.preventDefault();
+                        first.focus({ preventScroll: true });
+                    }
                 }
             });
         })();

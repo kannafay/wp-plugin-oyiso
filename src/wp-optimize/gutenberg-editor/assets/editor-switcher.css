@@ -29,10 +29,15 @@
     box-sizing: border-box;
 }
 
-.oyiso-es-wrap a:focus,
-.oyiso-es-popover a:focus {
+.oyiso-es-wrap a:focus:not(:focus-visible),
+.oyiso-es-popover a:focus:not(:focus-visible) {
     outline: none;
     box-shadow: none;
+}
+
+.oyiso-es-wrap a:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-es-wrap button:focus:not(:focus-visible),
@@ -264,18 +269,23 @@
     transition: color 120ms ease, box-shadow 120ms ease;
 }
 
-.oyiso-es-popover-item:focus,
+.oyiso-es-popover-item:focus:not(:focus-visible),
 .oyiso-es-popover-item:visited {
     color: var(--oyiso-fg);
     outline: none;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
 }
 
-.oyiso-es-popover-item:hover,
-.oyiso-es-popover-item:focus-visible {
+.oyiso-es-popover-item:hover {
     color: var(--oyiso-fg);
     outline: none;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-es-popover-item:focus-visible {
+    color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(232, 238, 252, 1), inset 0 0 0 1.5px var(--oyiso-color-primary);
 }
 
 .oyiso-es-popover-item > svg:last-child:not(:first-child) {

@@ -575,11 +575,15 @@ export function SettingsTooltip({
 }) {
     const triggerRef = useRef(null);
     const [open, setOpen] = useState(false);
+    const isDisabled = Boolean(disabled || children?.props?.disabled);
+
+    useEffect(() => {
+        if (isDisabled) setOpen(false);
+    }, [isDisabled]);
 
     if (content === null || content === undefined || content === '') {
         return children;
     }
-    const isDisabled = Boolean(disabled || children?.props?.disabled);
 
     if (onlyWhenTruncated) {
         return (

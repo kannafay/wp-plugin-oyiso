@@ -39,13 +39,36 @@ final class Oyiso_Agent_File_Manager
     public static function listing(int $page, string $search, string $type): array
     {
         global $wpdb;
-        $where = $wpdb->prepare("f.post_type = %s AND f.post_status = 'private' AND f.post_author = %d AND r.post_type = %s AND r.post_status = 'private' AND r.post_author = %d AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = f.ID AND d.meta_key = %s)", Oyiso_Agent_Attachments::TYPE, get_current_user_id(), Oyiso_Agent_Store::TYPE, get_current_user_id(), '_oyiso_agent_file_deleted');
-        if ($search !== '') $where .= $wpdb->prepare(' AND f.post_title LIKE %s', '%' . $wpdb->esc_like($search) . '%');
-        if ($type !== '') $where .= $wpdb->prepare(' AND f.post_mime_type LIKE %s', match ($type) { 'image' => 'image/%', 'video' => 'video/%', 'pdf' => 'application/pdf', default => 'text/plain' });
-        $from = "FROM {$wpdb->posts} f INNER JOIN {$wpdb->posts} r ON r.ID = f.post_parent WHERE {$where}";
-        $total = (int) $wpdb->get_var("SELECT COUNT(*) {$from}");
-        $bytes = (int) $wpdb->get_var("SELECT COALESCE(SUM(CAST(s.meta_value AS UNSIGNED)), 0) FROM {$wpdb->posts} f INNER JOIN {$wpdb->posts} r ON r.ID = f.post_parent LEFT JOIN {$wpdb->postmeta} s ON s.post_id = f.ID AND s.meta_key = '_oyiso_agent_file_size' WHERE {$where}");
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT f.ID, f.post_parent, f.post_date, f.post_content <> '' AS legacy, r.post_title AS run_title {$from} ORDER BY f.ID DESC LIMIT 20 OFFSET %d", (max(1, $page) - 1) * 20), 'ARRAY_A');
+        $clauses = [
+            "f.post_type = %s",
+            "f.post_status = 'private'",
+            "f.post_author = %d",
+            "r.post_type = %s",
+            "r.post_status = 'private'",
+            "r.post_author = %d",
+            "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = f.ID AND d.meta_key = %s)",
+        ];
+        $params = [
+            Oyiso_Agent_Attachments::TYPE,
+            get_current_user_id(),
+            Oyiso_Agent_Store::TYPE,
+            get_current_user_id(),
+            '_oyiso_agent_file_deleted',
+        ];
+        if ($search !== '') {
+            $clauses[] = 'f.post_title LIKE %s';
+            $params[] = '%' . $wpdb->esc_like($search) . '%';
+        }
+        if ($type !== '') {
+            $clauses[] = 'f.post_mime_type LIKE %s';
+            $params[] = match ($type) { 'image' => 'image/%', 'video' => 'video/%', 'pdf' => 'application/pdf', default => 'text/plain' };
+        }
+        $whereSql = implode(' AND ', $clauses);
+        $fromSql = "FROM {$wpdb->posts} f INNER JOIN {$wpdb->posts} r ON r.ID = f.post_parent WHERE {$whereSql}";
+        $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) {$fromSql}", $params));
+        $bytes = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(SUM(CAST(s.meta_value AS UNSIGNED)), 0) FROM {$wpdb->posts} f INNER JOIN {$wpdb->posts} r ON r.ID = f.post_parent LEFT JOIN {$wpdb->postmeta} s ON s.post_id = f.ID AND s.meta_key = '_oyiso_agent_file_size' WHERE {$whereSql}", $params));
+        $rowParams = array_merge($params, [(max(1, $page) - 1) * 20]);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT f.ID, f.post_parent, f.post_date, f.post_content <> '' AS legacy, r.post_title AS run_title {$fromSql} ORDER BY f.ID DESC LIMIT 20 OFFSET %d", $rowParams), 'ARRAY_A');
         $items = [];
         foreach ($rows as $row) {
             $file = Oyiso_Agent_Attachments::metadata((int) $row['ID']);

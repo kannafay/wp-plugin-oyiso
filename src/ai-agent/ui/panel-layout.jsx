@@ -63,6 +63,9 @@ export function AgentTooltip({
     const [open, setOpen] = useState(false);
     const hasContent = content !== null && content !== undefined && content !== '';
     const isDisabled = Boolean(!hasContent || disabled || (!allowDisabled && children?.props?.disabled));
+    useEffect(() => {
+        if (isDisabled) setOpen(false);
+    }, [isDisabled]);
     return (
         <Tooltip.Root
             open={isDisabled ? false : open}
@@ -477,7 +480,7 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                 <div id="oyiso-agent-chat" className="oyiso-agent">
                     <div className="oyiso-agent-page-context-line">
                         <FileText aria-hidden="true" />
-                        <AgentTooltip content={view.pageContextTooltip} side="bottom" disabled={!view.pageContextTooltip} onlyWhenTruncated>
+                        <AgentTooltip content={view.pageContextTooltip} side="bottom" disabled={!view.pageContextTooltip}>
                             <p className="oyiso-agent-page-context" data-agent-page-context hidden />
                         </AgentTooltip>
                     </div>

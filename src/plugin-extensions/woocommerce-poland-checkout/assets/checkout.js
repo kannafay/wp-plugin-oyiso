@@ -76,9 +76,14 @@
             $house.toggle(poland).find('input').prop('disabled', !poland);
             setRequired($house, poland);
             [$apartment, $postcode, $city].forEach(function ($field) {
+                if (!$field.length) return;
+                if (!$field.data('oyiso-original-row-class')) {
+                    var origRow = ($field.attr('class') || '').match(/\bform-row-(?:first|last|wide)\b/);
+                    $field.data('oyiso-original-row-class', origRow ? origRow[0] : 'form-row-wide');
+                }
                 $field.removeClass('form-row-first form-row-last form-row-wide').addClass(poland
                     ? ($field.is($postcode) ? 'form-row-first' : 'form-row-last')
-                    : 'form-row-wide');
+                    : $field.data('oyiso-original-row-class'));
             });
             var $addressInput = $address.find('input');
             if (!$address.data('oyiso-original-label')) {
@@ -93,7 +98,20 @@
                 $addressInput.attr('placeholder', $address.data('oyiso-original-placeholder') || '');
             }
             if (group === 'billing') {
-                setRequired($('#billing_phone_field'), poland || Boolean(window.oyisoPolandCheckout && window.oyisoPolandCheckout.otherPhoneRequired));
+                var $phone = $('#billing_phone_field');
+                if ($phone.length) {
+                    if ($phone.data('oyiso-original-label') === undefined) {
+                        $phone.data('oyiso-original-label', $phone.children('label').html());
+                    }
+                    if (poland) {
+                        setRequired($phone, true);
+                    } else {
+                        var otherRequired = Boolean(window.oyisoPolandCheckout && window.oyisoPolandCheckout.otherPhoneRequired);
+                        $phone.toggleClass('validate-required', otherRequired);
+                        $phone.find('input').prop('required', otherRequired).attr('aria-required', String(otherRequired));
+                        $phone.children('label').html($phone.data('oyiso-original-label'));
+                    }
+                }
             }
         });
     }

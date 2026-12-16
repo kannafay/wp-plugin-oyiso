@@ -187,7 +187,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --oyiso-sidebar: #f7f9fc;
     --oyiso-sidebar-fg: #4c576e;
     --oyiso-muted: #f0f4fa;
-    --oyiso-muted-fg: #76829a;
+    --oyiso-muted-fg: #5c677d;
     --oyiso-border: #e5ebf4;
     --oyiso-row-border: #eef2f8;
     --oyiso-input: #d4deec;
@@ -2412,7 +2412,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     }
 }
 
-@container oyiso-settings (max-width: 960px) {
+@container oyiso-overview (max-width: 820px) {
     .oyiso-store-metrics:not([data-columns="3"]) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2426,7 +2426,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     }
 }
 
-@container oyiso-settings (max-width: 720px) {
+@container oyiso-overview (max-width: 640px) {
     .oyiso-store-metrics[data-columns="3"] {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -2437,7 +2437,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     }
 }
 
-@container oyiso-settings (max-width: 560px) {
+@container oyiso-overview (max-width: 520px) {
     .oyiso-store-metrics {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -3526,6 +3526,13 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
     .oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@container oyiso-settings (max-width: 760px) {
+    .oyiso-setting {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
     }
 }
 
@@ -7599,7 +7606,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-settings-toasts {
     position: fixed;
-    z-index: 100020;
+    z-index: 170040;
     inset-block-end: 24px;
     inset-inline-end: 24px;
     inline-size: min(340px, calc(100vw - 32px));
@@ -7607,6 +7614,10 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     padding: 0;
     outline: none;
     pointer-events: none;
+}
+
+body:has(#oyiso-agent-launcher-wrap:not([hidden])) .oyiso-settings-toasts {
+    inset-block-end: 82px;
 }
 
 .oyiso-settings-toast {

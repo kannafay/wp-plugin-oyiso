@@ -299,6 +299,10 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
             priceText: variation ? (variation.priceText || product.priceText || '') : (product.priceText || ''),
             inStock: variation ? Boolean(variation.inStock) : Boolean(product.inStock),
             thumb: (variation && variation.thumb) ? variation.thumb : (product.thumb || ''),
+            parentSku: product.sku || '',
+            parentPriceText: product.priceText || '',
+            parentInStock: Boolean(product.inStock),
+            parentThumb: product.thumb || '',
             permalink: product.permalink || '',
             variations: Array.isArray(product.variations) ? product.variations : [],
         };
@@ -340,10 +344,10 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                     ...it,
                     variation_id: nextVid,
                     variationLabel: matchedVar ? matchedVar.label : '',
-                    priceText: matchedVar ? matchedVar.priceText : it.priceText,
-                    thumb: matchedVar && matchedVar.thumb ? matchedVar.thumb : it.thumb,
-                    inStock: matchedVar ? Boolean(matchedVar.inStock) : it.inStock,
-                    sku: matchedVar && matchedVar.sku ? matchedVar.sku : it.sku,
+                    priceText: matchedVar ? matchedVar.priceText : (it.parentPriceText ?? it.priceText),
+                    thumb: matchedVar && matchedVar.thumb ? matchedVar.thumb : (it.parentThumb || it.thumb),
+                    inStock: matchedVar ? Boolean(matchedVar.inStock) : (it.parentInStock !== undefined ? Boolean(it.parentInStock) : it.inStock),
+                    sku: matchedVar && matchedVar.sku ? matchedVar.sku : (it.parentSku ?? it.sku),
                 };
             });
         });

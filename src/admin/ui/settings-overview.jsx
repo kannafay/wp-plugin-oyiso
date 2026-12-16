@@ -477,7 +477,7 @@ function SalesChartsPanel({ store, rangeKey }) {
                                             </span>
                                             <span className="oyiso-views-ranking-main">
                                                 <span className="oyiso-views-ranking-top">
-                                                    <SettingsTooltip content={tooltipText} side="top" onlyWhenTruncated>
+                                                    <SettingsTooltip content={tooltipText} side="top" onlyWhenTruncated={!item.revenueFormatted}>
                                                         <span className="oyiso-views-ranking-title" data-tooltip-ellipsis="">{item.name}</span>
                                                     </SettingsTooltip>
                                                     <span className="oyiso-views-ranking-val">

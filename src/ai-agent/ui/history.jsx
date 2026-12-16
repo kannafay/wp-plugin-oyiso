@@ -71,7 +71,7 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         </button>
     );
     const open = inline ? (
-        <AgentTooltip content={`${item.title}\n${status} · ${item.updated}`} side="right" onlyWhenTruncated>
+        <AgentTooltip content={`${item.title}\n${status} · ${item.updated}`} side="right">
             {openButton}
         </AgentTooltip>
     ) : openButton;

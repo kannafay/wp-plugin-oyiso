@@ -196,6 +196,10 @@
         window.requestAnimationFrame(function () {
             if (activePopover === pop) {
                 pop.classList.add('is-open');
+                var firstItem = pop.querySelector('[role="menuitem"]');
+                if (firstItem && typeof firstItem.focus === 'function') {
+                    firstItem.focus({ preventScroll: true });
+                }
             }
         });
     }
@@ -211,7 +215,34 @@
     }, true);
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && activePopover) {
+        if (!activePopover) {
+            return;
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            var triggerToFocus = activeTrigger;
+            closePopover();
+            if (triggerToFocus && triggerToFocus.isConnected && typeof triggerToFocus.focus === 'function') {
+                triggerToFocus.focus({ preventScroll: true });
+            }
+            return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+            var menuItems = Array.prototype.slice.call(activePopover.querySelectorAll('[role="menuitem"]'));
+            if (!menuItems.length) return;
+            event.preventDefault();
+            var idx = menuItems.indexOf(document.activeElement);
+            var nextIdx = event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                    ? menuItems.length - 1
+                    : idx === -1
+                        ? (event.key === 'ArrowDown' ? 0 : menuItems.length - 1)
+                        : (idx + (event.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length;
+            menuItems[nextIdx].focus({ preventScroll: true });
+            return;
+        }
+        if (event.key === 'Tab') {
             closePopover();
         }
     });
@@ -415,12 +446,23 @@
             registerGutenbergPlugin();
             mountBlockHeaderSwitcher();
 
+            var observedRoot = document.getElementById('editor')
+                || document.querySelector('.interface-interface-skeleton')
+                || document.body;
             var observer = new MutationObserver(function () {
+                if (observedRoot === document.body) {
+                    var scoped = document.getElementById('editor') || document.querySelector('.interface-interface-skeleton');
+                    if (scoped) {
+                        observer.disconnect();
+                        observedRoot = scoped;
+                        observer.observe(observedRoot, { childList: true, subtree: true });
+                    }
+                }
                 if (!document.getElementById('oyiso-editor-switcher-bar')) {
                     mountBlockHeaderSwitcher();
                 }
             });
-            observer.observe(document.body, { childList: true, subtree: true });
+            observer.observe(observedRoot, { childList: true, subtree: true });
         }
     }
 

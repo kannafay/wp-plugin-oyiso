@@ -69,6 +69,29 @@
             return;
         }
 
+        if (event.key === 'Tab') {
+            var openDialog = document.querySelector('[data-oyiso-scope-dialog]:not([hidden]):not(.is-closing)');
+            if (openDialog) {
+                var panel = openDialog.querySelector('.oyiso-scope-dialog__panel') || openDialog;
+                var focusables = Array.from(panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                    .filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+                if (focusables.length) {
+                    var first = focusables[0];
+                    var last = focusables[focusables.length - 1];
+                    if (event.shiftKey) {
+                        if (document.activeElement === first || !panel.contains(document.activeElement)) {
+                            event.preventDefault();
+                            last.focus({ preventScroll: true });
+                        }
+                    } else if (document.activeElement === last || !panel.contains(document.activeElement)) {
+                        event.preventDefault();
+                        first.focus({ preventScroll: true });
+                    }
+                }
+                return;
+            }
+        }
+
         var tab = event.target && event.target.closest ? event.target.closest('[data-coupon-tab]') : null;
         if (!tab) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
@@ -409,7 +432,7 @@
         dialog.classList.remove('is-closing');
         dialog.hidden = false;
         document.body.classList.add('oyiso-scope-dialog-open');
-        var closeBtn = dialog.querySelector('[data-coupon-scope-close]');
+        var closeBtn = dialog.querySelector('button[data-coupon-scope-close]') || dialog.querySelector('[data-coupon-scope-close]');
         if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus({ preventScroll: true });
     }
 
@@ -451,9 +474,9 @@
         dialog.hidden = true;
         dialog.innerHTML = [
             '<div class="oyiso-scope-dialog__backdrop" data-coupon-scope-close></div>',
-            '<div class="oyiso-scope-dialog__panel" role="dialog" aria-modal="true">',
+            '<div class="oyiso-scope-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="oyiso-scope-dialog-title">',
             '<div class="oyiso-scope-dialog__header">',
-            '<h3 class="oyiso-scope-dialog__title" data-coupon-scope-title></h3>',
+            '<h3 id="oyiso-scope-dialog-title" class="oyiso-scope-dialog__title" data-coupon-scope-title></h3>',
             '<button class="oyiso-scope-dialog__close" type="button" data-coupon-scope-close aria-label="' + escapeHtmlAttribute(getI18nString('closeLabel')) + '"></button>',
             '</div>',
             '<div class="oyiso-scope-dialog__content" data-coupon-scope-content></div>',

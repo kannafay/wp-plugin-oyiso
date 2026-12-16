@@ -457,13 +457,28 @@
         window.clearTimeout(modal._oyisoCloseTimer);
         modal._oyisoCloseTimer = null;
         modal._oyisoOpener = opener || document.activeElement || null;
+        setModalError(modal, '');
         modal.hidden = false;
         modal.classList.remove('is-closing');
         syncBodyModalState();
-        var closeBtn = modal.querySelector('[data-lottery-close], [data-lottery-records-close]');
+        var closeBtn = modal.querySelector('button[data-lottery-close], button[data-lottery-records-close]')
+            || modal.querySelector('[data-lottery-close], [data-lottery-records-close]');
         if (closeBtn && typeof closeBtn.focus === 'function') {
             closeBtn.focus({ preventScroll: true });
         }
+    }
+
+    function setModalError(modal, message) {
+        if (!modal) {
+            return;
+        }
+        var errEl = modal.querySelector('[data-lottery-modal-error]');
+        if (!errEl) {
+            return;
+        }
+        var text = String(message || '').trim();
+        errEl.textContent = text;
+        errEl.hidden = !text;
     }
 
     function closeModal(modal) {
@@ -684,18 +699,30 @@
             return;
         }
 
+        tabsRoot.setAttribute('role', 'tablist');
         tabsRoot.innerHTML = '';
         panelsRoot.innerHTML = '';
+        var wid = ensureWidgetId(widget);
 
         keys.forEach(function (key, index) {
+            var tabId = wid + '-tab-' + key;
+            var panelId = wid + '-panel-' + key;
             var button = document.createElement('button');
             button.type = 'button';
+            button.id = tabId;
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+            button.setAttribute('aria-controls', panelId);
+            button.tabIndex = index === 0 ? 0 : -1;
             button.className = 'oyiso-coupon-lottery__tab' + (index === 0 ? ' is-active' : '');
             button.dataset.lotteryRecordTab = key;
             button.textContent = key === 'all' ? oyisoCouponLotteryI18n.allRecords : oyisoCouponLotteryI18n.myRecords;
             tabsRoot.appendChild(button);
 
             var panel = document.createElement('div');
+            panel.id = panelId;
+            panel.setAttribute('role', 'tabpanel');
+            panel.setAttribute('aria-labelledby', tabId);
             panel.className = 'oyiso-coupon-lottery__record-panel' + (index === 0 ? ' is-active' : '');
             panel.dataset.lotteryRecordPanel = key;
             panel.hidden = index !== 0;
@@ -995,9 +1022,12 @@
                 updateRecordItems(claimWidget, normalizeClaimedRecord({
                     id: recordId
                 }, response.data || {}));
+                setModalError(getResultModal(claimWidget), '');
                 setStatus(claimWidget, response.data.message || '', false);
             }).catch(function (error) {
-                setStatus(claimWidget, error.message || oyisoCouponLotteryI18n.loadFailed, true);
+                var msg = error.message || oyisoCouponLotteryI18n.loadFailed;
+                setModalError(getResultModal(claimWidget), msg);
+                setStatus(claimWidget, msg, true);
             }).finally(function () {
                 claimButton.disabled = false;
             });
@@ -1036,7 +1066,10 @@
             }
 
             modal.querySelectorAll('[data-lottery-record-tab]').forEach(function (button) {
-                button.classList.toggle('is-active', button === tabButton);
+                var isActive = button === tabButton;
+                button.classList.toggle('is-active', isActive);
+                button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                button.tabIndex = isActive ? 0 : -1;
             });
 
             modal.querySelectorAll('[data-lottery-record-panel]').forEach(function (panel) {
@@ -1105,12 +1138,15 @@
                     throw new Error(response && response.data && response.data.message ? response.data.message : oyisoCouponLotteryI18n.loadFailed);
                 }
 
+                setModalError(getRecordsModal(recordWidget), '');
                 setStatus(recordWidget, response.data.message || '', false);
                 updateRecordItems(recordWidget, normalizeClaimedRecord({
                     id: recordClaimId
                 }, response.data || {}));
             }).catch(function (error) {
-                setStatus(recordWidget, getErrorMessage(error, i18n.loadFailed), true);
+                var errMsg = getErrorMessage(error, i18n.loadFailed);
+                setModalError(getRecordsModal(recordWidget), errMsg);
+                setStatus(recordWidget, errMsg, true);
             }).finally(function () {
                 recordClaimButton.disabled = false;
             });
@@ -1118,13 +1154,51 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key !== 'Escape') {
-            return;
-        }
         var activeScopeDialog = document.querySelector('[data-oyiso-scope-dialog]:not([hidden]):not(.is-closing)');
-        if (activeScopeDialog) {
+
+        if (event.key === 'Escape') {
+            if (activeScopeDialog) {
+                return;
+            }
+            document.querySelectorAll('[data-lottery-result-modal]:not([hidden]):not(.is-closing), [data-lottery-records-modal]:not([hidden]):not(.is-closing)').forEach(closeModal);
             return;
         }
-        document.querySelectorAll('[data-lottery-result-modal]:not([hidden]):not(.is-closing), [data-lottery-records-modal]:not([hidden]):not(.is-closing)').forEach(closeModal);
+
+        if (event.key === 'Tab' && !activeScopeDialog) {
+            var openModals = document.querySelectorAll('[data-lottery-result-modal]:not([hidden]):not(.is-closing), [data-lottery-records-modal]:not([hidden]):not(.is-closing)');
+            if (openModals.length) {
+                var topModal = openModals[openModals.length - 1];
+                var panel = topModal.querySelector('.oyiso-scope-dialog__panel') || topModal;
+                var focusables = Array.from(panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                    .filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+                if (focusables.length) {
+                    var first = focusables[0];
+                    var last = focusables[focusables.length - 1];
+                    if (event.shiftKey) {
+                        if (document.activeElement === first || !panel.contains(document.activeElement)) {
+                            event.preventDefault();
+                            last.focus({ preventScroll: true });
+                        }
+                    } else if (document.activeElement === last || !panel.contains(document.activeElement)) {
+                        event.preventDefault();
+                        first.focus({ preventScroll: true });
+                    }
+                }
+                return;
+            }
+        }
+
+        var recordTab = event.target && event.target.closest ? event.target.closest('[data-lottery-record-tab]') : null;
+        if (recordTab && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')) {
+            var tabModal = recordTab.closest('[data-lottery-records-modal]');
+            if (!tabModal) return;
+            var tabs = Array.from(tabModal.querySelectorAll('[data-lottery-record-tab]'));
+            var curIdx = tabs.indexOf(recordTab);
+            if (curIdx === -1 || tabs.length < 2) return;
+            event.preventDefault();
+            var nextIdx = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (curIdx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+            tabs[nextIdx].click();
+            tabs[nextIdx].focus({ preventScroll: true });
+        }
     });
 })();

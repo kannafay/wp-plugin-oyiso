@@ -352,6 +352,7 @@
         panelOpen = open;
         panel.toggleAttribute('inert', !open);
         panel.setAttribute('aria-hidden', String(!open));
+        syncPanelModalSemantics();
         shell.update({ panelOpen: open, launcherMenuOpen: false, settingsOpen: false, modelMenuOpen: false });
         toolbarTrigger?.setAttribute('aria-expanded', String(open));
         document.body.classList.toggle('oyiso-agent-open', open);
@@ -443,6 +444,7 @@
         fullscreen = open;
         document.body.classList.toggle('oyiso-agent-floating', open || fullscreenPreviousFloating);
         panel.toggleAttribute('data-agent-fullscreen', open);
+        syncPanelModalSemantics();
         shell.update({ fullscreen: open });
         store(':fullscreen', open ? '1' : '0');
         updateLayoutControls();
@@ -474,6 +476,38 @@
             panel.removeEventListener('transitionend', ended);
         };
     }
+
+    function syncPanelModalSemantics() {
+        const isModalSurface = panelOpen && (fullscreen || panel.hasAttribute('data-agent-sheet'));
+        if (isModalSurface) {
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-modal', 'true');
+        } else {
+            panel.removeAttribute('role');
+            panel.removeAttribute('aria-modal');
+        }
+    }
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Tab' || !panelOpen) return;
+        if (!(fullscreen || panel.hasAttribute('data-agent-sheet'))) return;
+        if (document.querySelector('.oyiso-confirm-popup, [role="alertdialog"], [data-oyiso-agent-preview-modal]:not([hidden])')) return;
+        const focusables = Array.from(
+            panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        ).filter(el => !el.hidden && el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey) {
+            if (document.activeElement === first || !panel.contains(document.activeElement)) {
+                event.preventDefault();
+                last.focus({ preventScroll: true });
+            }
+        } else if (document.activeElement === last || !panel.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus({ preventScroll: true });
+        }
+    });
 
     function updateLayoutControls() {
         const floating = panel.hasAttribute('data-agent-window');

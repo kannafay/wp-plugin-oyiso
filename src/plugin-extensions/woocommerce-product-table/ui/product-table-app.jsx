@@ -1166,7 +1166,16 @@ export function ProductTableApp({ initialData }) {
             if (event.key === '/' && !inEditable && !hasModal) {
                 event.preventDefault();
                 searchInputRef.current?.focus();
-            } else if (event.key === 'Escape' && !inEditable && !hasModal && !exportMenuOpen && !columnsMenuOpen && hasSelection) {
+            } else if (
+                event.key === 'Escape'
+                && !event.defaultPrevented
+                && !inEditable
+                && !hasModal
+                && !exportMenuOpen
+                && !columnsMenuOpen
+                && !document.querySelector('.opt-popover-popup[data-open], [role="dialog"]:not(.oyiso-settings-toast):not([hidden]):not([data-closed]), [role="menu"]:not([hidden]):not([data-closed])')
+                && hasSelection
+            ) {
                 setSelectedIds(new Set());
             }
         };
@@ -2172,6 +2181,12 @@ export function ProductTableApp({ initialData }) {
                                                         <div className="opt-card-kv">
                                                             <span className="opt-card-k">分类</span>
                                                             {renderCell('categories', row)}
+                                                        </div>
+                                                    ) : null}
+                                                    {visibleCols.has('tags') && row.tag_list?.length ? (
+                                                        <div className="opt-card-kv">
+                                                            <span className="opt-card-k">标签</span>
+                                                            {renderCell('tags', row)}
                                                         </div>
                                                     ) : null}
                                                     {visibleCols.has('link') && row.link ? (

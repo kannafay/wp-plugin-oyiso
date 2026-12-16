@@ -17,8 +17,8 @@
     --pc-border: #e4eaf3;
     --pc-border-strong: #cdd7e6;
     --pc-fg: #141926;
-    --pc-muted: #5b667d;
-    --pc-subtle: #8490a6;
+    --pc-muted: #556075;
+    --pc-subtle: #5e6a80;
     --pc-chip-bg: #f1f4fa;
     --pc-chip-fg: #3b465c;
     --pc-btn-bg: var(--oyiso-pc-accent);
@@ -42,8 +42,8 @@
     --pc-border: rgba(255, 255, 255, 0.1);
     --pc-border-strong: rgba(255, 255, 255, 0.2);
     --pc-fg: #f3f6fc;
-    --pc-muted: #a3aec2;
-    --pc-subtle: #78849b;
+    --pc-muted: #b0bad0;
+    --pc-subtle: #98a4bc;
     --pc-chip-bg: rgba(255, 255, 255, 0.08);
     --pc-chip-fg: #d5dce9;
     --pc-btn-bg: var(--oyiso-pc-dark-accent);

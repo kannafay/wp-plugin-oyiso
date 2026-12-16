@@ -53,14 +53,23 @@ body.oyiso-post-editor-fullscreen-open {
     box-sizing: border-box;
 }
 
-/* Neutralize WP common.css global `a:focus` / `button:focus` thick blue rings inside editor & portaled popups */
-.oyiso-pe-shell a:focus,
-.oyiso-settings-popup a:focus,
-.oyiso-rich-editor-link-popover a:focus,
-.oyiso-settings-options a:focus,
+/* Neutralize WP common.css global `a:focus` / `button:focus` thick blue rings on pointer focus while preserving keyboard :focus-visible */
+.oyiso-pe-shell a:focus:not(:focus-visible),
+.oyiso-settings-popup a:focus:not(:focus-visible),
+.oyiso-rich-editor-link-popover a:focus:not(:focus-visible),
+.oyiso-settings-options a:focus:not(:focus-visible),
 .oyiso-editor-pub-switcher a:focus:not(:focus-visible) {
     outline: none;
     box-shadow: none;
+}
+
+.oyiso-pe-shell a:focus-visible,
+.oyiso-settings-popup a:focus-visible,
+.oyiso-rich-editor-link-popover a:focus-visible,
+.oyiso-settings-options a:focus-visible,
+.oyiso-editor-pub-switcher a:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-pe-shell button:focus:not(:focus-visible),
@@ -2124,6 +2133,12 @@ body.oyiso-pe-dragging-card * {
 
     .oyiso-pe-status-right {
         display: none;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .oyiso-pe-sticky-head {
+        top: 0;
     }
 }
 

@@ -413,7 +413,18 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         document.body.classList.toggle('oyiso-post-editor-fullscreen-open', fullscreen);
         if (!fullscreen) return undefined;
         const onKey = e => {
-            if (e.key === 'Escape' && !slashState && !linkOpen && !imageUrlOpen) {
+            if (
+                e.key === 'Escape'
+                && !e.defaultPrevented
+                && !slashState
+                && !linkOpen
+                && !imageUrlOpen
+                && !colorOpen
+                && !alignOpen
+                && !outlineOpen
+                && !switchOpen
+                && !document.querySelector('.oyiso-settings-popup[data-open], [role="dialog"]:not(.oyiso-settings-toast):not([hidden]):not([data-closed]), [role="menu"]:not([hidden]):not([data-closed])')
+            ) {
                 setFullscreen(false);
             }
         };
@@ -422,7 +433,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             window.removeEventListener('keydown', onKey);
             document.body.classList.remove('oyiso-post-editor-fullscreen-open');
         };
-    }, [fullscreen, slashState, linkOpen, imageUrlOpen]);
+    }, [fullscreen, slashState, linkOpen, imageUrlOpen, colorOpen, alignOpen, outlineOpen, switchOpen]);
 
     // Public interop API
     useEffect(() => {

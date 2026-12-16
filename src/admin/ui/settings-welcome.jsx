@@ -374,15 +374,50 @@ export function SettingsWelcome({
     }, [mounted]);
 
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || typeof document === 'undefined') return undefined;
+        const previousFocused = document.activeElement;
+        const focusFrame = requestAnimationFrame(() => {
+            const container = rootRef.current;
+            if (!container) return;
+            const firstFocusable = container.querySelector('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+            if (firstFocusable && typeof firstFocusable.focus === 'function') {
+                firstFocusable.focus({ preventScroll: true });
+            } else if (typeof container.focus === 'function') {
+                container.focus({ preventScroll: true });
+            }
+        });
         const onKeyDown = event => {
             if (event.key === 'Escape' && !saving) {
                 event.preventDefault();
                 handleSkip();
+                return;
+            }
+            if (event.key === 'Tab' && rootRef.current) {
+                const focusables = Array.from(
+                    rootRef.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+                ).filter(el => !el.hidden && el.offsetParent !== null);
+                if (!focusables.length) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (event.shiftKey) {
+                    if (document.activeElement === first || !rootRef.current.contains(document.activeElement)) {
+                        event.preventDefault();
+                        last.focus({ preventScroll: true });
+                    }
+                } else if (document.activeElement === last || !rootRef.current.contains(document.activeElement)) {
+                    event.preventDefault();
+                    first.focus({ preventScroll: true });
+                }
             }
         };
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        return () => {
+            cancelAnimationFrame(focusFrame);
+            window.removeEventListener('keydown', onKeyDown);
+            if (previousFocused && previousFocused.isConnected && typeof previousFocused.focus === 'function') {
+                previousFocused.focus({ preventScroll: true });
+            }
+        };
     }, [open, saving, completed]);
 
     function goToStep(nextStep) {

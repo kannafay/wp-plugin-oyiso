@@ -772,8 +772,8 @@ dialog.oyiso-compliance-dialog.is-closing::backdrop {
         flex: 1 1 0;
     }
 
-    .oyiso-compliance-surface--card,
-    .oyiso-compliance-surface--banner {
+    .oyiso-compliance-surface--card:not(.oyiso-compliance-live-card),
+    .oyiso-compliance-surface--banner:not(.oyiso-compliance-live-card) {
         left: 0;
         right: 0;
         bottom: 0;

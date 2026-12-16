@@ -915,14 +915,19 @@ class Coupon_Lottery extends Widget_Base
                 </div>
             </div>
 
+            <?php
+            $resultTitleId = 'oyiso-lottery-result-title-' . esc_attr((string) $this->get_id());
+            $recordsTitleId = 'oyiso-lottery-records-title-' . esc_attr((string) $this->get_id());
+            ?>
             <div class="oyiso-coupon-lottery__modal oyiso-scope-dialog" data-lottery-result-modal hidden>
                 <div class="oyiso-coupon-lottery__modal-backdrop oyiso-scope-dialog__backdrop" data-lottery-close></div>
-                <div class="oyiso-coupon-lottery__modal-panel oyiso-coupon-lottery__modal-panel--result oyiso-scope-dialog__panel" role="dialog" aria-modal="true" data-lottery-result-panel>
+                <div class="oyiso-coupon-lottery__modal-panel oyiso-coupon-lottery__modal-panel--result oyiso-scope-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="<?php echo $resultTitleId; ?>" data-lottery-result-panel>
                     <div class="oyiso-coupon-lottery__modal-header oyiso-scope-dialog__header">
-                        <h4 class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw Result')); ?></h4>
+                        <h4 id="<?php echo $resultTitleId; ?>" class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw Result')); ?></h4>
                         <button type="button" class="oyiso-coupon-lottery__modal-close oyiso-scope-dialog__close" data-lottery-close aria-label="<?php echo esc_attr(oyiso_t('Close')); ?>"></button>
                     </div>
                     <div class="oyiso-coupon-lottery__modal-content oyiso-scope-dialog__content">
+                        <p class="oyiso-coupon-lottery__modal-error" data-lottery-modal-error role="alert" hidden></p>
                         <section class="oyiso-coupon-lottery__result-summary oyiso-scope-dialog__summary">
                             <div class="oyiso-coupon-lottery__result-emblem" aria-hidden="true">
                                 <svg class="oyiso-coupon-lottery__result-emblem-art" viewBox="0 0 64 64" focusable="false" aria-hidden="true">
@@ -969,14 +974,15 @@ class Coupon_Lottery extends Widget_Base
 
             <div class="oyiso-coupon-lottery__modal oyiso-scope-dialog" data-lottery-records-modal hidden>
                 <div class="oyiso-coupon-lottery__modal-backdrop oyiso-scope-dialog__backdrop" data-lottery-records-close></div>
-                <div class="oyiso-coupon-lottery__modal-panel oyiso-coupon-lottery__modal-panel--wide oyiso-scope-dialog__panel" role="dialog" aria-modal="true">
+                <div class="oyiso-coupon-lottery__modal-panel oyiso-coupon-lottery__modal-panel--wide oyiso-scope-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="<?php echo $recordsTitleId; ?>">
                     <div class="oyiso-coupon-lottery__modal-header oyiso-scope-dialog__header">
-                        <h4 class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw History')); ?></h4>
+                        <h4 id="<?php echo $recordsTitleId; ?>" class="oyiso-coupon-lottery__modal-title oyiso-scope-dialog__title"><?php echo esc_html(oyiso_t('Draw History')); ?></h4>
                         <button type="button" class="oyiso-coupon-lottery__modal-close oyiso-scope-dialog__close" data-lottery-records-close aria-label="<?php echo esc_attr(oyiso_t('Close')); ?>"></button>
                     </div>
                     <div class="oyiso-coupon-lottery__modal-content oyiso-coupon-lottery__modal-content--records oyiso-scope-dialog__content">
+                        <p class="oyiso-coupon-lottery__modal-error" data-lottery-modal-error role="alert" hidden></p>
                         <div class="oyiso-coupon-lottery__records-head">
-                            <div class="oyiso-coupon-lottery__record-tabs" data-lottery-record-tabs></div>
+                            <div class="oyiso-coupon-lottery__record-tabs" role="tablist" data-lottery-record-tabs></div>
                         </div>
                         <div class="oyiso-coupon-lottery__records-body" data-lottery-record-panels></div>
                     </div>

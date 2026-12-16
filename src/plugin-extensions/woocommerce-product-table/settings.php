@@ -52,7 +52,7 @@ $wc_section_fields = [
                         'id' => 'access_mode',
                         'type' => 'tabbed',
                         'title' => '访问权限',
-                        'default' => 'public',
+                        'default' => 'admin',
                         'sanitize' => 'oyiso_wc_product_table_sanitize_access_mode',
                         'tabs' => [
                             [

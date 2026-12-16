@@ -648,16 +648,19 @@ final class Oyiso_WC_Post_Product_Cards
             }
 
             $active = $variation ?? $product;
-            $imgId = (int) ($active->get_image_id() ?: $product->get_image_id());
-            $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
-            if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
-                $thumb = (string) wc_placeholder_img_src('thumbnail');
+            $parentImgId = (int) $product->get_image_id();
+            $parentThumb = $parentImgId > 0 ? (string) wp_get_attachment_image_url($parentImgId, 'thumbnail') : '';
+            if ($parentThumb === '' && function_exists('wc_placeholder_img_src')) {
+                $parentThumb = (string) wc_placeholder_img_src('thumbnail');
             }
+            $imgId = (int) ($active->get_image_id() ?: $parentImgId);
+            $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : $parentThumb;
             $attrs = $variation instanceof WC_Product_Variation
                 ? self::formatVariationAttributes($variation, $product)
                 : [];
             $variations = $product->is_type('variable') ? self::getProductVariationsSummary($product) : [];
 
+            $parentPriceText = html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8');
             $hydrated[] = [
                 'product_id' => (int) $product->get_id(),
                 'variation_id' => $variationId,
@@ -669,6 +672,10 @@ final class Oyiso_WC_Post_Product_Cards
                 'priceText' => html_entity_decode(wp_strip_all_tags($active->get_price_html()), ENT_QUOTES, 'UTF-8'),
                 'inStock' => $active->is_in_stock(),
                 'thumb' => $thumb,
+                'parentSku' => (string) $product->get_sku(),
+                'parentPriceText' => $parentPriceText,
+                'parentInStock' => $product->is_in_stock(),
+                'parentThumb' => $parentThumb,
                 'permalink' => (string) $active->get_permalink(),
                 'variations' => $variations,
             ];
@@ -726,6 +733,27 @@ final class Oyiso_WC_Post_Product_Cards
                     }
                 }
             }
+        }
+
+        // Prime post + meta caches in batch for found products and their variations to avoid N+1 lookups.
+        $primeIds = [];
+        foreach ($found as $product) {
+            if (!$product instanceof WC_Product) {
+                continue;
+            }
+            $primeIds[] = (int) $product->get_id();
+            $imgId = (int) $product->get_image_id();
+            if ($imgId > 0) {
+                $primeIds[] = $imgId;
+            }
+            if ($product->is_type('variable') && method_exists($product, 'get_children')) {
+                foreach (array_slice((array) $product->get_children(), 0, 40) as $childId) {
+                    $primeIds[] = (int) $childId;
+                }
+            }
+        }
+        if ($primeIds !== [] && function_exists('_prime_post_caches')) {
+            _prime_post_caches(array_values(array_unique($primeIds)), false, true);
         }
 
         $results = [];

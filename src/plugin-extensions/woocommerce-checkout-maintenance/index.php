@@ -360,7 +360,7 @@ final class Oyiso_WC_Checkout_Maintenance
         ?>
         <dialog id="oyiso-checkout-maintenance-dialog" class="oyiso-checkout-maintenance-dialog" data-mode="block" aria-labelledby="oyiso-checkout-maintenance-title" aria-describedby="oyiso-checkout-maintenance-message">
             <div class="oyiso-checkout-maintenance-dialog__content">
-                <button type="button" class="oyiso-checkout-maintenance-dialog__close" aria-label="<?php echo esc_attr__('Close', 'woocommerce'); ?>" data-oyiso-maintenance-close>
+                <button type="button" class="oyiso-checkout-maintenance-dialog__close" aria-label="<?php echo esc_attr(oyiso_t('Close')); ?>" data-oyiso-maintenance-close>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
                 </button>
                 <div class="oyiso-checkout-maintenance-dialog__header">

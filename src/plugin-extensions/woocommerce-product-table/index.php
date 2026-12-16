@@ -826,7 +826,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         {
             $mode = sanitize_key((string) $value);
 
-            return in_array($mode, self::ACCESS_MODES, true) ? $mode : 'public';
+            return in_array($mode, self::ACCESS_MODES, true) ? $mode : 'admin';
         }
 
         public static function sanitizeAccessKey($value): string
@@ -1090,7 +1090,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return [
                 'enabled' => !empty($options[self::OPTION_ENABLED]),
                 'slug' => self::sanitizeSlug($config['slug'] ?? self::DEFAULT_SLUG),
-                'access_mode' => self::sanitizeAccessMode($config['access_mode'] ?? 'public'),
+                'access_mode' => self::sanitizeAccessMode($config['access_mode'] ?? 'admin'),
                 'access_key' => self::sanitizeAccessKey($config['access_key'] ?? ''),
                 'extra_fields' => self::resolveExtraFields($config),
             ];

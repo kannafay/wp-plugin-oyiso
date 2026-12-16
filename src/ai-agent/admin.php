@@ -314,6 +314,7 @@ final class Oyiso_Agent_Admin
     public static function toolbar(WP_Admin_Bar $bar): void
     {
         if (!self::available() || !$bar->get_node('oyiso')) return;
+        if (class_exists('Oyiso_WC_Product_Table') && Oyiso_WC_Product_Table::isCurrentRequest()) return;
         $bar->add_node(['id' => 'oyiso-agent', 'parent' => 'oyiso', 'title' => 'AI 助手', 'href' => '#oyiso-agent-panel']);
     }
 
