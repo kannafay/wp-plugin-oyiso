@@ -77,11 +77,17 @@ function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
                     >
                         <span className="oyiso-agent-layout-slider" aria-hidden="true" />
                         {layouts.map(({ value, label, name, Icon }) => {
-                            const tooltip = value === 'floating' || view.canSplit ? name : '窗口较窄，请放大浏览器窗口后使用分屏';
+                            const splitDisabled = value !== 'floating' && !view.canSplit;
                             return (
-                                <AgentTooltip key={value} content={tooltip} side="top" allowDisabled>
+                                <AgentTooltip
+                                    key={value}
+                                    content="窗口较窄，请放大浏览器窗口后使用分屏"
+                                    side="top"
+                                    disabled={!splitDisabled}
+                                    allowDisabled
+                                >
                                     <Menu.RadioItem value={value} data-agent-layout-choice={value}
-                                        disabled={value !== 'floating' && !view.canSplit} aria-label={name}
+                                        disabled={splitDisabled} aria-label={name}
                                         render={menuButton} nativeButton onClick={() => actions.layout(value)}>
                                         <Icon aria-hidden="true" /><span>{label}</span>
                                     </Menu.RadioItem>
@@ -154,10 +160,10 @@ function ModelPicker({ view, update, actions }) {
             onOpenChange={open => update({ modelMenuOpen: open && view.panelOpen && !view.modelDisabled })}
             value={view.selectedModel || null} disabled={view.modelDisabled || !view.modelGroups.length}
             onValueChange={actions.selectModel}>
-            <AgentTooltip content={view.modelLabel} side="top" disabled={view.modelMenuOpen || !view.modelLabel}>
+            <AgentTooltip content={view.modelLabel} side="top" disabled={view.modelMenuOpen || !view.modelLabel} onlyWhenTruncated>
                 <Select.Trigger id="oyiso-agent-model" className="oyiso-agent-model-picker" data-agent-model
                     aria-label={'对话模型，' + view.modelLabel}>
-                    <span>{view.modelLabel}</span>
+                    <span data-tooltip-ellipsis="">{view.modelLabel}</span>
                     <Select.Icon><ChevronDown aria-hidden="true" /></Select.Icon>
                 </Select.Trigger>
             </AgentTooltip>
@@ -238,12 +244,10 @@ if (panel && launcher) {
         );
         const toolbar = (
             <>
-                <AgentTooltip content="新建对话" side="bottom" disabled={view.newDisabled}>
-                    <button type="button" className="button oyiso-agent-new" data-agent-new aria-label="新建对话"
-                        onClick={actions.newConversation} disabled={view.newDisabled}>
-                        <Plus aria-hidden="true" /><span>新建对话</span>
-                    </button>
-                </AgentTooltip>
+                <button type="button" className="button oyiso-agent-new" data-agent-new aria-label="新建对话"
+                    onClick={actions.newConversation} disabled={view.newDisabled}>
+                    <Plus aria-hidden="true" /><span>新建对话</span>
+                </button>
                 <IconButton icon={RefreshCw} label="刷新当前对话" data-agent-refresh aria-busy={view.refreshing} onClick={actions.refresh} disabled={view.refreshDisabled} />
                 <AssistantSettings view={view} modelUrl={panel.dataset.agentModelSettingsUrl} getSnapshot={getSnapshot} update={update} actions={actions} />
                 <IconButton icon={view.fullscreen ? Minimize : Maximize} label={view.fullscreen ? '退出全屏' : '全屏'} data-agent-fullscreen-toggle aria-pressed={view.fullscreen} onClick={actions.fullscreen} />

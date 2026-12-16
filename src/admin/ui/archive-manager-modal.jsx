@@ -529,8 +529,8 @@ export function ArchiveManagerModal({ form }) {
                                                         onClick={() => handleSelectRecord(record)}
                                                     >
                                                         <span className="oyiso-archive-record-top">
-                                                            <SettingsTooltip content={'#' + record.orderNumber}>
-                                                                <span className="oyiso-archive-record-order">
+                                                            <SettingsTooltip content={'#' + record.orderNumber} onlyWhenTruncated>
+                                                                <span className="oyiso-archive-record-order" data-tooltip-ellipsis="">
                                                                     #{record.orderNumber}
                                                                 </span>
                                                             </SettingsTooltip>
@@ -609,14 +609,12 @@ export function ArchiveManagerModal({ form }) {
                                                         : <Send size={12.5} strokeWidth={1.8} aria-hidden="true" />}
                                                     <span>{sendMode === 'resend' ? (labels.retrying || '正在重新发送…') : (labels.retry || '重新发送')}</span>
                                                 </Button>
-                                                <SettingsTooltip content="根据归档 HTML 重新生成截图并发送">
-                                                    <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
-                                                        {sendMode === 'rerender'
-                                                            ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                            : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
-                                                        <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
-                                                    </Button>
-                                                </SettingsTooltip>
+                                                <Button className="oyiso-archive-btn oyiso-archive-btn-sm" disabled={!canRerender} onClick={() => handleSendRecord('rerender')}>
+                                                    {sendMode === 'rerender'
+                                                        ? <LoaderCircle size={12.5} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                        : <Camera size={12.5} strokeWidth={1.8} aria-hidden="true" />}
+                                                    <span>{sendMode === 'rerender' ? (labels.rerendering || '正在重新截图并发送…') : (labels.rerender || '重新截图并发送')}</span>
+                                                </Button>
                                             </div>
                                         </div>
                                         <SettingsSegmentedControl

@@ -654,8 +654,8 @@ export function AgentFilesWidget() {
                                     <td>{fileTypeLabel(file.mime)}</td>
                                     <td>{formatBytes(file.size)}</td>
                                     <td>
-                                        <SettingsTooltip content={file.run_title}>
-                                            <span className="oyiso-agent-files-run">{file.run_title}</span>
+                                        <SettingsTooltip content={file.run_title} onlyWhenTruncated>
+                                            <span className="oyiso-agent-files-run" data-tooltip-ellipsis="">{file.run_title}</span>
                                         </SettingsTooltip>
                                     </td>
                                     <td>{file.created}</td>

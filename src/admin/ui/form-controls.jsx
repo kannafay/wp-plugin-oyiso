@@ -545,6 +545,22 @@ export function SettingsTooltipProvider({ delay = 260, closeDelay = 0, timeout =
     );
 }
 
+function isTooltipTargetTruncated(root) {
+    if (!root) return false;
+    const isOverflowing = el => {
+        if (!el || typeof el.scrollWidth !== 'number' || typeof el.clientWidth !== 'number') return false;
+        return (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+            || (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1);
+    };
+    if (isOverflowing(root)) return true;
+    if (typeof root.querySelectorAll === 'function') {
+        for (const child of root.querySelectorAll('[data-tooltip-ellipsis]')) {
+            if (isOverflowing(child)) return true;
+        }
+    }
+    return false;
+}
+
 export function SettingsTooltip({
     content,
     side = 'top',
@@ -553,13 +569,53 @@ export function SettingsTooltip({
     delay,
     closeDelay,
     disabled = false,
+    onlyWhenTruncated = false,
     className,
     children,
 }) {
+    const triggerRef = useRef(null);
+    const [open, setOpen] = useState(false);
+
     if (content === null || content === undefined || content === '') {
         return children;
     }
     const isDisabled = Boolean(disabled || children?.props?.disabled);
+
+    if (onlyWhenTruncated) {
+        return (
+            <Tooltip.Root
+                open={isDisabled ? false : open}
+                onOpenChange={nextOpen => {
+                    if (!nextOpen) {
+                        setOpen(false);
+                        return;
+                    }
+                    if (isTooltipTargetTruncated(triggerRef.current)) {
+                        setOpen(true);
+                    }
+                }}
+                disabled={isDisabled}
+                disableHoverablePopup
+            >
+                <Tooltip.Trigger ref={triggerRef} render={children} delay={delay} closeDelay={closeDelay} />
+                <Tooltip.Portal>
+                    <Tooltip.Positioner
+                        className="oyiso-settings-tooltip-positioner"
+                        side={side}
+                        align={align}
+                        sideOffset={sideOffset}
+                        collisionPadding={8}
+                        positionMethod="fixed"
+                    >
+                        <Tooltip.Popup className={joinClasses('oyiso-settings-tooltip', className)}>
+                            <span className="oyiso-settings-tooltip-content">{content}</span>
+                        </Tooltip.Popup>
+                    </Tooltip.Positioner>
+                </Tooltip.Portal>
+            </Tooltip.Root>
+        );
+    }
+
     return (
         <Tooltip.Root disabled={isDisabled} disableHoverablePopup>
             <Tooltip.Trigger render={children} delay={delay} closeDelay={closeDelay} />

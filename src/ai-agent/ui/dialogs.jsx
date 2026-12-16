@@ -530,7 +530,7 @@ export function createAgentDialogs() {
                         >
                             <div className="oyiso-agent-file-preview-header oyiso-confirm-dialog__heading">
                                 <div>
-                                    <AgentTooltip content={view.preview.title} side="bottom" disabled={!view.preview.title}>
+                                    <AgentTooltip content={view.preview.title} side="bottom" disabled={!view.preview.title} onlyWhenTruncated>
                                         <Dialog.Title id="oyiso-agent-file-preview-title">
                                             {view.preview.title}
                                         </Dialog.Title>

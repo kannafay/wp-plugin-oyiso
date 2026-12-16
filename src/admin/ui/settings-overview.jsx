@@ -477,8 +477,8 @@ function SalesChartsPanel({ store, rangeKey }) {
                                             </span>
                                             <span className="oyiso-views-ranking-main">
                                                 <span className="oyiso-views-ranking-top">
-                                                    <SettingsTooltip content={tooltipText} side="top">
-                                                        <span className="oyiso-views-ranking-title">{item.name}</span>
+                                                    <SettingsTooltip content={tooltipText} side="top" onlyWhenTruncated>
+                                                        <span className="oyiso-views-ranking-title" data-tooltip-ellipsis="">{item.name}</span>
                                                     </SettingsTooltip>
                                                     <span className="oyiso-views-ranking-val">
                                                         <span>{item.qty} 件</span>
@@ -788,8 +788,8 @@ function ContentViewsAnalyticsPanel({
                                                 </span>
                                                 <span className="oyiso-views-ranking-main">
                                                     <span className="oyiso-views-ranking-top">
-                                                        <SettingsTooltip content={item.title} side="top">
-                                                            <span className="oyiso-views-ranking-title">{item.title}</span>
+                                                        <SettingsTooltip content={item.title} side="top" onlyWhenTruncated>
+                                                            <span className="oyiso-views-ranking-title" data-tooltip-ellipsis="">{item.title}</span>
                                                         </SettingsTooltip>
                                                         <span className="oyiso-views-ranking-val">
                                                             <span>{item.viewsFormatted ?? String(item.views ?? 0)}</span>
@@ -1131,13 +1131,13 @@ function MetricLatestRow({ item, emptyLabel, dataRole }) {
     const content = (
         <>
             <span className="oyiso-store-metric-latest-tag">最新</span>
-            <span className="oyiso-store-metric-latest-title">{item.title}</span>
+            <span className="oyiso-store-metric-latest-title" data-tooltip-ellipsis="">{item.title}</span>
             {item.date ? <span className="oyiso-store-metric-latest-date">{item.date}</span> : null}
         </>
     );
     if (item.url) {
         return (
-            <SettingsTooltip content={tooltip} side="bottom">
+            <SettingsTooltip content={tooltip} side="bottom" onlyWhenTruncated>
                 <a className="oyiso-store-metric-latest" href={item.url} data-latest={dataRole}>
                     {content}
                 </a>
@@ -1145,7 +1145,7 @@ function MetricLatestRow({ item, emptyLabel, dataRole }) {
         );
     }
     return (
-        <SettingsTooltip content={tooltip} side="bottom">
+        <SettingsTooltip content={tooltip} side="bottom" onlyWhenTruncated>
             <span className="oyiso-store-metric-latest" data-latest={dataRole}>
                 {content}
             </span>
@@ -1355,18 +1355,16 @@ function AutoRefreshControl({ value = 5, onChange }) {
 
     return (
         <Menu.Root modal={false}>
-            <SettingsTooltip content="自动拉取频率" side="bottom">
-                <Menu.Trigger
-                    className="oyiso-store-autorefresh"
-                    data-active={active ? 'true' : 'false'}
-                    data-auto-refresh-trigger=""
-                    aria-label="自动刷新频率"
-                >
-                    <span className="oyiso-store-autorefresh-dot" aria-hidden="true" />
-                    <span>{active ? `自动 ${current.shortLabel}` : '自动关闭'}</span>
-                    <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
-                </Menu.Trigger>
-            </SettingsTooltip>
+            <Menu.Trigger
+                className="oyiso-store-autorefresh"
+                data-active={active ? 'true' : 'false'}
+                data-auto-refresh-trigger=""
+                aria-label="自动刷新频率"
+            >
+                <span className="oyiso-store-autorefresh-dot" aria-hidden="true" />
+                <span>{active ? `自动 ${current.shortLabel}` : '自动关闭'}</span>
+                <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
+            </Menu.Trigger>
             <Menu.Portal>
                 <Menu.Positioner className="oyiso-settings-popup-positioner" align="end" sideOffset={6} collisionPadding={12}>
                     <Menu.Popup className="oyiso-settings-popup oyiso-settings-menu oyiso-store-autorefresh-menu">

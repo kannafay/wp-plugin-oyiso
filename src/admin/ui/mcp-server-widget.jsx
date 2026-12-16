@@ -276,19 +276,20 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                 <div className="oyiso-rest-api-overview-actions">
                     {adapter.active ? (
                         adapter.pluginsUrl ? (
-                            <SettingsTooltip content={`MCP Adapter${adapter.version ? ` v${adapter.version}` : ''} 已启用 · 点击前往插件管理`}>
-                                <a
-                                    className="button button-secondary oyiso-mcp-adapter-btn is-active"
-                                    href={adapter.pluginsUrl}
-                                    data-mcp-adapter-action="manage"
-                                >
-                                    <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />
-                                    <span>管理 WP 适配器</span>
-                                </a>
-                            </SettingsTooltip>
+                            <a
+                                className="button button-secondary oyiso-mcp-adapter-btn is-active"
+                                href={adapter.pluginsUrl}
+                                data-mcp-adapter-action="manage"
+                            >
+                                <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />
+                                <span>管理 WP 适配器</span>
+                            </a>
                         ) : null
                     ) : adapter.installed ? (
-                        <SettingsTooltip content={adapter.canActivate ? '已检测到本地安装的 MCP Adapter，点击立即启用' : '当前账号无权启用插件'}>
+                        <SettingsTooltip
+                            content="当前账号无权启用插件"
+                            disabled={adapter.canActivate}
+                        >
                             <SettingsButton
                                 variant="secondary"
                                 className="oyiso-mcp-adapter-btn"
@@ -303,20 +304,18 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                             </SettingsButton>
                         </SettingsTooltip>
                     ) : (adapter.canInstall && ajaxEndpoint && adapter.nonce ? (
-                        <SettingsTooltip content="一键安装并启用官方 WordPress MCP Adapter 插件">
-                            <SettingsButton
-                                variant="secondary"
-                                className="oyiso-mcp-adapter-btn"
-                                data-mcp-adapter-action="install"
-                                disabled={adapterBusy}
-                                onClick={() => handleAdapterAction('install')}
-                            >
-                                {adapterBusy
-                                    ? <LoaderCircle size={14} strokeWidth={2} className="oyiso-settings-spinner" aria-hidden="true" />
-                                    : <Download size={14} strokeWidth={1.9} aria-hidden="true" />}
-                                <span>{adapterBusy ? '安装中…' : '安装 WP 适配器'}</span>
-                            </SettingsButton>
-                        </SettingsTooltip>
+                        <SettingsButton
+                            variant="secondary"
+                            className="oyiso-mcp-adapter-btn"
+                            data-mcp-adapter-action="install"
+                            disabled={adapterBusy}
+                            onClick={() => handleAdapterAction('install')}
+                        >
+                            {adapterBusy
+                                ? <LoaderCircle size={14} strokeWidth={2} className="oyiso-settings-spinner" aria-hidden="true" />
+                                : <Download size={14} strokeWidth={1.9} aria-hidden="true" />}
+                            <span>{adapterBusy ? '安装中…' : '安装 WP 适配器'}</span>
+                        </SettingsButton>
                     ) : (
                         <SettingsTooltip content="当前环境不支持在线安装，前往官方页面获取 MCP Adapter">
                             <a

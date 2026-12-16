@@ -40,7 +40,7 @@ function DraftAttachments({ items, disabled, getUrl, onRemove }) {
                 {image && imageUrl ? <img alt="" src={imageUrl} /> : null}
                 {!image ? (
                     <>
-                        <span>{file.name}</span>
+                        <span data-tooltip-ellipsis="">{file.name}</span>
                         <small>{formatSize(file.size)}</small>
                     </>
                 ) : null}
@@ -50,7 +50,7 @@ function DraftAttachments({ items, disabled, getUrl, onRemove }) {
         return (
             <div key={`${file.name}:${file.size}:${file.lastModified}:${index}`} className={`oyiso-agent-attachment${image ? ' is-image' : ''}`}>
                 {previewable ? (
-                    <AgentTooltip content={file.name} side="top">
+                    <AgentTooltip content={file.name} side="top" onlyWhenTruncated={!image}>
                         <button
                             type="button"
                             className="oyiso-agent-attachment-preview"
@@ -62,7 +62,7 @@ function DraftAttachments({ items, disabled, getUrl, onRemove }) {
                         </button>
                     </AgentTooltip>
                 ) : (
-                    <AgentTooltip content={file.name} side="top">
+                    <AgentTooltip content={file.name} side="top" onlyWhenTruncated={!image}>
                         <span className="oyiso-agent-attachment-preview">{content}</span>
                     </AgentTooltip>
                 )}
@@ -166,21 +166,21 @@ function MessageAttachmentButton({ file, composer }) {
             {isImage ? (
                 <MessageThumbnail file={file} composer={composer} />
             ) : (
-                <span className="oyiso-agent-message-file-label">{label}</span>
+                <span className="oyiso-agent-message-file-label" data-tooltip-ellipsis="">{label}</span>
             )}
         </button>
     );
 
     if (file.deleted) {
         return (
-            <AgentTooltip content={tooltip} side="top" allowDisabled>
+            <AgentTooltip content={tooltip} side="top" allowDisabled onlyWhenTruncated={!isImage}>
                 <span className="oyiso-agent-tooltip-anchor">{button}</span>
             </AgentTooltip>
         );
     }
 
     return (
-        <AgentTooltip content={tooltip} side="top" disabled={downloading}>
+        <AgentTooltip content={tooltip} side="top" disabled={downloading} onlyWhenTruncated={!isImage}>
             {button}
         </AgentTooltip>
     );

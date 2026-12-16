@@ -33,7 +33,33 @@ export function AgentTooltipProvider({ delay = 260, closeDelay = 0, timeout = 36
     );
 }
 
-export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 6, disabled = false, allowDisabled = false, children }) {
+function isTooltipTargetTruncated(root) {
+    if (!root) return false;
+    const isOverflowing = el => {
+        if (!el || typeof el.scrollWidth !== 'number' || typeof el.clientWidth !== 'number') return false;
+        return (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+            || (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1);
+    };
+    if (isOverflowing(root)) return true;
+    if (typeof root.querySelectorAll === 'function') {
+        for (const child of root.querySelectorAll('[data-tooltip-ellipsis]')) {
+            if (isOverflowing(child)) return true;
+        }
+    }
+    return false;
+}
+
+export function AgentTooltip({
+    content,
+    side = 'top',
+    align = 'center',
+    sideOffset = 6,
+    disabled = false,
+    allowDisabled = false,
+    onlyWhenTruncated = false,
+    children,
+}) {
+    const triggerRef = useRef(null);
     const [open, setOpen] = useState(false);
     const hasContent = content !== null && content !== undefined && content !== '';
     const isDisabled = Boolean(!hasContent || disabled || (!allowDisabled && children?.props?.disabled));
@@ -49,12 +75,15 @@ export function AgentTooltip({ content, side = 'top', align = 'center', sideOffs
                         return;
                     }
                 }
+                if (nextOpen && onlyWhenTruncated && !isTooltipTargetTruncated(triggerRef.current)) {
+                    return;
+                }
                 setOpen(nextOpen);
             }}
             disabled={isDisabled}
             disableHoverablePopup
         >
-            <Tooltip.Trigger render={children} />
+            <Tooltip.Trigger ref={triggerRef} render={children} />
             {hasContent ? (
                 <Tooltip.Portal>
                     <Tooltip.Positioner
@@ -448,7 +477,7 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                 <div id="oyiso-agent-chat" className="oyiso-agent">
                     <div className="oyiso-agent-page-context-line">
                         <FileText aria-hidden="true" />
-                        <AgentTooltip content={view.pageContextTooltip} side="bottom" disabled={!view.pageContextTooltip}>
+                        <AgentTooltip content={view.pageContextTooltip} side="bottom" disabled={!view.pageContextTooltip} onlyWhenTruncated>
                             <p className="oyiso-agent-page-context" data-agent-page-context hidden />
                         </AgentTooltip>
                     </div>

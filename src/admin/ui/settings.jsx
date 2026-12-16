@@ -840,45 +840,43 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
                                         const isPair = diff && diff.before !== undefined && diff.after !== undefined;
                                         return (
                                             <div key={item.key} className="oyiso-unsaved-item">
-                                                <SettingsTooltip content={`定位到「${item.title}」`} side="left">
-                                                    <button
-                                                        type="button"
-                                                        className="oyiso-unsaved-item-jump"
-                                                        onClick={() => {
-                                                            setOpen(false);
-                                                            onLocate(item);
-                                                        }}
-                                                    >
-                                                        <span className="oyiso-unsaved-item-title">{item.title}</span>
-                                                        <span className="oyiso-unsaved-item-summary">
-                                                            {isPair ? (
-                                                                <>
-                                                                    <span className="oyiso-unsaved-val-before">
-                                                                        {diff.beforeColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.beforeColor }} aria-hidden="true" /> : null}
-                                                                        {diff.before}
-                                                                    </span>
-                                                                    <span className="oyiso-unsaved-arrow" aria-hidden="true">{' → '}</span>
-                                                                    <span className="oyiso-unsaved-val-after">
-                                                                        {diff.afterColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.afterColor }} aria-hidden="true" /> : null}
-                                                                        {diff.after}
-                                                                    </span>
-                                                                </>
-                                                            ) : item.summary}
-                                                        </span>
-                                                    </button>
-                                                </SettingsTooltip>
-                                                <SettingsTooltip content={`撤回「${item.title}」`}>
-                                                    <button
-                                                        type="button"
-                                                        className="oyiso-unsaved-item-revert"
-                                                        disabled={saving}
-                                                        aria-label={`撤回 ${item.title}`}
-                                                        onClick={() => onRevertItem(item)}
-                                                    >
-                                                        <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-                                                        <span>撤回</span>
-                                                    </button>
-                                                </SettingsTooltip>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-unsaved-item-jump"
+                                                    onClick={() => {
+                                                        setOpen(false);
+                                                        onLocate(item);
+                                                    }}
+                                                >
+                                                    <SettingsTooltip content={item.title} side="left" onlyWhenTruncated>
+                                                        <span className="oyiso-unsaved-item-title" data-tooltip-ellipsis="">{item.title}</span>
+                                                    </SettingsTooltip>
+                                                    <span className="oyiso-unsaved-item-summary">
+                                                        {isPair ? (
+                                                            <>
+                                                                <span className="oyiso-unsaved-val-before">
+                                                                    {diff.beforeColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.beforeColor }} aria-hidden="true" /> : null}
+                                                                    {diff.before}
+                                                                </span>
+                                                                <span className="oyiso-unsaved-arrow" aria-hidden="true">{' → '}</span>
+                                                                <span className="oyiso-unsaved-val-after">
+                                                                    {diff.afterColor ? <span className="oyiso-unsaved-swatch" style={{ background: diff.afterColor }} aria-hidden="true" /> : null}
+                                                                    {diff.after}
+                                                                </span>
+                                                            </>
+                                                        ) : item.summary}
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-unsaved-item-revert"
+                                                    disabled={saving}
+                                                    aria-label={`撤回 ${item.title}`}
+                                                    onClick={() => onRevertItem(item)}
+                                                >
+                                                    <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                                    <span>撤回</span>
+                                                </button>
                                             </div>
                                         );
                                     })}

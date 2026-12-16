@@ -55,7 +55,7 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         >
             {inline ? (
                 <>
-                    <span className="oyiso-agent-history-title">{item.title}</span>
+                    <span className="oyiso-agent-history-title" data-tooltip-ellipsis="">{item.title}</span>
                     {item.status !== 'completed' ? (
                         <span className="oyiso-agent-history-badge" data-status={item.status}>{status}</span>
                     ) : (
@@ -71,7 +71,7 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         </button>
     );
     const open = inline ? (
-        <AgentTooltip content={`${item.title}\n${status} · ${item.updated}`} side="right">
+        <AgentTooltip content={`${item.title}\n${status} · ${item.updated}`} side="right" onlyWhenTruncated>
             {openButton}
         </AgentTooltip>
     ) : openButton;

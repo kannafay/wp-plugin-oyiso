@@ -630,8 +630,8 @@ export function AgentProvidersWidget({ data }) {
                                     </td>
                                     <td className="oyiso-agent-provider-name-cell">
                                         <span className="oyiso-agent-provider-name">{row.name}</span>
-                                        <SettingsTooltip content={row.url}>
-                                            <span className="oyiso-agent-provider-url">{row.url}</span>
+                                        <SettingsTooltip content={row.url} onlyWhenTruncated>
+                                            <span className="oyiso-agent-provider-url" data-tooltip-ellipsis="">{row.url}</span>
                                         </SettingsTooltip>
                                     </td>
                                     <td>{protocols[row.protocol]?.name || row.protocol}</td>

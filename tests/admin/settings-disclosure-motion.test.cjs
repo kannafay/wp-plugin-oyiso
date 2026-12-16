@@ -3062,6 +3062,13 @@ test('overview hides Sales and Products tabs without WooCommerce and supports de
                     draft: 1,
                     pending: 0,
                     scheduled: 0,
+                    latestPublished: {
+                        id: 101,
+                        title: '电子烟雾化芯保养指南：超长标题截断测试',
+                        date: '12-16 14:20',
+                        dateFull: '2026-12-16 14:20',
+                        url: '#post-101',
+                    },
                     pendingComments: 0,
                     commentsDisabled: false,
                     viewsEnabled: true,
@@ -3298,6 +3305,34 @@ test('overview hides Sales and Products tabs without WooCommerce and supports de
     assert.equal(viewsWrap.getAttribute('data-views-range'), 'all');
     assert.ok(viewsWrap.textContent.includes('累计浏览量'));
     assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('1,520'));
+
+    // Truncation-aware SettingsTooltip stays silent when text fits, and opens only when text overflows
+    const latestLink = storeCard.querySelector('[data-latest="posts-published"]');
+    const latestTitle = latestLink?.querySelector('.oyiso-store-metric-latest-title');
+    assert.ok(latestLink && latestTitle, 'latest post link & ellipsis title render');
+    Object.defineProperty(latestTitle, 'clientWidth', { configurable: true, get: () => 180 });
+    Object.defineProperty(latestTitle, 'scrollWidth', { configurable: true, get: () => 180 });
+    latestLink.focus();
+    await settle();
+    assert.equal(f.document.querySelector('.oyiso-settings-tooltip'), null, 'non-truncated title does not pop a redundant tooltip');
+
+    latestLink.blur();
+    await settle();
+
+    Object.defineProperty(latestTitle, 'scrollWidth', { configurable: true, get: () => 280 });
+    latestLink.focus();
+    await settle();
+    const truncTip = f.document.querySelector('.oyiso-settings-tooltip');
+    assert.ok(truncTip && truncTip.textContent.includes('电子烟雾化芯保养指南：超长标题截断测试'), 'truncated title opens tooltip with full text');
+
+    // Labeled AutoRefreshControl button does not attach a redundant tooltip
+    const autoTrigger = storeCard.querySelector('[data-auto-refresh-trigger]');
+    assert.ok(autoTrigger);
+    latestLink.blur();
+    await settle();
+    autoTrigger.focus();
+    await settle();
+    assert.equal(f.document.querySelector('.oyiso-settings-tooltip'), null, 'self-explanatory AutoRefreshControl button does not pop a tooltip');
 });
 
 test('VariablePreview renders live template preview, reacts to chip insert, cleans dashes, and uses fallback when empty', async t => {
