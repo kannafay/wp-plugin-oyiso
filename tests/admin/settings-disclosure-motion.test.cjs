@@ -2302,10 +2302,11 @@ test('overview renders WooCommerce store sales card, switches periods, refreshes
     assert.ok(storeCard, 'store sales card should render when overview.store is present');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('178,00 zł'));
     assert.ok(storeCard.querySelector('[data-metric="queue"]').textContent.includes('4'));
-    assert.ok(storeCard.querySelector('[data-metric="catalog"]').textContent.includes('缺货 2'));
+    assert.ok(storeCard.querySelector('[data-metric="catalog"]').textContent.includes('低库存 1'), 'only quantity-managed low stock warns; sold-out items do not');
+    assert.equal(storeCard.querySelector('[data-metric="catalog"]').textContent.includes('缺货'), false, 'sold-out count is not shown as stock alert');
 
-    // Switch period to 近 7 天
-    const days7Btn = [...storeCard.querySelectorAll('[role="tab"]')].find(btn => btn.textContent.trim() === '近 7 天');
+    // Switch period to 7天 via unified header segmented control
+    const days7Btn = [...storeCard.querySelectorAll('.oyiso-store-card-head [role="tab"]')].find(btn => btn.textContent.trim() === '7天');
     assert.ok(days7Btn);
     days7Btn.click();
     await settle();
@@ -2394,9 +2395,12 @@ test('overview renders product and post insight cards alongside 3-column sales m
                     recent7d: 1,
                     outOfStock: 1,
                     lowStock: 2,
+                    managedStock: 6,
+                    lowStockVariations: 1,
+                    lowThreshold: 3,
                     onBackorder: 0,
                     onSale: 3,
-                    stockAlerts: 3,
+                    stockAlerts: 2,
                     viewsEnabled: true,
                     viewsTotal: 1280,
                     viewsTotalFormatted: '1,280',
@@ -2505,10 +2509,12 @@ test('overview renders product and post insight cards alongside 3-column sales m
 
     assert.equal(productsPanelWrap.hidden, false, 'product panel becomes visible on 商品 tab');
     const productsPanel = storeCard.querySelector('[data-oyiso-products-overview]');
-    assert.ok(productsPanel.textContent.includes('缺货 1'));
+    assert.ok(productsPanel.textContent.includes('低库存 2'), 'stock alert badge reports quantity-managed low stock');
+    assert.equal(productsPanel.textContent.includes('缺货'), false, 'sold-out items are excluded from stock warnings');
     assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('5'));
     assert.ok(productsPanel.querySelector('[data-metric="products-published"]').textContent.includes('草稿 2'));
-    assert.ok(productsPanel.querySelector('[data-metric="products-stock"]').textContent.includes('3'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-stock"]').textContent.includes('2'));
+    assert.ok(productsPanel.querySelector('[data-metric="products-stock"]').textContent.includes('含 1 个变体'));
     assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('1,280'));
     assert.ok(productsPanel.querySelector('[data-metric="products-views"]').textContent.includes('+96'));
 
@@ -2722,6 +2728,30 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
                         },
                     },
                     analytics: {
+                        today: {
+                            rangeSpan: '今日 · 2026-12-10',
+                            cumulative: false,
+                            points: [
+                                { key: '2026-12-10 09', date: '2026-12-10 09:00 – 09:59', label: '09:00', revenue: 150, revenueFormatted: '150.00 zł', orders: 1 },
+                                { key: '2026-12-10 14', date: '2026-12-10 14:00 – 14:59', label: '14:00', revenue: 200, revenueFormatted: '200.00 zł', orders: 1 },
+                            ],
+                            totalRevenue: 350,
+                            totalRevenueFormatted: '350.00 zł',
+                            totalOrders: 2,
+                            aovFormatted: '175.00 zł',
+                            totalQty: 3,
+                            period: { revenue: 350, revenueFormatted: '350.00 zł', orders: 2, aovFormatted: '175.00 zł', deltaPct: 16.7, deltaDirection: 'up', compareLabel: '较昨日' },
+                            topProducts: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 3, sharePct: 100, revenue: 350, revenueFormatted: '350.00 zł', url: '#edit-11' },
+                            ],
+                            productSeries: [
+                                { key: 'p_11', productId: 11, name: 'Mint Pod Kit', totalQty: 3, url: '#edit-11' },
+                            ],
+                            productBuckets: [
+                                { key: '2026-12-10 09', date: '2026-12-10 09:00 – 09:59', label: '09:00', totalQty: 1, p_11: 1, items: [] },
+                                { key: '2026-12-10 14', date: '2026-12-10 14:00 – 14:59', label: '14:00', totalQty: 2, p_11: 2, items: [] },
+                            ],
+                        },
                         days7: {
                             rangeSpan: '12/04 – 12/10',
                             cumulative: false,
@@ -2729,7 +2759,9 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
                             totalRevenue: 1400,
                             totalRevenueFormatted: '1,400.00 zł',
                             totalOrders: 14,
+                            aovFormatted: '100.00 zł',
                             totalQty: 9,
+                            period: { revenue: 1400, revenueFormatted: '1,400.00 zł', orders: 14, aovFormatted: '100.00 zł', deltaPct: 12, deltaDirection: 'up', compareLabel: '较前 7 天' },
                             topProducts: [
                                 { key: 'p_11', productId: 11, name: 'Mint Pod Kit', qty: 6, sharePct: 66.7, revenue: 900, revenueFormatted: '900.00 zł', url: '#edit-11' },
                                 { key: 'p_12', productId: 12, name: 'Mango Refill', qty: 3, sharePct: 33.3, revenue: 500, revenueFormatted: '500.00 zł', url: '#edit-12' },
@@ -2933,23 +2965,42 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     assert.equal(mintPill.getAttribute('data-active'), 'true');
     assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('Mint Pod Kit · 共 6 件'));
 
-    // Switch chart range to 近 30 天
-    const range30Btn = [...chartsWrap.querySelectorAll('.oyiso-sales-charts-toolbar button')].find(btn => btn.textContent.includes('30'));
-    assert.ok(range30Btn, '30-day range toggle button exists');
+    // Unified single time control lives in card header (no duplicate chart toolbar)
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.equal(chartsWrap.querySelector('.oyiso-sales-charts-toolbar'), null, 'no duplicate chart-level period toolbar');
+    const pickRange = label => [...storeCard.querySelectorAll('.oyiso-store-card-head .oyiso-overview-range-control [role="tab"]')].find(btn => btn.textContent.trim() === label);
+
+    // Top KPI cards stay unified with default 7-day range
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1,400.00 zł'));
+    assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('14'));
+
+    // Switch unified range to 今日 and verify KPIs + hourly chart update together
+    pickRange('今日').click();
+    await settle();
+    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'today');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('350.00 zł'));
+    assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('2'));
+    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('今日分时销售额'));
+
+    // Switch unified range to 30天
+    const range30Btn = pickRange('30天');
+    assert.ok(range30Btn, '30-day range toggle button exists in unified card header');
     range30Btn.click();
     await settle();
 
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'days30');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1,860.00 zł'));
+    assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('37'));
     assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('11/11 – 12/10'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('TOP 3 · 共 42 件'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Ice Grape'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"] [data-product-key="p_13"]'), '30-day daily product legend includes Ice Grape');
 
     // Switch through 按周 / 按月 / 按年 / 总计
-    const pickRange = label => [...chartsWrap.querySelectorAll('.oyiso-sales-charts-toolbar button')].find(btn => btn.textContent.trim() === label);
     pickRange('按周').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'weeks12');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('3,500.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每周销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="daily-products"]').textContent.includes('每周各产品销量'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('共 88 件'));
@@ -2957,6 +3008,7 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     pickRange('按月').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'months12');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('12,000.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每月销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('共 260 件'));
 
@@ -2969,6 +3021,7 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     pickRange('总计').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'all');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('100,000.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('累计销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('100,000.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('产品总销量排名'));
@@ -2995,6 +3048,225 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     await settle();
     assert.equal(autoBtn.getAttribute('data-active'), 'false');
     assert.equal(f.window.localStorage.getItem('oyiso_overview_auto_refresh_sec'), '0');
+});
+
+test('overview hides Sales and Products tabs without WooCommerce and supports detailed views smooth chart + load-more ranking', async t => {
+    const postDays7 = [
+        { key: '2026-12-10', date: '2026-12-10', label: '12/10', views: 12, viewsFormatted: '12' },
+        { key: '2026-12-11', date: '2026-12-11', label: '12/11', views: 34, viewsFormatted: '34' },
+        { key: '2026-12-12', date: '2026-12-12', label: '12/12', views: 88, viewsFormatted: '88' },
+        { key: '2026-12-13', date: '2026-12-13', label: '12/13', views: 45, viewsFormatted: '45' },
+        { key: '2026-12-14', date: '2026-12-14', label: '12/14', views: 60, viewsFormatted: '60' },
+        { key: '2026-12-15', date: '2026-12-15', label: '12/15', views: 52, viewsFormatted: '52' },
+        { key: '2026-12-16', date: '2026-12-16', label: '12/16', views: 79, viewsFormatted: '79' },
+    ];
+    const postDays30 = [
+        ...postDays7,
+        { key: '2026-12-09', date: '2026-12-09', label: '12/09', views: 40, viewsFormatted: '40' },
+    ];
+
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            overview: {
+                woocommerceActive: false,
+                badges: {},
+                alerts: [],
+                store: { currency: 'PLN', periods: { today: { revenueFormatted: '99 zł', orders: 1 } } },
+                products: { published: 10, outOfStock: 5, lowStock: 0, stockAlerts: 0 },
+                posts: {
+                    updatedAt: '19:30:00',
+                    published: 18,
+                    draft: 1,
+                    pending: 0,
+                    scheduled: 0,
+                    pendingComments: 0,
+                    commentsDisabled: false,
+                    viewsEnabled: true,
+                    viewsTotal: 1520,
+                    viewsTotalFormatted: '1,520',
+                    views7d: 370,
+                    views7dFormatted: '370',
+                    viewsAnalytics: {
+                        days7: {
+                            rangeSpan: '12/10 – 12/16',
+                            cumulative: false,
+                            points: postDays7,
+                            totalViews: 370,
+                            totalViewsFormatted: '370',
+                            deltaPct: 24.5,
+                            deltaDirection: 'up',
+                            compareLabel: '较前 7 天',
+                            activeItems: 4,
+                            ranking: [
+                                { id: 101, rank: 1, title: '电子烟雾化芯保养指南', views: 180, viewsFormatted: '180', sharePct: 48.6, url: '#post-101' },
+                                { id: 102, rank: 2, title: '新品口味对比评测', views: 110, viewsFormatted: '110', sharePct: 29.7, url: '#post-102' },
+                            ],
+                            rankingTotal: 4,
+                            nextOffset: 2,
+                            hasMore: true,
+                        },
+                        days30: {
+                            rangeSpan: '11/17 – 12/16',
+                            cumulative: false,
+                            points: postDays30,
+                            totalViews: 840,
+                            totalViewsFormatted: '840',
+                            deltaPct: 10,
+                            deltaDirection: 'up',
+                            compareLabel: '较前 30 天',
+                            activeItems: 2,
+                            ranking: [
+                                { id: 101, rank: 1, title: '电子烟雾化芯保养指南', views: 500, viewsFormatted: '500', sharePct: 59.5, url: '#post-101' },
+                            ],
+                            rankingTotal: 1,
+                            nextOffset: 1,
+                            hasMore: false,
+                        },
+                        all: {
+                            rangeSpan: '全部历史累计 · 2026-07 至今',
+                            cumulative: true,
+                            points: [
+                                { key: '2026-11', date: '2026年11月', label: '11月', views: 1150, viewsFormatted: '1,150', periodViews: 400, periodViewsFormatted: '400' },
+                                { key: '2026-12', date: '2026年12月', label: '12月', views: 1520, viewsFormatted: '1,520', periodViews: 370, periodViewsFormatted: '370' },
+                            ],
+                            totalViews: 1520,
+                            totalViewsFormatted: '1,520',
+                            activeItems: 4,
+                            ranking: [
+                                { id: 101, rank: 1, title: '电子烟雾化芯保养指南', views: 720, viewsFormatted: '720', sharePct: 47.4, url: '#post-101' },
+                            ],
+                            rankingTotal: 1,
+                            nextOffset: 1,
+                            hasMore: false,
+                        },
+                    },
+                    links: { all: '#all-posts', published: '#pub-posts', views: '#post-views' },
+                },
+                pages: {
+                    updatedAt: '19:30:00',
+                    published: 5,
+                    draft: 1,
+                    pending: 0,
+                    scheduled: 0,
+                    viewsEnabled: true,
+                    viewsTotal: 420,
+                    viewsTotalFormatted: '420',
+                    views7d: 65,
+                    views7dFormatted: '65',
+                    viewsAnalytics: {
+                        days7: {
+                            rangeSpan: '12/10 – 12/16',
+                            cumulative: false,
+                            points: postDays7,
+                            totalViews: 65,
+                            totalViewsFormatted: '65',
+                            activeItems: 1,
+                            ranking: [
+                                { id: 201, rank: 1, title: '关于我们', views: 65, viewsFormatted: '65', sharePct: 100, url: '#page-201' },
+                            ],
+                            rankingTotal: 1,
+                            nextOffset: 1,
+                            hasMore: false,
+                        },
+                    },
+                    links: { all: '#all-pages', published: '#pub-pages', draft: '#draft-pages', views: '#page-views' },
+                },
+            },
+        },
+    });
+
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 520;
+        },
+    });
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientHeight', {
+        configurable: true,
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 232;
+        },
+    });
+
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    for (let attempt = 0; attempt < 25; attempt++) {
+        await settle(40);
+        f.triggerResizeAll();
+        if (f.document.querySelector('[data-oyiso-views-analytics="post"] svg.recharts-surface')) break;
+    }
+
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.ok(storeCard);
+
+    // Without WooCommerce, Sales & Products tabs are hidden; only 文章 and 页面 remain
+    const domainTabs = [...storeCard.querySelectorAll('.oyiso-store-card-title [role="tab"]')].map(btn => btn.textContent.trim());
+    assert.deepEqual(domainTabs, ['文章', '页面'], 'only Posts and Pages tabs appear when WooCommerce is inactive');
+
+    // Posts views smooth AreaChart + initial ranking slice render
+    const viewsWrap = storeCard.querySelector('[data-oyiso-views-analytics="post"]');
+    assert.ok(viewsWrap, 'post views analytics panel renders');
+    assert.ok(viewsWrap.querySelector('svg.recharts-surface'), 'post views smooth Recharts AreaChart renders');
+    assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('370'), 'KPI card reflects selected 7-day views');
+    assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('+24.5%'));
+    assert.equal(viewsWrap.querySelectorAll('[data-views-ranking-list="post"] .oyiso-views-ranking-row').length, 2);
+
+    // Click "加载更多" to fetch page 2 via overview_view_ranking AJAX operation
+    let capturedParams = null;
+    f.window.fetch = async (_url, init) => {
+        capturedParams = new URLSearchParams(String(init?.body || ''));
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        postType: 'post',
+                        range: 'days7',
+                        items: [
+                            { id: 103, rank: 3, title: '电池安全使用须知', views: 50, viewsFormatted: '50', sharePct: 13.5, url: '#post-103' },
+                            { id: 104, rank: 4, title: '新手入门 FAQ', views: 30, viewsFormatted: '30', sharePct: 8.1, url: '#post-104' },
+                        ],
+                        totalCount: 4,
+                        nextOffset: 4,
+                        hasMore: false,
+                    },
+                };
+            },
+        };
+    };
+
+    const loadMoreBtn = viewsWrap.querySelector('[data-views-load-more="post"]');
+    assert.ok(loadMoreBtn && loadMoreBtn.textContent.includes('剩余 2 篇'));
+    loadMoreBtn.click();
+    await settle();
+
+    assert.equal(capturedParams.get('operation'), 'overview_view_ranking');
+    assert.equal(capturedParams.get('post_type'), 'post');
+    assert.equal(capturedParams.get('range'), 'days7');
+    assert.equal(capturedParams.get('offset'), '2');
+    assert.equal(viewsWrap.querySelectorAll('[data-views-ranking-list="post"] .oyiso-views-ranking-row').length, 4);
+    assert.ok(viewsWrap.textContent.includes('电池安全使用须知') && viewsWrap.textContent.includes('新手入门 FAQ'));
+    assert.equal(viewsWrap.querySelector('[data-views-load-more="post"]'), null, 'load-more button disappears when all items are loaded');
+    assert.ok(viewsWrap.textContent.includes('已加载全部 4 篇'));
+
+    // Switching unified views range in header updates both KPI tile and views panel
+    const pickViewsRange = label => [...storeCard.querySelectorAll('.oyiso-store-card-head .oyiso-overview-range-control [role="tab"]')].find(btn => btn.textContent.trim() === label);
+    pickViewsRange('30天').click();
+    await settle();
+    assert.equal(viewsWrap.getAttribute('data-views-range'), 'days30');
+    assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('840'));
+    assert.equal(viewsWrap.querySelectorAll('[data-views-ranking-list="post"] .oyiso-views-ranking-row').length, 1);
+
+    pickViewsRange('总计').click();
+    await settle();
+    assert.equal(viewsWrap.getAttribute('data-views-range'), 'all');
+    assert.ok(viewsWrap.textContent.includes('累计浏览量'));
+    assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('1,520'));
 });
 
 test('VariablePreview renders live template preview, reacts to chip insert, cleans dashes, and uses fallback when empty', async t => {

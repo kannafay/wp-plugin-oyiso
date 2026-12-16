@@ -2128,6 +2128,25 @@ function Settings({ schema, config, form }) {
         setWelcomeOpen(true);
     }, []);
 
+    const loadMoreOverviewRanking = useCallback(async ({ postType, range, offset = 0, limit = 10 } = {}) => {
+        if (!config?.endpoint || !postType) return null;
+        const values = new URLSearchParams();
+        values.set('action', config.action);
+        values.set('nonce', config.nonce);
+        values.set('operation', 'overview_view_ranking');
+        values.set('post_type', String(postType));
+        values.set('range', String(range || 'days7'));
+        values.set('offset', String(Math.max(0, Number(offset) || 0)));
+        values.set('limit', String(Math.max(1, Math.min(50, Number(limit) || 10))));
+        const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
+        let result = null;
+        try { result = await response.json(); } catch { /* ignore */ }
+        if (!response.ok || !result?.success) {
+            throw new Error(result?.data?.error || '加载更多浏览排名失败，请重试。');
+        }
+        return result.data || null;
+    }, [config]);
+
     const handleAutoRefreshChange = useCallback(nextSeconds => {
         const parsed = Number(nextSeconds);
         const value = Number.isInteger(parsed) && OVERVIEW_AUTO_REFRESH_ALLOWED.has(parsed) ? parsed : 5;
@@ -2582,6 +2601,15 @@ function Settings({ schema, config, form }) {
 
     const navHost = useMemo(() => document.getElementById('oyiso-settings-nav'), []);
 
+    const handleControlNotify = useCallback((title, type = 'success') => {
+        if (!title) return;
+        addToast({
+            title,
+            type: type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'success',
+            timeout: type === 'error' ? 4800 : 3200,
+        });
+    }, [addToast]);
+
     const overviewPortal = useMemo(() => (overviewHost ? createPortal(
         <SettingsOverview
             menu={schema.menu}
@@ -2594,9 +2622,11 @@ function Settings({ schema, config, form }) {
             refreshingOverview={refreshingOverview}
             autoRefreshSeconds={autoRefreshSeconds}
             onAutoRefreshChange={handleAutoRefreshChange}
+            onLoadMoreRanking={loadMoreOverviewRanking}
+            onNotify={handleControlNotify}
         />,
         overviewHost
-    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome, refreshOverview, refreshingOverview, autoRefreshSeconds, handleAutoRefreshChange]);
+    ) : null), [overviewHost, schema.menu, overview, schema.version, select, backupUrl, openWelcome, refreshOverview, refreshingOverview, autoRefreshSeconds, handleAutoRefreshChange, loadMoreOverviewRanking, handleControlNotify]);
 
     const handleOptionsRefreshed = useCallback((fieldKey, nextOptions) => {
         if (!fieldKey || !nextOptions || typeof nextOptions !== 'object') return;
@@ -2611,15 +2641,6 @@ function Settings({ schema, config, form }) {
             item.key === fieldKey ? { ...item, widget_data: nextWidgetData } : item
         )));
     }, []);
-
-    const handleControlNotify = useCallback((title, type = 'success') => {
-        if (!title) return;
-        addToast({
-            title,
-            type: type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'success',
-            timeout: type === 'error' ? 4800 : 3200,
-        });
-    }, [addToast]);
 
     const fieldPortals = useMemo(() => baselineFields.map(baseField => {
         const override = undoOverrides[baseField.key];

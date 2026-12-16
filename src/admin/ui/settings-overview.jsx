@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from '@wordpress/element';
+import { useCallback, useId, useMemo, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { Menu } from '@base-ui/react/menu';
 import {
@@ -31,17 +31,26 @@ import {
 } from 'lucide-react';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from './chart';
 import { SettingsSegmentedControl, SettingsSegmentedTabs, SettingsTooltip } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 import { categoryIcons } from './settings-navigation';
 
-const PERIOD_ITEMS = [
-    { key: 'today', value: 'today', label: '今日' },
-    { key: 'days7', value: 'days7', label: '近 7 天' },
-    { key: 'month', value: 'month', label: '本月' },
-];
+const SALES_RANGE_ORDER = ['today', 'days7', 'days30', 'weeks12', 'months12', 'yearly', 'all'];
 
-const CHART_RANGE_ORDER = ['days7', 'days30', 'weeks12', 'months12', 'yearly', 'all'];
+const LEGACY_PERIOD_ORDER = ['today', 'days7', 'days30', 'month'];
 
 const CHART_RANGE_META = {
+    today: {
+        label: '今日',
+        revenueTitle: '今日分时销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '今日分时各产品销量',
+        emptyRange: '今日',
+        bucketTotalLabel: '该时段合计',
+        emptyBucketLabel: '该时段无商品成交',
+        emptyFocusedSuffix: '该时段无成交',
+        minTickGap: 20,
+        maxBarSize: 18,
+    },
     days7: {
         label: '7天',
         revenueTitle: '每日销售额',
@@ -65,6 +74,18 @@ const CHART_RANGE_META = {
         emptyFocusedSuffix: '当日无成交',
         minTickGap: 28,
         maxBarSize: 18,
+    },
+    month: {
+        label: '本月',
+        revenueTitle: '本月销售额',
+        rankingTitle: '产品销量排名',
+        productsTitle: '本月各产品销量',
+        emptyRange: '本月',
+        bucketTotalLabel: '当日合计',
+        emptyBucketLabel: '当日无商品成交',
+        emptyFocusedSuffix: '当日无成交',
+        minTickGap: 20,
+        maxBarSize: 22,
     },
     weeks12: {
         label: '按周',
@@ -116,6 +137,41 @@ const CHART_RANGE_META = {
     },
 };
 
+const VIEWS_RANGE_ORDER = ['days7', 'days30', 'weeks12', 'months12', 'all'];
+
+const VIEWS_RANGE_META = {
+    days7: {
+        label: '7天',
+        trendTitle: '每日浏览量',
+        emptyRange: '近 7 天',
+        minTickGap: 12,
+    },
+    days30: {
+        label: '30天',
+        trendTitle: '每日浏览量',
+        emptyRange: '近 30 天',
+        minTickGap: 26,
+    },
+    weeks12: {
+        label: '按周',
+        trendTitle: '每周浏览量',
+        emptyRange: '近 12 周',
+        minTickGap: 18,
+    },
+    months12: {
+        label: '按月',
+        trendTitle: '每月浏览量',
+        emptyRange: '近 12 个月',
+        minTickGap: 14,
+    },
+    all: {
+        label: '总计',
+        trendTitle: '累计浏览量',
+        emptyRange: '全部历史',
+        minTickGap: 14,
+    },
+};
+
 const AUTO_REFRESH_OPTIONS = [
     { value: 5, label: '每 5 秒', shortLabel: '5s' },
     { value: 10, label: '每 10 秒', shortLabel: '10s' },
@@ -134,6 +190,20 @@ const REVENUE_CHART_CONFIG = {
 const CUMULATIVE_REVENUE_CHART_CONFIG = {
     revenue: {
         label: '累计销售额',
+        color: 'var(--oyiso-chart-1, #3858e9)',
+    },
+};
+
+const VIEWS_CHART_CONFIG = {
+    views: {
+        label: '浏览量',
+        color: 'var(--oyiso-chart-1, #3858e9)',
+    },
+};
+
+const CUMULATIVE_VIEWS_CHART_CONFIG = {
+    views: {
+        label: '累计浏览量',
         color: 'var(--oyiso-chart-1, #3858e9)',
     },
 };
@@ -169,11 +239,72 @@ function formatCompactMoney(value, symbol = '', position = 'left') {
     return `${symbol}${text}`;
 }
 
+function formatCompactCount(value) {
+    const num = Math.max(0, Number(value) || 0);
+    if (num >= 10000) {
+        return `${(num / 10000).toFixed(num >= 100000 ? 1 : 2).replace(/\.?0+$/, '')}万`;
+    }
+    if (num >= 1000) {
+        return `${(num / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    }
+    return String(Math.round(num));
+}
+
 function truncateLabel(text, max = 14) {
     const str = String(text || '').trim();
     if (!str) return '-';
     const chars = Array.from(str);
     return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
+}
+
+function getAvailableSalesRangeItems(store) {
+    if (!store) return [];
+    if (store.analytics && typeof store.analytics === 'object') {
+        const keys = SALES_RANGE_ORDER.filter(key => Boolean(store.analytics[key]));
+        if (keys.length) {
+            return keys.map(key => ({
+                key,
+                value: key,
+                label: CHART_RANGE_META[key]?.label || key,
+            }));
+        }
+    }
+    if (store.periods && typeof store.periods === 'object') {
+        const keys = LEGACY_PERIOD_ORDER.filter(key => Boolean(store.periods[key]));
+        if (keys.length) {
+            return keys.map(key => ({
+                key,
+                value: key,
+                label: CHART_RANGE_META[key]?.label || key,
+            }));
+        }
+    }
+    return ['days7', 'days30'].map(key => ({
+        key,
+        value: key,
+        label: CHART_RANGE_META[key]?.label || key,
+    }));
+}
+
+function getDefaultSalesRange(store) {
+    if (store?.analytics && typeof store.analytics === 'object') {
+        if (store.analytics.days7) return 'days7';
+        const first = SALES_RANGE_ORDER.find(key => Boolean(store.analytics[key]));
+        if (first) return first;
+    }
+    if (store?.periods?.today) return 'today';
+    if (store?.periods?.days7) return 'days7';
+    return 'days7';
+}
+
+function getAvailableViewsRangeItems(viewsAnalytics) {
+    if (!viewsAnalytics || typeof viewsAnalytics !== 'object') return [];
+    const keys = VIEWS_RANGE_ORDER.filter(key => Boolean(viewsAnalytics[key]));
+    return keys.map(key => ({
+        key,
+        value: key,
+        label: VIEWS_RANGE_META[key]?.label || key,
+    }));
 }
 
 function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSeries, rangeMeta, cumulative }) {
@@ -254,18 +385,19 @@ function buildLegacyRangeView(store, key) {
     const daily7 = Array.isArray(store.daily7) && store.daily7.length
         ? store.daily7
         : daily30.slice(-7);
-    const points = key === 'days30' ? daily30 : daily7;
-    const rawTop = key === 'days30'
+    const points = key === 'days30' || key === 'month' ? daily30 : daily7;
+    const rawTop = key === 'days30' || key === 'month'
         ? (Array.isArray(store.topProducts?.days30) ? store.topProducts.days30 : [])
         : (Array.isArray(store.topProducts?.days7) ? store.topProducts.days7 : []);
-    const rawDailyProd = key === 'days30' ? store.dailyProducts?.days30 : store.dailyProducts?.days7;
+    const rawDailyProd = key === 'days30' || key === 'month' ? store.dailyProducts?.days30 : store.dailyProducts?.days7;
     let totalRevenue = 0;
     let totalOrders = 0;
     for (const p of points) {
         totalRevenue += Number(p.revenue) || 0;
         totalOrders += Number(p.orders) || 0;
     }
-    const totalQty = key === 'days30'
+    const period = store.periods?.[key] || null;
+    const totalQty = key === 'days30' || key === 'month'
         ? (Number(store.topProducts?.totalQty30) || rawTop.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
         : (Number(store.topProducts?.totalQty7) || rawTop.reduce((sum, item) => sum + (Number(item.qty) || 0), 0));
     const rangeSpan = points.length >= 2 ? `${points[0].label} – ${points[points.length - 1].label}` : '';
@@ -273,10 +405,12 @@ function buildLegacyRangeView(store, key) {
         rangeSpan,
         cumulative: false,
         points,
-        totalRevenue,
-        totalRevenueFormatted: key === 'days7' ? store.periods?.days7?.revenueFormatted || '' : '',
-        totalOrders,
+        totalRevenue: period?.revenue ?? totalRevenue,
+        totalRevenueFormatted: period?.revenueFormatted || '',
+        totalOrders: period?.orders ?? totalOrders,
+        aovFormatted: period?.aovFormatted || '-',
         totalQty,
+        period,
         topProducts: rawTop,
         productSeries: Array.isArray(rawDailyProd?.series) ? rawDailyProd.series : [],
         productBuckets: Array.isArray(rawDailyProd?.days) && rawDailyProd.days.length
@@ -285,8 +419,14 @@ function buildLegacyRangeView(store, key) {
     };
 }
 
-function SalesChartsPanel({ store }) {
-    const [chartRange, setChartRange] = useState('days7');
+function resolveSalesView(store, rangeKey) {
+    if (store?.analytics && store.analytics[rangeKey]) {
+        return store.analytics[rangeKey];
+    }
+    return buildLegacyRangeView(store || {}, rangeKey);
+}
+
+function SalesChartsPanel({ store, rangeKey }) {
     const [focusedProductKey, setFocusedProductKey] = useState(null);
     const rawGradientId = useId();
     const gradientId = `oyiso-sales-fill-${rawGradientId.replace(/:/g, '')}`;
@@ -297,29 +437,13 @@ function SalesChartsPanel({ store }) {
     const [rankAnimDone, setRankAnimDone] = useState(reducedMotion);
     const [productsAnimDone, setProductsAnimDone] = useState(reducedMotion);
 
-    const availableRangeItems = useMemo(() => {
-        const keys = store.analytics && typeof store.analytics === 'object'
-            ? CHART_RANGE_ORDER.filter(key => Boolean(store.analytics[key]))
-            : ['days7', 'days30'];
-        const resolved = keys.length ? keys : ['days7', 'days30'];
-        return resolved.map(key => ({
-            key,
-            value: key,
-            label: CHART_RANGE_META[key]?.label || key,
-        }));
-    }, [store.analytics]);
-
-    const activeRangeKey = availableRangeItems.some(item => item.value === chartRange)
-        ? chartRange
-        : availableRangeItems[0].value;
+    const activeRangeKey = rangeKey || 'days7';
     const rangeMeta = CHART_RANGE_META[activeRangeKey] || CHART_RANGE_META.days7;
 
-    const activeView = useMemo(() => {
-        if (store.analytics && store.analytics[activeRangeKey]) {
-            return store.analytics[activeRangeKey];
-        }
-        return buildLegacyRangeView(store, activeRangeKey);
-    }, [store, activeRangeKey]);
+    const activeView = useMemo(
+        () => resolveSalesView(store, activeRangeKey),
+        [store, activeRangeKey]
+    );
 
     const activePoints = useMemo(
         () => (Array.isArray(activeView?.points) ? activeView.points : []),
@@ -419,21 +543,13 @@ function SalesChartsPanel({ store }) {
 
     return (
         <div className="oyiso-sales-charts-wrap" data-oyiso-sales-charts="" data-chart-range={activeRangeKey}>
-            <div className="oyiso-sales-charts-toolbar">
-                <span className="oyiso-sales-charts-range">{rangeSpan}</span>
-                <SettingsSegmentedControl
-                    items={availableRangeItems}
-                    value={activeRangeKey}
-                    onValueChange={setChartRange}
-                    ariaLabel="销售图表统计周期"
-                    size="sm"
-                />
-            </div>
-
             <div className="oyiso-sales-charts-grid">
                 <div className="oyiso-sales-chart-panel" data-sales-chart="revenue">
                     <div className="oyiso-sales-chart-head">
-                        <span className="oyiso-sales-chart-title">{rangeMeta.revenueTitle}</span>
+                        <span className="oyiso-sales-chart-title-group">
+                            <span className="oyiso-sales-chart-title">{rangeMeta.revenueTitle}</span>
+                            {rangeSpan ? <span className="oyiso-sales-charts-range">{rangeSpan}</span> : null}
+                        </span>
                         <span className="oyiso-sales-chart-summary">
                             {formatWindowTotal()} · {totalOrders} 单
                         </span>
@@ -701,22 +817,364 @@ function SalesChartsPanel({ store }) {
     );
 }
 
-function SalesMetricsPanel({ store, periodKey, showCatalog }) {
-    const period = store.periods?.[periodKey] || store.periods?.today || {
-        revenueFormatted: '0',
-        orders: 0,
-        aovFormatted: '-',
-        deltaPct: null,
-        deltaDirection: 'flat',
-        compareLabel: '较昨日',
+function ContentViewsAnalyticsPanel({
+    postType,
+    entityLabel,
+    unit,
+    viewsEnabled,
+    viewsAnalytics,
+    rangeKey,
+    onLoadMoreRanking,
+    onGo,
+    onNotify,
+}) {
+    const rawGradientId = useId();
+    const gradientId = `oyiso-views-fill-${postType}-${rawGradientId.replace(/:/g, '')}`;
+    const reducedMotion = typeof window !== 'undefined'
+        && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const [animDone, setAnimDone] = useState(reducedMotion);
+    const [extraByRange, setExtraByRange] = useState({});
+    const [loadingRangeKey, setLoadingRangeKey] = useState('');
+    const loadingRef = useRef(false);
+
+    const activeRangeKey = viewsAnalytics?.[rangeKey]
+        ? rangeKey
+        : (VIEWS_RANGE_ORDER.find(key => Boolean(viewsAnalytics?.[key])) || 'days7');
+    const activeView = viewsAnalytics?.[activeRangeKey] || null;
+    const rangeMeta = VIEWS_RANGE_META[activeRangeKey] || VIEWS_RANGE_META.days7;
+    const isCumulative = Boolean(activeView?.cumulative);
+
+    const points = useMemo(
+        () => (Array.isArray(activeView?.points) ? activeView.points : []),
+        [activeView]
+    );
+    const maxViews = useMemo(
+        () => points.reduce((max, item) => Math.max(max, Number(item.views) || 0), 0),
+        [points]
+    );
+
+    const cacheKey = `${postType}:${activeRangeKey}`;
+    const extraState = extraByRange[cacheKey] || null;
+
+    const mergedRanking = useMemo(() => {
+        const base = Array.isArray(activeView?.ranking) ? activeView.ranking : [];
+        const extras = Array.isArray(extraState?.items) ? extraState.items : [];
+        if (!extras.length) return base;
+        const seen = new Set(base.map(item => item.id));
+        const combined = [...base];
+        for (const item of extras) {
+            if (!seen.has(item.id)) {
+                seen.add(item.id);
+                combined.push({ ...item, rank: combined.length + 1 });
+            }
+        }
+        return combined;
+    }, [activeView, extraState]);
+
+    const baseRankingCount = Array.isArray(activeView?.ranking) ? activeView.ranking.length : 0;
+    const rankingTotal = Math.max(
+        mergedRanking.length,
+        Number(extraState?.totalCount ?? activeView?.rankingTotal ?? mergedRanking.length) || 0
+    );
+    const hasMore = extraState
+        ? Boolean(extraState.hasMore) && mergedRanking.length < rankingTotal
+        : Boolean(activeView?.hasMore) && mergedRanking.length < rankingTotal;
+    const remainingCount = Math.max(0, rankingTotal - mergedRanking.length);
+    const topViews = mergedRanking.length ? Math.max(1, Number(mergedRanking[0].views) || 1) : 1;
+    const isLoadingMore = loadingRangeKey === cacheKey;
+
+    const handleLoadMore = useCallback(async () => {
+        if (!onLoadMoreRanking || loadingRef.current || !hasMore) return;
+        loadingRef.current = true;
+        setLoadingRangeKey(cacheKey);
+        try {
+            const page = await onLoadMoreRanking({
+                postType,
+                range: activeRangeKey,
+                offset: mergedRanking.length,
+                limit: 10,
+            });
+            if (page && Array.isArray(page.items)) {
+                setExtraByRange(prev => {
+                    const existing = Array.isArray(prev[cacheKey]?.items) ? prev[cacheKey].items : [];
+                    const seen = new Set(existing.map(item => item.id));
+                    const nextItems = [...existing];
+                    for (const item of page.items) {
+                        if (!seen.has(item.id)) {
+                            seen.add(item.id);
+                            nextItems.push(item);
+                        }
+                    }
+                    return {
+                        ...prev,
+                        [cacheKey]: {
+                            items: nextItems,
+                            totalCount: Number(page.totalCount ?? rankingTotal) || nextItems.length,
+                            hasMore: Boolean(page.hasMore),
+                        },
+                    };
+                });
+            }
+        } catch (error) {
+            onNotify?.(error?.message || '加载更多浏览排名失败', 'error');
+        } finally {
+            loadingRef.current = false;
+            setLoadingRangeKey('');
+        }
+    }, [onLoadMoreRanking, hasMore, cacheKey, postType, activeRangeKey, mergedRanking.length, rankingTotal, onNotify]);
+
+    if (!viewsEnabled) {
+        return (
+            <div className="oyiso-views-disabled-bar" data-views-disabled={postType}>
+                <span>已关闭{entityLabel}浏览量统计</span>
+                <a
+                    className="oyiso-overview-status-link"
+                    href="#tab=code-analytics/content-view-metrics"
+                    onClick={onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                >
+                    前往开启
+                    <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                </a>
+            </div>
+        );
+    }
+
+    if (!activeView) {
+        return null;
+    }
+
+    const chartConfig = isCumulative ? CUMULATIVE_VIEWS_CHART_CONFIG : VIEWS_CHART_CONFIG;
+    const rangeSpan = activeView.rangeSpan
+        || (points.length >= 2 ? `${points[0].label} – ${points[points.length - 1].label}` : '');
+    const rankingSummary = rankingTotal > mergedRanking.length
+        ? `已显示 ${mergedRanking.length} / ${rankingTotal} ${unit}`
+        : `共 ${rankingTotal} ${unit}`;
+
+    return (
+        <div
+            className="oyiso-sales-charts-wrap oyiso-views-charts-wrap"
+            data-oyiso-views-analytics={postType}
+            data-views-range={activeRangeKey}
+        >
+            <div className="oyiso-sales-charts-grid">
+                <div className="oyiso-sales-chart-panel" data-views-chart="trend">
+                    <div className="oyiso-sales-chart-head">
+                        <span className="oyiso-sales-chart-title-group">
+                            <span className="oyiso-sales-chart-title">{rangeMeta.trendTitle}</span>
+                            {rangeSpan ? <span className="oyiso-sales-charts-range">{rangeSpan}</span> : null}
+                        </span>
+                        <span className="oyiso-sales-chart-summary">
+                            {activeView.totalViewsFormatted ?? String(activeView.totalViews ?? 0)} 次
+                        </span>
+                    </div>
+                    <ChartContainer id={`${postType}-views-trend`} config={chartConfig} height={232}>
+                        <AreaChart data={points} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                            <defs>
+                                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="var(--color-views)" stopOpacity={0.34} />
+                                    <stop offset="58%" stopColor="var(--color-views)" stopOpacity={0.1} />
+                                    <stop offset="100%" stopColor="var(--color-views)" stopOpacity={0.01} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
+                            <XAxis
+                                dataKey="label"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                minTickGap={rangeMeta.minTickGap}
+                            />
+                            <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={6}
+                                width={42}
+                                allowDecimals={false}
+                                domain={maxViews > 0 ? [0, 'auto'] : [0, 10]}
+                                tickFormatter={formatCompactCount}
+                            />
+                            <ChartTooltip
+                                cursor={{ stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                                content={
+                                    <ChartTooltipContent
+                                        indicator="dot"
+                                        labelFormatter={(_, payload) => {
+                                            const d = payload?.[0]?.payload?.date || '';
+                                            return isCumulative && d ? `截至 ${d}` : d;
+                                        }}
+                                        valueFormatter={(value, _, item) => `${item?.payload?.viewsFormatted || formatCompactCount(value)} 次`}
+                                        extraLines={point => {
+                                            if (!point || !isCumulative || point.periodViewsFormatted === undefined) return [];
+                                            return [{ label: '当月新增', value: `${point.periodViewsFormatted} 次` }];
+                                        }}
+                                    />
+                                }
+                            />
+                            <Area
+                                dataKey="views"
+                                type="monotone"
+                                fill={`url(#${gradientId})`}
+                                stroke="var(--color-views)"
+                                strokeWidth={2}
+                                activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-views)' }}
+                                isAnimationActive={!animDone}
+                                animationBegin={80}
+                                animationDuration={640}
+                                animationEasing="ease-out"
+                                onAnimationEnd={() => setAnimDone(true)}
+                            />
+                        </AreaChart>
+                    </ChartContainer>
+                </div>
+
+                <div className="oyiso-sales-chart-panel" data-views-chart="ranking">
+                    <div className="oyiso-sales-chart-head">
+                        <span className="oyiso-sales-chart-title">{entityLabel}浏览量排名</span>
+                        <span className="oyiso-sales-chart-summary">{rankingSummary}</span>
+                    </div>
+                    {mergedRanking.length ? (
+                        <OverlayScrollBox
+                            className="oyiso-views-ranking-scroll"
+                            viewportClassName="oyiso-views-ranking-viewport"
+                            fade
+                        >
+                            <ol className="oyiso-views-ranking-list" data-views-ranking-list={postType}>
+                                {mergedRanking.map((item, idx) => {
+                                    const rank = item.rank || idx + 1;
+                                    const barPct = Math.max(4, Math.min(100, Math.round(((Number(item.views) || 0) / topViews) * 100)));
+                                    return (
+                                        <li key={item.id} className="oyiso-views-ranking-row">
+                                            <a
+                                                className="oyiso-views-ranking-link"
+                                                href={item.url || '#'}
+                                                data-ranking-id={item.id}
+                                            >
+                                                <span
+                                                    className="oyiso-views-ranking-rank"
+                                                    data-top={rank <= 3 ? String(rank) : undefined}
+                                                >
+                                                    {rank}
+                                                </span>
+                                                <span className="oyiso-views-ranking-main">
+                                                    <span className="oyiso-views-ranking-top">
+                                                        <SettingsTooltip content={item.title} side="top">
+                                                            <span className="oyiso-views-ranking-title">{item.title}</span>
+                                                        </SettingsTooltip>
+                                                        <span className="oyiso-views-ranking-val">
+                                                            <span>{item.viewsFormatted ?? String(item.views ?? 0)}</span>
+                                                            {typeof item.sharePct === 'number' && item.sharePct > 0 ? (
+                                                                <small>{item.sharePct}%</small>
+                                                            ) : null}
+                                                        </span>
+                                                    </span>
+                                                    <span className="oyiso-views-ranking-bar" aria-hidden="true">
+                                                        <span
+                                                            className="oyiso-views-ranking-bar-fill"
+                                                            style={{ width: `${barPct}%` }}
+                                                        />
+                                                    </span>
+                                                </span>
+                                            </a>
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                            {hasMore && onLoadMoreRanking ? (
+                                <div className="oyiso-views-ranking-footer">
+                                    <button
+                                        type="button"
+                                        className="oyiso-views-ranking-more"
+                                        data-views-load-more={postType}
+                                        disabled={isLoadingMore}
+                                        onClick={handleLoadMore}
+                                    >
+                                        {isLoadingMore ? (
+                                            <>
+                                                <RefreshCw size={12} strokeWidth={2} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                <span>加载中…</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span>加载更多</span>
+                                                <small>剩余 {remainingCount} {unit}</small>
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            ) : mergedRanking.length > baseRankingCount ? (
+                                <div className="oyiso-views-ranking-done">
+                                    已加载全部 {mergedRanking.length} {unit}
+                                </div>
+                            ) : null}
+                        </OverlayScrollBox>
+                    ) : (
+                        <div className="oyiso-sales-chart-empty" data-views-chart-empty={postType}>
+                            <span>{rangeMeta.emptyRange}暂无浏览记录</span>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function resolveViewsTileState(entity, viewsRange) {
+    const viewsEnabled = entity.viewsEnabled !== false;
+    const activeView = viewsEnabled && entity.viewsAnalytics ? entity.viewsAnalytics[viewsRange] : null;
+    if (!viewsEnabled) {
+        return {
+            value: entity.viewsTotalFormatted ?? String(entity.viewsTotal ?? 0),
+            sub: '未开启统计',
+            deltaText: null,
+            deltaDirection: 'flat',
+        };
+    }
+    if (!activeView) {
+        return {
+            value: entity.viewsTotalFormatted ?? String(entity.viewsTotal ?? 0),
+            sub: `近 7 天 +${entity.views7dFormatted ?? String(entity.views7d ?? 0)}`,
+            deltaText: null,
+            deltaDirection: 'flat',
+        };
+    }
+    const deltaText = activeView.deltaPct !== null && activeView.deltaPct !== undefined
+        ? `${activeView.deltaPct > 0 ? '+' : ''}${activeView.deltaPct}%`
+        : activeView.deltaDirection === 'up'
+            ? '新增'
+            : null;
+    const totalFormatted = entity.viewsTotalFormatted ?? String(entity.viewsTotal ?? 0);
+    const sub = viewsRange === 'all'
+        ? `近 7 天 +${entity.views7dFormatted ?? String(entity.views7d ?? 0)}`
+        : `总累计 ${totalFormatted} 次${activeView.compareLabel ? ` · ${activeView.compareLabel}` : ''}`;
+    return {
+        value: activeView.totalViewsFormatted ?? String(activeView.totalViews ?? 0),
+        sub,
+        deltaText,
+        deltaDirection: activeView.deltaDirection || 'flat',
     };
+}
+
+function SalesMetricsPanel({ store, rangeKey, showCatalog }) {
+    const activeView = resolveSalesView(store, rangeKey);
+    const period = activeView?.period || store.periods?.[rangeKey] || null;
+    const revenueFormatted = activeView?.totalRevenueFormatted || period?.revenueFormatted || '0';
+    const orders = Number(activeView?.totalOrders ?? period?.orders ?? 0) || 0;
+    const aovFormatted = activeView?.aovFormatted || period?.aovFormatted || '-';
+    const deltaPct = period?.deltaPct;
+    const deltaDirection = period?.deltaDirection || 'flat';
+    const compareLabel = period?.compareLabel || activeView?.rangeSpan || CHART_RANGE_META[rangeKey]?.label || '';
+
     const queue = store.queue || { processing: 0, onHold: 0, pending: 0, actionable: 0 };
-    const catalog = store.catalog || { published: 0, outOfStock: 0, lowStock: 0 };
+    const catalog = store.catalog || { published: 0, lowStock: 0 };
+    const lowStock = Number(catalog.lowStock) || 0;
+    const managedStock = catalog.managedStock !== undefined && catalog.managedStock !== null
+        ? Number(catalog.managedStock) || 0
+        : null;
     const links = store.links || {};
 
-    const deltaText = period.deltaPct !== null && period.deltaPct !== undefined
-        ? `${period.deltaPct > 0 ? '+' : ''}${period.deltaPct}%`
-        : period.deltaDirection === 'up'
+    const deltaText = deltaPct !== null && deltaPct !== undefined
+        ? `${deltaPct > 0 ? '+' : ''}${deltaPct}%`
+        : deltaDirection === 'up'
             ? '新增'
             : null;
 
@@ -727,118 +1185,118 @@ function SalesMetricsPanel({ store, periodKey, showCatalog }) {
                     <div className="oyiso-store-metric-head">
                         <span className="oyiso-store-metric-label">销售额</span>
                         {deltaText ? (
-                            <span className="oyiso-store-delta" data-direction={period.deltaDirection}>
-                                {period.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
-                                {period.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                            <span className="oyiso-store-delta" data-direction={deltaDirection}>
+                                {deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
                                 <span>{deltaText}</span>
                             </span>
                         ) : (
                             <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
                         )}
                     </div>
-                    <strong className="oyiso-store-metric-value">{period.revenueFormatted}</strong>
+                    <strong className="oyiso-store-metric-value">{revenueFormatted}</strong>
                     <span className="oyiso-store-metric-sub">
-                        {period.compareLabel} · 含处理中与已完成
+                        {compareLabel ? `${compareLabel} · ` : ''}含处理中与已完成
                     </span>
                 </a>
 
-            <a className="oyiso-store-metric" href={links.ordersReport || links.orders || '#'} data-metric="orders">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">成交订单</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {period.orders}
-                    <small>单</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">
-                    客单价 {period.aovFormatted}
-                </span>
-            </a>
-
-            <a
-                className="oyiso-store-metric"
-                href={
-                    links.queue
-                    || (queue.processing > 0 && queue.onHold === 0
-                        ? links.processing
-                        : queue.onHold > 0 && queue.processing === 0
-                            ? links.onHold
-                            : links.orders)
-                    || '#'
-                }
-                data-metric="queue"
-            >
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">待处理订单</span>
-                    {queue.actionable > 0 ? (
-                        <span className="oyiso-badge" data-tone="warning">待跟进</span>
-                    ) : (
+                <a className="oyiso-store-metric" href={links.ordersReport || links.orders || '#'} data-metric="orders">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">成交订单</span>
                         <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    )}
-                </div>
-                <strong className="oyiso-store-metric-value" data-attention={queue.actionable > 0 ? 'true' : undefined}>
-                    {queue.actionable}
-                    <small>单</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">
-                    处理中 {queue.processing} · 保留 {queue.onHold}
-                    {queue.pending > 0 ? ` · 待付款 ${queue.pending}` : ''}
-                </span>
-            </a>
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {orders}
+                        <small>单</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">
+                        客单价 {aovFormatted}
+                    </span>
+                </a>
 
-            {showCatalog ? (
                 <a
                     className="oyiso-store-metric"
                     href={
-                        catalog.outOfStock > 0 && links.outOfStock
-                            ? links.outOfStock
-                            : catalog.lowStock > 0 && links.lowStock
-                                ? links.lowStock
-                                : (links.products || '#')
+                        links.queue
+                        || (queue.processing > 0 && queue.onHold === 0
+                            ? links.processing
+                            : queue.onHold > 0 && queue.processing === 0
+                                ? links.onHold
+                                : links.orders)
+                        || '#'
                     }
-                    data-metric="catalog"
+                    data-metric="queue"
                 >
                     <div className="oyiso-store-metric-head">
-                        <span className="oyiso-store-metric-label">在售商品</span>
-                        {catalog.outOfStock > 0 ? (
-                            <span className="oyiso-badge" data-tone="warning">缺货 {catalog.outOfStock}</span>
-                        ) : catalog.lowStock > 0 ? (
-                            <span className="oyiso-badge" data-tone="warning">低库存 {catalog.lowStock}</span>
+                        <span className="oyiso-store-metric-label">待处理订单</span>
+                        {queue.actionable > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">待跟进</span>
                         ) : (
                             <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
                         )}
                     </div>
-                    <strong className="oyiso-store-metric-value">
-                        {catalog.published}
-                        <small>件</small>
+                    <strong className="oyiso-store-metric-value" data-attention={queue.actionable > 0 ? 'true' : undefined}>
+                        {queue.actionable}
+                        <small>单</small>
                     </strong>
                     <span className="oyiso-store-metric-sub">
-                        {catalog.outOfStock > 0
-                            ? `缺货 ${catalog.outOfStock} 件${catalog.lowStock > 0 ? ` · 低库存 ${catalog.lowStock} 件` : ''}`
-                            : catalog.lowStock > 0
-                                ? `低库存预警 ${catalog.lowStock} 件`
-                                : '已发布商品库存健康'}
+                        处理中 {queue.processing} · 保留 {queue.onHold}
+                        {queue.pending > 0 ? ` · 待付款 ${queue.pending}` : ''}
                     </span>
                 </a>
-            ) : null}
+
+                {showCatalog ? (
+                    <a
+                        className="oyiso-store-metric"
+                        href={lowStock > 0 && links.lowStock ? links.lowStock : (links.products || '#')}
+                        data-metric="catalog"
+                    >
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">在售商品</span>
+                            {lowStock > 0 ? (
+                                <span className="oyiso-badge" data-tone="warning">低库存 {lowStock}</span>
+                            ) : (
+                                <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                            )}
+                        </div>
+                        <strong className="oyiso-store-metric-value">
+                            {catalog.published}
+                            <small>件</small>
+                        </strong>
+                        <span className="oyiso-store-metric-sub">
+                            {lowStock > 0
+                                ? `低库存预警 ${lowStock} 件`
+                                : managedStock === 0
+                                    ? '暂无数量管理商品'
+                                    : managedStock !== null
+                                        ? `已管理 ${managedStock} 件 · 库存充足`
+                                        : '数量管理库存充足'}
+                        </span>
+                    </a>
+                ) : null}
             </div>
-            <SalesChartsPanel store={store} />
+            <SalesChartsPanel store={store} rangeKey={rangeKey} />
         </>
     );
 }
 
-function ProductsMetricsPanel({ products, onGo }) {
+function ProductsMetricsPanel({ products, viewsRange, onLoadMoreRanking, onGo, onNotify }) {
     const links = products.links || {};
-    const outOfStock = Number(products.outOfStock) || 0;
     const lowStock = Number(products.lowStock) || 0;
+    const managedStock = products.managedStock !== undefined && products.managedStock !== null
+        ? Number(products.managedStock) || 0
+        : null;
+    const lowThreshold = products.lowThreshold !== undefined && products.lowThreshold !== null
+        ? Number(products.lowThreshold)
+        : null;
+    const lowStockVariations = Number(products.lowStockVariations) || 0;
     const onBackorder = Number(products.onBackorder) || 0;
-    const stockAlerts = Number(products.stockAlerts ?? (outOfStock + lowStock)) || 0;
     const draft = Number(products.draft) || 0;
     const pending = Number(products.pending) || 0;
     const onSale = Number(products.onSale) || 0;
     const recent7d = Number(products.recent7d) || 0;
     const viewsEnabled = products.viewsEnabled !== false;
+    const viewsTile = resolveViewsTileState(products, viewsRange);
 
     const publishedSubParts = [];
     if (draft > 0) publishedSubParts.push(`草稿 ${draft}`);
@@ -847,68 +1305,85 @@ function ProductsMetricsPanel({ products, onGo }) {
     if (recent7d > 0 && publishedSubParts.length < 2) publishedSubParts.push(`近 7 天 +${recent7d}`);
     const publishedSub = publishedSubParts.length ? publishedSubParts.join(' · ') : '已上架销售';
 
-    const stockSub = stockAlerts > 0
-        ? `缺货 ${outOfStock} · 低库存 ${lowStock}${onBackorder > 0 ? ` · 预售 ${onBackorder}` : ''}`
-        : onBackorder > 0
-            ? `预售 ${onBackorder} 件`
-            : '缺货 0 · 低库存 0';
+    const stockSub = lowStock > 0
+        ? `${lowThreshold !== null ? `库存 ≤ ${lowThreshold}` : '数量管理低库存'}${lowStockVariations > 0 ? ` · 含 ${lowStockVariations} 个变体` : ''}`
+        : managedStock === 0
+            ? '暂无数量管理商品'
+            : managedStock !== null
+                ? (onBackorder > 0 ? `已管理 ${managedStock} 件 · 预售 ${onBackorder}` : `已管理 ${managedStock} 件 · 库存充足`)
+                : (onBackorder > 0 ? `预售 ${onBackorder} 件` : '数量管理库存充足');
 
-    const stockHref = outOfStock > 0 && links.outOfStock
-        ? links.outOfStock
-        : lowStock > 0 && links.lowStock
-            ? links.lowStock
-            : (links.published || links.all || '#');
+    const stockHref = lowStock > 0 && links.lowStock
+        ? links.lowStock
+        : (links.published || links.all || '#');
 
     return (
-        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-products-overview="">
-            <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="products-published">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">在售商品</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {products.published ?? 0}
-                    <small>件</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">{publishedSub}</span>
-            </a>
-
-            <a className="oyiso-store-metric" href={stockHref} data-metric="products-stock">
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">库存预警</span>
-                    {outOfStock > 0 ? (
-                        <span className="oyiso-badge" data-tone="warning">缺货 {outOfStock}</span>
-                    ) : lowStock > 0 ? (
-                        <span className="oyiso-badge" data-tone="warning">低库存 {lowStock}</span>
-                    ) : (
+        <div data-oyiso-products-overview="">
+            <div className="oyiso-store-metrics" data-columns="3">
+                <a className="oyiso-store-metric" href={links.published || links.all || '#'} data-metric="products-published">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">在售商品</span>
                         <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    )}
-                </div>
-                <strong className="oyiso-store-metric-value" data-attention={stockAlerts > 0 ? 'true' : undefined}>
-                    {stockAlerts}
-                    <small>件</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">{stockSub}</span>
-            </a>
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {products.published ?? 0}
+                        <small>件</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{publishedSub}</span>
+                </a>
 
-            <a
-                className="oyiso-store-metric"
-                href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
-                onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
-                data-metric="products-views"
-            >
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">商品浏览</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {products.viewsTotalFormatted ?? String(products.viewsTotal ?? 0)}
-                    <small>次</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">
-                    {viewsEnabled ? `近 7 天 +${products.views7dFormatted ?? String(products.views7d ?? 0)}` : '未开启统计'}
-                </span>
-            </a>
+                <a className="oyiso-store-metric" href={stockHref} data-metric="products-stock">
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">库存预警</span>
+                        {lowStock > 0 ? (
+                            <span className="oyiso-badge" data-tone="warning">低库存 {lowStock}</span>
+                        ) : (
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        )}
+                    </div>
+                    <strong className="oyiso-store-metric-value" data-attention={lowStock > 0 ? 'true' : undefined}>
+                        {lowStock}
+                        <small>件</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{stockSub}</span>
+                </a>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                    onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                    data-metric="products-views"
+                >
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">商品浏览</span>
+                        {viewsTile.deltaText ? (
+                            <span className="oyiso-store-delta" data-direction={viewsTile.deltaDirection}>
+                                {viewsTile.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {viewsTile.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                <span>{viewsTile.deltaText}</span>
+                            </span>
+                        ) : (
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        )}
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {viewsTile.value}
+                        <small>次</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{viewsTile.sub}</span>
+                </a>
+            </div>
+            <ContentViewsAnalyticsPanel
+                postType="product"
+                entityLabel="商品"
+                unit="件"
+                viewsEnabled={viewsEnabled}
+                viewsAnalytics={products.viewsAnalytics}
+                rangeKey={viewsRange}
+                onLoadMoreRanking={onLoadMoreRanking}
+                onGo={onGo}
+                onNotify={onNotify}
+            />
         </div>
     );
 }
@@ -947,158 +1422,198 @@ function MetricLatestRow({ item, emptyLabel, dataRole }) {
     );
 }
 
-function PostsMetricsPanel({ posts, onGo }) {
+function PostsMetricsPanel({ posts, viewsRange, onLoadMoreRanking, onGo, onNotify }) {
     const links = posts.links || {};
     const draft = Number(posts.draft) || 0;
     const pending = Number(posts.pending) || 0;
     const scheduled = Number(posts.scheduled) || 0;
     const pendingComments = Number(posts.pendingComments) || 0;
     const viewsEnabled = posts.viewsEnabled !== false;
+    const viewsTile = resolveViewsTileState(posts, viewsRange);
 
     const publishedMeta = [`草稿 ${draft}`];
     if (pending > 0) publishedMeta.push(`待审 ${pending}`);
 
     return (
-        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-posts-overview="">
-            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-published">
-                <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
+        <div data-oyiso-posts-overview="">
+            <div className="oyiso-store-metrics" data-columns="3">
+                <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-published">
+                    <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">已发布文章</span>
+                            {!posts.commentsDisabled && pendingComments > 0 ? (
+                                <span className="oyiso-badge" data-tone="warning">待审评论 {pendingComments}</span>
+                            ) : (
+                                <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                            )}
+                        </div>
+                        <div className="oyiso-store-metric-value-row">
+                            <strong className="oyiso-store-metric-value">
+                                {posts.published ?? 0}
+                                <small>篇</small>
+                            </strong>
+                            <span className="oyiso-store-metric-meta">{publishedMeta.join(' · ')}</span>
+                        </div>
+                    </a>
+                    <MetricLatestRow
+                        item={posts.latestPublished}
+                        emptyLabel="暂无已发布文章"
+                        dataRole="posts-published"
+                    />
+                </div>
+
+                <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-scheduled">
+                    <a className="oyiso-store-metric-main" href={links.scheduled || links.all || '#'}>
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">计划文章</span>
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        </div>
+                        <div className="oyiso-store-metric-value-row">
+                            <strong className="oyiso-store-metric-value">
+                                {scheduled}
+                                <small>篇</small>
+                            </strong>
+                        </div>
+                    </a>
+                    <MetricLatestRow
+                        item={posts.latestScheduled}
+                        emptyLabel="暂无计划文章"
+                        dataRole="posts-scheduled"
+                    />
+                </div>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                    onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                    data-metric="posts-views"
+                >
                     <div className="oyiso-store-metric-head">
-                        <span className="oyiso-store-metric-label">已发布文章</span>
-                        {!posts.commentsDisabled && pendingComments > 0 ? (
-                            <span className="oyiso-badge" data-tone="warning">待审评论 {pendingComments}</span>
+                        <span className="oyiso-store-metric-label">文章浏览</span>
+                        {viewsTile.deltaText ? (
+                            <span className="oyiso-store-delta" data-direction={viewsTile.deltaDirection}>
+                                {viewsTile.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {viewsTile.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                <span>{viewsTile.deltaText}</span>
+                            </span>
                         ) : (
                             <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
                         )}
                     </div>
-                    <div className="oyiso-store-metric-value-row">
-                        <strong className="oyiso-store-metric-value">
-                            {posts.published ?? 0}
-                            <small>篇</small>
-                        </strong>
-                        <span className="oyiso-store-metric-meta">{publishedMeta.join(' · ')}</span>
-                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {viewsTile.value}
+                        <small>次</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{viewsTile.sub}</span>
                 </a>
-                <MetricLatestRow
-                    item={posts.latestPublished}
-                    emptyLabel="暂无已发布文章"
-                    dataRole="posts-published"
-                />
             </div>
-
-            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="posts-scheduled">
-                <a className="oyiso-store-metric-main" href={links.scheduled || links.all || '#'}>
-                    <div className="oyiso-store-metric-head">
-                        <span className="oyiso-store-metric-label">计划文章</span>
-                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    </div>
-                    <div className="oyiso-store-metric-value-row">
-                        <strong className="oyiso-store-metric-value">
-                            {scheduled}
-                            <small>篇</small>
-                        </strong>
-                    </div>
-                </a>
-                <MetricLatestRow
-                    item={posts.latestScheduled}
-                    emptyLabel="暂无计划文章"
-                    dataRole="posts-scheduled"
-                />
-            </div>
-
-            <a
-                className="oyiso-store-metric"
-                href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
-                onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
-                data-metric="posts-views"
-            >
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">文章浏览</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                </div>
-                <strong className="oyiso-store-metric-value">
-                    {posts.viewsTotalFormatted ?? String(posts.viewsTotal ?? 0)}
-                    <small>次</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">
-                    {viewsEnabled ? `近 7 天 +${posts.views7dFormatted ?? String(posts.views7d ?? 0)}` : '未开启统计'}
-                </span>
-            </a>
+            <ContentViewsAnalyticsPanel
+                postType="post"
+                entityLabel="文章"
+                unit="篇"
+                viewsEnabled={viewsEnabled}
+                viewsAnalytics={posts.viewsAnalytics}
+                rangeKey={viewsRange}
+                onLoadMoreRanking={onLoadMoreRanking}
+                onGo={onGo}
+                onNotify={onNotify}
+            />
         </div>
     );
 }
 
-function PagesMetricsPanel({ pages, onGo }) {
+function PagesMetricsPanel({ pages, viewsRange, onLoadMoreRanking, onGo, onNotify }) {
     const links = pages.links || {};
     const draft = Number(pages.draft) || 0;
     const pending = Number(pages.pending) || 0;
     const scheduled = Number(pages.scheduled) || 0;
     const viewsEnabled = pages.viewsEnabled !== false;
+    const viewsTile = resolveViewsTileState(pages, viewsRange);
 
     const draftMeta = [];
     if (scheduled > 0) draftMeta.push(`计划 ${scheduled}`);
     if (pending > 0) draftMeta.push(`待审 ${pending}`);
 
     return (
-        <div className="oyiso-store-metrics" data-columns="3" data-oyiso-pages-overview="">
-            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-published">
-                <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
-                    <div className="oyiso-store-metric-head">
-                        <span className="oyiso-store-metric-label">已发布页面</span>
-                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    </div>
-                    <div className="oyiso-store-metric-value-row">
-                        <strong className="oyiso-store-metric-value">
-                            {pages.published ?? 0}
-                            <small>个</small>
-                        </strong>
-                    </div>
-                </a>
-                <MetricLatestRow
-                    item={pages.latestPublished}
-                    emptyLabel="暂无已发布页面"
-                    dataRole="pages-published"
-                />
-            </div>
-
-            <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-draft">
-                <a className="oyiso-store-metric-main" href={links.draft || links.all || '#'}>
-                    <div className="oyiso-store-metric-head">
-                        <span className="oyiso-store-metric-label">草稿页面</span>
-                        <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
-                    </div>
-                    <div className="oyiso-store-metric-value-row">
-                        <strong className="oyiso-store-metric-value">
-                            {draft}
-                            <small>个</small>
-                        </strong>
-                        {draftMeta.length ? <span className="oyiso-store-metric-meta">{draftMeta.join(' · ')}</span> : null}
-                    </div>
-                </a>
-                <MetricLatestRow
-                    item={pages.latestDraft}
-                    emptyLabel="暂无草稿页面"
-                    dataRole="pages-draft"
-                />
-            </div>
-
-            <a
-                className="oyiso-store-metric"
-                href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
-                onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
-                data-metric="pages-views"
-            >
-                <div className="oyiso-store-metric-head">
-                    <span className="oyiso-store-metric-label">页面浏览</span>
-                    <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+        <div data-oyiso-pages-overview="">
+            <div className="oyiso-store-metrics" data-columns="3">
+                <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-published">
+                    <a className="oyiso-store-metric-main" href={links.published || links.all || '#'}>
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">已发布页面</span>
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        </div>
+                        <div className="oyiso-store-metric-value-row">
+                            <strong className="oyiso-store-metric-value">
+                                {pages.published ?? 0}
+                                <small>个</small>
+                            </strong>
+                        </div>
+                    </a>
+                    <MetricLatestRow
+                        item={pages.latestPublished}
+                        emptyLabel="暂无已发布页面"
+                        dataRole="pages-published"
+                    />
                 </div>
-                <strong className="oyiso-store-metric-value">
-                    {pages.viewsTotalFormatted ?? String(pages.viewsTotal ?? 0)}
-                    <small>次</small>
-                </strong>
-                <span className="oyiso-store-metric-sub">
-                    {viewsEnabled ? `近 7 天 +${pages.views7dFormatted ?? String(pages.views7d ?? 0)}` : '未开启统计'}
-                </span>
-            </a>
+
+                <div className="oyiso-store-metric oyiso-store-metric--split" data-metric="pages-draft">
+                    <a className="oyiso-store-metric-main" href={links.draft || links.all || '#'}>
+                        <div className="oyiso-store-metric-head">
+                            <span className="oyiso-store-metric-label">草稿页面</span>
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        </div>
+                        <div className="oyiso-store-metric-value-row">
+                            <strong className="oyiso-store-metric-value">
+                                {draft}
+                                <small>个</small>
+                            </strong>
+                            {draftMeta.length ? <span className="oyiso-store-metric-meta">{draftMeta.join(' · ')}</span> : null}
+                        </div>
+                    </a>
+                    <MetricLatestRow
+                        item={pages.latestDraft}
+                        emptyLabel="暂无草稿页面"
+                        dataRole="pages-draft"
+                    />
+                </div>
+
+                <a
+                    className="oyiso-store-metric"
+                    href={viewsEnabled ? (links.views || links.published || '#') : '#tab=code-analytics/content-view-metrics'}
+                    onClick={!viewsEnabled && onGo ? event => onGo(event, 'code-analytics/content-view-metrics') : undefined}
+                    data-metric="pages-views"
+                >
+                    <div className="oyiso-store-metric-head">
+                        <span className="oyiso-store-metric-label">页面浏览</span>
+                        {viewsTile.deltaText ? (
+                            <span className="oyiso-store-delta" data-direction={viewsTile.deltaDirection}>
+                                {viewsTile.deltaDirection === 'up' ? <TrendingUp size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                {viewsTile.deltaDirection === 'down' ? <TrendingDown size={11} strokeWidth={2.2} aria-hidden="true" /> : null}
+                                <span>{viewsTile.deltaText}</span>
+                            </span>
+                        ) : (
+                            <ArrowUpRight size={13} strokeWidth={1.8} className="oyiso-store-metric-arrow" aria-hidden="true" />
+                        )}
+                    </div>
+                    <strong className="oyiso-store-metric-value">
+                        {viewsTile.value}
+                        <small>次</small>
+                    </strong>
+                    <span className="oyiso-store-metric-sub">{viewsTile.sub}</span>
+                </a>
+            </div>
+            <ContentViewsAnalyticsPanel
+                postType="page"
+                entityLabel="页面"
+                unit="个"
+                viewsEnabled={viewsEnabled}
+                viewsAnalytics={pages.viewsAnalytics}
+                rangeKey={viewsRange}
+                onLoadMoreRanking={onLoadMoreRanking}
+                onGo={onGo}
+                onNotify={onNotify}
+            />
         </div>
     );
 }
@@ -1157,9 +1672,11 @@ function SiteDataCard({
     onRefresh,
     autoRefreshSeconds = 5,
     onAutoRefreshChange,
+    onLoadMoreRanking,
     onGo,
+    onNotify,
 }) {
-    const productsAlerts = Number(products?.stockAlerts ?? ((Number(products?.outOfStock) || 0) + (Number(products?.lowStock) || 0))) || 0;
+    const productsAlerts = Number(products?.lowStock) || 0;
     const postsAlerts = posts && !posts.commentsDisabled ? (Number(posts.pendingComments) || 0) : 0;
 
     const tabs = useMemo(() => {
@@ -1201,10 +1718,18 @@ function SiteDataCard({
         return list;
     }, [store, products, posts, pages, productsAlerts, postsAlerts]);
 
-    const [periodKey, setPeriodKey] = useState('today');
+    const [selectedTab, setSelectedTab] = useState(() => tabs[0]?.value || '');
+    const [salesRange, setSalesRange] = useState(() => getDefaultSalesRange(store));
+    const [viewsRange, setViewsRange] = useState('days7');
+
+    const salesRangeItems = useMemo(() => getAvailableSalesRangeItems(store), [store]);
+    const activeSalesRange = salesRangeItems.some(item => item.value === salesRange)
+        ? salesRange
+        : (salesRangeItems[0]?.value || 'days7');
 
     if (!tabs.length) return null;
 
+    const activeTabValue = tabs.some(tab => tab.value === selectedTab) ? selectedTab : tabs[0].value;
     const updatedAt = store?.updatedAt || posts?.updatedAt || pages?.updatedAt || '';
 
     const renderHeadControls = activeKey => {
@@ -1216,70 +1741,122 @@ function SiteDataCard({
                     ? (pages?.links?.all ? { href: pages.links.all, label: '全部页面' } : null)
                     : (posts?.links?.all ? { href: posts.links.all, label: '全部文章' } : null);
 
+        const activeContentEntity = activeKey === 'products'
+            ? products
+            : activeKey === 'pages'
+                ? pages
+                : activeKey === 'posts'
+                    ? posts
+                    : null;
+        const viewsRangeItems = activeContentEntity && activeContentEntity.viewsEnabled !== false
+            ? getAvailableViewsRangeItems(activeContentEntity.viewsAnalytics)
+            : [];
+        const activeViewsRange = viewsRangeItems.some(item => item.value === viewsRange)
+            ? viewsRange
+            : (viewsRangeItems[0]?.value || 'days7');
+
         return (
             <div className="oyiso-store-card-controls">
-                {activeKey === 'sales' && store ? (
+                {activeKey === 'sales' && store && salesRangeItems.length ? (
                     <SettingsSegmentedControl
-                        items={PERIOD_ITEMS}
-                        value={periodKey}
-                        onValueChange={setPeriodKey}
+                        items={salesRangeItems}
+                        value={activeSalesRange}
+                        onValueChange={setSalesRange}
                         ariaLabel="销售统计周期"
                         size="sm"
+                        className="oyiso-overview-range-control"
                     />
                 ) : null}
 
-                {activeKey === 'posts' && postsAlerts > 0 && posts?.links?.comments ? (
-                    <a className="oyiso-overview-status-link" href={posts.links.comments}>
-                        审核评论 ({postsAlerts})
-                        <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
-                    </a>
+                {viewsRangeItems.length ? (
+                    <SettingsSegmentedControl
+                        items={viewsRangeItems}
+                        value={activeViewsRange}
+                        onValueChange={setViewsRange}
+                        ariaLabel="浏览量统计周期"
+                        size="sm"
+                        className="oyiso-overview-range-control"
+                    />
                 ) : null}
 
-                {onAutoRefreshChange ? (
-                    <AutoRefreshControl value={autoRefreshSeconds} onChange={onAutoRefreshChange} />
-                ) : null}
+                <div className="oyiso-store-card-actions">
+                    {activeKey === 'posts' && postsAlerts > 0 && posts?.links?.comments ? (
+                        <a className="oyiso-overview-status-link" href={posts.links.comments}>
+                            审核评论 ({postsAlerts})
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    ) : null}
 
-                {onRefresh ? (
-                    <SettingsTooltip content="立即刷新概览数据" side="bottom">
-                        <button
-                            type="button"
-                            className="oyiso-store-refresh"
-                            aria-label="刷新概览数据"
-                            disabled={refreshing}
-                            onClick={() => onRefresh()}
-                        >
-                            <RefreshCw
-                                size={13}
-                                strokeWidth={1.9}
-                                className={refreshing ? 'oyiso-settings-spinner' : undefined}
-                                aria-hidden="true"
-                            />
-                        </button>
-                    </SettingsTooltip>
-                ) : null}
+                    {onAutoRefreshChange ? (
+                        <AutoRefreshControl value={autoRefreshSeconds} onChange={onAutoRefreshChange} />
+                    ) : null}
 
-                {rightLink ? (
-                    <a className="oyiso-overview-status-link" href={rightLink.href}>
-                        {rightLink.label}
-                        <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
-                    </a>
-                ) : null}
+                    {onRefresh ? (
+                        <SettingsTooltip content="立即刷新概览数据" side="bottom">
+                            <button
+                                type="button"
+                                className="oyiso-store-refresh"
+                                aria-label="刷新概览数据"
+                                disabled={refreshing}
+                                onClick={() => onRefresh()}
+                            >
+                                <RefreshCw
+                                    size={13}
+                                    strokeWidth={1.9}
+                                    className={refreshing ? 'oyiso-settings-spinner' : undefined}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </SettingsTooltip>
+                    ) : null}
+
+                    {rightLink ? (
+                        <a className="oyiso-overview-status-link" href={rightLink.href}>
+                            {rightLink.label}
+                            <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />
+                        </a>
+                    ) : null}
+                </div>
             </div>
         );
     };
 
     const renderPanelContent = tabValue => {
         if (tabValue === 'sales' && store) {
-            return <SalesMetricsPanel store={store} periodKey={periodKey} showCatalog={!products} />;
+            return <SalesMetricsPanel store={store} rangeKey={activeSalesRange} showCatalog={!products} />;
         }
         if (tabValue === 'products' && products) {
-            return <ProductsMetricsPanel products={products} onGo={onGo} />;
+            return (
+                <ProductsMetricsPanel
+                    products={products}
+                    viewsRange={viewsRange}
+                    onLoadMoreRanking={onLoadMoreRanking}
+                    onGo={onGo}
+                    onNotify={onNotify}
+                />
+            );
         }
         if (tabValue === 'posts' && posts) {
-            return <PostsMetricsPanel posts={posts} onGo={onGo} />;
+            return (
+                <PostsMetricsPanel
+                    posts={posts}
+                    viewsRange={viewsRange}
+                    onLoadMoreRanking={onLoadMoreRanking}
+                    onGo={onGo}
+                    onNotify={onNotify}
+                />
+            );
         }
         if (tabValue === 'pages' && pages) {
-            return <PagesMetricsPanel pages={pages} onGo={onGo} />;
+            return (
+                <PagesMetricsPanel
+                    pages={pages}
+                    viewsRange={viewsRange}
+                    onLoadMoreRanking={onLoadMoreRanking}
+                    onGo={onGo}
+                    onNotify={onNotify}
+                />
+            );
         }
         return null;
     };
@@ -1317,11 +1894,12 @@ function SiteDataCard({
             <SettingsSegmentedTabs
                 keyId="oyiso-overview-data"
                 tabs={tabs}
-                value={tabs[0].value}
+                activeValue={activeTabValue}
+                onValueChange={setSelectedTab}
                 ariaLabel="概览数据分类"
                 size="md"
                 renderBar={(tabBar, activeIdx) => {
-                    const activeKey = tabs[activeIdx]?.value || tabs[0].value;
+                    const activeKey = tabs[activeIdx]?.value || activeTabValue;
                     return (
                         <div className="oyiso-store-card-head">
                             <div className="oyiso-store-card-title">
@@ -1370,11 +1948,16 @@ export function SettingsOverview({
     refreshingOverview,
     autoRefreshSeconds = 5,
     onAutoRefreshChange,
+    onLoadMoreRanking,
+    onNotify,
 }) {
     const visibleGroups = menu.filter(group => group.pages?.length);
     const environmentItems = Array.isArray(data.environment?.items) ? data.environment.items : [];
     const pageIds = new Set(menu.flatMap(group => group.pages.map(page => page.id)));
     const alerts = (data.alerts || []).filter(alert => pageIds.has(alert.page));
+    const wcActive = data.woocommerceActive !== false;
+    const effectiveStore = wcActive ? data.store : null;
+    const effectiveProducts = wcActive ? data.products : null;
 
     function go(event, id) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -1511,17 +2094,19 @@ export function SettingsOverview({
                 </div>
             )}
 
-            {data.store || data.products || data.posts || data.pages ? (
+            {effectiveStore || effectiveProducts || data.posts || data.pages ? (
                 <SiteDataCard
-                    store={data.store}
-                    products={data.products}
+                    store={effectiveStore}
+                    products={effectiveProducts}
                     posts={data.posts}
                     pages={data.pages}
                     refreshing={Boolean(refreshingOverview)}
                     onRefresh={onRefreshOverview}
                     autoRefreshSeconds={autoRefreshSeconds}
                     onAutoRefreshChange={onAutoRefreshChange}
+                    onLoadMoreRanking={onLoadMoreRanking}
                     onGo={go}
+                    onNotify={onNotify}
                 />
             ) : null}
 

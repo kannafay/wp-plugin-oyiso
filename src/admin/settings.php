@@ -259,15 +259,17 @@ final class Oyiso_Admin_Settings
         $setBadge('oyiso-update', $hasPluginUpdate ? '发现新版本' : ($ver !== '' ? 'v' . $ver : '已是最新'), $hasPluginUpdate ? 'warning' : 'neutral');
 
         $labels = array_map(static fn(array $item): string => $item['label'], $badges);
-        $product_enabled = $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
+        $wcActive = self::isWooCommerceActive();
+        $product_enabled = $wcActive && $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
         $product_url = $product_enabled ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
         return [
+            'woocommerceActive' => $wcActive,
             'labels' => $labels,
             'badges' => $badges,
             'alerts' => $alerts,
             'productUrl' => $product_url,
-            'store' => self::storeMetrics(),
-            'products' => self::productMetrics($values),
+            'store' => $wcActive ? self::storeMetrics() : null,
+            'products' => $wcActive ? self::productMetrics($values) : null,
             'posts' => self::contentMetrics($values),
             'pages' => self::pageMetrics($values),
             'environment' => self::environmentMetrics(),
@@ -279,6 +281,87 @@ final class Oyiso_Admin_Settings
                 'agentEnabled' => $agentEnabled,
             ],
         ];
+    }
+
+    private static function isWooCommerceActive(): bool
+    {
+        return class_exists('WooCommerce') && function_exists('WC');
+    }
+
+    /**
+     * Quantity-managed low-stock alert summary (excludes sold-out items and unmanaged products).
+     *
+     * @return array{managedStock: int, lowStock: int, lowStockVariations: int, lowThreshold: int, onBackorder: int, onSale: int}
+     */
+    private static function managedLowStockSummary(object $wpdb, int $lowThreshold): array
+    {
+        $summary = [
+            'managedStock' => 0,
+            'lowStock' => 0,
+            'lowStockVariations' => 0,
+            'lowThreshold' => $lowThreshold,
+            'onBackorder' => 0,
+            'onSale' => 0,
+        ];
+        if (!method_exists($wpdb, 'get_var') || !method_exists($wpdb, 'get_row') || empty($wpdb->posts) || empty($wpdb->postmeta)) {
+            return $summary;
+        }
+        $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) !== $lookupTable) {
+            return $summary;
+        }
+
+        // Backorder & onsale summary on published parent products
+        $catalogRow = $wpdb->get_row(
+            "SELECT
+                SUM(CASE WHEN l.stock_status = 'onbackorder' THEN 1 ELSE 0 END) AS backorder_cnt,
+                SUM(CASE WHEN l.onsale = 1 THEN 1 ELSE 0 END) AS onsale_cnt
+             FROM {$wpdb->posts} p
+             INNER JOIN {$lookupTable} l ON l.product_id = p.ID
+             WHERE p.post_type = 'product' AND p.post_status = 'publish'",
+            ARRAY_A
+        );
+        if (is_array($catalogRow)) {
+            $summary['onBackorder'] = max(0, (int) ($catalogRow['backorder_cnt'] ?? 0));
+            $summary['onSale'] = max(0, (int) ($catalogRow['onsale_cnt'] ?? 0));
+        }
+
+        // Quantity-managed stock alerts: only _manage_stock = 'yes' with positive stock <= threshold (never sold-out <= 0)
+        $stockRow = $wpdb->get_row($wpdb->prepare(
+            "SELECT
+                COUNT(DISTINCT CASE
+                    WHEN p.post_type = 'product' THEN p.ID
+                    ELSE p.post_parent
+                END) AS managed_products,
+                COUNT(DISTINCT CASE
+                    WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d
+                    THEN (CASE WHEN p.post_type = 'product' THEN p.ID ELSE p.post_parent END)
+                    ELSE NULL
+                END) AS low_products,
+                SUM(CASE
+                    WHEN p.post_type = 'product_variation' AND l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d
+                    THEN 1 ELSE 0
+                END) AS low_variations
+             FROM {$wpdb->posts} p
+             INNER JOIN {$lookupTable} l ON l.product_id = p.ID
+             INNER JOIN {$wpdb->postmeta} ms ON ms.post_id = p.ID AND ms.meta_key = '_manage_stock' AND ms.meta_value = 'yes'
+             LEFT JOIN {$wpdb->posts} parent_p ON p.post_type = 'product_variation' AND parent_p.ID = p.post_parent
+             WHERE (
+                 (p.post_type = 'product' AND p.post_status = 'publish')
+                 OR (p.post_type = 'product_variation' AND p.post_status = 'publish' AND parent_p.post_type = 'product' AND parent_p.post_status = 'publish')
+             )
+               AND l.stock_quantity IS NOT NULL",
+            $lowThreshold,
+            $lowThreshold
+        ), ARRAY_A);
+
+        if (is_array($stockRow)) {
+            $summary['managedStock'] = max(0, (int) ($stockRow['managed_products'] ?? 0));
+            $summary['lowStock'] = max(0, (int) ($stockRow['low_products'] ?? 0));
+            $summary['lowStockVariations'] = max(0, (int) ($stockRow['low_variations'] ?? 0));
+        }
+
+        return $summary;
     }
 
     /** @return array{0: int, 1: int} */
@@ -315,7 +398,7 @@ final class Oyiso_Admin_Settings
     /** @return array<string, mixed>|null */
     public static function storeMetrics(): ?array
     {
-        if (!class_exists('WooCommerce') || !function_exists('current_user_can') || !current_user_can('manage_woocommerce')) {
+        if (!self::isWooCommerceActive() || !function_exists('current_user_can') || !current_user_can('manage_woocommerce')) {
             return null;
         }
         global $wpdb;
@@ -332,11 +415,12 @@ final class Oyiso_Admin_Settings
         $days7Start = $todayStart->modify('-6 days');
         $prevDays7Start = $days7Start->modify('-7 days');
         $days30Start = $todayStart->modify('-29 days');
+        $prevDays30Start = $days30Start->modify('-30 days');
         $monthStart = $todayStart->setDate((int) $todayStart->format('Y'), (int) $todayStart->format('m'), 1);
         $prevMonthStart = $monthStart->modify('-1 month');
         $earliest = $prevMonthStart < $prevDays7Start ? $prevMonthStart : $prevDays7Start;
-        if ($days30Start < $earliest) {
-            $earliest = $days30Start;
+        if ($prevDays30Start < $earliest) {
+            $earliest = $prevDays30Start;
         }
 
         $hpos = class_exists('\Automattic\WooCommerce\Utilities\OrderUtil')
@@ -359,6 +443,7 @@ final class Oyiso_Admin_Settings
         $d7 = $fmtDate($days7Start);
         $pd7 = $fmtDate($prevDays7Start);
         $d30 = $fmtDate($days30Start);
+        $pd30 = $fmtDate($prevDays30Start);
         $m0 = $fmtDate($monthStart);
         $pm0 = $fmtDate($prevMonthStart);
         $minDate = $fmtDate($earliest);
@@ -403,6 +488,10 @@ final class Oyiso_Admin_Settings
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS days7_cnt",
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS prev7_rev",
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS prev7_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS days30_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS days30_cnt",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS prev30_rev",
+            "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS prev30_cnt",
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS month_rev",
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN 1 ELSE 0 END) AS month_cnt",
             "SUM(CASE WHEN {$dateCol} >= %s AND {$dateCol} < %s THEN {$amountExpr} ELSE 0 END) AS prev_month_rev",
@@ -414,6 +503,8 @@ final class Oyiso_Admin_Settings
             $y0, $t0, $y0, $t0,
             $d7, $tEnd, $d7, $tEnd,
             $pd7, $d7, $pd7, $d7,
+            $d30, $tEnd, $d30, $tEnd,
+            $pd30, $d30, $pd30, $d30,
             $m0, $tEnd, $m0, $tEnd,
             $pm0, $m0, $pm0, $m0,
         ];
@@ -455,29 +546,16 @@ final class Oyiso_Admin_Settings
             }
         }
 
-        // Catalog & stock counts
+        // Catalog & quantity-managed stock alerts (excludes sold-out items)
         $publishedProducts = (int) $wpdb->get_var(
             "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'product' AND post_status = 'publish'"
         );
-        $outOfStock = 0;
-        $lowStock = 0;
         $lowThreshold = max(0, (int) get_option('woocommerce_notify_low_stock_amount', 2));
-        $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) === $lookupTable) {
-            $stockRow = $wpdb->get_row($wpdb->prepare(
-                "SELECT
-                    SUM(CASE WHEN l.stock_status = 'outofstock' THEN 1 ELSE 0 END) AS out_cnt,
-                    SUM(CASE WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d THEN 1 ELSE 0 END) AS low_cnt
-                 FROM {$wpdb->posts} p
-                 INNER JOIN {$lookupTable} l ON l.product_id = p.ID
-                 WHERE p.post_type = 'product' AND p.post_status = 'publish'",
-                $lowThreshold
-            ), ARRAY_A);
-            if (is_array($stockRow)) {
-                $outOfStock = (int) ($stockRow['out_cnt'] ?? 0);
-                $lowStock = (int) ($stockRow['low_cnt'] ?? 0);
-            }
-        }
+        $stockSummary = self::managedLowStockSummary($wpdb, $lowThreshold);
+        $outOfStock = 0;
+        $lowStock = $stockSummary['lowStock'];
+        $managedStock = $stockSummary['managedStock'];
+        $lowStockVariations = $stockSummary['lowStockVariations'];
 
         $formatMoney = static function (float $amount): string {
             if (function_exists('wc_price')) {
@@ -714,7 +792,54 @@ final class Oyiso_Admin_Settings
             }
         }
 
-        // Product sales quantities: Query A (last 12 weeks by day -> days7/days30/weeks12) + Query B (all-time by month -> months12/yearly/all)
+        // Today hourly buckets (00:00 .. 23:00) for unified 'today' range
+        $todayDateStr = $todayStart->format('Y-m-d');
+        $hourRanges = [];
+        $hourRevByIdx = array_fill(0, 24, 0.0);
+        $hourCntByIdx = array_fill(0, 24, 0);
+        for ($hr = 0; $hr < 24; $hr++) {
+            $hh = str_pad((string) $hr, 2, '0', STR_PAD_LEFT);
+            $hourRanges[] = [
+                'key' => $todayDateStr . ' ' . $hh,
+                'date' => $todayDateStr . ' ' . $hh . ':00',
+                'label' => $hh . ':00',
+                'fullLabel' => $todayDateStr . ' ' . $hh . ':00 – ' . $hh . ':59',
+            ];
+        }
+        if (method_exists($wpdb, 'get_results')) {
+            if ($hpos) {
+                $hourSql = "SELECT HOUR(DATE_ADD(o.date_created_gmt, INTERVAL %d SECOND)) AS hr,
+                        SUM(COALESCE(o.total_amount, 0)) AS rev,
+                        COUNT(*) AS cnt
+                     FROM {$ordersTable} o
+                     WHERE o.type = 'shop_order' AND o.status IN ('wc-processing', 'wc-completed')
+                       AND o.date_created_gmt >= %s AND o.date_created_gmt < %s
+                     GROUP BY hr";
+                $hourRows = $wpdb->get_results($wpdb->prepare($hourSql, $tzOffset, $t0, $tEnd), ARRAY_A);
+            } else {
+                $hourSql = "SELECT HOUR(p.post_date) AS hr,
+                        SUM(COALESCE(CAST(pm.meta_value AS DECIMAL(18,4)), 0)) AS rev,
+                        COUNT(*) AS cnt
+                     FROM {$wpdb->posts} p
+                     LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_order_total'
+                     WHERE p.post_type = 'shop_order' AND p.post_status IN ('wc-processing', 'wc-completed')
+                       AND p.post_date >= %s AND p.post_date < %s
+                     GROUP BY hr";
+                $hourRows = $wpdb->get_results($wpdb->prepare($hourSql, $t0, $tEnd), ARRAY_A);
+            }
+            if (is_array($hourRows)) {
+                foreach ($hourRows as $hrRow) {
+                    $hIdx = (int) ($hrRow['hr'] ?? -1);
+                    if ($hIdx >= 0 && $hIdx < 24) {
+                        $hourRevByIdx[$hIdx] = (float) ($hrRow['rev'] ?? 0);
+                        $hourCntByIdx[$hIdx] = max(0, (int) ($hrRow['cnt'] ?? 0));
+                    }
+                }
+            }
+        }
+
+        // Product sales quantities: Query A (last 12 weeks by day -> days7/days30/weeks12) + Query B (all-time by month -> months12/yearly/all) + Query C (today by hour)
+        $prodByHourToday = [];
         $prodByDay30 = [];
         $prodByWeek12 = [];
         $prodByMonth12 = [];
@@ -818,6 +943,60 @@ final class Oyiso_Admin_Settings
                     }
                     if (isset($dayToWeekIdx[$dayStr])) {
                         $addProdBucket($prodByWeek12, $dayToWeekIdx[$dayStr], $item);
+                    }
+                }
+            }
+
+            // Query C: Today by local hour (powers unified 'today' range)
+            if ($hpos) {
+                $todayProdSql = "SELECT
+                        HOUR(DATE_ADD(o.date_created_gmt, INTERVAL %d SECOND)) AS hr,
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$ordersTable} o
+                        ON o.id = oi.order_id
+                       AND o.type = 'shop_order'
+                       AND o.status IN ('wc-processing', 'wc-completed')
+                       AND o.date_created_gmt >= %s
+                       AND o.date_created_gmt < %s
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY hr, product_id, prod.post_title";
+                $todayProdRows = $wpdb->get_results($wpdb->prepare($todayProdSql, $tzOffset, $t0, $tEnd), ARRAY_A);
+            } else {
+                $todayProdSql = "SELECT
+                        HOUR(p.post_date) AS hr,
+                        CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED) AS product_id,
+                        COALESCE(NULLIF(prod.post_title, ''), MAX(oi.order_item_name)) AS product_name,
+                        SUM(COALESCE(CAST(qty.meta_value AS SIGNED), 0)) AS qty,
+                        SUM(COALESCE(CAST(tot.meta_value AS DECIMAL(18,4)), 0)) AS rev
+                     FROM {$orderItemsTable} oi
+                     INNER JOIN {$wpdb->posts} p
+                        ON p.ID = oi.order_id
+                       AND p.post_type = 'shop_order'
+                       AND p.post_status IN ('wc-processing', 'wc-completed')
+                       AND p.post_date >= %s
+                       AND p.post_date < %s
+                     LEFT JOIN {$orderItemMetaTable} pid ON pid.order_item_id = oi.order_item_id AND pid.meta_key = '_product_id'
+                     LEFT JOIN {$orderItemMetaTable} qty ON qty.order_item_id = oi.order_item_id AND qty.meta_key = '_qty'
+                     LEFT JOIN {$orderItemMetaTable} tot ON tot.order_item_id = oi.order_item_id AND tot.meta_key = '_line_total'
+                     LEFT JOIN {$wpdb->posts} prod ON prod.ID = CAST(COALESCE(pid.meta_value, '0') AS UNSIGNED)
+                     WHERE oi.order_item_type = 'line_item'
+                     GROUP BY hr, product_id, prod.post_title";
+                $todayProdRows = $wpdb->get_results($wpdb->prepare($todayProdSql, $t0, $tEnd), ARRAY_A);
+            }
+            if (is_array($todayProdRows)) {
+                foreach ($todayProdRows as $r) {
+                    $item = $normalizeProdRow($r);
+                    $hIdx = (int) ($r['hr'] ?? -1);
+                    if ($item !== null && $hIdx >= 0 && $hIdx < 24) {
+                        $addProdBucket($prodByHourToday, $hIdx, $item);
                     }
                 }
             }
@@ -1050,6 +1229,7 @@ final class Oyiso_Admin_Settings
                 $productBuckets[] = $entry;
             }
 
+            $aov = $totalOrders > 0 ? ($totalRev / $totalOrders) : 0.0;
             return [
                 'rangeSpan' => $rangeSpan,
                 'cumulative' => $cumulative,
@@ -1057,12 +1237,19 @@ final class Oyiso_Admin_Settings
                 'totalRevenue' => round($totalRev, 2),
                 'totalRevenueFormatted' => $formatMoney($totalRev),
                 'totalOrders' => $totalOrders,
+                'aov' => round($aov, 2),
+                'aovFormatted' => $totalOrders > 0 ? $formatMoney($aov) : '-',
                 'totalQty' => $totalQty,
                 'topProducts' => $topProducts,
                 'productSeries' => $series,
                 'productBuckets' => $productBuckets,
             ];
         };
+
+        $periodToday = $buildPeriod((float) ($row['today_rev'] ?? 0), (int) ($row['today_cnt'] ?? 0), (float) ($row['yesterday_rev'] ?? 0), (int) ($row['yesterday_cnt'] ?? 0), '较昨日');
+        $periodDays7 = $buildPeriod((float) ($row['days7_rev'] ?? 0), (int) ($row['days7_cnt'] ?? 0), (float) ($row['prev7_rev'] ?? 0), (int) ($row['prev7_cnt'] ?? 0), '较前 7 天');
+        $periodDays30 = $buildPeriod((float) ($row['days30_rev'] ?? 0), (int) ($row['days30_cnt'] ?? 0), (float) ($row['prev30_rev'] ?? 0), (int) ($row['prev30_cnt'] ?? 0), '较前 30 天');
+        $periodMonth = $buildPeriod((float) ($row['month_rev'] ?? 0), (int) ($row['month_cnt'] ?? 0), (float) ($row['prev_month_rev'] ?? 0), (int) ($row['prev_month_cnt'] ?? 0), '较上月');
 
         $day30RevByIdx = array_map(static fn(array $d): float => (float) $d['revenue'], $daily30);
         $day30CntByIdx = array_map(static fn(array $d): int => (int) $d['orders'], $daily30);
@@ -1076,20 +1263,27 @@ final class Oyiso_Admin_Settings
             }
         }
 
+        $analyticsToday = $buildAnalyticsView(
+            $hourRanges,
+            $hourRevByIdx,
+            $hourCntByIdx,
+            $prodByHourToday,
+            '今日 · ' . $todayDateStr
+        ) + ['period' => $periodToday];
         $analyticsDays7 = $buildAnalyticsView(
             $day7Ranges,
             $day7RevByIdx,
             $day7CntByIdx,
             $prodByDay7,
             $day7Ranges[0]['label'] . ' – ' . $day7Ranges[6]['label']
-        );
+        ) + ['period' => $periodDays7];
         $analyticsDays30 = $buildAnalyticsView(
             $dayRanges,
             $day30RevByIdx,
             $day30CntByIdx,
             $prodByDay30,
             $dayRanges[0]['label'] . ' – ' . $dayRanges[29]['label']
-        );
+        ) + ['period' => $periodDays30];
         $analyticsWeeks12 = $buildAnalyticsView(
             $weekRanges,
             $weekRevByIdx,
@@ -1165,9 +1359,10 @@ final class Oyiso_Admin_Settings
             'currencyPosition' => (string) get_option('woocommerce_currency_pos', 'left'),
             'updatedAt' => $now->format('H:i:s'),
             'periods' => [
-                'today' => $buildPeriod((float) ($row['today_rev'] ?? 0), (int) ($row['today_cnt'] ?? 0), (float) ($row['yesterday_rev'] ?? 0), (int) ($row['yesterday_cnt'] ?? 0), '较昨日'),
-                'days7' => $buildPeriod((float) ($row['days7_rev'] ?? 0), (int) ($row['days7_cnt'] ?? 0), (float) ($row['prev7_rev'] ?? 0), (int) ($row['prev7_cnt'] ?? 0), '较前 7 天'),
-                'month' => $buildPeriod((float) ($row['month_rev'] ?? 0), (int) ($row['month_cnt'] ?? 0), (float) ($row['prev_month_rev'] ?? 0), (int) ($row['prev_month_cnt'] ?? 0), '较上月'),
+                'today' => $periodToday,
+                'days7' => $periodDays7,
+                'days30' => $periodDays30,
+                'month' => $periodMonth,
             ],
             'daily7' => $daily7,
             'daily30' => $daily30,
@@ -1182,6 +1377,7 @@ final class Oyiso_Admin_Settings
                 'days30' => $dailyProducts30,
             ],
             'analytics' => [
+                'today' => $analyticsToday,
                 'days7' => $analyticsDays7,
                 'days30' => $analyticsDays30,
                 'weeks12' => $analyticsWeeks12,
@@ -1199,6 +1395,9 @@ final class Oyiso_Admin_Settings
                 'published' => $publishedProducts,
                 'outOfStock' => $outOfStock,
                 'lowStock' => $lowStock,
+                'managedStock' => $managedStock,
+                'lowStockVariations' => $lowStockVariations,
+                'lowThreshold' => $lowThreshold,
             ],
             'links' => [
                 'orders' => $ordersBase,
@@ -1224,61 +1423,450 @@ final class Oyiso_Admin_Settings
         return function_exists('number_format_i18n') ? (string) number_format_i18n($count) : number_format($count);
     }
 
-    /** @return array{total: int, totalFormatted: string, recent7d: int, recent7dFormatted: string} */
-    private static function viewMetricsSummary(string $postType, DateTimeImmutable $todayStart): array
+    /** @return list<array{id: int, title: string, total: int, daily: array<string, int>, url: string}> */
+    private static function loadViewEntries(string $postType): array
     {
         global $wpdb;
-        if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->posts) || empty($wpdb->postmeta)) {
-            return ['total' => 0, 'totalFormatted' => '0', 'recent7d' => 0, 'recent7dFormatted' => '0'];
+        if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->posts) || empty($wpdb->postmeta) || !method_exists($wpdb, 'get_results') || !method_exists($wpdb, 'prepare')) {
+            return [];
         }
 
-        $total = 0;
-        if (method_exists($wpdb, 'get_var')) {
-            $total = max(0, (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COALESCE(SUM(CAST(COALESCE(v.meta_value, l.meta_value, '0') AS UNSIGNED)), 0)
-                 FROM {$wpdb->posts} p
-                 LEFT JOIN {$wpdb->postmeta} v ON v.post_id = p.ID AND v.meta_key = '_oyiso_view_count'
-                 LEFT JOIN {$wpdb->postmeta} l ON l.post_id = p.ID AND l.meta_key = '_oyiso_click_count'
-                 WHERE p.post_type = %s AND p.post_status = 'publish'",
-                $postType
-            )));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                p.ID,
+                p.post_title,
+                CAST(COALESCE(v.meta_value, l.meta_value, '0') AS UNSIGNED) AS total_views,
+                d.meta_value AS daily_views
+             FROM {$wpdb->posts} p
+             LEFT JOIN {$wpdb->postmeta} v ON v.post_id = p.ID AND v.meta_key = '_oyiso_view_count'
+             LEFT JOIN {$wpdb->postmeta} l ON l.post_id = p.ID AND l.meta_key = '_oyiso_click_count'
+             LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = '_oyiso_daily_view_counts'
+             WHERE p.post_type = %s AND p.post_status = 'publish'",
+            $postType
+        ), ARRAY_A);
+        if (!is_array($rows) || !$rows) {
+            return [];
         }
 
-        $recent7d = 0;
-        if (method_exists($wpdb, 'get_col')) {
-            $daySet = [];
-            for ($i = 0; $i < 7; $i++) {
-                $daySet[$todayStart->modify('-' . $i . ' days')->format('Y-m-d')] = true;
+        $entries = [];
+        foreach ($rows as $row) {
+            $id = max(0, (int) ($row['ID'] ?? 0));
+            if ($id <= 0) {
+                continue;
             }
-            $dailyRows = $wpdb->get_col($wpdb->prepare(
-                "SELECT pm.meta_value
-                 FROM {$wpdb->postmeta} pm
-                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-                 WHERE p.post_type = %s AND p.post_status = 'publish' AND pm.meta_key = '_oyiso_daily_view_counts'",
-                $postType
-            ));
-            if (is_array($dailyRows)) {
-                foreach ($dailyRows as $raw) {
-                    $decoded = is_string($raw) && function_exists('is_serialized') && is_serialized($raw)
-                        ? @unserialize($raw, ['allowed_classes' => false])
-                        : (is_array($raw) ? $raw : null);
-                    if (!is_array($decoded)) {
+            $rawTitle = trim((string) ($row['post_title'] ?? ''));
+            if ($rawTitle !== '') {
+                if (function_exists('wp_strip_all_tags')) {
+                    $rawTitle = wp_strip_all_tags($rawTitle);
+                }
+                $title = html_entity_decode($rawTitle, ENT_QUOTES, 'UTF-8');
+            } else {
+                $title = '(无标题)';
+            }
+
+            $daily = [];
+            $dailySum = 0;
+            $rawDaily = $row['daily_views'] ?? null;
+            $decoded = is_string($rawDaily) && function_exists('is_serialized') && is_serialized($rawDaily)
+                ? @unserialize($rawDaily, ['allowed_classes' => false])
+                : (is_array($rawDaily) ? $rawDaily : null);
+            if (is_array($decoded)) {
+                foreach ($decoded as $dayKey => $cnt) {
+                    if (!is_string($dayKey) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $dayKey)) {
                         continue;
                     }
-                    foreach ($daySet as $dayKey => $_) {
-                        if (isset($decoded[$dayKey])) {
-                            $recent7d += max(0, (int) $decoded[$dayKey]);
-                        }
+                    $n = max(0, (int) $cnt);
+                    if ($n > 0) {
+                        $daily[$dayKey] = $n;
+                        $dailySum += $n;
                     }
                 }
             }
+
+            $storedTotal = max(0, (int) ($row['total_views'] ?? 0));
+            $total = max($storedTotal, $dailySum);
+            $editUrl = function_exists('get_edit_post_link') ? (string) get_edit_post_link($id, 'raw') : '';
+            if ($editUrl === '' && function_exists('admin_url')) {
+                $editUrl = admin_url('post.php?post=' . $id . '&action=edit');
+            }
+
+            $entries[] = [
+                'id' => $id,
+                'title' => $title,
+                'total' => $total,
+                'daily' => $daily,
+                'url' => $editUrl,
+            ];
         }
+
+        return $entries;
+    }
+
+    /** @return array{range: string, startDay: string, endDay: string, allTime: bool} */
+    private static function resolveViewRangeBounds(string $range, DateTimeImmutable $todayStart): array
+    {
+        $endDay = $todayStart->format('Y-m-d');
+        if ($range === 'days30') {
+            return ['range' => 'days30', 'startDay' => $todayStart->modify('-29 days')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
+        }
+        if ($range === 'weeks12') {
+            $dow = (int) $todayStart->format('N');
+            $thisMonday = $todayStart->modify('-' . ($dow - 1) . ' days');
+            return ['range' => 'weeks12', 'startDay' => $thisMonday->modify('-11 weeks')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
+        }
+        if ($range === 'months12') {
+            $monthStart = $todayStart->setDate((int) $todayStart->format('Y'), (int) $todayStart->format('m'), 1);
+            return ['range' => 'months12', 'startDay' => $monthStart->modify('-11 months')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
+        }
+        if ($range === 'all') {
+            return ['range' => 'all', 'startDay' => '', 'endDay' => $endDay, 'allTime' => true];
+        }
+        return ['range' => 'days7', 'startDay' => $todayStart->modify('-6 days')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
+    }
+
+    /** @param list<array{id: int, title: string, total: int, daily: array<string, int>, url: string}> $entries
+     *  @return array{items: list<array<string, mixed>>, totalViews: int}
+     */
+    private static function rankViewEntries(array $entries, string $range, DateTimeImmutable $todayStart): array
+    {
+        $bounds = self::resolveViewRangeBounds($range, $todayStart);
+        $ranked = [];
+        $totalViews = 0;
+
+        foreach ($entries as $entry) {
+            if ($bounds['allTime']) {
+                $views = $entry['total'];
+            } else {
+                $views = 0;
+                foreach ($entry['daily'] as $dayKey => $cnt) {
+                    if ($dayKey >= $bounds['startDay'] && $dayKey <= $bounds['endDay']) {
+                        $views += $cnt;
+                    }
+                }
+            }
+            if ($views <= 0) {
+                continue;
+            }
+            $totalViews += $views;
+            $ranked[] = [
+                'id' => $entry['id'],
+                'title' => $entry['title'],
+                'views' => $views,
+                'totalViews' => $entry['total'],
+                'url' => $entry['url'],
+            ];
+        }
+
+        usort($ranked, static function (array $a, array $b): int {
+            if ($a['views'] !== $b['views']) {
+                return $b['views'] <=> $a['views'];
+            }
+            if ($a['totalViews'] !== $b['totalViews']) {
+                return $b['totalViews'] <=> $a['totalViews'];
+            }
+            return $b['id'] <=> $a['id'];
+        });
+
+        return [
+            'items' => $ranked,
+            'totalViews' => $totalViews,
+        ];
+    }
+
+    /** @param list<array<string, mixed>> $ranked
+     *  @return list<array<string, mixed>>
+     */
+    private static function formatViewRankingSlice(array $ranked, int $totalViews, int $offset, int $limit): array
+    {
+        $slice = array_slice($ranked, $offset, $limit);
+        $out = [];
+        foreach ($slice as $idx => $item) {
+            $views = (int) $item['views'];
+            $allViews = (int) $item['totalViews'];
+            $out[] = [
+                'id' => (int) $item['id'],
+                'rank' => $offset + $idx + 1,
+                'title' => (string) $item['title'],
+                'views' => $views,
+                'viewsFormatted' => self::formatCompactCount($views),
+                'totalViews' => $allViews,
+                'totalViewsFormatted' => self::formatCompactCount($allViews),
+                'sharePct' => $totalViews > 0 ? round(($views / $totalViews) * 100, 1) : 0.0,
+                'url' => (string) $item['url'],
+            ];
+        }
+        return $out;
+    }
+
+    /** @return array{total: int, totalFormatted: string, recent7d: int, recent7dFormatted: string, analytics: array<string, mixed>} */
+    private static function viewMetricsSummary(string $postType, DateTimeImmutable $todayStart, int $rankingLimit = 8): array
+    {
+        $entries = self::loadViewEntries($postType);
+        $total = 0;
+        $dailyTotals = [];
+        $earliestYm = '';
+
+        foreach ($entries as $entry) {
+            $total += $entry['total'];
+            foreach ($entry['daily'] as $dayKey => $cnt) {
+                $dailyTotals[$dayKey] = ($dailyTotals[$dayKey] ?? 0) + $cnt;
+                $ym = substr($dayKey, 0, 7);
+                if ($earliestYm === '' || $ym < $earliestYm) {
+                    $earliestYm = $ym;
+                }
+            }
+        }
+
+        $calcDelta = static function (int $current, int $previous, string $compareLabel): array {
+            $deltaPct = null;
+            $deltaDirection = 'flat';
+            if ($previous > 0) {
+                $deltaPct = round((($current - $previous) / $previous) * 100, 1);
+                $deltaDirection = $deltaPct > 0 ? 'up' : ($deltaPct < 0 ? 'down' : 'flat');
+            } elseif ($current > 0) {
+                $deltaDirection = 'up';
+            }
+            return [
+                'deltaPct' => $deltaPct,
+                'deltaDirection' => $deltaDirection,
+                'compareLabel' => $compareLabel,
+            ];
+        };
+
+        // Daily 30 & 7 buckets
+        $day30Points = [];
+        $recent7d = 0;
+        $prev7d = 0;
+        $recent30d = 0;
+        $prev30d = 0;
+        for ($i = 59; $i >= 0; $i--) {
+            $dt = $todayStart->modify('-' . $i . ' days');
+            $dayKey = $dt->format('Y-m-d');
+            $cnt = $dailyTotals[$dayKey] ?? 0;
+            if ($i < 7) {
+                $recent7d += $cnt;
+            } elseif ($i < 14) {
+                $prev7d += $cnt;
+            }
+            if ($i < 30) {
+                $recent30d += $cnt;
+                $day30Points[] = [
+                    'key' => $dayKey,
+                    'date' => $dayKey,
+                    'label' => $dt->format('m/d'),
+                    'views' => $cnt,
+                    'viewsFormatted' => self::formatCompactCount($cnt),
+                ];
+            } else {
+                $prev30d += $cnt;
+            }
+        }
+        $day7Points = array_slice($day30Points, -7);
+
+        // Weekly 12 buckets (Monday-aligned)
+        $dow = (int) $todayStart->format('N');
+        $thisMonday = $todayStart->modify('-' . ($dow - 1) . ' days');
+        $weekPoints = [];
+        $weekTotal = 0;
+        for ($w = 11; $w >= 0; $w--) {
+            $wStart = $thisMonday->modify('-' . $w . ' weeks');
+            $wEnd = $wStart->modify('+6 days');
+            $wViews = 0;
+            for ($d = 0; $d < 7; $d++) {
+                $dk = $wStart->modify('+' . $d . ' days')->format('Y-m-d');
+                $wViews += $dailyTotals[$dk] ?? 0;
+            }
+            $weekTotal += $wViews;
+            $weekPoints[] = [
+                'key' => $wStart->format('Y-m-d'),
+                'date' => $wStart->format('Y-m-d') . ' ~ ' . $wEnd->format('m-d'),
+                'label' => $wStart->format('m/d'),
+                'views' => $wViews,
+                'viewsFormatted' => self::formatCompactCount($wViews),
+            ];
+        }
+
+        // Monthly 12 buckets + monthly aggregation map
+        $monthTotals = [];
+        foreach ($dailyTotals as $dayKey => $cnt) {
+            $ym = substr($dayKey, 0, 7);
+            $monthTotals[$ym] = ($monthTotals[$ym] ?? 0) + $cnt;
+        }
+        $monthStart = $todayStart->setDate((int) $todayStart->format('Y'), (int) $todayStart->format('m'), 1);
+        $monthPoints = [];
+        $monthTotal = 0;
+        for ($m = 11; $m >= 0; $m--) {
+            $mDt = $monthStart->modify('-' . $m . ' months');
+            $ym = $mDt->format('Y-m');
+            $mViews = $monthTotals[$ym] ?? 0;
+            $monthTotal += $mViews;
+            $mLabel = ($m === 11 || $mDt->format('m') === '01') ? $mDt->format('y/m') : ($mDt->format('n') . '月');
+            $monthPoints[] = [
+                'key' => $ym,
+                'date' => $mDt->format('Y年n月'),
+                'label' => $mLabel,
+                'views' => $mViews,
+                'viewsFormatted' => self::formatCompactCount($mViews),
+            ];
+        }
+
+        // All-time cumulative curve (monthly from earliest recorded month or last 6 months, up to 12 months)
+        $minStart = $monthStart->modify('-5 months');
+        $maxBack = $monthStart->modify('-11 months');
+        $allStartDt = $minStart;
+        if ($earliestYm !== '') {
+            $parsedStart = DateTimeImmutable::createFromFormat('Y-m-d', $earliestYm . '-01', $todayStart->getTimezone());
+            if ($parsedStart && $parsedStart < $allStartDt) {
+                $allStartDt = $parsedStart < $maxBack ? $maxBack : $parsedStart;
+            }
+        }
+        $currentYm = $monthStart->format('Y-m');
+        $allBucketDefs = [];
+        $allBucketSum = 0;
+        $cursor = $allStartDt;
+        while ($cursor->format('Y-m') <= $currentYm) {
+            $ym = $cursor->format('Y-m');
+            $mViews = $monthTotals[$ym] ?? 0;
+            $allBucketSum += $mViews;
+            $idx = count($allBucketDefs);
+            $allBucketDefs[] = [
+                'key' => $ym,
+                'date' => $cursor->format('Y年n月'),
+                'label' => ($idx === 0 || $cursor->format('m') === '01') ? $cursor->format('y/m') : ($cursor->format('n') . '月'),
+                'periodViews' => $mViews,
+            ];
+            $cursor = $cursor->modify('+1 month');
+        }
+        $allPoints = [];
+        $runningAll = max(0, $total - $allBucketSum);
+        foreach ($allBucketDefs as $b) {
+            $runningAll += $b['periodViews'];
+            $allPoints[] = [
+                'key' => $b['key'],
+                'date' => $b['date'],
+                'label' => $b['label'],
+                'views' => $runningAll,
+                'viewsFormatted' => self::formatCompactCount($runningAll),
+                'periodViews' => $b['periodViews'],
+                'periodViewsFormatted' => self::formatCompactCount($b['periodViews']),
+            ];
+        }
+
+        $buildRangeView = static function (
+            string $range,
+            string $rangeSpan,
+            bool $cumulative,
+            array $points,
+            int $totalViews,
+            ?array $delta = null
+        ) use ($entries, $todayStart, $rankingLimit): array {
+            $rankedData = self::rankViewEntries($entries, $range, $todayStart);
+            $rankedItems = $rankedData['items'];
+            $rankingTotal = count($rankedItems);
+            $initialSlice = self::formatViewRankingSlice($rankedItems, $totalViews, 0, $rankingLimit);
+            $view = [
+                'rangeSpan' => $rangeSpan,
+                'cumulative' => $cumulative,
+                'points' => $points,
+                'totalViews' => $totalViews,
+                'totalViewsFormatted' => self::formatCompactCount($totalViews),
+                'activeItems' => $rankingTotal,
+                'ranking' => $initialSlice,
+                'rankingTotal' => $rankingTotal,
+                'nextOffset' => count($initialSlice),
+                'hasMore' => count($initialSlice) < $rankingTotal,
+            ];
+            if ($delta !== null) {
+                $view += $delta;
+            }
+            return $view;
+        };
+
+        $analytics = [
+            'days7' => $buildRangeView(
+                'days7',
+                $day7Points[0]['label'] . ' – ' . $day7Points[count($day7Points) - 1]['label'],
+                false,
+                $day7Points,
+                $recent7d,
+                $calcDelta($recent7d, $prev7d, '较前 7 天')
+            ),
+            'days30' => $buildRangeView(
+                'days30',
+                $day30Points[0]['label'] . ' – ' . $day30Points[count($day30Points) - 1]['label'],
+                false,
+                $day30Points,
+                $recent30d,
+                $calcDelta($recent30d, $prev30d, '较前 30 天')
+            ),
+            'weeks12' => $buildRangeView(
+                'weeks12',
+                '近 12 周 · ' . $weekPoints[0]['label'] . ' – ' . $weekPoints[count($weekPoints) - 1]['label'],
+                false,
+                $weekPoints,
+                $weekTotal
+            ),
+            'months12' => $buildRangeView(
+                'months12',
+                '近 12 个月 · ' . $monthPoints[0]['key'] . ' – ' . $monthPoints[count($monthPoints) - 1]['key'],
+                false,
+                $monthPoints,
+                $monthTotal
+            ),
+            'all' => $buildRangeView(
+                'all',
+                '全部历史累计 · ' . $allBucketDefs[0]['key'] . ' 至今',
+                true,
+                $allPoints,
+                $total
+            ),
+        ];
 
         return [
             'total' => $total,
             'totalFormatted' => self::formatCompactCount($total),
             'recent7d' => $recent7d,
             'recent7dFormatted' => self::formatCompactCount($recent7d),
+            'analytics' => $analytics,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function viewRankingPage(string $postType, string $range, int $offset = 0, int $limit = 10): array
+    {
+        $allowedTypes = ['product', 'post', 'page'];
+        if (!in_array($postType, $allowedTypes, true)) {
+            $postType = 'post';
+        }
+        $allowedRanges = ['days7', 'days30', 'weeks12', 'months12', 'all'];
+        if (!in_array($range, $allowedRanges, true)) {
+            $range = 'days7';
+        }
+        $offset = max(0, $offset);
+        $limit = max(1, min(50, $limit));
+
+        $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+        $todayStart = (new DateTimeImmutable('now', $tz))->setTime(0, 0, 0);
+
+        $entries = self::loadViewEntries($postType);
+        $rankedData = self::rankViewEntries($entries, $range, $todayStart);
+        $rankedItems = $rankedData['items'];
+        $totalViews = $rankedData['totalViews'];
+        $totalCount = count($rankedItems);
+        $items = self::formatViewRankingSlice($rankedItems, $totalViews, $offset, $limit);
+        $nextOffset = $offset + count($items);
+
+        return [
+            'postType' => $postType,
+            'range' => $range,
+            'items' => $items,
+            'offset' => $offset,
+            'limit' => $limit,
+            'totalCount' => $totalCount,
+            'totalViews' => $totalViews,
+            'totalViewsFormatted' => self::formatCompactCount($totalViews),
+            'nextOffset' => $nextOffset,
+            'hasMore' => $nextOffset < $totalCount,
         ];
     }
 
@@ -1287,7 +1875,7 @@ final class Oyiso_Admin_Settings
      */
     public static function productMetrics(array $values = []): ?array
     {
-        if (!class_exists('WooCommerce') || !function_exists('current_user_can') || !(current_user_can('manage_woocommerce') || current_user_can('edit_products'))) {
+        if (!self::isWooCommerceActive() || !function_exists('current_user_can') || !(current_user_can('manage_woocommerce') || current_user_can('edit_products'))) {
             return null;
         }
         global $wpdb;
@@ -1319,31 +1907,14 @@ final class Oyiso_Admin_Settings
         $private = max(0, (int) ($countsRow['private_cnt'] ?? 0));
         $recent7d = max(0, (int) ($countsRow['recent7_cnt'] ?? 0));
 
-        $outOfStock = 0;
-        $lowStock = 0;
-        $onBackorder = 0;
-        $onSale = 0;
         $lowThreshold = max(0, (int) get_option('woocommerce_notify_low_stock_amount', 2));
-        $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
-        if (method_exists($wpdb, 'get_var') && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) === $lookupTable) {
-            $stockRow = $wpdb->get_row($wpdb->prepare(
-                "SELECT
-                    SUM(CASE WHEN l.stock_status = 'outofstock' THEN 1 ELSE 0 END) AS out_cnt,
-                    SUM(CASE WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d THEN 1 ELSE 0 END) AS low_cnt,
-                    SUM(CASE WHEN l.stock_status = 'onbackorder' THEN 1 ELSE 0 END) AS backorder_cnt,
-                    SUM(CASE WHEN l.onsale = 1 THEN 1 ELSE 0 END) AS onsale_cnt
-                 FROM {$wpdb->posts} p
-                 INNER JOIN {$lookupTable} l ON l.product_id = p.ID
-                 WHERE p.post_type = 'product' AND p.post_status = 'publish'",
-                $lowThreshold
-            ), ARRAY_A);
-            if (is_array($stockRow)) {
-                $outOfStock = max(0, (int) ($stockRow['out_cnt'] ?? 0));
-                $lowStock = max(0, (int) ($stockRow['low_cnt'] ?? 0));
-                $onBackorder = max(0, (int) ($stockRow['backorder_cnt'] ?? 0));
-                $onSale = max(0, (int) ($stockRow['onsale_cnt'] ?? 0));
-            }
-        }
+        $managedStockInfo = self::managedLowStockSummary($wpdb, $lowThreshold);
+        $outOfStock = 0;
+        $lowStock = $managedStockInfo['lowStock'];
+        $managedStock = $managedStockInfo['managedStock'];
+        $lowStockVariations = $managedStockInfo['lowStockVariations'];
+        $onBackorder = $managedStockInfo['onBackorder'];
+        $onSale = $managedStockInfo['onSale'];
 
         $viewOpts = is_array($values['oyiso_content_view_metrics_options'] ?? null) ? $values['oyiso_content_view_metrics_options'] : [];
         $viewsEnabled = !array_key_exists('oyiso_content_view_metrics_product_enabled', $viewOpts)
@@ -1373,14 +1944,18 @@ final class Oyiso_Admin_Settings
             'recent7d' => $recent7d,
             'outOfStock' => $outOfStock,
             'lowStock' => $lowStock,
+            'managedStock' => $managedStock,
+            'lowStockVariations' => $lowStockVariations,
+            'lowThreshold' => $lowThreshold,
             'onBackorder' => $onBackorder,
             'onSale' => $onSale,
-            'stockAlerts' => $outOfStock + $lowStock,
+            'stockAlerts' => $lowStock,
             'viewsEnabled' => $viewsEnabled,
             'viewsTotal' => $views['total'],
             'viewsTotalFormatted' => $views['totalFormatted'],
             'views7d' => $views['recent7d'],
             'views7dFormatted' => $views['recent7dFormatted'],
+            'viewsAnalytics' => $views['analytics'],
             'links' => [
                 'all' => $allUrl,
                 'published' => $publishedUrl,
@@ -1531,6 +2106,7 @@ final class Oyiso_Admin_Settings
             'viewsTotalFormatted' => $views['totalFormatted'],
             'views7d' => $views['recent7d'],
             'views7dFormatted' => $views['recent7dFormatted'],
+            'viewsAnalytics' => $views['analytics'],
             'links' => [
                 'all' => $allUrl,
                 'published' => $publishedUrl,
@@ -1601,6 +2177,7 @@ final class Oyiso_Admin_Settings
             'viewsTotalFormatted' => $views['totalFormatted'],
             'views7d' => $views['recent7d'],
             'views7dFormatted' => $views['recent7dFormatted'],
+            'viewsAnalytics' => $views['analytics'],
             'links' => [
                 'all' => $allUrl,
                 'published' => $publishedUrl,
@@ -2107,6 +2684,26 @@ final class Oyiso_Admin_Settings
                 'overview' => self::overview($options),
                 'onboarding' => self::onboardingState($options),
             ]);
+        }
+        if ($operation === 'overview_view_ranking') {
+            $postType = isset($_POST['post_type']) && is_string($_POST['post_type']) ? sanitize_key(wp_unslash($_POST['post_type'])) : '';
+            $range = isset($_POST['range']) && is_string($_POST['range']) ? sanitize_key(wp_unslash($_POST['range'])) : 'days7';
+            $offset = isset($_POST['offset']) ? max(0, (int) wp_unslash($_POST['offset'])) : 0;
+            $limit = isset($_POST['limit']) ? max(1, min(50, (int) wp_unslash($_POST['limit']))) : 10;
+
+            $allowed = false;
+            if ($postType === 'product') {
+                $allowed = self::isWooCommerceActive()
+                    && (current_user_can('manage_woocommerce') || current_user_can('edit_products'));
+            } elseif ($postType === 'post') {
+                $allowed = current_user_can('manage_options') || current_user_can('edit_posts');
+            } elseif ($postType === 'page') {
+                $allowed = current_user_can('manage_options') || current_user_can('edit_pages');
+            }
+            if (!$allowed) {
+                wp_send_json_error(['error' => '无权访问该浏览量排行。'], 403);
+            }
+            wp_send_json_success(self::viewRankingPage($postType, $range, $offset, $limit));
         }
         $page = isset($_POST['section']) && is_string($_POST['section']) ? sanitize_text_field(wp_unslash($_POST['section'])) : '';
         $json = isset($_POST['settings']) && is_string($_POST['settings']) ? wp_unslash($_POST['settings']) : '';
