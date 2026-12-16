@@ -99,21 +99,30 @@
         return rect.bottom > 0 && rect.top <= 1 ? Math.ceil(rect.bottom) : 0;
     }
 
+    function getViewportSize() {
+        var docEl = document.documentElement;
+        var width = (docEl && docEl.clientWidth > 0) ? docEl.clientWidth : (window.innerWidth || 0);
+        var height = (docEl && docEl.clientHeight > 0) ? docEl.clientHeight : (window.innerHeight || 0);
+        return { width: width, height: height };
+    }
+
     function computeTooltipPosition(point, size) {
         var rect = point.getBoundingClientRect();
         var chart = point.closest('.oyiso-view-chart');
         var chartRect = chart ? chart.getBoundingClientRect() : rect;
         var tipWidth = size.width;
         var tipHeight = size.height;
-        var pad = 8;
+        var pad = 12;
+        var viewport = getViewportSize();
         var topMin = pad + getAdminBarOffset();
+        var maxLeft = Math.max(pad, viewport.width - tipWidth - pad);
         var left = rect.left + (rect.width / 2) - (tipWidth / 2);
-        left = Math.max(pad, Math.min((window.innerWidth || 0) - tipWidth - pad, left));
+        left = Math.max(pad, Math.min(maxLeft, left));
         var top = chartRect.top - tipHeight - 7;
         if (top < topMin) {
             top = chartRect.bottom + 7;
-            if (window.innerHeight > 0 && top + tipHeight > window.innerHeight - pad) {
-                top = Math.max(topMin, window.innerHeight - tipHeight - pad);
+            if (viewport.height > 0 && top + tipHeight > viewport.height - pad) {
+                top = Math.max(topMin, viewport.height - tipHeight - pad);
             }
         }
         return { x: Math.round(left), y: Math.round(top) };

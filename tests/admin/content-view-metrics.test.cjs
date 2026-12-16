@@ -293,6 +293,54 @@ test('admin-sparkline glides one shared body-level tooltip and chart indicator a
     assert.equal(chart.classList.contains('is-active'), false);
 });
 
+test('admin-sparkline clamps right-edge tooltip against documentElement.clientWidth (excluding scrollbar)', t => {
+    const html = `
+        <span class="oyiso-view-metrics" data-oyiso-view-metrics data-post-id="33" data-metrics-hash="h33">
+            <span class="oyiso-view-chart">
+                <span class="oyiso-view-cursor" aria-hidden="true"></span>
+                <span class="oyiso-view-dot" aria-hidden="true"></span>
+                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-17" data-count="0" data-x="96" data-y="86"></span>
+            </span>
+        </span>
+    `;
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/wp-admin/edit.php',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+
+    // Simulate classic Windows vertical scrollbar (17px narrower clientWidth than innerWidth)
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    Object.defineProperty(window.document.documentElement, 'clientWidth', { configurable: true, get: () => 1263 });
+    Object.defineProperty(window.document.documentElement, 'clientHeight', { configurable: true, get: () => 800 });
+
+    const chart = window.document.querySelector('.oyiso-view-chart');
+    const point = window.document.querySelector('.oyiso-view-tooltip-point');
+    chart.getBoundingClientRect = () => ({ left: 1140, top: 200, right: 1236, bottom: 228, width: 96, height: 28 });
+    point.getBoundingClientRect = () => ({ left: 1226, top: 200, right: 1242, bottom: 228, width: 16, height: 28 });
+
+    const code = fs.readFileSync(sparklineScriptPath, 'utf8');
+    vm.runInContext(code, dom.getInternalVMContext(), { filename: sparklineScriptPath });
+
+    // Pre-create sizer with deterministic measured box
+    const sizer = window.document.createElement('div');
+    sizer.id = 'oyiso-view-tooltip-sizer';
+    sizer.className = 'oyiso-view-tooltip-sizer';
+    sizer.getBoundingClientRect = () => ({ left: -9999, top: -9999, right: -9895, bottom: -9975, width: 104, height: 24 });
+    window.document.body.appendChild(sizer);
+
+    point.dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    const tip = window.document.getElementById('oyiso-view-tooltip');
+    assert.ok(tip);
+    const tipX = parseFloat(tip.style.getPropertyValue('--oyiso-tip-x'));
+    const tipW = parseFloat(tip.style.width);
+    assert.equal(tipW, 105);
+    assert.ok(tipX + tipW <= 1263 - 12, `expected tooltip right edge (${tipX + tipW}) <= ${1263 - 12}`);
+});
+
 test('content-view-metrics PHP config wires tab icons, cascading switches, smooth shadcn 96x28 area sparkline and gliding tooltip', () => {
     const php = fs.readFileSync(modulePhpPath, 'utf8');
 
