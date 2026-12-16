@@ -1,6 +1,6 @@
 import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
 import { Code2, ExternalLink, FileText, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
-import { AgentCheckbox, SmoothDetails } from './panel-layout';
+import { AgentCheckbox, AgentTooltip, AgentTooltipProvider, SmoothDetails } from './panel-layout';
 
 export const proposalFieldLabels = {
     description: '长描述', short_description: '短描述', seo_title: 'SEO 标题',
@@ -321,8 +321,10 @@ function OrderPreview({ action }) {
                                     <td className="oyiso-agent-order-num">#{item.number || item.id}</td>
                                     <td>{item.before_label || item.before}</td>
                                     <td><span className="oyiso-agent-order-target">{item.after_label || item.after}</span></td>
-                                    <td title={item.actual_status ? `实际状态：${item.actual_status}` : undefined}>
-                                        <span className={`oyiso-agent-order-result is-${tone}`}>{outcome}</span>
+                                    <td>
+                                        <AgentTooltip content={item.actual_status ? `实际状态：${item.actual_status}` : ''} side="top">
+                                            <span className={`oyiso-agent-order-result is-${tone}`}>{outcome}</span>
+                                        </AgentTooltip>
                                     </td>
                                 </tr>
                             );
@@ -524,6 +526,6 @@ export function mountProposals(container, messages, commands) {
     const root = createRoot(container);
     return view => {
         const cards = groupCards(view, commands, messages);
-        flushSync(() => root.render(cards));
+        flushSync(() => root.render(<AgentTooltipProvider>{cards}</AgentTooltipProvider>));
     };
 }

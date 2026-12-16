@@ -33,12 +33,10 @@ export function AgentTooltipProvider({ delay = 260, closeDelay = 0, timeout = 36
     );
 }
 
-export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 7, disabled = false, children }) {
+export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 7, disabled = false, allowDisabled = false, children }) {
     const [open, setOpen] = useState(false);
-    if (content === null || content === undefined || content === '') {
-        return children;
-    }
-    const isDisabled = Boolean(disabled || children?.props?.disabled);
+    const hasContent = content !== null && content !== undefined && content !== '';
+    const isDisabled = Boolean(!hasContent || disabled || (!allowDisabled && children?.props?.disabled));
     return (
         <Tooltip.Root
             open={isDisabled ? false : open}
@@ -57,21 +55,23 @@ export function AgentTooltip({ content, side = 'top', align = 'center', sideOffs
             disableHoverablePopup
         >
             <Tooltip.Trigger render={children} />
-            <Tooltip.Portal>
-                <Tooltip.Positioner
-                    className="oyiso-agent-tooltip-positioner"
-                    side={side}
-                    align={align}
-                    sideOffset={sideOffset}
-                    collisionPadding={8}
-                    positionMethod="fixed"
-                >
-                    <Tooltip.Popup className="oyiso-agent-tooltip">
-                        <Tooltip.Arrow className="oyiso-agent-tooltip-arrow" />
-                        <span className="oyiso-agent-tooltip-content">{content}</span>
-                    </Tooltip.Popup>
-                </Tooltip.Positioner>
-            </Tooltip.Portal>
+            {hasContent ? (
+                <Tooltip.Portal>
+                    <Tooltip.Positioner
+                        className="oyiso-agent-tooltip-positioner"
+                        side={side}
+                        align={align}
+                        sideOffset={sideOffset}
+                        collisionPadding={8}
+                        positionMethod="fixed"
+                    >
+                        <Tooltip.Popup className="oyiso-agent-tooltip">
+                            <Tooltip.Arrow className="oyiso-agent-tooltip-arrow" />
+                            <span className="oyiso-agent-tooltip-content">{content}</span>
+                        </Tooltip.Popup>
+                    </Tooltip.Positioner>
+                </Tooltip.Portal>
+            ) : null}
         </Tooltip.Root>
     );
 }
@@ -432,7 +432,7 @@ function Composer({ view, actions, modelPicker }) {
 
 export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker, onDismissNotice }) {
     return (
-        <AgentTooltipProvider>
+        <>
             <ResizeHandles />
             <div className="oyiso-agent-sheet-handle" data-agent-sheet-handle aria-hidden="true">
                 <span className="oyiso-agent-sheet-grabber" />
@@ -449,7 +449,9 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                 <div id="oyiso-agent-chat" className="oyiso-agent">
                     <div className="oyiso-agent-page-context-line">
                         <FileText aria-hidden="true" />
-                        <p className="oyiso-agent-page-context" data-agent-page-context hidden />
+                        <AgentTooltip content={view.pageContextTooltip} side="bottom" disabled={!view.pageContextTooltip}>
+                            <p className="oyiso-agent-page-context" data-agent-page-context hidden />
+                        </AgentTooltip>
                     </div>
                     <NoticeBar notice={view.notice} sendDisabled={view.sendDisabled} onDismiss={onDismissNotice} />
                     <ConversationScroll legacyProposalsHidden={view.legacyProposalsHidden} />
@@ -463,6 +465,6 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                     <Composer view={view} actions={actions} modelPicker={modelPicker} />
                 </div>
             </div>
-        </AgentTooltipProvider>
+        </>
     );
 }

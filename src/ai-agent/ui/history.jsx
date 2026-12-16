@@ -45,11 +45,10 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
             onCheckedChange={checked => callbacks.pick(item.id, checked)}
         />
     );
-    const open = (
+    const openButton = (
         <button
             type="button"
             className={inline ? 'oyiso-agent-history-open' : 'button button-small'}
-            title={inline ? `${item.title}\n${status} · ${item.updated}` : undefined}
             data-agent-run={item.id}
             aria-current={item.id === current ? 'true' : undefined}
             onClick={() => callbacks.open(item.id)}
@@ -71,6 +70,11 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
             )}
         </button>
     );
+    const open = inline ? (
+        <AgentTooltip content={`${item.title}\n${status} · ${item.updated}`} side="right">
+            {openButton}
+        </AgentTooltip>
+    ) : openButton;
 
     if (inline) {
         const inlineTools = (

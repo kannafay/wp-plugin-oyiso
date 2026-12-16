@@ -672,10 +672,12 @@ test('history is directly accessible in the toolbar and settings retain keyboard
     const toggle = f.$('[data-agent-settings-toggle]');
     await settle();
     for (const selector of ['[data-agent-layout-choice="floating"]', '[data-agent-layout-choice="left"]', '[data-agent-reset]', '[data-agent-launcher-toggle]', 'a[aria-label="模型配置"]', 'a[aria-label="个性化"]', 'a[aria-label="工具权限"]']) {
-        assert.equal(settings.contains(f.$(selector)), true);
-        assert.ok(f.$(selector).querySelector('svg.lucide'));
-        assert.ok(f.$(selector).textContent.trim());
+        const item = f.$(selector);
+        assert.equal(settings.contains(item), true);
+        assert.ok(item.querySelector('svg.lucide'));
+        assert.ok(item.textContent.trim() || item.getAttribute('aria-label'));
     }
+    assert.equal(f.$('[data-agent-reset]').textContent.trim(), '');
     assert.ok(f.$('[data-agent-history-toggle]').parentElement.matches('.oyiso-agent-panel-start'));
     assert.equal(settings.contains(f.$('[data-agent-history-toggle]')), false);
     const toolbarButtons = [...f.$('.oyiso-agent-panel-actions').querySelectorAll('button')];
@@ -1712,7 +1714,8 @@ test('conversation images open the shared private preview instead of downloading
         window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
     });
     await settle(); const trigger = f.$('.oyiso-agent-message-attachments button');
-    assert.match(trigger.title, /预览/); trigger.click(); await settle();
+    assert.equal(trigger.getAttribute('title'), null);
+    assert.match(trigger.getAttribute('aria-label'), /预览/); trigger.click(); await settle();
     assert.ok(f.$('.oyiso-agent-file-preview'));
     assert.equal(f.$('.oyiso-agent-file-preview img').src, 'blob:https://vape.local/private-image');
     f.$('[aria-label="关闭预览"]').click(); assert.equal(f.$('.oyiso-agent-file-preview'), null); assert.equal(f.$('#oyiso-agent-panel').hidden, false);
@@ -3226,10 +3229,18 @@ test('narrow windows report the floating fallback and disable split choices unti
     assert.equal(panel.hasAttribute('data-agent-window'), true);
     assert.equal(left.getAttribute('aria-disabled'), 'true');
     assert.equal(right.getAttribute('aria-disabled'), 'true');
-    assert.equal(floating.getAttribute('aria-checked'), 'true'); assert.match(left.title, /窗口较窄/);
+    assert.equal(floating.getAttribute('aria-checked'), 'true');
+    assert.equal(left.getAttribute('title'), null);
+    assert.equal(f.window.document.querySelectorAll('#oyiso-agent-panel [title], #oyiso-agent-launcher-wrap [title], #oyiso-agent-settings-menu [title]').length, 0);
     assertFocused(f, '[data-agent-layout-choice="floating"]');
     menuKey(f, 'ArrowRight');
     assertFocused(f, '[data-agent-reset]');
+    left.dispatchEvent(new f.window.MouseEvent('pointerenter', { bubbles: true }));
+    left.dispatchEvent(new f.window.MouseEvent('mouseenter', { bubbles: true }));
+    left.dispatchEvent(new f.window.MouseEvent('mousemove', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.match(f.$('.oyiso-agent-tooltip')?.textContent || '', /窗口较窄/);
+    left.dispatchEvent(new f.window.MouseEvent('mouseleave', { bubbles: true }));
     right.click(); assert.equal(f.window.localStorage.getItem(windowKey + ':side'), 'left');
     f.$('#oyiso-agent-prompt').value = 'Keep this draft';
     await resize(1024);

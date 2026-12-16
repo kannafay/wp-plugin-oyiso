@@ -4,7 +4,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown, ChevronRight, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, ShieldCheck, SlidersHorizontal, UserCog, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
-import { AgentTooltip, IconButton, PanelLayout } from './panel-layout';
+import { AgentTooltip, AgentTooltipProvider, IconButton, PanelLayout } from './panel-layout';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 import { mountMessages } from './messages';
 import { mountProposals, proposalFieldLabels } from './proposals';
@@ -76,18 +76,24 @@ function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
                         style={{ '--oyiso-layout-index': activeLayoutIndex }}
                     >
                         <span className="oyiso-agent-layout-slider" aria-hidden="true" />
-                        {layouts.map(({ value, label, name, Icon }) => (
-                            <Menu.RadioItem key={value} value={value} data-agent-layout-choice={value}
-                                disabled={value !== 'floating' && !view.canSplit} aria-label={name}
-                                title={value === 'floating' || view.canSplit ? name : '窗口较窄，请放大浏览器窗口后使用分屏'}
-                                render={menuButton} nativeButton onClick={() => actions.layout(value)}>
-                                <Icon aria-hidden="true" /><span>{label}</span>
-                            </Menu.RadioItem>
-                        ))}
+                        {layouts.map(({ value, label, name, Icon }) => {
+                            const tooltip = value === 'floating' || view.canSplit ? name : '窗口较窄，请放大浏览器窗口后使用分屏';
+                            return (
+                                <AgentTooltip key={value} content={tooltip} side="top" allowDisabled>
+                                    <Menu.RadioItem value={value} data-agent-layout-choice={value}
+                                        disabled={value !== 'floating' && !view.canSplit} aria-label={name}
+                                        render={menuButton} nativeButton onClick={() => actions.layout(value)}>
+                                        <Icon aria-hidden="true" /><span>{label}</span>
+                                    </Menu.RadioItem>
+                                </AgentTooltip>
+                            );
+                        })}
                     </Menu.RadioGroup>
-                    <Menu.Item render={menuButton} nativeButton data-agent-reset className="oyiso-agent-layout-reset" aria-label="恢复默认大小和位置" title="重置窗口" onClick={actions.reset}>
-                        <RotateCcw aria-hidden="true" /><span>重置</span>
-                    </Menu.Item>
+                    <AgentTooltip content="重置窗口" side="top">
+                        <Menu.Item render={menuButton} nativeButton data-agent-reset className="oyiso-agent-layout-reset" aria-label="恢复默认大小和位置" onClick={actions.reset}>
+                            <RotateCcw aria-hidden="true" />
+                        </Menu.Item>
+                    </AgentTooltip>
                 </Menu.Group>
                 <Menu.CheckboxItem render={menuButton} nativeButton checked={view.showLauncher} closeOnClick={false}
                     disabled={!view.enabled} onCheckedChange={visible => actions.setLauncherVisible(visible)} data-agent-launcher-toggle>
@@ -125,12 +131,14 @@ function Launcher({ view, getSnapshot, update, actions }) {
         <ContextMenu.Root modal={false} open={view.launcherMenuOpen}
             onOpenChange={open => update({ launcherMenuOpen: open && view.enabled && view.showLauncher && !view.panelOpen })}>
             <ContextMenu.Trigger className="oyiso-agent-launcher-trigger">
-                <button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help"
-                    aria-controls="oyiso-agent-panel" aria-expanded={view.panelOpen} title="AI 助手（右键打开菜单）"
-                    onClick={actions.openLauncher} onKeyDown={handleMenuKey}>
-                    <span><MessageCircle aria-hidden="true" /></span><span>AI 助手</span>
-                    <MessageCircle className="oyiso-agent-launcher-edge-icon" aria-hidden="true" />
-                </button>
+                <AgentTooltip content="AI 助手（右键打开菜单）" side="top" disabled={view.launcherMenuOpen || view.panelOpen}>
+                    <button type="button" id="oyiso-agent-launcher" aria-label="AI 助手" aria-describedby="oyiso-agent-launcher-help"
+                        aria-controls="oyiso-agent-panel" aria-expanded={view.panelOpen}
+                        onClick={actions.openLauncher} onKeyDown={handleMenuKey}>
+                        <span><MessageCircle aria-hidden="true" /></span><span>AI 助手</span>
+                        <MessageCircle className="oyiso-agent-launcher-edge-icon" aria-hidden="true" />
+                    </button>
+                </AgentTooltip>
             </ContextMenu.Trigger>
             <ContextMenuContent id="oyiso-agent-launcher-menu" aria-label="悬浮球设置" finalFocus={focusAfterMenu}>
                 <ContextMenu.Item render={menuButton} nativeButton data-agent-launcher-open onClick={actions.openLauncher}>打开 AI 助手</ContextMenu.Item>
@@ -146,11 +154,13 @@ function ModelPicker({ view, update, actions }) {
             onOpenChange={open => update({ modelMenuOpen: open && view.panelOpen && !view.modelDisabled })}
             value={view.selectedModel || null} disabled={view.modelDisabled || !view.modelGroups.length}
             onValueChange={actions.selectModel}>
-            <Select.Trigger id="oyiso-agent-model" className="oyiso-agent-model-picker" data-agent-model
-                title={view.modelLabel} aria-label={'对话模型，' + view.modelLabel}>
-                <span>{view.modelLabel}</span>
-                <Select.Icon><ChevronDown aria-hidden="true" /></Select.Icon>
-            </Select.Trigger>
+            <AgentTooltip content={view.modelLabel} side="top" disabled={view.modelMenuOpen || !view.modelLabel}>
+                <Select.Trigger id="oyiso-agent-model" className="oyiso-agent-model-picker" data-agent-model
+                    aria-label={'对话模型，' + view.modelLabel}>
+                    <span>{view.modelLabel}</span>
+                    <Select.Icon><ChevronDown aria-hidden="true" /></Select.Icon>
+                </Select.Trigger>
+            </AgentTooltip>
             <Select.Portal>
                 <Select.Positioner className="oyiso-agent-menu-positioner" side="top" align="start"
                     alignItemWithTrigger={false} sideOffset={5} collisionPadding={8} positionMethod="fixed">
@@ -193,6 +203,7 @@ if (panel && launcher) {
         modelGroups: [], selectedModel: '', modelLabel: '暂无可用模型', modelMenuOpen: false, modelDisabled: true,
         active: false, sending: false, stopping: false, sendDisabled: true, promptDisabled: true,
         legacyProposalsHidden: true,
+        pageContextTooltip: '',
         notice: emptyNotice,
         context: defaultContext,
         progressParked: true,
@@ -240,7 +251,7 @@ if (panel && launcher) {
             </>
         );
         return (
-            <>
+            <AgentTooltipProvider>
                 <PanelLayout
                     view={view}
                     actions={actions}
@@ -251,7 +262,7 @@ if (panel && launcher) {
                 />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
                 <AgentDialogsHost />
-            </>
+            </AgentTooltipProvider>
         );
     }
 

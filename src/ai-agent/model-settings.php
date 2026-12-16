@@ -113,7 +113,7 @@ final class Oyiso_Agent_Model_Settings
                             <label for="oyiso-provider-key">API Key</label>
                             <div class="oyiso-agent-key-control">
                                 <input id="oyiso-provider-key" type="password" maxlength="4096" autocomplete="new-password" data-provider-field="key" placeholder="填写 API Key">
-                                <button type="button" class="oyiso-agent-key-toggle" data-provider-key-toggle aria-controls="oyiso-provider-key" aria-label="显示 API Key" title="显示 API Key" aria-pressed="false">
+                                <button type="button" class="oyiso-agent-key-toggle" data-provider-key-toggle aria-controls="oyiso-provider-key" aria-label="显示 API Key" aria-pressed="false">
                                     <svg data-key-show aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                                     <svg data-key-hide hidden aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 18 18M10.6 5.1A12.2 12.2 0 0 1 12 5c6.5 0 10 7 10 7a20.7 20.7 0 0 1-3 3.7M6.4 6.4A20.5 20.5 0 0 0 2 12s3.5 7 10 7a11.4 11.4 0 0 0 5.6-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
                                 </button>

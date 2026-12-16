@@ -2,6 +2,7 @@ import { flushSync, useEffect, useLayoutEffect, useRef, useSyncExternalStore } f
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
 import { LoaderCircle, X } from 'lucide-react';
+import { AgentTooltip } from './panel-layout';
 
 const SUPPORTED_MIME = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/;
 const EXT_MIME = {
@@ -529,19 +530,23 @@ export function createAgentDialogs() {
                         >
                             <div className="oyiso-agent-file-preview-header oyiso-confirm-dialog__heading">
                                 <div>
-                                    <Dialog.Title id="oyiso-agent-file-preview-title" title={view.preview.title}>
-                                        {view.preview.title}
-                                    </Dialog.Title>
+                                    <AgentTooltip content={view.preview.title} side="bottom" disabled={!view.preview.title}>
+                                        <Dialog.Title id="oyiso-agent-file-preview-title">
+                                            {view.preview.title}
+                                        </Dialog.Title>
+                                    </AgentTooltip>
                                     <p id="oyiso-agent-file-preview-meta">{view.preview.meta}</p>
                                 </div>
-                                <button
-                                    type="button"
-                                    className="oyiso-agent-file-preview-close oyiso-confirm-dialog__close"
-                                    aria-label="关闭预览"
-                                    onClick={store.closePreview}
-                                >
-                                    <X size={16} strokeWidth={1.8} aria-hidden="true" />
-                                </button>
+                                <AgentTooltip content="关闭预览" side="bottom">
+                                    <button
+                                        type="button"
+                                        className="oyiso-agent-file-preview-close oyiso-confirm-dialog__close"
+                                        aria-label="关闭预览"
+                                        onClick={store.closePreview}
+                                    >
+                                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                    </button>
+                                </AgentTooltip>
                             </div>
                             <div className="oyiso-agent-file-preview-body oyiso-confirm-dialog__body">
                                 <div

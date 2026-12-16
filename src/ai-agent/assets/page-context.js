@@ -86,7 +86,9 @@
         const page = snapshot();
         badge.hidden = false;
         badge.textContent = seed.post_id ? `当前${labels[seed.post_type] || '内容'}：${page.fields.title || seed.fields?.title || seed.label || '未命名'}（#${seed.post_id}）${seed.editor === 'frontend' ? ' · 前台浏览' : page.dirty ? ' · 含未保存内容' : ''}` : `当前页面：${seed.label || document.title}`;
-        badge.title = page.url;
+        badge.removeAttribute('title');
+        badge.dataset.agentContextUrl = page.url;
+        window.oyisoAgentShell?.update?.({ pageContextTooltip: page.url });
     }
     function check(payload) {
         const current = snapshot();

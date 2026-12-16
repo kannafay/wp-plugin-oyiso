@@ -1,5 +1,6 @@
 import { createRoot, flushSync, useEffect, useRef, useState } from '@wordpress/element';
 import { Image, X } from 'lucide-react';
+import { AgentTooltip, AgentTooltipProvider } from './panel-layout';
 
 const TEXT_EXTENSIONS = ['txt', 'md', 'csv', 'tsv', 'json', 'html', 'htm', 'xml', 'log', 'yaml', 'yml', 'css', 'js', 'ts', 'php', 'sql'];
 const VIDEO_EXTENSIONS = ['mp4', 'webm'];
@@ -39,7 +40,7 @@ function DraftAttachments({ items, disabled, getUrl, onRemove }) {
                 {image && imageUrl ? <img alt="" src={imageUrl} /> : null}
                 {!image ? (
                     <>
-                        <span title={file.name}>{file.name}</span>
+                        <span>{file.name}</span>
                         <small>{formatSize(file.size)}</small>
                     </>
                 ) : null}
@@ -49,27 +50,33 @@ function DraftAttachments({ items, disabled, getUrl, onRemove }) {
         return (
             <div key={`${file.name}:${file.size}:${file.lastModified}:${index}`} className={`oyiso-agent-attachment${image ? ' is-image' : ''}`}>
                 {previewable ? (
+                    <AgentTooltip content={file.name} side="top">
+                        <button
+                            type="button"
+                            className="oyiso-agent-attachment-preview"
+                            disabled={disabled}
+                            aria-label={`预览待发送附件：${file.name}`}
+                            onClick={event => window.oyisoAgentFilePreview.openLocal(file, event.currentTarget)}
+                        >
+                            {content}
+                        </button>
+                    </AgentTooltip>
+                ) : (
+                    <AgentTooltip content={file.name} side="top">
+                        <span className="oyiso-agent-attachment-preview">{content}</span>
+                    </AgentTooltip>
+                )}
+                <AgentTooltip content={`移除附件：${file.name}`} side="top" disabled={disabled}>
                     <button
                         type="button"
-                        className="oyiso-agent-attachment-preview"
+                        className="oyiso-agent-icon-button oyiso-agent-attachment-remove"
+                        aria-label={`移除附件：${file.name}`}
                         disabled={disabled}
-                        aria-label={`预览待发送附件：${file.name}`}
-                        onClick={event => window.oyisoAgentFilePreview.openLocal(file, event.currentTarget)}
+                        onClick={() => onRemove(index)}
                     >
-                        {content}
+                        <X aria-hidden="true" />
                     </button>
-                ) : (
-                    <span className="oyiso-agent-attachment-preview">{content}</span>
-                )}
-                <button
-                    type="button"
-                    className="oyiso-agent-icon-button oyiso-agent-attachment-remove"
-                    aria-label={`移除附件：${file.name}`}
-                    disabled={disabled}
-                    onClick={() => onRemove(index)}
-                >
-                    <X aria-hidden="true" />
-                </button>
+                </AgentTooltip>
             </div>
         );
     });
@@ -121,7 +128,7 @@ function MessageAttachmentButton({ file, composer }) {
     const previewable = !!window.oyisoAgentFilePreview?.can(file);
     const isImage = !file.deleted && isImageMime(file.mime);
     const label = `${file.name} · ${file.deleted ? '已删除' : formatSize(file.size)}${!file.deleted && file.mime?.startsWith('video/') ? ' · 仅预览' : ''}`;
-    const title = file.deleted ? '附件已删除' : `${previewable ? '预览' : '下载'}附件：${file.name}`;
+    const tooltip = file.deleted ? '附件已删除' : `${previewable ? '预览' : '下载'}附件：${file.name}`;
 
     async function handleClick(event) {
         const button = event.currentTarget;
@@ -148,12 +155,11 @@ function MessageAttachmentButton({ file, composer }) {
         }
     }
 
-    return (
+    const button = (
         <button
             type="button"
             className={isImage ? 'is-image' : undefined}
-            title={title}
-            aria-label={title}
+            aria-label={tooltip}
             disabled={!!file.deleted || downloading}
             onClick={handleClick}
         >
@@ -163,6 +169,20 @@ function MessageAttachmentButton({ file, composer }) {
                 <span className="oyiso-agent-message-file-label">{label}</span>
             )}
         </button>
+    );
+
+    if (file.deleted) {
+        return (
+            <AgentTooltip content={tooltip} side="top" allowDisabled>
+                <span className="oyiso-agent-tooltip-anchor">{button}</span>
+            </AgentTooltip>
+        );
+    }
+
+    return (
+        <AgentTooltip content={tooltip} side="top" disabled={downloading}>
+            {button}
+        </AgentTooltip>
     );
 }
 
@@ -299,12 +319,14 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         previews.hidden = !items.length;
         syncUpdate(() => {
             previewsRoot.render(
-                <DraftAttachments
-                    items={items}
-                    disabled={disabled}
-                    getUrl={getDraftUrl}
-                    onRemove={removeAt}
-                />
+                <AgentTooltipProvider>
+                    <DraftAttachments
+                        items={items}
+                        disabled={disabled}
+                        getUrl={getDraftUrl}
+                        onRemove={removeAt}
+                    />
+                </AgentTooltipProvider>
             );
         });
         resize(pinned);
