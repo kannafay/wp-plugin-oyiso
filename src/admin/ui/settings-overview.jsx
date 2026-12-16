@@ -1036,6 +1036,7 @@ function ContentViewsAnalyticsPanel({
                         <OverlayScrollBox
                             className="oyiso-views-ranking-scroll"
                             viewportClassName="oyiso-views-ranking-viewport"
+                            contentClassName="oyiso-views-ranking-content"
                             fade
                         >
                             <ol className="oyiso-views-ranking-list" data-views-ranking-list={postType}>

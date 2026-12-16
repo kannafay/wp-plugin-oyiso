@@ -2172,15 +2172,39 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     font-size: 12.5px;
 }
 
+.oyiso-sales-chart-panel[data-views-chart="ranking"] {
+    padding: 0;
+}
+
+.oyiso-sales-chart-panel[data-views-chart="ranking"] > .oyiso-sales-chart-head {
+    padding: 12px 18px 0;
+}
+
+.oyiso-sales-chart-panel[data-views-chart="ranking"] > .oyiso-sales-chart-empty {
+    margin: 0 18px 16px;
+}
+
 .oyiso-views-ranking-scroll {
     position: relative;
-    max-block-size: 232px;
+    max-block-size: 248px;
     min-inline-size: 0;
+    --oyiso-scroll-fade-size: 18px;
 }
 
 .oyiso-views-ranking-viewport {
-    max-block-size: 232px;
-    padding-inline-end: 6px;
+    max-block-size: 248px;
+}
+
+.oyiso-views-ranking-content {
+    padding: 0 10px 14px;
+}
+
+.oyiso-views-ranking-scroll:has(> .os-scrollbar-vertical.os-scrollbar-visible) .oyiso-views-ranking-content {
+    padding-inline-end: 16px;
+}
+
+.oyiso-views-ranking-scroll[data-oyiso-native-scroll] .oyiso-views-ranking-content {
+    padding-inline-end: 10px;
 }
 
 .oyiso-views-ranking-list {
@@ -2315,7 +2339,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 .oyiso-views-ranking-footer {
-    padding: 8px 2px 2px;
+    padding: 8px 8px 2px;
 }
 
 .oyiso-views-ranking-more {
@@ -8794,6 +8818,22 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
     .oyiso-sales-chart-panel {
         padding: 10px 14px 14px;
+    }
+
+    .oyiso-sales-chart-panel[data-views-chart="ranking"] {
+        padding: 0;
+    }
+
+    .oyiso-sales-chart-panel[data-views-chart="ranking"] > .oyiso-sales-chart-head {
+        padding: 10px 14px 0;
+    }
+
+    .oyiso-sales-chart-panel[data-views-chart="ranking"] > .oyiso-sales-chart-empty {
+        margin: 0 14px 14px;
+    }
+
+    .oyiso-views-ranking-content {
+        padding: 0 6px 12px;
     }
 
     .oyiso-overview-group {
