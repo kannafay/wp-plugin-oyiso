@@ -176,10 +176,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 return;
             }
 
-            if ($active_polling_post_types !== []) {
-                add_action('admin_enqueue_scripts', [self::class, 'enqueuePollingAssets']);
-            }
-
+            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
             add_action('admin_head-edit.php', [self::class, 'renderAdminStyles']);
             add_action('pre_get_posts', [self::class, 'applyColumnSorting']);
             add_filter('posts_clauses', [self::class, 'applyColumnSortingClauses'], 10, 2);
@@ -276,6 +273,32 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
 
             echo self::renderMetricsMarkup($post_id);
+        }
+
+        public static function enqueueAdminAssets(string $hook): void {
+            if ($hook !== 'edit.php') {
+                return;
+            }
+
+            $screen = get_current_screen();
+            if (!$screen || !in_array($screen->post_type, self::getVisibleColumnPostTypes(), true)) {
+                return;
+            }
+
+            $sparkline_script = __DIR__ . '/assets/js/admin-sparkline.js';
+            if (is_readable($sparkline_script)) {
+                wp_enqueue_script(
+                    'oyiso-content-view-metrics-sparkline',
+                    plugins_url('assets/js/admin-sparkline.js', __FILE__),
+                    [],
+                    (string) filemtime($sparkline_script),
+                    true
+                );
+            }
+
+            if (in_array($screen->post_type, self::getActivePollingPostTypes(), true)) {
+                self::enqueuePollingAssets($hook);
+            }
         }
 
         public static function enqueuePollingAssets(string $hook): void {
@@ -474,27 +497,29 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 cursor: default;
                 outline: none;
             }
-            .oyiso-view-tooltip-point::after {
-                content: "";
+            .oyiso-view-cursor {
                 position: absolute;
-                left: 50%;
+                left: var(--oyiso-cursor-x, 0%);
                 top: 2px;
                 bottom: 2px;
+                z-index: 1;
                 width: 1px;
                 background: rgba(56, 88, 233, 0.24);
                 opacity: 0;
                 transform: translateX(-50%);
                 pointer-events: none;
-                transition: opacity 130ms ease;
+                transition:
+                    left 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 140ms ease;
+                will-change: left, opacity;
             }
-            .oyiso-view-metrics.is-empty .oyiso-view-tooltip-point::after {
+            .oyiso-view-metrics.is-empty .oyiso-view-cursor {
                 background: rgba(148, 163, 184, 0.35);
             }
-            .oyiso-view-tooltip-point::before {
-                content: "";
+            .oyiso-view-dot {
                 position: absolute;
-                left: 50%;
-                top: var(--oyiso-point-y, 50%);
+                left: var(--oyiso-cursor-x, 0%);
+                top: var(--oyiso-cursor-y, 50%);
                 z-index: 1;
                 width: 7px;
                 height: 7px;
@@ -506,42 +531,119 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 opacity: 0;
                 transform: translate(-50%, -50%) scale(0.7);
                 pointer-events: none;
-                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+                transition:
+                    left 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                    top 180ms cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 140ms ease,
+                    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+                will-change: left, top, opacity, transform;
             }
-            .oyiso-view-metrics.is-empty .oyiso-view-tooltip-point::before {
+            .oyiso-view-metrics.is-empty .oyiso-view-dot {
                 background: #94a3b8;
                 box-shadow: 0 0 0 2.5px rgba(148, 163, 184, 0.22);
             }
-            .oyiso-view-tooltip-point:is(:hover, :focus-visible)::after {
+            .oyiso-view-chart.is-instant .oyiso-view-cursor,
+            .oyiso-view-chart.is-instant .oyiso-view-dot {
+                transition: none !important;
+            }
+            .oyiso-view-chart.is-active .oyiso-view-cursor {
                 opacity: 1;
             }
-            .oyiso-view-tooltip-point:is(:hover, :focus-visible)::before {
+            .oyiso-view-chart.is-active .oyiso-view-dot {
                 opacity: 1;
                 transform: translate(-50%, -50%) scale(1);
             }
-            .oyiso-view-tooltip {
-                position: absolute;
-                left: 50%;
-                bottom: calc(100% + 6px);
-                z-index: 9999;
-                visibility: hidden;
+            .oyiso-view-tooltip-sizer {
+                position: fixed;
+                top: -9999px;
+                left: -9999px;
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
-                padding: 5px 8px;
+                padding: 5px 9px;
+                width: max-content;
+                box-sizing: border-box;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+                font-size: 11px;
+                font-weight: 500;
+                line-height: 1.3;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+                visibility: hidden;
+                pointer-events: none;
+            }
+            .oyiso-view-tooltip-floating {
+                --oyiso-tip-x: 0px;
+                --oyiso-tip-y: 0px;
+                position: fixed;
+                top: 0;
+                left: 0;
+                z-index: 170020;
+                padding: 0;
                 border-radius: var(--oyiso-radius-sm, 6px);
                 background: #141926;
                 color: #fff;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
                 font-size: 11px;
                 font-weight: 500;
-                line-height: 1.25;
+                line-height: 1.3;
                 white-space: nowrap;
                 font-variant-numeric: tabular-nums;
+                overflow: hidden;
                 box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
-                opacity: 0;
                 pointer-events: none;
-                transform: translate(-50%, 3px);
-                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 130ms;
+                visibility: hidden;
+                opacity: 0;
+                transform: translate3d(var(--oyiso-tip-x), calc(var(--oyiso-tip-y) + 5px), 0) scale(0.96);
+                transition:
+                    opacity 150ms ease,
+                    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    visibility 0ms linear 180ms;
+                will-change: transform, width, height, opacity;
+            }
+            .oyiso-view-tooltip-floating.is-visible {
+                visibility: visible;
+                opacity: 1;
+                transform: translate3d(var(--oyiso-tip-x), var(--oyiso-tip-y), 0) scale(1);
+                transition:
+                    opacity 150ms ease,
+                    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                    visibility 0ms;
+            }
+            .oyiso-view-tooltip__inner {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 5px 9px;
+                box-sizing: border-box;
+                transform: translate3d(-50%, -50%, 0);
+                opacity: 1;
+                filter: blur(0px);
+                transition:
+                    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms,
+                    filter 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms;
+                will-change: opacity, filter;
+            }
+            .oyiso-view-tooltip__inner.is-entering {
+                opacity: 0;
+                filter: blur(2px);
+            }
+            .oyiso-view-tooltip__inner.is-leaving {
+                opacity: 0;
+                filter: blur(2px);
+                transition: opacity 105ms ease-out, filter 105ms ease-out;
+            }
+            .oyiso-view-tooltip-floating.is-instant,
+            .oyiso-view-tooltip-floating.is-instant .oyiso-view-tooltip__inner {
+                transition: none !important;
             }
             .oyiso-view-tooltip__dot {
                 flex: none;
@@ -549,6 +651,9 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 height: 6px;
                 border-radius: 999px;
                 background: #60a5fa;
+            }
+            .oyiso-view-tooltip__dot.is-empty {
+                background: #94a3b8;
             }
             .oyiso-view-tooltip__date {
                 color: rgba(255, 255, 255, 0.72);
@@ -558,30 +663,12 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 color: #fff;
                 font-weight: 600;
             }
-            .oyiso-view-tooltip-point--start .oyiso-view-tooltip {
-                left: 0;
-                transform: translate(0, 3px);
-            }
-            .oyiso-view-tooltip-point--end .oyiso-view-tooltip {
-                left: auto;
-                right: 0;
-                transform: translate(0, 3px);
-            }
-            .oyiso-view-tooltip-point:is(:hover, :focus-visible) .oyiso-view-tooltip {
-                visibility: visible;
-                opacity: 1;
-                transform: translate(-50%, 0);
-                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
-            }
-            .oyiso-view-tooltip-point--start:is(:hover, :focus-visible) .oyiso-view-tooltip,
-            .oyiso-view-tooltip-point--end:is(:hover, :focus-visible) .oyiso-view-tooltip {
-                transform: translate(0, 0);
-            }
             @media (prefers-reduced-motion: reduce) {
                 .oyiso-view-total,
-                .oyiso-view-tooltip-point::before,
-                .oyiso-view-tooltip-point::after,
-                .oyiso-view-tooltip {
+                .oyiso-view-cursor,
+                .oyiso-view-dot,
+                .oyiso-view-tooltip-floating,
+                .oyiso-view-tooltip__inner {
                     transition: none;
                 }
             }
@@ -663,10 +750,11 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
             echo '<path class="oyiso-view-sparkline__line" d="' . esc_attr($chart['line']) . '"></path>';
             echo '</svg>';
+            echo '<span class="oyiso-view-cursor" aria-hidden="true"></span>';
+            echo '<span class="oyiso-view-dot" aria-hidden="true"></span>';
             foreach ($chart['points'] as $point) {
-                echo '<span class="oyiso-view-tooltip-point oyiso-view-tooltip-point--' . esc_attr($point['edge']) . '" tabindex="0" style="left:' . esc_attr((string) $point['x_percent']) . '%;--oyiso-point-y:' . esc_attr((string) $point['y_percent']) . '%;">';
-                echo '<span class="oyiso-view-tooltip"><span class="oyiso-view-tooltip__dot" aria-hidden="true"></span><span class="oyiso-view-tooltip__date">' . esc_html($point['date']) . '</span><strong class="oyiso-view-tooltip__value">' . esc_html(number_format_i18n((int) $point['count'])) . '</strong></span>';
-                echo '</span>';
+                $count_label = number_format_i18n((int) $point['count']);
+                echo '<span class="oyiso-view-tooltip-point" tabindex="0" aria-label="' . esc_attr($point['date'] . ' · ' . $count_label) . '" data-date="' . esc_attr($point['date']) . '" data-count="' . esc_attr($count_label) . '" data-x="' . esc_attr((string) $point['x_percent']) . '" data-y="' . esc_attr((string) $point['y_percent']) . '" style="left:' . esc_attr((string) $point['x_percent']) . '%;"></span>';
             }
             echo '</span>';
             echo '<span class="oyiso-view-total"><span>总</span><strong>' . esc_html($total_display) . '</strong></span>';

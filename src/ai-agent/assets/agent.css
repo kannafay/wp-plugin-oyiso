@@ -2029,6 +2029,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-diff-col.is-after .oyiso-agent-diff-col-head .description {
     color: var(--oyiso-sidebar-fg);
 }
+#oyiso-agent-panel .oyiso-agent-diff-columns pre,
 .oyiso-agent-diff-columns pre {
     margin: 0;
     padding: 11px 13px;
@@ -2045,13 +2046,16 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     line-height: 1.72;
     transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
+#oyiso-agent-panel .oyiso-agent-diff-col.is-before pre,
 .oyiso-agent-diff-col.is-before pre {
     color: var(--oyiso-sidebar-fg);
 }
+#oyiso-agent-panel .oyiso-agent-diff-col.is-after pre,
 .oyiso-agent-diff-col.is-after pre {
     border-color: rgba(56, 88, 233, 0.2);
     background: #f9fbff;
 }
+#oyiso-agent-panel .oyiso-agent-diff-columns pre.is-source,
 .oyiso-agent-diff-columns pre.is-source {
     font-family: var(--oyiso-font-mono);
     font-size: 12px;

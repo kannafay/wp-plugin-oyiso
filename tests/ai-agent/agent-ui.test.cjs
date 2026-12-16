@@ -4450,11 +4450,17 @@ test('empty original fields use a single full-width preview pane while edits kee
     assert.equal(diffs[0].querySelector('.oyiso-agent-diff-columns').classList.contains('is-single'), true);
     assert.equal(diffs[0].querySelectorAll('pre').length, 1);
     assert.equal(diffs[0].querySelector('pre').textContent, 'Brand new long copy');
+    const agentCss = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.css'), 'utf8');
+    const style = f.window.document.createElement('style');
+    style.textContent = agentCss;
+    f.window.document.head.append(style);
+    assert.match(f.window.getComputedStyle(diffs[0].querySelector('pre')).fontFamily, /--oyiso-font-sans|SF Pro Text|Segoe UI|sans-serif/);
     assert.equal(diffs[1].querySelector('.oyiso-agent-field-badge').textContent, '修改');
     assert.equal(diffs[1].querySelector('.oyiso-agent-diff-columns').classList.contains('is-single'), false);
     assert.equal(diffs[1].querySelectorAll('pre').length, 2);
     f.flush(() => diffs[0].querySelector('[role="checkbox"]').click());
     assert.equal(diffs[0].querySelector('pre').classList.contains('is-source'), true);
+    assert.match(f.window.getComputedStyle(diffs[0].querySelector('pre')).fontFamily, /--oyiso-font-mono|JetBrains Mono|Consolas|monospace/);
     assert.equal(diffs[0].querySelector('pre').textContent, '<p>Brand new long copy</p>');
 });
 

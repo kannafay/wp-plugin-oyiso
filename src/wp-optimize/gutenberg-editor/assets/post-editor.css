@@ -908,7 +908,7 @@ body.oyiso-post-editor-fullscreen-open {
 
 .oyiso-pe-shell.is-fullscreen .oyiso-pe-canvas-wrap {
     min-height: 0;
-    padding: 12px 24px 48px;
+    padding: 12px 24px 24px;
 }
 
 .oyiso-pe-canvas {
@@ -918,12 +918,13 @@ body.oyiso-post-editor-fullscreen-open {
 .oyiso-pe-shell.is-fullscreen .oyiso-pe-canvas .ProseMirror {
     max-width: 780px;
     margin: 0 auto;
-    padding: 32px 24px 96px;
+    padding: 32px 24px 48px;
 }
 
 .oyiso-pe-canvas .ProseMirror {
     min-height: 460px;
-    padding: 24px 28px 56px;
+    box-sizing: border-box;
+    padding: 24px 28px;
     color: var(--oyiso-fg);
     font-size: 15px;
     line-height: 1.75;
@@ -933,6 +934,10 @@ body.oyiso-post-editor-fullscreen-open {
 
 .oyiso-pe-canvas .ProseMirror > *:first-child {
     margin-top: 0;
+}
+
+.oyiso-pe-canvas .ProseMirror > *:last-child {
+    margin-bottom: 0;
 }
 
 .oyiso-pe-canvas .ProseMirror p:not(.oyiso-pc-excerpt) {
@@ -2114,7 +2119,7 @@ body.oyiso-pe-dragging-card * {
     }
 
     .oyiso-pe-canvas .ProseMirror {
-        padding: 16px 16px 40px;
+        padding: 16px;
     }
 
     .oyiso-pe-status-right {

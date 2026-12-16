@@ -7,6 +7,7 @@ const { JSDOM } = require('jsdom');
 
 const rootDir = path.resolve(__dirname, '..', '..');
 const pollingScriptPath = path.join(rootDir, 'src', 'code-analytics', 'content-view-metrics', 'assets', 'js', 'admin-polling.js');
+const sparklineScriptPath = path.join(rootDir, 'src', 'code-analytics', 'content-view-metrics', 'assets', 'js', 'admin-sparkline.js');
 const modulePhpPath = path.join(rootDir, 'src', 'code-analytics', 'content-view-metrics', 'index.php');
 
 function createPollingHarness(t, { initialHtml, config = {} } = {}) {
@@ -216,7 +217,83 @@ test('admin-polling backs off on transient errors, aborts on hidden, and stops o
     assert.equal(h.activeTimers().length, 0);
 });
 
-test('content-view-metrics PHP config wires tab icons, cascading switches, and smooth shadcn-style 96x28 area sparkline', () => {
+test('admin-sparkline glides one shared body-level tooltip and chart indicator across points without flicker', t => {
+    const html = `
+        <span class="oyiso-view-metrics" data-oyiso-view-metrics data-post-id="22" data-metrics-hash="h22">
+            <span class="oyiso-view-chart">
+                <span class="oyiso-view-cursor" aria-hidden="true"></span>
+                <span class="oyiso-view-dot" aria-hidden="true"></span>
+                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-13" data-count="12" data-x="50" data-y="65"></span>
+                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-14" data-count="62" data-x="66" data-y="14"></span>
+            </span>
+        </span>
+    `;
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/wp-admin/edit.php',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+
+    const chart = window.document.querySelector('.oyiso-view-chart');
+    const points = window.document.querySelectorAll('.oyiso-view-tooltip-point');
+    chart.getBoundingClientRect = () => ({ left: 1000, top: 200, right: 1096, bottom: 228, width: 96, height: 28 });
+    points[0].getBoundingClientRect = () => ({ left: 1040, top: 200, right: 1056, bottom: 228, width: 16, height: 28 });
+    points[1].getBoundingClientRect = () => ({ left: 1056, top: 200, right: 1072, bottom: 228, width: 16, height: 28 });
+
+    const timers = [];
+    window.setTimeout = (fn, delay) => {
+        const entry = { id: timers.length + 1, fn, delay, cleared: false };
+        timers.push(entry);
+        return entry.id;
+    };
+    window.clearTimeout = id => {
+        const entry = timers.find(item => item.id === id);
+        if (entry) entry.cleared = true;
+    };
+    window.requestAnimationFrame = fn => { fn(); return 1; };
+
+    const code = fs.readFileSync(sparklineScriptPath, 'utf8');
+    vm.runInContext(code, dom.getInternalVMContext(), { filename: sparklineScriptPath });
+
+    // Hover point 0: creates single body-level tooltip and activates chart indicator
+    points[0].dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    const tip = window.document.getElementById('oyiso-view-tooltip');
+    assert.ok(tip, 'creates shared body-level tooltip');
+    assert.equal(tip.classList.contains('is-visible'), true);
+    assert.equal(tip.querySelector('.oyiso-view-tooltip__date').textContent, '2026-12-13');
+    assert.equal(tip.querySelector('.oyiso-view-tooltip__value').textContent, '12');
+    assert.equal(chart.classList.contains('is-active'), true);
+    assert.equal(chart.style.getPropertyValue('--oyiso-cursor-x'), '50%');
+    assert.equal(chart.style.getPropertyValue('--oyiso-cursor-y'), '65%');
+
+    // Glide directly to point 1: stays visible (no flicker), cross-fades text, glides cursor
+    points[0].dispatchEvent(new window.MouseEvent('pointerout', { bubbles: true, relatedTarget: points[1] }));
+    assert.equal(tip.classList.contains('is-visible'), true);
+    points[1].dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    assert.equal(tip.classList.contains('is-visible'), true);
+    assert.equal(tip.querySelectorAll('.oyiso-view-tooltip__inner.is-leaving').length, 1);
+    const activeNodes = [...tip.querySelectorAll('.oyiso-view-tooltip__inner:not(.is-leaving)')];
+    assert.equal(activeNodes.length, 1);
+    assert.equal(activeNodes[0].querySelector('.oyiso-view-tooltip__date').textContent, '2026-12-14');
+    assert.equal(activeNodes[0].querySelector('.oyiso-view-tooltip__value').textContent, '62');
+    assert.equal(chart.style.getPropertyValue('--oyiso-cursor-x'), '66%');
+    assert.equal(chart.style.getPropertyValue('--oyiso-cursor-y'), '14%');
+
+    // Leaving chart schedules 90ms hide debounce then clears both tooltip and indicator
+    points[1].dispatchEvent(new window.MouseEvent('pointerout', { bubbles: true, relatedTarget: window.document.body }));
+    assert.equal(tip.classList.contains('is-visible'), true);
+    const hideTimer = timers.find(item => !item.cleared && item.delay === 90);
+    assert.ok(hideTimer, 'schedules 90ms hide timer');
+    hideTimer.fn();
+    assert.equal(tip.classList.contains('is-visible'), false);
+    assert.equal(chart.classList.contains('is-active'), false);
+});
+
+test('content-view-metrics PHP config wires tab icons, cascading switches, smooth shadcn 96x28 area sparkline and gliding tooltip', () => {
     const php = fs.readFileSync(modulePhpPath, 'utf8');
 
     assert.match(php, /'icon'\s*=>\s*'fas fa-thumbtack'/);
@@ -229,12 +306,15 @@ test('content-view-metrics PHP config wires tab icons, cascading switches, and s
     }
 
     assert.match(php, /private static function getVisibleColumnPostTypes\(\): array/);
+    assert.match(php, /assets\/js\/admin-sparkline\.js/);
     assert.match(php, /viewBox="0 0 96 28"/);
     assert.match(php, /private static function buildMonotonePath\(/);
     assert.match(php, /<path class="oyiso-view-sparkline__line"/);
     assert.match(php, /<path class="oyiso-view-sparkline__area"/);
+    assert.match(php, /<span class="oyiso-view-cursor"/);
+    assert.match(php, /<span class="oyiso-view-dot"/);
     assert.doesNotMatch(php, /oyiso-view-sparkline__dot/);
     assert.doesNotMatch(php, /\.oyiso-view-tooltip::after/);
-    assert.match(php, /--oyiso-point-y:/);
+    assert.match(php, /data-date="/);
     assert.match(php, /tabindex="0"/);
 });
