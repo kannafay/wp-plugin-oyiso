@@ -10360,16 +10360,19 @@ body.oyiso-welcome-open {
 }
 
 .oyiso-ppc-preview-stage {
-    padding: 18px;
+    padding: 20px 18px;
     border: 1px solid var(--oyiso-border);
     border-radius: var(--oyiso-radius-lg);
-    background: #f6f8fc;
-    transition: background-color 200ms ease, border-color 200ms ease;
+    background-color: #eef2f7;
+    background-image: radial-gradient(rgb(15 23 42 / 7%) 1px, transparent 1px);
+    background-size: 16px 16px;
+    transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .oyiso-ppc-preview-stage.is-dark {
-    border-color: #232a3a;
-    background: #0d111a;
+    border-color: #27272a;
+    background-color: #22262f;
+    background-image: radial-gradient(rgb(255 255 255 / 7%) 1px, transparent 1px);
 }
 
 @media (prefers-reduced-motion: reduce) {
