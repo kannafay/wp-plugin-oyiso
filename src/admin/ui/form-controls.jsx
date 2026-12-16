@@ -549,7 +549,7 @@ export function SettingsTooltip({
     content,
     side = 'top',
     align = 'center',
-    sideOffset = 7,
+    sideOffset = 6,
     delay,
     closeDelay,
     disabled = false,
@@ -573,7 +573,6 @@ export function SettingsTooltip({
                     positionMethod="fixed"
                 >
                     <Tooltip.Popup className={joinClasses('oyiso-settings-tooltip', className)}>
-                        <Tooltip.Arrow className="oyiso-settings-tooltip-arrow" />
                         <span className="oyiso-settings-tooltip-content">{content}</span>
                     </Tooltip.Popup>
                 </Tooltip.Positioner>

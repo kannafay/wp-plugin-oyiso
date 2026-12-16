@@ -33,7 +33,7 @@ export function AgentTooltipProvider({ delay = 260, closeDelay = 0, timeout = 36
     );
 }
 
-export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 7, disabled = false, allowDisabled = false, children }) {
+export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 6, disabled = false, allowDisabled = false, children }) {
     const [open, setOpen] = useState(false);
     const hasContent = content !== null && content !== undefined && content !== '';
     const isDisabled = Boolean(!hasContent || disabled || (!allowDisabled && children?.props?.disabled));
@@ -66,7 +66,6 @@ export function AgentTooltip({ content, side = 'top', align = 'center', sideOffs
                         positionMethod="fixed"
                     >
                         <Tooltip.Popup className="oyiso-agent-tooltip">
-                            <Tooltip.Arrow className="oyiso-agent-tooltip-arrow" />
                             <span className="oyiso-agent-tooltip-content">{content}</span>
                         </Tooltip.Popup>
                     </Tooltip.Positioner>

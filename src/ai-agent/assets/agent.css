@@ -2949,19 +2949,6 @@ body.oyiso-agent-fullscreen-open {
 .oyiso-agent-tooltip[data-instant] { transition-duration: 0ms; }
 .oyiso-agent-tooltip-content { display: block; white-space: pre-line; }
 .oyiso-agent-tooltip-anchor { display: inline-flex; max-width: 100%; }
-.oyiso-agent-tooltip-arrow {
-    display: flex;
-    inline-size: 7px;
-    block-size: 7px;
-    border-radius: 1.5px;
-    background: #141926;
-    transform: rotate(45deg);
-    pointer-events: none;
-}
-.oyiso-agent-tooltip-arrow[data-side="top"] { inset-block-end: -3.5px; }
-.oyiso-agent-tooltip-arrow[data-side="bottom"] { inset-block-start: -3.5px; }
-.oyiso-agent-tooltip-arrow[data-side="left"] { inset-inline-end: -3.5px; }
-.oyiso-agent-tooltip-arrow[data-side="right"] { inset-inline-start: -3.5px; }
 
 /* OverlayScrollbars theme for AI Assistant panel & portal menus */
 :is(#oyiso-agent-panel, .oyiso-agent-settings-menu) .os-theme-oyiso {
