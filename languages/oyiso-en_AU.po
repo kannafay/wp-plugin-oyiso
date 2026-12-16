@@ -858,3 +858,19 @@ msgstr "Verified"
 msgid "Verifying…"
 msgstr "Verifying…"
 
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1138 src/plugin-extensions/woocommerce-post-product-cards/index.php:774
+msgid "%d Options"
+msgstr "%d Options"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1163 src/plugin-extensions/woocommerce-post-product-cards/index.php:1184
+msgid "Editor Pick"
+msgstr "Editor Pick"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:773
+msgid "Out of Stock"
+msgstr "Out of Stock"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:41 src/plugin-extensions/woocommerce-post-product-cards/index.php:771
+msgid "Shop Now"
+msgstr "Shop Now"
+

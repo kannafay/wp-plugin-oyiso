@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
+require_once dirname(__DIR__, 2) . '/i18n.php';
+
 final class Oyiso_WC_Post_Product_Cards
 {
     public const OPTION_ENABLED = 'oyiso_wc_post_product_cards_enabled';
@@ -30,14 +32,13 @@ final class Oyiso_WC_Post_Product_Cards
     /** @return array<string, mixed> */
     public static function getDefaults(): array
     {
-        $isZh = self::isChineseLocale();
         return [
             'template' => 'editorial',
             'theme' => 'light',
             'accent' => '#3858e9',
             'placement' => 'smart_inline',
             'section_title' => '',
-            'cta_text' => $isZh ? '查看商品' : 'Shop Now',
+            'cta_text' => oyiso_t('Shop Now'),
             'show_price' => true,
             'show_attributes' => true,
             'show_excerpt' => true,
@@ -69,12 +70,6 @@ final class Oyiso_WC_Post_Product_Cards
             'after_first_p' => '首段之后',
             'manual_only' => '仅短代码',
         ];
-    }
-
-    public static function isChineseLocale(): bool
-    {
-        $locale = function_exists('determine_locale') ? (string) determine_locale() : (string) get_locale();
-        return str_starts_with(strtolower($locale), 'zh');
     }
 
     public static function normalizeHexColor(mixed $value, string $fallback = '#3858e9'): string
@@ -773,10 +768,10 @@ final class Oyiso_WC_Post_Product_Cards
         $layout = $count === 1 ? 'single' : ($template === 'showcase' ? 'grid' : 'stack');
         $ctaText = trim((string) ($settings['cta_text'] ?? ''));
         if ($ctaText === '') {
-            $ctaText = self::isChineseLocale() ? '查看商品' : 'Shop Now';
+            $ctaText = oyiso_t('Shop Now');
         }
-        $outOfStockLabel = self::isChineseLocale() ? '暂时缺货' : 'Out of Stock';
-        $optionsTpl = self::isChineseLocale() ? '%d 种规格可选' : '%d Options';
+        $outOfStockLabel = oyiso_t('Out of Stock');
+        $optionsTpl = oyiso_t('%d Options');
 
         $targetAttr = !empty($settings['open_new_tab']) ? ' target="_blank"' : '';
         $relTokens = [];
@@ -1140,6 +1135,7 @@ final class Oyiso_WC_Post_Product_Cards
             'defaults' => self::getDefaults(),
             'initial' => $settings,
             'templates' => self::TEMPLATES,
+            'optionsLabel' => oyiso_t('%d Options'),
             'samples' => $sampleCards,
         ];
     }
@@ -1164,7 +1160,7 @@ final class Oyiso_WC_Post_Product_Cards
                 $resolved = self::resolveCardData([
                     'product_id' => (int) $prod->get_id(),
                     'variation_id' => $varId,
-                    'badge' => $samples === [] ? (self::isChineseLocale() ? '编辑推荐' : 'Editor Pick') : '',
+                    'badge' => $samples === [] ? oyiso_t('Editor Pick') : '',
                 ]);
                 if ($resolved !== null) {
                     $samples[] = $resolved;
@@ -1185,7 +1181,7 @@ final class Oyiso_WC_Post_Product_Cards
                     'on_sale' => true,
                     'discount_percent' => 23,
                     'in_stock' => true,
-                    'badge' => self::isChineseLocale() ? '编辑推荐' : 'Editor Pick',
+                    'badge' => oyiso_t('Editor Pick'),
                     'attributes' => [['label' => 'Color', 'value' => 'Midnight Slate']],
                     'option_count' => 0,
                     'excerpt' => 'Lightweight precision build with long-lasting battery and crisp balanced profile.',

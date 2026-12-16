@@ -253,7 +253,7 @@ export function PostProductCardsPreviewWidget({ data, revertEpoch = 0 }) {
         theme: 'light',
         accent: DEFAULT_ACCENT,
         section_title: '',
-        cta_text: '查看商品',
+        cta_text: 'Shop Now',
         show_price: true,
         show_attributes: true,
         show_excerpt: true,
@@ -414,7 +414,7 @@ export function PostProductCardsPreviewWidget({ data, revertEpoch = 0 }) {
                                                 ))
                                             ) : (
                                                 <span className="oyiso-pc-attr-chip oyiso-pc-attr-chip--muted">
-                                                    {card.option_count} 种规格可选
+                                                    {String(data?.optionsLabel || '%d Options').replace('%d', String(card.option_count))}
                                                 </span>
                                             )}
                                         </div>

@@ -46,6 +46,9 @@ $check($fallback['template'] === 'editorial', 'Invalid template falls back to ed
 $check($fallback['theme'] === 'light', 'Invalid theme falls back to light.');
 $check($fallback['accent'] === '#3858e9', 'Invalid accent falls back safely.');
 $check($fallback['placement'] === 'smart_inline', 'Invalid placement falls back to smart_inline.');
+$check(Oyiso_WC_Post_Product_Cards::getDefaults()['cta_text'] === 'Shop Now', 'Default CTA follows storefront site locale (en_US -> Shop Now, not admin user Chinese).');
+$check(oyiso_translate_for_locale('Shop Now', 'pl_PL') === 'Kup teraz', 'Polish storefront locale translates Shop Now cleanly.');
+$check(oyiso_translate_for_locale('Shop Now', 'zh_CN') === '立即选购', 'Chinese storefront locale translates Shop Now cleanly.');
 
 // 2. Post meta sanitization & deduplication (same variable product with different variations allowed; duplicates removed)
 $meta = Oyiso_WC_Post_Product_Cards::sanitizePostMeta(json_encode([

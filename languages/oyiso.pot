@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"POT-Creation-Date: 2026-12-15 08:42+0000\n"
+"POT-Creation-Date: 2026-12-16 06:11+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -16,6 +16,10 @@ msgstr ""
 msgid "%1$s - Offer Details"
 msgstr ""
 
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1138 src/plugin-extensions/woocommerce-post-product-cards/index.php:774
+msgid "%d Options"
+msgstr ""
+
 #: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1792 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1833
 msgid "%d more"
 msgstr ""
@@ -28,7 +32,7 @@ msgstr ""
 msgid "Accept All"
 msgstr ""
 
-#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:628
+#: src/plugin-extensions/compliance-popup/index.php:557 src/plugin-extensions/compliance-popup/index.php:629
 msgid "Access Restricted"
 msgstr ""
 
@@ -72,7 +76,7 @@ msgstr ""
 msgid "All prizes have been claimed. This draw has ended."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1205
+#: src/wp-optimize/security/registration-captcha.php:576
 msgid "Answer"
 msgstr ""
 
@@ -248,6 +252,10 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1163 src/plugin-extensions/woocommerce-post-product-cards/index.php:1184
+msgid "Editor Pick"
+msgstr ""
+
 #: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1752 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1712
 msgid "Eligibility"
 msgstr ""
@@ -264,7 +272,7 @@ msgstr ""
 msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1205
+#: src/wp-optimize/security/registration-captcha.php:577
 msgid "Enter the result"
 msgstr ""
 
@@ -312,7 +320,7 @@ msgstr ""
 msgid "Free Shipping"
 msgstr ""
 
-#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:636
+#: src/plugin-extensions/compliance-popup/index.php:559 src/plugin-extensions/compliance-popup/index.php:637
 msgid "Go Back"
 msgstr ""
 
@@ -328,15 +336,15 @@ msgstr ""
 msgid "High demand right now. Please try again in a moment."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1198
+#: src/wp-optimize/security/registration-captcha.php:578
 msgid "Human Verification"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:846 src/wp-optimize/security/registration-captcha.php:856
+#: src/wp-optimize/security/registration-captcha.php:579
 msgid "Human verification failed. Please slide to verify again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:797 src/wp-optimize/security/registration-captcha.php:814 src/wp-optimize/security/registration-captcha.php:925
+#: src/wp-optimize/security/registration-captcha.php:580
 msgid "Human verification failed. Please try again."
 msgstr ""
 
@@ -348,7 +356,7 @@ msgstr ""
 msgid "In stock"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:829
+#: src/wp-optimize/security/registration-captcha.php:581
 msgid "Incorrect verification answer. Please try again."
 msgstr ""
 
@@ -384,7 +392,7 @@ msgstr ""
 msgid "Invalid reward value. Unable to issue the coupon."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:592
+#: src/wp-optimize/security/registration-captcha.php:582
 msgid "Invalid verification scope."
 msgstr ""
 
@@ -484,6 +492,10 @@ msgstr ""
 msgid "Order Discount"
 msgstr ""
 
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:773
+msgid "Out of Stock"
+msgstr ""
+
 #: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:535 src/plugin-extensions/woocommerce-variation-swatches/index.php:989
 msgid "Out of stock"
 msgstr ""
@@ -504,11 +516,11 @@ msgstr ""
 msgid "Please check your contact details, address and order notes, then try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1287 src/wp-optimize/security/registration-captcha.php:779 src/wp-optimize/security/registration-captcha.php:824 src/wp-optimize/security/registration-captcha.php:841 src/wp-optimize/security/registration-captcha.php:875
+#: src/wp-optimize/security/registration-captcha.php:583
 msgid "Please complete the human verification."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1180 src/wp-optimize/security/registration-captcha.php:1226
+#: src/wp-optimize/security/registration-captcha.php:584
 msgid "Please enable JavaScript to complete human verification."
 msgstr ""
 
@@ -592,7 +604,7 @@ msgstr ""
 msgid "Redemption Limits"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1199
+#: src/wp-optimize/security/registration-captcha.php:585
 msgid "Refresh verification"
 msgstr ""
 
@@ -628,6 +640,10 @@ msgstr ""
 msgid "Select options"
 msgstr ""
 
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:41 src/plugin-extensions/woocommerce-post-product-cards/index.php:771
+msgid "Shop Now"
+msgstr ""
+
 #: src/plugin-extensions/elementor-widgets/index.php:734 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2003
 msgid "Show Less"
 msgstr ""
@@ -636,11 +652,11 @@ msgstr ""
 msgid "Show More"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1220 src/wp-optimize/security/registration-captcha.php:1221 src/wp-optimize/security/registration-captcha.php:1283
+#: src/wp-optimize/security/registration-captcha.php:586
 msgid "Slide right to verify"
 msgstr ""
 
-#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:632
+#: src/plugin-extensions/compliance-popup/index.php:558 src/plugin-extensions/compliance-popup/index.php:633
 msgid "Sorry, you do not meet the minimum age requirement to access this website."
 msgstr ""
 
@@ -652,7 +668,7 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:686
+#: src/wp-optimize/security/registration-captcha.php:587
 msgid "Submitted too quickly. Please wait a moment and try again."
 msgstr ""
 
@@ -696,7 +712,7 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:947
+#: src/wp-optimize/security/registration-captcha.php:588
 msgid "Too many registration attempts. Please try again later."
 msgstr ""
 
@@ -764,31 +780,31 @@ msgstr ""
 msgid "Variation swatches are disabled."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:669 src/wp-optimize/security/registration-captcha.php:678 src/wp-optimize/security/registration-captcha.php:692 src/wp-optimize/security/registration-captcha.php:790 src/wp-optimize/security/registration-captcha.php:805
+#: src/wp-optimize/security/registration-captcha.php:589
 msgid "Verification expired. Please refresh the page and try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1286
+#: src/wp-optimize/security/registration-captcha.php:590
 msgid "Verification failed, try again"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:655
+#: src/wp-optimize/security/registration-captcha.php:591
 msgid "Verification failed. Please refresh the page and try again."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1133
+#: src/wp-optimize/security/registration-captcha.php:1484 src/wp-optimize/security/registration-captcha.php:592
 msgid "Verification is disabled."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:904 src/wp-optimize/security/registration-captcha.php:918
+#: src/wp-optimize/security/registration-captcha.php:593
 msgid "Verification service unavailable. Please try again later."
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1285
+#: src/wp-optimize/security/registration-captcha.php:594
 msgid "Verified"
 msgstr ""
 
-#: src/wp-optimize/security/registration-captcha.php:1284
+#: src/wp-optimize/security/registration-captcha.php:595
 msgid "Verifying…"
 msgstr ""
 
