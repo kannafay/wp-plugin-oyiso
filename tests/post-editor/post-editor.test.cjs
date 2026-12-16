@@ -487,14 +487,28 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
     await new Promise(r => setTimeout(r, 60));
     assert.match(textarea.value, /template="glass"/, 'selecting template writes template="glass" into shortcode');
 
-    // Accent color popover -> pick 翠绿 (#059669) then reset
+    // Accent color popover -> uses custom Oyiso HSV board + hue slider + HEX input (no native <input type="color">)
     const accentBtn = document.querySelector('button[aria-label="选择卡片强调色"]');
     assert.ok(accentBtn, 'per-card accent color trigger renders in card bar');
     pointerClick(accentBtn);
     await new Promise(r => setTimeout(r, 40));
+    assert.ok(document.querySelector('.oyiso-color-board'), 'renders custom HSV saturation/value board');
+    assert.ok(document.querySelector('.oyiso-color-hue-track'), 'renders custom hue slider');
+    assert.equal(document.querySelector('.oyiso-color-popover input[type="color"]'), null, 'does not fall back to native color input');
+    const hexInput = document.querySelector('input[aria-label="色值 HEX 输入"]');
+    assert.ok(hexInput, 'renders HEX input inside custom color popover');
     const greenSwatch = document.querySelector('button[aria-label="翠绿"]');
     assert.ok(greenSwatch, 'accent popover renders preset swatches');
     greenSwatch.click();
     await new Promise(r => setTimeout(r, 60));
     assert.match(textarea.value, /accent="#059669"/, 'selecting accent writes accent="#059669" into shortcode');
+
+    // Re-open accent popover -> reset button restores global default
+    pointerClick(accentBtn);
+    await new Promise(r => setTimeout(r, 40));
+    const resetAccentBtn = document.querySelector('button[aria-label="强调色恢复全局默认"]');
+    assert.ok(resetAccentBtn, 'custom accent shows reset-to-global button');
+    resetAccentBtn.click();
+    await new Promise(r => setTimeout(r, 60));
+    assert.doesNotMatch(textarea.value, /accent="/, 'resetting accent removes accent attribute from shortcode');
 });
