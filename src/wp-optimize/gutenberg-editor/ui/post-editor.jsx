@@ -257,6 +257,9 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                     postId: Number(configRef.current?.postId || 0),
                     previewAction: configRef.current?.productCards?.previewAction || '',
                     previewNonce: configRef.current?.productCards?.previewNonce || '',
+                    defaults: configRef.current?.productCards?.defaults || null,
+                    templates: configRef.current?.productCards?.templates || null,
+                    accentPresets: configRef.current?.productCards?.accentPresets || null,
                 }),
             }),
         ],
@@ -1486,85 +1489,99 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         role="toolbar"
                         aria-label="选区格式工具栏"
                     >
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('bold') ? 'true' : undefined}
-                            aria-label="加粗"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleBold().run()}
-                        >
-                            <Bold size={13.5} strokeWidth={2.2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('italic') ? 'true' : undefined}
-                            aria-label="斜体"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleItalic().run()}
-                        >
-                            <Italic size={13.5} strokeWidth={2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('underline') ? 'true' : undefined}
-                            aria-label="下划线"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleUnderline().run()}
-                        >
-                            <Underline size={13.5} strokeWidth={2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('strike') ? 'true' : undefined}
-                            aria-label="删除线"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleStrike().run()}
-                        >
-                            <Strikethrough size={13.5} strokeWidth={2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('code') ? 'true' : undefined}
-                            aria-label="行内代码"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleCode().run()}
-                        >
-                            <Code size={13.5} strokeWidth={2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={editor?.isActive('highlight') ? 'true' : undefined}
-                            aria-label="高亮"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => {
-                                if (editor?.isActive('highlight')) {
-                                    editor.chain().focus().unsetHighlight().run();
-                                } else {
-                                    editor?.chain().focus().setHighlight('#fef08a').run();
-                                }
-                            }}
-                        >
-                            <Highlighter size={13.5} strokeWidth={2} />
-                        </button>
-                        <button
-                            type="button"
-                            className="oyiso-pe-bubble-btn"
-                            data-active={hasLink ? 'true' : undefined}
-                            aria-label="链接"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={() => {
-                                setLinkUrl(String(editor?.getAttributes('link')?.href || ''));
-                                setLinkOpen(true);
-                            }}
-                        >
-                            <Link2 size={13.5} strokeWidth={2} />
-                        </button>
+                        <SettingsTooltip content="加粗" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('bold') ? 'true' : undefined}
+                                aria-label="加粗"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => editor?.chain().focus().toggleBold().run()}
+                            >
+                                <Bold size={13.5} strokeWidth={2.2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="斜体" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('italic') ? 'true' : undefined}
+                                aria-label="斜体"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => editor?.chain().focus().toggleItalic().run()}
+                            >
+                                <Italic size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="下划线" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('underline') ? 'true' : undefined}
+                                aria-label="下划线"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => editor?.chain().focus().toggleUnderline().run()}
+                            >
+                                <Underline size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="删除线" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('strike') ? 'true' : undefined}
+                                aria-label="删除线"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => editor?.chain().focus().toggleStrike().run()}
+                            >
+                                <Strikethrough size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="行内代码" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('code') ? 'true' : undefined}
+                                aria-label="行内代码"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => editor?.chain().focus().toggleCode().run()}
+                            >
+                                <Code size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="高亮" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={editor?.isActive('highlight') ? 'true' : undefined}
+                                aria-label="高亮"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => {
+                                    if (editor?.isActive('highlight')) {
+                                        editor.chain().focus().unsetHighlight().run();
+                                    } else {
+                                        editor?.chain().focus().setHighlight('#fef08a').run();
+                                    }
+                                }}
+                            >
+                                <Highlighter size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="链接" side="top">
+                            <button
+                                type="button"
+                                className="oyiso-pe-bubble-btn"
+                                data-active={hasLink ? 'true' : undefined}
+                                aria-label="链接"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => {
+                                    setLinkUrl(String(editor?.getAttributes('link')?.href || ''));
+                                    setLinkOpen(true);
+                                }}
+                            >
+                                <Link2 size={13.5} strokeWidth={2} />
+                            </button>
+                        </SettingsTooltip>
                     </div>
                 ) : null}
 

@@ -180,22 +180,24 @@ if (!empty($wcProds) && $wcProds[0] instanceof WC_Product) {
             'Resolves real WooCommerce variable product specific variation with pre-selected permalink and readable attributes.'
         );
 
-        // Declarative shortcode resolution without needing post meta
+        // Declarative shortcode resolution without needing post meta (with template, theme & accent overrides)
         $declOut = Oyiso_WC_Post_Product_Cards::resolveShortcodeOutput([
             'id' => (string) $varProd->get_id(),
             'variation' => (string) $children[0],
             'badge' => 'AI Pick',
             'template' => 'glass',
             'theme' => 'dark',
+            'accent' => '#059669',
         ], 0);
         $check(
             $declOut['mode'] === 'declarative'
             && $declOut['count'] === 1
             && str_contains($declOut['html'], 'data-template="glass"')
             && str_contains($declOut['html'], 'data-theme="dark"')
+            && str_contains($declOut['html'], '--oyiso-pc-accent:#059669')
             && str_contains($declOut['html'], 'AI Pick')
             && str_contains($declOut['html'], 'attribute_'),
-            'Declarative [oyiso_product_cards id=... variation=... badge=...] renders live variation card without post meta.'
+            'Declarative [oyiso_product_cards id=... variation=... badge=... template=... theme=... accent=...] renders live variation card without post meta.'
         );
     }
 }

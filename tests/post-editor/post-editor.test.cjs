@@ -459,4 +459,42 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
     assert.equal(document.querySelectorAll('[data-oyiso-pe-ppc-node]').length, 1, 'delete button removes visual card node');
     assert.doesNotMatch(textarea.value, /id="30001"/, 'deleted card shortcode is removed from #content');
     assert.match(textarea.value, /id="21912"/, 'remaining card shortcode stays intact');
+
+    // Per-card style overrides: theme toggle (dark -> light -> default) & accent swatch & template dropdown
+    document.querySelector('button[aria-label="深色主题"]').click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.match(textarea.value, /theme="dark"/, 'clicking dark theme writes theme="dark" into shortcode');
+
+    document.querySelector('button[aria-label="深浅色跟随全局"]').click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.doesNotMatch(textarea.value, /theme="/, 'resetting theme to default strips theme attribute cleanly');
+
+    const pointerClick = el => {
+        el.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+        el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1 }));
+    };
+
+    // Template select dropdown -> pick 质感层卡 (glass)
+    const tplSelect = document.querySelector('button[aria-label="选择卡片样式"]');
+    assert.ok(tplSelect, 'per-card template dropdown renders in card bar');
+    pointerClick(tplSelect);
+    await new Promise(r => setTimeout(r, 40));
+    const glassOpt = Array.from(document.querySelectorAll('.oyiso-combobox-option')).find(el => el.textContent.includes('质感层卡'));
+    assert.ok(glassOpt, 'template dropdown lists 质感层卡 option');
+    pointerClick(glassOpt);
+    await new Promise(r => setTimeout(r, 60));
+    assert.match(textarea.value, /template="glass"/, 'selecting template writes template="glass" into shortcode');
+
+    // Accent color popover -> pick 翠绿 (#059669) then reset
+    const accentBtn = document.querySelector('button[aria-label="选择卡片强调色"]');
+    assert.ok(accentBtn, 'per-card accent color trigger renders in card bar');
+    pointerClick(accentBtn);
+    await new Promise(r => setTimeout(r, 40));
+    const greenSwatch = document.querySelector('button[aria-label="翠绿"]');
+    assert.ok(greenSwatch, 'accent popover renders preset swatches');
+    greenSwatch.click();
+    await new Promise(r => setTimeout(r, 60));
+    assert.match(textarea.value, /accent="#059669"/, 'selecting accent writes accent="#059669" into shortcode');
 });

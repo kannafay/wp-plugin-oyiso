@@ -1316,6 +1316,7 @@ final class Oyiso_WC_Post_Product_Cards
             'title' => '',
             'template' => '',
             'theme' => '',
+            'accent' => '',
         ], $rawAtts, self::SHORTCODE);
 
         $settings = self::getSettings();
@@ -1326,6 +1327,10 @@ final class Oyiso_WC_Post_Product_Cards
         $themeOverride = is_string($parsed['theme']) ? trim($parsed['theme']) : '';
         if ($themeOverride === 'light' || $themeOverride === 'dark') {
             $settings['theme'] = $themeOverride;
+        }
+        $accentOverride = is_string($parsed['accent']) ? trim($parsed['accent']) : '';
+        if ($accentOverride !== '' && preg_match('/^#(?:[\da-f]{3}|[\da-f]{6})$/i', $accentOverride) === 1) {
+            $settings['accent'] = self::normalizeHexColor($accentOverride, (string) $settings['accent']);
         }
 
         $declarativeItems = self::parseDeclarativeShortcodeItems($parsed);

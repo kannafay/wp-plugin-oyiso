@@ -1,12 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Popover } from '@base-ui/react/popover';
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { Check, Copy, GripVertical, LoaderCircle, Package, RefreshCw, Trash2 } from 'lucide-react';
+import { Check, Copy, GripVertical, LoaderCircle, Moon, Package, RefreshCw, Sun, Trash2, X } from 'lucide-react';
+import { SettingsSelect, SettingsTooltip } from '../../../admin/ui/form-controls';
 
 export const PRODUCT_CARD_SHORTCODE_STANDALONE_RE = /^\[oyiso_product_cards(?:\s+[^\]]*)?\]$/;
 const PRODUCT_CARD_SHORTCODE_P_RE = /<p\b[^>]*>\s*(\[oyiso_product_cards(?:\s+[^\]]*)?\])\s*<\/p>/gi;
 const PRODUCT_CARD_SHORTCODE_LINE_RE = /(^|\r?\n)[ \t]*(\[oyiso_product_cards(?:\s+[^\]]*)?\])[ \t]*(?=\r?\n|$)/g;
 const PRODUCT_CARD_NODE_DIV_RE = /<div\b[^>]*\bdata-oyiso-product-card-shortcode="([^"]+)"[^>]*>(?:[\s\S]*?)<\/div>/gi;
+
+const FALLBACK_TEMPLATES = [
+    { id: 'editorial', label: '横版推荐' },
+    { id: 'showcase', label: '橱窗网格' },
+    { id: 'minimal', label: '极简线条' },
+    { id: 'spotlight', label: '焦点展台' },
+    { id: 'compact', label: '紧凑横条' },
+    { id: 'glass', label: '质感层卡' },
+];
+
+const FALLBACK_ACCENTS = [
+    { color: '#3858e9', label: '橘子钴蓝' },
+    { color: '#18181b', label: '曜石黑' },
+    { color: '#0f766e', label: '深青' },
+    { color: '#059669', label: '翠绿' },
+    { color: '#d97706', label: '琥珀' },
+    { color: '#e11d48', label: '绯红' },
+];
 
 const previewCache = new Map();
 const inFlightPreviews = new Map();
@@ -28,6 +48,49 @@ function unescapeHtmlAttr(str) {
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&amp;/g, '&');
+}
+
+/**
+ * Parse a single attribute value from `[oyiso_product_cards ...]`.
+ */
+export function parseShortcodeAttr(shortcode, key) {
+    const raw = String(shortcode || '').trim();
+    const match = raw.match(/^\[oyiso_product_cards(?:\s+([^\]]*))?\]$/i);
+    if (!match || !match[1]) return '';
+    const re = new RegExp(`(?:^|\\s)${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]]+))`, 'i');
+    const found = match[1].match(re);
+    if (!found) return '';
+    return String(found[1] ?? found[2] ?? found[3] ?? '').trim();
+}
+
+/**
+ * Add, update, or remove a single attribute on `[oyiso_product_cards ...]`.
+ * Passing an empty string removes the attribute cleanly (reverts to global default).
+ */
+export function setShortcodeAttr(shortcode, key, value) {
+    const raw = String(shortcode || '[oyiso_product_cards]').trim();
+    const match = raw.match(/^\[oyiso_product_cards(?:\s+([^\]]*))?\]$/i);
+    let body = match && match[1] ? match[1].trim() : '';
+    const cleanVal = String(value || '').replace(/[\[\]"]/g, '').trim();
+
+    const re = new RegExp(`(^|\\s)${key}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s\\]]+)`, 'ig');
+    if (re.test(body)) {
+        if (cleanVal) {
+            let replaced = false;
+            body = body.replace(re, (_, lead) => {
+                if (replaced) return '';
+                replaced = true;
+                return `${lead}${key}="${cleanVal}"`;
+            });
+        } else {
+            body = body.replace(re, '');
+        }
+    } else if (cleanVal) {
+        body = body ? `${body} ${key}="${cleanVal}"` : `${key}="${cleanVal}"`;
+    }
+
+    body = body.replace(/\s{2,}/g, ' ').trim();
+    return body ? `[oyiso_product_cards ${body}]` : '[oyiso_product_cards]';
 }
 
 /**
@@ -126,15 +189,41 @@ async function copyText(text) {
     return ok;
 }
 
-function ProductCardShortcodeView({ node, selected, deleteNode, extension }) {
+function ProductCardShortcodeView({ node, selected, deleteNode, updateAttributes, extension }) {
     const shortcode = String(node.attrs?.shortcode || '[oyiso_product_cards]').trim();
     const extensionRef = useRef(extension);
     extensionRef.current = extension;
     const previewConfig = extension.options?.getPreviewConfig?.() || {};
     const canLivePreview = Boolean(previewConfig.enabled && previewConfig.ajaxUrl && previewConfig.previewAction && previewConfig.previewNonce);
     const declarative = isDeclarativeShortcode(shortcode);
+
+    const templates = Array.isArray(previewConfig.templates) && previewConfig.templates.length > 0
+        ? previewConfig.templates
+        : FALLBACK_TEMPLATES;
+    const accentPresets = Array.isArray(previewConfig.accentPresets) && previewConfig.accentPresets.length > 0
+        ? previewConfig.accentPresets
+        : FALLBACK_ACCENTS;
+    const defaultTemplate = previewConfig.defaults?.template || 'editorial';
+    const defaultTheme = previewConfig.defaults?.theme === 'dark' ? 'dark' : 'light';
+    const defaultAccent = previewConfig.defaults?.accent || '#3858e9';
+    const defaultTemplateLabel = templates.find(t => t.id === defaultTemplate)?.label || '横版推荐';
+
+    const rawTemplate = parseShortcodeAttr(shortcode, 'template').toLowerCase();
+    const currentTemplate = templates.some(t => t.id === rawTemplate) ? rawTemplate : '';
+    const rawTheme = parseShortcodeAttr(shortcode, 'theme').toLowerCase();
+    const currentTheme = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : '';
+    const rawAccent = parseShortcodeAttr(shortcode, 'accent').toLowerCase();
+    const currentAccent = /^#(?:[\da-f]{3}|[\da-f]{6})$/.test(rawAccent) ? rawAccent : '';
+    const displayAccent = currentAccent || defaultAccent;
+
+    const templateSelectItems = useMemo(() => [
+        { value: 'default', label: `默认（${defaultTemplateLabel}）` },
+        ...templates.map(t => ({ value: t.id, label: t.label })),
+    ], [defaultTemplateLabel, templates]);
+
     const [metaVersion, setMetaVersion] = useState(0);
     const [copied, setCopied] = useState(false);
+    const [accentOpen, setAccentOpen] = useState(false);
     const [state, setState] = useState(() => {
         const liveMeta = declarative ? '' : readLiveMetaPayload();
         const key = `${shortcode}::${liveMeta}`;
@@ -242,6 +331,13 @@ function ProductCardShortcodeView({ node, selected, deleteNode, extension }) {
         };
     }, [declarative]);
 
+    const applyStyleOverride = (key, value) => {
+        const next = setShortcodeAttr(shortcode, key, value);
+        if (next !== shortcode) {
+            updateAttributes({ shortcode: next });
+        }
+    };
+
     const handleCopy = async e => {
         e.preventDefault();
         e.stopPropagation();
@@ -271,53 +367,177 @@ function ProductCardShortcodeView({ node, selected, deleteNode, extension }) {
             contentEditable={false}
         >
             <div className="oyiso-pe-ppc-bar">
-                <span className="oyiso-pe-ppc-drag" data-drag-handle="" title="拖拽调整卡片位置" aria-hidden="true">
-                    <GripVertical size={13.5} strokeWidth={2} />
-                </span>
-                <span className="oyiso-pe-ppc-badge">
-                    <Package size={12.5} strokeWidth={2} aria-hidden="true" />
-                    <span>产品卡片</span>
-                </span>
-                <code className="oyiso-pe-ppc-code" title={shortcode}>{shortcode}</code>
-                <div className="oyiso-pe-ppc-actions">
-                    {canLivePreview ? (
-                        <button
-                            type="button"
-                            className="oyiso-pe-ppc-action"
-                            title="刷新卡片预览"
-                            aria-label="刷新卡片预览"
-                            onMouseDown={e => e.stopPropagation()}
-                            onClick={handleRefresh}
-                        >
-                            <RefreshCw size={12.5} strokeWidth={2} className={state.loading ? 'oyiso-pe-spin' : ''} aria-hidden="true" />
-                        </button>
-                    ) : null}
-                    <button
-                        type="button"
-                        className={`oyiso-pe-ppc-action ${copied ? 'is-active' : ''}`}
-                        title={copied ? '已复制短代码' : '复制短代码'}
-                        aria-label="复制短代码"
-                        onMouseDown={e => e.stopPropagation()}
-                        onClick={handleCopy}
-                    >
-                        {copied ? <Check size={12.5} strokeWidth={2.2} aria-hidden="true" /> : <Copy size={12.5} strokeWidth={2} aria-hidden="true" />}
-                    </button>
-                    <button
-                        type="button"
-                        className="oyiso-pe-ppc-action is-danger"
-                        title="从正文移除此卡片"
-                        aria-label="移除产品卡片"
-                        onMouseDown={e => e.stopPropagation()}
-                        onClick={handleDelete}
-                    >
-                        <Trash2 size={12.5} strokeWidth={2} aria-hidden="true" />
-                    </button>
+                <div className="oyiso-pe-ppc-bar-left">
+                    <SettingsTooltip content="拖拽调整卡片位置">
+                        <span className="oyiso-pe-ppc-drag" data-drag-handle="" aria-hidden="true">
+                            <GripVertical size={13.5} strokeWidth={2} />
+                        </span>
+                    </SettingsTooltip>
+                    <span className="oyiso-pe-ppc-badge">
+                        <Package size={12.5} strokeWidth={2} aria-hidden="true" />
+                        <span>产品卡片</span>
+                    </span>
+                    <code className="oyiso-pe-ppc-code" title={shortcode}>{shortcode}</code>
+                </div>
+
+                <div
+                    className="oyiso-pe-ppc-controls"
+                    data-oyiso-ppc-control="1"
+                    onMouseDown={e => e.stopPropagation()}
+                >
+                    <SettingsSelect
+                        className="oyiso-pe-ppc-tpl-select"
+                        items={templateSelectItems}
+                        value={currentTemplate || 'default'}
+                        aria-label="选择卡片样式"
+                        onValueChange={val => applyStyleOverride('template', val === 'default' ? '' : val)}
+                    />
+
+                    <div className="oyiso-pe-ppc-theme-seg" role="group" aria-label="选择卡片深浅色">
+                        <SettingsTooltip content={`跟随全局（${defaultTheme === 'dark' ? '深色' : '浅色'}）`}>
+                            <button
+                                type="button"
+                                className="oyiso-pe-ppc-theme-btn"
+                                data-active={!currentTheme ? 'true' : undefined}
+                                aria-label="深浅色跟随全局"
+                                aria-pressed={!currentTheme ? 'true' : 'false'}
+                                onClick={() => applyStyleOverride('theme', '')}
+                            >
+                                默认
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="浅色">
+                            <button
+                                type="button"
+                                className="oyiso-pe-ppc-theme-btn is-icon"
+                                data-active={currentTheme === 'light' ? 'true' : undefined}
+                                aria-label="浅色主题"
+                                aria-pressed={currentTheme === 'light' ? 'true' : 'false'}
+                                onClick={() => applyStyleOverride('theme', 'light')}
+                            >
+                                <Sun size={12} strokeWidth={2.1} aria-hidden="true" />
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="深色">
+                            <button
+                                type="button"
+                                className="oyiso-pe-ppc-theme-btn is-icon"
+                                data-active={currentTheme === 'dark' ? 'true' : undefined}
+                                aria-label="深色主题"
+                                aria-pressed={currentTheme === 'dark' ? 'true' : 'false'}
+                                onClick={() => applyStyleOverride('theme', 'dark')}
+                            >
+                                <Moon size={12} strokeWidth={2.1} aria-hidden="true" />
+                            </button>
+                        </SettingsTooltip>
+                    </div>
+
+                    <Popover.Root modal={false} open={accentOpen} onOpenChange={setAccentOpen}>
+                        <SettingsTooltip content={currentAccent ? `强调色：${currentAccent}` : '强调色（跟随全局）'}>
+                            <Popover.Trigger
+                                type="button"
+                                className={`oyiso-pe-ppc-accent-btn ${currentAccent ? 'is-custom' : ''}`}
+                                aria-label="选择卡片强调色"
+                            >
+                                <span className="oyiso-pe-ppc-accent-dot" style={{ background: displayAccent }} aria-hidden="true" />
+                            </Popover.Trigger>
+                        </SettingsTooltip>
+                        <Popover.Portal>
+                            <Popover.Positioner className="oyiso-settings-popup-positioner" sideOffset={6} align="end" collisionPadding={12} positionMethod="fixed">
+                                <Popover.Popup
+                                    initialFocus={openType => openType === 'keyboard'}
+                                    finalFocus={closeType => closeType === 'keyboard'}
+                                    className="oyiso-pe-color-popover oyiso-pe-ppc-accent-popover oyiso-settings-popup"
+                                    aria-label="设置单卡强调色"
+                                >
+                                    <div className="oyiso-pe-color-label">强调色</div>
+                                    <div className="oyiso-pe-swatch-row">
+                                        <SettingsTooltip content="跟随全局">
+                                            <button
+                                                type="button"
+                                                className="oyiso-pe-swatch is-reset"
+                                                data-active={!currentAccent ? 'true' : undefined}
+                                                aria-label="强调色跟随全局"
+                                                onClick={() => {
+                                                    applyStyleOverride('accent', '');
+                                                    setAccentOpen(false);
+                                                }}
+                                            >
+                                                <X size={11} aria-hidden="true" />
+                                            </button>
+                                        </SettingsTooltip>
+                                        {accentPresets.map(item => (
+                                            <SettingsTooltip key={item.color} content={item.label || item.color}>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-pe-swatch"
+                                                    data-active={currentAccent === String(item.color).toLowerCase() ? 'true' : undefined}
+                                                    aria-label={item.label || item.color}
+                                                    style={{ background: item.color }}
+                                                    onClick={() => {
+                                                        applyStyleOverride('accent', item.color);
+                                                        setAccentOpen(false);
+                                                    }}
+                                                />
+                                            </SettingsTooltip>
+                                        ))}
+                                        <SettingsTooltip content="自定义色值">
+                                            <label className="oyiso-pe-ppc-color-native" aria-label="自定义强调色">
+                                                <input
+                                                    type="color"
+                                                    value={displayAccent.length === 7 ? displayAccent : '#3858e9'}
+                                                    onChange={e => applyStyleOverride('accent', e.target.value)}
+                                                />
+                                            </label>
+                                        </SettingsTooltip>
+                                    </div>
+                                </Popover.Popup>
+                            </Popover.Positioner>
+                        </Popover.Portal>
+                    </Popover.Root>
+
+                    <span className="oyiso-pe-ppc-sep" aria-hidden="true" />
+
+                    <div className="oyiso-pe-ppc-actions">
+                        {canLivePreview ? (
+                            <SettingsTooltip content="刷新卡片预览">
+                                <button
+                                    type="button"
+                                    className="oyiso-pe-ppc-action"
+                                    aria-label="刷新卡片预览"
+                                    onClick={handleRefresh}
+                                >
+                                    <RefreshCw size={12.5} strokeWidth={2} className={state.loading ? 'oyiso-pe-spin' : ''} aria-hidden="true" />
+                                </button>
+                            </SettingsTooltip>
+                        ) : null}
+                        <SettingsTooltip content={copied ? '已复制短代码' : '复制短代码'}>
+                            <button
+                                type="button"
+                                className={`oyiso-pe-ppc-action ${copied ? 'is-active' : ''}`}
+                                aria-label="复制短代码"
+                                onClick={handleCopy}
+                            >
+                                {copied ? <Check size={12.5} strokeWidth={2.2} aria-hidden="true" /> : <Copy size={12.5} strokeWidth={2} aria-hidden="true" />}
+                            </button>
+                        </SettingsTooltip>
+                        <SettingsTooltip content="从正文移除此卡片">
+                            <button
+                                type="button"
+                                className="oyiso-pe-ppc-action is-danger"
+                                aria-label="移除产品卡片"
+                                onClick={handleDelete}
+                            >
+                                <Trash2 size={12.5} strokeWidth={2} aria-hidden="true" />
+                            </button>
+                        </SettingsTooltip>
+                    </div>
                 </div>
             </div>
 
             {state.html ? (
                 <div
-                    className="oyiso-pe-ppc-preview"
+                    className={`oyiso-pe-ppc-preview ${state.loading ? 'is-updating' : ''}`}
                     dangerouslySetInnerHTML={{ __html: state.html }}
                 />
             ) : state.loading ? (
@@ -410,7 +630,17 @@ export const OyisoProductCardShortcode = Node.create({
     },
 
     addNodeView() {
-        return ReactNodeViewRenderer(ProductCardShortcodeView);
+        return ReactNodeViewRenderer(ProductCardShortcodeView, {
+            stopEvent: ({ event }) => {
+                const target = event?.target;
+                if (target && typeof target.closest === 'function') {
+                    if (target.closest('[data-oyiso-ppc-control="1"]')) {
+                        return true;
+                    }
+                }
+                return false;
+            },
+        });
     },
 
     addCommands() {
