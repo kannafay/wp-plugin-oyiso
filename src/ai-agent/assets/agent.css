@@ -160,7 +160,6 @@ body.oyiso-agent-transitioning #oyiso-agent-launcher-wrap {
 #oyiso-agent-panel {
     --oyiso-agent-gutter: 22px;
     --oyiso-agent-content-width: 1040px;
-    --oyiso-agent-composer-width: 760px;
     --oyiso-agent-line: var(--oyiso-border);
     --oyiso-agent-subtle: var(--oyiso-muted);
     container: oyiso-agent / inline-size;
@@ -1243,7 +1242,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 .oyiso-agent-composer-surface {
     width: 100%;
-    max-width: min(var(--oyiso-agent-composer-width, 760px), calc(var(--oyiso-agent-content-width, 1040px) - var(--oyiso-agent-gutter, 22px) * 2));
+    max-width: calc(var(--oyiso-agent-content-width, 1040px) - var(--oyiso-agent-gutter, 22px) * 2);
     margin-inline: auto;
     box-sizing: border-box;
     padding: 10px 10px 8px;
