@@ -2,6 +2,7 @@ import { createRoot, useCallback, useEffect, useMemo, useRef, useState } from '@
 import {
     ArrowDown,
     ArrowUp,
+    BetweenHorizontalEnd,
     Check,
     ChevronDown,
     Copy,
@@ -42,6 +43,74 @@ function serializePayload(placement, sectionTitle, items) {
     });
 }
 
+export function buildItemShortcode(item) {
+    const pid = Number(item?.product_id) || 0;
+    const vid = Number(item?.variation_id) || 0;
+    const badge = String(item?.badge || '').replace(/[\[\]"]/g, '').trim().slice(0, 24);
+    if (!pid && !vid) return '[oyiso_product_cards]';
+    const parts = ['oyiso_product_cards'];
+    if (pid > 0) parts.push(`id="${pid}"`);
+    if (vid > 0) parts.push(`variation="${vid}"`);
+    if (badge) parts.push(`badge="${badge}"`);
+    return `[${parts.join(' ')}]`;
+}
+
+export function insertShortcodeIntoEditor(shortcode, hintItems = null) {
+    const code = String(shortcode || '').trim();
+    if (!code) return false;
+
+    // 1. Oyiso Post Editor (visual card preview node)
+    if (typeof window.oyisoPostEditorApi?.insertProductCardShortcode === 'function') {
+        const ok = window.oyisoPostEditorApi.insertProductCardShortcode(code, hintItems);
+        if (ok !== false) return true;
+    }
+
+    // 2. Gutenberg Block Editor
+    try {
+        const blockEditor = window.wp?.data?.dispatch?.('core/block-editor');
+        const createBlock = window.wp?.blocks?.createBlock;
+        if (blockEditor && typeof blockEditor.insertBlocks === 'function' && typeof createBlock === 'function') {
+            const block = createBlock('core/shortcode', { text: code });
+            blockEditor.insertBlocks(block);
+            return true;
+        }
+    } catch { /* fallback below */ }
+
+    // 3. Classic TinyMCE visual mode
+    try {
+        const mce = window.tinymce?.get?.('content');
+        if (mce && typeof mce.isHidden === 'function' && !mce.isHidden()) {
+            mce.focus();
+            mce.execCommand('mceInsertContent', false, `<p>${code}</p>`);
+            return true;
+        }
+    } catch { /* fallback below */ }
+
+    // 4. Classic / plain HTML textarea#content
+    const textarea = document.getElementById('content');
+    if (textarea && textarea.tagName === 'TEXTAREA') {
+        const val = textarea.value || '';
+        const start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : val.length;
+        const end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : start;
+        const before = val.slice(0, start);
+        const after = val.slice(end);
+        const prefix = before && !before.endsWith('\n') ? '\n\n' : '';
+        const suffix = after && !after.startsWith('\n') ? '\n\n' : '\n';
+        const snippet = `${prefix}${code}${suffix}`;
+        textarea.value = before + snippet + after;
+        const nextPos = before.length + snippet.length;
+        try {
+            textarea.focus();
+            textarea.setSelectionRange(nextPos, nextPos);
+        } catch { /* ignore focus errors in headless DOM */ }
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        textarea.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+    }
+
+    return false;
+}
+
 async function copyToClipboard(text) {
     if (navigator.clipboard?.writeText) {
         try {
@@ -72,10 +141,12 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     const [results, setResults] = useState([]);
     const [expandedProductIds, setExpandedProductIds] = useState(() => new Set());
     const [copiedCode, setCopiedCode] = useState(false);
+    const [insertedKey, setInsertedKey] = useState('');
 
     const searchWrapRef = useRef(null);
     const requestSeqRef = useRef(0);
     const debounceRef = useRef(0);
+    const insertFlashRef = useRef(0);
     const fetchedOnceRef = useRef(false);
 
     const placementSelectItems = useMemo(() => [
@@ -89,16 +160,22 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
         return set;
     }, [items]);
 
-    // Sync hidden input on every state update
+    // Sync hidden input & notify Oyiso Post Editor live previews on every state update
     useEffect(() => {
-        if (!hiddenInput) return;
         const nextVal = serializePayload(placement, sectionTitle, items);
-        if (hiddenInput.value !== nextVal) {
+        if (hiddenInput && hiddenInput.value !== nextVal) {
             hiddenInput.value = nextVal;
             hiddenInput.dispatchEvent(new Event('input', { bubbles: true }));
             hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
         }
+        window.dispatchEvent(new CustomEvent('oyiso:ppc-meta-updated', {
+            detail: { payload: nextVal, placement, sectionTitle, items },
+        }));
     }, [hiddenInput, placement, sectionTitle, items]);
+
+    useEffect(() => () => {
+        if (insertFlashRef.current) window.clearTimeout(insertFlashRef.current);
+    }, []);
 
     const fetchProducts = useCallback(async term => {
         if (!config.ajaxUrl || !config.searchAction || !config.searchNonce) return;
@@ -243,6 +320,32 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
         if (ok) {
             setCopiedCode(true);
             window.setTimeout(() => setCopiedCode(false), 1800);
+        }
+    }
+
+    function flashInserted(key) {
+        setInsertedKey(key);
+        if (insertFlashRef.current) window.clearTimeout(insertFlashRef.current);
+        insertFlashRef.current = window.setTimeout(() => setInsertedKey(''), 1600);
+    }
+
+    async function handleInsertItem(item, idx) {
+        const code = buildItemShortcode(item);
+        const inserted = insertShortcodeIntoEditor(code, [item]);
+        if (inserted) {
+            flashInserted(`item-${idx}`);
+        } else if (await copyToClipboard(code)) {
+            flashInserted(`item-${idx}`);
+        }
+    }
+
+    async function handleInsertAll() {
+        const code = config.shortcode || '[oyiso_product_cards]';
+        const inserted = insertShortcodeIntoEditor(code, items);
+        if (inserted) {
+            flashInserted('all');
+        } else if (await copyToClipboard(code)) {
+            flashInserted('all');
         }
     }
 
@@ -432,6 +535,18 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                         </div>
                                     </div>
                                     <div className="oyiso-ppc-mb-item-actions">
+                                        <SettingsTooltip content={insertedKey === `item-${idx}` ? '已插入正文' : '插入到正文光标处'}>
+                                            <button
+                                                type="button"
+                                                className={`oyiso-ppc-mb-icon-btn is-insert ${insertedKey === `item-${idx}` ? 'is-inserted' : ''}`}
+                                                aria-label="插入到正文光标处"
+                                                onClick={() => handleInsertItem(item, idx)}
+                                            >
+                                                {insertedKey === `item-${idx}`
+                                                    ? <Check size={13.5} strokeWidth={2.2} aria-hidden="true" />
+                                                    : <BetweenHorizontalEnd size={13.5} strokeWidth={2} aria-hidden="true" />}
+                                            </button>
+                                        </SettingsTooltip>
                                         <SettingsTooltip content="上移">
                                             <button
                                                 type="button"
@@ -492,6 +607,21 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                         />
                     </div>
                     <div className="oyiso-ppc-mb-footer-right">
+                        {items.length > 0 ? (
+                            <SettingsTooltip content={insertedKey === 'all' ? '已插入正文' : '将全部商品短代码插入正文光标处'}>
+                                <button
+                                    type="button"
+                                    className={`oyiso-ppc-mb-insert-all-btn ${insertedKey === 'all' ? 'is-inserted' : ''}`}
+                                    aria-label="全部插入正文"
+                                    onClick={handleInsertAll}
+                                >
+                                    {insertedKey === 'all'
+                                        ? <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                                        : <BetweenHorizontalEnd size={12.5} strokeWidth={2} aria-hidden="true" />}
+                                    <span>{insertedKey === 'all' ? '已插入' : '插入正文'}</span>
+                                </button>
+                            </SettingsTooltip>
+                        ) : null}
                         <SettingsTooltip content="点击复制短代码，可写入正文任意位置精准渲染">
                             <button
                                 type="button"

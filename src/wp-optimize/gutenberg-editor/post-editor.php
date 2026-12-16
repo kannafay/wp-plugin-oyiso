@@ -615,6 +615,11 @@ final class Oyiso_Post_Editor
         wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'post-editor.css', $styleDeps, $cssVer);
         wp_enqueue_script(self::ASSET_HANDLE, $baseUrl . 'post-editor.js', $deps, $ver, true);
 
+        $productCardsEnabled = class_exists('Oyiso_WC_Post_Product_Cards') && Oyiso_WC_Post_Product_Cards::isEnabled();
+        if ($productCardsEnabled) {
+            Oyiso_WC_Post_Product_Cards::enqueuePreviewStylesheet();
+        }
+
         $post = self::$screenPost;
         $postId = $post instanceof WP_Post ? (int) $post->ID : 0;
         $content = $post instanceof WP_Post ? (string) $post->post_content : '';
@@ -637,6 +642,14 @@ final class Oyiso_Post_Editor
             'settingsUrl' => function_exists('oyiso_get_settings_page_url')
                 ? oyiso_get_settings_page_url() . '#tab=wp-optimize/gutenberg-editor'
                 : admin_url('plugins.php?page=oyiso#tab=wp-optimize/gutenberg-editor'),
+            'productCards' => $productCardsEnabled ? [
+                'enabled' => true,
+                'previewAction' => Oyiso_WC_Post_Product_Cards::AJAX_PREVIEW_ACTION,
+                'previewNonce' => wp_create_nonce(Oyiso_WC_Post_Product_Cards::AJAX_PREVIEW_NONCE),
+                'settingsUrl' => function_exists('oyiso_get_settings_page_url')
+                    ? oyiso_get_settings_page_url() . '#tab=shop/storefront-display'
+                    : admin_url('plugins.php?page=oyiso#tab=shop/storefront-display'),
+            ] : ['enabled' => false],
         ]);
     }
 

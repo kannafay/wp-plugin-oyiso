@@ -94,7 +94,7 @@ if (!function_exists('oyiso_wc_post_product_cards_get_fields')) {
                                     [
                                         'value' => 'manual_only',
                                         'title' => '仅短代码',
-                                        'desc' => '不自动插入，仅在正文中写入 <code class="oyiso-copy-code">[oyiso_product_cards]</code> 或 <code class="oyiso-copy-code">[oyiso_product_cards index="1"]</code> 的位置渲染。',
+                                        'desc' => '不自动插入，仅在短代码位置渲染：支持 <code class="oyiso-copy-code">[oyiso_product_cards]</code>、单品/变体声明式 <code class="oyiso-copy-code">[oyiso_product_cards id="123" variation="456"]</code> 及多品 <code class="oyiso-copy-code">[oyiso_product_cards ids="123:456,789"]</code>。',
                                         'fields' => [],
                                     ],
                                 ],

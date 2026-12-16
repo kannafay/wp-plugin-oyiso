@@ -16,6 +16,8 @@ final class Oyiso_WC_Post_Product_Cards
     public const PAYLOAD_FIELD = 'oyiso_post_product_cards_payload';
     public const AJAX_SEARCH_ACTION = 'oyiso_post_product_cards_search';
     public const AJAX_SEARCH_NONCE = 'oyiso_post_product_cards_search_nonce';
+    public const AJAX_PREVIEW_ACTION = 'oyiso_post_product_cards_preview';
+    public const AJAX_PREVIEW_NONCE = 'oyiso_post_product_cards_preview_nonce';
     public const FRONTEND_STYLE_HANDLE = 'oyiso-post-product-cards';
     public const METABOX_ASSET_HANDLE = 'oyiso-post-product-cards-metabox';
     public const SHORTCODE = 'oyiso_product_cards';
@@ -301,12 +303,73 @@ final class Oyiso_WC_Post_Product_Cards
         add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets'], 25);
         add_filter('the_content', [self::class, 'filterPostContent'], 25);
 
+        if (did_action('init')) {
+            self::registerPostMeta();
+        } else {
+            add_action('init', [self::class, 'registerPostMeta'], 20);
+        }
+
         if (is_admin()) {
             add_action('add_meta_boxes', [self::class, 'registerMetaBox']);
             add_action('save_post_post', [self::class, 'saveMetaBox'], 10, 2);
             add_action('admin_enqueue_scripts', [self::class, 'enqueueMetaboxAssets'], 25);
             add_action('wp_ajax_' . self::AJAX_SEARCH_ACTION, [self::class, 'ajaxSearchProducts']);
+            add_action('wp_ajax_' . self::AJAX_PREVIEW_ACTION, [self::class, 'ajaxPreviewShortcode']);
         }
+    }
+
+    public static function registerPostMeta(): void
+    {
+        if (!function_exists('register_post_meta')) {
+            return;
+        }
+        register_post_meta('post', self::META_KEY, [
+            'type' => 'object',
+            'single' => true,
+            'default' => [
+                'placement' => 'default',
+                'section_title' => '',
+                'items' => [],
+            ],
+            'sanitize_callback' => static fn(mixed $value): array => self::sanitizePostMeta($value),
+            'auth_callback' => static fn(bool $allowed, string $metaKey, int $postId): bool => current_user_can('edit_post', $postId),
+            'show_in_rest' => [
+                'schema' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'properties' => [
+                        'placement' => [
+                            'type' => 'string',
+                            'enum' => array_merge(['default'], self::PLACEMENTS),
+                            'default' => 'default',
+                        ],
+                        'section_title' => [
+                            'type' => 'string',
+                            'default' => '',
+                        ],
+                        'items' => [
+                            'type' => 'array',
+                            'maxItems' => self::MAX_ITEMS,
+                            'default' => [],
+                            'items' => [
+                                'type' => 'object',
+                                'additionalProperties' => false,
+                                'properties' => [
+                                    'product_id' => ['type' => 'integer', 'minimum' => 0],
+                                    'variation_id' => ['type' => 'integer', 'minimum' => 0],
+                                    'badge' => ['type' => 'string'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    public static function enqueuePreviewStylesheet(): void
+    {
+        self::enqueueCardStylesheet();
     }
 
     public static function enqueueSettingsPreviewStyle(string $hook): void
@@ -327,16 +390,26 @@ final class Oyiso_WC_Post_Product_Cards
 
     public static function enqueueFrontendAssets(): void
     {
-        if (!is_singular('post')) {
+        if (!is_singular()) {
             return;
         }
         $postId = (int) get_queried_object_id();
         if ($postId <= 0) {
             return;
         }
-        $meta = self::getPostMeta($postId);
-        if ($meta['items'] === []) {
-            return;
+        $post = get_post($postId);
+        $hasShortcode = $post instanceof WP_Post && (
+            has_shortcode($post->post_content, self::SHORTCODE)
+            || preg_match('/\[' . preg_quote(self::SHORTCODE, '/') . '(?:\s|\])/', $post->post_content) === 1
+        );
+        if (!$hasShortcode) {
+            if (!is_singular('post')) {
+                return;
+            }
+            $meta = self::getPostMeta($postId);
+            if ($meta['items'] === []) {
+                return;
+            }
         }
         self::enqueueCardStylesheet();
     }
@@ -432,6 +505,7 @@ final class Oyiso_WC_Post_Product_Cards
         }
 
         wp_enqueue_style(self::METABOX_ASSET_HANDLE, $baseUrl . 'post-product-cards-metabox.css', $styleDeps, $cssVer);
+        self::enqueueCardStylesheet();
         wp_enqueue_script(self::METABOX_ASSET_HANDLE, $baseUrl . 'post-product-cards-metabox.js', $deps, $jsVer, true);
 
         $postId = isset($_GET['post']) && is_numeric($_GET['post']) ? (int) $_GET['post'] : 0;
@@ -1156,44 +1230,225 @@ final class Oyiso_WC_Post_Product_Cards
         }
     }
 
-    /** @param array<string, mixed>|string $atts */
-    public static function renderShortcode(array|string $atts = []): string
+    /**
+     * Build a clean, AI-friendly declarative shortcode string for a single product/variation.
+     */
+    public static function buildItemShortcode(int $productId, int $variationId = 0, string $badge = ''): string
     {
-        $postId = (int) get_the_ID();
-        if ($postId <= 0) {
-            return '';
+        if ($productId <= 0 && $variationId <= 0) {
+            return '[' . self::SHORTCODE . ']';
         }
-        $meta = self::getPostMeta($postId);
-        if ($meta['items'] === []) {
-            return '';
+        $parts = [self::SHORTCODE];
+        if ($productId > 0) {
+            $parts[] = 'id="' . $productId . '"';
+        }
+        if ($variationId > 0) {
+            $parts[] = 'variation="' . $variationId . '"';
+        }
+        $cleanBadge = trim(str_replace(['[', ']', '"'], '', sanitize_text_field(mb_substr($badge, 0, 24))));
+        if ($cleanBadge !== '') {
+            $parts[] = 'badge="' . $cleanBadge . '"';
+        }
+        return '[' . implode(' ', $parts) . ']';
+    }
+
+    /**
+     * Parse declarative shortcode attributes (`id`/`product_id`, `variation`/`variation_id`, `ids`, `badge`).
+     * Returns empty array when no declarative product attributes were specified (signals post-meta fallback).
+     *
+     * @param array<string, mixed> $atts
+     * @return list<array{product_id: int, variation_id: int, badge: string}>
+     */
+    public static function parseDeclarativeShortcodeItems(array $atts): array
+    {
+        $rawIds = is_string($atts['ids'] ?? null) ? trim($atts['ids']) : '';
+        $rawId = $atts['id'] ?? ($atts['product_id'] ?? '');
+        $rawVar = $atts['variation'] ?? ($atts['variation_id'] ?? '');
+        $badge = is_string($atts['badge'] ?? null)
+            ? sanitize_text_field(mb_substr(trim($atts['badge']), 0, 24))
+            : '';
+
+        $entries = [];
+        if ($rawIds !== '') {
+            $tokens = preg_split('/[\s,]+/', $rawIds, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($tokens as $idx => $token) {
+                if (preg_match('/^(\d+)(?::(\d+))?$/', trim($token), $m) !== 1) {
+                    continue;
+                }
+                $entries[] = [
+                    'product_id' => (int) $m[1],
+                    'variation_id' => isset($m[2]) ? (int) $m[2] : 0,
+                    'badge' => ($idx === 0 && count($tokens) === 1) ? $badge : '',
+                ];
+            }
+        } elseif ($rawId !== '' || $rawVar !== '') {
+            $entries[] = [
+                'product_id' => is_numeric($rawId) ? (int) $rawId : 0,
+                'variation_id' => is_numeric($rawVar) ? (int) $rawVar : 0,
+                'badge' => $badge,
+            ];
         }
 
-        $parsed = shortcode_atts(['index' => '0'], is_array($atts) ? $atts : [], self::SHORTCODE);
-        $index = (int) $parsed['index'];
+        if ($entries === []) {
+            return [];
+        }
+
+        return self::sanitizePostMeta(['items' => $entries])['items'];
+    }
+
+    /**
+     * Resolve shortcode attributes into rendered HTML and structured metadata (shared by frontend shortcode & editor live preview).
+     *
+     * @param array<string, mixed> $rawAtts
+     * @param array{placement: string, section_title: string, items: list<array{product_id: int, variation_id: int, badge: string}>}|null $metaOverride
+     * @return array{html: string, count: int, template: string, theme: string, mode: string, items: list<array<string, mixed>>}
+     */
+    public static function resolveShortcodeOutput(array $rawAtts, int $postId = 0, ?array $metaOverride = null): array
+    {
+        $parsed = shortcode_atts([
+            'index' => '0',
+            'id' => '',
+            'product_id' => '',
+            'variation' => '',
+            'variation_id' => '',
+            'ids' => '',
+            'badge' => '',
+            'title' => '',
+            'template' => '',
+            'theme' => '',
+        ], $rawAtts, self::SHORTCODE);
+
         $settings = self::getSettings();
-        $sectionTitle = $meta['section_title'] !== '' ? $meta['section_title'] : (string) $settings['section_title'];
+        $tplOverride = is_string($parsed['template']) ? trim($parsed['template']) : '';
+        if ($tplOverride !== '' && in_array($tplOverride, self::TEMPLATES, true)) {
+            $settings['template'] = $tplOverride;
+        }
+        $themeOverride = is_string($parsed['theme']) ? trim($parsed['theme']) : '';
+        if ($themeOverride === 'light' || $themeOverride === 'dark') {
+            $settings['theme'] = $themeOverride;
+        }
 
-        self::enqueueCardStylesheet();
+        $declarativeItems = self::parseDeclarativeShortcodeItems($parsed);
+        $isDeclarative = $declarativeItems !== [];
+        $titleOverride = is_string($parsed['title']) ? sanitize_text_field(mb_substr(trim($parsed['title']), 0, 60)) : '';
+
+        if ($isDeclarative) {
+            $sourceItems = $declarativeItems;
+            $sectionTitle = $titleOverride;
+            $index = 0;
+        } else {
+            $meta = $metaOverride ?? ($postId > 0 ? self::getPostMeta($postId) : ['placement' => 'default', 'section_title' => '', 'items' => []]);
+            $sourceItems = $meta['items'];
+            $sectionTitle = $titleOverride !== ''
+                ? $titleOverride
+                : ($meta['section_title'] !== '' ? $meta['section_title'] : (string) $settings['section_title']);
+            $index = (int) $parsed['index'];
+        }
 
         $cards = [];
-        foreach ($meta['items'] as $entry) {
+        foreach ($sourceItems as $entry) {
             $resolved = self::resolveCardData($entry);
             if ($resolved !== null) {
                 $cards[] = $resolved;
             }
         }
+
         if ($cards === []) {
-            return '';
+            return [
+                'html' => '',
+                'count' => 0,
+                'template' => (string) $settings['template'],
+                'theme' => (string) $settings['theme'],
+                'mode' => $isDeclarative ? 'declarative' : 'meta',
+                'items' => [],
+            ];
         }
 
         if ($index > 0) {
             if (!isset($cards[$index - 1])) {
-                return '';
+                return [
+                    'html' => '',
+                    'count' => 0,
+                    'template' => (string) $settings['template'],
+                    'theme' => (string) $settings['theme'],
+                    'mode' => 'meta',
+                    'items' => [],
+                ];
             }
-            return self::renderCardsHtml([$cards[$index - 1]], $settings, '');
+            $selected = [$cards[$index - 1]];
+            $html = self::renderCardsHtml($selected, $settings, $titleOverride);
+        } else {
+            $selected = $cards;
+            $html = self::renderCardsHtml($selected, $settings, $sectionTitle);
         }
 
-        return self::renderCardsHtml($cards, $settings, $sectionTitle);
+        return [
+            'html' => $html,
+            'count' => count($selected),
+            'template' => (string) $settings['template'],
+            'theme' => (string) $settings['theme'],
+            'mode' => $isDeclarative ? 'declarative' : 'meta',
+            'items' => array_map(static fn(array $c): array => [
+                'product_id' => (int) $c['product_id'],
+                'variation_id' => (int) $c['variation_id'],
+                'title' => (string) $c['title'],
+                'badge' => (string) $c['badge'],
+            ], $selected),
+        ];
+    }
+
+    /** @param array<string, mixed>|string $atts */
+    public static function renderShortcode(array|string $atts = []): string
+    {
+        $rawAtts = is_array($atts) ? $atts : [];
+        $postId = (int) get_the_ID();
+        $resolved = self::resolveShortcodeOutput($rawAtts, $postId);
+        if ($resolved['html'] === '') {
+            return '';
+        }
+        self::enqueueCardStylesheet();
+        return $resolved['html'];
+    }
+
+    public static function ajaxPreviewShortcode(): void
+    {
+        check_ajax_referer(self::AJAX_PREVIEW_NONCE, 'nonce');
+
+        if (!current_user_can('edit_posts')) {
+            wp_send_json_error(['message' => '无权预览商品卡片。'], 403);
+        }
+
+        $rawShortcode = isset($_REQUEST['shortcode']) && is_string($_REQUEST['shortcode'])
+            ? trim(wp_unslash($_REQUEST['shortcode']))
+            : '';
+        $postId = isset($_REQUEST['post_id']) && is_numeric($_REQUEST['post_id']) ? (int) $_REQUEST['post_id'] : 0;
+        if ($postId > 0 && !current_user_can('edit_post', $postId)) {
+            wp_send_json_error(['message' => '无权预览此文章的商品卡片。'], 403);
+        }
+        $rawMetaPayload = isset($_REQUEST['meta_payload']) && is_string($_REQUEST['meta_payload'])
+            ? wp_unslash($_REQUEST['meta_payload'])
+            : '';
+
+        if (preg_match('/^\[' . preg_quote(self::SHORTCODE, '/') . '(?:\s+([^\]]*))?\]$/', $rawShortcode, $match) !== 1) {
+            wp_send_json_error(['message' => '无效的产品卡片短代码格式。'], 400);
+        }
+
+        $attrString = isset($match[1]) ? trim($match[1]) : '';
+        $parsedAtts = $attrString !== '' ? shortcode_parse_atts($attrString) : [];
+        if (!is_array($parsedAtts)) {
+            $parsedAtts = [];
+        }
+
+        $metaOverride = null;
+        if ($rawMetaPayload !== '') {
+            $decoded = json_decode($rawMetaPayload, true);
+            if (is_array($decoded)) {
+                $metaOverride = self::sanitizePostMeta($decoded);
+            }
+        }
+
+        $result = self::resolveShortcodeOutput($parsedAtts, $postId, $metaOverride);
+        wp_send_json_success($result);
     }
 
     /** @return array<string, mixed> */

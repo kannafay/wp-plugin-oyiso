@@ -629,6 +629,13 @@
     color: var(--oyiso-fg);
 }
 
+.oyiso-ppc-mb-icon-btn.is-insert:hover:not(:disabled),
+.oyiso-ppc-mb-icon-btn.is-insert.is-inserted {
+    border-color: rgba(56, 88, 233, 0.28);
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+}
+
 .oyiso-ppc-mb-icon-btn.is-danger:hover:not(:disabled) {
     border-color: rgba(225, 29, 72, 0.24);
     background: #fff1f2;
@@ -667,6 +674,37 @@
 
 .oyiso-ppc-mb .oyiso-ppc-mb-placement-select {
     min-inline-size: 158px;
+}
+
+.oyiso-ppc-mb-insert-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid rgba(56, 88, 233, 0.24);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-ppc-mb-insert-all-btn:hover {
+    border-color: rgba(56, 88, 233, 0.42);
+    background: rgba(56, 88, 233, 0.15);
+    color: var(--oyiso-color-primary-hover);
+}
+
+.oyiso-ppc-mb-insert-all-btn.is-inserted {
+    border-color: rgba(5, 150, 105, 0.28);
+    background: rgba(5, 150, 105, 0.1);
+    color: #059669;
 }
 
 .oyiso-ppc-mb-code-btn {

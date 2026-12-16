@@ -378,3 +378,85 @@ test('Editor switcher injects return bar & Gutenberg plugin in Block mode and en
     assert.match(classicPop.textContent, /区块编辑器/);
     assert.match(switcherCss, /\.oyiso-es-popover a:focus/);
 });
+
+test('Oyiso post editor renders product card shortcode as live visual preview block and preserves clean shortcode round-trip', async t => {
+    const initialShortcodeHtml = '<p>开篇导语段落。</p><p>[oyiso_product_cards id="21912" variation="21917" badge="Top Pick"]</p><pre><code>[oyiso_product_cards id="999"]</code></pre><p>结尾总结段落。</p>';
+    const dom = bootPostEditorDom(t, initialShortcodeHtml, {
+        productCards: {
+            enabled: true,
+            previewAction: 'oyiso_post_product_cards_preview',
+            previewNonce: 'ppc-preview-nonce',
+        },
+    });
+    const { window } = dom;
+    const { document } = window;
+    const previewRequests = [];
+
+    window.fetch = async (_url, init) => {
+        const sc = init?.body?.get?.('shortcode') || '';
+        previewRequests.push(sc);
+        return {
+            ok: true,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        count: 1,
+                        template: 'editorial',
+                        theme: 'light',
+                        html: `<aside class="oyiso-pc-group" data-template="editorial"><article class="oyiso-pc-card"><a class="oyiso-pc-title" href="#p">Preview ${sc}</a></article></aside>`,
+                    },
+                };
+            },
+        };
+    };
+
+    // Re-trigger mount? Already booted; wait for React NodeView & preview fetch
+    await new Promise(r => setTimeout(r, 120));
+
+    // Only the standalone shortcode converts into a visual node; code block sample stays untouched
+    const nodes = document.querySelectorAll('[data-oyiso-pe-ppc-node]');
+    assert.equal(nodes.length, 1, 'renders standalone shortcode as 1 visual preview node while ignoring <pre><code> sample');
+    assert.equal(
+        nodes[0].getAttribute('data-shortcode'),
+        '[oyiso_product_cards id="21912" variation="21917" badge="Top Pick"]'
+    );
+
+    // Insert a second card via window.oyisoPostEditorApi.insertProductCardShortcode
+    const inserted = window.oyisoPostEditorApi.insertProductCardShortcode('[oyiso_product_cards id="30001"]', [
+        { product_id: 30001, variation_id: 0, title: 'Classic Charger', priceText: '19,00 zł' },
+    ]);
+    assert.equal(inserted, true, 'public API inserts product card shortcode cleanly');
+    await new Promise(r => setTimeout(r, 100));
+
+    const updatedNodes = document.querySelectorAll('[data-oyiso-pe-ppc-node]');
+    assert.equal(updatedNodes.length, 2, 'renders second inserted visual card block');
+    assert.equal(previewRequests.filter(sc => sc.includes('id="21912"')).length, 1, 'fetches initial shortcode preview exactly once (no render loop)');
+    assert.equal(previewRequests.filter(sc => sc.includes('id="30001"')).length, 1, 'fetches inserted shortcode preview exactly once (no render loop)');
+    assert.match(updatedNodes[0].textContent, /Preview \[oyiso_product_cards id="30001"\]/, 'inserts new card right after current cursor paragraph with live preview HTML');
+    assert.match(updatedNodes[1].textContent, /Preview \[oyiso_product_cards id="21912"/, 'keeps existing card preview intact below');
+
+    // Underlying #content textarea & HTML source mode ALWAYS keep clean shortcodes (never polluted with rendered card HTML)
+    const textarea = document.getElementById('content');
+    assert.match(textarea.value, /<p>\[oyiso_product_cards id="21912" variation="21917" badge="Top Pick"\]<\/p>/);
+    assert.match(textarea.value, /<p>\[oyiso_product_cards id="30001"\]<\/p>/);
+    assert.doesNotMatch(textarea.value, /data-oyiso-product-card-shortcode|oyiso-pc-group/);
+
+    // Switch to HTML source mode and back to Visual mode -> lossless round-trip
+    document.querySelector('[data-editor-mode="html"]').click();
+    await new Promise(r => setTimeout(r, 30));
+    const sourceBox = document.querySelector('.oyiso-pe-html-source');
+    assert.match(sourceBox.value, /\[oyiso_product_cards id="30001"\]/);
+    assert.doesNotMatch(sourceBox.value, /data-oyiso-product-card-shortcode/);
+
+    document.querySelector('[data-editor-mode="visual"]').click();
+    await new Promise(r => setTimeout(r, 80));
+    assert.equal(document.querySelectorAll('[data-oyiso-pe-ppc-node]').length, 2, 'round-trip HTML -> Visual restores both visual card blocks');
+
+    // Delete first card (id="30001") via node toolbar button -> removes from canvas and #content
+    document.querySelector('button[aria-label="移除产品卡片"]').click();
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(document.querySelectorAll('[data-oyiso-pe-ppc-node]').length, 1, 'delete button removes visual card node');
+    assert.doesNotMatch(textarea.value, /id="30001"/, 'deleted card shortcode is removed from #content');
+    assert.match(textarea.value, /id="21912"/, 'remaining card shortcode stays intact');
+});

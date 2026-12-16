@@ -161,7 +161,7 @@ $withShortcode = '<p>Para 1</p>[oyiso_product_cards]<p>Para 2</p><p>Para 3</p>';
 $noDup = Oyiso_WC_Post_Product_Cards::injectIntoContent($withShortcode, [$cardA], $baseSettings, 'smart_inline');
 $check($noDup === $withShortcode, 'Skips auto-injection when post already contains [oyiso_product_cards] shortcode.');
 
-// 5. Real WooCommerce variable product + specific variation resolution on local site
+// 5. Real WooCommerce variable product + specific variation resolution on local site + declarative shortcode
 $wcProds = wc_get_products(['status' => 'publish', 'limit' => 1, 'type' => 'variable']);
 if (!empty($wcProds) && $wcProds[0] instanceof WC_Product) {
     $varProd = $wcProds[0];
@@ -179,8 +179,62 @@ if (!empty($wcProds) && $wcProds[0] instanceof WC_Product) {
             && !empty($resolvedVar['attributes']),
             'Resolves real WooCommerce variable product specific variation with pre-selected permalink and readable attributes.'
         );
+
+        // Declarative shortcode resolution without needing post meta
+        $declOut = Oyiso_WC_Post_Product_Cards::resolveShortcodeOutput([
+            'id' => (string) $varProd->get_id(),
+            'variation' => (string) $children[0],
+            'badge' => 'AI Pick',
+            'template' => 'glass',
+            'theme' => 'dark',
+        ], 0);
+        $check(
+            $declOut['mode'] === 'declarative'
+            && $declOut['count'] === 1
+            && str_contains($declOut['html'], 'data-template="glass"')
+            && str_contains($declOut['html'], 'data-theme="dark"')
+            && str_contains($declOut['html'], 'AI Pick')
+            && str_contains($declOut['html'], 'attribute_'),
+            'Declarative [oyiso_product_cards id=... variation=... badge=...] renders live variation card without post meta.'
+        );
     }
 }
+
+// 5b. Declarative shortcode builders, parsers, and WP REST API meta registration
+$check(
+    Oyiso_WC_Post_Product_Cards::buildItemShortcode(123, 456, 'Top "Pick" [1]') === '[oyiso_product_cards id="123" variation="456" badge="Top Pick 1"]',
+    'buildItemShortcode formats clean AI-friendly declarative shortcode and strips unsafe brackets/quotes.'
+);
+$parsedSingle = Oyiso_WC_Post_Product_Cards::parseDeclarativeShortcodeItems([
+    'product_id' => '123',
+    'variation_id' => '456',
+    'badge' => 'Editor Pick',
+]);
+$check(
+    count($parsedSingle) === 1
+    && $parsedSingle[0]['product_id'] === 123
+    && $parsedSingle[0]['variation_id'] === 456
+    && $parsedSingle[0]['badge'] === 'Editor Pick',
+    'parseDeclarativeShortcodeItems accepts product_id & variation_id aliases.'
+);
+$parsedMulti = Oyiso_WC_Post_Product_Cards::parseDeclarativeShortcodeItems([
+    'ids' => '100:101, 200, 100:101, 100:102',
+]);
+$check(
+    count($parsedMulti) === 3
+    && $parsedMulti[0]['variation_id'] === 101
+    && $parsedMulti[1]['product_id'] === 200
+    && $parsedMulti[2]['variation_id'] === 102,
+    'parseDeclarativeShortcodeItems parses multi-item ids="pid:vid,pid" and deduplicates.'
+);
+
+Oyiso_WC_Post_Product_Cards::registerPostMeta();
+$registeredPostMeta = get_registered_meta_keys('post', 'post');
+$check(
+    isset($registeredPostMeta[Oyiso_WC_Post_Product_Cards::META_KEY])
+    && !empty($registeredPostMeta[Oyiso_WC_Post_Product_Cards::META_KEY]['show_in_rest']),
+    'Registers _oyiso_post_product_cards post meta with show_in_rest schema for WP REST API / AI integration.'
+);
 
 // 6. All 6 templates render cleanly in both light & dark modes
 foreach (Oyiso_WC_Post_Product_Cards::TEMPLATES as $tpl) {

@@ -134,6 +134,41 @@ test('Post Product Cards metabox searches products, selects specific variations,
     assert.deepEqual(payload.items[0], { product_id: 21912, variation_id: 21917, badge: '编辑推荐' });
     assert.deepEqual(payload.items[1], { product_id: 30001, variation_id: 0, badge: '' });
 
+    // One-click insert into Oyiso Post Editor (declarative single-item shortcode & all-items shortcode)
+    const insertedCalls = [];
+    window.oyisoPostEditorApi = {
+        insertProductCardShortcode(code, hints) {
+            insertedCalls.push({ code, hints });
+            return true;
+        },
+    };
+    const insertItemBtns = document.querySelectorAll('button[aria-label="插入到正文光标处"]');
+    assert.equal(insertItemBtns.length, 2, 'each selected item exposes 插入到正文光标处 button');
+    insertItemBtns[0].click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(
+        insertedCalls[0].code,
+        '[oyiso_product_cards id="21912" variation="21917" badge="编辑推荐"]',
+        'inserts AI-friendly declarative shortcode for the selected product+variation+badge'
+    );
+    assert.equal(insertedCalls[0].hints?.[0]?.title, 'Hifancy Dream 45K', 'passes instant preview hint to editor');
+
+    const insertAllBtn = document.querySelector('button[aria-label="全部插入正文"]');
+    assert.ok(insertAllBtn, 'footer exposes 全部插入正文 button when items exist');
+    insertAllBtn.click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(insertedCalls[1].code, '[oyiso_product_cards]', 'footer inserts full metabox shortcode');
+
+    // Fallback insertion directly into classic #content textarea when Oyiso editor API is absent
+    delete window.oyisoPostEditorApi;
+    const classicTextarea = document.createElement('textarea');
+    classicTextarea.id = 'content';
+    classicTextarea.value = '<p>Intro paragraph</p>';
+    document.getElementById('post').appendChild(classicTextarea);
+    insertItemBtns[1].click();
+    await new Promise(r => setTimeout(r, 20));
+    assert.match(classicTextarea.value, /\[oyiso_product_cards id="30001"\]/, 'falls back to inserting declarative shortcode into classic #content textarea');
+
     // Reorder: move second item up -> order flips
     const upButtons = document.querySelectorAll('button[aria-label="上移"]');
     upButtons[1].click();

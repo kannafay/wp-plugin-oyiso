@@ -28,6 +28,7 @@ import {
     Maximize2,
     Minimize2,
     Minus,
+    Package,
     Palette,
     Plus,
     Quote,
@@ -69,6 +70,12 @@ import {
     isCellSelection,
     sanitizeSafeUrl,
 } from './extensions';
+import {
+    OyisoProductCardShortcode,
+    decodeProductCardShortcodes,
+    encodeProductCardShortcodes,
+    stashProductCardPreviewHint,
+} from './product-card-node';
 
 const BLOCK_TYPE_ITEMS = [
     { value: 'p', label: '正文' },
@@ -116,6 +123,10 @@ function normalizeEditorHtml(html) {
     const trimmed = html.trim();
     if (!trimmed || trimmed === '<p></p>' || trimmed === '<p><br></p>') return '';
     return trimmed;
+}
+
+function serializeEditorHtml(html) {
+    return normalizeEditorHtml(decodeProductCardShortcodes(html));
 }
 
 function getSlashContext(editor) {
@@ -199,6 +210,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const lastPopoverHasLinkRef = useRef(false);
     const modeRef = useRef(mode);
     modeRef.current = mode;
+    const htmlSourceRef = useRef(htmlSource);
+    htmlSourceRef.current = htmlSource;
+    const configRef = useRef(config);
+    configRef.current = config;
 
     const writeToTextarea = useCallback((nextHtml, markDirty = true) => {
         if (!textarea) return;
@@ -235,11 +250,20 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             OyisoHighlight,
             OyisoPlaceholder,
             OyisoMarkdownPaste,
+            OyisoProductCardShortcode.configure({
+                getPreviewConfig: () => ({
+                    enabled: Boolean(configRef.current?.productCards?.enabled),
+                    ajaxUrl: configRef.current?.ajaxUrl || '',
+                    postId: Number(configRef.current?.postId || 0),
+                    previewAction: configRef.current?.productCards?.previewAction || '',
+                    previewNonce: configRef.current?.productCards?.previewNonce || '',
+                }),
+            }),
         ],
-        content: initialHtml,
+        content: encodeProductCardShortcodes(initialHtml),
         immediatelyRender: false,
         onUpdate({ editor: ed }) {
-            const html = normalizeEditorHtml(ed.getHTML());
+            const html = serializeEditorHtml(ed.getHTML());
             setHtmlSource(html);
             writeToTextarea(html, true);
             setTick(t => t + 1);
@@ -352,7 +376,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             dirtyRef.current = true;
             setHtmlSource(next);
             if (!editor.isDestroyed) {
-                editor.commands.setContent(next, { emitUpdate: false });
+                editor.commands.setContent(encodeProductCardShortcodes(next), { emitUpdate: false });
                 setTick(t => t + 1);
             }
         };
@@ -371,8 +395,8 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         const onSubmit = () => {
             if (!dirtyRef.current && modeRef.current === 'visual') return;
             const out = modeRef.current === 'html'
-                ? htmlSource
-                : (editor && !editor.isDestroyed ? normalizeEditorHtml(editor.getHTML()) : htmlSource);
+                ? htmlSourceRef.current
+                : (editor && !editor.isDestroyed ? serializeEditorHtml(editor.getHTML()) : htmlSourceRef.current);
             writeToTextarea(out, false);
         };
         form.addEventListener('submit', onSubmit);
@@ -399,12 +423,28 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     useEffect(() => {
         if (!editor) return undefined;
         window.oyisoPostEditorApi = {
-            getContent: () => (modeRef.current === 'html' ? htmlSource : normalizeEditorHtml(editor.getHTML())),
+            getContent: () => (modeRef.current === 'html' ? htmlSourceRef.current : serializeEditorHtml(editor.getHTML())),
             setContent: html => {
                 const safe = String(html ?? '');
                 setHtmlSource(safe);
-                editor.commands.setContent(safe, { emitUpdate: false });
+                editor.commands.setContent(encodeProductCardShortcodes(safe), { emitUpdate: false });
                 writeToTextarea(safe, true);
+            },
+            insertProductCardShortcode: (shortcode, hintItems = null) => {
+                const clean = String(shortcode || '').trim();
+                if (!clean) return false;
+                if (Array.isArray(hintItems) && hintItems.length > 0) {
+                    stashProductCardPreviewHint(clean, hintItems);
+                }
+                if (modeRef.current === 'html') {
+                    const prev = htmlSourceRef.current || '';
+                    const next = prev ? `${prev}\n<p>${clean}</p>` : `<p>${clean}</p>`;
+                    setHtmlSource(next);
+                    writeToTextarea(next, true);
+                    return true;
+                }
+                if (editor.isDestroyed) return false;
+                return Boolean(editor.chain().focus().insertProductCardShortcode(clean).run());
             },
             getSelectionText: () => {
                 const { from, to } = editor.state.selection;
@@ -415,7 +455,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         return () => {
             delete window.oyisoPostEditorApi;
         };
-    }, [editor, htmlSource, writeToTextarea]);
+    }, [editor, writeToTextarea]);
 
     const openMediaLibrary = useCallback((replaceCurrent = false) => {
         if (!editor || editor.isDestroyed) return;
@@ -615,7 +655,15 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             icon: <Minus size={14.5} strokeWidth={1.9} />,
             run: ed => ed.chain().focus().setHorizontalRule().run(),
         },
-    ], [openMediaLibrary]);
+        ...(config.productCards?.enabled ? [{
+            id: 'product-cards',
+            label: '产品卡片',
+            hint: '短代码',
+            keywords: 'product card shop woo 商品 产品 卡片 短代码',
+            icon: <Package size={14.5} strokeWidth={1.9} />,
+            run: ed => ed.chain().focus().insertProductCardShortcode('[oyiso_product_cards]').run(),
+        }] : []),
+    ], [openMediaLibrary, config.productCards?.enabled]);
 
     const filteredSlash = useMemo(() => {
         if (!slashState) return [];
@@ -669,12 +717,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         setBubbleState(null);
         setLinkOpen(false);
         if (nextMode === 'html') {
-            const currentHtml = editor && !editor.isDestroyed ? normalizeEditorHtml(editor.getHTML()) : htmlSource;
+            const currentHtml = editor && !editor.isDestroyed ? serializeEditorHtml(editor.getHTML()) : htmlSource;
             setHtmlSource(currentHtml);
             setMode('html');
         } else {
             if (editor && !editor.isDestroyed) {
-                editor.commands.setContent(htmlSource, { emitUpdate: false });
+                editor.commands.setContent(encodeProductCardShortcodes(htmlSource), { emitUpdate: false });
             }
             writeToTextarea(htmlSource, true);
             setMode('visual');
