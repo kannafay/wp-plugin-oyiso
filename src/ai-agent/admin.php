@@ -40,6 +40,7 @@ final class Oyiso_Agent_Admin
         register_rest_route($root, '/runs/(?P<id>[0-9]+)/content/(?P<proposal>[a-f0-9-]{36})', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => [Oyiso_Agent_Content::class, 'control']]);
         register_rest_route($root, '/runs/(?P<id>\d+)/changes/(?P<proposal>[a-f0-9-]{36})', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => [self::class, 'change'], 'args' => ['action' => ['type' => 'string', 'enum' => ['apply', 'trash', 'restore', 'revert', 'dismiss'], 'required' => true]]]);
         register_rest_route($root, '/runs/(?P<id>\d+)/mcp/(?P<proposal>[a-f0-9-]{36})', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => [self::class, 'mcp'], 'args' => ['action' => ['type' => 'string', 'enum' => ['execute', 'dismiss'], 'required' => true]]]);
+        register_rest_route($root, '/runs/(?P<id>\d+)/permissions/(?P<proposal>[a-f0-9-]{36})', ['methods' => 'POST', 'permission_callback' => $permission, 'callback' => [self::class, 'permissionRequest'], 'args' => ['action' => ['type' => 'string', 'enum' => ['approve', 'dismiss'], 'required' => true]]]);
     }
 
     /** @param WP_REST_Request<AgentRequest> $request */
@@ -174,7 +175,7 @@ final class Oyiso_Agent_Admin
             if ($result === null) {
                 return new WP_Error('agent_ability_missing', '商品修改能力尚未注册。', ['status' => 400]);
             }
-            $run['status'] = count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0 || Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run) ? 'waiting' : 'completed';
+            $run['status'] = count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0 || Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run) ? 'waiting' : 'completed';
             $run['error'] = '';
             Oyiso_Agent_Store::save($run);
             return new WP_REST_Response(Oyiso_Agent_Store::view($run));
@@ -199,7 +200,7 @@ final class Oyiso_Agent_Admin
             $decision = (string) $request->get_param('action');
             $result = Oyiso_Agent_MCP::approve($run, $proposal, $decision);
             if (is_wp_error($result)) return $result;
-            $pending = Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Content::pending($run) || count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0;
+            $pending = Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Content::pending($run) || Oyiso_Agent_Permissions::pending($run) || count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0;
             $executed = count(array_filter($run['mcp_actions'] ?? [], static fn(array $action): bool => $action['id'] === $proposal && $action['status'] === 'completed')) > 0;
             $failed = count(array_filter($run['mcp_actions'] ?? [], static fn(array $action): bool => $action['id'] === $proposal && $action['status'] === 'failed')) > 0;
             $run['status'] = $pending ? 'waiting' : ($failed ? 'failed' : ($decision === 'execute' && $executed ? 'queued' : 'completed'));
@@ -207,6 +208,54 @@ final class Oyiso_Agent_Admin
             if (!Oyiso_Agent_Store::save($run, true)) return new WP_Error('agent_mcp_result_save', '无法保存操作结果。请刷新并核对工具的实际状态，不要重复执行。', ['status' => 500]);
             $enqueue = $run['status'] === 'queued';
             return new WP_REST_Response(Oyiso_Agent_Store::view($run));
+        } finally {
+            Oyiso_Agent_Store::unlock('run_' . $id);
+            if ($enqueue) Oyiso_Agent_Runner::enqueue($id);
+        }
+    }
+
+    /** @param WP_REST_Request<AgentRequest> $request */
+    public static function permissionRequest(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        $id = (int) $request->get_param('id');
+        if (!Oyiso_Agent_Store::owned($id)) return self::missing();
+        if (!Oyiso_Agent_Config::supported() || !Oyiso_Agent_Config::enabled()) {
+            return new WP_Error('agent_not_ready', '请先启用 AI Agent。', ['status' => 400]);
+        }
+        if (!Oyiso_Agent_Store::lock('run_' . $id)) return self::busy();
+        $enqueue = false;
+        try {
+            $run = Oyiso_Agent_Store::get($id);
+            if (is_wp_error($run)) return $run;
+            if (in_array($run['status'], ['queued', 'running'], true)) return self::busy();
+            if ($run['status'] === 'cancelled') {
+                return new WP_Error('agent_change_cancelled', '任务已取消，无法处理授权请求。', ['status' => 409]);
+            }
+            $proposal = (string) $request->get_param('proposal');
+            $decision = (string) $request->get_param('action');
+            $result = Oyiso_Agent_Permissions::decide($run, $proposal, $decision);
+            if (is_wp_error($result)) return $result;
+
+            $hasPending = Oyiso_Agent_Permissions::pending($run)
+                || Oyiso_Agent_MCP::pending($run)
+                || Oyiso_Agent_Content::pending($run)
+                || count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0;
+
+            if ($result['resume'] && !$hasPending) {
+                $run['status'] = 'queued';
+                $run['step'] = 0;
+                $run['error'] = '';
+            } else {
+                $run['status'] = $hasPending ? 'waiting' : 'completed';
+            }
+
+            if (!Oyiso_Agent_Store::save($run, true)) {
+                return new WP_Error('agent_permission_save', '无法保存授权状态，请刷新重试。', ['status' => 500]);
+            }
+            $enqueue = $run['status'] === 'queued';
+            $payload = Oyiso_Agent_Store::view($run);
+            $payload['writeTools'] = $result['writeTools'];
+            return new WP_REST_Response($payload);
         } finally {
             Oyiso_Agent_Store::unlock('run_' . $id);
             if ($enqueue) Oyiso_Agent_Runner::enqueue($id);

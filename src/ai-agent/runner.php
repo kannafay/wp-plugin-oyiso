@@ -205,7 +205,8 @@ final class Oyiso_Agent_Runner
             $responses = [];
             $proposalsBefore = count($run['changes']) + count($run['content_changes'] ?? []);
             $mcpBefore = count($run['mcp_actions'] ?? []);
-            $proposalStarts = ['changes' => count($run['changes']), 'content_changes' => count($run['content_changes'] ?? []), 'mcp_actions' => $mcpBefore];
+            $permBefore = count($run['permission_requests'] ?? []);
+            $proposalStarts = ['changes' => count($run['changes']), 'content_changes' => count($run['content_changes'] ?? []), 'mcp_actions' => $mcpBefore, 'permission_requests' => $permBefore];
             $toolsDeadline = microtime(true) + 60.0;
             foreach ($calls as $call) {
                 if (Oyiso_Agent_Store::cancelled($id)) {
@@ -253,8 +254,8 @@ final class Oyiso_Agent_Runner
                 $responses[] = new MessagePart(new FunctionResponse($call->getId(), $call->getName(), $result));
             }
             foreach ($responses as $response) $run['messages'][] = (new UserMessage([$response]))->toArray();
-            $pending = count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0 || Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run);
-            if (count($run['changes']) + count($run['content_changes'] ?? []) > $proposalsBefore || count($run['mcp_actions'] ?? []) > $mcpBefore) {
+            $pending = count(array_filter($run['changes'], static fn(array $change): bool => $change['status'] === 'pending')) > 0 || Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run);
+            if (count($run['changes']) + count($run['content_changes'] ?? []) > $proposalsBefore || count($run['mcp_actions'] ?? []) > $mcpBefore || count($run['permission_requests'] ?? []) > $permBefore) {
                 $run['status'] = 'waiting';
                 $trash = count(array_filter($run['changes'], static fn(array $change): bool => ($change['type'] ?? '') === 'trash' && $change['status'] === 'pending')) > 0;
                 $review = $trash ? '商品操作方案已生成，尚未执行。请核对卡片中的商品，再确认是否移入回收站。' : '修改方案已生成。请查看前后对照，再选择是否应用。';
@@ -273,9 +274,11 @@ final class Oyiso_Agent_Runner
                     $run['content_changes'][$index] = $proposal;
                 }
                 foreach ($run['mcp_actions'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['mcp_actions']) { $proposal['message_index'] = $owner; $run['mcp_actions'][$index] = $proposal; }
+                foreach ($run['permission_requests'] ?? [] as $index => $proposal) if ($index >= $proposalStarts['permission_requests']) { $proposal['message_index'] = $owner; $run['permission_requests'][$index] = $proposal; }
                 $pluginActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => in_array($action['name'], Oyiso_Agent_Plugins::ACTIONS, true));
                 $orderActions = array_filter(array_slice($run['mcp_actions'] ?? [], $mcpBefore), static fn(array $action): bool => $action['name'] === Oyiso_Agent_Order_Update::TOOL);
-                $run['conversation'][] = ['role' => 'assistant', 'text' => $orderActions !== [] ? '订单状态修改方案已生成，尚未执行。请核对卡片中的订单和前后状态，再确认执行。' : ($pluginActions !== [] ? '插件启停方案已生成，尚未执行。请核对插件名称和状态，再确认是否执行。' : (count($run['mcp_actions'] ?? []) > $mcpBefore ? 'MCP 操作尚未执行。请查看工具和参数，再选择是否执行。' : $review)), 'model' => $turn->model];
+                $onlyPermissions = count($run['permission_requests'] ?? []) > $permBefore && count($run['changes']) + count($run['content_changes'] ?? []) === $proposalsBefore && count($run['mcp_actions'] ?? []) === $mcpBefore;
+                $run['conversation'][] = ['role' => 'assistant', 'text' => $onlyPermissions ? '需要先开启相关写入权限，点击下方授权后我将自动继续处理。' : ($orderActions !== [] ? '订单状态修改方案已生成，尚未执行。请核对卡片中的订单和前后状态，再确认执行。' : ($pluginActions !== [] ? '插件启停方案已生成，尚未执行。请核对插件名称和状态，再确认是否执行。' : (count($run['mcp_actions'] ?? []) > $mcpBefore ? 'MCP 操作尚未执行。请查看工具和参数，再选择是否执行。' : $review))), 'model' => $turn->model];
             } elseif ($calls === []) {
                 $run['status'] = $pending ? 'waiting' : $completion;
                 if (trim($text) === '') {

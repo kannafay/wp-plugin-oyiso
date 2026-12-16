@@ -40,8 +40,20 @@ final class Oyiso_Agent_Tool_Feedback
                 'action' => 'select_replacement', 'tools' => self::names($replacements),
                 'instruction' => self::instruction(),
             ];
-        } elseif ($code === 'agent_tool_unavailable') {
-            $result['recovery'] = ['action' => 'select_available_tool', 'tools' => self::names($allowed), 'instruction' => '只选择本轮提供的工具；历史调用和历史限制可能已过时。若当前确无满足请求的能力，再准确说明缺少的能力。不得绕过权限或确认。'];
+        } elseif ($code === 'agent_tool_unavailable' || $code === 'agent_write_disabled') {
+            $requestable = in_array(Oyiso_Agent_Permissions::REQUEST_TOOL, $allowed, true)
+                ? Oyiso_Agent_Permissions::resolveRequestable([$name])['requestable']
+                : [];
+            if ($requestable !== []) {
+                $result['recovery'] = [
+                    'action' => 'request_permission',
+                    'tools' => self::names([Oyiso_Agent_Permissions::REQUEST_TOOL]),
+                    'requested_tools' => array_column($requestable, 'name'),
+                    'instruction' => '此写入工具本站已具备但尚未授权。请直接调用 request-tool-permission 传入 requested_tools 和一句简短理由，弹出快捷授权卡片供管理员确认，不要输出长篇设置指引。',
+                ];
+            } elseif ($code === 'agent_tool_unavailable') {
+                $result['recovery'] = ['action' => 'select_available_tool', 'tools' => self::names($allowed), 'instruction' => '只选择本轮提供的工具；历史调用和历史限制可能已过时。若当前确无满足请求的能力，再准确说明缺少的能力。不得绕过权限或确认。'];
+            }
         } elseif (in_array($code, ['agent_tool_arguments', 'ability_invalid_input', 'agent_query_invalid'], true) && in_array($name, $allowed, true)) {
             $ability = wp_get_ability($name);
             if ($ability !== null) $result['recovery'] = ['action' => 'correct_arguments', 'instruction' => '按工具 schema 和具体错误修正参数；查询字段及选项从数据源说明读取。参数错误不是权限拒绝，不能编造缺失值或扩大任务范围。', 'input_schema' => $ability->get_input_schema()];

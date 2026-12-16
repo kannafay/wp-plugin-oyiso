@@ -1412,6 +1412,12 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 .oyiso-agent-plugin-preview { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; margin: 0 0 16px; font-size: 13px; line-height: 1.7; }
 .oyiso-agent-plugin-preview dt { color: var(--oyiso-muted-fg); }
 .oyiso-agent-plugin-preview dd { margin: 0; color: var(--oyiso-fg); overflow-wrap: anywhere; }
+.oyiso-agent-perm-reason { margin: 0 0 10px; color: var(--oyiso-fg); font-size: 13px; line-height: 1.6; }
+.oyiso-agent-perm-list { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.oyiso-agent-perm-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 10px; border: 1px solid var(--oyiso-row-border); border-radius: var(--oyiso-radius-sm, 6px); background: var(--oyiso-sidebar, #f7f9fc); font-size: 12.5px; }
+.oyiso-agent-perm-source { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.1)); color: var(--oyiso-color-primary, #3858e9); font-size: 11px; font-weight: 600; }
+.oyiso-agent-perm-label { color: var(--oyiso-fg); font-weight: 600; }
+.oyiso-agent-perm-code { margin-inline-start: auto; padding: 1px 6px; border-radius: 4px; background: var(--oyiso-bg, #ffffff); border: 1px solid var(--oyiso-row-border); color: var(--oyiso-muted-fg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
 .oyiso-agent-mcp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 #oyiso-agent-panel .oyiso-agent-mcp-actions > .button {
     display: inline-flex;

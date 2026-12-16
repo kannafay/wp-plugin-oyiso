@@ -9,6 +9,7 @@ const permissionNotice = '此工具未获写入授权，请在 AI Agent 的工�
 const savedStates = { pending: '尚未保存', applied: '已保存', reverted: '已撤回', filled: '已填入编辑器，尚未保存' };
 const trashStates = { pending: '等待确认', applied: '已移入回收站', reverted: '已恢复', dismissed: '已取消' };
 const mcpStates = { pending: '等待确认', executing: '已提交执行，请核对实际结果', completed: '已执行', dismissed: '已取消', failed: '执行失败，请先核对实际结果' };
+const permissionStates = { pending: '等待授权', approved: '已授权', dismissed: '暂未授权' };
 
 function Proposal({ item, kind, index, title, status, children }) {
     return (
@@ -245,6 +246,39 @@ function ToolCard({ change: action, index, view, commands }) {
     );
 }
 
+function PermissionCard({ change: request, index, view, commands }) {
+    const tools = Array.isArray(request.tools) ? request.tools : [];
+    const pending = request.status === 'pending';
+    const working = view.changing.has(request.id);
+    return (
+        <Proposal item={request} kind="permission" index={index} title="工具写入授权" status={permissionStates[request.status] || request.status}>
+            {request.reason ? <p className="oyiso-agent-perm-reason">{request.reason}</p> : null}
+            <ul className="oyiso-agent-perm-list">
+                {tools.map(tool => (
+                    <li key={tool.name} className="oyiso-agent-perm-item">
+                        <span className="oyiso-agent-perm-source">{tool.source_label || tool.source || '工具'}</span>
+                        <span className="oyiso-agent-perm-label">{tool.label || tool.name}</span>
+                        <code className="oyiso-agent-perm-code">{tool.name}</code>
+                    </li>
+                ))}
+            </ul>
+            {pending ? (
+                <>
+                    <p className="description">仅开启以上工具权限，正式修改站点前仍需在操作卡片中确认。</p>
+                    <div className="oyiso-agent-mcp-actions">
+                        <ProposalButton disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'dismiss')}>
+                            暂不授权
+                        </ProposalButton>
+                        <ProposalButton primary disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'approve')}>
+                            {working ? '授权中…' : '授权并继续'}
+                        </ProposalButton>
+                    </div>
+                </>
+            ) : null}
+        </Proposal>
+    );
+}
+
 function groupCards(view, commands, messages) {
     const groups = new Map();
     const legacy = [];
@@ -254,7 +288,7 @@ function groupCards(view, commands, messages) {
     const historicalCandidate = change => !Number.isInteger(change.message_index) && change.post_id > 0 && change.kind !== 'draft';
     for (const change of contents) if (historicalCandidate(change)) latest.set(change.post_id, change);
     const history = [];
-    const labels = { product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
+    const labels = { permission: '权限授权', product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
     const slots = new Map([...messages.querySelectorAll('[data-agent-message-index]')].map(row => [Number(row.dataset.agentMessageIndex), row.querySelector('[data-agent-proposal-mount]')]));
     function add(kind, item, Component) {
         const index = Number.isInteger(item.message_index) && view.run?.conversation[item.message_index]?.role === 'assistant' ? item.message_index : undefined;
@@ -270,6 +304,9 @@ function groupCards(view, commands, messages) {
             cards = groups.get(slot).cards;
         }
         cards.push({ kind, element });
+    }
+    for (const req of view.run?.permission_requests || []) {
+        if (req.status !== 'cancelled') add('permission', req, PermissionCard);
     }
     for (const change of product) add('product', change, ProductCard);
     for (const change of contents) add('content', change, ContentCard);

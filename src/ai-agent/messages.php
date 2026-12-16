@@ -105,7 +105,7 @@ final class Oyiso_Agent_Messages
     {
         Oyiso_Agent_Store::proposalOrigins($run);
         $effects = [];
-        foreach (['changes', 'content_changes', 'mcp_actions'] as $field) {
+        foreach (['changes', 'content_changes', 'mcp_actions', 'permission_requests'] as $field) {
             foreach ($run[$field] ?? [] as $key => $proposal) {
                 if (isset($proposal['message_index']) && $proposal['message_index'] >= 0 && $proposal['message_index'] < $start) continue;
                 // Retain applied/reverted records and their existing controls; never replay an approval.

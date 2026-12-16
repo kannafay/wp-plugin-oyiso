@@ -4284,3 +4284,61 @@ test('mobile bottom sheet handle supports upward rubber-band lift, snap-back, ca
     assert.equal(panel.hidden, true);
     assert.equal(backdrop.hidden, true);
 });
+
+test('AI agent renders one-click tool authorization card and updates writeTools & resumes on approval', async t => {
+    const reqId = '11111111-2222-4333-8444-555555555555';
+    const waitingRun = task({
+        status: 'waiting',
+        conversation: [
+            { role: 'user', text: '帮我填充下产品长短描述' },
+            { role: 'assistant', text: '需要先开启相关写入权限，点击下方授权后我将自动继续处理。', model: 'model-a' },
+        ],
+        permission_requests: [
+            {
+                id: reqId,
+                message_index: 1,
+                status: 'pending',
+                reason: '为当前商品生成长短描述修改预览',
+                tools: [
+                    { name: 'oyiso/apply-product-update', label: '应用商品修改', source: 'oyiso-woocommerce', source_label: 'WooCommerce' },
+                ],
+            },
+        ],
+    });
+    const approvedRun = {
+        ...waitingRun,
+        status: 'completed',
+        permission_requests: [{ ...waitingRun.permission_requests[0], status: 'approved' }],
+        writeTools: ['oyiso/apply-product-update'],
+    };
+    const calls = [];
+    const f = fixture(t, (route, options) => {
+        if (route === 'runs/12') return waitingRun;
+        if (route === `runs/12/permissions/${reqId}` && options.method === 'POST') {
+            calls.push(JSON.parse(options.body));
+            return approvedRun;
+        }
+        return undefined;
+    }, { writeTools: [] }, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    const card = f.$(`[data-agent-proposal-id="${reqId}"]`);
+    assert.ok(card, 'renders permission authorization card inline under assistant message');
+    assert.equal(card.dataset.agentProposalKind, 'permission');
+    assert.match(card.textContent, /工具写入授权/);
+    assert.match(card.textContent, /应用商品修改/);
+    assert.match(card.textContent, /oyiso\/apply-product-update/);
+
+    const approveBtn = Array.from(card.querySelectorAll('button')).find(b => b.textContent.includes('授权并继续'));
+    assert.ok(approveBtn && !approveBtn.disabled, '授权并继续 button is enabled');
+    approveBtn.click();
+    await settle();
+
+    assert.deepEqual(calls, [{ action: 'approve' }], 'submits approve decision to REST permissions endpoint');
+    assert.deepEqual(f.window.oyisoAgent.writeTools, ['oyiso/apply-product-update'], 'updates client writeTools immediately after authorization');
+    const updatedCard = f.$(`[data-agent-proposal-id="${reqId}"]`);
+    assert.equal(updatedCard.dataset.status, 'approved');
+    assert.match(updatedCard.textContent, /已授权/);
+});
