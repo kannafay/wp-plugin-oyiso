@@ -2,16 +2,24 @@ import { Extension, Mark, Node, mergeAttributes } from '@tiptap/react';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import {
+    CellSelection,
+    TableMap,
     addColumnAfter,
     addColumnBefore,
     addRowAfter,
     addRowBefore,
+    columnResizing,
     deleteColumn,
     deleteRow,
     deleteTable,
+    findTable,
     goToNextCell,
+    isInTable,
+    mergeCells,
+    rowIsHeader,
+    splitCell,
     tableEditing,
-    toggleHeaderRow,
+    toggleHeader,
 } from '@tiptap/pm/tables';
 import MarkdownIt from 'markdown-it';
 
@@ -108,32 +116,86 @@ export const OyisoImage = Node.create({
 
     addCommands() {
         return {
-            setImage: attrs => ({ commands }) => {
+            setImage: attrs => ({ state, dispatch }) => {
                 const safeSrc = sanitizeSafeUrl(attrs?.src);
                 if (!safeSrc) return false;
-                return commands.insertContent({
-                    type: this.name,
-                    attrs: {
-                        src: safeSrc,
-                        alt: String(attrs?.alt || ''),
-                        title: attrs?.title ? String(attrs.title) : null,
-                        width: attrs?.width ? String(attrs.width) : null,
-                        height: attrs?.height ? String(attrs.height) : null,
-                        align: ALIGN_TO_WP_CLASS[attrs?.align] ? attrs.align : 'none',
-                    },
+                const imageType = state.schema.nodes[this.name];
+                const paraType = state.schema.nodes.paragraph;
+                if (!imageType) return false;
+                const node = imageType.create({
+                    src: safeSrc,
+                    alt: String(attrs?.alt || ''),
+                    title: attrs?.title ? String(attrs.title) : null,
+                    width: attrs?.width ? String(attrs.width) : null,
+                    height: attrs?.height ? String(attrs.height) : null,
+                    align: ALIGN_TO_WP_CLASS[attrs?.align] ? attrs.align : 'none',
                 });
+                if (!dispatch) return true;
+                const tr = state.tr.replaceSelectionWith(node).scrollIntoView();
+                const afterPos = tr.selection.to;
+                if (paraType && afterPos >= tr.doc.content.size) {
+                    tr.insert(afterPos, paraType.create());
+                    try {
+                        tr.setSelection(TextSelection.near(tr.doc.resolve(afterPos + 1)));
+                    } catch { /* keep selection */ }
+                }
+                dispatch(tr);
+                return true;
             },
             updateImageAttrs: attrs => ({ commands }) => commands.updateAttributes(this.name, attrs),
         };
     },
 });
 
+export function isCellSelection(selection) {
+    return selection instanceof CellSelection;
+}
+
+export function hasTableHeaderRow(editor) {
+    if (!editor || editor.isDestroyed) return false;
+    try {
+        const table = findTable(editor.state.selection.$from);
+        if (!table) return false;
+        const map = TableMap.get(table.node);
+        return Boolean(rowIsHeader(map, table.node, 0));
+    } catch {
+        return false;
+    }
+}
+
+function exitTableAfter(state, dispatch) {
+    const table = findTable(state.selection.$from);
+    if (!table) return false;
+    const afterPos = table.pos + table.node.nodeSize;
+    const paraType = state.schema.nodes.paragraph;
+    if (!dispatch) return true;
+    const tr = state.tr;
+    if (afterPos >= tr.doc.content.size && paraType) {
+        tr.insert(afterPos, paraType.create());
+        tr.setSelection(TextSelection.near(tr.doc.resolve(afterPos + 1)));
+    } else {
+        tr.setSelection(TextSelection.near(tr.doc.resolve(afterPos), 1));
+    }
+    dispatch(tr.scrollIntoView());
+    return true;
+}
+
+const TABLE_ROLES = {
+    table: 'table',
+    tableRow: 'row',
+    tableHeader: 'header_cell',
+    tableCell: 'cell',
+};
+
 export const OyisoTable = Node.create({
     name: 'table',
     group: 'block',
     content: 'tableRow+',
-    tableRole: 'table',
     isolating: true,
+
+    extendNodeSchema(extension) {
+        return TABLE_ROLES[extension.name] ? { tableRole: TABLE_ROLES[extension.name] } : {};
+    },
 
     parseHTML() {
         return [{ tag: 'table' }];
@@ -144,19 +206,134 @@ export const OyisoTable = Node.create({
     },
 
     addProseMirrorPlugins() {
-        return [tableEditing()];
+        return [
+            columnResizing({ handleWidth: 5, cellMinWidth: 64 }),
+            tableEditing(),
+        ];
     },
 
     addKeyboardShortcuts() {
         return {
-            Tab: () => this.editor.commands.goToNextTableCell(1),
-            'Shift-Tab': () => this.editor.commands.goToNextTableCell(-1),
+            Tab: () => {
+                if (isInTable(this.editor.state)) {
+                    if (this.editor.commands.goToNextTableCell(1)) {
+                        return true;
+                    }
+                    // At last cell: append a new row and move into its first cell
+                    if (this.editor.commands.addRowAfter()) {
+                        this.editor.commands.goToNextTableCell(1);
+                    }
+                    return true;
+                }
+                if (this.editor.isActive('codeBlock')) {
+                    this.editor.commands.insertContent('  ');
+                    return true;
+                }
+                if (this.editor.isActive('listItem')) {
+                    this.editor.commands.sinkListItem('listItem');
+                    return true;
+                }
+                return false;
+            },
+            'Shift-Tab': () => {
+                if (isInTable(this.editor.state)) {
+                    this.editor.commands.goToNextTableCell(-1);
+                    return true;
+                }
+                if (this.editor.isActive('codeBlock')) {
+                    const { state, view } = this.editor;
+                    const { $from } = state.selection;
+                    const blockStart = $from.start();
+                    const textBefore = $from.parent.textBetween(0, $from.parentOffset);
+                    const lineStartOffset = textBefore.lastIndexOf('\n') + 1;
+                    const lineText = textBefore.slice(lineStartOffset);
+                    const removeLen = lineText.startsWith('  ') ? 2 : (lineText.startsWith(' ') || lineText.startsWith('\t') ? 1 : 0);
+                    if (removeLen > 0) {
+                        const from = blockStart + lineStartOffset;
+                        view.dispatch(state.tr.delete(from, from + removeLen));
+                    }
+                    return true;
+                }
+                if (this.editor.isActive('listItem')) {
+                    this.editor.commands.liftListItem('listItem');
+                    return true;
+                }
+                return false;
+            },
+            ArrowDown: () => {
+                const { state, view } = this.editor;
+                if (!isInTable(state)) return false;
+                const { selection } = state;
+                if (!selection.empty) return false;
+                if (view && typeof view.endOfTextblock === 'function' && !view.endOfTextblock('down')) {
+                    return false;
+                }
+                const $from = selection.$from;
+                const table = findTable($from);
+                if (!table) return false;
+                let cellDepth = -1;
+                for (let d = $from.depth; d > table.depth; d--) {
+                    const role = $from.node(d).type.spec.tableRole;
+                    if (role === 'cell' || role === 'header_cell') {
+                        cellDepth = d;
+                        break;
+                    }
+                }
+                if (cellDepth < 0) return false;
+                // Only exit if cursor is in the last child block of the cell
+                const indexInCell = $from.index(cellDepth);
+                if (indexInCell < $from.node(cellDepth).childCount - 1) {
+                    return false;
+                }
+                const cellPos = $from.before(cellDepth);
+                const map = TableMap.get(table.node);
+                const rect = map.findCell(cellPos - table.start);
+                if (rect.bottom < map.height) {
+                    return false;
+                }
+                return exitTableAfter(state, view?.dispatch);
+            },
+            'Mod-Enter': () => {
+                const { state, view } = this.editor;
+                if (!isInTable(state)) return false;
+                return exitTableAfter(state, view?.dispatch);
+            },
+            'Mod-a': () => {
+                const { state, view } = this.editor;
+                if (!isInTable(state) || !(state.selection instanceof TextSelection)) {
+                    return false;
+                }
+                const { $from, from, to } = state.selection;
+                let cellDepth = -1;
+                for (let d = $from.depth; d > 0; d--) {
+                    const role = $from.node(d).type.spec.tableRole;
+                    if (role === 'cell' || role === 'header_cell') {
+                        cellDepth = d;
+                        break;
+                    }
+                }
+                if (cellDepth < 0) return false;
+                const cellStart = $from.start(cellDepth);
+                const cellEnd = $from.end(cellDepth);
+                const firstSel = TextSelection.near(state.doc.resolve(cellStart), 1);
+                const lastSel = TextSelection.near(state.doc.resolve(cellEnd), -1);
+                if (firstSel.from >= lastSel.to) {
+                    // Empty cell: consume Mod-a safely instead of wiping the whole document
+                    return true;
+                }
+                if (from > firstSel.from || to < lastSel.to) {
+                    view?.dispatch(state.tr.setSelection(TextSelection.create(state.doc, firstSel.from, lastSel.to)));
+                    return true;
+                }
+                return false;
+            },
         };
     },
 
     addCommands() {
         return {
             insertTable: ({ rows = 3, cols = 3, withHeaderRow = true } = {}) => ({ state, dispatch }) => {
+                if (isInTable(state)) return false;
                 const { schema } = state;
                 const tableType = schema.nodes.table;
                 const rowType = schema.nodes.tableRow;
@@ -178,12 +355,49 @@ export const OyisoTable = Node.create({
                 }
                 const tableNode = tableType.create(null, rowNodes);
                 if (!dispatch) return true;
-                const tr = state.tr.replaceSelectionWith(tableNode).scrollIntoView();
-                const insertPos = Math.min(tr.doc.content.size, state.selection.from + 3);
-                try {
-                    tr.setSelection(TextSelection.near(tr.doc.resolve(insertPos)));
-                } catch { /* Keep default selection */ }
-                dispatch(tr);
+
+                const { $from, from, to } = state.selection;
+                const tr = state.tr;
+                const isEmptyTopPara = $from.depth === 1
+                    && $from.parent.type === paraType
+                    && $from.parent.content.size === 0
+                    && from === to;
+                let anchorPos;
+                if (isEmptyTopPara) {
+                    const paraStart = $from.before(1);
+                    const paraEnd = $from.after(1);
+                    tr.replaceWith(paraStart, paraEnd, tableNode);
+                    anchorPos = paraStart;
+                } else {
+                    tr.replaceSelectionWith(tableNode);
+                    anchorPos = tr.mapping.map(from, -1);
+                }
+
+                let foundTablePos = -1;
+                tr.doc.nodesBetween(
+                    Math.max(0, anchorPos - 2),
+                    Math.min(tr.doc.content.size, anchorPos + tableNode.nodeSize + 4),
+                    (node, pos) => {
+                        if (node.type === tableType && foundTablePos < 0) {
+                            foundTablePos = pos;
+                            return false;
+                        }
+                        return undefined;
+                    }
+                );
+
+                if (foundTablePos >= 0) {
+                    const insertedTable = tr.doc.nodeAt(foundTablePos);
+                    const tableAfter = foundTablePos + (insertedTable ? insertedTable.nodeSize : tableNode.nodeSize);
+                    if (tableAfter >= tr.doc.content.size) {
+                        tr.insert(tableAfter, paraType.create());
+                    }
+                    try {
+                        tr.setSelection(TextSelection.near(tr.doc.resolve(foundTablePos + 3)));
+                    } catch { /* Keep default selection */ }
+                }
+
+                dispatch(tr.scrollIntoView());
                 return true;
             },
             addRowBefore: () => ({ state, dispatch }) => addRowBefore(state, dispatch),
@@ -192,8 +406,11 @@ export const OyisoTable = Node.create({
             addColumnBefore: () => ({ state, dispatch }) => addColumnBefore(state, dispatch),
             addColumnAfter: () => ({ state, dispatch }) => addColumnAfter(state, dispatch),
             deleteColumn: () => ({ state, dispatch }) => deleteColumn(state, dispatch),
-            toggleHeaderRow: () => ({ state, dispatch }) => toggleHeaderRow(state, dispatch),
+            toggleHeaderRow: () => ({ state, dispatch }) => toggleHeader('row')(state, dispatch),
+            mergeCells: () => ({ state, dispatch }) => mergeCells(state, dispatch),
+            splitCell: () => ({ state, dispatch }) => splitCell(state, dispatch),
             deleteTable: () => ({ state, dispatch }) => deleteTable(state, dispatch),
+            exitTable: () => ({ state, dispatch }) => exitTableAfter(state, dispatch),
             goToNextTableCell: direction => ({ state, dispatch }) => goToNextCell(direction)(state, dispatch),
         };
     },
@@ -202,7 +419,6 @@ export const OyisoTable = Node.create({
 export const OyisoTableRow = Node.create({
     name: 'tableRow',
     content: '(tableCell | tableHeader)+',
-    tableRole: 'row',
 
     parseHTML() {
         return [{ tag: 'tr' }];
@@ -233,16 +449,30 @@ function cellAttrs() {
         },
         colwidth: {
             default: null,
-            parseHTML: () => null,
-            renderHTML: () => ({}),
+            parseHTML: el => {
+                const raw = el.getAttribute('colwidth');
+                if (!raw) return null;
+                const widths = raw.split(',').map(v => Number(v)).filter(n => Number.isFinite(n) && n > 0);
+                return widths.length ? widths : null;
+            },
+            renderHTML: attrs => {
+                if (!Array.isArray(attrs.colwidth) || !attrs.colwidth.length) return {};
+                const valid = attrs.colwidth.filter(n => Number.isFinite(n) && n > 0);
+                if (!valid.length) return {};
+                return {
+                    colwidth: valid.join(','),
+                    ...(valid.length === 1 ? { style: `width: ${Math.round(valid[0])}px;` } : {}),
+                };
+            },
         },
     };
 }
 
+const CELL_CONTENT_EXPR = '(paragraph | heading | bulletList | orderedList | blockquote | codeBlock | horizontalRule | image)+';
+
 export const OyisoTableHeader = Node.create({
     name: 'tableHeader',
-    content: 'block+',
-    tableRole: 'header_cell',
+    content: CELL_CONTENT_EXPR,
     isolating: true,
 
     addAttributes: cellAttrs,
@@ -258,8 +488,7 @@ export const OyisoTableHeader = Node.create({
 
 export const OyisoTableCell = Node.create({
     name: 'tableCell',
-    content: 'block+',
-    tableRole: 'cell',
+    content: CELL_CONTENT_EXPR,
     isolating: true,
 
     addAttributes: cellAttrs,
@@ -361,7 +590,7 @@ export const OyisoHighlight = Mark.create({
                 default: '#fef08a',
                 parseHTML: el => el.style?.backgroundColor || '#fef08a',
                 renderHTML: attrs => ({
-                    style: `background-color: ${attrs.color || '#fef08a'}; border-radius: 3px; padding: 0 2px;`,
+                    style: `background-color: ${attrs.color || '#fef08a'}; color: inherit; border-radius: 3px; padding: 0 2px;`,
                 }),
             },
         };

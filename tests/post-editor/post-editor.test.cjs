@@ -96,12 +96,53 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     await new Promise(r => setTimeout(r, 20));
     assert.equal(document.querySelector('.oyiso-pe-notice'), null, 'complex notice dismisses');
 
-    // Insert 3x3 table via toolbar button and verify contextual table bar + textarea sync
+    // Insert 3x3 table via toolbar button and verify contextual table bar, real table commands & textarea sync
     document.querySelector('button[aria-label="插入表格 (3×3)"]').click();
     await new Promise(r => setTimeout(r, 50));
     const textarea = document.getElementById('content');
     assert.match(textarea.value, /<table[\s\S]*<th[\s\S]*<td/, 'inserted table syncs HTML into #content');
-    assert.ok(document.querySelector('[data-oyiso-pe-table-bar]'), 'table context bar appears when cursor is inside table');
+    const tableBar = document.querySelector('[data-oyiso-pe-table-bar]');
+    assert.ok(tableBar, 'table context bar appears when cursor is inside table');
+    assert.equal(document.querySelector('button[aria-label="当前位于表格内"]')?.disabled, true, 'cannot nest another table while cursor is inside a table');
+
+    const getTableCounts = () => {
+        const tbl = document.querySelector('.oyiso-pe-canvas .ProseMirror table');
+        if (!tbl) return { rows: 0, cols: 0, ths: 0 };
+        const rows = tbl.querySelectorAll('tr');
+        return {
+            rows: rows.length,
+            cols: rows[0] ? rows[0].querySelectorAll('th, td').length : 0,
+            ths: tbl.querySelectorAll('th').length,
+        };
+    };
+    const clickTableChip = text => {
+        const btn = Array.from(document.querySelectorAll('[data-oyiso-pe-table-bar] button')).find(b => b.textContent.includes(text));
+        assert.ok(btn, `table chip "${text}" exists`);
+        btn.click();
+    };
+
+    assert.deepEqual(getTableCounts(), { rows: 3, cols: 3, ths: 3 }, 'initial table is 3x3 with 3 header cells');
+    clickTableChip('表头行');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().ths, 0, '表头行 toggles header row off');
+    clickTableChip('表头行');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().ths, 3, '表头行 toggles header row back on');
+    clickTableChip('后插行');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().rows, 4, '后插行 adds a row');
+    clickTableChip('删行');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().rows, 3, '删行 deletes a row');
+    clickTableChip('右插列');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().cols, 4, '右插列 adds a column');
+    clickTableChip('删列');
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(getTableCounts().cols, 3, '删列 deletes a column');
+    clickTableChip('删表');
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(getTableCounts().rows, 0, '删表 removes the table completely');
 
     // Mock wp.media picker and insert image
     window.wp = {
@@ -201,8 +242,26 @@ test('Oyiso post editor mounts Tiptap canvas, syncs visual/HTML modes, inserts t
     pointerClick(colorBtn);
     await new Promise(r => setTimeout(r, 30));
 
-    // CSS enforces unified Oyiso blue ring, shared segmented slider, OverlayScrollbars theme, neutralizes WP a:focus rings, and hides legacy #wp-content-wrap cleanly
+    // Collapsed cursor link insertion with schemeless URL works cleanly via sanitizeSafeUrl
+    const linkTrigger = document.querySelector('button[aria-label="插入或编辑链接"]');
+    pointerClick(linkTrigger);
+    await new Promise(r => setTimeout(r, 40));
+    const linkInput = document.querySelector('.oyiso-rich-editor-link-input');
+    assert.ok(linkInput, 'link popover opens');
+    assert.equal(linkInput.type, 'text', 'link input avoids native type="url" blocking schemeless/relative URLs');
+    const inputSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    inputSetter.call(linkInput, 'example.com');
+    linkInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 20));
+    linkInput.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(r => setTimeout(r, 40));
+    assert.match(textarea.value, /<a[^>]+href="https:\/\/example\.com"[^>]*>https:\/\/example\.com<\/a>/, 'collapsed cursor link inserts clickable sanitized link');
+
+    // CSS enforces unified Oyiso blue ring, sticky header stack, clean table borders/cell spacing, mark color inherit, shared segmented slider, OverlayScrollbars theme, neutralizes WP a:focus rings, and hides legacy #wp-content-wrap cleanly
     assert.match(editorCss, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\)/);
+    assert.match(editorCss, /\.oyiso-pe-sticky-head\s*\{/);
+    assert.match(editorCss, /th > p:last-child,\s*\.oyiso-pe-canvas \.ProseMirror td > p:last-child/);
+    assert.match(editorCss, /\.oyiso-pe-canvas \.ProseMirror mark\s*\{[\s\S]*color:\s*inherit/);
     assert.match(editorCss, /\.oyiso-pe-shell \.oyiso-segmented-slider\s*\{/);
     assert.match(editorCss, /\.os-theme-oyiso\s*\{/);
     assert.match(editorCss, /\.oyiso-pe-slash-scroll\s*\{/);

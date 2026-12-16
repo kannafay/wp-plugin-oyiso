@@ -1,6 +1,7 @@
 import { createRoot, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
@@ -34,6 +35,8 @@ import {
     Rows3,
     Strikethrough,
     Table as TableIcon,
+    TableCellsMerge,
+    TableCellsSplit,
     Trash2,
     TriangleAlert,
     Underline,
@@ -62,6 +65,8 @@ import {
     OyisoTextAlign,
     OyisoTextColor,
     countDocumentStats,
+    hasTableHeaderRow,
+    isCellSelection,
     sanitizeSafeUrl,
 } from './extensions';
 
@@ -184,8 +189,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const [, setTick] = useState(0);
 
     const rootRef = useRef(null);
+    const stickyHeadRef = useRef(null);
     const canvasRef = useRef(null);
     const slashViewportRef = useRef(null);
+    const blurTimerRef = useRef(null);
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
     const lastSyncedRef = useRef(initialHtml);
@@ -238,6 +245,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             setTick(t => t + 1);
         },
         onSelectionUpdate({ editor: ed }) {
+            if (blurTimerRef.current) {
+                window.clearTimeout(blurTimerRef.current);
+                blurTimerRef.current = null;
+            }
             setTick(t => t + 1);
 
             if (ed.isActive('image')) {
@@ -249,13 +260,29 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 try {
                     const coords = ed.view.coordsAtPos(slash.from);
                     const rootRect = rootRef.current.getBoundingClientRect();
+                    const headRect = stickyHeadRef.current?.getBoundingClientRect();
+                    const headerBottomLocal = headRect ? Math.max(44, headRect.bottom - rootRect.top) : 44;
+                    const headerBottomScreen = headRect ? headRect.bottom : rootRect.top + 44;
+                    const estimatedMenuH = 314;
+                    const spaceBelow = window.innerHeight - coords.bottom - 12;
+                    const spaceAbove = coords.top - headerBottomScreen - 12;
+                    let top;
+                    let maxHeight = 312;
+                    if (spaceBelow < 220 && spaceAbove > spaceBelow) {
+                        maxHeight = Math.max(150, Math.min(312, Math.floor(spaceAbove)));
+                        top = Math.max(headerBottomLocal + 6, coords.top - rootRect.top - Math.min(estimatedMenuH, maxHeight) - 6);
+                    } else {
+                        maxHeight = Math.max(150, Math.min(312, Math.floor(spaceBelow > 0 ? spaceBelow : 312)));
+                        top = Math.max(headerBottomLocal + 6, coords.bottom - rootRect.top + 6);
+                    }
                     setSlashState(prev => ({
                         query: slash.query,
                         from: slash.from,
                         to: slash.to,
                         index: prev && prev.query === slash.query ? prev.index : 0,
-                        top: Math.max(48, coords.bottom - rootRect.top + 6),
-                        left: Math.max(12, Math.min(rootRect.width - 244, coords.left - rootRect.left)),
+                        top,
+                        maxHeight,
+                        left: Math.max(12, Math.min(rootRect.width - 252, coords.left - rootRect.left)),
                     }));
                 } catch {
                     setSlashState(null);
@@ -265,14 +292,27 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             }
 
             const { selection } = ed.state;
-            if (!selection.empty && !ed.isActive('image') && !ed.isActive('codeBlock') && rootRef.current) {
+            if (
+                selection instanceof TextSelection
+                && !selection.empty
+                && !isCellSelection(selection)
+                && !ed.isActive('image')
+                && !ed.isActive('codeBlock')
+                && rootRef.current
+            ) {
                 try {
                     const start = ed.view.coordsAtPos(selection.from);
                     const end = ed.view.coordsAtPos(selection.to);
                     const rootRect = rootRef.current.getBoundingClientRect();
+                    const headRect = stickyHeadRef.current?.getBoundingClientRect();
+                    const headerBottomLocal = headRect ? Math.max(44, headRect.bottom - rootRect.top) : 44;
                     const center = (start.left + end.right) / 2 - rootRect.left;
+                    const aboveTop = start.top - rootRect.top - 46;
+                    const top = aboveTop >= headerBottomLocal + 6
+                        ? aboveTop
+                        : end.bottom - rootRect.top + 8;
                     setBubbleState({
-                        top: Math.max(8, start.top - rootRect.top - 46),
+                        top,
                         left: Math.max(132, Math.min(rootRect.width - 132, center)),
                     });
                 } catch {
@@ -282,11 +322,22 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 setBubbleState(null);
             }
         },
+        onFocus() {
+            if (blurTimerRef.current) {
+                window.clearTimeout(blurTimerRef.current);
+                blurTimerRef.current = null;
+            }
+        },
         onTransaction() {
             setTick(t => t + 1);
         },
         onBlur() {
-            window.setTimeout(() => setBubbleState(null), 160);
+            if (blurTimerRef.current) window.clearTimeout(blurTimerRef.current);
+            blurTimerRef.current = window.setTimeout(() => {
+                blurTimerRef.current = null;
+                setBubbleState(null);
+                setSlashState(null);
+            }, 140);
         },
     });
 
@@ -441,6 +492,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             const files = Array.from(event.clipboardData?.files || []).filter(f => f.type?.startsWith('image/'));
             if (!files.length) return;
             event.preventDefault();
+            event.stopPropagation();
             files.forEach(file => uploadImageFile(file));
         };
         const onDrop = event => {
@@ -448,15 +500,39 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
             const files = Array.from(event.dataTransfer?.files || []).filter(f => f.type?.startsWith('image/'));
             if (!files.length) return;
             event.preventDefault();
+            event.stopPropagation();
             files.forEach(file => uploadImageFile(file));
         };
-        el.addEventListener('paste', onPaste);
-        el.addEventListener('drop', onDrop);
+        el.addEventListener('paste', onPaste, true);
+        el.addEventListener('drop', onDrop, true);
         return () => {
-            el.removeEventListener('paste', onPaste);
-            el.removeEventListener('drop', onDrop);
+            el.removeEventListener('paste', onPaste, true);
+            el.removeEventListener('drop', onDrop, true);
         };
     }, [config.canUpload, uploadImageFile]);
+
+    // Dismiss floating overlays on outside mousedown or inner canvas scroll
+    useEffect(() => {
+        const onOutsideDown = event => {
+            if (!rootRef.current) return;
+            if (!rootRef.current.contains(event.target)) {
+                setSlashState(null);
+                setBubbleState(null);
+            }
+        };
+        const canvasEl = canvasRef.current;
+        const onCanvasScroll = () => {
+            setSlashState(null);
+            setBubbleState(null);
+        };
+        document.addEventListener('mousedown', onOutsideDown, true);
+        canvasEl?.addEventListener('scroll', onCanvasScroll, { passive: true });
+        return () => {
+            document.removeEventListener('mousedown', onOutsideDown, true);
+            canvasEl?.removeEventListener('scroll', onCanvasScroll);
+            if (blurTimerRef.current) window.clearTimeout(blurTimerRef.current);
+        };
+    }, []);
 
     const slashItems = useMemo(() => [
         {
@@ -543,14 +619,16 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
 
     const filteredSlash = useMemo(() => {
         if (!slashState) return [];
+        const insideTable = Boolean(editor?.isActive('table'));
+        const base = insideTable ? slashItems.filter(item => item.id !== 'table') : slashItems;
         const q = slashState.query.trim().toLowerCase();
-        if (!q) return slashItems;
-        return slashItems.filter(item =>
+        if (!q) return base;
+        return base.filter(item =>
             item.label.toLowerCase().includes(q)
             || item.keywords.toLowerCase().includes(q)
             || item.id.includes(q)
         );
-    }, [slashState, slashItems]);
+    }, [slashState, slashItems, editor]);
 
     const executeSlashItem = useCallback(item => {
         if (!editor || !slashState || !item) return;
@@ -621,6 +699,12 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         const safe = sanitizeSafeUrl(linkUrl);
         if (!safe) {
             editor.chain().focus().extendMarkRange('link').unsetLink().run();
+        } else if (editor.state.selection.empty && !editor.isActive('link')) {
+            editor.chain().focus().insertContent({
+                type: 'text',
+                text: safe,
+                marks: [{ type: 'link', attrs: { href: safe } }],
+            }).run();
         } else {
             editor.chain().focus().extendMarkRange('link').setLink({ href: safe }).run();
         }
@@ -683,8 +767,14 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const showRemoveLink = linkOpen ? hasLink : lastPopoverHasLinkRef.current;
 
     const inTable = Boolean(isVisual && editor?.isActive('table'));
+    const hasHeaderRow = inTable ? hasTableHeaderRow(editor) : false;
+    const canMergeCells = Boolean(inTable && editor?.can().mergeCells());
+    const canSplitCell = Boolean(inTable && editor?.can().splitCell());
     const inImage = Boolean(isVisual && editor?.isActive('image'));
     const inCodeBlock = Boolean(isVisual && editor?.isActive('codeBlock'));
+    const activeTextColor = String(editor?.getAttributes('textColor')?.color || '').toLowerCase();
+    const activeHighlightColor = String(editor?.getAttributes('highlight')?.color || '').toLowerCase();
+    const anyPopoverOpen = colorOpen || linkOpen || alignOpen || outlineOpen || switchOpen || imageUrlOpen;
     const activeHeadingLevel = [1, 2, 3, 4].find(l => editor?.isActive('heading', { level: l })) || 0;
     const blockTypeValue = activeHeadingLevel ? `h${activeHeadingLevel}` : 'p';
     const stats = countDocumentStats(isVisual ? (editor?.getText({ blockSeparator: '\n' }) || '') : htmlSource.replace(/<[^>]+>/g, ' '));
@@ -702,6 +792,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 data-oyiso-post-editor="ready"
                 data-mode={mode}
             >
+                <div ref={stickyHeadRef} className="oyiso-pe-sticky-head">
                 <div className="oyiso-pe-toolbar oyiso-rich-editor-toolbar" role="toolbar" aria-label="文章编辑工具栏">
                     <div className="oyiso-rich-editor-tools">
                         <SettingsSelect
@@ -783,8 +874,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                                     <button
                                                         type="button"
                                                         className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
+                                                        data-active={item.color && activeTextColor === item.color.toLowerCase() ? 'true' : undefined}
                                                         aria-label={item.label}
                                                         style={item.color ? { background: item.color } : undefined}
+                                                        onMouseDown={e => e.preventDefault()}
                                                         onClick={() => {
                                                             if (item.color) editor?.chain().focus().setTextColor(item.color).run();
                                                             else editor?.chain().focus().unsetTextColor().run();
@@ -803,8 +896,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                                     <button
                                                         type="button"
                                                         className={`oyiso-pe-swatch ${!item.color ? 'is-reset' : ''}`}
+                                                        data-active={item.color && activeHighlightColor === item.color.toLowerCase() ? 'true' : undefined}
                                                         aria-label={item.label}
                                                         style={item.color ? { background: item.color } : undefined}
+                                                        onMouseDown={e => e.preventDefault()}
                                                         onClick={() => {
                                                             if (item.color) editor?.chain().focus().setHighlight(item.color).run();
                                                             else editor?.chain().focus().unsetHighlight().run();
@@ -849,9 +944,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                         className="oyiso-rich-editor-link-popover"
                                         aria-label="设置链接地址"
                                     >
-                                        <form onSubmit={applyLink} className="oyiso-rich-editor-link-row">
+                                        <form onSubmit={applyLink} noValidate className="oyiso-rich-editor-link-row">
                                             <SettingsInput
-                                                type="url"
+                                                type="text"
+                                                inputMode="url"
                                                 className="oyiso-rich-editor-link-input"
                                                 placeholder="https://example.com"
                                                 value={linkUrl}
@@ -976,9 +1072,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                         className="oyiso-rich-editor-link-popover"
                                         aria-label="插入图片地址"
                                     >
-                                        <form onSubmit={applyImageUrl} className="oyiso-rich-editor-link-row">
+                                        <form onSubmit={applyImageUrl} noValidate className="oyiso-rich-editor-link-row">
                                             <SettingsInput
-                                                type="url"
+                                                type="text"
+                                                inputMode="url"
                                                 className="oyiso-rich-editor-link-input"
                                                 placeholder="输入图片地址 https://..."
                                                 value={imageUrl}
@@ -995,8 +1092,8 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         </Popover.Root>
 
                         <ToolbarButton
-                            label="插入表格 (3×3)"
-                            disabled={!isVisual || !editor}
+                            label={inTable ? '当前位于表格内' : '插入表格 (3×3)'}
+                            disabled={!isVisual || !editor || inTable}
                             active={inTable}
                             onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
                         >
@@ -1205,30 +1302,46 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         <span className="oyiso-pe-context-title">
                             <TableIcon size={13} aria-hidden="true" /> 表格
                         </span>
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowBefore().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addRowBefore().run()}>
                             <Rows3 size={12.5} aria-hidden="true" /> 前插行
                         </button>
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addRowAfter().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addRowAfter().run()}>
                             <Plus size={12.5} aria-hidden="true" /> 后插行
                         </button>
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteRow().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().deleteRow().run()}>
                             删行
                         </button>
                         <span className="oyiso-rich-editor-sep" aria-hidden="true" />
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnBefore().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addColumnBefore().run()}>
                             <Columns3 size={12.5} aria-hidden="true" /> 左插列
                         </button>
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().addColumnAfter().run()}>
                             <Plus size={12.5} aria-hidden="true" /> 右插列
                         </button>
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().deleteColumn().run()}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().deleteColumn().run()}>
                             删列
                         </button>
                         <span className="oyiso-rich-editor-sep" aria-hidden="true" />
-                        <button type="button" className="oyiso-pe-chip" onClick={() => editor.chain().focus().toggleHeaderRow().run()}>
+                        <button
+                            type="button"
+                            className="oyiso-pe-chip"
+                            data-active={hasHeaderRow ? 'true' : undefined}
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+                        >
                             表头行
                         </button>
-                        <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteTable().run()}>
+                        {canMergeCells ? (
+                            <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().mergeCells().run()}>
+                                <TableCellsMerge size={12.5} aria-hidden="true" /> 合并
+                            </button>
+                        ) : null}
+                        {canSplitCell ? (
+                            <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().splitCell().run()}>
+                                <TableCellsSplit size={12.5} aria-hidden="true" /> 拆分
+                            </button>
+                        ) : null}
+                        <button type="button" className="oyiso-pe-chip is-danger" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>
                             <Trash2 size={12.5} aria-hidden="true" /> 删表
                         </button>
                     </div>
@@ -1252,6 +1365,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 type="button"
                                 className="oyiso-pe-chip"
                                 data-active={currentImageAlign === opt.value ? 'true' : undefined}
+                                onMouseDown={e => e.preventDefault()}
                                 onClick={() => editor.chain().focus().updateImageAttrs({ align: opt.value }).run()}
                             >
                                 {opt.label}
@@ -1268,10 +1382,10 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                                 editor.commands.updateImageAttrs({ alt: e.target.value });
                             }}
                         />
-                        <button type="button" className="oyiso-pe-chip" onClick={() => openMediaLibrary(true)}>
+                        <button type="button" className="oyiso-pe-chip" onMouseDown={e => e.preventDefault()} onClick={() => openMediaLibrary(true)}>
                             替换
                         </button>
-                        <button type="button" className="oyiso-pe-chip is-danger" onClick={() => editor.chain().focus().deleteSelection().run()}>
+                        <button type="button" className="oyiso-pe-chip is-danger" onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus().deleteSelection().run()}>
                             <Trash2 size={12.5} aria-hidden="true" /> 删除
                         </button>
                     </div>
@@ -1292,6 +1406,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                         />
                     </div>
                 ) : null}
+                </div>
 
                 {/* Editor Surface */}
                 <div
@@ -1316,7 +1431,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 </div>
 
                 {/* Floating Selection Bubble */}
-                {isVisual && bubbleState && !slashState ? (
+                {isVisual && bubbleState && !slashState && !anyPopoverOpen ? (
                     <div
                         className="oyiso-pe-bubble"
                         style={{ top: `${bubbleState.top}px`, left: `${bubbleState.left}px` }}
@@ -1379,7 +1494,13 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                             data-active={editor?.isActive('highlight') ? 'true' : undefined}
                             aria-label="高亮"
                             onMouseDown={e => e.preventDefault()}
-                            onClick={() => editor?.chain().focus().toggleHighlight('#fef08a').run()}
+                            onClick={() => {
+                                if (editor?.isActive('highlight')) {
+                                    editor.chain().focus().unsetHighlight().run();
+                                } else {
+                                    editor?.chain().focus().setHighlight('#fef08a').run();
+                                }
+                            }}
                         >
                             <Highlighter size={13.5} strokeWidth={2} />
                         </button>
@@ -1408,6 +1529,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                     >
                         <OverlayScrollBox
                             className="oyiso-pe-slash-scroll"
+                            style={{ maxBlockSize: `${slashState.maxHeight || 312}px` }}
                             viewportClassName="oyiso-pe-slash-viewport"
                             contentClassName="oyiso-pe-slash-content"
                             viewportRef={slashViewportRef}
