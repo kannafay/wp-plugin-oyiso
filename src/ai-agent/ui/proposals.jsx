@@ -1,6 +1,6 @@
 import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
 import { Code2, ExternalLink, FileText, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
-import { AgentCheckbox } from './panel-layout';
+import { AgentCheckbox, SmoothDetails } from './panel-layout';
 
 export const proposalFieldLabels = {
     description: '长描述', short_description: '短描述', seo_title: 'SEO 标题',
@@ -89,13 +89,16 @@ function FieldDiff({ field, before, after, pending, html, sourceAllowed, content
     ) : null;
 
     return (
-        <details className="oyiso-agent-field-diff" open={pending}>
-            <summary>
+        <SmoothDetails
+            className="oyiso-agent-field-diff"
+            open={pending}
+            summary={(
                 <span className="oyiso-agent-field-summary-main">
                     <span className="oyiso-agent-field-label">{proposalFieldLabels[field] || field}</span>
                     <span className={`oyiso-agent-field-badge is-${badge.tone}`}>{badge.label}</span>
                 </span>
-            </summary>
+            )}
+        >
             <div className="oyiso-agent-field-body">
                 {!hasBefore ? (
                     <div className="oyiso-agent-diff-columns is-single">
@@ -125,7 +128,7 @@ function FieldDiff({ field, before, after, pending, html, sourceAllowed, content
                     </div>
                 )}
             </div>
-        </details>
+        </SmoothDetails>
     );
 }
 
@@ -352,16 +355,19 @@ function ToolPreview({ action }) {
             <div className="oyiso-agent-tool-meta">
                 <code>{action.name}</code>
             </div>
-            <details className="oyiso-agent-field-diff" open={action.status === 'pending'}>
-                <summary>
+            <SmoothDetails
+                className="oyiso-agent-field-diff"
+                open={action.status === 'pending'}
+                summary={(
                     <span className="oyiso-agent-field-summary-main">
                         <span className="oyiso-agent-field-label">操作参数</span>
                     </span>
-                </summary>
+                )}
+            >
                 <div className="oyiso-agent-field-body">
                     <pre className="oyiso-agent-mcp-result">{parameters}</pre>
                 </div>
-            </details>
+            </SmoothDetails>
         </>
     );
 }
@@ -380,16 +386,18 @@ function ToolCard({ change: action, index, view, commands }) {
         <Proposal item={action} kind={kind} iconKind={iconKind} index={index} title={action.label} status={mcpStates[action.status] || action.status}>
             <ToolPreview action={action} />
             {action.result ? (
-                <details className="oyiso-agent-field-diff">
-                    <summary>
+                <SmoothDetails
+                    className="oyiso-agent-field-diff"
+                    summary={(
                         <span className="oyiso-agent-field-summary-main">
                             <span className="oyiso-agent-field-label">执行结果</span>
                         </span>
-                    </summary>
+                    )}
+                >
                     <div className="oyiso-agent-field-body">
                         <pre className="oyiso-agent-mcp-result">{action.result}</pre>
                     </div>
-                </details>
+                </SmoothDetails>
             ) : null}
             {action.status === 'pending' ? (
                 <div className="oyiso-agent-change-footer">
@@ -491,9 +499,14 @@ function groupCards(view, commands, messages) {
                     <h3 data-agent-change-heading={kind}>{label}</h3>
                     {matches.map(card => card.element)}
                     {kind === 'content' && historical.length ? (
-                        <details key={view.run?.id} className="oyiso-agent-change-history" data-agent-content-history={view.run?.id}>
-                            <summary>历史方案（{historical.length}）</summary>{historical}
-                        </details>
+                        <SmoothDetails
+                            key={view.run?.id}
+                            className="oyiso-agent-change-history"
+                            data-agent-content-history={view.run?.id}
+                            summary={`历史方案（${historical.length}）`}
+                        >
+                            <div className="oyiso-agent-change-history-body">{historical}</div>
+                        </SmoothDetails>
                     ) : null}
                 </Fragment>
             );

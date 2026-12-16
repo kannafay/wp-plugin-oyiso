@@ -1,6 +1,6 @@
 import { createRoot, flushSync } from '@wordpress/element';
 import { Eye, ListChecks, RefreshCw, Square, Trash2, X } from 'lucide-react';
-import { AgentCheckbox, IconButton } from './panel-layout';
+import { AgentCheckbox, AgentTooltip, AgentTooltipProvider, IconButton } from './panel-layout';
 import { SettingsEmptyState } from '../../admin/ui/empty-state';
 import { SettingsTooltip, SettingsTooltipProvider } from '../../admin/ui/form-controls';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
@@ -76,27 +76,29 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         const inlineTools = (
             <div className="oyiso-agent-history-row-actions">
                 {['queued', 'running', 'waiting'].includes(item.status) ? (
+                    <AgentTooltip content="取消任务" side="top" disabled={cancelling.has(item.id)}>
+                        <button
+                            type="button"
+                            className="oyiso-agent-icon-button"
+                            aria-label="取消任务"
+                            disabled={cancelling.has(item.id)}
+                            onClick={() => callbacks.cancel(item.id)}
+                        >
+                            <Square aria-hidden="true" />
+                        </button>
+                    </AgentTooltip>
+                ) : null}
+                <AgentTooltip content="删除对话" side="top">
                     <button
                         type="button"
                         className="oyiso-agent-icon-button"
-                        title="取消任务"
-                        aria-label="取消任务"
-                        disabled={cancelling.has(item.id)}
-                        onClick={() => callbacks.cancel(item.id)}
+                        aria-label={`删除对话：${item.title}`}
+                        data-agent-history-remove={item.id}
+                        onClick={event => callbacks.remove(item.id, event.currentTarget)}
                     >
-                        <Square aria-hidden="true" />
+                        <Trash2 aria-hidden="true" />
                     </button>
-                ) : null}
-                <button
-                    type="button"
-                    className="oyiso-agent-icon-button"
-                    title={`删除对话：${item.title}`}
-                    aria-label={`删除对话：${item.title}`}
-                    data-agent-history-remove={item.id}
-                    onClick={event => callbacks.remove(item.id, event.currentTarget)}
-                >
-                    <Trash2 aria-hidden="true" />
-                </button>
+                </AgentTooltip>
             </div>
         );
         return (
@@ -236,7 +238,8 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
 
     if (inline) {
         return (
-            <div className="oyiso-agent-history-inner">
+            <AgentTooltipProvider>
+                <div className="oyiso-agent-history-inner">
                 <div className="oyiso-agent-history-heading">
                     <h3 id="oyiso-agent-history-title">对话记录</h3>
                     <IconButton
@@ -307,6 +310,7 @@ export function HistoryView({ inline, state, callbacks, onClose }) {
                     aria-controls="oyiso-agent-panel-history"
                 />
             </div>
+            </AgentTooltipProvider>
         );
     }
 

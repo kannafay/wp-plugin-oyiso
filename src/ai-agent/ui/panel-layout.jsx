@@ -1,8 +1,10 @@
-import { flushSync, memo, useState } from '@wordpress/element';
+import { flushSync, memo, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { ArrowUp, Check, CircleAlert, FileText, Info, Minus, Paperclip, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
+
+const DETAILS_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 function syncUpdate(fn) {
     try {
@@ -74,6 +76,125 @@ export function AgentTooltip({ content, side = 'top', align = 'center', sideOffs
     );
 }
 
+export function SmoothDetails({ open, className, summary, children, clipClassName = 'oyiso-agent-details-clip', onToggle, ...props }) {
+    const detailsRef = useRef(null);
+    const clipRef = useRef(null);
+    const animRef = useRef(null);
+    const prevOpenRef = useRef(open);
+
+    useEffect(() => () => {
+        if (animRef.current) {
+            animRef.current.cancel();
+            animRef.current = null;
+        }
+    }, []);
+
+    const animateState = nextOpen => {
+        const details = detailsRef.current;
+        const clip = clipRef.current;
+        if (!details) return;
+        if (!clip || typeof clip.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            delete details.dataset.closing;
+            details.open = nextOpen;
+            return;
+        }
+        const liveHeight = animRef.current ? clip.getBoundingClientRect().height : null;
+        if (animRef.current) {
+            animRef.current.cancel();
+            animRef.current = null;
+        }
+        if (nextOpen) {
+            delete details.dataset.closing;
+            details.open = true;
+            const startHeight = liveHeight !== null ? liveHeight : 0;
+            const endHeight = clip.scrollHeight;
+            if (Math.abs(endHeight - startHeight) <= 0.5) return;
+            const startOpacity = endHeight > 0 ? Math.min(1, startHeight / endHeight) : 0;
+            const anim = clip.animate(
+                [
+                    { height: `${startHeight}px`, opacity: startOpacity },
+                    { height: `${endHeight}px`, opacity: 1 },
+                ],
+                { duration: 240, easing: DETAILS_EASING }
+            );
+            animRef.current = anim;
+            const done = () => {
+                if (animRef.current === anim) animRef.current = null;
+            };
+            anim.addEventListener('finish', done, { once: true });
+            anim.addEventListener('cancel', done, { once: true });
+        } else {
+            const startHeight = liveHeight !== null ? liveHeight : clip.getBoundingClientRect().height;
+            if (startHeight <= 0.5) {
+                delete details.dataset.closing;
+                details.open = false;
+                return;
+            }
+            details.dataset.closing = '';
+            const anim = clip.animate(
+                [
+                    { height: `${startHeight}px`, opacity: 1 },
+                    { height: '0px', opacity: 0 },
+                ],
+                { duration: 190, easing: DETAILS_EASING }
+            );
+            animRef.current = anim;
+            anim.addEventListener('finish', () => {
+                if (animRef.current !== anim) return;
+                animRef.current = null;
+                delete details.dataset.closing;
+                details.open = false;
+            }, { once: true });
+            anim.addEventListener('cancel', () => {
+                if (animRef.current === anim) animRef.current = null;
+            }, { once: true });
+        }
+    };
+
+    useLayoutEffect(() => {
+        if (open === undefined || prevOpenRef.current === open) return;
+        prevOpenRef.current = open;
+        const details = detailsRef.current;
+        if (!details) return;
+        const currentlyOpen = details.open && !details.hasAttribute('data-closing');
+        if (currentlyOpen !== Boolean(open)) {
+            animateState(Boolean(open));
+        }
+    }, [open]);
+
+    const handleSummaryMouseDown = event => {
+        if (event.detail > 1) event.preventDefault();
+    };
+
+    const handleSummaryClick = event => {
+        const details = detailsRef.current;
+        const clip = clipRef.current;
+        if (!details || !clip || typeof clip.animate !== 'function') return;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+        event.preventDefault();
+        const wasClosing = details.hasAttribute('data-closing');
+        const currentlyOpen = details.open && !wasClosing;
+        animateState(!currentlyOpen);
+    };
+
+    return (
+        <details
+            ref={detailsRef}
+            className={className}
+            open={open === undefined ? undefined : Boolean(prevOpenRef.current)}
+            onToggle={onToggle}
+            {...props}
+        >
+            <summary onMouseDown={handleSummaryMouseDown} onClick={handleSummaryClick}>
+                {summary}
+            </summary>
+            <div ref={clipRef} className={clipClassName}>
+                {children}
+            </div>
+        </details>
+    );
+}
+
 export function IconButton({ icon: Icon, label, tooltipSide = 'bottom', ...props }) {
     return (
         <AgentTooltip content={label} side={tooltipSide} disabled={props.disabled}>
@@ -116,10 +237,14 @@ const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHid
             viewportClassName="oyiso-agent-scroll"
             options={{ scrollbars: { autoHide: 'leave', autoHideDelay: 600 } }}
         >
-            <details className="oyiso-agent-legacy-proposals" data-agent-legacy-proposals hidden={legacyProposalsHidden}>
-                <summary>早期操作方案</summary>
+            <SmoothDetails
+                className="oyiso-agent-legacy-proposals"
+                data-agent-legacy-proposals=""
+                hidden={legacyProposalsHidden}
+                summary="早期操作方案"
+            >
                 <div data-agent-changes className="oyiso-agent-changes" />
-            </details>
+            </SmoothDetails>
             <div className="oyiso-agent-messages" data-agent-messages role="log" aria-label="对话内容" aria-live="polite" />
         </OverlayScrollBox>
     );

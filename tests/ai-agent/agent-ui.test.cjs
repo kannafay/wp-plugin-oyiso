@@ -4389,3 +4389,63 @@ test('markdown fenced code blocks display language header and copy code text on 
     assert.equal(copyBtn.classList.contains('is-copied'), true);
     assert.equal(copyBtn.getAttribute('aria-label'), '已复制');
 });
+
+test('proposal field disclosures animate height smoothly and support mid-close reversal', async t => {
+    const change = {
+        ...proposal(),
+        before: { description: '' },
+        after: { description: '<p>Animated diff body</p>' },
+        status: 'pending',
+    };
+    const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', changes: [change] }) : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    }, { motion: true });
+    await settle();
+    const diff = f.$(`[data-agent-proposal-id="${change.id}"] .oyiso-agent-field-diff`);
+    const summary = diff.querySelector('summary');
+    const clip = diff.querySelector('.oyiso-agent-details-clip');
+    const anims = [];
+    let currentHeight = 140;
+    Object.defineProperty(clip, 'scrollHeight', { configurable: true, get: () => 140 });
+    clip.getBoundingClientRect = () => ({ height: currentHeight });
+    clip.animate = (keyframes, opts) => {
+        const listeners = new Map();
+        const anim = {
+            keyframes,
+            opts,
+            cancel() { listeners.get('cancel')?.(); },
+            addEventListener(name, fn) { listeners.set(name, fn); },
+            finish() { listeners.get('finish')?.(); },
+        };
+        anims.push(anim);
+        return anim;
+    };
+
+    assert.equal(diff.open, true);
+    summary.click();
+    assert.equal(diff.hasAttribute('data-closing'), true);
+    assert.equal(diff.open, true, 'stays open until close animation finishes');
+    assert.equal(anims.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(anims[0].keyframes)), [
+        { height: '140px', opacity: 1 },
+        { height: '0px', opacity: 0 },
+    ]);
+
+    // Interrupt mid-close and reopen seamlessly from live height
+    currentHeight = 70;
+    summary.click();
+    assert.equal(diff.hasAttribute('data-closing'), false);
+    assert.equal(diff.open, true);
+    assert.equal(anims.length, 2);
+    assert.equal(anims[1].keyframes[0].height, '70px');
+    assert.equal(anims[1].keyframes[1].height, '140px');
+    anims[1].finish();
+
+    // Complete close cleanly
+    currentHeight = 140;
+    summary.click();
+    assert.equal(diff.hasAttribute('data-closing'), true);
+    anims[2].finish();
+    assert.equal(diff.hasAttribute('data-closing'), false);
+    assert.equal(diff.open, false);
+});
