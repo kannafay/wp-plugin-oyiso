@@ -111,6 +111,49 @@ export function insertShortcodeIntoEditor(shortcode, hintItems = null) {
     return false;
 }
 
+export function insertShortcodesIntoEditor(entries) {
+    const valid = (Array.isArray(entries) ? entries : [])
+        .map(entry => ({
+            shortcode: String(entry?.shortcode || '').trim(),
+            hintItems: Array.isArray(entry?.hintItems) ? entry.hintItems : null,
+        }))
+        .filter(entry => entry.shortcode);
+    if (valid.length === 0) return false;
+    if (valid.length === 1) {
+        return insertShortcodeIntoEditor(valid[0].shortcode, valid[0].hintItems);
+    }
+
+    // 1. Oyiso Post Editor (batch insert independent visual card blocks)
+    if (typeof window.oyisoPostEditorApi?.insertProductCardShortcodes === 'function') {
+        const ok = window.oyisoPostEditorApi.insertProductCardShortcodes(valid);
+        if (ok !== false) return true;
+    }
+
+    // 2. Gutenberg Block Editor (one core/shortcode block per product)
+    try {
+        const blockEditor = window.wp?.data?.dispatch?.('core/block-editor');
+        const createBlock = window.wp?.blocks?.createBlock;
+        if (blockEditor && typeof blockEditor.insertBlocks === 'function' && typeof createBlock === 'function') {
+            const blocks = valid.map(entry => createBlock('core/shortcode', { text: entry.shortcode }));
+            blockEditor.insertBlocks(blocks);
+            return true;
+        }
+    } catch { /* fallback below */ }
+
+    // 3. Classic TinyMCE visual mode
+    try {
+        const mce = window.tinymce?.get?.('content');
+        if (mce && typeof mce.isHidden === 'function' && !mce.isHidden()) {
+            mce.focus();
+            mce.execCommand('mceInsertContent', false, valid.map(entry => `<p>${entry.shortcode}</p>`).join('\n'));
+            return true;
+        }
+    } catch { /* fallback below */ }
+
+    // 4. Plain textarea#content
+    return insertShortcodeIntoEditor(valid.map(entry => entry.shortcode).join('\n\n'));
+}
+
 async function copyToClipboard(text) {
     if (navigator.clipboard?.writeText) {
         try {
@@ -163,6 +206,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     // Sync hidden input & notify Oyiso Post Editor live previews on every state update
     useEffect(() => {
         const nextVal = serializePayload(placement, sectionTitle, items);
+        window.oyisoPostProductCardsItems = items;
         if (hiddenInput && hiddenInput.value !== nextVal) {
             hiddenInput.value = nextVal;
             hiddenInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -340,11 +384,15 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
     }
 
     async function handleInsertAll() {
-        const code = config.shortcode || '[oyiso_product_cards]';
-        const inserted = insertShortcodeIntoEditor(code, items);
+        if (items.length === 0) return;
+        const entries = items.map(item => ({
+            shortcode: buildItemShortcode(item),
+            hintItems: [item],
+        }));
+        const inserted = insertShortcodesIntoEditor(entries);
         if (inserted) {
             flashInserted('all');
-        } else if (await copyToClipboard(code)) {
+        } else if (await copyToClipboard(entries.map(e => e.shortcode).join('\n'))) {
             flashInserted('all');
         }
     }
@@ -608,7 +656,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                     </div>
                     <div className="oyiso-ppc-mb-footer-right">
                         {items.length > 0 ? (
-                            <SettingsTooltip content={insertedKey === 'all' ? '已插入正文' : '将全部商品短代码插入正文光标处'}>
+                            <SettingsTooltip content={insertedKey === 'all' ? '已插入正文' : (items.length > 1 ? '将已选商品逐个插入为独立卡片（可分别拖拽和选样式）' : '将此商品独立插入正文光标处')}>
                                 <button
                                     type="button"
                                     className={`oyiso-ppc-mb-insert-all-btn ${insertedKey === 'all' ? 'is-inserted' : ''}`}
@@ -618,11 +666,11 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                                     {insertedKey === 'all'
                                         ? <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
                                         : <BetweenHorizontalEnd size={12.5} strokeWidth={2} aria-hidden="true" />}
-                                    <span>{insertedKey === 'all' ? '已插入' : '插入正文'}</span>
+                                    <span>{insertedKey === 'all' ? '已插入' : (items.length > 1 ? '逐个插入' : '插入正文')}</span>
                                 </button>
                             </SettingsTooltip>
                         ) : null}
-                        <SettingsTooltip content="点击复制短代码，可写入正文任意位置精准渲染">
+                        <SettingsTooltip content="点击复制组合短代码（合并展示全部已选商品）">
                             <button
                                 type="button"
                                 className={`oyiso-ppc-mb-code-btn ${copiedCode ? 'is-copied' : ''}`}

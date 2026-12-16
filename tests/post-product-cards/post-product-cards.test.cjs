@@ -134,11 +134,16 @@ test('Post Product Cards metabox searches products, selects specific variations,
     assert.deepEqual(payload.items[0], { product_id: 21912, variation_id: 21917, badge: '编辑推荐' });
     assert.deepEqual(payload.items[1], { product_id: 30001, variation_id: 0, badge: '' });
 
-    // One-click insert into Oyiso Post Editor (declarative single-item shortcode & all-items shortcode)
+    // One-click insert into Oyiso Post Editor (declarative single-item shortcode & batch independent cards)
     const insertedCalls = [];
+    const batchInsertedCalls = [];
     window.oyisoPostEditorApi = {
         insertProductCardShortcode(code, hints) {
             insertedCalls.push({ code, hints });
+            return true;
+        },
+        insertProductCardShortcodes(entries) {
+            batchInsertedCalls.push(entries);
             return true;
         },
     };
@@ -155,9 +160,18 @@ test('Post Product Cards metabox searches products, selects specific variations,
 
     const insertAllBtn = document.querySelector('button[aria-label="全部插入正文"]');
     assert.ok(insertAllBtn, 'footer exposes 全部插入正文 button when items exist');
+    assert.match(insertAllBtn.textContent, /逐个插入/, 'multiple selected products label footer action as 逐个插入');
     insertAllBtn.click();
     await new Promise(r => setTimeout(r, 20));
-    assert.equal(insertedCalls[1].code, '[oyiso_product_cards]', 'footer inserts full metabox shortcode');
+    assert.equal(batchInsertedCalls.length, 1, 'footer calls insertProductCardShortcodes for multiple items');
+    assert.deepEqual(
+        Array.from(batchInsertedCalls[0], e => e.shortcode),
+        [
+            '[oyiso_product_cards id="21912" variation="21917" badge="编辑推荐"]',
+            '[oyiso_product_cards id="30001"]',
+        ],
+        'inserts each selected product as its own independent single-product shortcode'
+    );
 
     // Fallback insertion directly into classic #content textarea when Oyiso editor API is absent
     delete window.oyisoPostEditorApi;

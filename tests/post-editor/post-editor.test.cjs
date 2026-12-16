@@ -534,3 +534,64 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
         'dropping card after last paragraph moves shortcode cleanly to end of post without splitting text'
     );
 });
+
+test('Oyiso post editor splits a grouped multi-product card into independent single-product cards preserving style overrides', async t => {
+    const dom = bootPostEditorDom(t, '<p>导语</p><p>[oyiso_product_cards template="glass" theme="dark"]</p><p>结尾</p>', {
+        productCards: {
+            enabled: true,
+            previewAction: 'oyiso_post_product_cards_preview',
+            previewNonce: 'ppc-split-nonce',
+        },
+    });
+    const { window } = dom;
+    const { document } = window;
+
+    window.fetch = async (_url, init) => {
+        const sc = init?.body?.get?.('shortcode') || '';
+        const isGroup = !sc.includes('id=');
+        return {
+            ok: true,
+            async json() {
+                return {
+                    success: true,
+                    data: isGroup ? {
+                        count: 2,
+                        template: 'glass',
+                        theme: 'dark',
+                        html: '<aside class="oyiso-pc-group"><article class="oyiso-pc-card">A</article><article class="oyiso-pc-card">B</article></aside>',
+                        items: [
+                            { product_id: 21912, variation_id: 21917, title: 'Hifancy', badge: '热卖' },
+                            { product_id: 22018, variation_id: 0, title: 'Airmez', badge: '' },
+                        ],
+                    } : {
+                        count: 1,
+                        template: 'glass',
+                        theme: 'dark',
+                        html: `<aside class="oyiso-pc-group"><article class="oyiso-pc-card">${sc}</article></aside>`,
+                        items: [{ product_id: 21912, variation_id: 0, title: 'Single', badge: '' }],
+                    },
+                };
+            },
+        };
+    };
+
+    await new Promise(r => setTimeout(r, 120));
+    const splitBtn = document.querySelector('button[aria-label="拆分为独立卡片"]');
+    assert.ok(splitBtn, 'multi-product card block renders 拆分为独立卡片 button');
+    splitBtn.click();
+    await new Promise(r => setTimeout(r, 80));
+
+    const cards = Array.from(document.querySelectorAll('[data-oyiso-pe-ppc-node]'));
+    assert.equal(cards.length, 2, 'splits grouped block into 2 independent card blocks');
+    assert.equal(
+        cards[0].getAttribute('data-shortcode'),
+        '[oyiso_product_cards id="21912" variation="21917" badge="热卖" template="glass" theme="dark"]'
+    );
+    assert.equal(
+        cards[1].getAttribute('data-shortcode'),
+        '[oyiso_product_cards id="22018" template="glass" theme="dark"]'
+    );
+    const textarea = document.getElementById('content');
+    assert.match(textarea.value, /id="21912" variation="21917" badge="热卖" template="glass" theme="dark"/);
+    assert.match(textarea.value, /id="22018" template="glass" theme="dark"/);
+});

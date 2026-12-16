@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { Popover } from '@base-ui/react/popover';
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { Check, Copy, GripVertical, LoaderCircle, Moon, Package, Pipette, RefreshCw, RotateCcw, Sun, Trash2 } from 'lucide-react';
+import { Check, Copy, GripVertical, LoaderCircle, Moon, Package, Pipette, RefreshCw, RotateCcw, Sun, Trash2, Ungroup } from 'lucide-react';
 import { SettingsInput, SettingsSelect, SettingsTooltip } from '../../../admin/ui/form-controls';
 
 export const PRODUCT_CARD_SHORTCODE_STANDALONE_RE = /^\[oyiso_product_cards(?:\s+[^\]]*)?\]$/;
@@ -567,6 +567,20 @@ function collectTopLevelDropTargets(editor, excludeFrom, excludeTo) {
     return targets;
 }
 
+export function buildDeclarativeItemShortcode(item, overrides = {}) {
+    const pid = Number(item?.product_id) || 0;
+    const vid = Number(item?.variation_id) || 0;
+    const badge = String(item?.badge || '').replace(/[\[\]"]/g, '').trim().slice(0, 24);
+    const parts = ['oyiso_product_cards'];
+    if (pid > 0) parts.push(`id="${pid}"`);
+    if (vid > 0) parts.push(`variation="${vid}"`);
+    if (badge) parts.push(`badge="${badge}"`);
+    if (overrides.template) parts.push(`template="${overrides.template}"`);
+    if (overrides.theme) parts.push(`theme="${overrides.theme}"`);
+    if (overrides.accent) parts.push(`accent="${overrides.accent}"`);
+    return `[${parts.join(' ')}]`;
+}
+
 export function moveProductCardBlock(editor, fromPos, targetPos) {
     if (!editor || editor.isDestroyed) return false;
     const { state, view } = editor;
@@ -634,9 +648,9 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         const key = `${shortcode}::${liveMeta}`;
         if (previewCache.has(key)) {
             const cached = previewCache.get(key);
-            return { loading: false, html: cached.html, count: cached.count, error: '' };
+            return { loading: false, html: cached.html, count: cached.count, items: cached.items || [], error: '' };
         }
-        return { loading: canLivePreview, html: '', count: 0, error: '' };
+        return { loading: canLivePreview, html: '', count: 0, items: [], error: '' };
     });
     const seqRef = useRef(0);
     const mountedRef = useRef(true);
@@ -663,7 +677,7 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         if (!force && previewCache.has(cacheKey)) {
             const cached = previewCache.get(cacheKey);
             if (mountedRef.current) {
-                setState({ loading: false, html: cached.html, count: cached.count, error: '' });
+                setState({ loading: false, html: cached.html, count: cached.count, items: cached.items || [], error: '' });
             }
             return;
         }
@@ -694,6 +708,7 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
                         const payload = {
                             html: String(json.data.html || ''),
                             count: Number(json.data.count || 0),
+                            items: Array.isArray(json.data.items) ? json.data.items : [],
                         };
                         previewCache.set(cacheKey, payload);
                         return { ok: true, payload };
@@ -712,9 +727,9 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         const result = await pending;
         if (!mountedRef.current || seq !== seqRef.current) return;
         if (result.ok) {
-            setState({ loading: false, html: result.payload.html, count: result.payload.count, error: '' });
+            setState({ loading: false, html: result.payload.html, count: result.payload.count, items: result.payload.items || [], error: '' });
         } else {
-            setState({ loading: false, html: '', count: 0, error: result.message });
+            setState({ loading: false, html: '', count: 0, items: [], error: result.message });
         }
     }, [declarative, shortcode]);
 
@@ -763,6 +778,29 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
         e.preventDefault();
         e.stopPropagation();
         deleteNode();
+    };
+
+    const handleSplitToIndividual = e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!editor || editor.isDestroyed || typeof getPos !== 'function') return;
+        const fromPos = getPos();
+        if (typeof fromPos !== 'number') return;
+        const itemsToSplit = Array.isArray(state.items) ? state.items : [];
+        if (itemsToSplit.length < 2) return;
+        const nodeType = editor.state.schema.nodes.productCardShortcode;
+        if (!nodeType) return;
+        const overrides = {
+            template: currentTemplate,
+            theme: currentTheme,
+            accent: currentAccent,
+        };
+        const nodes = itemsToSplit
+            .filter(it => Number(it?.product_id) > 0 || Number(it?.variation_id) > 0)
+            .map(it => nodeType.create({ shortcode: buildDeclarativeItemShortcode(it, overrides) }));
+        if (nodes.length < 2) return;
+        const tr = editor.state.tr.replaceWith(fromPos, fromPos + node.nodeSize, nodes);
+        editor.view.dispatch(tr.scrollIntoView());
     };
 
     const handleDragPointerDown = e => {
@@ -1001,6 +1039,18 @@ function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, 
                     <span className="oyiso-pe-ppc-sep" aria-hidden="true" />
 
                     <div className="oyiso-pe-ppc-actions">
+                        {state.items.length >= 2 ? (
+                            <SettingsTooltip content="拆分为独立单品卡片（可各自拖拽与设置样式）">
+                                <button
+                                    type="button"
+                                    className="oyiso-pe-ppc-action"
+                                    aria-label="拆分为独立卡片"
+                                    onClick={handleSplitToIndividual}
+                                >
+                                    <Ungroup size={12.5} strokeWidth={2} aria-hidden="true" />
+                                </button>
+                            </SettingsTooltip>
+                        ) : null}
                         {canLivePreview ? (
                             <SettingsTooltip content="刷新卡片预览">
                                 <button
@@ -1147,13 +1197,15 @@ export const OyisoProductCardShortcode = Node.create({
 
     addCommands() {
         return {
-            insertProductCardShortcode: shortcode => ({ state, dispatch }) => {
-                const clean = String(shortcode || '').trim();
-                if (!PRODUCT_CARD_SHORTCODE_STANDALONE_RE.test(clean)) return false;
+            insertProductCardShortcodes: shortcodes => ({ state, dispatch }) => {
+                const list = (Array.isArray(shortcodes) ? shortcodes : [])
+                    .map(code => String(code || '').trim())
+                    .filter(code => PRODUCT_CARD_SHORTCODE_STANDALONE_RE.test(code));
+                if (list.length === 0) return false;
                 const nodeType = state.schema.nodes[this.name];
                 const paraType = state.schema.nodes.paragraph;
                 if (!nodeType) return false;
-                const node = nodeType.create({ shortcode: clean });
+                const nodes = list.map(code => nodeType.create({ shortcode: code }));
                 if (!dispatch) return true;
 
                 const { $from } = state.selection;
@@ -1166,16 +1218,16 @@ export const OyisoProductCardShortcode = Node.create({
                 ) {
                     const from = $from.before(1);
                     const to = $from.after(1);
-                    tr.replaceWith(from, to, node);
-                    insertPos = from + node.nodeSize;
+                    tr.replaceWith(from, to, nodes);
+                    insertPos = from + nodes.reduce((sum, n) => sum + n.nodeSize, 0);
                 } else if ($from.depth >= 1) {
                     const afterBlock = $from.after(1);
-                    tr.insert(afterBlock, node);
-                    insertPos = afterBlock + node.nodeSize;
+                    tr.insert(afterBlock, nodes);
+                    insertPos = afterBlock + nodes.reduce((sum, n) => sum + n.nodeSize, 0);
                 } else {
                     const endPos = tr.doc.content.size;
-                    tr.insert(endPos, node);
-                    insertPos = endPos + node.nodeSize;
+                    tr.insert(endPos, nodes);
+                    insertPos = endPos + nodes.reduce((sum, n) => sum + n.nodeSize, 0);
                 }
 
                 if (paraType && insertPos >= tr.doc.content.size) {
@@ -1188,6 +1240,7 @@ export const OyisoProductCardShortcode = Node.create({
                 dispatch(tr.scrollIntoView());
                 return true;
             },
+            insertProductCardShortcode: shortcode => ({ commands }) => commands.insertProductCardShortcodes([shortcode]),
         };
     },
 

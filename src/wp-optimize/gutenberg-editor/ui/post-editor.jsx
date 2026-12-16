@@ -72,6 +72,7 @@ import {
 } from './extensions';
 import {
     OyisoProductCardShortcode,
+    buildDeclarativeItemShortcode,
     decodeProductCardShortcodes,
     encodeProductCardShortcodes,
     stashProductCardPreviewHint,
@@ -433,6 +434,31 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                 editor.commands.setContent(encodeProductCardShortcodes(safe), { emitUpdate: false });
                 writeToTextarea(safe, true);
             },
+            insertProductCardShortcodes: entries => {
+                const list = (Array.isArray(entries) ? entries : [])
+                    .map(entry => ({
+                        shortcode: String(entry?.shortcode || '').trim(),
+                        hintItems: Array.isArray(entry?.hintItems) ? entry.hintItems : null,
+                    }))
+                    .filter(entry => entry.shortcode);
+                if (list.length === 0) return false;
+                list.forEach(entry => {
+                    if (entry.hintItems && entry.hintItems.length > 0) {
+                        stashProductCardPreviewHint(entry.shortcode, entry.hintItems);
+                    }
+                });
+                const codes = list.map(entry => entry.shortcode);
+                if (modeRef.current === 'html') {
+                    const prev = htmlSourceRef.current || '';
+                    const chunk = codes.map(code => `<p>${code}</p>`).join('\n');
+                    const next = prev ? `${prev}\n${chunk}` : chunk;
+                    setHtmlSource(next);
+                    writeToTextarea(next, true);
+                    return true;
+                }
+                if (editor.isDestroyed) return false;
+                return Boolean(editor.chain().focus().insertProductCardShortcodes(codes).run());
+            },
             insertProductCardShortcode: (shortcode, hintItems = null) => {
                 const clean = String(shortcode || '').trim();
                 if (!clean) return false;
@@ -661,10 +687,37 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         ...(config.productCards?.enabled ? [{
             id: 'product-cards',
             label: '产品卡片',
-            hint: '短代码',
+            hint: '独立短代码',
             keywords: 'product card shop woo 商品 产品 卡片 短代码',
             icon: <Package size={14.5} strokeWidth={1.9} />,
-            run: ed => ed.chain().focus().insertProductCardShortcode('[oyiso_product_cards]').run(),
+            run: ed => {
+                let metaItems = Array.isArray(window.oyisoPostProductCardsItems) ? window.oyisoPostProductCardsItems : [];
+                if (metaItems.length === 0) {
+                    const raw = document.getElementById('oyiso-ppc-payload')?.value || '';
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed?.items)) metaItems = parsed.items;
+                    } catch { /* ignore */ }
+                }
+                if (metaItems.length > 0) {
+                    const docHtml = serializeEditorHtml(ed.getHTML());
+                    const pending = metaItems.filter(it => {
+                        const pid = Number(it?.product_id) || 0;
+                        const vid = Number(it?.variation_id) || 0;
+                        if (vid > 0) return !docHtml.includes(`variation="${vid}"`);
+                        return pid > 0 ? !docHtml.includes(`id="${pid}"`) : true;
+                    });
+                    const targetItems = pending.length > 0 ? pending : metaItems;
+                    const codes = targetItems.map(it => {
+                        const code = buildDeclarativeItemShortcode(it);
+                        if (it?.title) stashProductCardPreviewHint(code, [it]);
+                        return code;
+                    });
+                    ed.chain().focus().insertProductCardShortcodes(codes).run();
+                    return;
+                }
+                ed.chain().focus().insertProductCardShortcode('[oyiso_product_cards]').run();
+            },
         }] : []),
     ], [openMediaLibrary, config.productCards?.enabled]);
 
