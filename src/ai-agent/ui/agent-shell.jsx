@@ -4,7 +4,7 @@ import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
-import { IconButton, PanelLayout } from './panel-layout';
+import { AgentTooltip, IconButton, PanelLayout } from './panel-layout';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 import { mountMessages } from './messages';
 import { mountProposals, proposalFieldLabels } from './proposals';
@@ -50,9 +50,11 @@ function moveMenuFocus(event) {
 function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
     return (
         <Menu.Root modal={false} open={view.settingsOpen} onOpenChange={open => update({ settingsOpen: open && getSnapshot().panelOpen })}>
-            <Menu.Trigger type="button" className="oyiso-agent-icon-button" data-agent-settings-toggle aria-label="设置" title="设置">
-                <Settings aria-hidden="true" />
-            </Menu.Trigger>
+            <AgentTooltip content="设置" side="bottom" disabled={view.settingsOpen}>
+                <Menu.Trigger type="button" className="oyiso-agent-icon-button" data-agent-settings-toggle aria-label="设置">
+                    <Settings aria-hidden="true" />
+                </Menu.Trigger>
+            </AgentTooltip>
             <DropdownMenuContent id="oyiso-agent-settings-menu" data-agent-settings-menu aria-label="助手设置" onKeyDown={moveMenuFocus}>
                 <Menu.Group className="oyiso-agent-layout-grid" data-agent-layout-menu aria-label="窗口布局">
                     <Menu.RadioGroup value={view.layout}>
@@ -204,10 +206,12 @@ if (panel && launcher) {
         );
         const toolbar = (
             <>
-                <button type="button" className="button oyiso-agent-new" data-agent-new aria-label="新建对话"
-                    title="新建对话" onClick={actions.newConversation} disabled={view.newDisabled}>
-                    <Plus aria-hidden="true" /><span>新建对话</span>
-                </button>
+                <AgentTooltip content="新建对话" side="bottom" disabled={view.newDisabled}>
+                    <button type="button" className="button oyiso-agent-new" data-agent-new aria-label="新建对话"
+                        onClick={actions.newConversation} disabled={view.newDisabled}>
+                        <Plus aria-hidden="true" /><span>新建对话</span>
+                    </button>
+                </AgentTooltip>
                 <IconButton icon={RefreshCw} label="刷新当前对话" data-agent-refresh aria-busy={view.refreshing} onClick={actions.refresh} disabled={view.refreshDisabled} />
                 <AssistantSettings view={view} modelUrl={panel.dataset.agentModelSettingsUrl} getSnapshot={getSnapshot} update={update} actions={actions} />
                 <IconButton icon={view.fullscreen ? Minimize : Maximize} label={view.fullscreen ? '退出全屏' : '全屏'} data-agent-fullscreen-toggle aria-pressed={view.fullscreen} onClick={actions.fullscreen} />

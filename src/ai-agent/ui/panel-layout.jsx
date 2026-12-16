@@ -1,5 +1,6 @@
 import { flushSync, memo, useState } from '@wordpress/element';
 import { Checkbox } from '@base-ui/react/checkbox';
+import { Tooltip } from '@base-ui/react/tooltip';
 import { ArrowUp, Check, CircleAlert, FileText, Info, Minus, Paperclip, X } from 'lucide-react';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
 
@@ -22,11 +23,64 @@ export function AgentCheckbox({ indeterminate = false, ...props }) {
     );
 }
 
-export function IconButton({ icon: Icon, label, ...props }) {
+export function AgentTooltipProvider({ delay = 260, closeDelay = 0, timeout = 360, children }) {
     return (
-        <button type="button" className="oyiso-agent-icon-button" aria-label={label} title={label} {...props}>
-            <Icon aria-hidden="true" />
-        </button>
+        <Tooltip.Provider delay={delay} closeDelay={closeDelay} timeout={timeout}>
+            {children}
+        </Tooltip.Provider>
+    );
+}
+
+export function AgentTooltip({ content, side = 'top', align = 'center', sideOffset = 7, disabled = false, children }) {
+    const [open, setOpen] = useState(false);
+    if (content === null || content === undefined || content === '') {
+        return children;
+    }
+    const isDisabled = Boolean(disabled || children?.props?.disabled);
+    return (
+        <Tooltip.Root
+            open={isDisabled ? false : open}
+            onOpenChange={(nextOpen, details) => {
+                if (nextOpen && details?.reason === 'trigger-focus') {
+                    const target = details?.event?.target;
+                    try {
+                        if (!target?.matches?.(':focus-visible')) return;
+                    } catch {
+                        return;
+                    }
+                }
+                setOpen(nextOpen);
+            }}
+            disabled={isDisabled}
+            disableHoverablePopup
+        >
+            <Tooltip.Trigger render={children} />
+            <Tooltip.Portal>
+                <Tooltip.Positioner
+                    className="oyiso-agent-tooltip-positioner"
+                    side={side}
+                    align={align}
+                    sideOffset={sideOffset}
+                    collisionPadding={8}
+                    positionMethod="fixed"
+                >
+                    <Tooltip.Popup className="oyiso-agent-tooltip">
+                        <Tooltip.Arrow className="oyiso-agent-tooltip-arrow" />
+                        <span className="oyiso-agent-tooltip-content">{content}</span>
+                    </Tooltip.Popup>
+                </Tooltip.Positioner>
+            </Tooltip.Portal>
+        </Tooltip.Root>
+    );
+}
+
+export function IconButton({ icon: Icon, label, tooltipSide = 'bottom', ...props }) {
+    return (
+        <AgentTooltip content={label} side={tooltipSide} disabled={props.disabled}>
+            <button type="button" className="oyiso-agent-icon-button" aria-label={label} {...props}>
+                <Icon aria-hidden="true" />
+            </button>
+        </AgentTooltip>
     );
 }
 
@@ -202,7 +256,7 @@ function Composer({ view, actions, modelPicker }) {
                     disabled={view.promptDisabled}
                 />
                 <div className="oyiso-agent-composer-actions">
-                    <IconButton icon={Paperclip} label="添加附件" data-agent-attach disabled={view.promptDisabled} />
+                    <IconButton icon={Paperclip} label="添加附件" tooltipSide="top" data-agent-attach disabled={view.promptDisabled} />
                     <input
                         type="file"
                         data-agent-file
@@ -214,34 +268,36 @@ function Composer({ view, actions, modelPicker }) {
                     {modelPicker}
                     <div className="oyiso-agent-composer-submit">
                         <ContextMeter context={view.context} />
-                        <button
-                            type="button"
-                            className={`button oyiso-agent-composer-control${view.stopping ? ' is-sending' : ''}`}
-                            data-agent-cancel
-                            aria-label={stopLabel}
-                            title={stopLabel}
-                            aria-busy={String(!!view.stopping)}
-                            hidden={!view.active}
-                            disabled={view.stopping}
-                            onClick={actions.cancel}
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-                            </svg>
-                        </button>
-                        <button
-                            type="button"
-                            className={`button button-primary oyiso-agent-composer-control${view.sending ? ' is-sending' : ''}`}
-                            data-agent-send
-                            aria-label={sendLabel}
-                            title={sendLabel}
-                            aria-busy={String(!!view.sending)}
-                            hidden={view.active}
-                            disabled={view.sendDisabled}
-                            onClick={actions.send}
-                        >
-                            <ArrowUp aria-hidden="true" />
-                        </button>
+                        <AgentTooltip content={stopLabel} side="top" disabled={!view.active || view.stopping}>
+                            <button
+                                type="button"
+                                className={`button oyiso-agent-composer-control${view.stopping ? ' is-sending' : ''}`}
+                                data-agent-cancel
+                                aria-label={stopLabel}
+                                aria-busy={String(!!view.stopping)}
+                                hidden={!view.active}
+                                disabled={view.stopping}
+                                onClick={actions.cancel}
+                            >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
+                                </svg>
+                            </button>
+                        </AgentTooltip>
+                        <AgentTooltip content={sendLabel} side="top" disabled={view.active || view.sendDisabled}>
+                            <button
+                                type="button"
+                                className={`button button-primary oyiso-agent-composer-control${view.sending ? ' is-sending' : ''}`}
+                                data-agent-send
+                                aria-label={sendLabel}
+                                aria-busy={String(!!view.sending)}
+                                hidden={view.active}
+                                disabled={view.sendDisabled}
+                                onClick={actions.send}
+                            >
+                                <ArrowUp aria-hidden="true" />
+                            </button>
+                        </AgentTooltip>
                     </div>
                 </div>
             </div>
@@ -251,7 +307,7 @@ function Composer({ view, actions, modelPicker }) {
 
 export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker, onDismissNotice }) {
     return (
-        <>
+        <AgentTooltipProvider>
             <ResizeHandles />
             <div className="oyiso-agent-sheet-handle" data-agent-sheet-handle aria-hidden="true">
                 <span className="oyiso-agent-sheet-grabber" />
@@ -282,6 +338,6 @@ export function PanelLayout({ view, actions, historyToggle, toolbar, modelPicker
                     <Composer view={view} actions={actions} modelPicker={modelPicker} />
                 </div>
             </div>
-        </>
+        </AgentTooltipProvider>
     );
 }

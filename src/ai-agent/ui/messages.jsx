@@ -1,6 +1,7 @@
 import { createRoot, flushSync, useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
-import { Copy, Pencil, RotateCw, SquarePen } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Pencil, RotateCw, SquarePen } from 'lucide-react';
 import { MessageAttachments } from './composer';
+import { AgentTooltip, AgentTooltipProvider } from './panel-layout';
 
 const actions = {
     copy: ['复制消息', Copy],
@@ -301,17 +302,32 @@ function MessageEditor({ initialText, canRevise, sending, onSave, onCancel }) {
     );
 }
 
-function MessageActions({ row, canRevise, onAction }) {
+function MessageActions({ row, isLatestReply, canRevise, onAction }) {
     return (
-        <div className="oyiso-agent-message-actions" data-role={row.role}>
+        <div className="oyiso-agent-message-actions" data-role={row.role} data-latest-reply={isLatestReply ? '' : undefined}>
             {['copy', row.role === 'user' ? 'edit' : 'regenerate'].map(action => {
                 const [label, Icon] = actions[action];
+                const disabled = action !== 'copy' && !canRevise;
                 return (
-                    <button key={action} type="button" className="oyiso-agent-icon-button" title={label} aria-label={label}
-                        data-agent-message-action={action} disabled={action !== 'copy' && !canRevise}
-                        onClick={event => onAction(row.index, action, event.currentTarget)}>
-                        <Icon aria-hidden="true" />
-                    </button>
+                    <AgentTooltip key={action} content={label} side="top" disabled={disabled}>
+                        <button
+                            type="button"
+                            className="oyiso-agent-icon-button"
+                            aria-label={label}
+                            data-agent-message-action={action}
+                            disabled={disabled}
+                            onClick={event => onAction(row.index, action, event.currentTarget)}
+                        >
+                            {action === 'copy' ? (
+                                <>
+                                    <Icon className="oyiso-agent-copy-idle" aria-hidden="true" />
+                                    <Check className="oyiso-agent-copy-done" aria-hidden="true" />
+                                </>
+                            ) : (
+                                <Icon aria-hidden="true" />
+                            )}
+                        </button>
+                    </AgentTooltip>
                 );
             })}
             <span className="screen-reader-text" role="status" />
@@ -319,7 +335,7 @@ function MessageActions({ row, canRevise, onAction }) {
     );
 }
 
-function Message({ row, canRevise, editor, sending, execution, isLatestExecution, liveStatus, onAction, onSaveEdit, onCancelEdit, paint, getComposer }) {
+function Message({ row, isLatestReply, canRevise, editor, sending, execution, isLatestExecution, liveStatus, onAction, onSaveEdit, onCancelEdit, paint, getComposer }) {
     const content = useRef(null);
     const { role, text, partial, animate, attachments } = row;
     useLayoutEffect(() => {
@@ -348,7 +364,7 @@ function Message({ row, canRevise, editor, sending, execution, isLatestExecution
                     <div data-agent-message-files="">
                         <MessageAttachments attachments={attachments} composer={getComposer?.()} />
                     </div>
-                    <MessageActions row={row} canRevise={canRevise && !editor} onAction={onAction} />
+                    <MessageActions row={row} isLatestReply={isLatestReply} canRevise={canRevise && !editor} onAction={onAction} />
                     <div data-agent-message-editor-mount="">
                         {isEditing ? (
                             <MessageEditor
@@ -400,7 +416,8 @@ function EmptyConversation({ onExample }) {
             <div className="oyiso-agent-examples">
                 {items.map(([label, prompt]) => (
                     <button key={label} type="button" className="button" data-agent-example={prompt} onClick={() => onExample?.(prompt)}>
-                        {label}
+                        <span>{label}</span>
+                        <ArrowUpRight size={13.5} strokeWidth={2} className="oyiso-agent-example-arrow" aria-hidden="true" />
                     </button>
                 ))}
             </div>
@@ -414,8 +431,15 @@ function Conversation({ rows, mode, executions, latestExecutionKey, liveStatus, 
         return <div className="oyiso-agent-loading" data-agent-loading role="status"><span className="oyiso-agent-loading-spinner" aria-hidden="true" /><span>正在加载对话…</span></div>;
     }
     if (mode === 'error') return <p className="description">暂时无法加载对话，请点击右上角刷新重试。</p>;
+    let lastAssistantKey;
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+        if (rows[i].role === 'assistant' && rows[i].index !== undefined && !rows[i].partial) {
+            lastAssistantKey = rows[i].key;
+            break;
+        }
+    }
     return (
-        <>
+        <AgentTooltipProvider>
             {mode === 'empty' ? <EmptyConversation onExample={onExample} /> : null}
             {rows.map(row => {
                 const execKey = row.executionKey;
@@ -424,6 +448,7 @@ function Conversation({ rows, mode, executions, latestExecutionKey, liveStatus, 
                     <Message
                         key={row.key}
                         row={row}
+                        isLatestReply={row.key === lastAssistantKey}
                         canRevise={canRevise}
                         editor={editor}
                         sending={sending}
@@ -434,7 +459,7 @@ function Conversation({ rows, mode, executions, latestExecutionKey, liveStatus, 
                     />
                 );
             })}
-        </>
+        </AgentTooltipProvider>
     );
 }
 

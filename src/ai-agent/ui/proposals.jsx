@@ -1,4 +1,5 @@
 import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
+import { Code2, ExternalLink, FileText, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
 import { AgentCheckbox } from './panel-layout';
 
 export const proposalFieldLabels = {
@@ -11,23 +12,56 @@ const trashStates = { pending: '等待确认', applied: '已移入回收站', re
 const mcpStates = { pending: '等待确认', executing: '已提交执行，请核对实际结果', completed: '已执行', dismissed: '已取消', failed: '执行失败，请先核对实际结果' };
 const permissionStates = { pending: '等待授权', approved: '已授权', dismissed: '暂未授权' };
 
-function Proposal({ item, kind, index, title, status, children }) {
+const kindIcons = {
+    product: Package,
+    trash: Trash2,
+    content: FileText,
+    orders: ShoppingBag,
+    plugin: Plug,
+    mcp: Wrench,
+    permission: ShieldCheck,
+};
+
+function Proposal({ item, kind, iconKind, index, title, status, children }) {
+    const badgeKind = iconKind || kind;
+    const KindIcon = kindIcons[badgeKind] || Wrench;
     return (
-        <section className="oyiso-agent-change" data-agent-proposal-id={item.id} data-agent-proposal-kind={kind}
-            data-agent-proposal-message={index} data-agent-content-change={kind === 'content' ? item.id : undefined} data-status={item.status}>
+        <section
+            className="oyiso-agent-change"
+            data-agent-proposal-id={item.id}
+            data-agent-proposal-kind={kind}
+            data-agent-proposal-icon={badgeKind}
+            data-agent-proposal-message={index}
+            data-agent-content-change={kind === 'content' ? item.id : undefined}
+            data-status={item.status}
+        >
             <div className="oyiso-agent-change-heading">
-                <h4>{title}</h4>
-                <span className={kind === 'content' ? 'oyiso-agent-change-status' : 'description'}>{status}</span>
+                <div className="oyiso-agent-change-title-group">
+                    <span className="oyiso-agent-change-icon" aria-hidden="true">
+                        <KindIcon size={14} strokeWidth={2} />
+                    </span>
+                    <h4>{title}</h4>
+                </div>
+                <span className="oyiso-agent-change-status" data-status={item.status}>{status}</span>
             </div>
-            {['blocked', 'needs_review'].includes(item.workflow?.phase) ? <p className="description">{item.workflow.notice}</p> : null}
+            {['blocked', 'needs_review'].includes(item.workflow?.phase) ? (
+                <div className="oyiso-agent-change-alert" data-phase={item.workflow.phase}>
+                    <p className="description">{item.workflow.notice}</p>
+                </div>
+            ) : null}
             {children}
         </section>
     );
 }
 
-function ProposalButton({ primary, danger, children, ...props }) {
+function ProposalButton({ primary, danger, loading = false, children, ...props }) {
     const style = primary ? ' button-primary' : danger ? ' oyiso-button-danger' : '';
-    return <button type="button" className={'button' + style} {...props}>{children}</button>;
+    return (
+        <button type="button" className={'button' + style} {...props}>
+            {loading ? <LoaderCircle size={13} className="oyiso-agent-spinner" aria-hidden="true" /> : null}
+            {children}
+        </button>
+    );
 }
 
 function busy(view, id, blockCancelled = true) {
@@ -37,19 +71,59 @@ function busy(view, id, blockCancelled = true) {
 
 function FieldDiff({ field, before, after, pending, html, sourceAllowed, contentText }) {
     const [source, setSource] = useState(false);
+    const hasBefore = Boolean(String(before || '').trim());
+    const hasAfter = Boolean(String(after || '').trim());
+    const badge = !hasBefore && hasAfter
+        ? { tone: 'added', label: '新增' }
+        : hasBefore && !hasAfter
+            ? { tone: 'removed', label: '清空' }
+            : { tone: 'modified', label: '修改' };
+    const beforeDisplay = (html && !source ? contentText(before) : before) || '（空）';
+    const afterDisplay = (html && !source ? contentText(after) : after) || '（空）';
+    const sourceToggle = sourceAllowed && html ? (
+        <label className={`oyiso-agent-source-toggle${source ? ' is-active' : ''}`} onClick={event => event.stopPropagation()}>
+            <AgentCheckbox checked={source} onCheckedChange={setSource} aria-label="查看 HTML" />
+            <Code2 size={12} strokeWidth={2} aria-hidden="true" />
+            <span>HTML</span>
+        </label>
+    ) : null;
+
     return (
         <details className="oyiso-agent-field-diff" open={pending}>
-            <summary>{proposalFieldLabels[field] || field}</summary>
-            {sourceAllowed && html ? (
-                <label className="oyiso-agent-source-toggle" onClick={event => event.stopPropagation()}>
-                    <AgentCheckbox checked={source} onCheckedChange={setSource} />
-                    <span>查看 HTML</span>
-                </label>
-            ) : null}
-            <div className="oyiso-agent-diff-columns">
-                {[['原内容', before], ['拟修改', after]].map(([label, value]) => (
-                    <div key={label}><p className="description">{label}</p><pre>{(html && !source ? contentText(value) : value) || '（空）'}</pre></div>
-                ))}
+            <summary>
+                <span className="oyiso-agent-field-summary-main">
+                    <span className="oyiso-agent-field-label">{proposalFieldLabels[field] || field}</span>
+                    <span className={`oyiso-agent-field-badge is-${badge.tone}`}>{badge.label}</span>
+                </span>
+            </summary>
+            <div className="oyiso-agent-field-body">
+                {!hasBefore ? (
+                    <div className="oyiso-agent-diff-columns is-single">
+                        <div className="oyiso-agent-diff-col is-after">
+                            <div className="oyiso-agent-diff-col-head">
+                                <p className="description">新增内容</p>
+                                {sourceToggle}
+                            </div>
+                            <pre className={source ? 'is-source' : undefined}>{afterDisplay}</pre>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="oyiso-agent-diff-columns">
+                        <div className="oyiso-agent-diff-col is-before">
+                            <div className="oyiso-agent-diff-col-head">
+                                <p className="description">原内容</p>
+                            </div>
+                            <pre className={source ? 'is-source' : undefined}>{beforeDisplay}</pre>
+                        </div>
+                        <div className="oyiso-agent-diff-col is-after">
+                            <div className="oyiso-agent-diff-col-head">
+                                <p className="description">拟修改</p>
+                                {sourceToggle}
+                            </div>
+                            <pre className={source ? 'is-source' : undefined}>{afterDisplay}</pre>
+                        </div>
+                    </div>
+                )}
             </div>
         </details>
     );
@@ -59,30 +133,52 @@ function Differences({ change, htmlFields, sourceAllowed = false, contentText })
     return Object.entries(change.after || {}).map(([field, after]) => {
         const before = change.before?.[field] || '';
         if (before === after) return null;
-        return <FieldDiff key={field} field={field} before={before} after={after} pending={change.status === 'pending'}
-            html={htmlFields.includes(field)} sourceAllowed={sourceAllowed} contentText={contentText} />;
+        return (
+            <FieldDiff
+                key={field}
+                field={field}
+                before={before}
+                after={after}
+                pending={change.status === 'pending'}
+                html={htmlFields.includes(field)}
+                sourceAllowed={sourceAllowed}
+                contentText={contentText}
+            />
+        );
     });
 }
 
 function TrashDetails({ change, view, commands }) {
     const states = { publish: '已发布', private: '私密', draft: '草稿', pending: '待审核', future: '定时发布' };
     const pending = change.status === 'pending';
+    const working = view.changing.has(change.id);
     const permitted = view.mayWrite(pending ? 'oyiso/apply-product-trash' : 'oyiso/revert-product-trash');
+    const showFooter = pending || change.status === 'applied';
     return (
         <>
-            <p className="description">SKU：{change.sku || '未设置'} · 原状态：{states[change.previous_status] || change.previous_status || '未知'} · 关联变体：{change.variation_count || 0}</p>
-            <p>{change.reason || ''}</p>
-            {pending ? <p className="description">{permitted ? '确认后移入回收站，商品及关联变体从前台下架，图片和历史订单保留。' : permissionNotice}</p> : null}
-            {change.status === 'applied' && !permitted ? <p className="description">{permissionNotice}</p> : null}
-            {pending ? (
-                <div className="oyiso-agent-product-actions">
-                    <ProposalButton disabled={busy(view, change.id)} onClick={() => commands.applyChange(change.id, 'dismiss')}>不删除</ProposalButton>
-                    <ProposalButton danger disabled={!permitted || busy(view, change.id)} onClick={event => commands.confirmProductTrash(change, event.currentTarget)}>移入回收站</ProposalButton>
+            <div className="oyiso-agent-change-body">
+                <div className="oyiso-agent-meta-chips">
+                    <span className="oyiso-agent-meta-chip">SKU：{change.sku || '未设置'}</span>
+                    <span className="oyiso-agent-meta-chip">原状态：{states[change.previous_status] || change.previous_status || '未知'}</span>
+                    <span className="oyiso-agent-meta-chip">关联变体：{change.variation_count || 0}</span>
                 </div>
-            ) : null}
-            {change.status === 'applied' ? (
-                <div className="oyiso-agent-product-actions">
-                    <ProposalButton disabled={!permitted || busy(view, change.id, false)} onClick={() => commands.applyChange(change.id, 'restore')}>恢复商品</ProposalButton>
+                {change.reason ? <p className="oyiso-agent-change-reason">{change.reason}</p> : null}
+            </div>
+            {showFooter ? (
+                <div className="oyiso-agent-change-footer">
+                    {pending ? <p className="description">{permitted ? '确认后移入回收站，商品及关联变体从前台下架，图片和历史订单保留。' : permissionNotice}</p> : null}
+                    {change.status === 'applied' && !permitted ? <p className="description">{permissionNotice}</p> : null}
+                    {pending ? (
+                        <div className="oyiso-agent-product-actions">
+                            <ProposalButton disabled={busy(view, change.id)} onClick={() => commands.applyChange(change.id, 'dismiss')}>不删除</ProposalButton>
+                            <ProposalButton danger loading={working} disabled={!permitted || busy(view, change.id)} onClick={event => commands.confirmProductTrash(change, event.currentTarget)}>移入回收站</ProposalButton>
+                        </div>
+                    ) : null}
+                    {change.status === 'applied' ? (
+                        <div className="oyiso-agent-product-actions">
+                            <ProposalButton loading={working} disabled={!permitted || busy(view, change.id, false)} onClick={() => commands.applyChange(change.id, 'restore')}>恢复商品</ProposalButton>
+                        </div>
+                    ) : null}
                 </div>
             ) : null}
         </>
@@ -97,30 +193,32 @@ function ProductCard({ change, index, view, commands }) {
     const canApply = !trash && change.status === 'pending' && (!change.workflow || change.workflow.phase === 'pending') && !canFill;
     const action = change.status === 'applied' ? 'revert' : 'apply';
     const permitted = view.mayWrite(`oyiso/${action}-product-update`);
+    const working = view.changing.has(change.id);
     const disabled = !permitted || busy(view, change.id, action === 'apply');
+    const title = <>{change.name}<span className="oyiso-agent-change-id">（#{change.product_id}）</span></>;
     return (
-        <Proposal item={change} kind="product" index={index} title={`${change.name}（#${change.product_id}）`} status={status}>
+        <Proposal item={change} kind="product" iconKind={trash ? 'trash' : 'product'} index={index} title={title} status={status}>
             {trash ? <TrashDetails change={change} view={view} commands={commands} /> : (
                 <>
                     <Differences change={change} htmlFields={['description', 'short_description']} sourceAllowed contentText={view.contentText} />
                     {canApply || canFill || change.status === 'applied' ? (
-                        <>
+                        <div className="oyiso-agent-change-footer">
                             {!permitted ? <p className="description">{permissionNotice}</p> : null}
-                            {canApply || change.status === 'applied' ? (
-                                <ProposalButton primary={action === 'apply'} disabled={disabled} onClick={() => commands.applyChange(change.id, action)}>
-                                    {action === 'apply' ? '应用修改' : '撤回修改'}
-                                </ProposalButton>
-                            ) : null}
-                            {canFill ? (
-                                <>
-                                    {review.changed ? <p className="description">当前内容已更新，可以按原要求重新生成预览。</p> : null}
-                                    <ProposalButton primary disabled={disabled} data-agent-regenerate={review.changed ? change.id : undefined}
+                            {canFill && review.changed ? <p className="description">当前内容已更新，可以按原要求重新生成预览。</p> : null}
+                            <div className="oyiso-agent-product-actions">
+                                {canApply || change.status === 'applied' ? (
+                                    <ProposalButton primary={action === 'apply'} loading={working} disabled={disabled} onClick={() => commands.applyChange(change.id, action)}>
+                                        {action === 'apply' ? '应用修改' : '撤回修改'}
+                                    </ProposalButton>
+                                ) : null}
+                                {canFill ? (
+                                    <ProposalButton primary loading={working} disabled={disabled} data-agent-regenerate={review.changed ? change.id : undefined}
                                         onClick={event => review.changed ? commands.regenerate(change, 'product') : commands.requestEditorFill(change, 'product', event.currentTarget)}>
                                         {review.changed ? '按当前内容重新生成' : change.status === 'filled' ? '重新填入当前编辑器' : '填入当前编辑器'}
                                     </ProposalButton>
-                                </>
-                            ) : null}
-                        </>
+                                ) : null}
+                            </div>
+                        </div>
                     ) : null}
                 </>
             )}
@@ -138,6 +236,7 @@ function ContentActions({ change, view, commands }) {
     if (!canApply && !canFill && !(applied && !draft)) return null;
     const permission = draft ? 'oyiso/create-post-draft' : applied ? 'oyiso/revert-post-update' : 'oyiso/apply-post-update';
     const permitted = view.mayWrite(permission);
+    const working = view.changing.has(change.id);
     const separate = draft && view.currentPostId > 0;
     const editorAction = changed ? ['regenerate', '按当前内容重新生成'] : ['editor', change.status === 'filled' ? '重新填入当前编辑器' : '填入当前编辑器'];
     let options;
@@ -158,8 +257,14 @@ function ContentActions({ change, view, commands }) {
             {inEditor && fillable && !draft ? <p className="description">{changed ? '当前内容已更新，可以按原要求重新生成预览。' : '填入后请检查内容，再使用 WordPress 的保存按钮。'}</p> : null}
             <div className="oyiso-agent-content-actions">
                 {options.map(([action, label]) => (
-                    <ProposalButton key={action} primary={action === 'apply'} disabled={busy(view, change.id, action !== 'revert') || (action !== 'dismiss' && !permitted)}
-                        data-agent-regenerate={action === 'regenerate' ? change.id : undefined} onClick={event => act(action, event.currentTarget)}>
+                    <ProposalButton
+                        key={action}
+                        primary={action === 'apply' || action === 'editor' || action === 'regenerate'}
+                        loading={working && action !== 'dismiss'}
+                        disabled={busy(view, change.id, action !== 'revert') || (action !== 'dismiss' && !permitted)}
+                        data-agent-regenerate={action === 'regenerate' ? change.id : undefined}
+                        onClick={event => act(action, event.currentTarget)}
+                    >
                         {label}
                     </ProposalButton>
                 ))}
@@ -174,10 +279,15 @@ function ContentCard({ change, index, view, commands }) {
     const url = /^(https?:\/\/|\/(?!\/))/i.test(change.url || '') ? change.url : '';
     return (
         <Proposal item={change} kind="content" index={index} title={title} status={status}>
-            <Differences change={change} htmlFields={['content', 'excerpt']} contentText={view.contentText} />
+            <Differences change={change} htmlFields={['content', 'excerpt']} sourceAllowed contentText={view.contentText} />
             <div className="oyiso-agent-change-footer">
                 <ContentActions change={change} view={view} commands={commands} />
-                {url ? <a className="button" href={url} target="_blank" rel="noopener noreferrer">打开草稿</a> : null}
+                {url ? (
+                    <a className="button" href={url} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
+                        打开草稿
+                    </a>
+                ) : null}
             </div>
         </Proposal>
     );
@@ -186,17 +296,37 @@ function ContentCard({ change, index, view, commands }) {
 function OrderPreview({ action }) {
     const results = { applied: '已修改', unchanged: '无需修改', executing: '核对中', needs_review: '请核对' };
     return (
-        <div className="oyiso-agent-order-preview">
-            <table>
-                <thead><tr>{['订单', '修改前', '修改为', '结果'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                <tbody>
-                    {action.orders.items.map(item => {
-                        const actual = item.actual_status === item.before ? item.before_label : item.actual_status === item.after ? item.after_label : item.actual_status;
-                        const outcome = item.result === 'needs_review' && actual ? `请核对：${actual}` : results[item.result] || (action.status === 'pending' ? '待确认' : '未执行');
-                        return <tr key={item.id || item.number}><td>#{item.number || item.id}</td><td>{item.before_label || item.before}</td><td>{item.after_label || item.after}</td><td title={item.actual_status ? `实际状态：${item.actual_status}` : undefined}>{outcome}</td></tr>;
-                    })}
-                </tbody>
-            </table>
+        <div className="oyiso-agent-change-body is-table">
+            <div className="oyiso-agent-order-preview">
+                <table>
+                    <thead><tr>{['订单', '修改前', '修改为', '结果'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                    <tbody>
+                        {action.orders.items.map(item => {
+                            const actual = item.actual_status === item.before ? item.before_label : item.actual_status === item.after ? item.after_label : item.actual_status;
+                            const outcome = item.result === 'needs_review' && actual ? `请核对：${actual}` : results[item.result] || (action.status === 'pending' ? '待确认' : '未执行');
+                            const tone = item.result === 'applied'
+                                ? 'applied'
+                                : item.result === 'needs_review'
+                                    ? 'review'
+                                    : item.result === 'executing'
+                                        ? 'executing'
+                                        : action.status === 'pending' && !item.result
+                                            ? 'pending'
+                                            : 'muted';
+                            return (
+                                <tr key={item.id || item.number}>
+                                    <td className="oyiso-agent-order-num">#{item.number || item.id}</td>
+                                    <td>{item.before_label || item.before}</td>
+                                    <td><span className="oyiso-agent-order-target">{item.after_label || item.after}</span></td>
+                                    <td title={item.actual_status ? `实际状态：${item.actual_status}` : undefined}>
+                                        <span className={`oyiso-agent-order-result is-${tone}`}>{outcome}</span>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }
@@ -206,41 +336,78 @@ function ToolPreview({ action }) {
     if (action.plugin) {
         const state = value => ({ active: '已启用', inactive: '已停用', network_active: '网络启用' })[value] || value;
         return (
-            <dl className="oyiso-agent-plugin-preview">
-                <dt>插件标识</dt><dd>{action.plugin.file}</dd><dt>版本</dt><dd>{action.plugin.version || '未标注'}</dd>
-                <dt>状态变化</dt><dd>{state(action.plugin.before)} → {state(action.plugin.after)}</dd>
-            </dl>
+            <div className="oyiso-agent-change-body">
+                <dl className="oyiso-agent-plugin-preview">
+                    <dt>插件标识</dt><dd><code>{action.plugin.file}</code></dd>
+                    <dt>版本</dt><dd>{action.plugin.version || '未标注'}</dd>
+                    <dt>状态变化</dt><dd>{state(action.plugin.before)} → {state(action.plugin.after)}</dd>
+                </dl>
+            </div>
         );
     }
     let parameters = action.input_json;
     try { parameters = JSON.stringify(JSON.parse(parameters), null, 2); } catch { /* Older records can hold plain text. */ }
-    return <><p className="description">{action.name}</p><details className="oyiso-agent-field-diff" open={action.status === 'pending'}><summary>操作参数</summary><pre className="oyiso-agent-mcp-result">{parameters}</pre></details></>;
+    return (
+        <>
+            <div className="oyiso-agent-tool-meta">
+                <code>{action.name}</code>
+            </div>
+            <details className="oyiso-agent-field-diff" open={action.status === 'pending'}>
+                <summary>
+                    <span className="oyiso-agent-field-summary-main">
+                        <span className="oyiso-agent-field-label">操作参数</span>
+                    </span>
+                </summary>
+                <div className="oyiso-agent-field-body">
+                    <pre className="oyiso-agent-mcp-result">{parameters}</pre>
+                </div>
+            </details>
+        </>
+    );
 }
 
 function ToolCard({ change: action, index, view, commands }) {
     const kind = action.orders ? 'orders' : 'mcp';
+    const iconKind = action.orders ? 'orders' : action.plugin ? 'plugin' : 'mcp';
     const operation = action.plugin?.after === 'active' ? '启用' : '停用';
     const permitted = view.mayWrite(action.name);
+    const working = view.changing.has(action.id);
     const label = action.orders ? `确认修改 ${action.orders.items.length} 个订单` : action.plugin ? `确认${operation}` : '确认执行';
     let notice = '确认后将调用此工具修改站点。';
     if (action.orders) notice = '仅修改以上订单的状态，不执行收款或退款。确认后会触发 WooCommerce 状态变更流程，可能发送订单通知。';
     else if (action.plugin) notice = `确认后将${operation}此插件，可能影响站点相关功能。`;
     return (
-        <Proposal item={action} kind={kind} index={index} title={action.label} status={mcpStates[action.status] || action.status}>
+        <Proposal item={action} kind={kind} iconKind={iconKind} index={index} title={action.label} status={mcpStates[action.status] || action.status}>
             <ToolPreview action={action} />
-            {action.result ? <details className="oyiso-agent-field-diff"><summary>执行结果</summary><pre className="oyiso-agent-mcp-result">{action.result}</pre></details> : null}
+            {action.result ? (
+                <details className="oyiso-agent-field-diff">
+                    <summary>
+                        <span className="oyiso-agent-field-summary-main">
+                            <span className="oyiso-agent-field-label">执行结果</span>
+                        </span>
+                    </summary>
+                    <div className="oyiso-agent-field-body">
+                        <pre className="oyiso-agent-mcp-result">{action.result}</pre>
+                    </div>
+                </details>
+            ) : null}
             {action.status === 'pending' ? (
-                <>
+                <div className="oyiso-agent-change-footer">
                     <p className="description">{permitted ? notice : permissionNotice}</p>
                     <div className="oyiso-agent-mcp-actions">
                         {[[false, 'dismiss', '取消'], [true, 'execute', label]].map(([primary, decision, text]) => (
-                            <ProposalButton key={decision} primary={primary} disabled={busy(view, action.id) || (primary && !permitted)}
-                                onClick={() => commands.applyChange(action.id, decision, 'mcp')}>
-                                {view.changing.has(action.id) ? '处理中…' : text}
+                            <ProposalButton
+                                key={decision}
+                                primary={primary}
+                                loading={working && primary}
+                                disabled={busy(view, action.id) || (primary && !permitted)}
+                                onClick={() => commands.applyChange(action.id, decision, 'mcp')}
+                            >
+                                {working ? '处理中…' : text}
                             </ProposalButton>
                         ))}
                     </div>
-                </>
+                </div>
             ) : null}
         </Proposal>
     );
@@ -252,28 +419,30 @@ function PermissionCard({ change: request, index, view, commands }) {
     const working = view.changing.has(request.id);
     return (
         <Proposal item={request} kind="permission" index={index} title="工具写入授权" status={permissionStates[request.status] || request.status}>
-            {request.reason ? <p className="oyiso-agent-perm-reason">{request.reason}</p> : null}
-            <ul className="oyiso-agent-perm-list">
-                {tools.map(tool => (
-                    <li key={tool.name} className="oyiso-agent-perm-item">
-                        <span className="oyiso-agent-perm-source">{tool.source_label || tool.source || '工具'}</span>
-                        <span className="oyiso-agent-perm-label">{tool.label || tool.name}</span>
-                        <code className="oyiso-agent-perm-code">{tool.name}</code>
-                    </li>
-                ))}
-            </ul>
+            <div className="oyiso-agent-change-body">
+                {request.reason ? <p className="oyiso-agent-perm-reason">{request.reason}</p> : null}
+                <ul className="oyiso-agent-perm-list">
+                    {tools.map(tool => (
+                        <li key={tool.name} className="oyiso-agent-perm-item">
+                            <span className="oyiso-agent-perm-source">{tool.source_label || tool.source || '工具'}</span>
+                            <span className="oyiso-agent-perm-label">{tool.label || tool.name}</span>
+                            <code className="oyiso-agent-perm-code">{tool.name}</code>
+                        </li>
+                    ))}
+                </ul>
+            </div>
             {pending ? (
-                <>
+                <div className="oyiso-agent-change-footer">
                     <p className="description">仅开启以上工具权限，正式修改站点前仍需在操作卡片中确认。</p>
                     <div className="oyiso-agent-mcp-actions">
                         <ProposalButton disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'dismiss')}>
                             暂不授权
                         </ProposalButton>
-                        <ProposalButton primary disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'approve')}>
+                        <ProposalButton primary loading={working} disabled={busy(view, request.id)} onClick={() => commands.decidePermission(request.id, 'approve')}>
                             {working ? '授权中…' : '授权并继续'}
                         </ProposalButton>
                     </div>
-                </>
+                </div>
             ) : null}
         </Proposal>
     );

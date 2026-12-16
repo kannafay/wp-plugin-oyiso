@@ -21,6 +21,79 @@
     const tableClose = md.renderer.rules.table_close || (() => '</table>');
     md.renderer.rules.table_open = (...args) => '<div class="oyiso-agent-markdown-table" tabindex="0" role="region" aria-label="表格">' + tableOpen(...args);
     md.renderer.rules.table_close = (...args) => tableClose(...args) + '</div>';
+    md.renderer.rules.fence = (tokens, index) => {
+        const token = tokens[index];
+        const info = (token.info || '').trim().split(/\s+/)[0] || '';
+        const safeLang = info.replace(/[^a-zA-Z0-9_+#.-]/g, '').slice(0, 24);
+        const label = md.utils.escapeHtml(safeLang || '代码');
+        const langClass = safeLang ? ` class="language-${md.utils.escapeHtml(safeLang.toLowerCase())}"` : '';
+        const escaped = md.utils.escapeHtml(token.content);
+        return (
+            `<div class="oyiso-agent-code-block">`
+            + `<div class="oyiso-agent-code-header">`
+            + `<span class="oyiso-agent-code-lang">${label}</span>`
+            + `<button type="button" class="oyiso-agent-code-copy" data-agent-code-copy="" aria-label="复制代码">`
+            + `<svg class="oyiso-agent-code-copy-idle" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`
+            + `<svg class="oyiso-agent-code-copy-done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`
+            + `<span class="oyiso-agent-code-copy-label">复制</span>`
+            + `</button>`
+            + `</div>`
+            + `<pre><code${langClass}>${escaped}</code></pre>`
+            + `</div>`
+        );
+    };
+
+    async function copyCodeBlock(button) {
+        const block = button.closest('.oyiso-agent-code-block');
+        const code = block?.querySelector('pre code')?.textContent ?? '';
+        let copied = false;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(code);
+                copied = true;
+            }
+        } catch { /* HTTP sites and denied clipboard access use the selection fallback. */ }
+        if (!copied) {
+            const focus = document.activeElement;
+            const field = document.createElement('textarea');
+            field.className = 'oyiso-agent-copy-buffer';
+            field.value = code;
+            field.readOnly = true;
+            field.setAttribute('aria-label', '复制代码');
+            document.body.append(field);
+            field.focus({ preventScroll: true });
+            field.select();
+            try { copied = document.execCommand('copy'); } catch { /* ignore */ }
+            finally {
+                field.remove();
+                focus?.focus?.({ preventScroll: true });
+            }
+        }
+        if (!copied || !button.isConnected) return;
+        const label = button.querySelector('.oyiso-agent-code-copy-label');
+        clearTimeout(button._oyisoCopyTimer);
+        button.dataset.copied = '1';
+        button.classList.add('is-copied');
+        button.setAttribute('aria-label', '已复制');
+        if (label) label.textContent = '已复制';
+        button._oyisoCopyTimer = setTimeout(() => {
+            if (!button.isConnected) return;
+            delete button.dataset.copied;
+            button.classList.remove('is-copied');
+            button.setAttribute('aria-label', '复制代码');
+            if (label) label.textContent = '复制';
+        }, 1800);
+    }
+
+    if (!document._oyisoAgentCodeCopyBound) {
+        document._oyisoAgentCodeCopyBound = true;
+        document.addEventListener('click', event => {
+            const button = event.target?.closest?.('[data-agent-code-copy]');
+            if (!button) return;
+            copyCodeBlock(button);
+        });
+    }
+
     const replies = new WeakMap();
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
@@ -32,6 +105,8 @@
             if (current?.nodeType === wanted.nodeType && current.nodeName === wanted.nodeName) {
                 if (wanted.nodeType === Node.TEXT_NODE) {
                     if (current.nodeValue !== wanted.nodeValue) current.nodeValue = wanted.nodeValue;
+                } else if (current.dataset?.copied === '1') {
+                    // Preserve temporary "copied" feedback while a surrounding block streams.
                 } else {
                     for (const attribute of [...current.attributes]) if (!wanted.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
                     for (const attribute of wanted.attributes) if (current.getAttribute(attribute.name) !== attribute.value) current.setAttribute(attribute.name, attribute.value);

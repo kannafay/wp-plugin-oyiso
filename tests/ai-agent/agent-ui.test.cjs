@@ -4342,3 +4342,48 @@ test('AI agent renders one-click tool authorization card and updates writeTools 
     assert.equal(updatedCard.dataset.status, 'approved');
     assert.match(updatedCard.textContent, /已授权/);
 });
+
+test('empty original fields use a single full-width preview pane while edits keep side-by-side HTML diffs', async t => {
+    const change = {
+        ...proposal(),
+        before: { description: '', short_description: '<p>Old short</p>' },
+        after: { description: '<p>Brand new long copy</p>', short_description: '<p>Updated short</p>' },
+        status: 'pending',
+    };
+    const f = fixture(t, route => route === 'runs/12' ? task({ status: 'waiting', changes: [change] }) : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+    const diffs = [...f.window.document.querySelectorAll(`[data-agent-proposal-id="${change.id}"] .oyiso-agent-field-diff`)];
+    assert.equal(diffs.length, 2);
+    assert.equal(diffs[0].querySelector('.oyiso-agent-field-badge').textContent, '新增');
+    assert.equal(diffs[0].querySelector('.oyiso-agent-diff-columns').classList.contains('is-single'), true);
+    assert.equal(diffs[0].querySelectorAll('pre').length, 1);
+    assert.equal(diffs[0].querySelector('pre').textContent, 'Brand new long copy');
+    assert.equal(diffs[1].querySelector('.oyiso-agent-field-badge').textContent, '修改');
+    assert.equal(diffs[1].querySelector('.oyiso-agent-diff-columns').classList.contains('is-single'), false);
+    assert.equal(diffs[1].querySelectorAll('pre').length, 2);
+    f.flush(() => diffs[0].querySelector('[role="checkbox"]').click());
+    assert.equal(diffs[0].querySelector('pre').classList.contains('is-source'), true);
+    assert.equal(diffs[0].querySelector('pre').textContent, '<p>Brand new long copy</p>');
+});
+
+test('markdown fenced code blocks display language header and copy code text on click', async t => {
+    const copied = [];
+    const text = '示例：\n\n```php\n<?php echo "hello";\n```';
+    const f = fixture(t, route => route === 'runs/12' ? task({ conversation: [{ role: 'assistant', text }] }) : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+        Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async value => copied.push(value) } });
+    });
+    await settle();
+    const block = f.$('.oyiso-agent-code-block');
+    assert.ok(block, 'renders fenced code block frame');
+    assert.equal(block.querySelector('.oyiso-agent-code-lang').textContent, 'php');
+    const copyBtn = block.querySelector('[data-agent-code-copy]');
+    assert.ok(copyBtn);
+    copyBtn.click();
+    await settle();
+    assert.deepEqual(copied, ['<?php echo "hello";\n']);
+    assert.equal(copyBtn.classList.contains('is-copied'), true);
+    assert.equal(copyBtn.getAttribute('aria-label'), '已复制');
+});

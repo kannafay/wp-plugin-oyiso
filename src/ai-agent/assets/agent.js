@@ -842,9 +842,9 @@
         }
         if (!copied) { showNotice('复制失败，请选中消息后手动复制。', true); return; }
         if (!button.isConnected) return;
-        button.title = '已复制'; button.setAttribute('aria-label', '已复制'); button.classList.add('is-copied');
+        button.setAttribute('aria-label', '已复制'); button.classList.add('is-copied');
         $('[role="status"]', button.parentElement).textContent = '已复制';
-        setTimeout(() => { button.title = '复制消息'; button.setAttribute('aria-label', '复制消息'); button.classList.remove('is-copied'); if (button.isConnected) $('[role="status"]', button.parentElement).textContent = ''; }, 2000);
+        setTimeout(() => { button.setAttribute('aria-label', '复制消息'); button.classList.remove('is-copied'); if (button.isConnected) $('[role="status"]', button.parentElement).textContent = ''; }, 2000);
     }
 
     function closeMessageEditor(focus = true) {
