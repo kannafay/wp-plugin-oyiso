@@ -511,4 +511,26 @@ test('Oyiso post editor renders product card shortcode as live visual preview bl
     resetAccentBtn.click();
     await new Promise(r => setTimeout(r, 60));
     assert.doesNotMatch(textarea.value, /accent="/, 'resetting accent removes accent attribute from shortcode');
+
+    // Pointer drag reorder on drag handle moves card cleanly between top-level blocks without HTML5 drag ghost
+    const pmChildren = Array.from(document.querySelector('.oyiso-pe-canvas .ProseMirror').children);
+    // Mock deterministic bounding rects for top-level blocks: P0 (0..40), Card (50..150), Pre (160..200), P1 (210..250)
+    pmChildren.forEach((child, idx) => {
+        const top = idx * 100;
+        child.getBoundingClientRect = () => ({ top, bottom: top + 60, left: 20, right: 620, width: 600, height: 60 });
+    });
+    const dragHandle = document.querySelector('button[data-oyiso-ppc-drag-handle="1"]');
+    assert.ok(dragHandle, 'pointer drag handle button renders');
+    dragHandle.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 120 }));
+    window.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 380 }));
+    assert.ok(document.querySelector('.oyiso-pe-ppc-drag-ghost'), 'shows clean lightweight drag pill');
+    assert.ok(document.querySelector('.oyiso-pe-ppc-drop-line'), 'shows cobalt drop line indicator between top-level blocks');
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0, clientX: 40, clientY: 380 }));
+    await new Promise(r => setTimeout(r, 60));
+    assert.equal(document.querySelector('.oyiso-pe-ppc-drag-ghost'), null, 'cleans up drag pill after drop');
+    assert.equal(document.querySelector('.oyiso-pe-ppc-drop-line'), null, 'cleans up drop line after drop');
+    assert.ok(
+        textarea.value.indexOf('结尾总结段落。') < textarea.value.indexOf('[oyiso_product_cards id="21912"'),
+        'dropping card after last paragraph moves shortcode cleanly to end of post without splitting text'
+    );
 });

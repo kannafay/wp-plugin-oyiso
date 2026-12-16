@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Popover } from '@base-ui/react/popover';
 import { Node, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Check, Copy, GripVertical, LoaderCircle, Moon, Package, Pipette, RefreshCw, RotateCcw, Sun, Trash2 } from 'lucide-react';
 import { SettingsInput, SettingsSelect, SettingsTooltip } from '../../../admin/ui/form-controls';
 
@@ -534,7 +534,66 @@ async function copyText(text) {
     return ok;
 }
 
-function ProductCardShortcodeView({ node, selected, deleteNode, updateAttributes, extension }) {
+function collectTopLevelDropTargets(editor, excludeFrom, excludeTo) {
+    const { state, view } = editor;
+    const blockRects = [];
+    state.doc.forEach((child, offset) => {
+        const dom = view.nodeDOM(offset);
+        if (!dom || typeof dom.getBoundingClientRect !== 'function') return;
+        const rect = dom.getBoundingClientRect();
+        if (rect.height <= 0 && rect.width <= 0) return;
+        blockRects.push({
+            pos: offset,
+            endPos: offset + child.nodeSize,
+            top: rect.top,
+            bottom: rect.bottom,
+        });
+    });
+    if (blockRects.length === 0) return [];
+
+    const targets = [];
+    for (let i = 0; i <= blockRects.length; i++) {
+        const pos = i < blockRects.length ? blockRects[i].pos : blockRects[i - 1].endPos;
+        let y;
+        if (i === 0) y = blockRects[0].top - 4;
+        else if (i === blockRects.length) y = blockRects[i - 1].bottom + 4;
+        else y = (blockRects[i - 1].bottom + blockRects[i].top) / 2;
+        targets.push({
+            pos,
+            y,
+            isNoop: pos === excludeFrom || pos === excludeTo,
+        });
+    }
+    return targets;
+}
+
+export function moveProductCardBlock(editor, fromPos, targetPos) {
+    if (!editor || editor.isDestroyed) return false;
+    const { state, view } = editor;
+    if (typeof fromPos !== 'number' || typeof targetPos !== 'number') return false;
+    const movingNode = state.doc.nodeAt(fromPos);
+    if (!movingNode || movingNode.type.name !== 'productCardShortcode') return false;
+    const fromEnd = fromPos + movingNode.nodeSize;
+    if (targetPos === fromPos || targetPos === fromEnd) return false;
+    if (targetPos < 0 || targetPos > state.doc.content.size) return false;
+
+    const tr = state.tr;
+    if (targetPos > fromPos) {
+        tr.insert(targetPos, movingNode);
+        tr.delete(fromPos, fromEnd);
+    } else {
+        tr.delete(fromPos, fromEnd);
+        tr.insert(targetPos, movingNode);
+    }
+    const finalPos = targetPos > fromPos ? targetPos - movingNode.nodeSize : targetPos;
+    try {
+        tr.setSelection(NodeSelection.create(tr.doc, finalPos));
+    } catch { /* keep selection */ }
+    view.dispatch(tr.scrollIntoView());
+    return true;
+}
+
+function ProductCardShortcodeView({ editor, node, getPos, selected, deleteNode, updateAttributes, extension }) {
     const shortcode = String(node.attrs?.shortcode || '[oyiso_product_cards]').trim();
     const extensionRef = useRef(extension);
     extensionRef.current = extension;
@@ -568,6 +627,8 @@ function ProductCardShortcodeView({ node, selected, deleteNode, updateAttributes
     const [metaVersion, setMetaVersion] = useState(0);
     const [copied, setCopied] = useState(false);
     const [accentOpen, setAccentOpen] = useState(false);
+    const [dragging, setDragging] = useState(false);
+    const dragCleanupRef = useRef(null);
     const [state, setState] = useState(() => {
         const liveMeta = declarative ? '' : readLiveMetaPayload();
         const key = `${shortcode}::${liveMeta}`;
@@ -585,6 +646,7 @@ function ProductCardShortcodeView({ node, selected, deleteNode, updateAttributes
         mountedRef.current = true;
         return () => {
             mountedRef.current = false;
+            dragCleanupRef.current?.();
         };
     }, []);
 
@@ -703,19 +765,170 @@ function ProductCardShortcodeView({ node, selected, deleteNode, updateAttributes
         deleteNode();
     };
 
+    const handleDragPointerDown = e => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (!editor || editor.isDestroyed || typeof getPos !== 'function') return;
+        const fromPos = getPos();
+        if (typeof fromPos !== 'number') return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const fromEnd = fromPos + node.nodeSize;
+        let started = false;
+        let ghostEl = null;
+        let lineEl = null;
+        let bestTarget = null;
+        const scrollWrap = editor.view.dom.closest('.oyiso-pe-canvas-wrap');
+
+        const updateVisuals = (clientX, clientY) => {
+            if (ghostEl) {
+                ghostEl.style.transform = `translate3d(${Math.round(clientX + 14)}px, ${Math.round(clientY - 18)}px, 0)`;
+            }
+
+            // Gentle auto-scroll near editor canvas edges
+            if (scrollWrap) {
+                const wrapRect = scrollWrap.getBoundingClientRect();
+                if (clientY < wrapRect.top + 48) {
+                    scrollWrap.scrollTop = Math.max(0, scrollWrap.scrollTop - 10);
+                } else if (clientY > wrapRect.bottom - 48) {
+                    scrollWrap.scrollTop += 10;
+                }
+            }
+
+            const targets = collectTopLevelDropTargets(editor, fromPos, fromEnd);
+            if (targets.length === 0) {
+                bestTarget = null;
+                if (lineEl) lineEl.style.opacity = '0';
+                return;
+            }
+            let nearest = targets[0];
+            let bestDist = Math.abs(targets[0].y - clientY);
+            for (let i = 1; i < targets.length; i++) {
+                const dist = Math.abs(targets[i].y - clientY);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    nearest = targets[i];
+                }
+            }
+            bestTarget = nearest;
+
+            if (lineEl) {
+                if (nearest.isNoop) {
+                    lineEl.style.opacity = '0';
+                } else {
+                    const pmRect = editor.view.dom.getBoundingClientRect();
+                    const style = window.getComputedStyle(editor.view.dom);
+                    const padL = parseFloat(style.paddingLeft) || 24;
+                    const padR = parseFloat(style.paddingRight) || 24;
+                    lineEl.style.left = `${Math.round(pmRect.left + padL)}px`;
+                    lineEl.style.width = `${Math.max(80, Math.round(pmRect.width - padL - padR))}px`;
+                    lineEl.style.top = `${Math.round(nearest.y)}px`;
+                    lineEl.style.opacity = '1';
+                }
+            }
+        };
+
+        const cleanup = () => {
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', onUp, true);
+            window.removeEventListener('pointercancel', onCancel, true);
+            window.removeEventListener('keydown', onKeyDown, true);
+            document.body.classList.remove('oyiso-pe-dragging-card');
+            ghostEl?.remove();
+            lineEl?.remove();
+            ghostEl = null;
+            lineEl = null;
+            dragCleanupRef.current = null;
+            if (mountedRef.current) setDragging(false);
+        };
+
+        const beginDrag = (clientX, clientY) => {
+            started = true;
+            if (mountedRef.current) setDragging(true);
+            document.body.classList.add('oyiso-pe-dragging-card');
+
+            ghostEl = document.createElement('div');
+            ghostEl.className = 'oyiso-pe-ppc-drag-ghost';
+            const label = document.createElement('span');
+            label.className = 'oyiso-pe-ppc-drag-ghost-title';
+            label.textContent = '移动产品卡片';
+            const codeEl = document.createElement('code');
+            codeEl.className = 'oyiso-pe-ppc-drag-ghost-code';
+            codeEl.textContent = shortcode;
+            ghostEl.appendChild(label);
+            ghostEl.appendChild(codeEl);
+            document.body.appendChild(ghostEl);
+
+            lineEl = document.createElement('div');
+            lineEl.className = 'oyiso-pe-ppc-drop-line';
+            lineEl.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(lineEl);
+
+            updateVisuals(clientX, clientY);
+        };
+
+        const onMove = ev => {
+            if (!started) {
+                if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+                beginDrag(ev.clientX, ev.clientY);
+            }
+            ev.preventDefault();
+            updateVisuals(ev.clientX, ev.clientY);
+        };
+
+        const onUp = () => {
+            const dropTarget = started && bestTarget && !bestTarget.isNoop ? bestTarget.pos : null;
+            cleanup();
+            if (dropTarget !== null) {
+                moveProductCardBlock(editor, fromPos, dropTarget);
+            }
+        };
+
+        const onCancel = () => {
+            cleanup();
+        };
+
+        const onKeyDown = ev => {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                cleanup();
+            }
+        };
+
+        dragCleanupRef.current = cleanup;
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+        window.addEventListener('keydown', onKeyDown, true);
+    };
+
     return (
         <NodeViewWrapper
-            className={`oyiso-pe-ppc-node ${selected ? 'is-selected' : ''}`}
+            className={`oyiso-pe-ppc-node ${selected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''}`}
             data-oyiso-pe-ppc-node=""
             data-shortcode={shortcode}
             contentEditable={false}
+            draggable={false}
+            onDragStart={e => e.preventDefault()}
         >
             <div className="oyiso-pe-ppc-bar">
                 <div className="oyiso-pe-ppc-bar-left">
-                    <SettingsTooltip content="拖拽调整卡片位置">
-                        <span className="oyiso-pe-ppc-drag" data-drag-handle="" aria-hidden="true">
-                            <GripVertical size={13.5} strokeWidth={2} />
-                        </span>
+                    <SettingsTooltip content="按住拖拽调整卡片位置">
+                        <button
+                            type="button"
+                            className="oyiso-pe-ppc-drag"
+                            data-oyiso-ppc-drag-handle="1"
+                            data-oyiso-ppc-control="1"
+                            aria-label="拖拽调整卡片位置"
+                            onPointerDown={handleDragPointerDown}
+                            onMouseDown={e => e.stopPropagation()}
+                            onDragStart={e => e.preventDefault()}
+                        >
+                            <GripVertical size={13.5} strokeWidth={2} aria-hidden="true" />
+                        </button>
                     </SettingsTooltip>
                     <span className="oyiso-pe-ppc-badge">
                         <Package size={12.5} strokeWidth={2} aria-hidden="true" />
@@ -869,7 +1082,7 @@ export const OyisoProductCardShortcode = Node.create({
     name: 'productCardShortcode',
     group: 'block',
     atom: true,
-    draggable: true,
+    draggable: false,
     selectable: true,
 
     addOptions() {
