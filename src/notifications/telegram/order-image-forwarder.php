@@ -170,7 +170,19 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
 
             if ('' === $token) {
                 $options = get_option('oyiso', []);
-                $token   = is_array($options) ? oyiso_sanitize_telegram_bot_token($options['bot_token'] ?? '') : '';
+                $secretRef = isset($_POST['secret_ref']) && is_string($_POST['secret_ref']) ? trim(wp_unslash($_POST['secret_ref'])) : '';
+                if ('' !== $secretRef && is_array($options) && class_exists('Oyiso_Secrets')) {
+                    $token = oyiso_sanitize_telegram_bot_token(Oyiso_Secrets::resolveGroupSecretRef(
+                        $options,
+                        'woo_new_order_email_forward_options',
+                        'telegram_channels',
+                        'bot_token',
+                        $secretRef
+                    ));
+                }
+                if ('' === $token) {
+                    $token = is_array($options) ? oyiso_sanitize_telegram_bot_token($options['bot_token'] ?? '') : '';
+                }
             }
 
             if ('' === $token) {

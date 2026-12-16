@@ -315,6 +315,63 @@ final class Oyiso_Admin_Settings_Fields
         <?php
     }
 
+    private static function isSecretField(array $field): bool
+    {
+        $class = is_string($field['class'] ?? null) ? $field['class'] : '';
+        $inputType = is_array($field['attributes'] ?? null) ? (string) ($field['attributes']['type'] ?? '') : '';
+        return str_contains($class, 'oyiso-secret-field') || $inputType === 'password';
+    }
+
+    /**
+     * Redacts secret fields inside repeater group rows before serializing into `#oyiso-settings-schema`.
+     *
+     * @param array<string, mixed> $field
+     * @return mixed
+     */
+    private static function redactGroupValueForClient(array $field, mixed $value, string $groupPath): mixed
+    {
+        if (!is_array($value) || empty($field['fields']) || !is_array($field['fields'])) {
+            return $value;
+        }
+        $secretChildIds = [];
+        foreach ($field['fields'] as $child) {
+            if (is_array($child) && !empty($child['id']) && self::isSecretField($child)) {
+                $secretChildIds[] = (string) $child['id'];
+            }
+        }
+        if ($secretChildIds === []) {
+            return $value;
+        }
+        $redacted = [];
+        foreach ($value as $idx => $row) {
+            if (!is_array($row)) {
+                $redacted[$idx] = $row;
+                continue;
+            }
+            foreach ($secretChildIds as $childId) {
+                $raw = isset($row[$childId]) && is_scalar($row[$childId]) ? trim((string) $row[$childId]) : '';
+                $row[$childId] = '';
+                if ($raw !== '') {
+                    $row['__has_secret_' . $childId] = true;
+                    $row['__masked_' . $childId] = class_exists('Oyiso_Secrets') ? Oyiso_Secrets::mask($raw) : '••••••••';
+                    if (class_exists('Oyiso_Secrets') && $groupPath !== '') {
+                        $row['__secret_ref_' . $childId] = Oyiso_Secrets::slotIdFor($groupPath . '.' . $childId, $raw);
+                    }
+                }
+            }
+            $redacted[$idx] = $row;
+        }
+        return $redacted;
+    }
+
+    private static function extractOptionPath(string $name): string
+    {
+        if (preg_match_all('/\[([^\]]+)\]/', $name, $matches) && !empty($matches[1])) {
+            return implode('.', $matches[1]);
+        }
+        return '';
+    }
+
     private function renderControl(array $field, string $key, string $name, mixed $value, bool $adv = false, string $prefix = '', array $parentValues = []): void
     {
         $type = $field['type'];
@@ -390,7 +447,18 @@ final class Oyiso_Admin_Settings_Fields
             $control = self::descriptor($field);
             $control['key'] = $key;
             $control['name'] = $name;
-            $control['value'] = $value;
+            if (self::isSecretField($field)) {
+                $rawSecret = is_scalar($value) ? trim((string) $value) : '';
+                $control['value'] = '';
+                $control['has_secret'] = $rawSecret !== '';
+                $control['masked_hint'] = $rawSecret !== '' && class_exists('Oyiso_Secrets')
+                    ? Oyiso_Secrets::mask($rawSecret)
+                    : '';
+            } elseif ($type === 'group') {
+                $control['value'] = self::redactGroupValueForClient($field, $value, self::extractOptionPath($name));
+            } else {
+                $control['value'] = $value;
+            }
             $this->controls[] = $control;
             printf('<div data-setting-control="%s"></div>', esc_attr($key));
         }

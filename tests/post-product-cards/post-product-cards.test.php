@@ -271,4 +271,56 @@ $check(
     'Settings fields register switcher + 2-tab configuration panel.'
 );
 
+// 8. Security: private & password-protected products never leak publicly; invalid declarative shortcode never falls back to post meta
+$tmpPrivateId = 0;
+$tmpProtectedId = 0;
+try {
+    wp_set_current_user(0);
+    $tmpPrivateId = (int) wp_insert_post([
+        'post_type' => 'product',
+        'post_title' => 'Oyiso Audit Private Product',
+        'post_status' => 'private',
+    ]);
+    $tmpProtectedId = (int) wp_insert_post([
+        'post_type' => 'product',
+        'post_title' => 'Oyiso Audit Protected Product',
+        'post_status' => 'publish',
+        'post_password' => 'secret123',
+    ]);
+
+    if ($tmpPrivateId > 0) {
+        $check(
+            Oyiso_WC_Post_Product_Cards::resolveCardData(['product_id' => $tmpPrivateId, 'variation_id' => 0, 'badge' => '']) === null,
+            'Public resolveCardData rejects private products.'
+        );
+        $check(
+            Oyiso_WC_Post_Product_Cards::resolveCardData(['product_id' => $tmpPrivateId, 'variation_id' => 0, 'badge' => ''], true) === null,
+            'Editor-mode resolveCardData rejects private products for unauthenticated users.'
+        );
+    }
+    if ($tmpProtectedId > 0) {
+        $check(
+            Oyiso_WC_Post_Product_Cards::resolveCardData(['product_id' => $tmpProtectedId, 'variation_id' => 0, 'badge' => '']) === null,
+            'Public resolveCardData rejects password-protected products.'
+        );
+    }
+
+    $invalidDecl = Oyiso_WC_Post_Product_Cards::resolveShortcodeOutput(
+        ['id' => 'invalid'],
+        0,
+        ['placement' => 'default', 'section_title' => '', 'items' => [['product_id' => !empty($wcProds) ? (int) $wcProds[0]->get_id() : 1, 'variation_id' => 0, 'badge' => '']]]
+    );
+    $check(
+        $invalidDecl['mode'] === 'declarative' && $invalidDecl['count'] === 0 && $invalidDecl['html'] === '',
+        'Invalid declarative shortcode id renders empty instead of falling back to post-meta items.'
+    );
+} finally {
+    if ($tmpPrivateId > 0) {
+        wp_delete_post($tmpPrivateId, true);
+    }
+    if ($tmpProtectedId > 0) {
+        wp_delete_post($tmpProtectedId, true);
+    }
+}
+
 echo "Post Product Cards PHP checks passed ({$checks} assertions).\n";

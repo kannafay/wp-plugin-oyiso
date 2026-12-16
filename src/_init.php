@@ -1,7 +1,11 @@
 <?php
 
+defined('ABSPATH') || exit;
+
 require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/private-files.php';
+require_once __DIR__ . '/secrets.php';
+Oyiso_Secrets::registerHooks();
 
 // 统一获取选项，子模块共享此变量
 $options = get_option('oyiso', []);

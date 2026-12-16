@@ -36,8 +36,11 @@ final class Oyiso_Registration_Captcha
 
     public const DEFAULT_BUILTIN_ACCENT = '#3858e9';
 
-    private const CHALLENGE_PREFIX = 'oyiso_captcha_ch_';
+    private const USED_PREFIX = '_oyiso_cap_used_';
     private const RATE_PREFIX = '_oyiso_reg_rl_';
+    private const REFRESH_RATE_PREFIX = '_oyiso_cap_ref_';
+    private const REFRESH_RATE_MAX = 30;
+    private const REFRESH_RATE_WINDOW = 300;
     private const CHALLENGE_TTL = 600;
     private const TIMESTAMP_MAX_AGE = 7200;
     private const POW_PREFIX = '000';
@@ -515,7 +518,7 @@ final class Oyiso_Registration_Captcha
                 self::renderField('wc_register', $settings);
             });
             add_filter('woocommerce_registration_errors', static function (WP_Error $errors) use ($settings): WP_Error {
-                return self::validateIntoError('wc_register', $errors, $settings);
+                return self::validateWooCommerceRegistration($errors, $settings);
             }, 20);
         }
 
@@ -534,6 +537,15 @@ final class Oyiso_Registration_Captcha
                 }
                 self::validateIntoError('wc_checkout_register', $errors, $settings);
             }, 20, 2);
+            // When wc_register is disabled, still enforce IP rate-limiting on Store API checkout registrations.
+            if (empty($settings['wc_register'])) {
+                add_filter('woocommerce_registration_errors', static function (WP_Error $errors) use ($settings): WP_Error {
+                    if (self::isStoreApiCheckoutRequest()) {
+                        return self::enforceStoreApiRateLimit($errors, $settings);
+                    }
+                    return $errors;
+                }, 20);
+            }
         }
     }
 
@@ -866,6 +878,70 @@ final class Oyiso_Registration_Captcha
         ]);
     }
 
+    private static function isStoreApiCheckoutRequest(): bool
+    {
+        if (!defined('REST_REQUEST') || !REST_REQUEST) {
+            return false;
+        }
+        $uri = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '';
+        return str_contains($uri, '/wc/store/');
+    }
+
+    private static function isClassicCheckoutRequest(): bool
+    {
+        if (defined('WOOCOMMERCE_CHECKOUT') && WOOCOMMERCE_CHECKOUT) {
+            return true;
+        }
+        if (isset($_POST['woocommerce-process-checkout-nonce']) || isset($_POST['_wpnonce']) && (($_GET['wc-ajax'] ?? '') === 'checkout')) {
+            return true;
+        }
+        return false;
+    }
+
+    /** @param array<string, mixed> $settings */
+    private static function enforceStoreApiRateLimit(WP_Error $errors, array $settings): WP_Error
+    {
+        if (empty($settings['wc_checkout_register']) || empty($settings['rate_limit_enabled'])) {
+            return $errors;
+        }
+        if (isset(self::$verifiedInRequest['wc_checkout_register'])) {
+            return $errors;
+        }
+        $rl = self::consumeRateLimitSlot($settings);
+        if (is_wp_error($rl)) {
+            foreach ($rl->get_error_codes() as $code) {
+                $errors->add($code, $rl->get_error_message($code));
+            }
+            return $errors;
+        }
+        self::$verifiedInRequest['wc_checkout_register'] = true;
+        return $errors;
+    }
+
+    /**
+     * Handles WooCommerce `woocommerce_registration_errors` without colliding with classic checkout
+     * account creation (`wc_checkout_register`), while still rate-limiting Store API checkouts.
+     *
+     * @param array<string, mixed> $settings
+     */
+    public static function validateWooCommerceRegistration(WP_Error $errors, array $settings): WP_Error
+    {
+        if (self::isStoreApiCheckoutRequest()) {
+            return self::enforceStoreApiRateLimit($errors, $settings);
+        }
+        if (!empty(self::$verifiedInRequest['wc_checkout_register'])) {
+            return $errors;
+        }
+        if (self::isClassicCheckoutRequest()) {
+            // If checkout registration CAPTCHA is disabled, never hijack checkout with wc_register.
+            if (empty($settings['wc_checkout_register'])) {
+                return $errors;
+            }
+            return self::validateIntoError('wc_checkout_register', $errors, $settings);
+        }
+        return self::validateIntoError('wc_register', $errors, $settings);
+    }
+
     private static function shouldSkipNonInteractiveRequest(): bool
     {
         if (defined('WP_CLI') && WP_CLI) {
@@ -980,9 +1056,12 @@ final class Oyiso_Registration_Captcha
             return $captchaResult;
         }
 
-        // 4. Record registration rate-limit hit after passing human verification
+        // 4. Atomically consume registration rate-limit slot after passing human verification
         if ($isRegistration && !empty($settings['rate_limit_enabled'])) {
-            self::recordRateLimitHit($settings);
+            $slot = self::consumeRateLimitSlot($settings);
+            if (is_wp_error($slot)) {
+                return $slot;
+            }
         }
 
         self::$verifiedInRequest[$scope] = true;
@@ -1052,6 +1131,120 @@ final class Oyiso_Registration_Captcha
         return hash_hmac('sha256', $scope . '|' . $ts, wp_salt('nonce'));
     }
 
+    private static function challengeSigningKey(): string
+    {
+        return hash('sha256', 'oyiso_captcha_v2|' . wp_salt('nonce') . '|' . wp_salt('auth'), true);
+    }
+
+    private static function base64UrlEncode(string $raw): string
+    {
+        return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    }
+
+    private static function base64UrlDecode(string $encoded): ?string
+    {
+        if ($encoded === '' || !preg_match('/^[A-Za-z0-9_-]+$/', $encoded)) {
+            return null;
+        }
+        $pad = strlen($encoded) % 4;
+        if ($pad > 0) {
+            $encoded .= str_repeat('=', 4 - $pad);
+        }
+        $decoded = base64_decode(strtr($encoded, '-_', '+/'), true);
+        return is_string($decoded) ? $decoded : null;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function encodeChallengeToken(array $payload): string
+    {
+        $json = wp_json_encode($payload);
+        if (!is_string($json) || $json === '') {
+            return '';
+        }
+        $b64 = self::base64UrlEncode($json);
+        $sig = self::base64UrlEncode(hash_hmac('sha256', $b64, self::challengeSigningKey(), true));
+        return $b64 . '.' . $sig;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function decodeChallengeToken(string $token): ?array
+    {
+        if ($token === '' || strlen($token) > 512) {
+            return null;
+        }
+        $parts = explode('.', $token);
+        if (count($parts) !== 2) {
+            return null;
+        }
+        [$b64, $sig] = $parts;
+        $expectedSig = self::base64UrlEncode(hash_hmac('sha256', $b64, self::challengeSigningKey(), true));
+        if (!hash_equals($expectedSig, $sig)) {
+            return null;
+        }
+        $raw = self::base64UrlDecode($b64);
+        if ($raw === null) {
+            return null;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded) || (int) ($decoded['v'] ?? 0) !== 2) {
+            return null;
+        }
+        return $decoded;
+    }
+
+    private static function consumeChallengeNonce(string $nonce, int $expiresAt): bool
+    {
+        global $wpdb;
+        if (!preg_match('/^[a-f0-9]{16}$/', $nonce)) {
+            return false;
+        }
+        if (!isset($wpdb) || !is_object($wpdb)) {
+            return false;
+        }
+        $key = self::USED_PREFIX . $nonce;
+        $inserted = $wpdb->query($wpdb->prepare(
+            "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+            $wpdb->options,
+            $key,
+            (string) max(time() + 60, $expiresAt)
+        ));
+        if ($inserted === 1) {
+            if (!wp_next_scheduled(self::CLEANUP_HOOK)) {
+                wp_schedule_single_event(time() + HOUR_IN_SECONDS, self::CLEANUP_HOOK);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** @return array<string, mixed> */
+    private static function createMathChallenge(string $scope, int $a, string $op, int $b): array
+    {
+        $answer = $op === '-' ? ($a - $b) : ($a + $b);
+        $nonce = bin2hex(random_bytes(8));
+        $ipHash = self::clientIpHash();
+        $now = time();
+        $answerHash = hash_hmac('sha256', $nonce . '|' . $answer, self::challengeSigningKey());
+        $token = self::encodeChallengeToken([
+            'v' => 2,
+            'n' => $nonce,
+            'sc' => $scope,
+            'm' => 'math',
+            'ah' => $answerHash,
+            'iat' => $now,
+            'ip' => $ipHash !== '' ? substr($ipHash, 0, 24) : '',
+        ]);
+
+        return [
+            'id' => $token,
+            'scope' => $scope,
+            'mode' => 'math',
+            'svg' => self::renderMathSvg($a, $op, $b),
+            'ts' => $now,
+            'sig' => self::signTimestamp($scope, $now),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function issueChallenge(string $scope, string $mode = 'slider'): array
     {
@@ -1059,9 +1252,6 @@ final class Oyiso_Registration_Captcha
             $scope = 'wp_register';
         }
         $mode = $mode === 'math' ? 'math' : 'slider';
-        $id = bin2hex(random_bytes(12));
-        $ipHash = self::clientIpHash();
-        $now = time();
 
         if ($mode === 'math') {
             $isAdd = random_int(0, 1) === 0;
@@ -1069,47 +1259,31 @@ final class Oyiso_Registration_Captcha
                 $a = random_int(2, 15);
                 $b = random_int(1, 14);
                 $op = '+';
-                $answer = $a + $b;
             } else {
                 $a = random_int(8, 22);
                 $b = random_int(1, $a - 1);
                 $op = '-';
-                $answer = $a - $b;
             }
-            $payload = [
-                'scope' => $scope,
-                'mode' => 'math',
-                'answer' => (string) $answer,
-                'issued_at' => $now,
-                'ip_hash' => $ipHash,
-            ];
-            set_transient(self::CHALLENGE_PREFIX . $id, $payload, self::CHALLENGE_TTL);
-            $expr = sprintf('%d %s %d = ?', $a, $op, $b);
-
-            return [
-                'id' => $id,
-                'scope' => $scope,
-                'mode' => 'math',
-                'svg' => self::renderMathSvg($a, $op, $b),
-                'expr_aria' => $expr,
-                'ts' => $now,
-                'sig' => self::signTimestamp($scope, $now),
-            ];
+            return self::createMathChallenge($scope, $a, $op, $b);
         }
 
+        $nonce = bin2hex(random_bytes(8));
+        $ipHash = self::clientIpHash();
+        $now = time();
         $salt = bin2hex(random_bytes(10));
-        $payload = [
-            'scope' => $scope,
-            'mode' => 'slider',
-            'salt' => $salt,
-            'prefix' => self::POW_PREFIX,
-            'issued_at' => $now,
-            'ip_hash' => $ipHash,
-        ];
-        set_transient(self::CHALLENGE_PREFIX . $id, $payload, self::CHALLENGE_TTL);
+        $token = self::encodeChallengeToken([
+            'v' => 2,
+            'n' => $nonce,
+            'sc' => $scope,
+            'm' => 'slider',
+            's' => $salt,
+            'p' => self::POW_PREFIX,
+            'iat' => $now,
+            'ip' => $ipHash !== '' ? substr($ipHash, 0, 24) : '',
+        ]);
 
         return [
-            'id' => $id,
+            'id' => $token,
             'scope' => $scope,
             'mode' => 'slider',
             'salt' => $salt,
@@ -1126,15 +1300,11 @@ final class Oyiso_Registration_Captcha
     public static function verifyBuiltin(string $scope, array $post, array $settings): true|WP_Error
     {
         $id = is_string($post['oyiso_captcha_id'] ?? null) ? trim($post['oyiso_captcha_id']) : '';
-        if (!preg_match('/^[a-f0-9]{24}$/', $id)) {
+        if ($id === '') {
             return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
         }
 
-        $transientKey = self::CHALLENGE_PREFIX . $id;
-        $record = get_transient($transientKey);
-        // Strictly single-use: delete immediately on first verification attempt.
-        delete_transient($transientKey);
-
+        $record = self::decodeChallengeToken($id);
         if (!is_array($record)) {
             return new WP_Error(
                 'oyiso_captcha_expired',
@@ -1142,31 +1312,41 @@ final class Oyiso_Registration_Captcha
             );
         }
 
-        if (($record['scope'] ?? '') !== $scope) {
-            return new WP_Error(
-                'oyiso_captcha_invalid',
-                self::translate('Human verification failed. Please try again.', $settings)
-            );
-        }
-
-        $issuedAt = (int) ($record['issued_at'] ?? 0);
-        if ($issuedAt <= 0 || (time() - $issuedAt) > self::CHALLENGE_TTL) {
+        $issuedAt = (int) ($record['iat'] ?? 0);
+        if ($issuedAt <= 0 || (time() - $issuedAt) > self::CHALLENGE_TTL || $issuedAt > (time() + 60)) {
             return new WP_Error(
                 'oyiso_captcha_expired',
                 self::translate('Verification expired. Please refresh the page and try again.', $settings)
             );
         }
 
-        $expectedIpHash = (string) ($record['ip_hash'] ?? '');
-        $currentIpHash = self::clientIpHash();
-        if ($expectedIpHash !== '' && $currentIpHash !== '' && !hash_equals($expectedIpHash, $currentIpHash)) {
+        $nonce = is_string($record['n'] ?? null) ? $record['n'] : '';
+        // Strictly single-use & atomic: INSERT IGNORE prevents concurrent replay races.
+        if (!self::consumeChallengeNonce($nonce, $issuedAt + self::CHALLENGE_TTL)) {
+            return new WP_Error(
+                'oyiso_captcha_expired',
+                self::translate('Verification expired. Please refresh the page and try again.', $settings)
+            );
+        }
+
+        if (($record['sc'] ?? '') !== $scope) {
             return new WP_Error(
                 'oyiso_captcha_invalid',
                 self::translate('Human verification failed. Please try again.', $settings)
             );
         }
 
-        $mode = (string) ($record['mode'] ?? 'slider');
+        $expectedIpHash = is_string($record['ip'] ?? null) ? $record['ip'] : '';
+        $currentIpHash = self::clientIpHash();
+        $currentIpPrefix = $currentIpHash !== '' ? substr($currentIpHash, 0, 24) : '';
+        if ($expectedIpHash !== '' && $currentIpPrefix !== '' && !hash_equals($expectedIpHash, $currentIpPrefix)) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                self::translate('Human verification failed. Please try again.', $settings)
+            );
+        }
+
+        $mode = (string) ($record['m'] ?? 'slider');
         if ($mode === 'math') {
             $answer = is_scalar($post['oyiso_captcha_answer'] ?? null)
                 ? trim((string) $post['oyiso_captcha_answer'])
@@ -1174,7 +1354,9 @@ final class Oyiso_Registration_Captcha
             if ($answer === '') {
                 return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
             }
-            if (!preg_match('/^-?\d{1,4}$/', $answer) || !hash_equals((string) ($record['answer'] ?? ''), $answer)) {
+            $expectedAnswerHash = is_string($record['ah'] ?? null) ? $record['ah'] : '';
+            $submittedHash = hash_hmac('sha256', $nonce . '|' . $answer, self::challengeSigningKey());
+            if (!preg_match('/^-?\d{1,4}$/', $answer) || $expectedAnswerHash === '' || !hash_equals($expectedAnswerHash, $submittedHash)) {
                 return new WP_Error(
                     'oyiso_captcha_invalid',
                     self::translate('Incorrect verification answer. Please try again.', $settings)
@@ -1198,8 +1380,8 @@ final class Oyiso_Registration_Captcha
             );
         }
 
-        $salt = (string) ($record['salt'] ?? '');
-        $prefix = (string) ($record['prefix'] ?? self::POW_PREFIX);
+        $salt = (string) ($record['s'] ?? '');
+        $prefix = (string) ($record['p'] ?? self::POW_PREFIX);
         $digest = hash('sha256', $salt . ':' . $pow);
         if ($salt === '' || !str_starts_with($digest, $prefix)) {
             return new WP_Error(
@@ -1277,6 +1459,23 @@ final class Oyiso_Registration_Captcha
             );
         }
 
+        $siteHost = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+        $respHost = isset($decoded['hostname']) && is_string($decoded['hostname']) ? strtolower(trim($decoded['hostname'])) : '';
+        if ($siteHost !== '' && ($respHost === '' || !hash_equals($siteHost, $respHost))) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                self::translate('Human verification failed. Please try again.', $settings)
+            );
+        }
+
+        $respAction = isset($decoded['action']) && is_string($decoded['action']) ? trim($decoded['action']) : '';
+        if ($respAction === '' || !hash_equals($scope, $respAction)) {
+            return new WP_Error(
+                'oyiso_captcha_invalid',
+                self::translate('Human verification failed. Please try again.', $settings)
+            );
+        }
+
         return true;
     }
 
@@ -1302,16 +1501,16 @@ final class Oyiso_Registration_Captcha
         return true;
     }
 
-    /** @param array<string, mixed> $settings */
-    public static function recordRateLimitHit(array $settings): void
+    /**
+     * Atomically checks and increments a fixed-window IP counter using CAS on wp_options.
+     */
+    private static function consumeCounterSlot(string $key, int $max, int $windowSeconds): bool
     {
         global $wpdb;
-        $key = self::rateLimitKey();
-        if ($key === null || !isset($wpdb) || !is_object($wpdb)) {
-            return;
+        if ($key === '' || $max < 1 || !isset($wpdb) || !is_object($wpdb)) {
+            return true;
         }
 
-        $windowSeconds = max(300, (int) ($settings['rate_limit_window_minutes'] ?? 60) * 60);
         for ($retry = 0; $retry < 8; $retry++) {
             $now = time();
             $previous = self::readRateRecord($key);
@@ -1319,6 +1518,9 @@ final class Oyiso_Registration_Captcha
             if ($expires <= $now) {
                 $expires = $now + $windowSeconds;
                 $count = 0;
+            }
+            if ($count >= $max) {
+                return false;
             }
             $count++;
             $next = $expires . ':' . $count;
@@ -1342,12 +1544,37 @@ final class Oyiso_Registration_Captcha
                 if (!wp_next_scheduled(self::CLEANUP_HOOK)) {
                     wp_schedule_single_event($now + HOUR_IN_SECONDS, self::CLEANUP_HOOK);
                 }
-                return;
+                return true;
             }
             if ($updated === false) {
-                return;
+                return true;
             }
         }
+        return false;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function consumeRateLimitSlot(array $settings): true|WP_Error
+    {
+        $key = self::rateLimitKey();
+        if ($key === null) {
+            return true;
+        }
+        $max = max(1, (int) ($settings['rate_limit_max'] ?? 5));
+        $windowSeconds = max(300, (int) ($settings['rate_limit_window_minutes'] ?? 60) * 60);
+        if (!self::consumeCounterSlot($key, $max, $windowSeconds)) {
+            return new WP_Error(
+                'oyiso_reg_rate_limited',
+                self::translate('Too many registration attempts. Please try again later.', $settings)
+            );
+        }
+        return true;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public static function recordRateLimitHit(array $settings): void
+    {
+        self::consumeRateLimitSlot($settings);
     }
 
     public static function cleanupRateLimits(): void
@@ -1356,12 +1583,22 @@ final class Oyiso_Registration_Captcha
         if (!isset($wpdb) || !is_object($wpdb)) {
             return;
         }
-        $pattern = $wpdb->esc_like(self::RATE_PREFIX) . '%';
+        $now = time();
+        foreach ([self::RATE_PREFIX, self::REFRESH_RATE_PREFIX] as $prefix) {
+            $pattern = $wpdb->esc_like($prefix) . '%';
+            $wpdb->query($wpdb->prepare(
+                "DELETE FROM %i WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) <= %d",
+                $wpdb->options,
+                $pattern,
+                $now
+            ));
+        }
+        $usedPattern = $wpdb->esc_like(self::USED_PREFIX) . '%';
         $wpdb->query($wpdb->prepare(
-            "DELETE FROM %i WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) <= %d",
+            "DELETE FROM %i WHERE option_name LIKE %s AND CAST(option_value AS UNSIGNED) <= %d",
             $wpdb->options,
-            $pattern,
-            time()
+            $usedPattern,
+            $now
         ));
     }
 
@@ -1424,32 +1661,67 @@ final class Oyiso_Registration_Captcha
         return $hash !== '' ? self::RATE_PREFIX . substr($hash, 0, 48) : null;
     }
 
+    private static function refreshRateLimitKey(): ?string
+    {
+        $hash = self::clientIpHash();
+        return $hash !== '' ? self::REFRESH_RATE_PREFIX . substr($hash, 0, 48) : null;
+    }
+
+    /** @return array<string, string> Normalized 8x12 vector stroke paths for digits & operators. */
+    private static function mathGlyphPaths(): array
+    {
+        return [
+            '0' => 'M4 1 C1.2 1 0.8 3.5 0.8 6 C0.8 8.5 1.2 11 4 11 C6.8 11 7.2 8.5 7.2 6 C7.2 3.5 6.8 1 4 1 Z',
+            '1' => 'M2.2 3 L4.4 1 L4.4 11 M2 11 L6.6 11',
+            '2' => 'M1.2 3.2 C1.4 1.2 6.8 0.8 6.8 3.4 C6.8 5.6 1.2 8.4 1.2 11 L7 11',
+            '3' => 'M1.4 2.4 C2 0.9 6.6 1 6.6 3.5 C6.6 5.2 4.8 5.8 3.2 5.9 C5.2 6.1 7 7 7 8.8 C7 11.1 2 11.4 1.2 9.4',
+            '4' => 'M5.8 11 L5.8 1 L1 7.8 L7.4 7.8',
+            '5' => 'M6.6 1.2 L1.8 1.2 L1.4 5.4 C2.8 4.4 6.8 4.8 6.8 8.2 C6.8 11 2.2 11.5 1.2 9.5',
+            '6' => 'M6.4 2.2 C5 0.8 1.2 1.8 1.2 6.6 C1.2 10.6 6.8 11.4 6.8 8 C6.8 5.4 2.4 5 1.4 7.2',
+            '7' => 'M1.2 1.2 L7 1.2 L3 11',
+            '8' => 'M4 5.8 C1.6 5.4 1.4 1.2 4 1.2 C6.6 1.2 6.4 5.4 4 5.8 C1.2 6.2 1 11 4 11 C7 11 6.8 6.2 4 5.8 Z',
+            '9' => 'M1.6 9.8 C3 11.2 6.8 10.2 6.8 5.4 C6.8 1.4 1.2 0.8 1.2 4 C1.2 6.6 5.6 6.8 6.6 4.8',
+            '+' => 'M4 2.5 L4 9.5 M0.6 6 L7.4 6',
+            '-' => 'M1 6 L7 6',
+            '=' => 'M0.8 4.2 L7.2 4.2 M0.8 7.8 L7.2 7.8',
+            '?' => 'M1.6 3.2 C1.8 1 6.6 0.9 6.6 3.4 C6.6 5.2 4.1 5.6 4.1 7.6 M4.1 10.6 L4.1 10.8',
+        ];
+    }
+
     public static function renderMathSvg(int $a, string $op, int $b): string
     {
         $chars = str_split($a . ' ' . $op . ' ' . $b . ' = ?');
+        $glyphs = self::mathGlyphPaths();
         $width = 136;
         $height = 38;
-        $x = 12;
-        $textNodes = '';
+        $x = 10;
+        $glyphNodes = '';
         foreach ($chars as $ch) {
             if ($ch === ' ') {
-                $x += 6;
+                $x += 5;
                 continue;
             }
-            $rot = random_int(-10, 10);
+            $pathData = $glyphs[$ch] ?? null;
+            if ($pathData === null) {
+                continue;
+            }
+            $rot = random_int(-11, 11);
+            $dx = random_int(-1, 1);
             $dy = random_int(-2, 2);
-            $y = 25 + $dy;
-            $escaped = htmlspecialchars($ch, ENT_QUOTES, 'UTF-8');
-            $textNodes .= sprintf(
-                '<text x="%d" y="%d" transform="rotate(%d %d %d)" class="oyiso-captcha-svg-char">%s</text>',
-                $x,
-                $y,
+            $scaleX = round(1.0 + (random_int(-6, 6) / 100), 2);
+            $scaleY = round(1.0 + (random_int(-6, 6) / 100), 2);
+            $gx = $x + $dx;
+            $gy = 13 + $dy;
+            $glyphNodes .= sprintf(
+                '<g transform="translate(%d %d) rotate(%d 4 6) scale(%.2F %.2F)"><path d="%s" class="oyiso-captcha-svg-glyph" /></g>',
+                $gx,
+                $gy,
                 $rot,
-                $x + 5,
-                $y - 6,
-                $escaped
+                $scaleX,
+                $scaleY,
+                $pathData
             );
-            $x += strlen($ch) > 1 ? 14 : 11;
+            $x += 12;
         }
 
         $y1 = random_int(8, 30);
@@ -1466,25 +1738,33 @@ final class Oyiso_Registration_Captcha
             $height,
             $width,
             $height,
-            esc_attr(sprintf('%d %s %d = ?', $a, $op, $b)),
+            esc_attr('Human Verification'),
             $y1,
             $y3,
             $y2,
             $y4,
             $y1,
             $y3,
-            $textNodes
+            $glyphNodes
         );
     }
 
     public static function ajaxRefresh(): void
     {
         $options = get_option('oyiso', []);
+        $settings = self::getSettings(is_array($options) ? $options : []);
         if (!is_array($options) || empty($options[self::OPTION_ENABLED])) {
-            wp_send_json_error(['message' => oyiso_t('Verification is disabled.')], 403);
+            wp_send_json_error(['message' => self::translate('Verification is disabled.', $settings)], 403);
+        }
+        if (($settings['provider'] ?? 'builtin') !== 'builtin') {
+            wp_send_json_error(['message' => self::translate('Verification is disabled.', $settings)], 403);
         }
 
-        $settings = self::getSettings($options);
+        $refreshKey = self::refreshRateLimitKey();
+        if ($refreshKey !== null && !self::consumeCounterSlot($refreshKey, self::REFRESH_RATE_MAX, self::REFRESH_RATE_WINDOW)) {
+            wp_send_json_error(['message' => self::translate('Too many registration attempts. Please try again later.', $settings)], 429);
+        }
+
         $scope = is_string($_POST['scope'] ?? null) ? trim($_POST['scope']) : 'wp_register';
         if (!in_array($scope, self::SCOPES, true)) {
             $scope = 'wp_register';

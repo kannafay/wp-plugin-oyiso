@@ -332,13 +332,30 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
             if (!headers_sent()) {
                 header('X-Robots-Tag: noindex, nofollow', true);
+                header('Referrer-Policy: no-referrer', true);
             }
 
             nocache_headers();
 
+            $provided_key = self::getProvidedAccessKey();
+            $has_valid_cookie = self::hasValidAccessCookie($settings);
+
+            if (
+                $settings['access_mode'] === 'token'
+                && !self::isAdminViewer()
+                && !$has_valid_cookie
+                && self::isAccessKeyRateLimited()
+            ) {
+                status_header(429);
+                self::renderAccessGate($settings['access_mode'], false, true);
+                exit;
+            }
+
             if (!self::canCurrentViewerAccess()) {
+                if ($settings['access_mode'] === 'token' && $provided_key !== '') {
+                    self::recordAccessKeyFailure();
+                }
                 status_header(403);
-                $provided_key = self::getProvidedAccessKey();
                 self::renderAccessGate($settings['access_mode'], $provided_key !== '');
                 exit;
             }
@@ -347,9 +364,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 $settings['access_mode'] === 'token'
                 && !self::isAdminViewer()
                 && $settings['access_key'] !== ''
-                && isset($_GET[self::ACCESS_KEY_QUERY_PARAM])
+                && $provided_key !== ''
                 && !headers_sent()
             ) {
+                self::clearAccessKeyFailures();
                 $cookie_value = hash_hmac('sha256', $settings['access_key'], wp_salt('auth'));
                 setcookie(self::ACCESS_KEY_COOKIE, $cookie_value, [
                     'expires' => time() + 12 * HOUR_IN_SECONDS,
@@ -358,6 +376,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     'httponly' => true,
                     'samesite' => 'Lax',
                 ]);
+                // PRG / clean-URL redirect so ?key= never lingers in browser history or Referer headers.
+                $clean_url = isset($_GET[self::QUERY_VAR]) ? self::getFallbackUrl(false) : self::getRouteUrl(false);
+                wp_safe_redirect($clean_url, 303);
+                exit;
             }
 
             status_header(200);
@@ -505,9 +527,6 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 'variations_action' => self::VARIATIONS_ACTION,
                 'export_nonce' => wp_create_nonce(self::EXPORT_NONCE_ACTION),
             ];
-            if ($settings['access_mode'] === 'token' && $settings['access_key'] !== '' && self::canCurrentViewerAccess()) {
-                $ajax['access_key'] = $settings['access_key'];
-            }
             if ($is_admin) {
                 $ajax['refresh_action'] = self::REFRESH_ROWS_ACTION;
                 $ajax['import_action'] = self::IMPORT_ITEM_ACTION;
@@ -749,6 +768,86 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return substr((string) $clean, 0, 64);
         }
 
+        private static function hasValidAccessCookie(array $settings): bool
+        {
+            $expected = (string) ($settings['access_key'] ?? '');
+            if ($expected === '' || empty($_COOKIE[self::ACCESS_KEY_COOKIE])) {
+                return false;
+            }
+            $cookie_raw = (string) wp_unslash($_COOKIE[self::ACCESS_KEY_COOKIE]);
+            $expected_hash = hash_hmac('sha256', $expected, wp_salt('auth'));
+            return hash_equals($expected_hash, $cookie_raw);
+        }
+
+        private static function accessKeyRateOptionName(): ?string
+        {
+            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+            if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+                return null;
+            }
+            $packed = @inet_pton($ip);
+            if ($packed === false) {
+                return null;
+            }
+            if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+                $packed = substr($packed, 12);
+            }
+            $normalized = @inet_ntop($packed);
+            $hash = hash_hmac('sha256', is_string($normalized) ? $normalized : $ip, wp_salt('auth'));
+            return '_oyiso_pt_rl_' . substr($hash, 0, 40);
+        }
+
+        private static function isAccessKeyRateLimited(): bool
+        {
+            global $wpdb;
+            $key = self::accessKeyRateOptionName();
+            if ($key === null || !isset($wpdb) || !is_object($wpdb)) {
+                return false;
+            }
+            $raw = $wpdb->get_var($wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $key));
+            if (!is_string($raw) || !preg_match('/^(\d+):(\d+)$/D', $raw, $m)) {
+                return false;
+            }
+            return (int) $m[1] > time() && (int) $m[2] >= 10;
+        }
+
+        private static function recordAccessKeyFailure(): void
+        {
+            global $wpdb;
+            $key = self::accessKeyRateOptionName();
+            if ($key === null || !isset($wpdb) || !is_object($wpdb)) {
+                return;
+            }
+            $window = 15 * MINUTE_IN_SECONDS;
+            for ($retry = 0; $retry < 6; $retry++) {
+                $now = time();
+                $previous = $wpdb->get_var($wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $key));
+                $expires = $now + $window;
+                $count = 0;
+                if (is_string($previous) && preg_match('/^(\d+):(\d+)$/D', $previous, $m) && (int) $m[1] > $now) {
+                    $expires = (int) $m[1];
+                    $count = (int) $m[2];
+                }
+                $next = $expires . ':' . ($count + 1);
+                $updated = !is_string($previous)
+                    ? $wpdb->query($wpdb->prepare("INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $wpdb->options, $key, $next))
+                    : $wpdb->query($wpdb->prepare('UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value = %s', $wpdb->options, $next, $key, $previous));
+                if ($updated === 1 || $updated === false) {
+                    return;
+                }
+            }
+        }
+
+        private static function clearAccessKeyFailures(): void
+        {
+            global $wpdb;
+            $key = self::accessKeyRateOptionName();
+            if ($key === null || !isset($wpdb) || !is_object($wpdb)) {
+                return;
+            }
+            $wpdb->delete($wpdb->options, ['option_name' => $key]);
+        }
+
         public static function canCurrentViewerAccess(): bool
         {
             $settings = self::getSettings();
@@ -772,17 +871,17 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return false;
             }
 
-            $provided = self::getProvidedAccessKey();
-            if ($provided !== '' && hash_equals($expected, $provided)) {
+            if (self::hasValidAccessCookie($settings)) {
                 return true;
             }
 
-            if (!empty($_COOKIE[self::ACCESS_KEY_COOKIE])) {
-                $cookie_raw = (string) wp_unslash($_COOKIE[self::ACCESS_KEY_COOKIE]);
-                $expected_hash = hash_hmac('sha256', $expected, wp_salt('auth'));
-                if (hash_equals($expected_hash, $cookie_raw)) {
-                    return true;
-                }
+            if (self::isAccessKeyRateLimited()) {
+                return false;
+            }
+
+            $provided = self::getProvidedAccessKey();
+            if ($provided !== '' && hash_equals($expected, $provided)) {
+                return true;
             }
 
             return false;
@@ -790,20 +889,20 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
         private static function getProvidedAccessKey(): string
         {
-            if (isset($_GET[self::ACCESS_KEY_QUERY_PARAM])) {
-                return self::sanitizeAccessKey(wp_unslash((string) $_GET[self::ACCESS_KEY_QUERY_PARAM]));
-            }
             if (isset($_POST['access_key'])) {
                 return self::sanitizeAccessKey(wp_unslash((string) $_POST['access_key']));
+            }
+            if (isset($_GET[self::ACCESS_KEY_QUERY_PARAM])) {
+                return self::sanitizeAccessKey(wp_unslash((string) $_GET[self::ACCESS_KEY_QUERY_PARAM]));
             }
 
             return '';
         }
 
-        private static function renderAccessGate(string $mode, bool $invalid_key = false): void
+        private static function renderAccessGate(string $mode, bool $invalid_key = false, bool $rate_limited = false): void
         {
             $site_name = get_bloginfo('name');
-            $route_url = self::getRouteUrl();
+            $route_url = isset($_GET[self::QUERY_VAR]) ? self::getFallbackUrl(false) : self::getRouteUrl(false);
             $login_url = wp_login_url(self::getCurrentRequestUrl() ?: $route_url);
             $is_token = $mode === 'token';
             $title = $is_token ? '需要访问密钥 - ' . $site_name : '仅管理员可访问 - ' . $site_name;
@@ -813,6 +912,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
     <title><?php echo esc_html($title); ?></title>
     <style>
         *{box-sizing:border-box}
@@ -833,15 +933,16 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
         <?php if ($is_token): ?>
             <h1>需要访问密钥</h1>
             <p>该商品目录已开启密钥保护，请输入访问密钥继续查看。</p>
-            <form class="gate-form" method="get" action="<?php echo esc_url($route_url); ?>">
-                <?php if (isset($_GET[self::QUERY_VAR])): ?>
-                    <input type="hidden" name="<?php echo esc_attr(self::QUERY_VAR); ?>" value="1">
+            <?php if ($rate_limited): ?>
+                <p class="gate-err">尝试次数过多，请 15 分钟后再试。</p>
+            <?php else: ?>
+                <form class="gate-form" method="post" action="<?php echo esc_url($route_url); ?>">
+                    <input class="gate-input" type="password" name="access_key" placeholder="输入访问密钥" autocomplete="off" autofocus required>
+                    <button class="gate-btn" type="submit">进入</button>
+                </form>
+                <?php if ($invalid_key): ?>
+                    <p class="gate-err">密钥不正确，请核对后重试。</p>
                 <?php endif; ?>
-                <input class="gate-input" type="password" name="<?php echo esc_attr(self::ACCESS_KEY_QUERY_PARAM); ?>" placeholder="输入访问密钥" autocomplete="off" autofocus required>
-                <button class="gate-btn" type="submit">进入</button>
-            </form>
-            <?php if ($invalid_key): ?>
-                <p class="gate-err">密钥不正确，请核对后重试。</p>
             <?php endif; ?>
         <?php else: ?>
             <h1>仅管理员可访问</h1>

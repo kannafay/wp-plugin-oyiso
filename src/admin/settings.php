@@ -2552,6 +2552,29 @@ final class Oyiso_Admin_Settings
         ];
     }
 
+    /**
+     * Sanitizes known registered setting fields inside an imported backup payload while preserving
+     * valid forward/legacy non-schema keys.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public static function sanitizeRestoredOptions(array $data): array
+    {
+        $fields = self::fields();
+        foreach ($fields as $id => $field) {
+            if (!array_key_exists($id, $data)) {
+                continue;
+            }
+            $raw = $data[$id];
+            if (!is_scalar($raw) && !is_array($raw)) {
+                $raw = '';
+            }
+            $data[$id] = self::sanitizeFieldValue($field, $raw);
+        }
+        return $data;
+    }
+
     /** @return array{notice: string, errors: array<string, string>}|WP_Error */
     public static function save(string $operation, string $page, array $incoming): array|WP_Error
     {
@@ -2632,6 +2655,9 @@ final class Oyiso_Admin_Settings
                 'errors' => $errors,
             ];
         } elseif ($operation === 'save') {
+            if (class_exists('Oyiso_Secrets')) {
+                $incoming = Oyiso_Secrets::mergeSubmittedSecrets($incoming, $options, true);
+            }
             foreach ($fields as $id => $field) {
                 if (!array_key_exists($id, $incoming)) continue;
                 $raw = $incoming[$id];
@@ -2712,7 +2738,9 @@ final class Oyiso_Admin_Settings
             'onboarding' => self::onboardingState($options),
         ];
         if ($operation !== 'save') {
-            $payload['options'] = $options;
+            $payload['options'] = class_exists('Oyiso_Secrets')
+                ? Oyiso_Secrets::redactOptionsForClient($options)
+                : $options;
         }
         wp_send_json_success($payload);
     }

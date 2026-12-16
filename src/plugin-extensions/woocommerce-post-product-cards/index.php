@@ -598,6 +598,29 @@ final class Oyiso_WC_Post_Product_Cards
         return $list;
     }
 
+    private static function isPublicProduct(WC_Product $product): bool
+    {
+        return $product->get_status() === 'publish' && !post_password_required((int) $product->get_id());
+    }
+
+    private static function canCurrentUserInspectProduct(WC_Product $product): bool
+    {
+        if (self::isPublicProduct($product)) {
+            return true;
+        }
+        $productId = (int) $product->get_id();
+        if ($productId <= 0 || $product->get_status() === 'trash') {
+            return false;
+        }
+        if (post_password_required($productId)) {
+            return current_user_can('edit_post', $productId);
+        }
+        if ($product->get_status() === 'private') {
+            return current_user_can('read_post', $productId) || current_user_can('edit_post', $productId);
+        }
+        return current_user_can('edit_post', $productId);
+    }
+
     /**
      * @param list<array{product_id: int, variation_id: int, badge: string}> $items
      * @return list<array<string, mixed>>
@@ -610,7 +633,7 @@ final class Oyiso_WC_Post_Product_Cards
         $hydrated = [];
         foreach ($items as $entry) {
             $product = wc_get_product($entry['product_id']);
-            if (!$product instanceof WC_Product || $product->get_status() === 'trash') {
+            if (!$product instanceof WC_Product || !self::canCurrentUserInspectProduct($product)) {
                 continue;
             }
             $variation = null;
@@ -665,8 +688,9 @@ final class Oyiso_WC_Post_Product_Cards
         }
 
         $query = isset($_REQUEST['q']) && is_string($_REQUEST['q']) ? trim(wp_unslash($_REQUEST['q'])) : '';
+        $searchStatuses = current_user_can('read_private_products') ? ['publish', 'private'] : ['publish'];
         $args = [
-            'status' => ['publish', 'private'],
+            'status' => $searchStatuses,
             'limit' => 15,
             'orderby' => 'date',
             'order' => 'DESC',
@@ -689,7 +713,7 @@ final class Oyiso_WC_Post_Product_Cards
                 if ($skuProd instanceof WC_Product_Variation) {
                     $skuProd = wc_get_product((int) $skuProd->get_parent_id());
                 }
-                if ($skuProd instanceof WC_Product && $skuProd->get_status() !== 'trash') {
+                if ($skuProd instanceof WC_Product && self::canCurrentUserInspectProduct($skuProd)) {
                     $exists = false;
                     foreach ($found as $item) {
                         if ((int) $item->get_id() === (int) $skuProd->get_id()) {
@@ -706,7 +730,7 @@ final class Oyiso_WC_Post_Product_Cards
 
         $results = [];
         foreach ($found as $product) {
-            if (!$product instanceof WC_Product) {
+            if (!$product instanceof WC_Product || !self::canCurrentUserInspectProduct($product)) {
                 continue;
             }
             $imgId = (int) $product->get_image_id();
@@ -739,13 +763,19 @@ final class Oyiso_WC_Post_Product_Cards
      * @param array{product_id: int, variation_id: int, badge: string} $entry
      * @return array<string, mixed>|null
      */
-    public static function resolveCardData(array $entry): ?array
+    public static function resolveCardData(array $entry, bool $allowEditorAuthorized = false): ?array
     {
         if (!function_exists('wc_get_product')) {
             return null;
         }
         $product = wc_get_product($entry['product_id']);
-        if (!$product instanceof WC_Product || !in_array($product->get_status(), ['publish', 'private'], true)) {
+        if (!$product instanceof WC_Product) {
+            return null;
+        }
+        $allowed = $allowEditorAuthorized
+            ? self::canCurrentUserInspectProduct($product)
+            : self::isPublicProduct($product);
+        if (!$allowed) {
             return null;
         }
 
@@ -1303,7 +1333,7 @@ final class Oyiso_WC_Post_Product_Cards
      * @param array{placement: string, section_title: string, items: list<array{product_id: int, variation_id: int, badge: string}>}|null $metaOverride
      * @return array{html: string, count: int, template: string, theme: string, mode: string, items: list<array<string, mixed>>}
      */
-    public static function resolveShortcodeOutput(array $rawAtts, int $postId = 0, ?array $metaOverride = null): array
+    public static function resolveShortcodeOutput(array $rawAtts, int $postId = 0, ?array $metaOverride = null, bool $allowEditorAuthorized = false): array
     {
         $parsed = shortcode_atts([
             'index' => '0',
@@ -1334,7 +1364,10 @@ final class Oyiso_WC_Post_Product_Cards
         }
 
         $declarativeItems = self::parseDeclarativeShortcodeItems($parsed);
-        $isDeclarative = $declarativeItems !== [];
+        $hasDeclarativeAttrs = trim((string) $parsed['id']) !== ''
+            || trim((string) $parsed['product_id']) !== ''
+            || trim((string) $parsed['ids']) !== '';
+        $isDeclarative = $hasDeclarativeAttrs || $declarativeItems !== [];
         $titleOverride = is_string($parsed['title']) ? sanitize_text_field(mb_substr(trim($parsed['title']), 0, 60)) : '';
 
         if ($isDeclarative) {
@@ -1352,7 +1385,7 @@ final class Oyiso_WC_Post_Product_Cards
 
         $cards = [];
         foreach ($sourceItems as $entry) {
-            $resolved = self::resolveCardData($entry);
+            $resolved = self::resolveCardData($entry, $allowEditorAuthorized);
             if ($resolved !== null) {
                 $cards[] = $resolved;
             }
@@ -1452,7 +1485,7 @@ final class Oyiso_WC_Post_Product_Cards
             }
         }
 
-        $result = self::resolveShortcodeOutput($parsedAtts, $postId, $metaOverride);
+        $result = self::resolveShortcodeOutput($parsedAtts, $postId, $metaOverride, true);
         wp_send_json_success($result);
     }
 

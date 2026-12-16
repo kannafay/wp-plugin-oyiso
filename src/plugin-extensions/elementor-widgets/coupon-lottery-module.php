@@ -645,29 +645,49 @@ if (!class_exists('Oyiso_Coupon_Lottery_Module')) {
                 ], 409);
             }
 
-            $current_revision = self::getCurrentWidgetConfigRevision($post_id, $widget_id);
-
-            if ($current_revision === '') {
-                return;
-            }
-
-            if ($posted_revision === '' || !hash_equals($current_revision, $posted_revision)) {
+            $post = get_post($post_id);
+            if (!$post instanceof WP_Post || $post->post_status !== 'publish' || post_password_required($post)) {
                 wp_send_json_error([
                     'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
                 ], 409);
             }
+
+            $current_settings = self::getCurrentWidgetSettings($post_id, $widget_id);
+            if ($current_settings === null) {
+                wp_send_json_error([
+                    'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
+                ], 409);
+            }
+
+            $current_revision = sanitize_text_field((string) ($current_settings['config_revision'] ?? ''));
+            if ($current_revision !== '' || $posted_revision !== '') {
+                if ($current_revision === '' || $posted_revision === '' || !hash_equals($current_revision, $posted_revision)) {
+                    wp_send_json_error([
+                        'message' => oyiso_t('Draw configuration check failed. Please refresh the page and try again.'),
+                    ], 409);
+                }
+            }
         }
 
-        private static function getCurrentWidgetConfigRevision(int $post_id, string $widget_id): string {
+        private static function getCurrentWidgetSettings(int $post_id, string $widget_id): ?array {
             $element_data = self::getElementorDocumentData($post_id);
 
             if (empty($element_data)) {
-                return '';
+                return null;
             }
 
             $settings = self::findLotteryWidgetSettings($element_data, $widget_id);
 
-            if (empty($settings) || !is_array($settings)) {
+            if (!is_array($settings)) {
+                return null;
+            }
+
+            return $settings;
+        }
+
+        private static function getCurrentWidgetConfigRevision(int $post_id, string $widget_id): string {
+            $settings = self::getCurrentWidgetSettings($post_id, $widget_id);
+            if ($settings === null) {
                 return '';
             }
 

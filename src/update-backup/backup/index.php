@@ -19,6 +19,9 @@ final class Oyiso_Plugin_Backup
         if (!is_array($options)) {
             return new WP_Error('oyiso_backup_data', '当前插件配置格式无效，无法导出。', ['status' => 500]);
         }
+        $exportData = class_exists('Oyiso_Secrets')
+            ? Oyiso_Secrets::redactOptionsForBackup($options)
+            : $options;
         $json = wp_json_encode([
             'plugin' => 'oyiso',
             'option_name' => 'oyiso',
@@ -26,7 +29,8 @@ final class Oyiso_Plugin_Backup
             'version' => (string) $plugin['Version'],
             'exported_at' => current_time('mysql'),
             'site_url' => home_url('/'),
-            'data' => $options,
+            'secrets_redacted' => true,
+            'data' => $exportData,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT, 64);
 
         if (!is_string($json)) {
@@ -67,10 +71,35 @@ final class Oyiso_Plugin_Backup
                 return new WP_Error('oyiso_backup_data', '备份配置字段格式无效。', ['status' => 400]);
             }
         }
-        if (!update_option('oyiso', $data) && get_option('oyiso') !== $data) {
-            return new WP_Error('oyiso_backup_save', '配置保存失败，请稍后重试。', ['status' => 500]);
+        $secretsRedacted = !empty($payload['secrets_redacted']);
+
+        $write = static function () use ($data, $secretsRedacted): true|WP_Error {
+            $previous = function_exists('get_option') ? get_option('oyiso', []) : [];
+            $previous = is_array($previous) ? $previous : [];
+
+            if (class_exists('Oyiso_Secrets')) {
+                $data = Oyiso_Secrets::mergeSubmittedSecrets($data, $previous, $secretsRedacted);
+            }
+            if (class_exists('Oyiso_Admin_Settings') && method_exists('Oyiso_Admin_Settings', 'sanitizeRestoredOptions')) {
+                $data = Oyiso_Admin_Settings::sanitizeRestoredOptions($data);
+            }
+            if (function_exists('apply_filters')) {
+                $filtered = apply_filters('oyiso_settings_save', $data);
+                if (is_array($filtered)) {
+                    $data = $filtered;
+                }
+            }
+            if (!update_option('oyiso', $data) && (!function_exists('get_option') || get_option('oyiso') !== $data)) {
+                return new WP_Error('oyiso_backup_save', '配置保存失败，请稍后重试。', ['status' => 500]);
+            }
+            return true;
+        };
+
+        if (function_exists('oyiso_with_settings_lock')) {
+            $lockedResult = oyiso_with_settings_lock($write);
+            return $lockedResult instanceof WP_Error ? $lockedResult : true;
         }
-        return true;
+        return $write();
     }
 
     public static function export(): void

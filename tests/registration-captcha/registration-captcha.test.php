@@ -168,27 +168,52 @@ $badDrag = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
 ], $sliderSettings);
 $check(is_wp_error($badDrag), 'Sub-human drag duration/moves must fail.');
 
-// 3. Built-in math challenge
+// 3. Built-in math challenge (stateless HMAC token: zero DB writes on issue, no plaintext leak)
 $mathSettings = array_merge($sliderSettings, ['builtin_mode' => 'math']);
 $mch = Oyiso_Registration_Captcha::issueChallenge('wc_register', 'math');
-$check(str_contains((string) $mch['svg'], '<svg') && str_contains((string) $mch['svg'], 'oyiso-captcha-math-svg'), 'Math challenge emits inline SVG.');
-$stored = get_transient('oyiso_captcha_ch_' . $mch['id']);
-$check(is_array($stored) && isset($stored['answer']), 'Math challenge stored in transient.');
+$check(
+    str_contains((string) $mch['svg'], '<svg')
+    && str_contains((string) $mch['svg'], 'oyiso-captcha-math-svg')
+    && str_contains((string) $mch['svg'], 'oyiso-captcha-svg-glyph')
+    && !str_contains((string) $mch['svg'], '<text')
+    && !isset($mch['expr_aria']),
+    'Math challenge emits stroked path SVG without plaintext text nodes or expr_aria.'
+);
+$check(str_contains((string) $mch['id'], '.'), 'Challenge ID uses stateless signed token format.');
+$check(get_transient('oyiso_captcha_ch_' . $mch['id']) === false, 'Stateless challenge writes zero transients on issue.');
+
+$createMathRef = new ReflectionMethod(Oyiso_Registration_Captcha::class, 'createMathChallenge');
+$createMathRef->setAccessible(true);
+$mchKnown = $createMathRef->invoke(null, 'wc_register', 9, '+', 4);
 
 Oyiso_Registration_Captcha::resetRequestState();
 $okMath = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
-    'oyiso_captcha_id' => $mch['id'],
-    'oyiso_captcha_answer' => $stored['answer'],
+    'oyiso_captcha_id' => $mchKnown['id'],
+    'oyiso_captcha_answer' => '13',
 ], $mathSettings);
-$check($okMath === true, 'Correct math answer passes.');
+$check($okMath === true, 'Correct math answer passes stateless verification.');
 
-$mchWrong = Oyiso_Registration_Captcha::issueChallenge('wc_register', 'math');
+Oyiso_Registration_Captcha::resetRequestState();
+$replayMath = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $mchKnown['id'],
+    'oyiso_captcha_answer' => '13',
+], $mathSettings);
+$check(is_wp_error($replayMath), 'Replaying consumed math challenge token must fail.');
+
+$mchWrong = $createMathRef->invoke(null, 'wc_register', 12, '-', 5);
 Oyiso_Registration_Captcha::resetRequestState();
 $badMath = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
     'oyiso_captcha_id' => $mchWrong['id'],
     'oyiso_captcha_answer' => '999',
 ], $mathSettings);
 $check(is_wp_error($badMath), 'Wrong math answer fails.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$tamperedToken = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $mchKnown['id'] . 'x',
+    'oyiso_captcha_answer' => '13',
+], $mathSettings);
+$check(is_wp_error($tamperedToken), 'Tampered challenge signature must fail without DB writes.');
 
 // 4. Honeypot & timing checks
 $hpSettings = array_merge($defaults, ['honeypot_enabled' => true, 'min_submit_seconds' => 3]);
@@ -237,12 +262,27 @@ $tsSettings = array_merge($defaults, [
     'rate_limit_enabled' => false,
 ]);
 
-$passFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => true])];
+$siteHost = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+$passFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => true, 'hostname' => $siteHost, 'action' => 'wp_register'])];
 add_filter('oyiso_turnstile_verify_response', $passFilter, 10, 4);
 Oyiso_Registration_Captcha::resetRequestState();
 $tsPass = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'valid-token'], $tsSettings);
 remove_filter('oyiso_turnstile_verify_response', $passFilter, 10);
-$check($tsPass === true, 'Turnstile success response passes verification.');
+$check($tsPass === true, 'Turnstile success response with matching hostname & action passes verification.');
+
+$wrongHostFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => true, 'hostname' => 'evil.example', 'action' => 'wp_register'])];
+add_filter('oyiso_turnstile_verify_response', $wrongHostFilter, 10, 4);
+Oyiso_Registration_Captcha::resetRequestState();
+$tsWrongHost = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'valid-token'], $tsSettings);
+remove_filter('oyiso_turnstile_verify_response', $wrongHostFilter, 10);
+$check(is_wp_error($tsWrongHost), 'Turnstile response from mismatched hostname must be rejected.');
+
+$wrongActionFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => true, 'hostname' => $siteHost, 'action' => 'wp_login'])];
+add_filter('oyiso_turnstile_verify_response', $wrongActionFilter, 10, 4);
+Oyiso_Registration_Captcha::resetRequestState();
+$tsWrongAction = Oyiso_Registration_Captcha::verifySubmission('wp_register', ['cf-turnstile-response' => 'valid-token'], $tsSettings);
+remove_filter('oyiso_turnstile_verify_response', $wrongActionFilter, 10);
+$check(is_wp_error($tsWrongAction), 'Turnstile response with mismatched action scope must be rejected.');
 
 $failFilter = static fn() => ['response' => ['code' => 200], 'body' => wp_json_encode(['success' => false, 'error-codes' => ['invalid-input-response']])];
 add_filter('oyiso_turnstile_verify_response', $failFilter, 10, 4);
@@ -303,11 +343,45 @@ try {
     $wpdb->delete($wpdb->options, ['option_name' => '_oyiso_reg_rl_' . substr($hash, 0, 48)]);
 }
 
-// 7. Checkout guest without createaccount is not validated
+// 7. Checkout guest without createaccount is not validated; classic checkout registration must not fail wc_register double-check
 wp_set_current_user(0);
 $_POST = [];
 $check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 0]) === false, 'Guest checkout without createaccount must skip registration CAPTCHA.');
 $check(Oyiso_Registration_Captcha::shouldValidateCheckoutRegistration(['createaccount' => 1]) === true, 'Guest checkout with createaccount must enforce registration CAPTCHA.');
+
+$coCh = Oyiso_Registration_Captcha::issueChallenge('wc_checkout_register', 'slider');
+$coPow = $solvePow((string) $coCh['salt'], (string) $coCh['prefix']);
+$coTs = time() - 5;
+$_POST = [
+    'createaccount' => '1',
+    'woocommerce-process-checkout-nonce' => 'demo',
+    'oyiso_hp_website' => '',
+    'oyiso_hp_ts' => (string) $coTs,
+    'oyiso_hp_sig' => Oyiso_Registration_Captcha::signTimestamp('wc_checkout_register', $coTs),
+    'oyiso_captcha_id' => $coCh['id'],
+    'oyiso_captcha_pow' => $coPow,
+    'oyiso_captcha_duration' => '420',
+    'oyiso_captcha_moves' => '8',
+];
+$coSettings = array_merge($defaults, ['rate_limit_enabled' => false]);
+Oyiso_Registration_Captcha::resetRequestState();
+$coStep1 = Oyiso_Registration_Captcha::verifySubmission('wc_checkout_register', $_POST, $coSettings);
+$check($coStep1 === true, 'Classic checkout validation passes wc_checkout_register once.');
+$coStep2Errors = Oyiso_Registration_Captcha::validateWooCommerceRegistration(new WP_Error(), $coSettings);
+$check(!$coStep2Errors->has_errors(), 'Subsequent woocommerce_registration_errors during classic checkout must not re-fail under wc_register.');
+
+// When wc_checkout_register is disabled but wc_register is enabled, classic checkout must not be hijacked
+Oyiso_Registration_Captcha::resetRequestState();
+$_POST = ['woocommerce-process-checkout-nonce' => 'demo'];
+$coDisabledErrors = Oyiso_Registration_Captcha::validateWooCommerceRegistration(
+    new WP_Error(),
+    array_merge($defaults, ['wc_register' => true, 'wc_checkout_register' => false, 'rate_limit_enabled' => false])
+);
+$check(!$coDisabledErrors->has_errors(), 'Disabled wc_checkout_register must not be hijacked by wc_register on checkout.');
+$_POST = [];
+
+// Clean up any consumed-nonce markers written during this test run
+$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_oyiso\_cap\_used\_%'");
 
 // 8. Admin preview stylesheet enqueues on plugins_page_oyiso (and skips unrelated admin screens)
 $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);

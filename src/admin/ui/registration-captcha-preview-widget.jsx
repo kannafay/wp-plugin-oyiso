@@ -210,8 +210,9 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
             ? siteKeyEl.value
             : (initial.turnstile_site_key || '');
         const secretEl = findField('turnstile_secret_key');
-        const hasSecret = secretEl && typeof secretEl.value === 'string'
-            ? secretEl.value.trim() !== ''
+        const secretVal = secretEl && typeof secretEl.value === 'string' ? secretEl.value.trim() : '';
+        const hasSecret = secretEl
+            ? (secretVal !== '__oyiso_secret_clear__' && (secretVal !== '' || secretEl.dataset?.hasSecret === '1'))
             : Boolean(initial.has_secret_key);
         const accentEl = findField('builtin_accent');
         const rawAccent = accentEl && typeof accentEl.value === 'string' && accentEl.value !== ''

@@ -1210,18 +1210,80 @@ function groupDependentFields(fields, scope) {
     return result;
 }
 
+const SECRET_CLEAR_SENTINEL = '__oyiso_secret_clear__';
+
 function SecretInput({ field, props }) {
     const [visible, setVisible] = useState(false);
+    const [clearing, setClearing] = useState(false);
+    const inputRef = useRef(null);
+    const hasSecret = Boolean(field.has_secret);
+    const maskedHint = typeof field.masked_hint === 'string' ? field.masked_hint : '';
+    const secretRef = typeof field.secret_ref === 'string' ? field.secret_ref : '';
     const label = visible ? '隐藏密钥' : '显示密钥';
+    const placeholder = clearing
+        ? '保存后将清空已保存的密钥'
+        : hasSecret
+            ? (maskedHint ? `已保存（${maskedHint}），留空保持不变` : '已保存，留空保持不变')
+            : (props.placeholder || undefined);
+
+    const refName = secretRef && typeof props.name === 'string' && /\[([^\]]+)\]$/.test(props.name)
+        ? props.name.replace(/\[([^\]]+)\]$/, '[__secret_ref_$1]')
+        : '';
+
+    function toggleClear() {
+        setClearing(prev => {
+            const next = !prev;
+            window.requestAnimationFrame(() => {
+                const target = inputRef.current;
+                if (target) {
+                    if (next) target.value = '';
+                    target.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            return next;
+        });
+    }
+
     return (
-        <span className="oyiso-secret-input">
-            <Input {...props} type={visible ? 'text' : 'password'} defaultValue={text(field.value)} />
+        <span className={'oyiso-secret-input' + (hasSecret ? ' has-secret' : '') + (clearing ? ' is-clearing' : '')}>
+            {clearing ? (
+                <input type="hidden" name={props.name} value={SECRET_CLEAR_SENTINEL} />
+            ) : null}
+            {!clearing && refName ? (
+                <input type="hidden" name={refName} value={secretRef} data-oyiso-secret-ref={field.id || ''} />
+            ) : null}
+            <Input
+                {...props}
+                ref={inputRef}
+                name={clearing ? undefined : props.name}
+                disabled={Boolean(props.disabled || clearing)}
+                type={visible ? 'text' : 'password'}
+                defaultValue={text(field.value)}
+                placeholder={placeholder}
+                data-has-secret={hasSecret && !clearing ? '1' : undefined}
+            />
+            {hasSecret ? (
+                <SettingsTooltip content={clearing ? '撤销清空' : '清空已保存密钥'}>
+                    <button
+                        type="button"
+                        className="oyiso-secret-clear"
+                        aria-label={clearing ? '撤销清空' : '清空已保存密钥'}
+                        aria-pressed={clearing}
+                        onClick={toggleClear}
+                    >
+                        {clearing
+                            ? <RefreshCw size={13} strokeWidth={1.9} aria-hidden="true" />
+                            : <X size={14} strokeWidth={1.9} aria-hidden="true" />}
+                    </button>
+                </SettingsTooltip>
+            ) : null}
             <SettingsTooltip content={label}>
                 <button
                     type="button"
                     className="oyiso-secret-toggle"
                     aria-label={label}
                     aria-pressed={visible}
+                    disabled={clearing}
                     onClick={() => setVisible(v => !v)}
                 >
                     {visible
@@ -1465,7 +1527,15 @@ function GroupField({ field, config }) {
                                                 {(() => {
                                                     const renderNestedFields = nodes => nodes.map(({ source, children }) => {
                                                         const key = field.key + '-' + item.key + '-' + source.id;
-                                                        const child = { ...source, key, name: scope + '[' + source.id + ']', value: item.value[source.id] ?? source.default };
+                                                        const child = {
+                                                            ...source,
+                                                            key,
+                                                            name: scope + '[' + source.id + ']',
+                                                            value: item.value[source.id] ?? source.default,
+                                                            has_secret: Boolean(item.value['__has_secret_' + source.id]),
+                                                            masked_hint: item.value['__masked_' + source.id] || '',
+                                                            secret_ref: item.value['__secret_ref_' + source.id] || '',
+                                                        };
                                                         const when = conditions(source.dependency, scope);
                                                         return (
                                                             <div

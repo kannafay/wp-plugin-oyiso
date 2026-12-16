@@ -1,0 +1,567 @@
+<?php
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+/**
+ * Encrypted at-rest secret vault and redaction helpers for non-agent plugin credentials.
+ *
+ * Plaintext secrets are encrypted with AES-256-GCM into a dedicated non-autoload option
+ * (`oyiso_secrets`), while `wp_options['oyiso']` persists only opaque vault references.
+ */
+final class Oyiso_Secrets
+{
+    public const VAULT_OPTION = 'oyiso_secrets';
+    public const REF_PREFIX = '__oyiso_secret_v1__:';
+    public const CLEAR_SENTINEL = '__oyiso_secret_clear__';
+
+    /** Top-level scalar option keys stored encrypted at rest. */
+    private const TOP_LEVEL_KEYS = [
+        'bot_token',
+        'woo_new_order_email_render_api_key',
+        'wecom_webhook_key',
+    ];
+
+    /** Nested scalar option keys [parentKey, childKey] stored encrypted at rest. */
+    private const NESTED_KEYS = [
+        ['oyiso_registration_captcha_options', 'turnstile_secret_key'],
+        ['oyiso_wc_product_table_options', 'access_key'],
+        ['woo_new_order_email_forward_options', 'wecom_webhook_key'],
+    ];
+
+    /** Repeater group rows [parentKey, groupKey, itemSecretKey] stored encrypted at rest. */
+    private const GROUP_KEYS = [
+        ['woo_new_order_email_forward_options', 'wecom_webhooks', 'wecom_webhook_key'],
+        ['woo_new_order_email_forward_options', 'telegram_channels', 'bot_token'],
+    ];
+
+    /**
+     * Secret paths that are masked out of the admin Settings DOM & AJAX responses.
+     * Note: product table `access_key` is intentionally omitted here because admins copy/share it
+     * from the settings widget, while it is still encrypted at rest and redacted from backups.
+     */
+    private const CLIENT_REDACTED_TOP_KEYS = [
+        'bot_token',
+        'woo_new_order_email_render_api_key',
+        'wecom_webhook_key',
+    ];
+
+    private const CLIENT_REDACTED_NESTED_KEYS = [
+        ['oyiso_registration_captcha_options', 'turnstile_secret_key'],
+        ['woo_new_order_email_forward_options', 'wecom_webhook_key'],
+    ];
+
+    private static bool $hooksRegistered = false;
+    private static bool $sealing = false;
+
+    /** @var array<string, string>|null In-memory cache of encrypted vault map for this request. */
+    private static ?array $vaultCache = null;
+
+    /** @var string Tracks active wpdb->options table so multisite/test table switches invalidate cache. */
+    private static string $vaultTable = '';
+
+    /** @var array<string, string> Per-request decrypted plaintext cache keyed by slot ID. */
+    private static array $plainCache = [];
+
+    public static function registerHooks(): void
+    {
+        if (self::$hooksRegistered || !function_exists('add_filter')) {
+            return;
+        }
+        self::$hooksRegistered = true;
+
+        // Resolve vault pointers transparently for runtime option consumers.
+        add_filter('option_oyiso', [self::class, 'filterOptionRead'], 5);
+
+        // Encrypt secrets into the dedicated non-autoload vault before saving `oyiso`.
+        add_filter('pre_update_option_oyiso', [self::class, 'filterOptionWrite'], 90, 2);
+        add_action('update_option_' . self::VAULT_OPTION, [self::class, 'resetCache'], 10, 0);
+        add_action('delete_option_' . self::VAULT_OPTION, [self::class, 'resetCache'], 10, 0);
+    }
+
+    public static function resetCache(): void
+    {
+        self::$vaultCache = null;
+        self::$vaultTable = '';
+        self::$plainCache = [];
+    }
+
+    private static function currentOptionsTable(): string
+    {
+        global $wpdb;
+        return (isset($wpdb) && is_object($wpdb) && !empty($wpdb->options)) ? (string) $wpdb->options : '';
+    }
+
+    private static function ensureTableCacheCurrent(): void
+    {
+        $table = self::currentOptionsTable();
+        if (self::$vaultTable !== $table) {
+            self::$vaultCache = null;
+            self::$plainCache = [];
+            self::$vaultTable = $table;
+        }
+    }
+
+    public static function isReference(mixed $value): bool
+    {
+        return is_string($value) && str_starts_with($value, self::REF_PREFIX) && strlen($value) === strlen(self::REF_PREFIX) + 24;
+    }
+
+    public static function isClearSentinel(mixed $value): bool
+    {
+        return is_string($value) && trim($value) === self::CLEAR_SENTINEL;
+    }
+
+    public static function mask(string $plain): string
+    {
+        $trimmed = trim($plain);
+        if ($trimmed === '') {
+            return '';
+        }
+        if (strlen($trimmed) >= 10) {
+            return '••••' . substr($trimmed, -4);
+        }
+        return '••••••••';
+    }
+
+    public static function slotIdFor(string $path, string $plain): string
+    {
+        return substr(hash_hmac('sha256', $path . '|' . $plain, self::key()), 0, 24);
+    }
+
+    /**
+     * Filter callback for `option_oyiso`: decrypts opaque vault pointers into plaintext in memory.
+     */
+    public static function filterOptionRead(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        return self::revealOptionTree($value);
+    }
+
+    /**
+     * Filter callback for `pre_update_option_oyiso`: moves secrets into encrypted `oyiso_secrets`.
+     */
+    public static function filterOptionWrite(mixed $value, mixed $oldValue): mixed
+    {
+        if (self::$sealing || !is_array($value)) {
+            return $value;
+        }
+        // Preserve test/filter no-op semantics when an earlier filter cancelled the write.
+        if ($value === $oldValue) {
+            return $value;
+        }
+        self::$sealing = true;
+        try {
+            return self::sealOptionTree($value);
+        } finally {
+            self::$sealing = false;
+        }
+    }
+
+    /**
+     * Encrypts all known secret paths in `$options` into `oyiso_secrets` and returns a copy
+     * containing only opaque vault pointers for persistence in `wp_options['oyiso']`.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function sealOptionTree(array $options): array
+    {
+        if (!function_exists('openssl_encrypt')) {
+            return $options;
+        }
+
+        $vault = self::readVault();
+        $nextVault = $vault;
+        $referencedSlots = [];
+        $vaultDirty = false;
+
+        $sealValue = static function (string $path, mixed $raw) use (&$nextVault, &$referencedSlots, &$vaultDirty): mixed {
+            if (!is_string($raw)) {
+                return $raw;
+            }
+            if (self::isClearSentinel($raw)) {
+                return '';
+            }
+            if (self::isReference($raw)) {
+                $slot = substr($raw, strlen(self::REF_PREFIX));
+                if (isset($nextVault[$slot])) {
+                    $referencedSlots[$slot] = true;
+                    return $raw;
+                }
+                return '';
+            }
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return '';
+            }
+            $slot = self::slotIdFor($path, $trimmed);
+            $referencedSlots[$slot] = true;
+            if (!isset($nextVault[$slot])) {
+                $cipher = self::encrypt($trimmed, $slot);
+                if ($cipher === null) {
+                    return $raw;
+                }
+                $nextVault[$slot] = $cipher;
+                self::$plainCache[$slot] = $trimmed;
+                $vaultDirty = true;
+            }
+            return self::REF_PREFIX . $slot;
+        };
+
+        foreach (self::TOP_LEVEL_KEYS as $key) {
+            if (array_key_exists($key, $options)) {
+                $options[$key] = $sealValue($key, $options[$key]);
+            }
+        }
+
+        foreach (self::NESTED_KEYS as [$parent, $child]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && array_key_exists($child, $options[$parent])) {
+                $options[$parent][$child] = $sealValue($parent . '.' . $child, $options[$parent][$child]);
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                foreach ($options[$parent][$group] as $idx => $row) {
+                    if (is_array($row) && array_key_exists($field, $row)) {
+                        $options[$parent][$group][$idx][$field] = $sealValue(
+                            $parent . '.' . $group . '.' . $field,
+                            $row[$field]
+                        );
+                    }
+                }
+            }
+        }
+
+        // Prune orphaned vault entries when the option array contains any known plugin config.
+        foreach (array_keys($nextVault) as $slot) {
+            if (!isset($referencedSlots[$slot])) {
+                unset($nextVault[$slot], self::$plainCache[$slot]);
+                $vaultDirty = true;
+            }
+        }
+
+        if ($vaultDirty && function_exists('update_option')) {
+            if ($nextVault === []) {
+                if (function_exists('delete_option')) {
+                    delete_option(self::VAULT_OPTION);
+                } else {
+                    update_option(self::VAULT_OPTION, [], false);
+                }
+            } else {
+                update_option(self::VAULT_OPTION, $nextVault, false);
+            }
+            self::$vaultCache = $nextVault;
+        }
+
+        return $options;
+    }
+
+    /**
+     * Resolves all opaque vault references in `$options` back to plaintext in memory.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function revealOptionTree(array $options): array
+    {
+        $reveal = static function (mixed $raw): mixed {
+            if (!self::isReference($raw)) {
+                return $raw;
+            }
+            $slot = substr($raw, strlen(self::REF_PREFIX));
+            return self::decryptSlot($slot);
+        };
+
+        foreach (self::TOP_LEVEL_KEYS as $key) {
+            if (isset($options[$key]) && is_string($options[$key])) {
+                $options[$key] = $reveal($options[$key]);
+            }
+        }
+
+        foreach (self::NESTED_KEYS as [$parent, $child]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$child]) && is_string($options[$parent][$child])) {
+                $options[$parent][$child] = $reveal($options[$parent][$child]);
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                foreach ($options[$parent][$group] as $idx => $row) {
+                    if (is_array($row) && isset($row[$field]) && is_string($row[$field])) {
+                        $options[$parent][$group][$idx][$field] = $reveal($row[$field]);
+                    }
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Strips all secrets (including catalog access_key) before writing a backup JSON file.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function redactOptionsForBackup(array $options): array
+    {
+        foreach (self::TOP_LEVEL_KEYS as $key) {
+            if (array_key_exists($key, $options) && is_string($options[$key])) {
+                $options[$key] = '';
+            }
+        }
+
+        foreach (self::NESTED_KEYS as [$parent, $child]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && array_key_exists($child, $options[$parent]) && is_string($options[$parent][$child])) {
+                $options[$parent][$child] = '';
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                foreach ($options[$parent][$group] as $idx => $row) {
+                    if (is_array($row) && array_key_exists($field, $row) && is_string($row[$field])) {
+                        $options[$parent][$group][$idx][$field] = '';
+                    }
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Strips `oyiso-secret-field` secrets from admin AJAX payloads returned to the browser.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function redactOptionsForClient(array $options): array
+    {
+        foreach (self::CLIENT_REDACTED_TOP_KEYS as $key) {
+            if (array_key_exists($key, $options) && is_string($options[$key])) {
+                $options[$key] = '';
+            }
+        }
+
+        foreach (self::CLIENT_REDACTED_NESTED_KEYS as [$parent, $child]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && array_key_exists($child, $options[$parent]) && is_string($options[$parent][$child])) {
+                $options[$parent][$child] = '';
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                foreach ($options[$parent][$group] as $idx => $row) {
+                    if (is_array($row) && array_key_exists($field, $row) && is_string($row[$field])) {
+                        $options[$parent][$group][$idx][$field] = '';
+                    }
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Resolves an opaque `secret_ref` submitted by an admin settings test button or form row
+     * against only the secrets that already exist in `$existing` for the given group path.
+     *
+     * @param array<string, mixed> $existing
+     */
+    public static function resolveGroupSecretRef(array $existing, string $parent, string $group, string $field, string $ref): string
+    {
+        if (!preg_match('/^[a-f0-9]{24}$/', $ref)) {
+            return '';
+        }
+        $rows = $existing[$parent][$group] ?? null;
+        if (!is_array($rows)) {
+            return '';
+        }
+        $path = $parent . '.' . $group . '.' . $field;
+        foreach ($rows as $row) {
+            if (!is_array($row) || !is_string($row[$field] ?? null)) {
+                continue;
+            }
+            $plain = trim($row[$field]);
+            if ($plain !== '' && hash_equals(self::slotIdFor($path, $plain), $ref)) {
+                return $plain;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Merges submitted settings (from redacted Settings UI or redacted Backup restore) with
+     * existing decrypted secrets so blank untouched secret fields preserve stored credentials,
+     * explicit clear sentinels wipe them, and untrusted vault refs are rejected.
+     *
+     * @param array<string, mixed> $incoming
+     * @param array<string, mixed> $existing
+     * @return array<string, mixed>
+     */
+    public static function mergeSubmittedSecrets(array $incoming, array $existing, bool $preserveEmpty = true): array
+    {
+        $mergeScalar = static function (mixed $inVal, mixed $oldVal) use ($preserveEmpty): mixed {
+            if (!is_string($inVal)) {
+                return $inVal;
+            }
+            if (self::isClearSentinel($inVal)) {
+                return '';
+            }
+            $trimmed = trim($inVal);
+            if ($trimmed === '' || self::isReference($trimmed)) {
+                if ($preserveEmpty && is_string($oldVal) && trim($oldVal) !== '' && !self::isReference($oldVal)) {
+                    return $oldVal;
+                }
+                return '';
+            }
+            return $inVal;
+        };
+
+        foreach (self::TOP_LEVEL_KEYS as $key) {
+            if (array_key_exists($key, $incoming)) {
+                $incoming[$key] = $mergeScalar($incoming[$key], $existing[$key] ?? '');
+            }
+        }
+
+        foreach (self::NESTED_KEYS as [$parent, $child]) {
+            if (isset($incoming[$parent]) && is_array($incoming[$parent]) && array_key_exists($child, $incoming[$parent])) {
+                $oldVal = is_array($existing[$parent] ?? null) ? ($existing[$parent][$child] ?? '') : '';
+                $incoming[$parent][$child] = $mergeScalar($incoming[$parent][$child], $oldVal);
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (!isset($incoming[$parent]) || !is_array($incoming[$parent]) || !isset($incoming[$parent][$group]) || !is_array($incoming[$parent][$group])) {
+                continue;
+            }
+            $oldRows = (isset($existing[$parent]) && is_array($existing[$parent]) && isset($existing[$parent][$group]) && is_array($existing[$parent][$group]))
+                ? array_values($existing[$parent][$group])
+                : [];
+            $refField = '__secret_ref_' . $field;
+
+            foreach ($incoming[$parent][$group] as $idx => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $submittedRef = is_string($row[$refField] ?? null) ? trim($row[$refField]) : '';
+                unset($incoming[$parent][$group][$idx][$refField]);
+
+                if (!array_key_exists($field, $row) || !is_string($row[$field])) {
+                    continue;
+                }
+                if (self::isClearSentinel($row[$field])) {
+                    $incoming[$parent][$group][$idx][$field] = '';
+                    continue;
+                }
+                $trimmed = trim($row[$field]);
+                if ($trimmed === '' || self::isReference($trimmed)) {
+                    $resolved = '';
+                    if ($preserveEmpty) {
+                        if ($submittedRef !== '') {
+                            $resolved = self::resolveGroupSecretRef($existing, $parent, $group, $field, $submittedRef);
+                        } elseif (isset($oldRows[$idx]) && is_array($oldRows[$idx]) && is_string($oldRows[$idx][$field] ?? null)) {
+                            $candidate = trim($oldRows[$idx][$field]);
+                            if ($candidate !== '' && !self::isReference($candidate)) {
+                                $resolved = $candidate;
+                            }
+                        }
+                    }
+                    $incoming[$parent][$group][$idx][$field] = $resolved;
+                }
+            }
+        }
+
+        return $incoming;
+    }
+
+    /**
+     * Scrubs Telegram bot tokens, WeCom/webhook keys, bearer headers, and explicit secrets from error/log strings.
+     *
+     * @param list<string> $extraSecrets
+     */
+    public static function redactString(string $message, array $extraSecrets = []): string
+    {
+        foreach ($extraSecrets as $secret) {
+            $trimmed = trim($secret);
+            if ($trimmed !== '') {
+                $message = str_replace([$trimmed, rawurlencode($trimmed)], '[已隐藏]', $message);
+            }
+        }
+        $message = (string) preg_replace('/\bbot[0-9]{5,}:[A-Za-z0-9_-]{16,}\b/', 'bot[已隐藏]', $message);
+        $message = (string) preg_replace('/([?&](?:key|api[_-]?key|token|access_key|secret)=)[^&\s"\'<>]+/i', '$1[已隐藏]', $message);
+        $message = (string) preg_replace('/(?:authorization\s*:\s*(?:(?:Bearer|Basic)\s+)?|Bearer\s+)[^\s"\'<>]+/i', '[已隐藏]', $message);
+        return $message;
+    }
+
+    /** @return array<string, string> */
+    private static function readVault(): array
+    {
+        self::ensureTableCacheCurrent();
+        if (self::$vaultCache !== null) {
+            return self::$vaultCache;
+        }
+        $stored = function_exists('get_option') ? get_option(self::VAULT_OPTION, []) : [];
+        if (!is_array($stored)) {
+            self::$vaultCache = [];
+            return [];
+        }
+        $clean = [];
+        foreach ($stored as $k => $v) {
+            if (is_string($k) && is_string($v) && $k !== '' && $v !== '') {
+                $clean[$k] = $v;
+            }
+        }
+        self::$vaultCache = $clean;
+        return $clean;
+    }
+
+    private static function encrypt(string $plain, string $slot): ?string
+    {
+        if (!function_exists('openssl_encrypt')) {
+            return null;
+        }
+        $iv = random_bytes(12);
+        $tag = '';
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, $iv, $tag, $slot);
+        if (!is_string($cipher) || strlen($tag) !== 16) {
+            return null;
+        }
+        return base64_encode($iv . $tag . $cipher);
+    }
+
+    private static function decryptSlot(string $slot): string
+    {
+        self::ensureTableCacheCurrent();
+        if (isset(self::$plainCache[$slot])) {
+            return self::$plainCache[$slot];
+        }
+        $vault = self::readVault();
+        $encoded = $vault[$slot] ?? '';
+        if ($encoded === '' || !function_exists('openssl_decrypt')) {
+            return '';
+        }
+        $raw = base64_decode($encoded, true);
+        if (!is_string($raw) || strlen($raw) < 29) {
+            return '';
+        }
+        $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), $slot);
+        if (!is_string($plain)) {
+            return '';
+        }
+        self::$plainCache[$slot] = $plain;
+        return $plain;
+    }
+
+    private static function key(): string
+    {
+        $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? (string) AUTH_KEY : 'oyiso-fallback');
+        return hash('sha256', $salt . '|oyiso-plugin-secrets', true);
+    }
+}

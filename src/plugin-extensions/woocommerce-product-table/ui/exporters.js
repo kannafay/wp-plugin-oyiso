@@ -277,8 +277,34 @@ function normalizeStockKey(raw) {
 function extractFirstNumber(raw) {
     const str = cleanImportedCell(raw);
     if (!str || str === '-') return '';
-    const match = str.match(/(\d+(?:[.,]\d+)?)/);
-    return match ? match[1].replace(',', '.') : '';
+    // Split price ranges (e.g. "$1,299.00 - $1,899.00" or "12,00 zł - 18,00 zł") and take the first amount
+    const segment = str.split(/\s*[-–—~]\s*/)[0] || str;
+    // Strip thousand-grouping spaces (e.g. "1 299,50 zł" -> "1299,50 zł")
+    const compact = segment.replace(/(?<=\d)[\s\u00A0\u202F]+(?=\d{3}(?!\d))/g, '');
+    const match = compact.match(/\d[\d.,]*/);
+    if (!match) return '';
+    const token = match[0].replace(/[.,]+$/, '');
+    if (!token) return '';
+    const hasComma = token.includes(',');
+    const hasDot = token.includes('.');
+    let normalized = token;
+    if (hasComma && hasDot) {
+        if (token.lastIndexOf(',') > token.lastIndexOf('.')) {
+            normalized = token.replace(/\./g, '').replace(',', '.');
+        } else {
+            normalized = token.replace(/,/g, '');
+        }
+    } else if (hasComma) {
+        const commaCount = (token.match(/,/g) || []).length;
+        if (commaCount > 1 || /^[1-9]\d{0,2},\d{3}$/.test(token)) {
+            normalized = token.replace(/,/g, '');
+        } else {
+            normalized = token.replace(',', '.');
+        }
+    } else if (hasDot && (token.match(/\./g) || []).length > 1) {
+        normalized = token.replace(/\./g, '');
+    }
+    return /^\d+(?:\.\d+)?$/.test(normalized) ? normalized : '';
 }
 
 function normalizeImportItem(raw, index, sourceFormat) {
@@ -315,7 +341,7 @@ function normalizeImportItem(raw, index, sourceFormat) {
         sku,
         regular_price: regularPrice,
         sale_price: salePrice,
-        stock_status: stockStatus || 'instock',
+        stock_status: stockStatus,
         manage_stock: item.manage_stock ?? null,
         stock_quantity: item.stock_quantity ?? null,
         short_description: item.short_description ?? undefined,

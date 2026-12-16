@@ -437,6 +437,14 @@
     font-weight: 700;
 }
 
+.oyiso-captcha-svg-glyph {
+    fill: none;
+    stroke: var(--oyiso-rc-fg);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 .oyiso-captcha-svg-noise {
     stroke: var(--oyiso-rc-primary);
     stroke-width: 1.15;

@@ -457,7 +457,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches_Data', false)) {
                 return new WP_Error('oyiso_swatch_not_variable', oyiso_t('Product not found or not variable.'), ['status' => 404]);
             }
 
-            if ($product->get_status() !== 'publish' && !current_user_can('edit_post', $productId)) {
+            $isNonPublic = $product->get_status() !== 'publish' || post_password_required($productId);
+            if ($isNonPublic && !current_user_can('edit_post', $productId)) {
                 return new WP_Error('oyiso_swatch_forbidden', oyiso_t('Product is unavailable.'), ['status' => 404]);
             }
 

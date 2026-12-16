@@ -41,7 +41,11 @@ $request = static function (string $method, ?string $body = null) use ($route): 
     return rest_do_request($request);
 };
 $patch = static fn (array $settings): WP_REST_Response => $request('PATCH', json_encode($settings, JSON_THROW_ON_ERROR));
-$readStored = static fn (): mixed => maybe_unserialize($wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'oyiso')));
+$readRawStored = static fn (): mixed => maybe_unserialize($wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'oyiso')));
+$readStored = static function () use ($readRawStored): mixed {
+    $raw = $readRawStored();
+    return is_array($raw) && class_exists('Oyiso_Secrets') ? Oyiso_Secrets::revealOptionTree($raw) : $raw;
+};
 
 // Exercise WordPress's real option writer on a connection-local table.
 $originalTable = $wpdb->options;
@@ -87,6 +91,14 @@ try {
     $check($readStored() === ['oyiso_rest_api_enabled' => '1', 'opt-elementor-widgets' => true], 'PATCH must preserve existing options while storing submitted fields.');
 
     update_option('oyiso', $fixture);
+    $rawAfterFixture = $readRawStored();
+    $check(
+        is_array($rawAfterFixture)
+        && isset($rawAfterFixture['woo_new_order_email_render_api_key'])
+        && Oyiso_Secrets::isReference($rawAfterFixture['woo_new_order_email_render_api_key'])
+        && $readStored()['woo_new_order_email_render_api_key'] === 'fixture-key',
+        'Secrets must be persisted as encrypted vault references in wp_options[oyiso] and decrypted transparently on read.'
+    );
     $initial = $request('GET');
     $check($initial->get_status() === 200 && str_contains($initial->get_headers()['Cache-Control'] ?? '', 'no-store'), 'Settings responses must be readable by an administrator and uncached.');
     $settings = $initial->get_data();

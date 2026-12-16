@@ -610,3 +610,59 @@ test('Pagination stays hidden for <=25 rows and slices large catalogs with page-
     assert.equal(env.doc.querySelectorAll('tbody tr[data-product-row]').length, 1);
     assert.equal(env.doc.querySelector('[data-pagination]'), null, 'hides pagination when filtered count <=25');
 });
+
+test('CSV import preserves thousand-separator prices and does not overwrite omitted stock_status to instock', async t => {
+    const importedPayloads = [];
+    const env = mountApp(
+        t,
+        makeSamplePayload({ isAdmin: true }),
+        async (_url, params) => {
+            if (params.action === 'oyiso_wc_product_table_import_item') {
+                importedPayloads.push(JSON.parse(params.item));
+                return {
+                    ok: true,
+                    async json() {
+                        return { success: true, data: { action: 'updated', product_id: 101, name: 'Test', warnings: [] } };
+                    },
+                };
+            }
+            return { ok: true, async json() { return { success: true, data: { rows: [], summary: makeSamplePayload().summary } }; } };
+        }
+    );
+    await flush();
+
+    // Open import modal and upload CSV file
+    env.doc.querySelector('[data-action="open-import"]').click();
+    await flush();
+    const modal = env.doc.querySelector('#oyiso-opt-import-modal');
+    assert.ok(modal, 'import modal opens');
+
+    const csv = [
+        '产品名称,SKU,常规价,销售价',
+        '"Luxury Mod US",LUX-US,"$1,299.00","$1,099.50"',
+        '"Luxury Mod EU",LUX-EU,"1.299,50 €","999,00 €"',
+        '"Polish Pack",PL-01,"1 299,00 zł","69,00 zł"',
+    ].join('\r\n');
+
+    const fileInput = modal.querySelector('input[type="file"]');
+    const csvFile = new env.window.File([csv], 'prices.csv', { type: 'text/csv' });
+    Object.defineProperty(fileInput, 'files', { value: [csvFile], configurable: true });
+    fileInput.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+    await flush();
+
+    const startBtn = modal.querySelector('.opt-modal-footer .opt-btn--primary');
+    assert.ok(startBtn && !startBtn.disabled, 'parsed CSV rows should be ready to import');
+    startBtn.click();
+    await flush();
+    await flush();
+    await flush();
+
+    assert.equal(importedPayloads.length, 3);
+    assert.equal(importedPayloads[0].regular_price, '1299.00');
+    assert.equal(importedPayloads[0].sale_price, '1099.50');
+    assert.equal(importedPayloads[0].stock_status, '', 'omitted stock_status must stay empty rather than defaulting to instock');
+    assert.equal(importedPayloads[1].regular_price, '1299.50');
+    assert.equal(importedPayloads[1].sale_price, '999.00');
+    assert.equal(importedPayloads[2].regular_price, '1299.00');
+    assert.equal(importedPayloads[2].sale_price, '69.00');
+});

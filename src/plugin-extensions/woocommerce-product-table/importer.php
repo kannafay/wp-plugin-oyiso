@@ -173,6 +173,8 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                 $stock_status = self::normalizeStockStatus((string) ($item['stock_status'] ?? ''));
                 if ($stock_status !== '') {
                     $product->set_stock_status($stock_status);
+                } elseif (!$is_update) {
+                    $product->set_stock_status('instock');
                 }
 
                 if (array_key_exists('manage_stock', $item) && $item['manage_stock'] !== null && $item['manage_stock'] !== '') {
@@ -538,11 +540,50 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
             if ($str === '' || $str === '-') {
                 return '';
             }
-            // Handle price range string from CSV (e.g. "12.00 - 18.00" -> take first numeric amount)
-            if (preg_match('/(\d+(?:[.,]\d+)?)/', $str, $m)) {
-                return str_replace(',', '.', $m[1]);
+            // Take first amount from a range (e.g. "1,299.00 - 1,899.00" or "12,00 zł - 18,00 zł")
+            $firstSegment = preg_split('/\s*[-–—~]\s*/u', $str, 2);
+            $segment = is_array($firstSegment) && isset($firstSegment[0]) ? $firstSegment[0] : $str;
+            // Remove internal thousand-grouping spaces (e.g. "1 299,50 zł" -> "1299,50 zł")
+            $compact = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{202F}]+(?=\d{3}(?!\d))/u', '', $segment);
+            if (!preg_match('/\d[\d.,]*/', $compact, $m)) {
+                return null;
             }
-            return null;
+            $token = rtrim($m[0], '.,');
+            if ($token === '') {
+                return null;
+            }
+            $hasComma = str_contains($token, ',');
+            $hasDot = str_contains($token, '.');
+            if ($hasComma && $hasDot) {
+                $lastComma = strrpos($token, ',');
+                $lastDot = strrpos($token, '.');
+                if ($lastComma > $lastDot) {
+                    // European: 1.299,50 -> 1299.50
+                    $normalized = str_replace('.', '', $token);
+                    $normalized = str_replace(',', '.', $normalized);
+                } else {
+                    // US/UK: 1,299.50 -> 1299.50
+                    $normalized = str_replace(',', '', $token);
+                }
+            } elseif ($hasComma) {
+                if (substr_count($token, ',') > 1) {
+                    // Multiple commas: 1,234,567 -> 1234567
+                    $normalized = str_replace(',', '', $token);
+                } elseif (preg_match('/^[1-9]\d{0,2},\d{3}$/', $token)) {
+                    // Single thousands comma: 1,299 -> 1299
+                    $normalized = str_replace(',', '', $token);
+                } else {
+                    // European decimal comma: 69,00 or 0,125 -> 69.00 / 0.125
+                    $normalized = str_replace(',', '.', $token);
+                }
+            } elseif ($hasDot && substr_count($token, '.') > 1) {
+                // Multiple dots: 1.234.567 -> 1234567
+                $normalized = str_replace('.', '', $token);
+            } else {
+                $normalized = $token;
+            }
+
+            return preg_match('/^\d+(?:\.\d+)?$/', $normalized) ? $normalized : null;
         }
 
         private static function findExistingProductId(string $sku, string $name): int
@@ -973,6 +1014,183 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
             return implode('|', $parts);
         }
 
+        private const ALLOWED_RASTER_MIMES = [
+            'jpg|jpeg|jpe' => 'image/jpeg',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            'avif' => 'image/avif',
+        ];
+
+        private const MAX_REMOTE_IMAGE_BYTES = 10485760; // 10 MB
+
+        private static function isPublicIp(string $ip): bool
+        {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return false;
+            }
+            $packed = @inet_pton($ip);
+            if ($packed === false) {
+                return false;
+            }
+            if (strlen($packed) === 4) {
+                $first = ord($packed[0]);
+                $second = ord($packed[1]);
+                // Reject RFC 6598 CGNAT (100.64.0.0/10)
+                if ($first === 100 && $second >= 64 && $second <= 127) {
+                    return false;
+                }
+                return true;
+            }
+            // Reject IPv4-mapped IPv6 addresses pointing to non-public IPv4 targets
+            if (str_starts_with($packed, str_repeat("\x00", 10) . "\xff\xff")) {
+                $mapped = @inet_ntop(substr($packed, 12, 4));
+                return is_string($mapped) && self::isPublicIp($mapped);
+            }
+            return true;
+        }
+
+        /**
+         * Validates URL scheme/port and resolves DNS (A + AAAA) ensuring all target IPs are public.
+         *
+         * @return array{host: string, port: int, pinned_ip: string}|WP_Error
+         */
+        private static function resolveSafeImageTarget(string $url)
+        {
+            $parts = wp_parse_url($url);
+            if (!is_array($parts)) {
+                return new WP_Error('oyiso_img_url', '图片地址格式无效');
+            }
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            $host = is_string($parts['host'] ?? null) ? rtrim(strtolower(trim($parts['host'], '[]')), '.') : '';
+            $port = isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
+            if (!in_array($scheme, ['http', 'https'], true) || $host === '' || !in_array($port, [80, 443], true)) {
+                return new WP_Error('oyiso_img_scheme', '仅允许从标准 HTTP/HTTPS (80/443) 公开地址拉取图片');
+            }
+            if (isset($parts['user']) || isset($parts['pass'])) {
+                return new WP_Error('oyiso_img_creds', '图片地址不得包含内联凭据');
+            }
+            if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+                if (!self::isPublicIp($host)) {
+                    return new WP_Error('oyiso_img_private', '图片地址指向非公网 IP，已拒绝');
+                }
+                return ['host' => $host, 'port' => $port, 'pinned_ip' => $host];
+            }
+            $ips = [];
+            $recordsA = @dns_get_record($host, DNS_A);
+            if (is_array($recordsA)) {
+                foreach ($recordsA as $record) {
+                    if (is_string($record['ip'] ?? null)) {
+                        $ips[] = $record['ip'];
+                    }
+                }
+            }
+            $recordsAAAA = @dns_get_record($host, DNS_AAAA);
+            if (is_array($recordsAAAA)) {
+                foreach ($recordsAAAA as $record) {
+                    if (is_string($record['ipv6'] ?? null)) {
+                        $ips[] = $record['ipv6'];
+                    }
+                }
+            }
+            if ($ips === []) {
+                $fallback = @gethostbynamel($host);
+                if (is_array($fallback)) {
+                    $ips = $fallback;
+                }
+            }
+            if ($ips === []) {
+                return new WP_Error('oyiso_img_dns', '无法解析图片域名');
+            }
+            foreach ($ips as $ip) {
+                if (!self::isPublicIp($ip)) {
+                    return new WP_Error('oyiso_img_private', '图片域名解析包含非公网 IP，已拒绝');
+                }
+            }
+            return ['host' => $host, 'port' => $port, 'pinned_ip' => $ips[0]];
+        }
+
+        /**
+         * Downloads a remote image with DNS pinning, IPv4/IPv6 SSRF defense, bounded redirect hops, and max byte cap.
+         *
+         * @return string|WP_Error Temp file path on success.
+         */
+        private static function safeDownloadImage(string $url)
+        {
+            $currentUrl = $url;
+            $tmp = wp_tempnam($url);
+            if (!is_string($tmp) || $tmp === '') {
+                return new WP_Error('oyiso_img_tmp', '无法创建临时文件');
+            }
+
+            for ($hop = 0; $hop <= 3; $hop++) {
+                $target = self::resolveSafeImageTarget($currentUrl);
+                if (is_wp_error($target)) {
+                    @unlink($tmp);
+                    return $target;
+                }
+
+                $pinHost = $target['host'];
+                $pinPort = $target['port'];
+                $pinIp = $target['pinned_ip'];
+                $resolveEntry = str_contains($pinIp, ':') ? "{$pinHost}:{$pinPort}:[{$pinIp}]" : "{$pinHost}:{$pinPort}:{$pinIp}";
+
+                $curlHook = static function ($handle, $args, $reqUrl) use ($currentUrl, $resolveEntry): void {
+                    if ($reqUrl !== $currentUrl || !is_object($handle)) {
+                        return;
+                    }
+                    if (function_exists('curl_setopt')) {
+                        curl_setopt($handle, CURLOPT_RESOLVE, [$resolveEntry]);
+                    }
+                };
+                add_action('http_api_curl', $curlHook, PHP_INT_MAX - 1, 3);
+                try {
+                    $response = wp_remote_get($currentUrl, [
+                        'timeout' => 15,
+                        'redirection' => 0,
+                        'stream' => true,
+                        'filename' => $tmp,
+                        'limit_response_size' => self::MAX_REMOTE_IMAGE_BYTES + 1,
+                    ]);
+                } finally {
+                    remove_action('http_api_curl', $curlHook, PHP_INT_MAX - 1);
+                }
+
+                if (is_wp_error($response)) {
+                    @unlink($tmp);
+                    return $response;
+                }
+
+                $code = (int) wp_remote_retrieve_response_code($response);
+                if (in_array($code, [301, 302, 303, 307, 308], true)) {
+                    $location = wp_remote_retrieve_header($response, 'location');
+                    $location = is_string($location) ? trim($location) : '';
+                    if ($location === '' || $hop === 3) {
+                        @unlink($tmp);
+                        return new WP_Error('oyiso_img_redirect', '图片重定向次数过多或地址无效');
+                    }
+                    $currentUrl = class_exists('WP_Http') ? WP_Http::make_absolute_url($location, $currentUrl) : $location;
+                    continue;
+                }
+
+                if ($code < 200 || $code >= 300) {
+                    @unlink($tmp);
+                    return new WP_Error('oyiso_img_http', sprintf('图片下载失败（HTTP %d）', $code));
+                }
+
+                $size = file_exists($tmp) ? (int) filesize($tmp) : 0;
+                if ($size <= 0 || $size > self::MAX_REMOTE_IMAGE_BYTES) {
+                    @unlink($tmp);
+                    return new WP_Error('oyiso_img_size', '图片体积超出 10 MB 限制或为空');
+                }
+
+                return $tmp;
+            }
+
+            @unlink($tmp);
+            return new WP_Error('oyiso_img_redirect', '图片重定向失败');
+        }
+
         /**
          * Reuse existing local attachment when possible, or safely sideload remote image URL.
          */
@@ -1004,14 +1222,8 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                 return (int) $cached[0];
             }
 
-            // 3. Validate URL safely against SSRF (wp_http_validate_url)
-            $safe_url = function_exists('wp_http_validate_url') ? wp_http_validate_url($url) : false;
-            if (!$safe_url) {
-                $warnings[] = '图片地址无效或不允许拉取：' . $url;
-                return 0;
-            }
-
-            if (!function_exists('download_url')) {
+            // 3. Validate URL safely against SSRF (IPv4 + IPv6 + DNS pinning + bounded size)
+            if (!function_exists('wp_tempnam')) {
                 require_once ABSPATH . 'wp-admin/includes/file.php';
             }
             if (!function_exists('media_handle_sideload')) {
@@ -1021,29 +1233,36 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                 require_once ABSPATH . 'wp-admin/includes/image.php';
             }
 
-            $tmp = download_url($safe_url, 15);
+            $tmp = self::safeDownloadImage($url);
             if (is_wp_error($tmp)) {
                 $warnings[] = '图片下载失败：' . $tmp->get_error_message();
                 return 0;
             }
 
-            $path = (string) wp_parse_url($safe_url, PHP_URL_PATH);
-            $filename = sanitize_file_name(wp_basename($path));
-            if ($filename === '' || strpos($filename, '.') === false) {
-                $mime = function_exists('wp_get_image_mime') ? (string) wp_get_image_mime($tmp) : '';
-                $ext_map = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                    'image/webp' => 'webp',
-                    'image/gif' => 'gif',
-                    'image/avif' => 'avif',
-                ];
-                $ext = $ext_map[$mime] ?? 'jpg';
-                $filename = 'product-image-' . substr(md5($safe_url), 0, 8) . '.' . $ext;
+            $allowedMimes = array_values(self::ALLOWED_RASTER_MIMES);
+            $detectedMime = function_exists('wp_get_image_mime') ? (string) wp_get_image_mime($tmp) : '';
+            if ($detectedMime === '' || !in_array($detectedMime, $allowedMimes, true)) {
+                @unlink($tmp);
+                $warnings[] = '跳过不受支持或非光栅图片链接：' . $url;
+                return 0;
             }
 
-            $checked = wp_check_filetype_and_ext($tmp, $filename);
-            if (empty($checked['type']) || strpos((string) $checked['type'], 'image/') !== 0) {
+            $ext_map = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                'image/gif' => 'gif',
+                'image/avif' => 'avif',
+            ];
+            $path = (string) wp_parse_url($url, PHP_URL_PATH);
+            $filename = sanitize_file_name(wp_basename($path));
+            $checked = $filename !== '' ? wp_check_filetype_and_ext($tmp, $filename, self::ALLOWED_RASTER_MIMES) : ['type' => false];
+            if (empty($checked['type']) || !in_array((string) $checked['type'], $allowedMimes, true)) {
+                $ext = $ext_map[$detectedMime] ?? 'jpg';
+                $filename = 'product-image-' . substr(md5($url), 0, 8) . '.' . $ext;
+                $checked = wp_check_filetype_and_ext($tmp, $filename, self::ALLOWED_RASTER_MIMES);
+            }
+            if (empty($checked['type']) || !in_array((string) $checked['type'], $allowedMimes, true)) {
                 @unlink($tmp);
                 $warnings[] = '跳过非图片链接：' . $url;
                 return 0;
@@ -1054,7 +1273,13 @@ if (!class_exists('Oyiso_WC_Product_Table_Importer')) {
                 'tmp_name' => $tmp,
             ];
 
-            $attachment_id = media_handle_sideload($file_array, 0);
+            $restrictMimes = static fn(): array => self::ALLOWED_RASTER_MIMES;
+            add_filter('upload_mimes', $restrictMimes, PHP_INT_MAX);
+            try {
+                $attachment_id = media_handle_sideload($file_array, 0);
+            } finally {
+                remove_filter('upload_mimes', $restrictMimes, PHP_INT_MAX);
+            }
             if (is_wp_error($attachment_id)) {
                 @unlink($tmp);
                 $warnings[] = '图片入库失败：' . $attachment_id->get_error_message();

@@ -332,7 +332,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return $payload;
             }
 
-            return new WP_REST_Response($payload, 200, ['Cache-Control' => 'public, max-age=60']);
+            $product = function_exists('wc_get_product') ? wc_get_product($productId) : null;
+            $isPublic = $product instanceof WC_Product && $product->get_status() === 'publish' && !post_password_required($productId);
+            $cacheControl = $isPublic ? 'public, max-age=60' : 'private, no-store';
+
+            return new WP_REST_Response($payload, 200, ['Cache-Control' => $cacheControl]);
         }
 
         public static function handleAjaxAddToCart(): void
@@ -361,7 +365,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             $product = wc_get_product($productId);
-            if (!$product instanceof WC_Product_Variable || !$product->exists() || $product->get_status() !== 'publish') {
+            if (!$product instanceof WC_Product_Variable || !$product->exists() || $product->get_status() !== 'publish' || post_password_required($productId)) {
                 wp_send_json_error(['message' => oyiso_t('Product not found or unavailable.')], 404);
             }
 

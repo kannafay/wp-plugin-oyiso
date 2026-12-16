@@ -76,6 +76,13 @@ $wc_section_fields = [
                                         'title' => '访问密钥',
                                         'default' => '',
                                         'sanitize' => 'oyiso_wc_product_table_sanitize_access_key',
+                                        'validate' => static function ($value): ?string {
+                                            $clean = oyiso_wc_product_table_sanitize_access_key($value);
+                                            if ($clean !== '' && strlen($clean) < 12) {
+                                                return '访问密钥至少需要 12 位字母、数字、连字符或下划线。';
+                                            }
+                                            return null;
+                                        },
                                     ],
                                 ],
                             ],

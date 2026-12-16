@@ -154,8 +154,12 @@ function WeComTestWidget({ scope }) {
         const item = wrapRef.current?.closest('.oyiso-setting-group-item');
         const input = (scope && document.querySelector(`[name="${CSS.escape(scope + '[wecom_webhook_key]')}"]`))
             || item?.querySelector('input[name$="[wecom_webhook_key]"]');
+        const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_wecom_webhook_key]')}"]`))
+            || item?.querySelector('input[name$="[__secret_ref_wecom_webhook_key]"]');
         const key = String(input?.value || '').trim();
-        if (!key) {
+        const secretRef = String(refInput?.value || '').trim();
+        const hasSaved = input?.dataset?.hasSecret === '1' && secretRef !== '';
+        if (!key && !hasSaved) {
             notify('请先填写 Webhook Key。', 'error');
             return;
         }
@@ -165,6 +169,7 @@ function WeComTestWidget({ scope }) {
                 action: 'oyiso_test_wecom_webhook',
                 nonce: config.nonce,
                 key,
+                secret_ref: key ? '' : secretRef,
             });
             if (ok && json?.success) {
                 notify(responseMessage(json, '测试消息已发送。'), 'success');
@@ -204,11 +209,14 @@ function TelegramScreenshotTestWidget({ scope }) {
         const item = wrapRef.current?.closest('.oyiso-setting-group-item');
         const tokenInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[bot_token]')}"]`))
             || item?.querySelector('input[name$="[bot_token]"]');
+        const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_bot_token]')}"]`))
+            || item?.querySelector('input[name$="[__secret_ref_bot_token]"]');
         const chatInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_id]')}"]`))
             || item?.querySelector('input[name$="[chat_id]"]');
         const globalTokenInput = document.querySelector('[name="oyiso[bot_token]"]');
 
         const token = String(tokenInput?.value || globalTokenInput?.value || '').trim();
+        const secretRef = String(refInput?.value || '').trim();
         const chatId = String(chatInput?.value || '').trim();
 
         if (!chatId) {
@@ -221,6 +229,7 @@ function TelegramScreenshotTestWidget({ scope }) {
                 action: 'oyiso_test_telegram_screenshot_channel',
                 nonce: config.nonce,
                 token,
+                secret_ref: token ? '' : secretRef,
                 chat_id: chatId,
             });
             if (ok && json?.success) {

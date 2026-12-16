@@ -150,7 +150,7 @@ class OyisoTGBot {
             return [
                 'success'     => false,
                 'chat_id'     => $chatId,
-                'message'     => self::formatErrorMessage($response->get_error_message()),
+                'message'     => self::formatErrorMessage($response->get_error_message(), 0, $token),
                 'status_code' => 0,
             ];
         }
@@ -168,7 +168,8 @@ class OyisoTGBot {
                 'chat_id'     => $chatId,
                 'message'     => self::formatErrorMessage(
                     $description !== '' ? $description : sprintf('HTTP %d', $statusCode),
-                    $statusCode
+                    $statusCode,
+                    $token
                 ),
                 'status_code' => $statusCode,
             ];
@@ -194,8 +195,11 @@ class OyisoTGBot {
         ];
     }
 
-    protected static function formatErrorMessage(string $message, int $statusCode = 0): string {
-        $normalized = strtolower($message);
+    protected static function formatErrorMessage(string $message, int $statusCode = 0, string $token = ''): string {
+        $safeMessage = class_exists('Oyiso_Secrets')
+            ? Oyiso_Secrets::redactString($message, $token !== '' ? [$token] : [])
+            : (string) preg_replace('/\bbot[0-9]{5,}:[A-Za-z0-9_-]{16,}\b/', 'bot[已隐藏]', $message);
+        $normalized = strtolower($safeMessage);
 
         if (str_contains($normalized, 'curl error 28')) {
             if (preg_match('/after\s+(\d+)\s+milliseconds/i', $message, $matches)) {
@@ -255,10 +259,10 @@ class OyisoTGBot {
         }
 
         if ($statusCode > 0) {
-            return sprintf('Telegram API 请求失败（HTTP %d）：%s', $statusCode, $message);
+            return sprintf('Telegram API 请求失败（HTTP %d）：%s', $statusCode, $safeMessage);
         }
 
-        return $message;
+        return $safeMessage;
     }
 
     protected static function handleSuccess(array $payload): void {

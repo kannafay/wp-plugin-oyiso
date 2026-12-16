@@ -74,6 +74,22 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
             $key   = is_string($value) ? trim(wp_unslash($value)) : '';
 
             if ('' === $key) {
+                $secretRef = isset($_POST['secret_ref']) && is_string($_POST['secret_ref']) ? trim(wp_unslash($_POST['secret_ref'])) : '';
+                if ('' !== $secretRef && class_exists('Oyiso_Secrets')) {
+                    $options = get_option('oyiso', []);
+                    if (is_array($options)) {
+                        $key = Oyiso_Secrets::resolveGroupSecretRef(
+                            $options,
+                            'woo_new_order_email_forward_options',
+                            'wecom_webhooks',
+                            'wecom_webhook_key',
+                            $secretRef
+                        );
+                    }
+                }
+            }
+
+            if ('' === $key) {
                 wp_send_json_error(['message' => '请先填写 Webhook Key。'], 400);
             }
 
@@ -95,7 +111,7 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 wp_send_json_success(['message' => '测试消息已发送。']);
             } catch (Throwable $exception) {
                 wp_send_json_error([
-                    'message' => '测试发送失败：' . $exception->getMessage(),
+                    'message' => '测试发送失败：' . self::redactMessage($exception->getMessage(), [$key]),
                 ], 502);
             }
         }
@@ -187,28 +203,30 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                             )
                         );
                     } catch (Throwable $exception) {
-                        self::recordDeliveryState($orderId, basename($imagePath), $fileHash, $channelId, 'failed', $exception->getMessage());
+                        $safeError = self::redactMessage($exception->getMessage(), [$key]);
+                        self::recordDeliveryState($orderId, basename($imagePath), $fileHash, $channelId, 'failed', $safeError);
                         ++$result['failed'];
                         $result['retryable'] = $result['retryable'] || $exception instanceof Oyiso_WeCom_Retryable_Exception;
-                        $result['errors'][] = sprintf('渠道 %d：%s', $index + 1, $exception->getMessage());
+                        $result['errors'][] = sprintf('渠道 %d：%s', $index + 1, $safeError);
                         self::logError(
                             sprintf(
                                 '订单 %d 的邮件截图发送到企业微信渠道 %d 失败：%s',
                                 $orderId,
                                 $index + 1,
-                                $exception->getMessage()
+                                $safeError
                             )
                         );
                     }
                 }
             } catch (Throwable $exception) {
+                $safeError = self::redactMessage($exception->getMessage(), $keys);
                 foreach ($keys as $key) {
-                    self::recordDeliveryState($orderId, basename($imagePath), $fileHash, self::getChannelId($key), 'failed', $exception->getMessage());
+                    self::recordDeliveryState($orderId, basename($imagePath), $fileHash, self::getChannelId($key), 'failed', $safeError);
                 }
                 $result['failed'] = count($keys);
                 $result['retryable'] = $exception instanceof Oyiso_WeCom_Retryable_Exception;
-                $result['errors'][] = $exception->getMessage();
-                self::logError(sprintf('订单 %d 的企业微信转发准备失败：%s', $orderId, $exception->getMessage()));
+                $result['errors'][] = $safeError;
+                self::logError(sprintf('订单 %d 的企业微信转发准备失败：%s', $orderId, $safeError));
             } finally {
                 self::$lastResult = $result;
                 if (is_resource($lock)) {
@@ -494,7 +512,18 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
             }
         }
 
+        /** @param list<string> $extraKeys */
+        private static function redactMessage(string $message, array $extraKeys = []): string {
+            $secrets = array_merge($extraKeys, oyiso_get_enabled_wecom_webhook_keys());
+            if (class_exists('Oyiso_Secrets')) {
+                return Oyiso_Secrets::redactString($message, $secrets);
+            }
+            $clean = str_replace($secrets, '[已隐藏]', $message);
+            return (string) preg_replace('/([?&]key=)[^&\s"\'<>]+/i', '$1[已隐藏]', $clean);
+        }
+
         private static function logError(string $message): void {
+            $message = self::redactMessage($message);
             if (function_exists('wc_get_logger')) {
                 wc_get_logger()->error($message, ['source' => self::LOG_SOURCE]);
                 return;

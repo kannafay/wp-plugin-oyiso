@@ -685,7 +685,8 @@ function formatFieldChange(field, beforeValues, afterValues) {
         );
     }
     if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {
-        return diffNote(String(after ?? '').trim() ? '密钥已修改' : '密钥已清空');
+        const cleaned = String(after ?? '').trim();
+        return diffNote(cleaned && cleaned !== '__oyiso_secret_clear__' ? '密钥已修改' : '密钥已清空');
     }
     if (['wp_editor', 'rich_editor', 'code_editor', 'textarea'].includes(field.type)) {
         return diffNote(String(after ?? '').trim() ? '内容已修改' : '内容已清空');
