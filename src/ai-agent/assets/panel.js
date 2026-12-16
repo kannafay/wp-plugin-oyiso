@@ -192,9 +192,11 @@
     }
 
     function applyGeometry() {
-        const view = viewport();
         const sheet = mobileSheet();
         const expanded = panel.getAttribute('aria-hidden') === 'false';
+        const fullscreen = !sheet && panel.hasAttribute('data-agent-fullscreen');
+        document.body.classList.toggle('oyiso-agent-fullscreen-open', fullscreen && expanded);
+        const view = viewport();
         panel.toggleAttribute('data-agent-sheet', sheet);
         document.body.classList.toggle('oyiso-agent-sheet-mode', sheet);
         document.body.classList.toggle('oyiso-agent-sheet-open', sheet && expanded);
@@ -227,7 +229,6 @@
         sheetBackdrop.hidden = true;
         const floating = !docked();
         let bounds = floating ? windowBounds() : widthBounds();
-        const fullscreen = panel.hasAttribute('data-agent-fullscreen');
         const value = fullscreen ? view.w : Math.round(floating ? clamp(windowState?.width ?? width ?? 480, bounds.minWidth, bounds.maxWidth) : clamp(width ?? bounds.defaultWidth, bounds.min, bounds.max));
         if (floating) {
             panel.style.width = `${value}px`;

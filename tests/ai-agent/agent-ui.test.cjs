@@ -3043,6 +3043,7 @@ test('fullscreen fills the viewport and restores floating geometry, draft and ac
     f.click('[data-agent-fullscreen-toggle]');
     assert.deepEqual(windowRect(f), { x: 0, y: 0, width: 1600, height: 1000 });
     assert.equal(panel.hasAttribute('data-agent-fullscreen'), true);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-fullscreen-open'), true);
     assert.equal(toggle.getAttribute('aria-pressed'), 'true');
     assert.equal(toggle.getAttribute('aria-label'), '退出全屏');
     assert.ok(toggle.querySelector('.lucide-minimize'));
@@ -3062,6 +3063,7 @@ test('fullscreen fills the viewport and restores floating geometry, draft and ac
     f.click('[data-agent-fullscreen-toggle]');
     assert.deepEqual(windowRect(f), original);
     assert.equal(panel.hasAttribute('data-agent-fullscreen'), false);
+    assert.equal(f.window.document.body.classList.contains('oyiso-agent-fullscreen-open'), false);
     assert.equal(toggle.getAttribute('aria-pressed'), 'false');
     assert.equal(toggle.getAttribute('aria-label'), '全屏');
     assert.ok(toggle.querySelector('.lucide-maximize'));
