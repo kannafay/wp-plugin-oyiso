@@ -99,8 +99,29 @@ final class Oyiso_Admin_Settings
         return [array_values($groups), $pages];
     }
 
+    /** @var array<string, array{managedStock: int, lowStock: int, lowStockVariations: int, lowThreshold: int, onBackorder: int, onSale: int}> */
+    private static array $lowStockCache = [];
+
+    private const OVERVIEW_CACHE_PREFIX = 'oyiso_ov_m_';
+    private const OVERVIEW_CACHE_TTL = 20;
+
+    public static function flushOverviewCache(): void
+    {
+        self::$lowStockCache = [];
+        global $wpdb;
+        if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->options) && method_exists($wpdb, 'query') && method_exists($wpdb, 'prepare')) {
+            $likeA = $wpdb->esc_like('_transient_' . self::OVERVIEW_CACHE_PREFIX) . '%';
+            $likeB = $wpdb->esc_like('_transient_timeout_' . self::OVERVIEW_CACHE_PREFIX) . '%';
+            $wpdb->query($wpdb->prepare(
+                "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                $likeA,
+                $likeB
+            ));
+        }
+    }
+
     /** Saved settings summarized for the overview. */
-    private static function overview(array $values): array
+    private static function overview(array $values, bool $forceRefresh = false): array
     {
         $on = static fn(string $id): bool => !empty($values[$id]);
         $badges = [];
@@ -262,16 +283,47 @@ final class Oyiso_Admin_Settings
         $wcActive = self::isWooCommerceActive();
         $product_enabled = $wcActive && $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
         $product_url = $product_enabled ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
+
+        $metricsCacheKey = self::OVERVIEW_CACHE_PREFIX . md5(
+            ($wcActive ? '1' : '0')
+            . '|' . (function_exists('current_user_can') && current_user_can('manage_woocommerce') ? '1' : '0')
+            . '|' . (function_exists('current_user_can') && current_user_can('edit_products') ? '1' : '0')
+            . '|' . (function_exists('current_user_can') && current_user_can('edit_posts') ? '1' : '0')
+            . '|' . (function_exists('current_user_can') && current_user_can('edit_pages') ? '1' : '0')
+            . '|' . (string) wp_json_encode($values['oyiso_content_view_metrics_options'] ?? [])
+        );
+
+        $cachedMetrics = (!$forceRefresh && function_exists('get_transient')) ? get_transient($metricsCacheKey) : false;
+        if (is_array($cachedMetrics) && array_key_exists('posts', $cachedMetrics) && array_key_exists('pages', $cachedMetrics)) {
+            $storeMetrics = $cachedMetrics['store'] ?? null;
+            $productMetrics = $cachedMetrics['products'] ?? null;
+            $postMetrics = $cachedMetrics['posts'];
+            $pageMetrics = $cachedMetrics['pages'];
+        } else {
+            $storeMetrics = $wcActive ? self::storeMetrics() : null;
+            $productMetrics = $wcActive ? self::productMetrics($values) : null;
+            $postMetrics = self::contentMetrics($values);
+            $pageMetrics = self::pageMetrics($values);
+            if (function_exists('set_transient')) {
+                set_transient($metricsCacheKey, [
+                    'store' => $storeMetrics,
+                    'products' => $productMetrics,
+                    'posts' => $postMetrics,
+                    'pages' => $pageMetrics,
+                ], self::OVERVIEW_CACHE_TTL);
+            }
+        }
+
         return [
             'woocommerceActive' => $wcActive,
             'labels' => $labels,
             'badges' => $badges,
             'alerts' => $alerts,
             'productUrl' => $product_url,
-            'store' => $wcActive ? self::storeMetrics() : null,
-            'products' => $wcActive ? self::productMetrics($values) : null,
-            'posts' => self::contentMetrics($values),
-            'pages' => self::pageMetrics($values),
+            'store' => $storeMetrics,
+            'products' => $productMetrics,
+            'posts' => $postMetrics,
+            'pages' => $pageMetrics,
             'environment' => self::environmentMetrics(),
             'adminBar' => [
                 'productTable' => [
@@ -295,6 +347,11 @@ final class Oyiso_Admin_Settings
      */
     private static function managedLowStockSummary(object $wpdb, int $lowThreshold): array
     {
+        $cacheKey = (string) $lowThreshold;
+        if (isset(self::$lowStockCache[$cacheKey])) {
+            return self::$lowStockCache[$cacheKey];
+        }
+
         $summary = [
             'managedStock' => 0,
             'lowStock' => 0,
@@ -304,11 +361,11 @@ final class Oyiso_Admin_Settings
             'onSale' => 0,
         ];
         if (!method_exists($wpdb, 'get_var') || !method_exists($wpdb, 'get_row') || empty($wpdb->posts) || empty($wpdb->postmeta)) {
-            return $summary;
+            return self::$lowStockCache[$cacheKey] = $summary;
         }
         $lookupTable = $wpdb->prefix . 'wc_product_meta_lookup';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $lookupTable)) !== $lookupTable) {
-            return $summary;
+            return self::$lowStockCache[$cacheKey] = $summary;
         }
 
         // Backorder & onsale summary on published parent products
@@ -326,7 +383,12 @@ final class Oyiso_Admin_Settings
             $summary['onSale'] = max(0, (int) ($catalogRow['onsale_cnt'] ?? 0));
         }
 
-        // Quantity-managed stock alerts: only _manage_stock = 'yes' with positive stock <= threshold (never sold-out <= 0)
+        // Respect global WooCommerce stock management toggle before counting low-stock alerts
+        if (function_exists('get_option') && get_option('woocommerce_manage_stock', 'yes') !== 'yes') {
+            return self::$lowStockCache[$cacheKey] = $summary;
+        }
+
+        // Quantity-managed stock alerts: _manage_stock = 'yes', positive stock <= per-product or global threshold (never sold-out <= 0)
         $stockRow = $wpdb->get_row($wpdb->prepare(
             "SELECT
                 COUNT(DISTINCT CASE
@@ -334,17 +396,21 @@ final class Oyiso_Admin_Settings
                     ELSE p.post_parent
                 END) AS managed_products,
                 COUNT(DISTINCT CASE
-                    WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d
+                    WHEN l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0
+                        AND l.stock_quantity <= COALESCE(NULLIF(CAST(lsa.meta_value AS SIGNED), 0), %d)
                     THEN (CASE WHEN p.post_type = 'product' THEN p.ID ELSE p.post_parent END)
                     ELSE NULL
                 END) AS low_products,
-                SUM(CASE
-                    WHEN p.post_type = 'product_variation' AND l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0 AND l.stock_quantity <= %d
-                    THEN 1 ELSE 0
+                COUNT(DISTINCT CASE
+                    WHEN p.post_type = 'product_variation' AND l.stock_status = 'instock' AND l.stock_quantity IS NOT NULL AND l.stock_quantity > 0
+                        AND l.stock_quantity <= COALESCE(NULLIF(CAST(lsa.meta_value AS SIGNED), 0), %d)
+                    THEN p.ID
+                    ELSE NULL
                 END) AS low_variations
              FROM {$wpdb->posts} p
              INNER JOIN {$lookupTable} l ON l.product_id = p.ID
              INNER JOIN {$wpdb->postmeta} ms ON ms.post_id = p.ID AND ms.meta_key = '_manage_stock' AND ms.meta_value = 'yes'
+             LEFT JOIN {$wpdb->postmeta} lsa ON lsa.post_id = p.ID AND lsa.meta_key = '_low_stock_amount'
              LEFT JOIN {$wpdb->posts} parent_p ON p.post_type = 'product_variation' AND parent_p.ID = p.post_parent
              WHERE (
                  (p.post_type = 'product' AND p.post_status = 'publish')
@@ -361,7 +427,7 @@ final class Oyiso_Admin_Settings
             $summary['lowStockVariations'] = max(0, (int) ($stockRow['low_variations'] ?? 0));
         }
 
-        return $summary;
+        return self::$lowStockCache[$cacheKey] = $summary;
     }
 
     /** @return array{0: int, 1: int} */
@@ -1409,10 +1475,7 @@ final class Oyiso_Admin_Settings
 
             $storedTotal = max(0, (int) ($row['total_views'] ?? 0));
             $total = max($storedTotal, $dailySum);
-            $editUrl = function_exists('get_edit_post_link') ? (string) get_edit_post_link($id, 'raw') : '';
-            if ($editUrl === '' && function_exists('admin_url')) {
-                $editUrl = admin_url('post.php?post=' . $id . '&action=edit');
-            }
+            $editUrl = function_exists('admin_url') ? admin_url('post.php?post=' . $id . '&action=edit') : '';
 
             $entries[] = [
                 'id' => $id,
@@ -2691,8 +2754,9 @@ final class Oyiso_Admin_Settings
         $operation = isset($_POST['operation']) && is_string($_POST['operation']) ? sanitize_key(wp_unslash($_POST['operation'])) : '';
         if ($operation === 'refresh_overview') {
             $options = self::options();
+            $force = !empty($_POST['force']) && (string) wp_unslash($_POST['force']) === '1';
             wp_send_json_success([
-                'overview' => self::overview($options),
+                'overview' => self::overview($options, $force),
                 'onboarding' => self::onboardingState($options),
             ]);
         }
@@ -2733,8 +2797,9 @@ final class Oyiso_Admin_Settings
             wp_send_json_error(['error' => $result->get_error_message()], (int) $result->get_error_data()['status']);
         }
         $options = self::options();
+        self::flushOverviewCache();
         $payload = $result + [
-            'overview' => self::overview($options),
+            'overview' => self::overview($options, true),
             'onboarding' => self::onboardingState($options),
         ];
         if ($operation !== 'save') {
@@ -2893,3 +2958,6 @@ add_action('in_admin_header', [Oyiso_Admin_Settings::class, 'suppressThirdPartyN
 add_action('admin_enqueue_scripts', [Oyiso_Admin_Settings::class, 'assets'], 20);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::SAVE_ACTION, [Oyiso_Admin_Settings::class, 'ajaxSave']);
 add_action('wp_ajax_' . Oyiso_Admin_Settings::REFRESH_OPTIONS_ACTION, [Oyiso_Admin_Settings::class, 'ajaxRefreshOptions']);
+foreach (['woocommerce_new_order', 'woocommerce_order_status_changed', 'save_post_post', 'save_post_page', 'save_post_product', 'update_option_oyiso'] as $oyisoOvHook) {
+    add_action($oyisoOvHook, [Oyiso_Admin_Settings::class, 'flushOverviewCache'], 20, 0);
+}

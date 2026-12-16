@@ -104,10 +104,20 @@ final class Oyiso_Agent_Store
             foreach ($run['changes'] as &$change) {
                 if ($change['status'] === 'pending') {
                     $change['status'] = 'cancelled';
+                    if (isset($change['workflow']['phase']) && $change['workflow']['phase'] === 'confirmed') {
+                        $change['workflow']['phase'] = 'blocked';
+                    }
                 }
             }
             unset($change);
-            foreach ($run['content_changes'] ?? [] as $index => $change) if ($change['status'] === 'pending') $run['content_changes'][$index]['status'] = 'cancelled';
+            foreach ($run['content_changes'] ?? [] as $index => $change) {
+                if ($change['status'] === 'pending') {
+                    $run['content_changes'][$index]['status'] = 'cancelled';
+                    if (isset($change['workflow']['phase']) && $change['workflow']['phase'] === 'confirmed') {
+                        $run['content_changes'][$index]['workflow']['phase'] = 'blocked';
+                    }
+                }
+            }
             foreach ($run['mcp_actions'] ?? [] as $index => $action) {
                 if ($action['status'] === 'pending') $run['mcp_actions'][$index]['status'] = 'cancelled';
             }

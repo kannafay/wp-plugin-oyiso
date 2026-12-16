@@ -323,7 +323,7 @@ final class Oyiso_Compliance_Popup
             || is_embed()
             || is_preview()
             || is_customize_preview()
-            || isset($_GET['elementor-preview'])
+            || (isset($_GET['elementor-preview']) && current_user_can('edit_posts'))
         ) {
             return false;
         }
@@ -345,22 +345,31 @@ final class Oyiso_Compliance_Popup
             return false;
         }
 
-        if (!empty($settings['seo_allow_bots'])) {
-            $ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
-            if (self::isCrawlerUserAgent($ua)) {
-                return false;
-            }
-        }
-
+        // SEO bot suppression runs client-side in compliance-popup.js (via seoAllowBots)
+        // so crawlers warming a full-page cache never serve popup-less HTML to human visitors.
         $excluded = is_array($settings['excluded_pages'] ?? null) ? $settings['excluded_pages'] : [];
-        if ($excluded !== [] && is_page()) {
-            $pageId = (string) get_queried_object_id();
-            if ($pageId !== '0' && in_array($pageId, $excluded, true)) {
+        if ($excluded !== []) {
+            $pageId = self::resolveCurrentPageId();
+            if ($pageId > 0 && in_array((string) $pageId, $excluded, true)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    public static function resolveCurrentPageId(): int
+    {
+        if (is_page()) {
+            return (int) get_queried_object_id();
+        }
+        if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+            return max(0, (int) wc_get_page_id('shop'));
+        }
+        if (is_home() && !is_front_page()) {
+            return max(0, (int) get_option('page_for_posts', 0));
+        }
+        return 0;
     }
 
     public static function registerPreviewRoute(): void

@@ -191,23 +191,23 @@ final class Oyiso_Settings_REST
             'agent_frontend' => ['type' => 'bool', 'group' => 'ai_agent', 'label' => 'AI 助手前台入口', 'default' => false],
             'agent_language' => ['type' => 'agent_language', 'group' => 'ai_agent', 'label' => 'AI 内容语言', 'default' => ''],
             'agent_reply_language' => ['type' => 'agent_reply_language', 'group' => 'ai_agent', 'label' => 'AI 回复语言', 'default' => ''],
-            'agent_reply_detail' => ['type' => 'enum', 'group' => 'ai_agent', 'label' => 'AI 回复详略', 'enum' => ['concise', 'standard', 'detailed'], 'default' => 'standard'],
+            'agent_reply_detail' => ['type' => 'enum', 'group' => 'ai_agent', 'label' => 'AI 回复详略', 'enum' => ['brief', 'standard', 'detailed'], 'default' => 'standard'],
             'agent_instructions' => ['type' => 'string', 'group' => 'ai_agent', 'label' => 'AI 助手偏好', 'maxLength' => 12000, 'multiline' => true, 'default' => ''],
         ];
 
         if (class_exists('Oyiso_Compliance_Popup')) {
             $complianceDefaults = Oyiso_Compliance_Popup::getDefaults();
             $complianceTemplates = array_keys(Oyiso_Compliance_Popup::getTemplateOptions());
-            $schema['oyiso_compliance_popup_enabled'] = ['type' => 'bool', 'group' => 'wc_swatches', 'label' => '网站合规弹窗', 'default' => false];
+            $schema['oyiso_compliance_popup_enabled'] = ['type' => 'bool', 'group' => 'compliance', 'label' => '网站合规弹窗', 'default' => false];
             $schema[self::COMPLIANCE_OPTIONS] = [
                 'type' => 'object',
-                'group' => 'wc_swatches',
+                'group' => 'compliance',
                 'label' => '网站合规弹窗配置',
                 'properties' => [
                     'age_enabled' => ['type' => 'bool', 'label' => '启用年龄验证', 'default' => (bool) $complianceDefaults['age_enabled']],
                     'age_minimum' => ['type' => 'int', 'label' => '法定最低年龄', 'min' => 13, 'max' => 25, 'default' => (int) $complianceDefaults['age_minimum']],
                     'age_title' => ['type' => 'string', 'label' => '年龄弹窗标题', 'maxLength' => 200, 'default' => (string) $complianceDefaults['age_title']],
-                    'age_message' => ['type' => 'string', 'label' => '年龄验证说明', 'maxLength' => 4000, 'multiline' => true, 'default' => (string) $complianceDefaults['age_message']],
+                    'age_message' => ['type' => 'html', 'label' => '年龄验证说明', 'maxLength' => 4000, 'default' => (string) $complianceDefaults['age_message']],
                     'age_confirm_button' => ['type' => 'string', 'label' => '确认进入按钮', 'maxLength' => 120, 'default' => (string) $complianceDefaults['age_confirm_button']],
                     'age_deny_button' => ['type' => 'string', 'label' => '拒绝离开按钮', 'maxLength' => 120, 'default' => (string) $complianceDefaults['age_deny_button']],
                     'age_deny_url' => ['type' => 'url', 'label' => '拒绝后跳转链接', 'allowEmpty' => true, 'default' => (string) $complianceDefaults['age_deny_url']],
@@ -215,7 +215,7 @@ final class Oyiso_Settings_REST
                     'cookie_enabled' => ['type' => 'bool', 'label' => '启用 Cookie 同意', 'default' => (bool) $complianceDefaults['cookie_enabled']],
                     'cookie_layout' => ['type' => 'enum', 'label' => 'Cookie 展示形态', 'enum' => ['card', 'banner', 'modal'], 'default' => (string) $complianceDefaults['cookie_layout']],
                     'cookie_title' => ['type' => 'string', 'label' => 'Cookie 标题', 'maxLength' => 200, 'default' => (string) $complianceDefaults['cookie_title']],
-                    'cookie_message' => ['type' => 'string', 'label' => 'Cookie 说明内容', 'maxLength' => 4000, 'multiline' => true, 'default' => (string) $complianceDefaults['cookie_message']],
+                    'cookie_message' => ['type' => 'html', 'label' => 'Cookie 说明内容', 'maxLength' => 4000, 'default' => (string) $complianceDefaults['cookie_message']],
                     'cookie_accept_button' => ['type' => 'string', 'label' => '接受按钮文案', 'maxLength' => 120, 'default' => (string) $complianceDefaults['cookie_accept_button']],
                     'cookie_reject_button' => ['type' => 'string', 'label' => '拒绝按钮文案', 'maxLength' => 120, 'default' => (string) $complianceDefaults['cookie_reject_button']],
                     'cookie_privacy_url' => ['type' => 'url', 'label' => '隐私政策链接', 'allowEmpty' => true, 'default' => (string) $complianceDefaults['cookie_privacy_url']],
@@ -357,6 +357,9 @@ final class Oyiso_Settings_REST
             'extensions' => '插件扩展',
             'ai_agent' => 'AI 助手',
         ];
+        if (class_exists('Oyiso_Compliance_Popup')) {
+            $groups['compliance'] = '网站合规弹窗';
+        }
         if (class_exists('Oyiso_WC_Checkout_Maintenance')) {
             $groups['wc_admin'] = 'WooCommerce 后台工具';
             if (class_exists('Oyiso_WC_Variation_Swatches')) {
@@ -591,6 +594,11 @@ final class Oyiso_Settings_REST
             $sanitized[self::COMPLIANCE_OPTIONS] = array_intersect_key(Oyiso_Compliance_Popup::sanitizeSettings($copy), $copy);
         }
 
+        if (isset($sanitized[self::REGISTRATION_CAPTCHA_OPTIONS]) && class_exists('Oyiso_Registration_Captcha')) {
+            $copy = $sanitized[self::REGISTRATION_CAPTCHA_OPTIONS];
+            $sanitized[self::REGISTRATION_CAPTCHA_OPTIONS] = array_intersect_key(Oyiso_Registration_Captcha::sanitizeSettings($copy), $copy);
+        }
+
         return $sanitized;
     }
 
@@ -803,6 +811,12 @@ final class Oyiso_Settings_REST
         if ($maxLength > 0 && mb_strlen($value, 'UTF-8') > $maxLength) {
             return new WP_Error('oyiso_settings_out_of_range', sprintf('内容长度不能超过 %d 个字符。', $maxLength), ['status' => 400, 'param' => $path]);
         }
+        if (isset($spec['pattern']) && is_string($spec['pattern']) && $spec['pattern'] !== '') {
+            $regex = '/' . str_replace('/', '\/', $spec['pattern']) . '/D';
+            if (preg_match($regex, $value) !== 1) {
+                return new WP_Error('oyiso_settings_invalid_value', '设置项的格式不正确。', ['status' => 400, 'param' => $path]);
+            }
+        }
         if ($type === 'html') {
             return $value;
         }
@@ -843,7 +857,9 @@ final class Oyiso_Settings_REST
         if ($wpdb->last_error !== '') {
             return self::saveError();
         }
-        $stored = maybe_unserialize($raw);
+        $stored = is_string($raw) && is_serialized($raw)
+            ? @unserialize($raw, ['allowed_classes' => false])
+            : $raw;
         $stored = is_array($stored) ? $stored : [];
 
         $next = self::mergePatch($stored, $patch, $schema);
@@ -852,8 +868,10 @@ final class Oyiso_Settings_REST
         }
 
         // Keep core's option sanitizers on submitted values while preserving omitted fields.
-        $preserveOmitted = static function (mixed $sanitized) use ($stored, $patch, $schema): array {
+        $finalOption = null;
+        $preserveOmitted = static function (mixed $sanitized) use ($stored, $patch, $schema, &$finalOption): array {
             if (!is_array($sanitized)) {
+                $finalOption = $stored;
                 return $stored;
             }
             $changes = array_intersect_key($sanitized, $patch);
@@ -865,15 +883,21 @@ final class Oyiso_Settings_REST
                     unset($changes[$field]);
                 }
             }
-            return self::mergePatch($stored, $changes, $schema);
+            $finalOption = self::mergePatch($stored, $changes, $schema);
+            return $finalOption;
         };
         add_filter('sanitize_option_oyiso', $preserveOmitted, PHP_INT_MAX);
         $previousSuppression = $wpdb->suppress_errors(true);
         try {
             $saved = update_option(self::OPTION, $next);
+            $hadDbError = $wpdb->last_error !== '';
         } finally {
             $wpdb->suppress_errors($previousSuppression);
             remove_filter('sanitize_option_oyiso', $preserveOmitted, PHP_INT_MAX);
+        }
+
+        if (!$saved && !$hadDbError && $finalOption === $stored) {
+            return self::getSettings();
         }
 
         return $saved ? self::getSettings() : self::saveError();

@@ -10,6 +10,8 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
 
         private const API_ORIGIN = 'https://render.neogopay.com';
 
+        private const ASYNC_RENDER_HOOK = 'oyiso_order_email_render_async';
+
         private const LEGACY_ASYNC_HOOK = 'oyiso_render_new_order_email_image';
 
         private const LEGACY_ACTIONS_REMOVED_OPTION = 'oyiso_order_email_render_actions_removed';
@@ -41,12 +43,15 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
                 'wp_ajax_oyiso_check_render_api_key',
                 [self::class, 'handleApiKeyCheck']
             );
-            add_action('init', [self::class, 'removeLegacyScheduledActions'], 20);
+            if (is_admin()) {
+                add_action('init', [self::class, 'removeLegacyScheduledActions'], 20);
+            }
 
             if (!class_exists('WooCommerce')) {
                 return;
             }
 
+            add_action(self::ASYNC_RENDER_HOOK, [self::class, 'handleAsyncRender'], 10, 2);
             add_action(
                 'oyiso_new_order_email_html_archived',
                 [self::class, 'queue'],
@@ -110,6 +115,9 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
 
             $value  = $_POST['apiKey'] ?? '';
             $apiKey = is_string($value) ? trim(wp_unslash($value)) : '';
+            if ('' === $apiKey) {
+                $apiKey = self::getApiKey();
+            }
 
             if ('' === $apiKey) {
                 wp_send_json_error(['message' => '请先填写渲染服务 Key。'], 400);
@@ -157,12 +165,30 @@ if (!class_exists('Oyiso_New_Order_Email_Image_Renderer', false)) {
                 return;
             }
 
-            self::$shutdownJobs[$htmlPath] = $order->get_id();
+            $orderId = (int) $order->get_id();
+            if (
+                function_exists('as_enqueue_async_action')
+                && apply_filters('oyiso_order_email_use_action_scheduler', true)
+            ) {
+                $actionId = as_enqueue_async_action(self::ASYNC_RENDER_HOOK, [$htmlPath, $orderId], 'oyiso');
+                if ($actionId > 0) {
+                    return;
+                }
+            }
+
+            self::$shutdownJobs[$htmlPath] = $orderId;
 
             if (!self::$shutdownHookRegistered) {
                 add_action('shutdown', [self::class, 'runShutdownJobs'], PHP_INT_MAX);
                 self::$shutdownHookRegistered = true;
             }
+        }
+
+        public static function handleAsyncRender(string $htmlPath, int $orderId): void {
+            if ($htmlPath === '' || $orderId <= 0) {
+                return;
+            }
+            self::handle($htmlPath, $orderId);
         }
 
         /**

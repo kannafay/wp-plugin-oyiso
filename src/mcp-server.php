@@ -685,6 +685,9 @@ final class Oyiso_MCP_Server
 
         // JSON-RPC 2.0 batch support
         if ($decoded !== [] && array_is_list($decoded)) {
+            if (count($decoded) > 20) {
+                return new WP_REST_Response(self::jsonRpcError(null, -32600, 'Invalid Request: 批处理单次最多包含 20 条请求。'), 400, $headers);
+            }
             $responses = [];
             foreach ($decoded as $item) {
                 if (!is_array($item)) {

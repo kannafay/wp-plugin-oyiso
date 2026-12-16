@@ -278,8 +278,11 @@ add_action('wp_ajax_oyiso_tg_test_message', function () {
 if (class_exists('WooCommerce')) {
     require_once __DIR__ . '/tg-woo-notify.php';
 } else {
-    add_action('plugins_loaded', function () {
+    add_action('plugins_loaded', static function () use ($options): void {
         if (class_exists('WooCommerce')) {
+            if (!is_array($options)) {
+                $options = get_option('oyiso', []);
+            }
             require_once __DIR__ . '/tg-woo-notify.php';
         }
     }, 20);

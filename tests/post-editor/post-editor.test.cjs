@@ -595,3 +595,34 @@ test('Oyiso post editor splits a grouped multi-product card into independent sin
     assert.match(textarea.value, /id="21912" variation="21917" badge="热卖" template="glass" theme="dark"/);
     assert.match(textarea.value, /id="22018" template="glass" theme="dark"/);
 });
+
+test('switching Visual <-> HTML without editing preserves raw HTML verbatim without dirtying textarea', async t => {
+    const rawHtml = '<div class="custom-wrap" data-keep="yes"><p>Hello</p></div>';
+    const dom = bootPostEditorDom(t, rawHtml);
+    const { document } = dom.window;
+    await new Promise(r => setTimeout(r, 80));
+
+    const textarea = document.getElementById('content');
+    let inputEvents = 0;
+    textarea.addEventListener('input', () => { inputEvents++; });
+
+    document.querySelector('[data-editor-mode="html"]').click();
+    await new Promise(r => setTimeout(r, 30));
+    const sourceBox = document.querySelector('.oyiso-pe-html-source');
+    assert.equal(sourceBox.value, rawHtml, 'HTML view shows untouched original raw HTML');
+
+    document.querySelector('[data-editor-mode="visual"]').click();
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(textarea.value, rawHtml, 'returning to Visual without editing preserves original textarea HTML');
+    assert.equal(inputEvents, 0, 'untouched round-trip does not mark textarea dirty');
+});
+
+test('sanitizeSafeUrl blocks data:text/html and data:image/svg+xml while allowing raster base64 and https URLs', async () => {
+    const extPath = path.resolve(__dirname, '../../src/wp-optimize/gutenberg-editor/ui/extensions.js');
+    const mod = await import('file://' + extPath.replace(/\\/g, '/'));
+    assert.equal(mod.sanitizeSafeUrl('data:text/html,<script>alert(1)</script>'), '');
+    assert.equal(mod.sanitizeSafeUrl('data:image/svg+xml;base64,PHN2Zz4='), '');
+    assert.equal(mod.sanitizeSafeUrl('javascript:alert(1)'), '');
+    assert.equal(mod.sanitizeSafeUrl('https://example.com/a.png'), 'https://example.com/a.png');
+    assert.equal(mod.sanitizeSafeUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+});

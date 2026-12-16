@@ -161,23 +161,27 @@ final class Oyiso_Agent_Permissions
         if ($clean === []) {
             return new WP_Error('agent_permission_invalid', '没有可授权的有效写入工具。', ['status' => 400]);
         }
-        $options = Oyiso_Agent_Config::options(true);
-        $existingWrites = self::sanitize($options[self::OPTION] ?? []);
-        $options[self::OPTION] = self::sanitize(array_merge($existingWrites, $clean));
+        require_once dirname(__DIR__) . '/settings-lock.php';
+        $locked = oyiso_with_settings_lock(static function () use ($clean): array {
+            $options = Oyiso_Agent_Config::options(true);
+            $existingWrites = self::sanitize($options[self::OPTION] ?? []);
+            $options[self::OPTION] = self::sanitize(array_merge($existingWrites, $clean));
 
-        $namespaces = Oyiso_Agent_MCP::namespaces($options);
-        foreach ($clean as $toolName) {
-            $src = self::source($toolName);
-            if (!in_array($src, $namespaces, true)) {
-                $namespaces[] = $src;
+            $namespaces = Oyiso_Agent_MCP::namespaces($options);
+            foreach ($clean as $toolName) {
+                $src = self::source($toolName);
+                if (!in_array($src, $namespaces, true)) {
+                    $namespaces[] = $src;
+                }
             }
-        }
-        $options['agent_mcp_namespaces'] = array_values(array_unique($namespaces));
-        if (!in_array($options[Oyiso_Agent_MCP::SETTINGS_VERSION] ?? null, [2, '2'], true)) {
-            $options[Oyiso_Agent_MCP::SETTINGS_VERSION] = 2;
-        }
-        update_option('oyiso', $options);
-        return self::granted(true);
+            $options['agent_mcp_namespaces'] = array_values(array_unique($namespaces));
+            if (!in_array($options[Oyiso_Agent_MCP::SETTINGS_VERSION] ?? null, [2, '2'], true)) {
+                $options[Oyiso_Agent_MCP::SETTINGS_VERSION] = 2;
+            }
+            update_option('oyiso', $options);
+            return self::granted(true);
+        });
+        return $locked;
     }
 
     /**

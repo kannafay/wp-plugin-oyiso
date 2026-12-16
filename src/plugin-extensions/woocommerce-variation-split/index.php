@@ -816,11 +816,14 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
                 $woodmart_metas = $wpdb->get_results($wpdb->prepare(
                     "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s",
                     $parent_id,
-                    '_woodmart_%'
+                    $wpdb->esc_like('_woodmart_') . '%'
                 ));
                 if ($woodmart_metas) {
                     foreach ($woodmart_metas as $meta) {
-                        update_post_meta($new_id, $meta->meta_key, maybe_unserialize($meta->meta_value));
+                        $val = is_string($meta->meta_value) && is_serialized($meta->meta_value)
+                            ? @unserialize($meta->meta_value, ['allowed_classes' => false])
+                            : $meta->meta_value;
+                        update_post_meta($new_id, $meta->meta_key, $val);
                     }
                 }
             }

@@ -1057,6 +1057,7 @@
         const res = await fetch(cfg.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
+            headers: { 'X-Oyiso-Swatch-Request': '1' },
             body: formData,
         });
         let json = null;

@@ -118,6 +118,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             add_action('wp_ajax_nopriv_' . self::VARIATIONS_ACTION, [self::class, 'ajaxGetVariations']);
             add_action('wp_ajax_' . self::REFRESH_ROWS_ACTION, [self::class, 'ajaxGetRows']);
             add_action('wp_ajax_' . self::IMPORT_ITEM_ACTION, [self::class, 'ajaxImportItem']);
+            foreach (['save_post_product', 'deleted_post', 'woocommerce_update_product', 'woocommerce_product_set_stock_status', 'update_option_oyiso'] as $cacheHook) {
+                add_action($cacheHook, [self::class, 'flushRowsCache'], 20, 0);
+            }
         }
 
         public static function enqueueAdminAssets(string $hook): void
@@ -146,6 +149,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
         public static function maybeSyncRewriteState(): void
         {
+            if (!is_admin()) {
+                return;
+            }
             $settings = self::getSettings();
             $signature = self::getRewriteSignature($settings);
             $stored_signature = (string) get_option(self::REWRITE_STATE_OPTION, '');
@@ -407,10 +413,63 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             return self::$is_admin_viewer = is_user_logged_in() && (current_user_can('manage_options') || current_user_can('manage_woocommerce'));
         }
 
+        private const ROWS_CACHE_PREFIX = 'oyiso_pt_rows_v1_';
+        private const ROWS_CACHE_TTL = 300;
+
         public static function resetCache(): void
         {
             self::$rows = null;
             self::$columns = null;
+            self::flushRowsCache();
+        }
+
+        public static function flushRowsCache(): void
+        {
+            self::$rows = null;
+            global $wpdb;
+            if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->options) && method_exists($wpdb, 'query') && method_exists($wpdb, 'prepare')) {
+                $likeA = $wpdb->esc_like('_transient_' . self::ROWS_CACHE_PREFIX) . '%';
+                $likeB = $wpdb->esc_like('_transient_timeout_' . self::ROWS_CACHE_PREFIX) . '%';
+                $wpdb->query($wpdb->prepare(
+                    "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+                    $likeA,
+                    $likeB
+                ));
+            }
+        }
+
+        private static function consumePublicApiRateLimit(string $bucket, int $max, int $windowSeconds): bool
+        {
+            if (self::isAdminViewer()) {
+                return true;
+            }
+            global $wpdb;
+            $base = self::accessKeyRateOptionName();
+            if ($base === null || !isset($wpdb) || !is_object($wpdb)) {
+                return true;
+            }
+            $key = '_oyiso_pt_' . $bucket . '_' . substr(md5($base), 0, 24);
+            for ($retry = 0; $retry < 6; $retry++) {
+                $now = time();
+                $previous = $wpdb->get_var($wpdb->prepare('SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $key));
+                $expires = $now + $windowSeconds;
+                $count = 0;
+                if (is_string($previous) && preg_match('/^(\d+):(\d+)$/D', $previous, $m) && (int) $m[1] > $now) {
+                    $expires = (int) $m[1];
+                    $count = (int) $m[2];
+                }
+                if ($count >= $max) {
+                    return false;
+                }
+                $next = $expires . ':' . ($count + 1);
+                $updated = !is_string($previous)
+                    ? $wpdb->query($wpdb->prepare("INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $wpdb->options, $key, $next))
+                    : $wpdb->query($wpdb->prepare('UPDATE %i SET option_value = %s WHERE option_name = %s AND option_value = %s', $wpdb->options, $next, $key, $previous));
+                if ($updated === 1 || $updated === false) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static function getBootstrapPayload(): array
@@ -565,13 +624,19 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
                 wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
             }
+            if (!self::consumePublicApiRateLimit('exp', 20, 300)) {
+                wp_send_json_error(['message' => '请求过于频繁，请稍后再试。'], 429);
+            }
 
             $raw_ids = $_POST['product_ids'] ?? [];
             if (is_string($raw_ids)) {
                 $decoded = json_decode(wp_unslash($raw_ids), true);
                 $raw_ids = is_array($decoded) ? $decoded : array_filter(explode(',', $raw_ids));
             }
-            $ids = is_array($raw_ids) ? array_map('absint', $raw_ids) : [];
+            $ids = is_array($raw_ids) ? array_values(array_unique(array_filter(array_map('absint', $raw_ids)))) : [];
+            if (!self::isAdminViewer() && count($ids) > 200) {
+                $ids = array_slice($ids, 0, 200);
+            }
 
             $payload = Oyiso_WC_Product_Table_Importer::buildJsonExport($ids, self::isAdminViewer());
             wp_send_json_success($payload);
@@ -587,6 +652,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             }
             if (!check_ajax_referer(self::EXPORT_NONCE_ACTION, 'nonce', false)) {
                 wp_send_json_error(['message' => '安全校验失败，请刷新页面后重试。'], 403);
+            }
+            if (!self::consumePublicApiRateLimit('var', 60, 300)) {
+                wp_send_json_error(['message' => '请求过于频繁，请稍后再试。'], 429);
             }
             if (!self::isWooCommerceAvailable()) {
                 wp_send_json_error(['message' => '未检测到 WooCommerce。'], 400);
@@ -1090,16 +1158,26 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                 return self::$rows = [];
             }
 
+            $is_admin = self::isAdminViewer();
+            $settings = self::getSettings();
+            $currency = function_exists('get_woocommerce_currency') ? (string) get_woocommerce_currency() : '';
+            $cache_key = self::ROWS_CACHE_PREFIX . ($is_admin ? 'adm_' : 'pub_') . substr(md5(implode(',', $settings['extra_fields']) . '|' . $currency), 0, 12);
+            $cached = function_exists('get_transient') ? get_transient($cache_key) : false;
+            if (is_array($cached)) {
+                return self::$rows = $cached;
+            }
+
             $query = new WP_Query([
                 'post_type' => 'product',
-                'post_status' => self::isAdminViewer() ? self::ADMIN_POST_STATUSES : 'publish',
+                'post_status' => $is_admin ? self::ADMIN_POST_STATUSES : 'publish',
                 'posts_per_page' => -1,
                 'fields' => 'ids',
                 'orderby' => 'ID',
                 'order' => 'ASC',
                 'no_found_rows' => true,
-                'update_post_meta_cache' => false,
-                'update_post_term_cache' => false,
+                // Prime postmeta and term caches upfront since buildRow() reads meta, prices, SKU, covers, and taxonomies per product.
+                'update_post_meta_cache' => true,
+                'update_post_term_cache' => true,
             ]);
 
             $rows = [];
@@ -1111,7 +1189,7 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
                     continue;
                 }
 
-                if (!self::isAdminViewer() && post_password_required($product_id)) {
+                if (!$is_admin && post_password_required($product_id)) {
                     continue;
                 }
 
@@ -1127,6 +1205,10 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
                 return $left['product_id'] <=> $right['product_id'];
             });
+
+            if (function_exists('set_transient')) {
+                set_transient($cache_key, $rows, self::ROWS_CACHE_TTL);
+            }
 
             return self::$rows = $rows;
         }

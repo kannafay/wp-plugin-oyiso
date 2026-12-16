@@ -205,9 +205,10 @@ final class Oyiso_Post_Editor
         add_filter('pre_update_option_oyiso', [self::class, 'syncLegacyOptions'], 10, 2);
 
         // Keep Gutenberg toggle filters aware of both configured modes and per-post overrides
-        add_filter('use_block_editor_for_post_type', static function (bool $use, string $postType) use ($options): bool {
-            if (!in_array($postType, self::SUPPORTED_TYPES, true)) {
-                return $use;
+        add_filter('use_block_editor_for_post_type', static function (mixed $use, mixed $postType) use ($options): bool {
+            $fallback = (bool) $use;
+            if (!is_string($postType) || !in_array($postType, self::SUPPORTED_TYPES, true)) {
+                return $fallback;
             }
             $override = self::getQueryOverride();
             if ($override !== null) {
@@ -216,25 +217,34 @@ final class Oyiso_Post_Editor
             return self::resolveModeForType($postType, $options) === 'block';
         }, 20, 2);
 
-        add_filter('use_block_editor_for_post', static function (bool $use, WP_Post $post) use ($options): bool {
-            if (!in_array($post->post_type, self::SUPPORTED_TYPES, true)) {
-                return $use;
+        add_filter('use_block_editor_for_post', static function (mixed $use, mixed $post) use ($options): bool {
+            $fallback = (bool) $use;
+            if (!$post instanceof WP_Post || !in_array($post->post_type, self::SUPPORTED_TYPES, true)) {
+                return $fallback;
             }
             if (self::isElementorPost((int) $post->ID)) {
-                return $use;
+                return $fallback;
             }
             $mode = self::resolveEffectiveMode($post, $post->post_type, $options);
             return $mode === 'block';
         }, 20, 2);
 
-        // Preserve existing behavior: dequeue block styles on frontend when neither post nor page uses Block Editor
+        // Only dequeue classic block CSS on classic themes and non-WC block screens
         $postMode = self::resolveModeForType('post', $options);
         $pageMode = self::resolveModeForType('page', $options);
         if ($postMode !== 'block' && $pageMode !== 'block') {
             add_action('wp_enqueue_scripts', static function (): void {
+                if (function_exists('wp_is_block_theme') && wp_is_block_theme()) {
+                    return;
+                }
                 wp_dequeue_style('wp-block-library');
                 wp_dequeue_style('wp-block-library-theme');
-                wp_dequeue_style('wc-block-style');
+                $isWcInteractivePage = (function_exists('is_cart') && is_cart())
+                    || (function_exists('is_checkout') && is_checkout())
+                    || (function_exists('is_account_page') && is_account_page());
+                if (!$isWcInteractivePage) {
+                    wp_dequeue_style('wc-block-style');
+                }
             }, 100);
         }
 
@@ -245,14 +255,22 @@ final class Oyiso_Post_Editor
             return;
         }
 
-        add_action('current_screen', static function (WP_Screen $screen) use ($options): void {
-            self::bootEditScreen($screen, $options);
+        add_action('current_screen', static function (mixed $screen) use ($options): void {
+            if ($screen instanceof WP_Screen) {
+                self::bootEditScreen($screen, $options);
+            }
         });
         add_filter('redirect_post_location', [self::class, 'preserveOverrideOnRedirect'], 10, 2);
-        add_filter('post_row_actions', static function (array $actions, WP_Post $post) use ($options): array {
+        add_filter('post_row_actions', static function (mixed $actions, mixed $post) use ($options): mixed {
+            if (!is_array($actions) || !$post instanceof WP_Post) {
+                return $actions;
+            }
             return self::addRowActions($actions, $post, $options);
         }, 15, 2);
-        add_filter('page_row_actions', static function (array $actions, WP_Post $post) use ($options): array {
+        add_filter('page_row_actions', static function (mixed $actions, mixed $post) use ($options): mixed {
+            if (!is_array($actions) || !$post instanceof WP_Post) {
+                return $actions;
+            }
             return self::addRowActions($actions, $post, $options);
         }, 15, 2);
     }
@@ -335,9 +353,9 @@ final class Oyiso_Post_Editor
             return;
         }
 
-        add_filter('user_can_richedit', '__return_false', 99);
-        add_filter('wp_editor_settings', static function (array $settings, string $editorId): array {
-            if ($editorId !== 'content') {
+        // Disable TinyMCE/quicktags ONLY for the main #content editor so third-party metabox WYSIWYG fields stay intact.
+        add_filter('wp_editor_settings', static function (mixed $settings, mixed $editorId): mixed {
+            if (!is_array($settings) || $editorId !== 'content') {
                 return $settings;
             }
             $settings['tinymce'] = false;
@@ -345,15 +363,15 @@ final class Oyiso_Post_Editor
             $settings['media_buttons'] = false;
             return $settings;
         }, 99, 2);
-        add_filter('admin_body_class', static function (string $classes): string {
-            return $classes . ' oyiso-post-editor-active';
+        add_filter('admin_body_class', static function (mixed $classes): string {
+            return (is_string($classes) ? $classes : '') . ' oyiso-post-editor-active';
         });
         add_action('admin_enqueue_scripts', [self::class, 'enqueueEditorAssets'], 25);
     }
 
-    public static function renderAfterTitle(WP_Post $post): void
+    public static function renderAfterTitle(mixed $post): void
     {
-        if (!in_array($post->post_type, self::SUPPORTED_TYPES, true)) {
+        if (!$post instanceof WP_Post || !in_array($post->post_type, self::SUPPORTED_TYPES, true)) {
             return;
         }
         if (self::$screenOverride !== null) {
@@ -530,9 +548,9 @@ final class Oyiso_Post_Editor
         ];
     }
 
-    public static function preserveOverrideOnRedirect(string $location, int $postId): string
+    public static function preserveOverrideOnRedirect(mixed $location, mixed $postId = 0): mixed
     {
-        if (empty($_POST[self::OVERRIDE_FIELD]) || !is_string($_POST[self::OVERRIDE_FIELD])) {
+        if (!is_string($location) || empty($_POST[self::OVERRIDE_FIELD]) || !is_string($_POST[self::OVERRIDE_FIELD])) {
             return $location;
         }
         $override = trim($_POST[self::OVERRIDE_FIELD]);
@@ -689,13 +707,20 @@ final class Oyiso_Post_Editor
             wp_send_json_error(['message' => '无效的上传文件。'], 400);
         }
 
-        $checked = wp_check_filetype_and_ext($tmpName, $fileName);
+        $allowedMimes = [
+            'jpg|jpeg|jpe' => 'image/jpeg',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+            'webp' => 'image/webp',
+            'avif' => 'image/avif',
+        ];
+        $checked = wp_check_filetype_and_ext($tmpName, $fileName, $allowedMimes);
         $mime = is_string($checked['type'] ?? null) ? $checked['type'] : '';
         $imageInfo = @getimagesize($tmpName);
         $detectedMime = is_array($imageInfo) && is_string($imageInfo['mime'] ?? null) ? $imageInfo['mime'] : '';
         $finalMime = $detectedMime !== '' ? $detectedMime : $mime;
 
-        if (!in_array($finalMime, self::ALLOWED_IMAGE_MIMES, true)) {
+        if ($mime === '' || !in_array($finalMime, self::ALLOWED_IMAGE_MIMES, true)) {
             wp_send_json_error(['message' => '仅支持 JPG、PNG、GIF、WebP 或 AVIF 图片格式。'], 400);
         }
 
@@ -706,7 +731,10 @@ final class Oyiso_Post_Editor
             require_once ABSPATH . 'wp-admin/includes/image.php';
         }
 
-        $uploaded = wp_handle_upload($file, ['test_form' => false]);
+        $uploaded = wp_handle_upload($file, [
+            'test_form' => false,
+            'mimes' => $allowedMimes,
+        ]);
         if (!is_array($uploaded) || isset($uploaded['error'])) {
             wp_send_json_error([
                 'message' => is_string($uploaded['error'] ?? null) ? $uploaded['error'] : '图片上传失败。',

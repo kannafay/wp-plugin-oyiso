@@ -62,6 +62,10 @@ if (!class_exists('Oyiso_New_Order_Email_File_Cleaner', false)) {
         }
 
         public static function ensureScheduled(): void {
+            if (!is_admin() && !wp_doing_cron()) {
+                return;
+            }
+
             if (0 === self::getRetentionHours()) {
                 self::unschedule();
                 return;
@@ -94,6 +98,15 @@ if (!class_exists('Oyiso_New_Order_Email_File_Cleaner', false)) {
         }
 
         public static function maybeCleanupExpiredFiles(): void {
+            if (
+                current_action() === 'shutdown'
+                && !is_admin()
+                && !wp_doing_cron()
+                && did_action('oyiso_new_order_email_html_archived') === 0
+            ) {
+                return;
+            }
+
             if (0 === self::getRetentionHours()) {
                 return;
             }

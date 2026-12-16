@@ -187,8 +187,11 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
          * @param array<array-key, array<string, mixed>> $packages
          * @return array<array-key, array<string, mixed>>
          */
-        public static function addCacheSignature(array $packages): array
+        public static function addCacheSignature(mixed $packages): mixed
         {
+            if (!is_array($packages)) {
+                return $packages;
+            }
             $rules = self::getActiveRules();
             ksort($rules);
             $signature = md5((string) wp_json_encode($rules));
@@ -200,19 +203,23 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
             return $packages;
         }
 
-        /** @param array<string, mixed> $package */
-        public static function filterAvailability(bool $available, array $package, WC_Shipping_Method $method): bool
+        public static function filterAvailability(mixed $available, mixed $package = [], mixed $method = null): bool
         {
-            return $available && !isset(self::getActiveRules()[$method->id . ':' . $method->get_instance_id()]);
+            $isAvailable = (bool) $available;
+            if (!$isAvailable || !$method instanceof WC_Shipping_Method) {
+                return $isAvailable;
+            }
+            return !isset(self::getActiveRules()[$method->id . ':' . $method->get_instance_id()]);
         }
 
         /**
          * Both hidden and greyed-out methods are excluded from real shipping rates, including Store API selection.
-         * @param array<array-key, mixed> $rates
-         * @return array<array-key, mixed>
          */
-        public static function filterRates(array $rates): array
+        public static function filterRates(mixed $rates): mixed
         {
+            if (!is_array($rates)) {
+                return $rates;
+            }
             $rules = self::getActiveRules();
             foreach ($rates as $key => $rate) {
                 if ($rate instanceof WC_Shipping_Rate && isset($rules[$rate->get_method_id() . ':' . $rate->get_instance_id()])) {

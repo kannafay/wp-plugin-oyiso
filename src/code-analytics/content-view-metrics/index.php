@@ -165,6 +165,8 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             $tracked_post_types = self::getEnabledPostTypes('tracking');
             if ($tracked_post_types !== []) {
                 add_action('template_redirect', [self::class, 'trackView']);
+                add_action('wp_footer', [self::class, 'renderCachedViewBeacon'], 99);
+                add_action('rest_api_init', [self::class, 'registerBeaconRoute']);
             }
 
             $active_polling_post_types = self::getActivePollingPostTypes();
@@ -189,6 +191,24 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
         }
 
+        private static function shouldSkipCurrentRequest(): bool {
+            $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+            if ($method === 'HEAD' || $method === 'OPTIONS') {
+                return true;
+            }
+            foreach (['HTTP_PURPOSE', 'HTTP_X_PURPOSE', 'HTTP_SEC_PURPOSE', 'HTTP_X_MOZ'] as $header) {
+                $val = strtolower((string) ($_SERVER[$header] ?? ''));
+                if ($val !== '' && (str_contains($val, 'prefetch') || str_contains($val, 'prerender') || str_contains($val, 'preview'))) {
+                    return true;
+                }
+            }
+            $ua = strtolower((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+            if ($ua !== '' && preg_match('/bot|crawl|spider|slurp|mediapartners|bingpreview|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|headlesschrome|lighthouse|pingdom|uptimerobot|curl\/|wget\/|python-requests|go-http-client/i', $ua) === 1) {
+                return true;
+            }
+            return false;
+        }
+
         public static function trackView(): void {
             if (
                 is_admin()
@@ -196,6 +216,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 || is_feed()
                 || wp_doing_ajax()
                 || (function_exists('wp_is_json_request') && wp_is_json_request())
+                || self::shouldSkipCurrentRequest()
             ) {
                 return;
             }
@@ -211,6 +232,73 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
 
             self::incrementViewCount($post_id);
+        }
+
+        /**
+         * Emits a minimal footer beacon that fires ONLY when the HTML came from a full-page cache
+         * (client timestamp > 5s ahead of server render timestamp), avoiding double-counting uncached hits.
+         */
+        public static function renderCachedViewBeacon(): void {
+            if (is_admin() || is_preview() || is_feed()) {
+                return;
+            }
+            $tracked_post_types = self::getEnabledPostTypes('tracking');
+            if ($tracked_post_types === [] || !is_singular($tracked_post_types)) {
+                return;
+            }
+            $post_id = (int) get_queried_object_id();
+            if ($post_id <= 0 || get_post_status($post_id) !== 'publish') {
+                return;
+            }
+            $endpoint = rest_url('oyiso/v1/views/hit');
+            $renderTs = time();
+            printf(
+                '<script>(function(){var t=%d;if(Math.floor(Date.now()/1000)-t<=5)return;var u=%s,b=JSON.stringify({post_id:%d});if(navigator.sendBeacon){navigator.sendBeacon(u,new Blob([b],{type:"application/json"}));}else if(window.fetch){fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:b,keepalive:true}).catch(function(){});}})();</script>' . "\n",
+                $renderTs,
+                wp_json_encode($endpoint),
+                $post_id
+            );
+        }
+
+        public static function registerBeaconRoute(): void {
+            register_rest_route('oyiso/v1', '/views/hit', [
+                'methods' => 'POST',
+                'callback' => [self::class, 'handleBeaconHit'],
+                'permission_callback' => '__return_true',
+                'args' => [
+                    'post_id' => [
+                        'type' => 'integer',
+                        'required' => true,
+                        'minimum' => 1,
+                    ],
+                ],
+            ]);
+        }
+
+        public static function handleBeaconHit(WP_REST_Request $request): WP_REST_Response {
+            if (self::shouldSkipCurrentRequest()) {
+                return new WP_REST_Response(['ok' => true, 'skipped' => true], 200);
+            }
+            $post_id = absint($request->get_param('post_id'));
+            $tracked = self::getEnabledPostTypes('tracking');
+            if ($post_id <= 0 || $tracked === []) {
+                return new WP_REST_Response(['ok' => false], 400);
+            }
+            $post = get_post($post_id);
+            if (!$post instanceof WP_Post || $post->post_status !== 'publish' || !in_array($post->post_type, $tracked, true)) {
+                return new WP_REST_Response(['ok' => false], 404);
+            }
+            // Lightweight per-IP + post dedup (30s) via object cache / transient
+            $ip = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '';
+            if ($ip !== '') {
+                $dedupKey = 'oyiso_vh_' . substr(hash_hmac('sha256', $ip . '|' . $post_id, wp_salt('auth')), 0, 20);
+                if (wp_cache_get($dedupKey, 'oyiso_views') !== false) {
+                    return new WP_REST_Response(['ok' => true, 'dedup' => true], 200);
+                }
+                wp_cache_set($dedupKey, 1, 'oyiso_views', 30);
+            }
+            self::incrementViewCount($post_id);
+            return new WP_REST_Response(['ok' => true], 200);
         }
 
         public static function addColumn(array $columns): array {
@@ -365,7 +453,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             $post_ids = array_values(array_unique(array_filter(array_map('absint', $raw_post_ids))));
             $post_ids = array_slice($post_ids, 0, self::POLLING_MAX_POSTS);
             $post_ids = array_values(array_filter($post_ids, static function (int $post_id) use ($post_type): bool {
-                return get_post_type($post_id) === $post_type;
+                return get_post_type($post_id) === $post_type && current_user_can('read_post', $post_id);
             }));
 
             if ($post_ids === []) {
@@ -779,9 +867,17 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             return max(0, (int) get_post_meta($post_id, self::LEGACY_META_KEY, true));
         }
 
+        private static function siteNow(): DateTimeImmutable {
+            if (function_exists('current_datetime')) {
+                return current_datetime();
+            }
+            $tz = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
+            return new DateTimeImmutable('now', $tz);
+        }
+
         private static function getViewMetrics(int $post_id): array {
             $daily_counts = self::getDailyViewCounts($post_id);
-            $now = (int) current_time('timestamp');
+            $now = self::siteNow();
 
             return [
                 'total' => self::getViewCount($post_id),
@@ -833,14 +929,17 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                         max(0, (int) ($row['meta_value'] ?? 0))
                     );
                 } elseif ($meta_key === self::DAILY_META_KEY) {
-                    $daily_counts = maybe_unserialize($row['meta_value'] ?? '');
+                    $raw_daily = $row['meta_value'] ?? '';
+                    $daily_counts = is_string($raw_daily) && is_serialized($raw_daily)
+                        ? @unserialize($raw_daily, ['allowed_classes' => false])
+                        : (is_array($raw_daily) ? $raw_daily : null);
                     if (is_array($daily_counts)) {
                         $raw_metrics[$post_id]['daily_counts'] = $daily_counts;
                     }
                 }
             }
 
-            $now = (int) current_time('timestamp');
+            $now = self::siteNow();
             $metrics_by_post_id = [];
             foreach ($raw_metrics as $post_id => $raw_metric) {
                 $total = $raw_metric['total'] > 0
@@ -862,15 +961,16 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         private static function getEmptyViewMetrics(): array {
             return [
                 'total' => 0,
-                'recent_days' => self::getRecentDailyCounts([], (int) current_time('timestamp'), 7),
+                'recent_days' => self::getRecentDailyCounts([], self::siteNow(), 7),
             ];
         }
 
-        private static function getRecentDailyCounts(array $daily_counts, int $timestamp, int $days): array {
+        private static function getRecentDailyCounts(array $daily_counts, DateTimeImmutable $now, int $days): array {
             $counts = [];
+            $todayStart = $now->setTime(0, 0, 0);
 
             for ($index = $days - 1; $index >= 0; $index--) {
-                $date = date('Y-m-d', strtotime('-' . $index . ' days', $timestamp));
+                $date = $todayStart->modify('-' . $index . ' days')->format('Y-m-d');
                 $counts[] = [
                     'date' => $date,
                     'count' => (int) ($daily_counts[$date] ?? 0),
@@ -1016,22 +1116,43 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         }
 
         private static function incrementViewCount(int $post_id): void {
-            $views = self::getViewCount($post_id) + 1;
-            update_post_meta($post_id, self::META_KEY, $views);
+            global $wpdb;
+            $incremented = false;
+            if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->postmeta)) {
+                $updated = $wpdb->query($wpdb->prepare(
+                    "UPDATE {$wpdb->postmeta}
+                     SET meta_value = CAST(meta_value AS UNSIGNED) + 1
+                     WHERE post_id = %d AND meta_key = %s
+                     ORDER BY meta_id ASC
+                     LIMIT 1",
+                    $post_id,
+                    self::META_KEY
+                ));
+                if (is_int($updated) && $updated > 0) {
+                    $incremented = true;
+                    wp_cache_delete($post_id, 'post_meta');
+                }
+            }
+            if (!$incremented) {
+                $views = self::getViewCount($post_id) + 1;
+                if (!add_post_meta($post_id, self::META_KEY, $views, true)) {
+                    update_post_meta($post_id, self::META_KEY, $views);
+                }
+            }
 
-            $timestamp = (int) current_time('timestamp');
-            $today = date('Y-m-d', $timestamp);
+            $now = self::siteNow();
+            $today = $now->format('Y-m-d');
             $daily_counts = self::getDailyViewCounts($post_id);
             $daily_counts[$today] = (int) ($daily_counts[$today] ?? 0) + 1;
 
-            self::pruneDailyViewCounts($daily_counts);
+            self::pruneDailyViewCounts($daily_counts, $now);
             update_post_meta($post_id, self::DAILY_META_KEY, $daily_counts);
 
-            $hour_key = date('Y-m-d H', $timestamp);
+            $hour_key = $now->format('Y-m-d H');
             $hourly_counts = self::getHourlyViewCounts($post_id);
             $hourly_counts[$hour_key] = (int) ($hourly_counts[$hour_key] ?? 0) + 1;
 
-            self::pruneHourlyViewCounts($hourly_counts, $timestamp);
+            self::pruneHourlyViewCounts($hourly_counts, $now);
             update_post_meta($post_id, self::HOURLY_META_KEY, $hourly_counts);
         }
 
@@ -1054,12 +1175,11 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             return $normalized;
         }
 
-        private static function pruneHourlyViewCounts(array &$hourly_counts, int $timestamp): void {
-            $threshold = $timestamp - (48 * 3600);
+        private static function pruneHourlyViewCounts(array &$hourly_counts, DateTimeImmutable $now): void {
+            $cutoffKey = $now->modify('-48 hours')->format('Y-m-d H');
 
             foreach (array_keys($hourly_counts) as $hour) {
-                $hour_ts = strtotime($hour . ':00:00');
-                if (!$hour_ts || $hour_ts < $threshold) {
+                if (!is_string($hour) || strcmp($hour, $cutoffKey) < 0) {
                     unset($hourly_counts[$hour]);
                 }
             }
@@ -1088,12 +1208,12 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             return $normalized;
         }
 
-        private static function pruneDailyViewCounts(array &$daily_counts): void {
-            $threshold = strtotime('-370 days', (int) current_time('timestamp'));
+        private static function pruneDailyViewCounts(array &$daily_counts, ?DateTimeImmutable $now = null): void {
+            $ref = $now ?? self::siteNow();
+            $cutoffDay = $ref->setTime(0, 0, 0)->modify('-370 days')->format('Y-m-d');
 
             foreach (array_keys($daily_counts) as $date) {
-                $timestamp = strtotime($date);
-                if (!$timestamp || $timestamp < $threshold) {
+                if (!is_string($date) || strcmp($date, $cutoffDay) < 0) {
                     unset($daily_counts[$date]);
                 }
             }

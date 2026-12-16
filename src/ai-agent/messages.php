@@ -109,8 +109,12 @@ final class Oyiso_Agent_Messages
             foreach ($run[$field] ?? [] as $key => $proposal) {
                 if (isset($proposal['message_index']) && $proposal['message_index'] >= 0 && $proposal['message_index'] < $start) continue;
                 // Retain applied/reverted records and their existing controls; never replay an approval.
-                if ($proposal['status'] === 'pending') $proposal['status'] = 'cancelled';
-                elseif (in_array($proposal['status'], ['applied', 'filled', 'reverted', 'completed', 'failed', 'executing'], true)) {
+                if ($proposal['status'] === 'pending') {
+                    $proposal['status'] = 'cancelled';
+                    if (isset($proposal['workflow']['phase']) && $proposal['workflow']['phase'] === 'confirmed') {
+                        $proposal['workflow']['phase'] = 'blocked';
+                    }
+                } elseif (in_array($proposal['status'], ['applied', 'filled', 'reverted', 'completed', 'failed', 'executing'], true)) {
                     $effects[] = ['id' => $proposal['id'], 'status' => $proposal['status'], 'target' => $proposal['post_id'] ?? $proposal['product_id'] ?? $proposal['name']];
                 }
                 $proposal['message_index'] = -1;

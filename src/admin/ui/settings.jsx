@@ -2164,6 +2164,7 @@ function Settings({ schema, config, form }) {
             values.set('action', config.action);
             values.set('nonce', config.nonce);
             values.set('operation', 'refresh_overview');
+            values.set('force', silent ? '0' : '1');
             const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
             let result = null;
             try { result = await response.json(); } catch { /* ignore */ }

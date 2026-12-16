@@ -57,8 +57,11 @@ function parseImageAlign(el) {
 export function sanitizeSafeUrl(raw) {
     const val = String(raw || '').trim();
     if (!val) return '';
-    if (/^(?:javascript|vbscript|data:text\/html):/i.test(val)) return '';
-    if (/^(?:https?:|mailto:|tel:|\/|#|data:image\/)/i.test(val)) return val;
+    if (/^(?:javascript|vbscript):/i.test(val)) return '';
+    if (/^data:/i.test(val)) {
+        return /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(val) ? val : '';
+    }
+    if (/^(?:https?:|mailto:|tel:|\/|#)/i.test(val)) return val;
     return 'https://' + val;
 }
 

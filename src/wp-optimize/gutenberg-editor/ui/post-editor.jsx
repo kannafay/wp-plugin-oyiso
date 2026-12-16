@@ -207,6 +207,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
     const blurTimerRef = useRef(null);
     const syncingRef = useRef(false);
     const dirtyRef = useRef(false);
+    const htmlEditedRef = useRef(false);
     const lastSyncedRef = useRef(initialHtml);
     const lastPopoverHasLinkRef = useRef(false);
     const modeRef = useRef(mode);
@@ -397,7 +398,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         const form = textarea?.closest?.('form') || document.getElementById('post');
         if (!form) return undefined;
         const onSubmit = () => {
-            if (!dirtyRef.current && modeRef.current === 'visual') return;
+            if (!dirtyRef.current && !htmlEditedRef.current) return;
             const out = modeRef.current === 'html'
                 ? htmlSourceRef.current
                 : (editor && !editor.isDestroyed ? serializeEditorHtml(editor.getHTML()) : htmlSourceRef.current);
@@ -773,14 +774,20 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
         setBubbleState(null);
         setLinkOpen(false);
         if (nextMode === 'html') {
-            const currentHtml = editor && !editor.isDestroyed ? serializeEditorHtml(editor.getHTML()) : htmlSource;
+            const currentHtml = dirtyRef.current && editor && !editor.isDestroyed
+                ? serializeEditorHtml(editor.getHTML())
+                : (textarea ? textarea.value : htmlSource);
+            htmlEditedRef.current = false;
             setHtmlSource(currentHtml);
             setMode('html');
         } else {
-            if (editor && !editor.isDestroyed) {
-                editor.commands.setContent(encodeProductCardShortcodes(htmlSource), { emitUpdate: false });
+            if (htmlEditedRef.current) {
+                if (editor && !editor.isDestroyed) {
+                    editor.commands.setContent(encodeProductCardShortcodes(htmlSource), { emitUpdate: false });
+                }
+                writeToTextarea(htmlSource, true);
+                htmlEditedRef.current = false;
             }
-            writeToTextarea(htmlSource, true);
             setMode('visual');
         }
     }
@@ -1527,6 +1534,7 @@ export function OyisoPostEditorApp({ textarea, config = {} }) {
                             spellCheck={false}
                             value={htmlSource}
                             onChange={e => {
+                                htmlEditedRef.current = true;
                                 setHtmlSource(e.target.value);
                                 writeToTextarea(e.target.value, true);
                             }}

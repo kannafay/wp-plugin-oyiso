@@ -44,10 +44,18 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
         private const API_URL = 'https://api.github.com/repos/kannafay/wp-plugin-oyiso/releases/latest';
         private const PLUGIN_SLUG = 'wp-plugin-oyiso';
 
+        private const ALLOWED_DOWNLOAD_HOSTS = [
+            'github.com',
+            'objects.githubusercontent.com',
+            'release-assets.githubusercontent.com',
+            'codeload.github.com',
+        ];
+
         public static function init(): void {
             $instance = new self();
 
             add_filter('pre_set_site_transient_update_plugins', [$instance, 'injectUpdate']);
+            add_filter('site_transient_update_plugins', [$instance, 'injectStoredUpdate']);
             add_filter('plugins_api', [$instance, 'injectPluginInfo'], 20, 3);
             add_action('upgrader_process_complete', [$instance, 'purgeCache'], 10, 2);
             add_action('admin_enqueue_scripts', [$instance, 'enqueueAdminAssets'], 25);
@@ -112,6 +120,10 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 return $result;
             }
 
+            $downloadLink = isset($release['download_url']) && is_string($release['download_url']) && self::isAllowedReleaseUrl($release['download_url'])
+                ? $release['download_url']
+                : '';
+
             return (object) [
                 'name'           => $pluginData['Name'] ?: '橘子猫头',
                 'slug'           => self::PLUGIN_SLUG,
@@ -123,7 +135,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 'tested'         => $release['tested'],
                 'requires_php'   => $release['requires_php'],
                 'last_updated'   => $release['last_updated'],
-                'download_link'  => $release['download_url'],
+                'download_link'  => $downloadLink,
                 'sections'       => [
                     'description' => $this->buildDescriptionSection($pluginData, $release),
                     'changelog'   => $this->buildChangelogSection($release),
@@ -201,8 +213,6 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 : '';
 
             if (($cached['_status'] ?? '') === 'success') {
-                $this->primeUpdateTransient($cached);
-
                 $latestVersion = (string) ($cached['version'] ?? '');
                 $hasUpdate = $latestVersion !== '' && $currentVersion !== '' && version_compare($latestVersion, $currentVersion, '>');
                 $statusColor = $hasUpdate ? '#15803d' : '#6b7280';
@@ -286,12 +296,18 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             }
 
             if (version_compare($release['version'], $pluginData['Version'], '>')) {
+                $packageUrl = isset($release['download_url']) && is_string($release['download_url']) && self::isAllowedReleaseUrl($release['download_url'])
+                    ? $release['download_url']
+                    : '';
+                if ($packageUrl === '') {
+                    return $transient;
+                }
                 $transient->response[$pluginFile] = (object) [
                     'slug'         => self::PLUGIN_SLUG,
                     'plugin'       => $pluginFile,
                     'new_version'  => $release['version'],
                     'url'          => self::REPO_URL,
-                    'package'      => $release['download_url'],
+                    'package'      => $packageUrl,
                     'tested'       => $release['tested'],
                     'requires'     => $release['requires'],
                     'requires_php' => $release['requires_php'],
@@ -316,35 +332,6 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             unset($transient->response[$pluginFile]);
 
             return $transient;
-        }
-
-        private function primeUpdateTransient(array $release): void {
-            $transient = get_site_transient('update_plugins');
-
-            if (!is_object($transient)) {
-                $transient = (object) [
-                    'last_checked' => time(),
-                    'checked'      => [],
-                    'response'     => [],
-                    'translations' => [],
-                    'no_update'    => [],
-                ];
-            }
-
-            if (!isset($transient->checked) || !is_array($transient->checked)) {
-                $transient->checked = [];
-            }
-
-            $pluginFile = plugin_basename(oyiso_get_plugin_update_main_file());
-            $pluginData = oyiso_get_plugin_update_plugin_data();
-            $currentVersion = (string) ($pluginData['Version'] ?? '');
-
-            $transient->checked[$pluginFile] = $currentVersion;
-            $transient->last_checked = !empty($release['checked_at']) ? (int) $release['checked_at'] : time();
-            $transient = $this->mergeReleaseIntoTransient($transient, false, $release);
-
-            set_site_transient('update_plugins', $transient);
-            wp_clean_plugins_cache(false);
         }
 
         public function getHeaderBadgePayload(?array $releaseOverride = null): array {
@@ -486,6 +473,19 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             return new WP_Error('oyiso_plugin_update_error', $message);
         }
 
+        public static function isAllowedReleaseUrl(string $url): bool {
+            $parsed = wp_parse_url(trim($url));
+            if (!is_array($parsed)) {
+                return false;
+            }
+            $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+            $host = strtolower((string) ($parsed['host'] ?? ''));
+            if ($scheme !== 'https' || $host === '') {
+                return false;
+            }
+            return in_array($host, self::ALLOWED_DOWNLOAD_HOSTS, true);
+        }
+
         private function findReleaseZipUrl(array $payload): string {
             if (empty($payload['assets']) || !is_array($payload['assets'])) {
                 return '';
@@ -501,7 +501,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 $assetName = (string) $asset['name'];
                 $assetUrl = (string) $asset['browser_download_url'];
 
-                if (!preg_match('/\.zip$/i', $assetName)) {
+                if (!preg_match('/\.zip$/i', $assetName) || !self::isAllowedReleaseUrl($assetUrl)) {
                     continue;
                 }
 
@@ -523,7 +523,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
 
             return wpautop(
                 esc_html($description) . "\n\n" .
-                sprintf('当前最新发布版本：%s', $releaseName)
+                sprintf('当前最新发布版本：%s', esc_html($releaseName))
             );
         }
 

@@ -62,8 +62,9 @@ final class Oyiso_Login_Protection
     /** @return array{key: string, ip: string}|null */
     private function clientIdentity(): ?array
     {
-        // API credentials use separate authentication. Never trust arbitrary proxy headers.
-        if ((defined('REST_REQUEST') && REST_REQUEST) || (defined('XMLRPC_REQUEST') && XMLRPC_REQUEST)) {
+        // REST API uses separate authentication (cookies / Application Passwords).
+        // XML-RPC password logins remain protected against brute-force attempts.
+        if (defined('REST_REQUEST') && REST_REQUEST) {
             return null;
         }
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -274,9 +275,10 @@ final class Oyiso_Login_Protection
         $now = time();
         $pattern = $this->db->esc_like(self::PREFIX) . '%';
         $rows = $this->db->get_results($this->db->prepare(
-            'SELECT option_name, option_value FROM %i WHERE option_name LIKE %s LIMIT 200',
+            "SELECT option_name, option_value FROM %i WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) > %d LIMIT 200",
             $this->db->options,
-            $pattern
+            $pattern,
+            $now
         ), ARRAY_A);
 
         if (!is_array($rows)) {

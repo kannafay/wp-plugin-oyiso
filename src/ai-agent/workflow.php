@@ -141,6 +141,7 @@ final class Oyiso_Agent_Proposal_Workflow
             foreach ($run[$group] ?? [] as $index => $card) {
                 $phase = $card['workflow']['phase'] ?? '';
                 if ($phase === 'confirmed') {
+                    if (($card['status'] ?? '') !== 'pending') continue;
                     if (!self::execute($run, $group, $index)) return false;
                 } elseif ($phase === 'executing') {
                     if (($card['workflow']['started'] ?? 0) > time() - self::STALE_AFTER) return false;

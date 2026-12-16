@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 final class Oyiso_Agent_File_Migration
 {
     public const HOOK = 'oyiso_agent_migrate_files';
+    private const DONE_OPTION = 'oyiso_agent_files_migrated_version';
 
     private static function pending(): string
     {
@@ -28,12 +29,20 @@ final class Oyiso_Agent_File_Migration
     public static function schedule(): void
     {
         if (!current_user_can('manage_options') || wp_doing_ajax()) return;
+        if (get_option(self::DONE_OPTION, '') === Oyiso_Agent_Private_Files::VERSION) return;
         self::scheduleNext();
     }
 
     private static function scheduleNext(): void
     {
         $status = self::status();
+        if ($status['remaining'] === 0) {
+            update_option(self::DONE_OPTION, Oyiso_Agent_Private_Files::VERSION, true);
+            return;
+        }
+        if (get_option(self::DONE_OPTION, '') === Oyiso_Agent_Private_Files::VERSION) {
+            delete_option(self::DONE_OPTION);
+        }
         if ($status['remaining'] > $status['failed'] && !wp_next_scheduled(self::HOOK)) wp_schedule_single_event(time() + 2, self::HOOK);
     }
 

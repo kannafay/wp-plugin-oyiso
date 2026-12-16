@@ -39,7 +39,7 @@ final class Oyiso_Agent_Connections
             foreach ($saved as $row) {
                 if (isset($row['models'][0]) && ($provider === 'oyiso-' . $row['preset'] || ($provider === '' && Oyiso_Agent_Config::hasSecret(self::secretName($row['id']))))) {
                     $options['agent_selection'] = $row['id'] . '|' . $row['models'][0];
-                    update_option('oyiso', $options, false);
+                    update_option('oyiso', $options);
                     break;
                 }
             }

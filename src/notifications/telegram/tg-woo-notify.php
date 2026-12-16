@@ -65,12 +65,10 @@ if (!function_exists('oyiso_wc_price')) {
  */
 if (!function_exists('oyiso_get_client_ip')) {
 function oyiso_get_client_ip(): string {
-    $keys = [
-        'HTTP_CF_CONNECTING_IP',
-        'HTTP_X_REAL_IP',
-        'HTTP_X_FORWARDED_FOR',
-        'REMOTE_ADDR',
-    ];
+    $trustProxies = (bool) apply_filters('oyiso_trust_proxy_headers', false);
+    $keys = $trustProxies
+        ? ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
+        : ['REMOTE_ADDR'];
 
     foreach ($keys as $key) {
         if (!empty($_SERVER[$key])) {
@@ -446,28 +444,15 @@ if (!function_exists('oyiso_get_customer_profile')) {
             'customer_rating' => '★★★☆☆ 普通',
         ];
 
-        $queryArgs = [
-            'limit' => -1,
-            'return' => 'objects',
-            'exclude' => [$order->get_id()],
-        ];
-
+        $orderId = (int) $order->get_id();
         $customerId = (int) $order->get_customer_id();
         $billingEmail = sanitize_email((string) $order->get_billing_email());
-
-        if ($customerId > 0) {
-            $queryArgs['customer_id'] = $customerId;
-        } elseif ($billingEmail !== '') {
-            $queryArgs['billing_email'] = $billingEmail;
-        } else {
+        if ($customerId <= 0 && $billingEmail === '') {
             return $defaultProfile;
         }
 
-        $historicalOrders = wc_get_orders($queryArgs);
-        if (empty($historicalOrders)) {
-            return $defaultProfile;
-        }
-
+        $effectiveStatuses = oyiso_get_customer_profile_effective_statuses();
+        $effectiveWcStatuses = array_map(static fn(string $s): string => 'wc-' . ltrim($s, 'wc-'), $effectiveStatuses);
         $historicalOrderCount = 0;
         $historicalCancelledCount = 0;
         $historicalCompletedCount = 0;
@@ -475,41 +460,155 @@ if (!function_exists('oyiso_get_customer_profile')) {
         $historicalSpend = 0.0;
         $firstEffectiveOrderTimestamp = null;
         $latestEffectiveOrderTimestamp = null;
-        $effectiveStatuses = oyiso_get_customer_profile_effective_statuses();
+        $usedSqlAggregate = false;
 
-        foreach ($historicalOrders as $historicalOrder) {
-            if (!$historicalOrder instanceof WC_Order) {
-                continue;
-            }
+        global $wpdb;
+        if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->prefix)) {
+            $hposTable = $wpdb->prefix . 'wc_orders';
+            $useHpos = class_exists(\Automattic\WooCommerce\Utilities\OrderUtil::class)
+                && method_exists(\Automattic\WooCommerce\Utilities\OrderUtil::class, 'custom_orders_table_usage_is_enabled')
+                && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 
-            $status = $historicalOrder->get_status();
-            if (in_array($status, ['auto-draft', 'checkout-draft'], true)) {
-                continue;
-            }
+            $effPlaceholders = implode(', ', array_fill(0, count($effectiveWcStatuses), '%s'));
 
-            $historicalOrderCount++;
-
-            if ($status === 'cancelled') {
-                $historicalCancelledCount++;
-                continue;
-            }
-
-            if (in_array($status, $effectiveStatuses, true)) {
-                $historicalCompletedCount++;
-                $historicalEffectiveOrderCount++;
-                $historicalSpend += max(0, (float) $historicalOrder->get_total() - (float) $historicalOrder->get_total_refunded());
-
-                $createdTimestamp = oyiso_get_order_created_timestamp($historicalOrder);
-                if ($createdTimestamp !== null) {
-                    if ($firstEffectiveOrderTimestamp === null || $createdTimestamp < $firstEffectiveOrderTimestamp) {
-                        $firstEffectiveOrderTimestamp = $createdTimestamp;
+            if ($useHpos && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $hposTable)) === $hposTable) {
+                $whereOwner = $customerId > 0 ? 'o.customer_id = %d' : 'o.billing_email = %s';
+                $ownerParam = $customerId > 0 ? $customerId : $billingEmail;
+                $sql = "SELECT
+                            COUNT(*) AS total_cnt,
+                            SUM(CASE WHEN o.status = 'wc-cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                            SUM(CASE WHEN o.status IN ({$effPlaceholders}) THEN 1 ELSE 0 END) AS effective_cnt,
+                            SUM(CASE WHEN o.status IN ({$effPlaceholders}) THEN GREATEST(0, COALESCE(o.total_amount, 0)) ELSE 0 END) AS gross_spend,
+                            MIN(CASE WHEN o.status IN ({$effPlaceholders}) THEN o.date_created_gmt ELSE NULL END) AS first_eff_gmt,
+                            MAX(CASE WHEN o.status IN ({$effPlaceholders}) THEN o.date_created_gmt ELSE NULL END) AS last_eff_gmt
+                        FROM {$hposTable} o
+                        WHERE o.type = 'shop_order'
+                          AND o.id != %d
+                          AND o.status NOT IN ('auto-draft', 'wc-checkout-draft', 'trash')
+                          AND {$whereOwner}";
+                $params = array_merge(
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    [$orderId, $ownerParam]
+                );
+                $row = $wpdb->get_row($wpdb->prepare($sql, $params), ARRAY_A);
+                if (is_array($row)) {
+                    $usedSqlAggregate = true;
+                    $historicalOrderCount = max(0, (int) ($row['total_cnt'] ?? 0));
+                    $historicalCancelledCount = max(0, (int) ($row['cancelled_cnt'] ?? 0));
+                    $historicalEffectiveOrderCount = max(0, (int) ($row['effective_cnt'] ?? 0));
+                    $historicalCompletedCount = $historicalEffectiveOrderCount;
+                    $historicalSpend = max(0.0, (float) ($row['gross_spend'] ?? 0));
+                    if (!empty($row['first_eff_gmt'])) {
+                        $ts = strtotime((string) $row['first_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $firstEffectiveOrderTimestamp = $ts;
+                        }
                     }
-
-                    if ($latestEffectiveOrderTimestamp === null || $createdTimestamp > $latestEffectiveOrderTimestamp) {
-                        $latestEffectiveOrderTimestamp = $createdTimestamp;
+                    if (!empty($row['last_eff_gmt'])) {
+                        $ts = strtotime((string) $row['last_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $latestEffectiveOrderTimestamp = $ts;
+                        }
+                    }
+                }
+            } elseif (!$useHpos && !empty($wpdb->posts) && !empty($wpdb->postmeta)) {
+                $ownerKey = $customerId > 0 ? '_customer_user' : '_billing_email';
+                $ownerVal = $customerId > 0 ? (string) $customerId : $billingEmail;
+                $sql = "SELECT
+                            COUNT(*) AS total_cnt,
+                            SUM(CASE WHEN p.post_status = 'wc-cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                            SUM(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN 1 ELSE 0 END) AS effective_cnt,
+                            SUM(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN GREATEST(0, CAST(COALESCE(tot.meta_value, '0') AS DECIMAL(18,4))) ELSE 0 END) AS gross_spend,
+                            MIN(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN p.post_date_gmt ELSE NULL END) AS first_eff_gmt,
+                            MAX(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN p.post_date_gmt ELSE NULL END) AS last_eff_gmt
+                        FROM {$wpdb->posts} p
+                        INNER JOIN {$wpdb->postmeta} own ON own.post_id = p.ID AND own.meta_key = %s AND own.meta_value = %s
+                        LEFT JOIN {$wpdb->postmeta} tot ON tot.post_id = p.ID AND tot.meta_key = '_order_total'
+                        WHERE p.post_type = 'shop_order'
+                          AND p.ID != %d
+                          AND p.post_status NOT IN ('auto-draft', 'wc-checkout-draft', 'trash')";
+                $params = array_merge(
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    [$ownerKey, $ownerVal, $orderId]
+                );
+                $row = $wpdb->get_row($wpdb->prepare($sql, $params), ARRAY_A);
+                if (is_array($row)) {
+                    $usedSqlAggregate = true;
+                    $historicalOrderCount = max(0, (int) ($row['total_cnt'] ?? 0));
+                    $historicalCancelledCount = max(0, (int) ($row['cancelled_cnt'] ?? 0));
+                    $historicalEffectiveOrderCount = max(0, (int) ($row['effective_cnt'] ?? 0));
+                    $historicalCompletedCount = $historicalEffectiveOrderCount;
+                    $historicalSpend = max(0.0, (float) ($row['gross_spend'] ?? 0));
+                    if (!empty($row['first_eff_gmt'])) {
+                        $ts = strtotime((string) $row['first_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $firstEffectiveOrderTimestamp = $ts;
+                        }
+                    }
+                    if (!empty($row['last_eff_gmt'])) {
+                        $ts = strtotime((string) $row['last_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $latestEffectiveOrderTimestamp = $ts;
+                        }
                     }
                 }
             }
+        }
+
+        if (!$usedSqlAggregate) {
+            $queryArgs = [
+                'limit' => 200,
+                'orderby' => 'date',
+                'order' => 'DESC',
+                'return' => 'objects',
+                'exclude' => [$orderId],
+            ];
+            if ($customerId > 0) {
+                $queryArgs['customer_id'] = $customerId;
+            } else {
+                $queryArgs['billing_email'] = $billingEmail;
+            }
+            $historicalOrders = wc_get_orders($queryArgs);
+            if (empty($historicalOrders)) {
+                return $defaultProfile;
+            }
+            foreach ($historicalOrders as $historicalOrder) {
+                if (!$historicalOrder instanceof WC_Order) {
+                    continue;
+                }
+                $status = $historicalOrder->get_status();
+                if (in_array($status, ['auto-draft', 'checkout-draft'], true)) {
+                    continue;
+                }
+                $historicalOrderCount++;
+                if ($status === 'cancelled') {
+                    $historicalCancelledCount++;
+                    continue;
+                }
+                if (in_array($status, $effectiveStatuses, true)) {
+                    $historicalCompletedCount++;
+                    $historicalEffectiveOrderCount++;
+                    $historicalSpend += max(0, (float) $historicalOrder->get_total() - (float) $historicalOrder->get_total_refunded());
+
+                    $createdTimestamp = oyiso_get_order_created_timestamp($historicalOrder);
+                    if ($createdTimestamp !== null) {
+                        if ($firstEffectiveOrderTimestamp === null || $createdTimestamp < $firstEffectiveOrderTimestamp) {
+                            $firstEffectiveOrderTimestamp = $createdTimestamp;
+                        }
+                        if ($latestEffectiveOrderTimestamp === null || $createdTimestamp > $latestEffectiveOrderTimestamp) {
+                            $latestEffectiveOrderTimestamp = $createdTimestamp;
+                        }
+                    }
+                }
+            }
+        } elseif ($historicalOrderCount === 0) {
+            return $defaultProfile;
         }
 
         $cancelRate = $historicalOrderCount > 0 ? ($historicalCancelledCount / $historicalOrderCount) : 0.0;

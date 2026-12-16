@@ -38,6 +38,9 @@ final class Oyiso_Agent_Page_Context
     public static function fields(WP_Post $post): array
     {
         if ($post->post_type === 'product') {
+            if (!function_exists('wc_get_product')) {
+                return [];
+            }
             $product = wc_get_product($post->ID);
             return $product instanceof WC_Product ? ['title' => $product->get_name()] + Oyiso_Agent_Tools::fields($product) : [];
         }

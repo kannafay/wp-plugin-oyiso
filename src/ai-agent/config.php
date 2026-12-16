@@ -14,7 +14,9 @@ final class Oyiso_Agent_Config
         if ($fresh) {
             global $wpdb;
             $stored = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'oyiso'));
-            $options = is_string($stored) ? maybe_unserialize($stored) : [];
+            $options = is_string($stored)
+                ? (is_serialized($stored) ? @unserialize($stored, ['allowed_classes' => false]) : $stored)
+                : [];
         } else {
             $options = get_option('oyiso', []);
         }

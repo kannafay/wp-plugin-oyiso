@@ -27,6 +27,9 @@ final class Oyiso_Agent_Live
         $server->send_header('Content-Type', 'text/event-stream; charset=utf-8');
         $server->send_header('Cache-Control', 'no-cache, no-store, no-transform');
         $server->send_header('X-Accel-Buffering', 'no');
+        if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $abort = ignore_user_abort(true);
         if (PHP_SAPI !== 'cli') {
             @ini_set('zlib.output_compression', '0');

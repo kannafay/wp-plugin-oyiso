@@ -35,14 +35,36 @@ final class Oyiso_Agent_Personalization
         return $language === 'site-default' ? self::siteLanguage() : $language;
     }
 
+    private const NEGATIVE_CACHE_KEY = 'oyiso_agent_translations_unavailable';
+
+    /** @return array<string, array<string, mixed>> */
+    private static function availableTranslations(): array
+    {
+        // Honor WP core's cached catalogue and test filters without outbound HTTP calls.
+        $cached = get_site_transient('available_translations');
+        if (is_array($cached)) {
+            return $cached;
+        }
+        // Negative-cache failed lookups for 1 hour so offline/intranet servers never stall on every load/save.
+        if (get_site_transient(self::NEGATIVE_CACHE_KEY)) {
+            return [];
+        }
+        require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+        $translations = wp_get_available_translations();
+        if (!is_array($translations) || $translations === []) {
+            set_site_transient(self::NEGATIVE_CACHE_KEY, 1, HOUR_IN_SECONDS);
+            return [];
+        }
+        return $translations;
+    }
+
     /** @return array<string, string|array<string, string>> */
     public static function languageOptions(): array
     {
-        require_once ABSPATH . 'wp-admin/includes/translation-install.php';
         $languages = ['en_US' => 'English (United States)'];
-        foreach (wp_get_available_translations() as $code => $translation) {
-            if (is_string($code)) {
-                $languages[$code] = $translation['native_name'];
+        foreach (self::availableTranslations() as $code => $translation) {
+            if (is_string($code) && is_array($translation) && isset($translation['native_name'])) {
+                $languages[$code] = (string) $translation['native_name'];
             }
         }
         $site = self::siteLanguage();

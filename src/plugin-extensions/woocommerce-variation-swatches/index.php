@@ -16,6 +16,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
         private const AJAX_ACTION = 'oyiso_swatch_add_to_cart';
 
         private static bool $modalRendered = false;
+        private static bool $assetsEnqueued = false;
+        private static bool $swatchesRendered = false;
 
         /** @var array<int, bool> */
         private static array $renderedInLoop = [];
@@ -346,7 +348,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             }
 
             $nonce = isset($_POST['nonce']) && is_string($_POST['nonce']) ? wp_unslash($_POST['nonce']) : '';
-            if (!wp_verify_nonce($nonce, self::AJAX_ACTION)) {
+            if (!self::verifyAddToCartRequest($nonce)) {
                 wp_send_json_error(['message' => oyiso_t('Security check failed. Please refresh and try again.')], 403);
             }
 
@@ -447,11 +449,79 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             return $clean !== '' ? $clean : $fallback;
         }
 
+        private static function verifyAddToCartRequest(string $nonce): bool
+        {
+            if ($nonce !== '' && wp_verify_nonce($nonce, self::AJAX_ACTION)) {
+                return true;
+            }
+            // Logged-in sessions always require a valid WordPress nonce (never full-page cached).
+            if (is_user_logged_in()) {
+                return false;
+            }
+            // Anonymous shoppers on long-TTL full-page caches may carry an expired HTML nonce.
+            // Require a CORS-preflighted custom header plus same-origin host match (matching WC public add-to-cart).
+            $customHeader = isset($_SERVER['HTTP_X_OYISO_SWATCH_REQUEST']) ? trim((string) $_SERVER['HTTP_X_OYISO_SWATCH_REQUEST']) : '';
+            if ($customHeader !== '1') {
+                return false;
+            }
+            $siteHost = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+            if ($siteHost === '') {
+                return false;
+            }
+            foreach (['HTTP_ORIGIN', 'HTTP_REFERER'] as $headerKey) {
+                $raw = isset($_SERVER[$headerKey]) && is_string($_SERVER[$headerKey]) ? trim($_SERVER[$headerKey]) : '';
+                if ($raw === '') {
+                    continue;
+                }
+                $host = strtolower((string) wp_parse_url($raw, PHP_URL_HOST));
+                if ($host === '' || $host !== $siteHost) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static function shouldEnqueueUpfront(): bool
+        {
+            $should = (function_exists('is_woocommerce') && is_woocommerce())
+                || (function_exists('is_shop') && is_shop())
+                || (function_exists('is_product_taxonomy') && is_product_taxonomy())
+                || (function_exists('is_product') && is_product())
+                || (function_exists('is_cart') && is_cart())
+                || is_front_page()
+                || is_search();
+
+            if (!$should && is_singular()) {
+                $post = get_queried_object();
+                if ($post instanceof WP_Post) {
+                    $content = (string) $post->post_content;
+                    if (
+                        str_contains($content, 'wp:woocommerce/')
+                        || preg_match('/\[(?:products|product_page|featured_products|sale_products|best_selling_products|top_rated_products|recent_products|product_category|related_products)\b/i', $content) === 1
+                        || (string) get_post_meta($post->ID, '_elementor_data', true) !== ''
+                    ) {
+                        $should = true;
+                    }
+                }
+            }
+
+            return (bool) apply_filters('oyiso_wc_variation_swatches_enqueue', $should);
+        }
+
         public static function enqueueFrontendAssets(): void
         {
-            if (is_admin()) {
+            if (is_admin() || !self::shouldEnqueueUpfront()) {
                 return;
             }
+            self::enqueueAssetsNow();
+        }
+
+        private static function enqueueAssetsNow(): void
+        {
+            if (is_admin() || self::$assetsEnqueued) {
+                return;
+            }
+            self::$assetsEnqueued = true;
 
             $settings = self::getSettings();
             $cssPath = __DIR__ . '/assets/swatches.css';
@@ -555,7 +625,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
         public static function renderModalShell(): void
         {
-            if (is_admin() || self::$modalRendered) {
+            if (is_admin() || self::$modalRendered || (!self::$assetsEnqueued && !self::$swatchesRendered)) {
                 return;
             }
             $settings = self::getSettings();
@@ -572,11 +642,12 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     <div class="oyiso-swatch-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-swatch-modal-title" tabindex="-1"></div>
                 </div>
                 <?php
-                if (self::$modalPreloadIds !== []) {
+                $preloadLimit = max(0, (int) apply_filters('oyiso_wc_variation_swatches_preload_limit', 12));
+                if ($preloadLimit > 0 && self::$modalPreloadIds !== []) {
                     $preloaded = [];
                     $count = 0;
                     foreach (array_keys(self::$modalPreloadIds) as $pid) {
-                        if (++$count > 60) {
+                        if (++$count > $preloadLimit) {
                             break;
                         }
                         $payload = Oyiso_WC_Variation_Swatches_Data::buildModalPayload((int) $pid, $settings);
@@ -645,6 +716,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 $hiddenSelect = $html;
             }
 
+            self::$swatchesRendered = true;
+            self::enqueueAssetsNow();
+
             return '<div class="oyiso-swatch-field" data-oyiso-swatch-field="' . esc_attr($attrName) . '" data-oyiso-attr-label="' . esc_attr($descriptor['label']) . '">'
                 . $hiddenSelect
                 . $swatchesHtml
@@ -665,14 +739,16 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 return;
             }
 
+            self::$swatchesRendered = true;
+            self::enqueueAssetsNow();
             self::$renderedInLoop[$productId] = true;
             echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
 
-        /** @param array<string, mixed> $args */
-        public static function filterClassicLoopButton(string $html, WC_Product $product, array $args): string
+        /** @param mixed $args */
+        public static function filterClassicLoopButton(mixed $html, mixed $product = null, mixed $args = []): mixed
         {
-            if (!$product instanceof WC_Product_Variable) {
+            if (!is_string($html) || !$product instanceof WC_Product_Variable) {
                 return $html;
             }
 
@@ -696,8 +772,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
          *
          * @param array<string, mixed> $parsedBlock
          */
-        public static function filterBlockProductButton(string $blockContent, array $parsedBlock, WP_Block $block): string
+        public static function filterBlockProductButton(mixed $blockContent, mixed $parsedBlock = [], mixed $block = null): mixed
         {
+            if (!is_string($blockContent) || !$block instanceof WP_Block) {
+                return $blockContent;
+            }
             if ($blockContent === '') {
                 return $blockContent;
             }
@@ -741,6 +820,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
         private static function injectTriggerAttributes(string $html, int $productId, string $mode): string
         {
+            self::$swatchesRendered = true;
+            self::enqueueAssetsNow();
             if ($productId > 0) {
                 self::$modalPreloadIds[$productId] = true;
             }

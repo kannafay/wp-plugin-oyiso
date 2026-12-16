@@ -564,8 +564,8 @@ function ContentViewsAnalyticsPanel({
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const [animDone, setAnimDone] = useState(reducedMotion);
     const [extraByRange, setExtraByRange] = useState({});
-    const [loadingRangeKey, setLoadingRangeKey] = useState('');
-    const loadingRef = useRef(false);
+    const [loadingRangeKeys, setLoadingRangeKeys] = useState(() => new Set());
+    const loadingKeysRef = useRef(new Set());
 
     const activeRangeKey = viewsAnalytics?.[rangeKey]
         ? rangeKey
@@ -585,6 +585,7 @@ function ContentViewsAnalyticsPanel({
 
     const cacheKey = `${postType}:${activeRangeKey}`;
     const extraState = extraByRange[cacheKey] || null;
+    const baseRankingCount = Array.isArray(activeView?.ranking) ? activeView.ranking.length : 0;
 
     const mergedRanking = useMemo(() => {
         const base = Array.isArray(activeView?.ranking) ? activeView.ranking : [];
@@ -601,22 +602,23 @@ function ContentViewsAnalyticsPanel({
         return combined;
     }, [activeView, extraState]);
 
-    const baseRankingCount = Array.isArray(activeView?.ranking) ? activeView.ranking.length : 0;
-    const rankingTotal = Math.max(
-        mergedRanking.length,
-        Number(extraState?.totalCount ?? activeView?.rankingTotal ?? mergedRanking.length) || 0
-    );
-    const hasMore = extraState
-        ? Boolean(extraState.hasMore) && mergedRanking.length < rankingTotal
-        : Boolean(activeView?.hasMore) && mergedRanking.length < rankingTotal;
+    const liveTotal = Number(activeView?.rankingTotal ?? extraState?.totalCount ?? mergedRanking.length) || 0;
+    const rankingTotal = Math.max(mergedRanking.length, liveTotal);
+    const hasMore = mergedRanking.length < rankingTotal
+        && (extraState ? (Boolean(extraState.hasMore) || Boolean(activeView?.hasMore)) : Boolean(activeView?.hasMore));
     const remainingCount = Math.max(0, rankingTotal - mergedRanking.length);
     const topViews = mergedRanking.length ? Math.max(1, Number(mergedRanking[0].views) || 1) : 1;
-    const isLoadingMore = loadingRangeKey === cacheKey;
+    const isLoadingMore = loadingRangeKeys.has(cacheKey);
 
     const handleLoadMore = useCallback(async () => {
-        if (!onLoadMoreRanking || loadingRef.current || !hasMore) return;
-        loadingRef.current = true;
-        setLoadingRangeKey(cacheKey);
+        if (!onLoadMoreRanking || loadingKeysRef.current.has(cacheKey) || !hasMore) return;
+        const requestKey = cacheKey;
+        loadingKeysRef.current.add(requestKey);
+        setLoadingRangeKeys(prev => {
+            const next = new Set(prev);
+            next.add(requestKey);
+            return next;
+        });
         try {
             const page = await onLoadMoreRanking({
                 postType,
@@ -626,7 +628,7 @@ function ContentViewsAnalyticsPanel({
             });
             if (page && Array.isArray(page.items)) {
                 setExtraByRange(prev => {
-                    const existing = Array.isArray(prev[cacheKey]?.items) ? prev[cacheKey].items : [];
+                    const existing = Array.isArray(prev[requestKey]?.items) ? prev[requestKey].items : [];
                     const seen = new Set(existing.map(item => item.id));
                     const nextItems = [...existing];
                     for (const item of page.items) {
@@ -637,7 +639,7 @@ function ContentViewsAnalyticsPanel({
                     }
                     return {
                         ...prev,
-                        [cacheKey]: {
+                        [requestKey]: {
                             items: nextItems,
                             totalCount: Number(page.totalCount ?? rankingTotal) || nextItems.length,
                             hasMore: Boolean(page.hasMore),
@@ -648,8 +650,13 @@ function ContentViewsAnalyticsPanel({
         } catch (error) {
             onNotify?.(error?.message || '加载更多浏览排名失败', 'error');
         } finally {
-            loadingRef.current = false;
-            setLoadingRangeKey('');
+            loadingKeysRef.current.delete(requestKey);
+            setLoadingRangeKeys(prev => {
+                if (!prev.has(requestKey)) return prev;
+                const next = new Set(prev);
+                next.delete(requestKey);
+                return next;
+            });
         }
     }, [onLoadMoreRanking, hasMore, cacheKey, postType, activeRangeKey, mergedRanking.length, rankingTotal, onNotify]);
 
