@@ -106,6 +106,33 @@
         return { width: width, height: height };
     }
 
+    function getHorizontalBounds(point, viewportWidth, tipWidth) {
+        var viewportPad = 12;
+        var viewMin = viewportPad;
+        var viewMax = Math.max(viewportPad, viewportWidth - viewportPad);
+        var minX = viewMin;
+        var maxX = viewMax;
+        var container = point && point.closest ? point.closest('table.wp-list-table, table') : null;
+        if (container) {
+            var containerRect = container.getBoundingClientRect();
+            if (containerRect.width > 0) {
+                var style = window.getComputedStyle ? window.getComputedStyle(container) : null;
+                var borderLeft = style ? (parseFloat(style.borderLeftWidth) || 0) : 0;
+                var borderRight = style ? (parseFloat(style.borderRightWidth) || 0) : 0;
+                var tablePad = 2;
+                var tableMin = containerRect.left + borderLeft + tablePad;
+                var tableMax = containerRect.right - borderRight - tablePad;
+                var clampedMin = Math.max(viewMin, tableMin);
+                var clampedMax = Math.min(viewMax, tableMax);
+                if (clampedMax - clampedMin >= tipWidth) {
+                    minX = clampedMin;
+                    maxX = clampedMax;
+                }
+            }
+        }
+        return { minX: minX, maxX: maxX };
+    }
+
     function computeTooltipPosition(point, size) {
         var rect = point.getBoundingClientRect();
         var chart = point.closest('.oyiso-view-chart');
@@ -115,9 +142,11 @@
         var pad = 12;
         var viewport = getViewportSize();
         var topMin = pad + getAdminBarOffset();
-        var maxLeft = Math.max(pad, viewport.width - tipWidth - pad);
+        var bounds = getHorizontalBounds(point, viewport.width, tipWidth);
+        var minLeft = Math.ceil(bounds.minX);
+        var maxLeft = Math.max(minLeft, Math.floor(bounds.maxX - tipWidth));
         var left = rect.left + (rect.width / 2) - (tipWidth / 2);
-        left = Math.max(pad, Math.min(maxLeft, left));
+        left = Math.max(minLeft, Math.min(maxLeft, Math.round(left)));
         var top = chartRect.top - tipHeight - 7;
         if (top < topMin) {
             top = chartRect.bottom + 7;
@@ -125,7 +154,7 @@
                 top = Math.max(topMin, viewport.height - tipHeight - pad);
             }
         }
-        return { x: Math.round(left), y: Math.round(top) };
+        return { x: left, y: Math.round(top) };
     }
 
     function createTooltipInner(date, count, isEmpty, widthPx, entering) {

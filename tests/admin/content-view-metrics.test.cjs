@@ -341,6 +341,71 @@ test('admin-sparkline clamps right-edge tooltip against documentElement.clientWi
     assert.ok(tipX + tipW <= 1263 - 12, `expected tooltip right edge (${tipX + tipW}) <= ${1263 - 12}`);
 });
 
+test('admin-sparkline clamps tooltip inside wp-list-table left and right borders with 2px inset', t => {
+    const html = `
+        <table class="wp-list-table" style="border-left: 1px solid #c3c4c7; border-right: 1px solid #c3c4c7;">
+            <tbody>
+                <tr>
+                    <td>
+                        <span class="oyiso-view-metrics" data-oyiso-view-metrics data-post-id="44" data-metrics-hash="h44">
+                            <span class="oyiso-view-chart">
+                                <span class="oyiso-view-cursor" aria-hidden="true"></span>
+                                <span class="oyiso-view-dot" aria-hidden="true"></span>
+                                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-11" data-count="12" data-x="4" data-y="50"></span>
+                                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-17" data-count="0" data-x="96" data-y="86"></span>
+                            </span>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    `;
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/wp-admin/edit.php',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    Object.defineProperty(window.document.documentElement, 'clientWidth', { configurable: true, get: () => 1265 });
+    Object.defineProperty(window.document.documentElement, 'clientHeight', { configurable: true, get: () => 800 });
+
+    const table = window.document.querySelector('table.wp-list-table');
+    const chart = window.document.querySelector('.oyiso-view-chart');
+    const points = window.document.querySelectorAll('.oyiso-view-tooltip-point');
+    table.getBoundingClientRect = () => ({ left: 180, top: 120, right: 1245, bottom: 700, width: 1065, height: 580 });
+    chart.getBoundingClientRect = () => ({ left: 1135, top: 200, right: 1231, bottom: 228, width: 96, height: 28 });
+    // Leftmost point near left table border
+    points[0].getBoundingClientRect = () => ({ left: 182, top: 200, right: 198, bottom: 228, width: 16, height: 28 });
+    // Rightmost point near right table border
+    points[1].getBoundingClientRect = () => ({ left: 1221, top: 200, right: 1237, bottom: 228, width: 16, height: 28 });
+
+    const code = fs.readFileSync(sparklineScriptPath, 'utf8');
+    vm.runInContext(code, dom.getInternalVMContext(), { filename: sparklineScriptPath });
+
+    const sizer = window.document.createElement('div');
+    sizer.id = 'oyiso-view-tooltip-sizer';
+    sizer.className = 'oyiso-view-tooltip-sizer';
+    sizer.getBoundingClientRect = () => ({ left: -9999, top: -9999, right: -9900, bottom: -9975, width: 99, height: 24 });
+    window.document.body.appendChild(sizer);
+
+    // Right edge: table right (1245) - 1px border - 2px inset = 1242
+    points[1].dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    const tip = window.document.getElementById('oyiso-view-tooltip');
+    const rightX = parseFloat(tip.style.getPropertyValue('--oyiso-tip-x'));
+    const tipW = parseFloat(tip.style.width);
+    assert.equal(tipW, 100);
+    assert.equal(rightX + tipW, 1242);
+
+    // Left edge: table left (180) + 1px border + 2px inset = 183
+    points[0].dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    const leftX = parseFloat(tip.style.getPropertyValue('--oyiso-tip-x'));
+    assert.equal(leftX, 183);
+});
+
 test('content-view-metrics PHP config wires tab icons, cascading switches, smooth shadcn 96x28 area sparkline and gliding tooltip', () => {
     const php = fs.readFileSync(modulePhpPath, 'utf8');
 
