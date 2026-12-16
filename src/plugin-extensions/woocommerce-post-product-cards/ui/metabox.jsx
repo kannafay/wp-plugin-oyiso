@@ -258,7 +258,7 @@ export function PostProductCardsMetaboxApp({ config = {}, hiddenInput }) {
                         <SettingsInput
                             type="text"
                             className="oyiso-ppc-mb-search-input"
-                            placeholder={reachedLimit ? `已达到单篇上限（${maxItems} 个）` : '搜索 WooCommerce 商品名称或 SKU…'}
+                            placeholder={reachedLimit ? `已达上限（${maxItems} 个）` : '搜索商品名称或 SKU…'}
                             value={query}
                             disabled={reachedLimit}
                             aria-label="搜索商品"
