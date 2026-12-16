@@ -135,6 +135,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         private const COLUMN_KEY = 'oyiso_view_count';
         private const META_KEY = '_oyiso_view_count';
         private const DAILY_META_KEY = '_oyiso_daily_view_counts';
+        private const HOURLY_META_KEY = '_oyiso_hourly_view_counts';
         private const LEGACY_META_KEY = '_oyiso_click_count';
         private const LEGACY_OPTION_ENABLED = 'oyiso_content_view_metrics_enabled';
         private const LEGACY_OPTION_SHOW_COLUMN = 'oyiso_content_view_metrics_show_column';
@@ -1018,12 +1019,50 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             $views = self::getViewCount($post_id) + 1;
             update_post_meta($post_id, self::META_KEY, $views);
 
-            $today = date('Y-m-d', (int) current_time('timestamp'));
+            $timestamp = (int) current_time('timestamp');
+            $today = date('Y-m-d', $timestamp);
             $daily_counts = self::getDailyViewCounts($post_id);
             $daily_counts[$today] = (int) ($daily_counts[$today] ?? 0) + 1;
 
             self::pruneDailyViewCounts($daily_counts);
             update_post_meta($post_id, self::DAILY_META_KEY, $daily_counts);
+
+            $hour_key = date('Y-m-d H', $timestamp);
+            $hourly_counts = self::getHourlyViewCounts($post_id);
+            $hourly_counts[$hour_key] = (int) ($hourly_counts[$hour_key] ?? 0) + 1;
+
+            self::pruneHourlyViewCounts($hourly_counts, $timestamp);
+            update_post_meta($post_id, self::HOURLY_META_KEY, $hourly_counts);
+        }
+
+        private static function getHourlyViewCounts(int $post_id): array {
+            $hourly_counts = get_post_meta($post_id, self::HOURLY_META_KEY, true);
+
+            if (!is_array($hourly_counts)) {
+                return [];
+            }
+
+            $normalized = [];
+            foreach ($hourly_counts as $hour => $count) {
+                if (!is_string($hour) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}$/', $hour)) {
+                    continue;
+                }
+
+                $normalized[$hour] = max(0, (int) $count);
+            }
+
+            return $normalized;
+        }
+
+        private static function pruneHourlyViewCounts(array &$hourly_counts, int $timestamp): void {
+            $threshold = $timestamp - (48 * 3600);
+
+            foreach (array_keys($hourly_counts) as $hour) {
+                $hour_ts = strtotime($hour . ':00:00');
+                if (!$hour_ts || $hour_ts < $threshold) {
+                    unset($hourly_counts[$hour]);
+                }
+            }
         }
 
         private static function getDailyViewCounts(int $post_id): array {

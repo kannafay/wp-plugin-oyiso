@@ -4,10 +4,7 @@ import { Menu } from '@base-ui/react/menu';
 import {
     Area,
     AreaChart,
-    Bar,
-    BarChart,
     CartesianGrid,
-    LabelList,
     XAxis,
     YAxis,
 } from 'recharts';
@@ -43,103 +40,69 @@ const CHART_RANGE_META = {
         label: '今日',
         revenueTitle: '今日分时销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '今日分时各产品销量',
         emptyRange: '今日',
-        bucketTotalLabel: '该时段合计',
-        emptyBucketLabel: '该时段无商品成交',
-        emptyFocusedSuffix: '该时段无成交',
         minTickGap: 20,
-        maxBarSize: 18,
     },
     days7: {
         label: '7天',
         revenueTitle: '每日销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '每日各产品销量',
         emptyRange: '近 7 天',
-        bucketTotalLabel: '当日合计',
-        emptyBucketLabel: '当日无商品成交',
-        emptyFocusedSuffix: '当日无成交',
         minTickGap: 12,
-        maxBarSize: 34,
     },
     days30: {
         label: '30天',
         revenueTitle: '每日销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '每日各产品销量',
         emptyRange: '近 30 天',
-        bucketTotalLabel: '当日合计',
-        emptyBucketLabel: '当日无商品成交',
-        emptyFocusedSuffix: '当日无成交',
         minTickGap: 28,
-        maxBarSize: 18,
     },
     month: {
         label: '本月',
         revenueTitle: '本月销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '本月各产品销量',
         emptyRange: '本月',
-        bucketTotalLabel: '当日合计',
-        emptyBucketLabel: '当日无商品成交',
-        emptyFocusedSuffix: '当日无成交',
         minTickGap: 20,
-        maxBarSize: 22,
     },
     weeks12: {
         label: '按周',
         revenueTitle: '每周销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '每周各产品销量',
         emptyRange: '近 12 周',
-        bucketTotalLabel: '当周合计',
-        emptyBucketLabel: '当周无商品成交',
-        emptyFocusedSuffix: '当周无成交',
         minTickGap: 18,
-        maxBarSize: 28,
     },
     months12: {
         label: '按月',
         revenueTitle: '每月销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '每月各产品销量',
         emptyRange: '近 12 个月',
-        bucketTotalLabel: '当月合计',
-        emptyBucketLabel: '当月无商品成交',
-        emptyFocusedSuffix: '当月无成交',
         minTickGap: 14,
-        maxBarSize: 28,
     },
     yearly: {
         label: '按年',
         revenueTitle: '每年销售额',
         rankingTitle: '产品销量排名',
-        productsTitle: '每年各产品销量',
         emptyRange: '历年',
-        bucketTotalLabel: '当年合计',
-        emptyBucketLabel: '当年无商品成交',
-        emptyFocusedSuffix: '当年无成交',
         minTickGap: 8,
-        maxBarSize: 44,
     },
     all: {
         label: '总计',
         revenueTitle: '累计销售额',
         rankingTitle: '产品总销量排名',
-        productsTitle: '各产品累计销量',
         emptyRange: '全部历史',
-        bucketTotalLabel: '累计合计',
-        emptyBucketLabel: '暂无累计成交',
-        emptyFocusedSuffix: '暂无累计成交',
         minTickGap: 18,
-        maxBarSize: 26,
     },
 };
 
-const VIEWS_RANGE_ORDER = ['days7', 'days30', 'weeks12', 'months12', 'all'];
+const VIEWS_RANGE_ORDER = ['today', 'days7', 'days30', 'weeks12', 'months12', 'all'];
 
 const VIEWS_RANGE_META = {
+    today: {
+        label: '今日',
+        trendTitle: '今日分时浏览量',
+        emptyRange: '今日',
+        minTickGap: 20,
+    },
     days7: {
         label: '7天',
         trendTitle: '每日浏览量',
@@ -208,23 +171,6 @@ const CUMULATIVE_VIEWS_CHART_CONFIG = {
     },
 };
 
-const RANKING_CHART_CONFIG = {
-    qty: {
-        label: '销售数量',
-        color: 'var(--oyiso-chart-2, #4f6ef7)',
-    },
-};
-
-const DAILY_PRODUCT_COLORS = [
-    'var(--oyiso-chart-1, #3858e9)',
-    'var(--oyiso-chart-3, #0ea5e9)',
-    'var(--oyiso-chart-4, #10b981)',
-    'var(--oyiso-chart-5, #f59e0b)',
-    'var(--oyiso-chart-6, #8b5cf6)',
-    'var(--oyiso-chart-7, #ec4899)',
-];
-const OTHER_PRODUCT_COLOR = '#94a3b8';
-
 function formatCompactMoney(value, symbol = '', position = 'left') {
     const num = Number(value) || 0;
     const abs = Math.abs(num);
@@ -248,13 +194,6 @@ function formatCompactCount(value) {
         return `${(num / 1000).toFixed(1).replace(/\.0$/, '')}k`;
     }
     return String(Math.round(num));
-}
-
-function truncateLabel(text, max = 14) {
-    const str = String(text || '').trim();
-    if (!str) return '-';
-    const chars = Array.from(str);
-    return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : str;
 }
 
 function getAvailableSalesRangeItems(store) {
@@ -307,77 +246,6 @@ function getAvailableViewsRangeItems(viewsAnalytics) {
     }));
 }
 
-function DailyProductsTooltip({ active, payload, colorMap, focusedKey, focusedSeries, rangeMeta, cumulative }) {
-    if (!active || !Array.isArray(payload) || !payload.length) {
-        return null;
-    }
-    const bucket = payload[0]?.payload;
-    if (!bucket) return null;
-
-    const allItems = Array.isArray(bucket.items) ? bucket.items : [];
-    let visibleItems = allItems;
-    if (focusedKey) {
-        visibleItems = allItems.filter(item => item.key === focusedKey);
-    }
-
-    const shown = visibleItems.slice(0, 10);
-    const hidden = visibleItems.slice(10);
-    const hiddenQty = hidden.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    const focusedTotal = focusedKey
-        ? (Number(bucket[focusedKey]) || visibleItems.reduce((sum, item) => sum + (Number(item.qty) || 0), 0))
-        : (Number(bucket.totalQty) || 0);
-    const header = cumulative
-        ? `截至 ${bucket.date || bucket.label}`
-        : (bucket.date || bucket.label);
-
-    return (
-        <div className="oyiso-chart-tooltip">
-            <div className="oyiso-chart-tooltip-label">{header}</div>
-            <div className="oyiso-chart-tooltip-list">
-                {shown.length ? (
-                    <>
-                        {shown.map((item, idx) => (
-                            <div key={`${item.key}-${item.productId || idx}`} className="oyiso-chart-tooltip-row">
-                                <span className="oyiso-chart-tooltip-name">
-                                    <span
-                                        className="oyiso-chart-tooltip-indicator"
-                                        data-indicator="dot"
-                                        style={{ '--indicator-color': colorMap[item.key] || OTHER_PRODUCT_COLOR }}
-                                        aria-hidden="true"
-                                    />
-                                    <span className="oyiso-chart-tooltip-item-label">{item.name}</span>
-                                </span>
-                                <span className="oyiso-chart-tooltip-value">{item.qty} 件</span>
-                            </div>
-                        ))}
-                        {hidden.length ? (
-                            <div className="oyiso-chart-tooltip-row">
-                                <span className="oyiso-chart-tooltip-name">其他 {hidden.length} 款</span>
-                                <span className="oyiso-chart-tooltip-value">{hiddenQty} 件</span>
-                            </div>
-                        ) : null}
-                        <div className="oyiso-chart-tooltip-row oyiso-chart-tooltip-row--extra">
-                            <span className="oyiso-chart-tooltip-name">
-                                {focusedSeries ? focusedSeries.name : (rangeMeta?.bucketTotalLabel || '合计')}
-                            </span>
-                            <span className="oyiso-chart-tooltip-value">{focusedTotal} 件</span>
-                        </div>
-                    </>
-                ) : (
-                    <div className="oyiso-chart-tooltip-row">
-                        <span className="oyiso-chart-tooltip-name">
-                            {focusedSeries
-                                ? `${focusedSeries.name} ${rangeMeta?.emptyFocusedSuffix || '无成交'}`
-                                : (rangeMeta?.emptyBucketLabel || '无商品成交')}
-                        </span>
-                        <span className="oyiso-chart-tooltip-value">0 件</span>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
 function buildLegacyRangeView(store, key) {
     const daily30 = Array.isArray(store.daily30) && store.daily30.length
         ? store.daily30
@@ -389,7 +257,6 @@ function buildLegacyRangeView(store, key) {
     const rawTop = key === 'days30' || key === 'month'
         ? (Array.isArray(store.topProducts?.days30) ? store.topProducts.days30 : [])
         : (Array.isArray(store.topProducts?.days7) ? store.topProducts.days7 : []);
-    const rawDailyProd = key === 'days30' || key === 'month' ? store.dailyProducts?.days30 : store.dailyProducts?.days7;
     let totalRevenue = 0;
     let totalOrders = 0;
     for (const p of points) {
@@ -412,10 +279,6 @@ function buildLegacyRangeView(store, key) {
         totalQty,
         period,
         topProducts: rawTop,
-        productSeries: Array.isArray(rawDailyProd?.series) ? rawDailyProd.series : [],
-        productBuckets: Array.isArray(rawDailyProd?.days) && rawDailyProd.days.length
-            ? rawDailyProd.days
-            : points.map(day => ({ date: day.date, label: day.label, totalQty: 0, items: [] })),
     };
 }
 
@@ -427,15 +290,13 @@ function resolveSalesView(store, rangeKey) {
 }
 
 function SalesChartsPanel({ store, rangeKey }) {
-    const [focusedProductKey, setFocusedProductKey] = useState(null);
     const rawGradientId = useId();
     const gradientId = `oyiso-sales-fill-${rawGradientId.replace(/:/g, '')}`;
 
     const reducedMotion = typeof window !== 'undefined'
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const [revenueAnimDone, setRevenueAnimDone] = useState(reducedMotion);
-    const [rankAnimDone, setRankAnimDone] = useState(reducedMotion);
-    const [productsAnimDone, setProductsAnimDone] = useState(reducedMotion);
+    const [visibleLimitByRange, setVisibleLimitByRange] = useState({});
 
     const activeRangeKey = rangeKey || 'days7';
     const rangeMeta = CHART_RANGE_META[activeRangeKey] || CHART_RANGE_META.days7;
@@ -459,55 +320,10 @@ function SalesChartsPanel({ store, rangeKey }) {
         return list.map(item => ({
             ...item,
             qty: Number(item.qty) || 0,
-            shortName: truncateLabel(item.name, 14),
         }));
     }, [activeView]);
 
     const totalQty = Number(activeView?.totalQty) || rankingData.reduce((sum, item) => sum + item.qty, 0);
-
-    const productSeries = useMemo(
-        () => (Array.isArray(activeView?.productSeries) ? activeView.productSeries : []),
-        [activeView]
-    );
-
-    const productBuckets = useMemo(() => {
-        if (Array.isArray(activeView?.productBuckets) && activeView.productBuckets.length) {
-            return activeView.productBuckets;
-        }
-        return activePoints.map(point => ({
-            date: point.date,
-            label: point.label,
-            totalQty: 0,
-            items: [],
-        }));
-    }, [activeView, activePoints]);
-
-    const { dailyProductsConfig, dailyProductColorMap } = useMemo(() => {
-        const cfg = {};
-        const colors = {};
-        productSeries.forEach((item, idx) => {
-            const color = item.key === 'other'
-                ? OTHER_PRODUCT_COLOR
-                : DAILY_PRODUCT_COLORS[idx % DAILY_PRODUCT_COLORS.length];
-            cfg[item.key] = { label: item.name, color };
-            colors[item.key] = color;
-        });
-        return { dailyProductsConfig: cfg, dailyProductColorMap: colors };
-    }, [productSeries]);
-
-    const activeFocusedKey = productSeries.some(item => item.key === focusedProductKey) ? focusedProductKey : null;
-    const focusedSeries = activeFocusedKey
-        ? productSeries.find(item => item.key === activeFocusedKey) || null
-        : null;
-    const visibleSeries = activeFocusedKey
-        ? productSeries.filter(item => item.key === activeFocusedKey)
-        : productSeries;
-    const maxBucketProductQty = useMemo(() => {
-        return productBuckets.reduce((max, bucket) => {
-            const val = activeFocusedKey ? (Number(bucket[activeFocusedKey]) || 0) : (Number(bucket.totalQty) || 0);
-            return Math.max(max, val);
-        }, 0);
-    }, [productBuckets, activeFocusedKey]);
 
     const hasAnyData = activePoints.length > 0 || rankingData.length > 0 || Boolean(store.topProducts) || Boolean(store.analytics);
     if (!hasAnyData) {
@@ -538,8 +354,16 @@ function SalesChartsPanel({ store, rangeKey }) {
         return `${symbol}${rounded}`;
     };
 
-    const barHeight = 224;
-    const barSize = rankingData.length >= 7 ? 16 : 20;
+    const initialLimit = 8;
+    const visibleLimit = visibleLimitByRange[activeRangeKey] || initialLimit;
+    const shownRanking = rankingData.slice(0, visibleLimit);
+    const remainingProducts = Math.max(0, rankingData.length - shownRanking.length);
+    const topQty = rankingData.length ? Math.max(1, rankingData[0].qty) : 1;
+    const rankingSummary = rankingData.length
+        ? (remainingProducts > 0
+            ? `已显示 ${shownRanking.length} / ${rankingData.length} 款 · 共 ${totalQty} 件`
+            : `共 ${rankingData.length} 款 · ${totalQty} 件`)
+        : '共 0 件';
 
     return (
         <div className="oyiso-sales-charts-wrap" data-oyiso-sales-charts="" data-chart-range={activeRangeKey}>
@@ -554,12 +378,13 @@ function SalesChartsPanel({ store, rangeKey }) {
                             {formatWindowTotal()} · {totalOrders} 单
                         </span>
                     </div>
-                    <ChartContainer id="sales-revenue" config={revenueChartConfig} height={224}>
-                        <AreaChart data={activePoints} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                    <ChartContainer id="sales-revenue" config={revenueChartConfig} height={232}>
+                        <AreaChart data={activePoints} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                             <defs>
                                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="var(--color-revenue)" stopOpacity={0.32} />
-                                    <stop offset="95%" stopColor="var(--color-revenue)" stopOpacity={0.02} />
+                                    <stop offset="0%" stopColor="var(--color-revenue)" stopOpacity={0.34} />
+                                    <stop offset="58%" stopColor="var(--color-revenue)" stopOpacity={0.1} />
+                                    <stop offset="100%" stopColor="var(--color-revenue)" stopOpacity={0.01} />
                                 </linearGradient>
                             </defs>
                             <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
@@ -579,7 +404,7 @@ function SalesChartsPanel({ store, rangeKey }) {
                                 tickFormatter={value => formatCompactMoney(value, symbol, position)}
                             />
                             <ChartTooltip
-                                cursor={{ stroke: 'var(--oyiso-border, #d8e1ee)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                                cursor={{ stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' }}
                                 content={
                                     <ChartTooltipContent
                                         indicator="dot"
@@ -612,10 +437,10 @@ function SalesChartsPanel({ store, rangeKey }) {
                                 fill={`url(#${gradientId})`}
                                 stroke="var(--color-revenue)"
                                 strokeWidth={2}
-                                activeDot={{ r: 4, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
+                                activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
                                 isAnimationActive={!revenueAnimDone}
                                 animationBegin={80}
-                                animationDuration={680}
+                                animationDuration={640}
                                 animationEasing="ease-out"
                                 onAnimationEnd={() => setRevenueAnimDone(true)}
                             />
@@ -623,195 +448,100 @@ function SalesChartsPanel({ store, rangeKey }) {
                     </ChartContainer>
                 </div>
 
-                <div className="oyiso-sales-chart-panel" data-sales-chart="products">
+                <div className="oyiso-sales-chart-panel" data-sales-chart="products" data-ranking-panel="">
                     <div className="oyiso-sales-chart-head">
                         <span className="oyiso-sales-chart-title">{rangeMeta.rankingTitle}</span>
-                        <span className="oyiso-sales-chart-summary">
-                            {rankingData.length ? `TOP ${rankingData.length} · 共 ${totalQty} 件` : '共 0 件'}
-                        </span>
+                        <span className="oyiso-sales-chart-summary">{rankingSummary}</span>
                     </div>
-                    {rankingData.length ? (
-                        <ChartContainer id="sales-products" config={RANKING_CHART_CONFIG} height={barHeight}>
-                            <BarChart
-                                data={rankingData}
-                                layout="vertical"
-                                margin={{ top: 4, right: 54, left: 0, bottom: 4 }}
-                            >
-                                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
-                                <XAxis type="number" hide domain={[0, 'dataMax']} />
-                                <YAxis
-                                    dataKey="shortName"
-                                    type="category"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    width={116}
-                                    tickMargin={8}
-                                />
-                                <ChartTooltip
-                                    cursor={{ fill: 'rgba(56, 88, 233, 0.05)', radius: 6 }}
-                                    content={
-                                        <ChartTooltipContent
-                                            indicator="dot"
-                                            labelFormatter={(_, payload) => payload?.[0]?.payload?.name || ''}
-                                            valueFormatter={value => `${value} 件`}
-                                            extraLines={point => {
-                                                if (!point) return [];
-                                                const lines = [];
-                                                if (typeof point.sharePct === 'number' && point.sharePct > 0) {
-                                                    lines.push({ label: '销量占比', value: `${point.sharePct}%` });
-                                                }
-                                                if (point.revenueFormatted) {
-                                                    lines.push({ label: '商品销售额', value: point.revenueFormatted });
-                                                }
-                                                return lines;
-                                            }}
-                                        />
-                                    }
-                                />
-                                <Bar
-                                    dataKey="qty"
-                                    fill="var(--color-qty)"
-                                    radius={[0, 5, 5, 0]}
-                                    barSize={barSize}
-                                    isAnimationActive={!rankAnimDone}
-                                    animationBegin={80}
-                                    animationDuration={680}
-                                    animationEasing="ease-out"
-                                    onAnimationEnd={() => setRankAnimDone(true)}
-                                    className="oyiso-chart-rank-bar"
-                                    onClick={entry => {
-                                        const url = entry?.url || entry?.payload?.url;
-                                        if (url) window.location.href = url;
-                                    }}
-                                >
-                                    <LabelList
-                                        dataKey="qty"
-                                        position="right"
-                                        offset={8}
-                                        className="oyiso-chart-bar-label"
-                                        formatter={value => `${value} 件`}
-                                    />
-                                </Bar>
-                            </BarChart>
-                        </ChartContainer>
+                    {shownRanking.length ? (
+                        <OverlayScrollBox
+                            className="oyiso-views-ranking-scroll"
+                            viewportClassName="oyiso-views-ranking-viewport"
+                            contentClassName="oyiso-views-ranking-content"
+                            fade
+                        >
+                            <ol className="oyiso-views-ranking-list" data-sales-ranking-list="">
+                                {shownRanking.map((item, idx) => {
+                                    const rank = idx + 1;
+                                    const barPct = Math.max(4, Math.min(100, Math.round((item.qty / topQty) * 100)));
+                                    const tooltipText = item.revenueFormatted
+                                        ? `${item.name} · 销售额 ${item.revenueFormatted}`
+                                        : item.name;
+                                    const rowInner = (
+                                        <>
+                                            <span
+                                                className="oyiso-views-ranking-rank"
+                                                data-top={rank <= 3 ? String(rank) : undefined}
+                                            >
+                                                {rank}
+                                            </span>
+                                            <span className="oyiso-views-ranking-main">
+                                                <span className="oyiso-views-ranking-top">
+                                                    <SettingsTooltip content={tooltipText} side="top">
+                                                        <span className="oyiso-views-ranking-title">{item.name}</span>
+                                                    </SettingsTooltip>
+                                                    <span className="oyiso-views-ranking-val">
+                                                        <span>{item.qty} 件</span>
+                                                        {typeof item.sharePct === 'number' && item.sharePct > 0 ? (
+                                                            <small>{item.sharePct}%</small>
+                                                        ) : null}
+                                                    </span>
+                                                </span>
+                                                <span className="oyiso-views-ranking-bar" aria-hidden="true">
+                                                    <span
+                                                        className="oyiso-views-ranking-bar-fill"
+                                                        style={{ width: `${barPct}%` }}
+                                                    />
+                                                </span>
+                                            </span>
+                                        </>
+                                    );
+                                    return (
+                                        <li key={item.key || item.productId || idx} className="oyiso-views-ranking-row">
+                                            {item.url ? (
+                                                <a
+                                                    className="oyiso-views-ranking-link"
+                                                    href={item.url}
+                                                    data-ranking-id={item.productId || item.key}
+                                                >
+                                                    {rowInner}
+                                                </a>
+                                            ) : (
+                                                <div className="oyiso-views-ranking-link">
+                                                    {rowInner}
+                                                </div>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                            {remainingProducts > 0 ? (
+                                <div className="oyiso-views-ranking-footer">
+                                    <button
+                                        type="button"
+                                        className="oyiso-views-ranking-more"
+                                        data-sales-load-more=""
+                                        onClick={() => setVisibleLimitByRange(prev => ({
+                                            ...prev,
+                                            [activeRangeKey]: (prev[activeRangeKey] || initialLimit) + 10,
+                                        }))}
+                                    >
+                                        <span>加载更多</span>
+                                        <small>剩余 {remainingProducts} 款</small>
+                                    </button>
+                                </div>
+                            ) : rankingData.length > initialLimit ? (
+                                <div className="oyiso-views-ranking-done">
+                                    已加载全部 {rankingData.length} 款
+                                </div>
+                            ) : null}
+                        </OverlayScrollBox>
                     ) : (
                         <div className="oyiso-sales-chart-empty" data-sales-chart-empty="products">
                             <span>{rangeMeta.emptyRange}暂无商品成交</span>
                         </div>
                     )}
                 </div>
-            </div>
-
-            <div className="oyiso-sales-chart-panel oyiso-sales-chart-panel--full" data-sales-chart="daily-products">
-                <div className="oyiso-sales-chart-head">
-                    <span className="oyiso-sales-chart-title">{rangeMeta.productsTitle}</span>
-                    <span className="oyiso-sales-chart-summary">
-                        {focusedSeries
-                            ? `${focusedSeries.name} · 共 ${focusedSeries.totalQty} 件${focusedSeries.revenueFormatted ? ` · ${focusedSeries.revenueFormatted}` : ''}`
-                            : productSeries.length
-                                ? `${productSeries.length} 项分组 · 共 ${totalQty} 件`
-                                : '共 0 件'}
-                    </span>
-                </div>
-
-                {productSeries.length ? (
-                    <>
-                        <div className="oyiso-chart-legend" role="group" aria-label="按产品筛选销量">
-                            {activeFocusedKey ? (
-                                <button
-                                    type="button"
-                                    className="oyiso-chart-legend-pill oyiso-chart-legend-pill--all"
-                                    onClick={() => setFocusedProductKey(null)}
-                                >
-                                    全部
-                                </button>
-                            ) : null}
-                            {productSeries.map(seriesItem => {
-                                const isFocused = activeFocusedKey === seriesItem.key;
-                                const isDimmed = Boolean(activeFocusedKey) && !isFocused;
-                                return (
-                                    <button
-                                        key={seriesItem.key}
-                                        type="button"
-                                        className="oyiso-chart-legend-pill"
-                                        data-product-key={seriesItem.key}
-                                        data-active={isFocused ? 'true' : undefined}
-                                        data-dimmed={isDimmed ? 'true' : undefined}
-                                        aria-pressed={isFocused}
-                                        onClick={() => setFocusedProductKey(prev => (prev === seriesItem.key ? null : seriesItem.key))}
-                                    >
-                                        <span
-                                            className="oyiso-chart-legend-dot"
-                                            style={{ backgroundColor: dailyProductColorMap[seriesItem.key] || OTHER_PRODUCT_COLOR }}
-                                            aria-hidden="true"
-                                        />
-                                        <span className="oyiso-chart-legend-label">{truncateLabel(seriesItem.name, 16)}</span>
-                                        <span className="oyiso-chart-legend-count">{seriesItem.totalQty}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <ChartContainer id="sales-daily-products" config={dailyProductsConfig} height={210}>
-                            <BarChart data={productBuckets} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--oyiso-row-border, #eef2f7)" />
-                                <XAxis
-                                    dataKey="label"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={8}
-                                    minTickGap={rangeMeta.minTickGap}
-                                />
-                                <YAxis
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={6}
-                                    width={42}
-                                    allowDecimals={false}
-                                    domain={maxBucketProductQty > 0 ? [0, 'auto'] : [0, 5]}
-                                    tickFormatter={value => `${value}`}
-                                />
-                                <ChartTooltip
-                                    cursor={{ fill: 'rgba(56, 88, 233, 0.05)', radius: 4 }}
-                                    content={
-                                        <DailyProductsTooltip
-                                            colorMap={dailyProductColorMap}
-                                            focusedKey={activeFocusedKey}
-                                            focusedSeries={focusedSeries}
-                                            rangeMeta={rangeMeta}
-                                            cumulative={isCumulative}
-                                        />
-                                    }
-                                />
-                                {visibleSeries.map((seriesItem, idx) => {
-                                    const isSingle = visibleSeries.length === 1;
-                                    const isTop = idx === visibleSeries.length - 1;
-                                    return (
-                                        <Bar
-                                            key={seriesItem.key}
-                                            dataKey={seriesItem.key}
-                                            name={seriesItem.name}
-                                            stackId="daily-products"
-                                            fill={`var(--color-${seriesItem.key})`}
-                                            stroke={isSingle ? 'none' : '#ffffff'}
-                                            strokeWidth={isSingle ? 0 : 1}
-                                            radius={isSingle || isTop ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                                            maxBarSize={rangeMeta.maxBarSize}
-                                            isAnimationActive={!productsAnimDone}
-                                            animationBegin={80}
-                                            animationDuration={680}
-                                            animationEasing="ease-out"
-                                            onAnimationEnd={isTop ? () => setProductsAnimDone(true) : undefined}
-                                        />
-                                    );
-                                })}
-                            </BarChart>
-                        </ChartContainer>
-                    </>
-                ) : (
-                    <div className="oyiso-sales-chart-empty oyiso-sales-chart-empty--compact" data-sales-chart-empty="daily-products">
-                        <span>{rangeMeta.emptyRange}暂无产品销量数据</span>
-                    </div>
-                )}
             </div>
         </div>
     );
@@ -1027,7 +757,7 @@ function ContentViewsAnalyticsPanel({
                     </ChartContainer>
                 </div>
 
-                <div className="oyiso-sales-chart-panel" data-views-chart="ranking">
+                <div className="oyiso-sales-chart-panel" data-views-chart="ranking" data-ranking-panel="">
                     <div className="oyiso-sales-chart-head">
                         <span className="oyiso-sales-chart-title">{entityLabel}浏览量排名</span>
                         <span className="oyiso-sales-chart-summary">{rankingSummary}</span>

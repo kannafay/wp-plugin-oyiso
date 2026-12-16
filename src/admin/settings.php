@@ -1107,49 +1107,13 @@ final class Oyiso_Admin_Settings
                 'revenue' => round($item['revenue'], 2),
                 'revenueFormatted' => $formatMoney($item['revenue']),
                 'url' => $item['url'],
-            ], array_slice($sorted, 0, 8));
-
-            $topSeries = array_slice($sorted, 0, 6);
-            $restSeries = array_slice($sorted, 6);
-            $series = [];
-            $seriesMap = [];
-            foreach ($topSeries as $item) {
-                $seriesMap[$item['key']] = true;
-                $series[] = [
-                    'key' => $item['key'],
-                    'productId' => $item['productId'],
-                    'name' => $item['name'],
-                    'totalQty' => $item['qty'],
-                    'revenueFormatted' => $formatMoney($item['revenue']),
-                    'url' => $item['url'],
-                ];
-            }
-            $hasOther = count($restSeries) > 0;
-            if ($hasOther) {
-                $otherQty = 0;
-                $otherRev = 0.0;
-                foreach ($restSeries as $item) {
-                    $otherQty += $item['qty'];
-                    $otherRev += $item['revenue'];
-                }
-                $series[] = [
-                    'key' => 'other',
-                    'productId' => 0,
-                    'name' => '其他商品',
-                    'totalQty' => $otherQty,
-                    'revenueFormatted' => $formatMoney($otherRev),
-                    'url' => '',
-                ];
-            }
+            ], array_slice($sorted, 0, 100));
 
             $points = [];
-            $productBuckets = [];
             $totalRev = 0.0;
             $totalOrders = 0;
             $runningRev = 0.0;
             $runningOrders = 0;
-            $runningQty = 0;
-            $runningProd = [];
 
             for ($i = 0; $i < $bucketCount; $i++) {
                 $b = $buckets[$i];
@@ -1176,57 +1140,6 @@ final class Oyiso_Admin_Settings
                     $point['periodOrders'] = $c;
                 }
                 $points[] = $point;
-
-                $entry = [
-                    'key' => $point['key'],
-                    'date' => $point['date'],
-                    'label' => $b['label'],
-                    'totalQty' => 0,
-                    'items' => [],
-                ];
-                foreach ($series as $s) {
-                    $entry[$s['key']] = 0;
-                }
-
-                if ($cumulative) {
-                    foreach ($prodByIdx[$i] ?? [] as $k => $di) {
-                        $runningQty += $di['qty'];
-                        if (!isset($runningProd[$k])) {
-                            $runningProd[$k] = [
-                                'key' => $k,
-                                'productId' => $di['productId'],
-                                'name' => $di['name'],
-                                'qty' => 0,
-                                'revenue' => 0.0,
-                            ];
-                        }
-                        $runningProd[$k]['qty'] += $di['qty'];
-                        $runningProd[$k]['revenue'] += $di['revenue'];
-                    }
-                    $activeItems = array_values($runningProd);
-                    $entry['totalQty'] = $runningQty;
-                } else {
-                    $activeItems = array_values($prodByIdx[$i] ?? []);
-                }
-
-                usort($activeItems, $sortRank);
-                foreach ($activeItems as $di) {
-                    $bucketKey = isset($seriesMap[$di['key']]) ? $di['key'] : ($hasOther ? 'other' : $di['key']);
-                    if (array_key_exists($bucketKey, $entry)) {
-                        $entry[$bucketKey] += $di['qty'];
-                    }
-                    if (!$cumulative) {
-                        $entry['totalQty'] += $di['qty'];
-                    }
-                    $entry['items'][] = [
-                        'key' => $bucketKey,
-                        'productId' => $di['productId'],
-                        'name' => $di['name'],
-                        'qty' => $di['qty'],
-                        'revenueFormatted' => $formatMoney($di['revenue']),
-                    ];
-                }
-                $productBuckets[] = $entry;
             }
 
             $aov = $totalOrders > 0 ? ($totalRev / $totalOrders) : 0.0;
@@ -1241,8 +1154,6 @@ final class Oyiso_Admin_Settings
                 'aovFormatted' => $totalOrders > 0 ? $formatMoney($aov) : '-',
                 'totalQty' => $totalQty,
                 'topProducts' => $topProducts,
-                'productSeries' => $series,
-                'productBuckets' => $productBuckets,
             ];
         };
 
@@ -1318,8 +1229,6 @@ final class Oyiso_Admin_Settings
         $topProducts30 = $analyticsDays30['topProducts'];
         $totalQty7 = $analyticsDays7['totalQty'];
         $totalQty30 = $analyticsDays30['totalQty'];
-        $dailyProducts7 = ['series' => $analyticsDays7['productSeries'], 'days' => $analyticsDays7['productBuckets']];
-        $dailyProducts30 = ['series' => $analyticsDays30['productSeries'], 'days' => $analyticsDays30['productBuckets']];
 
         $ordersBase = $hpos
             ? admin_url('admin.php?page=wc-orders')
@@ -1372,10 +1281,6 @@ final class Oyiso_Admin_Settings
                 'totalQty7' => $totalQty7,
                 'totalQty30' => $totalQty30,
             ],
-            'dailyProducts' => [
-                'days7' => $dailyProducts7,
-                'days30' => $dailyProducts30,
-            ],
             'analytics' => [
                 'today' => $analyticsToday,
                 'days7' => $analyticsDays7,
@@ -1423,7 +1328,7 @@ final class Oyiso_Admin_Settings
         return function_exists('number_format_i18n') ? (string) number_format_i18n($count) : number_format($count);
     }
 
-    /** @return list<array{id: int, title: string, total: int, daily: array<string, int>, url: string}> */
+    /** @return list<array{id: int, title: string, total: int, daily: array<string, int>, hourly: array<string, int>, url: string}> */
     private static function loadViewEntries(string $postType): array
     {
         global $wpdb;
@@ -1436,11 +1341,13 @@ final class Oyiso_Admin_Settings
                 p.ID,
                 p.post_title,
                 CAST(COALESCE(v.meta_value, l.meta_value, '0') AS UNSIGNED) AS total_views,
-                d.meta_value AS daily_views
+                d.meta_value AS daily_views,
+                h.meta_value AS hourly_views
              FROM {$wpdb->posts} p
              LEFT JOIN {$wpdb->postmeta} v ON v.post_id = p.ID AND v.meta_key = '_oyiso_view_count'
              LEFT JOIN {$wpdb->postmeta} l ON l.post_id = p.ID AND l.meta_key = '_oyiso_click_count'
              LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = '_oyiso_daily_view_counts'
+             LEFT JOIN {$wpdb->postmeta} h ON h.post_id = p.ID AND h.meta_key = '_oyiso_hourly_view_counts'
              WHERE p.post_type = %s AND p.post_status = 'publish'",
             $postType
         ), ARRAY_A);
@@ -1483,6 +1390,23 @@ final class Oyiso_Admin_Settings
                 }
             }
 
+            $hourly = [];
+            $rawHourly = $row['hourly_views'] ?? null;
+            $decodedHourly = is_string($rawHourly) && function_exists('is_serialized') && is_serialized($rawHourly)
+                ? @unserialize($rawHourly, ['allowed_classes' => false])
+                : (is_array($rawHourly) ? $rawHourly : null);
+            if (is_array($decodedHourly)) {
+                foreach ($decodedHourly as $hourKey => $cnt) {
+                    if (!is_string($hourKey) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}$/', $hourKey)) {
+                        continue;
+                    }
+                    $n = max(0, (int) $cnt);
+                    if ($n > 0) {
+                        $hourly[$hourKey] = $n;
+                    }
+                }
+            }
+
             $storedTotal = max(0, (int) ($row['total_views'] ?? 0));
             $total = max($storedTotal, $dailySum);
             $editUrl = function_exists('get_edit_post_link') ? (string) get_edit_post_link($id, 'raw') : '';
@@ -1495,6 +1419,7 @@ final class Oyiso_Admin_Settings
                 'title' => $title,
                 'total' => $total,
                 'daily' => $daily,
+                'hourly' => $hourly,
                 'url' => $editUrl,
             ];
         }
@@ -1506,6 +1431,9 @@ final class Oyiso_Admin_Settings
     private static function resolveViewRangeBounds(string $range, DateTimeImmutable $todayStart): array
     {
         $endDay = $todayStart->format('Y-m-d');
+        if ($range === 'today') {
+            return ['range' => 'today', 'startDay' => $endDay, 'endDay' => $endDay, 'allTime' => false];
+        }
         if ($range === 'days30') {
             return ['range' => 'days30', 'startDay' => $todayStart->modify('-29 days')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
         }
@@ -1524,18 +1452,28 @@ final class Oyiso_Admin_Settings
         return ['range' => 'days7', 'startDay' => $todayStart->modify('-6 days')->format('Y-m-d'), 'endDay' => $endDay, 'allTime' => false];
     }
 
-    /** @param list<array{id: int, title: string, total: int, daily: array<string, int>, url: string}> $entries
+    /** @param list<array{id: int, title: string, total: int, daily: array<string, int>, hourly: array<string, int>, url: string}> $entries
      *  @return array{items: list<array<string, mixed>>, totalViews: int}
      */
     private static function rankViewEntries(array $entries, string $range, DateTimeImmutable $todayStart): array
     {
         $bounds = self::resolveViewRangeBounds($range, $todayStart);
+        $todayKey = $todayStart->format('Y-m-d');
+        $todayPrefix = $todayKey . ' ';
         $ranked = [];
         $totalViews = 0;
 
         foreach ($entries as $entry) {
             if ($bounds['allTime']) {
                 $views = $entry['total'];
+            } elseif ($bounds['range'] === 'today') {
+                $hourlyToday = 0;
+                foreach ($entry['hourly'] as $hourKey => $cnt) {
+                    if (str_starts_with($hourKey, $todayPrefix)) {
+                        $hourlyToday += $cnt;
+                    }
+                }
+                $views = max((int) ($entry['daily'][$todayKey] ?? 0), $hourlyToday);
             } else {
                 $views = 0;
                 foreach ($entry['daily'] as $dayKey => $cnt) {
@@ -1599,11 +1537,18 @@ final class Oyiso_Admin_Settings
     }
 
     /** @return array{total: int, totalFormatted: string, recent7d: int, recent7dFormatted: string, analytics: array<string, mixed>} */
-    private static function viewMetricsSummary(string $postType, DateTimeImmutable $todayStart, int $rankingLimit = 8): array
+    private static function viewMetricsSummary(string $postType, DateTimeImmutable $todayStart, int $rankingLimit = 8, ?DateTimeImmutable $now = null): array
     {
         $entries = self::loadViewEntries($postType);
+        $todayKey = $todayStart->format('Y-m-d');
+        $yesterdayKey = $todayStart->modify('-1 day')->format('Y-m-d');
+        $todayPrefix = $todayKey . ' ';
+        $currentHour = $now ? max(0, min(23, (int) $now->format('G'))) : max(0, min(23, (int) (new DateTimeImmutable('now', $todayStart->getTimezone()))->format('G')));
+
         $total = 0;
         $dailyTotals = [];
+        $hourTotals = array_fill(0, 24, 0);
+        $todayViews = 0;
         $earliestYm = '';
 
         foreach ($entries as $entry) {
@@ -1615,6 +1560,38 @@ final class Oyiso_Admin_Settings
                     $earliestYm = $ym;
                 }
             }
+
+            $entryHourlyToday = 0;
+            foreach ($entry['hourly'] as $hourKey => $cnt) {
+                if (!str_starts_with($hourKey, $todayPrefix)) {
+                    continue;
+                }
+                $hr = (int) substr($hourKey, 11, 2);
+                if ($hr >= 0 && $hr < 24) {
+                    $hourTotals[$hr] += $cnt;
+                    $entryHourlyToday += $cnt;
+                }
+            }
+            $entryDailyToday = (int) ($entry['daily'][$todayKey] ?? 0);
+            if ($entryDailyToday > $entryHourlyToday) {
+                $hourTotals[$currentHour] += ($entryDailyToday - $entryHourlyToday);
+            }
+            $todayViews += max($entryDailyToday, $entryHourlyToday);
+        }
+
+        $yesterdayViews = (int) ($dailyTotals[$yesterdayKey] ?? 0);
+
+        $todayHourPoints = [];
+        for ($hr = 0; $hr < 24; $hr++) {
+            $hh = str_pad((string) $hr, 2, '0', STR_PAD_LEFT);
+            $cnt = $hourTotals[$hr];
+            $todayHourPoints[] = [
+                'key' => $todayKey . ' ' . $hh,
+                'date' => $todayKey . ' ' . $hh . ':00 – ' . $hh . ':59',
+                'label' => $hh . ':00',
+                'views' => $cnt,
+                'viewsFormatted' => self::formatCompactCount($cnt),
+            ];
         }
 
         $calcDelta = static function (int $current, int $previous, string $compareLabel): array {
@@ -1783,6 +1760,14 @@ final class Oyiso_Admin_Settings
         };
 
         $analytics = [
+            'today' => $buildRangeView(
+                'today',
+                '今日 · ' . $todayKey,
+                false,
+                $todayHourPoints,
+                $todayViews,
+                $calcDelta($todayViews, $yesterdayViews, '较昨日')
+            ),
             'days7' => $buildRangeView(
                 'days7',
                 $day7Points[0]['label'] . ' – ' . $day7Points[count($day7Points) - 1]['label'],
@@ -1838,7 +1823,7 @@ final class Oyiso_Admin_Settings
         if (!in_array($postType, $allowedTypes, true)) {
             $postType = 'post';
         }
-        $allowedRanges = ['days7', 'days30', 'weeks12', 'months12', 'all'];
+        $allowedRanges = ['today', 'days7', 'days30', 'weeks12', 'months12', 'all'];
         if (!in_array($range, $allowedRanges, true)) {
             $range = 'days7';
         }
@@ -1921,7 +1906,7 @@ final class Oyiso_Admin_Settings
             ? true
             : !empty($viewOpts['oyiso_content_view_metrics_product_enabled']);
         $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_product_show_column']);
-        $views = self::viewMetricsSummary('product', $todayStart);
+        $views = self::viewMetricsSummary('product', $todayStart, 8, $now);
 
         $analyticsEnabled = (!class_exists('\Automattic\WooCommerce\Utilities\FeaturesUtil')
             || \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled('analytics'))
@@ -2079,7 +2064,7 @@ final class Oyiso_Admin_Settings
             ? true
             : !empty($viewOpts['oyiso_content_view_metrics_post_enabled']);
         $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_post_show_column']);
-        $views = self::viewMetricsSummary('post', $todayStart);
+        $views = self::viewMetricsSummary('post', $todayStart, 8, $now);
 
         $allUrl = admin_url('edit.php');
         $publishedUrl = admin_url('edit.php?post_status=publish');
@@ -2154,7 +2139,7 @@ final class Oyiso_Admin_Settings
             ? true
             : !empty($viewOpts['oyiso_content_view_metrics_page_enabled']);
         $viewsColumn = !empty($viewOpts['oyiso_content_view_metrics_page_show_column']);
-        $views = self::viewMetricsSummary('page', $todayStart);
+        $views = self::viewMetricsSummary('page', $todayStart, 8, $now);
 
         $allUrl = admin_url('edit.php?post_type=page');
         $publishedUrl = admin_url('edit.php?post_type=page&post_status=publish');
