@@ -217,7 +217,7 @@ final class Oyiso_Agent_Proposal_Workflow
             $expected = array_diff_assoc($card['after'], $baseline);
             try { $saved = self::readBack($card, $id); }
             catch (Throwable) { $saved = null; }
-            if ($saved === null || array_intersect_key($saved, $expected) !== $expected) {
+            if ($saved === null || !self::matchesExpected($saved, $expected, $editor)) {
                 $error = new WP_Error('agent_proposal_verify', '读回的内容与方案不一致或无法读取，请到对应内容核对。');
             } elseif (!isset($card['product_id']) && $card['kind'] === 'draft') {
                 $card['post_id'] = $id;
@@ -246,6 +246,41 @@ final class Oyiso_Agent_Proposal_Workflow
         if (!Oyiso_Agent_Store::checkpoint($run, $previous)) return false;
         if (!$editor) wp_clear_scheduled_hook(Oyiso_Agent_Runner::HOOK, [$run['id'], $card['id']]);
         return true;
+    }
+
+    /** @param array<string,string> $saved
+     * @param array<string,string> $expected
+     */
+    private static function matchesExpected(array $saved, array $expected, bool $editor): bool
+    {
+        $richFields = ['content', 'description', 'excerpt', 'short_description'];
+        foreach ($expected as $field => $wanted) {
+            if (!array_key_exists($field, $saved)) return false;
+            $actual = $saved[$field];
+            if ($actual === $wanted) continue;
+            if (str_replace(["\r\n", "\r"], "\n", $actual) === str_replace(["\r\n", "\r"], "\n", $wanted)) continue;
+            if ($editor && in_array($field, $richFields, true) && self::normalizeRichHtml($actual) === self::normalizeRichHtml($wanted)) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    /** Normalize editor-only HTML formatting differences (wpautop/removep, CRLF, list indentation, Gutenberg comments). */
+    private static function normalizeRichHtml(string $value): string
+    {
+        $value = str_replace(["\r\n", "\r"], "\n", $value);
+        $value = str_replace(["&nbsp;", "\xc2\xa0"], ' ', $value);
+        $value = preg_replace('/<!--\s*\/?wp:[^>]*-->/', '', $value) ?? $value;
+        if (function_exists('wpautop')) $value = wpautop($value);
+        $value = preg_replace('#<(li|blockquote)>\s*<p>((?:(?!</p>).)*?)</p>\s*</\1>#is', '<$1>$2</$1>', $value) ?? $value;
+        $value = preg_replace('#<(br|hr)\s*/?>#i', '<$1>', $value) ?? $value;
+        $value = preg_replace('#>\s+<#', '><', $value) ?? $value;
+        $value = preg_replace('#<(p|li|h[1-6]|blockquote|div)>\s+#i', '<$1>', $value) ?? $value;
+        $value = preg_replace('#\s+</(p|li|h[1-6]|blockquote|div)>#i', '</$1>', $value) ?? $value;
+        $value = preg_replace('#[ \t]+#', ' ', $value) ?? $value;
+        return trim($value);
     }
 
     /** @param Change|ContentChange $card

@@ -278,28 +278,52 @@
         return rect;
     }
 
-    function setWindowRect(rect) {
-        const bounds = windowBounds();
+    function updateWindowState(rect, bounds) {
         const roomX = Math.max(1, bounds.maxWidth - rect.width);
         const roomY = bounds.headerBottom - bounds.top;
         windowState = { width: rect.width, height: rect.height, x: (rect.x - bounds.left) / roomX, y: roomY > 0 ? clamp((rect.y - bounds.top) / roomY, 0, 1) : 0, anchor: 'header', anchorX: 'header' };
+    }
+
+    function setWindowRect(rect) {
+        updateWindowState(rect, windowBounds());
         applyGeometry();
     }
 
-    function moveWindow(rect, dx, dy) {
-        const bounds = windowBounds();
-        const horizontal = horizontalBounds(rect.width, bounds);
-        setWindowRect({ ...rect, x: clamp(rect.x + dx, horizontal.left, horizontal.right), y: clamp(rect.y + dy, bounds.top, bounds.headerBottom) });
+    function moveWindow(rect, dx, dy, cachedBounds = null, cachedHorizontal = null) {
+        const bounds = cachedBounds || windowBounds();
+        const horizontal = cachedHorizontal || horizontalBounds(rect.width, bounds);
+        const nextX = Math.round(clamp(rect.x + dx, horizontal.left, horizontal.right));
+        const nextY = Math.round(clamp(rect.y + dy, bounds.top, bounds.headerBottom));
+        if (cachedBounds) {
+            updateWindowState({ ...rect, x: nextX, y: nextY }, bounds);
+            panel.style.left = `${nextX}px`;
+            panel.style.top = `${nextY}px`;
+            return;
+        }
+        setWindowRect({ ...rect, x: nextX, y: nextY });
     }
 
-    function resizeWindow(rect, edge, dx, dy) {
-        const bounds = windowBounds();
-        const horizontal = horizontalResizeBounds(rect, bounds);
+    function resizeWindow(rect, edge, dx, dy, cachedBounds = null, cachedHorizontal = null) {
+        const bounds = cachedBounds || windowBounds();
+        const horizontal = cachedHorizontal || horizontalResizeBounds(rect, bounds);
         const next = { ...rect };
-        if (edge.includes('w')) { next.width = clamp(rect.width - dx, horizontal.w.min, horizontal.w.max); next.x = rect.x + rect.width - next.width; }
-        if (edge.includes('e')) next.width = clamp(rect.width + dx, horizontal.e.min, horizontal.e.max);
-        if (edge.includes('n')) { next.y = clamp(rect.y + dy, Math.max(bounds.top, rect.y + rect.height - bounds.maxHeight), Math.min(bounds.headerBottom, rect.y + rect.height - bounds.minHeight)); next.height = rect.y + rect.height - next.y; }
-        if (edge.includes('s')) next.height = clamp(rect.height + dy, bounds.minHeight, bounds.maxHeight);
+        if (edge.includes('w')) { next.width = Math.round(clamp(rect.width - dx, horizontal.w.min, horizontal.w.max)); next.x = Math.round(rect.x + rect.width - next.width); }
+        if (edge.includes('e')) next.width = Math.round(clamp(rect.width + dx, horizontal.e.min, horizontal.e.max));
+        if (edge.includes('n')) { next.y = Math.round(clamp(rect.y + dy, Math.max(bounds.top, rect.y + rect.height - bounds.maxHeight), Math.min(bounds.headerBottom, rect.y + rect.height - bounds.minHeight))); next.height = Math.round(rect.y + rect.height - next.y); }
+        if (edge.includes('s')) next.height = Math.round(clamp(rect.height + dy, bounds.minHeight, bounds.maxHeight));
+        if (cachedBounds) {
+            updateWindowState(next, bounds);
+            panel.style.left = `${next.x}px`;
+            panel.style.top = `${next.y}px`;
+            panel.style.width = `${next.width}px`;
+            panel.style.height = `${next.height}px`;
+            const historyLayout = next.width >= 720 ? 'sidebar' : 'overlay';
+            if (panel.dataset.historyLayout !== historyLayout) {
+                panel.dataset.historyLayout = historyLayout;
+                panel.dispatchEvent(new Event('oyiso-agent-history-layout'));
+            }
+            return;
+        }
         setWindowRect(next);
     }
 
@@ -325,8 +349,8 @@
         return { x, y };
     }
 
-    function moveLauncher(x, y, snap = null) {
-        const { maxX, minY, maxY } = launcherBounds();
+    function moveLauncher(x, y, snap = null, cachedBounds = null) {
+        const { maxX, minY, maxY } = cachedBounds || launcherBounds();
         x = clamp(x, 0, maxX);
         y = clamp(y, minY, maxY);
         let edge = '';
@@ -335,6 +359,12 @@
             if (nearest[1] <= snap) edge = nearest[0];
         }
         position = { x: maxX ? x / maxX : 0, y: maxY > minY ? (y - minY) / (maxY - minY) : 0, edge };
+        if (cachedBounds && snap === null) {
+            wrapper.style.left = `${Math.round(x)}px`;
+            wrapper.style.top = `${Math.round(y)}px`;
+            delete wrapper.dataset.agentEdge;
+            return;
+        }
         placeLauncher();
     }
 
@@ -359,10 +389,19 @@
         const now = Number.isFinite(event.timeStamp) && event.timeStamp > 0 ? event.timeStamp : performance.now();
         const baseOffset = type === 'sheet' ? currentTranslateY(panel) : 0;
         const visibleSheetHeight = type === 'sheet' ? sheetVisibleHeight() : 0;
+        const rect = type === 'sheet' ? null : applyGeometry();
+        const isFloating = !docked();
+        const cachedWindowBounds = (type === 'window' || (type === 'resize' && isFloating)) ? windowBounds() : null;
+        const cachedHorizontal = type === 'window' && rect && cachedWindowBounds
+            ? horizontalBounds(rect.width, cachedWindowBounds)
+            : type === 'resize' && isFloating && rect && cachedWindowBounds
+                ? horizontalResizeBounds(rect, cachedWindowBounds)
+                : null;
+        const cachedLauncherBounds = type === 'launcher' ? launcherBounds() : null;
         gesture = {
             type,
             edge,
-            floating: !docked(),
+            floating: isFloating,
             id: event.pointerId,
             target: event.currentTarget,
             startX: event.clientX,
@@ -375,7 +414,10 @@
             sheetHeight: visibleSheetHeight,
             x: point.x,
             y: point.y,
-            rect: type === 'sheet' ? null : applyGeometry(),
+            rect,
+            windowBounds: cachedWindowBounds,
+            horizontalBounds: cachedHorizontal,
+            launcherBounds: cachedLauncherBounds,
             oldWidth: width,
             oldPosition: position,
             oldWindow: windowState,
@@ -448,6 +490,7 @@
             } else if (active.type === 'history') {
                 save(':history-width', String(Math.round(historyWidth)));
             } else if (active.type === 'window' || active.floating) {
+                applyGeometry();
                 save(':window', JSON.stringify(windowState));
             } else {
                 save(':width', String(width));
@@ -461,7 +504,7 @@
         if (!gesture || event.pointerId !== gesture.id) return;
         const dx = event.clientX - gesture.startX;
         const dy = event.clientY - gesture.startY;
-        const threshold = gesture.type === 'sheet' ? 4 : 5;
+        const threshold = gesture.type === 'window' ? 2 : gesture.type === 'sheet' ? 4 : 5;
         if (!gesture.moved && (gesture.type === 'sheet' ? Math.abs(dy) < threshold : Math.hypot(dx, dy) < threshold)) return;
         gesture.moved = true;
         event.preventDefault();
@@ -485,16 +528,16 @@
         if (gesture.type === 'launcher') {
             wrapper.classList.add('is-dragging');
             document.body.classList.add('oyiso-agent-dragging');
-            moveLauncher(gesture.x + dx, gesture.y + dy);
+            moveLauncher(gesture.x + dx, gesture.y + dy, null, gesture.launcherBounds);
         } else if (gesture.type === 'history') {
             const bounds = historyBounds();
             historyWidth = clamp(Math.round(gesture.startHistoryWidth + dx), bounds.min, bounds.max);
             applyHistoryWidth();
         } else if (gesture.type === 'window') {
             document.body.classList.add('oyiso-agent-dragging');
-            moveWindow(gesture.rect, dx, dy);
+            moveWindow(gesture.rect, dx, dy, gesture.windowBounds, gesture.horizontalBounds);
         } else if (gesture.floating) {
-            resizeWindow(gesture.rect, gesture.edge, dx, dy);
+            resizeWindow(gesture.rect, gesture.edge, dx, dy, gesture.windowBounds, gesture.horizontalBounds);
         } else {
             const bounds = widthBounds();
             width = clamp(gesture.rect.width + (gesture.edge === 'e' ? dx : -dx), bounds.min, bounds.max);

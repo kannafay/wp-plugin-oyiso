@@ -7,6 +7,28 @@
     const cut = (value, limit) => Array.from(value).slice(0, limit).join('');
     const labels = { post: '文章', page: '页面', product: '商品' };
     const seo = { seo_title: 'seopress_titles_title', seo_description: 'seopress_titles_desc', seo_keywords: 'seopress_analysis_target_kw' };
+    const richFields = new Set(['content', 'description', 'excerpt', 'short_description']);
+    const normalizeRichHtml = value => {
+        if (typeof value !== 'string') return '';
+        let s = value.replace(/\r\n?/g, '\n').replace(/&nbsp;|\u00a0/g, ' ');
+        s = s.replace(/<!--\s*\/?wp:[^>]*-->/g, '');
+        s = s.replace(/<(li|blockquote)>\s*<p>((?:(?!<\/p>).)*?)<\/p>\s*<\/\1>/gis, '<$1>$2</$1>');
+        s = s.replace(/<(br|hr)\s*\/?>/gi, '<$1>');
+        // Classic Editor's TinyMCE wraps/unwraps top-level <p> tags vs blank lines.
+        s = s.replace(/<\/?p>/gi, '\n');
+        s = s.replace(/>\s+</g, '><');
+        s = s.replace(/<(li|h[1-6]|blockquote|div)>\s+/gi, '<$1>');
+        s = s.replace(/\s+<\/(li|h[1-6]|blockquote|div)>/gi, '</$1>');
+        s = s.replace(/[ \t]+/g, ' ');
+        s = s.replace(/\n{2,}/g, '\n');
+        return s.split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+    };
+    const sameField = (key, a, b) => {
+        if (a === b) return true;
+        if (typeof a !== 'string' || typeof b !== 'string') return false;
+        if (a.replace(/\r\n?/g, '\n') === b.replace(/\r\n?/g, '\n')) return true;
+        return richFields.has(key) && normalizeRichHtml(a) === normalizeRichHtml(b);
+    };
     const input = name => document.getElementById(name) || document.querySelector(`[name="${name}"]`);
     const text = id => {
         const editor = window.tinymce?.get(id);
@@ -46,7 +68,7 @@
         } else page.editor = 'unsupported';
         for (const [key, id] of Object.entries(seo)) if (typeof input(id)?.value === 'string' && Object.hasOwn(seed.fields, key)) page.fields[key] = input(id).value;
         // Gutenberg keeps its saved baseline up to date after savePost without a page reload.
-        page.dirty ||= Object.entries(page.fields).some(([key, value]) => (!inBlockEditor || Object.hasOwn(seo, key)) && value !== seed.fields[key]);
+        page.dirty ||= Object.entries(page.fields).some(([key, value]) => (!inBlockEditor || Object.hasOwn(seo, key)) && !sameField(key, value, seed.fields[key]));
         const selectedInEditor = window.tinymce?.get('content')?.selection?.getContent({ format: 'text' });
         if (selectedInEditor) page.selection = cut(selectedInEditor, 5000);
         return limitFields(page);
@@ -70,7 +92,7 @@
         const current = snapshot();
         if (current.post_id !== payload.post_id || ['unsupported', 'frontend'].includes(current.editor) || current.truncated) throw new Error('请在对应的完整内容编辑页填入此方案。');
         const baselines = [payload.expected, ...(payload.restore_from || [])];
-        if (!baselines.some(fields => Object.entries(fields).every(([key, expected]) => current.fields[key] === expected))) throw new Error('编辑器内容已改变，旧方案已过期。请重新发送修改要求生成新方案。');
+        if (!baselines.some(fields => Object.entries(fields).every(([key, expected]) => sameField(key, current.fields[key], expected)))) throw new Error('编辑器内容已改变，旧方案已过期。请重新发送修改要求生成新方案。');
         return current;
     }
     function apply(payload) {
@@ -114,6 +136,6 @@
     const changed = () => { clearTimeout(timer); timer = setTimeout(refresh, 150); };
     document.addEventListener('input', changed); document.addEventListener('change', changed);
     window.wp?.data?.subscribe?.(changed);
-    window.oyisoAgentPage = { snapshot, apply, check, refresh };
+    window.oyisoAgentPage = { snapshot, apply, check, refresh, sameField };
     refresh();
 })();

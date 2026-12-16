@@ -163,3 +163,26 @@ test('disabled content tools and ordinary admin pages do not scrape forms', t =>
     assert.deepEqual(Object.keys(f.page.snapshot().fields), []);
     assert.equal(f.badge.textContent, '当前页面：模型配置');
 });
+
+test('classic TinyMCE wpautop/removep formatting differences do not falsely flag unsaved edits', t => {
+    const savedRaw = '第一段文字。\r\n\r\n<h2>小标题</h2>\r\n<ul>\r\n \t<li>要点一</li>\r\n</ul>';
+    let visual = '<p>第一段文字。</p>\n<h2>小标题</h2>\n<ul>\n<li><p>要点一</p></li>\n</ul>';
+    const f = fixture(t, { screen: 'product', post_type: 'product', fields: { title: '口香糖', description: savedRaw, short_description: '短文一\r\n\r\n短文二' } }, window => {
+        window.document.getElementById('title').value = '口香糖';
+        window.document.getElementById('content').value = savedRaw;
+        window.document.getElementById('excerpt').value = '短文一\n\n短文二';
+        window.tinymce = {
+            get: id => id === 'content'
+                ? { isHidden: () => false, getContent: () => visual, selection: { getContent: () => '' }, setContent: v => { visual = v; }, fire: () => {}, save: () => {} }
+                : id === 'excerpt'
+                    ? { isHidden: () => false, getContent: () => '<p>短文一</p>\n<p>短文二</p>', selection: { getContent: () => '' }, setContent: () => {}, fire: () => {}, save: () => {} }
+                    : null,
+        };
+    });
+    assert.equal(f.page.snapshot().dirty, false);
+    assert.doesNotMatch(f.badge.textContent, /含未保存内容/);
+    assert.doesNotThrow(() => f.page.check({ post_id: 7, expected: { description: savedRaw, short_description: '<p>短文一</p>\n<p>短文二</p>' } }));
+    visual = '<p>手动改过的内容。</p>';
+    assert.equal(f.page.snapshot().dirty, true);
+    assert.throws(() => f.page.check({ post_id: 7, expected: { description: savedRaw } }), /编辑器内容已改变/);
+});

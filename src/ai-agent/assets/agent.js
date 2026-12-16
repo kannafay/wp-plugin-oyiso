@@ -932,7 +932,8 @@
         const baselines = change.status === 'filled'
             ? [expected, saved, change.after].map(snapshot => Object.fromEntries(fields.map(key => [key, snapshot[key]])))
             : [expected];
-        return { inEditor, changed: inEditor && !baselines.some(snapshot => Object.entries(snapshot).every(([key, value]) => page.fields[key] === value)) };
+        const same = window.oyisoAgentPage?.sameField || ((_, a, b) => a === b);
+        return { inEditor, changed: inEditor && !baselines.some(snapshot => Object.entries(snapshot).every(([key, value]) => same(key, page.fields[key], value))) };
     }
 
     const proposalStates = { confirmed: '已确认，等待执行', executing: '正在保存并核对', awaiting_save: '等待编辑器保存', verified: '已核对保存内容', needs_review: '待人工核对', blocked: '权限变更，未执行' };

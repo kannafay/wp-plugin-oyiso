@@ -256,6 +256,13 @@ body:is(.oyiso-agent-resizing, .oyiso-agent-dragging) { user-select: none; }
 body.oyiso-agent-resizing, body.oyiso-agent-resizing * { cursor: var(--oyiso-agent-resize-cursor, ew-resize) !important; }
 body.oyiso-agent-dragging { cursor: grabbing; }
 body:is(.oyiso-agent-resizing, .oyiso-agent-dragging) iframe { pointer-events: none; }
+body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] { will-change: left, top; transition: none !important; }
+body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-panel-heading {
+    background: var(--oyiso-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-panel-body { pointer-events: none; }
 
 /* Header */
 .oyiso-agent-panel-heading {

@@ -782,6 +782,39 @@ final class AgentTest extends TestCase
         self::assertSame(2, $model->calls);
     }
 
+    public function testClassicEditorSaveNormalizesTinyMceFormattingWithoutFalseMismatch(): void
+    {
+        $product = $this->product();
+        $id = $product->get_id();
+        $proposedDescription = "<p>第一段文案。</p>\n<h2>产品特点</h2>\n<ul>\n<li><p><strong>卖点一</strong>：清爽。</p></li>\n</ul>";
+        $proposedShort = "<p>简短介绍一。</p>\n<p>简短介绍二。</p>";
+        // Simulate WordPress Classic Editor (TinyMCE removep + CRLF + list tab indentation).
+        $classicSavedDescription = "第一段文案。\r\n\r\n<h2>产品特点</h2>\r\n<ul>\r\n \t<li><strong>卖点一</strong>：清爽。</li>\r\n</ul>";
+        $classicSavedShort = "简短介绍一。\r\n\r\n简短介绍二。";
+
+        $run = $this->task();
+        Oyiso_Agent_Runner::message($run, '完善商品长短描述');
+        $model = new OyisoAgentScriptedModel([
+            $this->turn('', [['get-product', ['product_id' => $id]], ['prepare-product-update', ['product_id' => $id, 'fields' => ['description' => $proposedDescription, 'short_description' => $proposedShort]]]]),
+            $this->turn('已核对经典编辑器保存内容。'),
+        ]);
+        $runner = new Oyiso_Agent_Runner($model);
+        $runner->step($run['id']);
+        $path = 'runs/' . $run['id'];
+        $card = $this->request('GET', $path)->get_data()['changes'][0];
+        $route = $path . '/content/' . $card['id'];
+        $editor = $this->request('POST', $route, ['kind' => 'product', 'action' => 'editor']);
+        $this->request('POST', $route, ['kind' => 'product', 'action' => 'filled', 'signature' => $editor->get_data()['signature']]);
+
+        $product->set_description($classicSavedDescription);
+        $product->set_short_description($classicSavedShort);
+        $product->save();
+        $runner->step($run['id']);
+        $next = $this->request('GET', $path)->get_data()['changes'][0];
+        self::assertSame('verified', $next['workflow']['phase']);
+        self::assertSame(['description', 'short_description'], $next['workflow']['fields']);
+    }
+
     private function enableArticleWorkflow(): void
     {
         $options = Oyiso_Agent_Config::options();
