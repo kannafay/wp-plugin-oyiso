@@ -216,7 +216,7 @@ test('admin-polling backs off on transient errors, aborts on hidden, and stops o
     assert.equal(h.activeTimers().length, 0);
 });
 
-test('content-view-metrics PHP config wires tab icons, cascading switches, and 1:1 80x20 sparkline', () => {
+test('content-view-metrics PHP config wires tab icons, cascading switches, and smooth shadcn-style 96x28 area sparkline', () => {
     const php = fs.readFileSync(modulePhpPath, 'utf8');
 
     assert.match(php, /'icon'\s*=>\s*'fas fa-thumbtack'/);
@@ -229,7 +229,12 @@ test('content-view-metrics PHP config wires tab icons, cascading switches, and 1
     }
 
     assert.match(php, /private static function getVisibleColumnPostTypes\(\): array/);
-    assert.match(php, /viewBox="0 0 80 20"/);
+    assert.match(php, /viewBox="0 0 96 28"/);
+    assert.match(php, /private static function buildMonotonePath\(/);
+    assert.match(php, /<path class="oyiso-view-sparkline__line"/);
+    assert.match(php, /<path class="oyiso-view-sparkline__area"/);
+    assert.doesNotMatch(php, /oyiso-view-sparkline__dot/);
+    assert.doesNotMatch(php, /\.oyiso-view-tooltip::after/);
     assert.match(php, /--oyiso-point-y:/);
     assert.match(php, /tabindex="0"/);
 });

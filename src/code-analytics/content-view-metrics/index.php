@@ -385,7 +385,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             <style>
             @media screen and (min-width: 783px) {
                 .wp-list-table .column-<?php echo esc_attr(self::COLUMN_KEY); ?> {
-                    width: 108px;
+                    width: 120px;
                     text-align: left;
                 }
             }
@@ -394,8 +394,8 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 display: inline-flex;
                 flex-direction: column;
                 align-items: flex-start;
-                gap: 4px;
-                width: 80px;
+                gap: 5px;
+                width: 96px;
                 max-width: 100%;
                 margin: 0;
                 padding: 0;
@@ -407,19 +407,14 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             .oyiso-view-chart {
                 position: relative;
                 display: block;
-                width: 80px;
-                height: 20px;
+                width: 96px;
+                height: 28px;
             }
             .oyiso-view-sparkline {
                 display: block;
-                width: 80px;
-                height: 20px;
+                width: 96px;
+                height: 28px;
                 overflow: visible;
-            }
-            .oyiso-view-sparkline__grid {
-                fill: none;
-                stroke: #e5ebf4;
-                stroke-width: 1;
             }
             .oyiso-view-sparkline__area {
                 stroke: none;
@@ -429,12 +424,11 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 stroke: var(--oyiso-color-accent, #3858e9);
                 stroke-linecap: round;
                 stroke-linejoin: round;
-                stroke-width: 1.4;
+                stroke-width: 1.5;
             }
-            .oyiso-view-sparkline__dot {
-                fill: #fff;
-                stroke: var(--oyiso-color-accent, #3858e9);
-                stroke-width: 1.3;
+            .oyiso-view-metrics.is-empty .oyiso-view-sparkline__line {
+                stroke: #cbd5e1;
+                stroke-width: 1.25;
             }
             .oyiso-view-total {
                 display: inline-flex;
@@ -474,26 +468,52 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 position: absolute;
                 top: 0;
                 z-index: 2;
-                width: 12px;
-                height: 20px;
+                width: 16px;
+                height: 28px;
                 transform: translateX(-50%);
                 cursor: default;
                 outline: none;
+            }
+            .oyiso-view-tooltip-point::after {
+                content: "";
+                position: absolute;
+                left: 50%;
+                top: 2px;
+                bottom: 2px;
+                width: 1px;
+                background: rgba(56, 88, 233, 0.24);
+                opacity: 0;
+                transform: translateX(-50%);
+                pointer-events: none;
+                transition: opacity 130ms ease;
+            }
+            .oyiso-view-metrics.is-empty .oyiso-view-tooltip-point::after {
+                background: rgba(148, 163, 184, 0.35);
             }
             .oyiso-view-tooltip-point::before {
                 content: "";
                 position: absolute;
                 left: 50%;
                 top: var(--oyiso-point-y, 50%);
-                width: 6px;
-                height: 6px;
+                z-index: 1;
+                width: 7px;
+                height: 7px;
+                box-sizing: border-box;
+                border: 1.5px solid #fff;
                 border-radius: 999px;
                 background: var(--oyiso-color-accent, #3858e9);
-                box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
+                box-shadow: 0 0 0 2.5px var(--oyiso-ring, rgba(56, 88, 233, 0.22)), 0 1px 3px rgba(15, 23, 42, 0.16);
                 opacity: 0;
-                transform: translate(-50%, -50%) scale(0.75);
+                transform: translate(-50%, -50%) scale(0.7);
                 pointer-events: none;
-                transition: opacity 140ms ease, transform 140ms ease;
+                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .oyiso-view-metrics.is-empty .oyiso-view-tooltip-point::before {
+                background: #94a3b8;
+                box-shadow: 0 0 0 2.5px rgba(148, 163, 184, 0.22);
+            }
+            .oyiso-view-tooltip-point:is(:hover, :focus-visible)::after {
+                opacity: 1;
             }
             .oyiso-view-tooltip-point:is(:hover, :focus-visible)::before {
                 opacity: 1;
@@ -502,10 +522,13 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             .oyiso-view-tooltip {
                 position: absolute;
                 left: 50%;
-                bottom: calc(100% - var(--oyiso-point-y, 50%) + 9px);
+                bottom: calc(100% + 6px);
                 z-index: 9999;
                 visibility: hidden;
-                padding: 4px 7px;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 5px 8px;
                 border-radius: var(--oyiso-radius-sm, 6px);
                 background: #141926;
                 color: #fff;
@@ -514,11 +537,26 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 line-height: 1.25;
                 white-space: nowrap;
                 font-variant-numeric: tabular-nums;
-                box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
+                box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.12);
                 opacity: 0;
                 pointer-events: none;
                 transform: translate(-50%, 3px);
-                transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
+                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 130ms;
+            }
+            .oyiso-view-tooltip__dot {
+                flex: none;
+                width: 6px;
+                height: 6px;
+                border-radius: 999px;
+                background: #60a5fa;
+            }
+            .oyiso-view-tooltip__date {
+                color: rgba(255, 255, 255, 0.72);
+                font-weight: 400;
+            }
+            .oyiso-view-tooltip__value {
+                color: #fff;
+                font-weight: 600;
             }
             .oyiso-view-tooltip-point--start .oyiso-view-tooltip {
                 left: 0;
@@ -529,31 +567,11 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 right: 0;
                 transform: translate(0, 3px);
             }
-            .oyiso-view-tooltip::after {
-                content: "";
-                position: absolute;
-                left: 50%;
-                top: 100%;
-                width: 0;
-                height: 0;
-                border: 4px solid transparent;
-                border-top-color: #141926;
-                transform: translateX(-50%);
-            }
-            .oyiso-view-tooltip-point--start .oyiso-view-tooltip::after {
-                left: 6px;
-                transform: translateX(-50%);
-            }
-            .oyiso-view-tooltip-point--end .oyiso-view-tooltip::after {
-                left: auto;
-                right: 6px;
-                transform: translateX(50%);
-            }
             .oyiso-view-tooltip-point:is(:hover, :focus-visible) .oyiso-view-tooltip {
                 visibility: visible;
                 opacity: 1;
                 transform: translate(-50%, 0);
-                transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 0s;
+                transition: opacity 130ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
             }
             .oyiso-view-tooltip-point--start:is(:hover, :focus-visible) .oyiso-view-tooltip,
             .oyiso-view-tooltip-point--end:is(:hover, :focus-visible) .oyiso-view-tooltip {
@@ -562,6 +580,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             @media (prefers-reduced-motion: reduce) {
                 .oyiso-view-total,
                 .oyiso-view-tooltip-point::before,
+                .oyiso-view-tooltip-point::after,
                 .oyiso-view-tooltip {
                     transition: none;
                 }
@@ -627,22 +646,26 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             $chart = self::buildSparklineChart($metrics['recent_days']);
             $metrics_hash = self::getMetricsHash($metrics);
             $total_display = self::formatCompactCount((int) $metrics['total']);
+            $classes = 'oyiso-view-metrics' . ($chart['has_activity'] ? '' : ' is-empty');
+            $gradient_id = 'oyiso-view-fill-' . $post_id;
 
             ob_start();
-            echo '<span class="oyiso-view-metrics" data-oyiso-view-metrics data-post-id="' . esc_attr((string) $post_id) . '" data-metrics-hash="' . esc_attr($metrics_hash) . '">';
+            echo '<span class="' . esc_attr($classes) . '" data-oyiso-view-metrics data-post-id="' . esc_attr((string) $post_id) . '" data-metrics-hash="' . esc_attr($metrics_hash) . '">';
             echo '<span class="oyiso-view-chart">';
-            echo '<svg class="oyiso-view-sparkline" viewBox="0 0 80 20" role="img" aria-label="最近 7 天每日浏览量趋势">';
-            echo '<defs><linearGradient id="oyiso-view-fill-' . esc_attr((string) $post_id) . '" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="var(--oyiso-color-accent, #3858e9)" stop-opacity="0.18"/><stop offset="100%" stop-color="var(--oyiso-color-accent, #3858e9)" stop-opacity="0"/></linearGradient></defs>';
-            echo '<path class="oyiso-view-sparkline__grid" d="M3 16.5H77"></path>';
-            echo '<polygon class="oyiso-view-sparkline__area" points="' . esc_attr($chart['area']) . '" fill="url(#oyiso-view-fill-' . esc_attr((string) $post_id) . ')"></polygon>';
-            echo '<polyline class="oyiso-view-sparkline__line" points="' . esc_attr($chart['line']) . '"></polyline>';
-            foreach ($chart['points'] as $point) {
-                echo '<circle class="oyiso-view-sparkline__dot" cx="' . esc_attr((string) $point['x']) . '" cy="' . esc_attr((string) $point['y']) . '" r="1.9"></circle>';
+            echo '<svg class="oyiso-view-sparkline" viewBox="0 0 96 28" role="img" aria-label="最近 7 天每日浏览量趋势">';
+            if ($chart['has_activity']) {
+                echo '<defs><linearGradient id="' . esc_attr($gradient_id) . '" x1="0" x2="0" y1="0" y2="1">';
+                echo '<stop offset="5%" stop-color="var(--oyiso-color-accent, #3858e9)" stop-opacity="0.34"/>';
+                echo '<stop offset="68%" stop-color="var(--oyiso-color-accent, #3858e9)" stop-opacity="0.10"/>';
+                echo '<stop offset="100%" stop-color="var(--oyiso-color-accent, #3858e9)" stop-opacity="0"/>';
+                echo '</linearGradient></defs>';
+                echo '<path class="oyiso-view-sparkline__area" d="' . esc_attr($chart['area']) . '" fill="url(#' . esc_attr($gradient_id) . ')"></path>';
             }
+            echo '<path class="oyiso-view-sparkline__line" d="' . esc_attr($chart['line']) . '"></path>';
             echo '</svg>';
             foreach ($chart['points'] as $point) {
                 echo '<span class="oyiso-view-tooltip-point oyiso-view-tooltip-point--' . esc_attr($point['edge']) . '" tabindex="0" style="left:' . esc_attr((string) $point['x_percent']) . '%;--oyiso-point-y:' . esc_attr((string) $point['y_percent']) . '%;">';
-                echo '<span class="oyiso-view-tooltip">' . esc_html($point['date'] . ' · ' . number_format_i18n((int) $point['count'])) . '</span>';
+                echo '<span class="oyiso-view-tooltip"><span class="oyiso-view-tooltip__dot" aria-hidden="true"></span><span class="oyiso-view-tooltip__date">' . esc_html($point['date']) . '</span><strong class="oyiso-view-tooltip__value">' . esc_html(number_format_i18n((int) $point['count'])) . '</strong></span>';
                 echo '</span>';
             }
             echo '</span>';
@@ -769,25 +792,27 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         }
 
         private static function buildSparklineChart(array $days): array {
-            $width = 80;
-            $height = 20;
-            $padding_x = 3;
-            $padding_y = 3;
-            $baseline = $height - 3.5;
+            $width = 96;
+            $height = 28;
+            $padding_x = 2.0;
+            $padding_top = 4.0;
+            $baseline = 26.0;
             $max = 0;
             foreach ($days as $day) {
                 $max = max($max, (int) ($day['count'] ?? 0));
             }
 
-            $last_index = max(1, count($days) - 1);
+            $values = array_values($days);
+            $count_points = count($values);
+            $last_index = max(1, $count_points - 1);
             $points = [];
 
-            foreach (array_values($days) as $index => $day) {
+            foreach ($values as $index => $day) {
                 $date = (string) ($day['date'] ?? '');
                 $count = (int) ($day['count'] ?? 0);
                 $x = $padding_x + (($width - ($padding_x * 2)) * ($index / $last_index));
                 $y = $max > 0
-                    ? $baseline - (($baseline - $padding_y) * ($count / $max))
+                    ? $baseline - (($baseline - $padding_top) * ($count / $max))
                     : $baseline;
 
                 $points[] = [
@@ -801,17 +826,95 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 ];
             }
 
-            $line = implode(' ', array_map(static function (array $point): string {
-                return $point['x'] . ',' . $point['y'];
-            }, $points));
-
-            $area = $line . ' ' . ($width - $padding_x) . ',' . $baseline . ' ' . $padding_x . ',' . $baseline;
+            $line = self::buildMonotonePath($points, $padding_top, $baseline);
+            $first_x = $points[0]['x'] ?? $padding_x;
+            $last_x = $points[$count_points - 1]['x'] ?? ($width - $padding_x);
+            $area = $line !== ''
+                ? $line . ' L' . self::formatSvgNumber($last_x) . ' ' . self::formatSvgNumber($baseline)
+                    . ' L' . self::formatSvgNumber($first_x) . ' ' . self::formatSvgNumber($baseline) . ' Z'
+                : '';
 
             return [
                 'line' => $line,
                 'area' => $area,
+                'has_activity' => $max > 0,
                 'points' => $points,
             ];
+        }
+
+        private static function buildMonotonePath(array $points, float $min_y, float $max_y): string {
+            $n = count($points);
+            if ($n === 0) {
+                return '';
+            }
+            if ($n === 1) {
+                return 'M' . self::formatSvgNumber($points[0]['x']) . ' ' . self::formatSvgNumber($points[0]['y']);
+            }
+
+            $dx = [];
+            $slopes = [];
+            for ($i = 0; $i < $n - 1; $i++) {
+                $h = (float) $points[$i + 1]['x'] - (float) $points[$i]['x'];
+                $dx[$i] = $h;
+                $slopes[$i] = $h > 0.0
+                    ? (((float) $points[$i + 1]['y'] - (float) $points[$i]['y']) / $h)
+                    : 0.0;
+            }
+
+            $tangents = array_fill(0, $n, 0.0);
+
+            for ($i = 1; $i < $n - 1; $i++) {
+                if (($slopes[$i - 1] * $slopes[$i]) <= 0.0) {
+                    $tangents[$i] = 0.0;
+                } else {
+                    $h_prev = $dx[$i - 1];
+                    $h_next = $dx[$i];
+                    $tangents[$i] = (3.0 * ($h_prev + $h_next)) / (
+                        ((2.0 * $h_next + $h_prev) / $slopes[$i - 1])
+                        + (($h_next + 2.0 * $h_prev) / $slopes[$i])
+                    );
+                }
+            }
+
+            // Smooth eased boundary tangents: round into peaks/valleys cleanly without overshoot
+            if ($n === 2) {
+                $tangents[0] = 0.0;
+                $tangents[1] = 0.0;
+            } else {
+                $tangents[0] = ($slopes[0] * $slopes[1]) > 0.0 ? ($slopes[0] * 0.5) : 0.0;
+                $tangents[$n - 1] = ($slopes[$n - 2] * $slopes[$n - 3]) > 0.0 ? ($slopes[$n - 2] * 0.5) : 0.0;
+            }
+
+            $commands = ['M' . self::formatSvgNumber($points[0]['x']) . ' ' . self::formatSvgNumber($points[0]['y'])];
+
+            for ($i = 0; $i < $n - 1; $i++) {
+                $h = $dx[$i];
+                $step = $h / 3.0;
+                $x0 = (float) $points[$i]['x'];
+                $y0 = (float) $points[$i]['y'];
+                $x1 = (float) $points[$i + 1]['x'];
+                $y1 = (float) $points[$i + 1]['y'];
+
+                $cp1_x = $x0 + $step;
+                $cp1_y = max($min_y, min($max_y, $y0 + ($step * $tangents[$i])));
+                $cp2_x = $x1 - $step;
+                $cp2_y = max($min_y, min($max_y, $y1 - ($step * $tangents[$i + 1])));
+
+                $commands[] = 'C' . self::formatSvgNumber($cp1_x) . ' ' . self::formatSvgNumber($cp1_y)
+                    . ' ' . self::formatSvgNumber($cp2_x) . ' ' . self::formatSvgNumber($cp2_y)
+                    . ' ' . self::formatSvgNumber($x1) . ' ' . self::formatSvgNumber($y1);
+            }
+
+            return implode(' ', $commands);
+        }
+
+        private static function formatSvgNumber(float $value): string {
+            $rounded = round($value, 2);
+            if ($rounded == 0.0) {
+                return '0';
+            }
+
+            return rtrim(rtrim(number_format($rounded, 2, '.', ''), '0'), '.');
         }
 
         private static function formatCompactCount(int $count): string {
