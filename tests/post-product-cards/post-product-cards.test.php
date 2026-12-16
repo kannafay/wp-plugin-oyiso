@@ -66,19 +66,39 @@ $check($meta['placement'] === 'after_content', 'Per-post placement sanitized.');
 $check(count($meta['items']) === 3, 'Deduplicates identical product+variation pairs while allowing multiple variations of same parent.');
 $check($meta['items'][1]['variation_id'] === 101 && $meta['items'][2]['variation_id'] === 102, 'Preserves distinct variation IDs.');
 
-// 3. Safe paragraph detection (never splits inside table, list, blockquote, or empty paragraphs)
-$articleHtml = '<p>First intro paragraph.</p>'
+// 3. Safe insertion detection (anti-interruption: skips containers, lead-ins, pairs before list/table/img, marks H2/H3 section breaks)
+$articleHtml = '<p>Lead-in sentence before table:</p>'
     . '<table><tbody><tr><td><p>Inside table cell</p></td></tr></tbody></table>'
+    . '<div class="wp-block-columns"><p>Inside Gutenberg columns</p></div>'
+    . '<details><summary>FAQ</summary><p>Inside details</p></details>'
+    . '<p>Lead-in without colon right before list</p>'
     . '<ul><li><p>Inside list</p></li></ul>'
     . '<blockquote><p>Inside quote</p></blockquote>'
     . '<p>&nbsp;</p>'
-    . '<p>Second body paragraph.</p>'
-    . '<p>Third body paragraph.</p>'
-    . '<p>Fourth body paragraph.</p>'
-    . '<p>Fifth closing paragraph.</p>';
+    . '<p>First safe paragraph.</p>'
+    . '<p>Second safe paragraph.</p>'
+    . '<p>Third safe paragraph.</p>'
+    . '<p>Fourth safe paragraph.</p>'
+    . '<p>Fifth safe paragraph.</p>'
+    . '<p>Sixth closing paragraph.</p>';
 
 $offsets = Oyiso_WC_Post_Product_Cards::findSafeParagraphEndOffsets($articleHtml);
-$check(count($offsets) === 5, 'Finds exactly 5 safe top-level non-empty paragraphs (ignoring table/list/quote/spacer).');
+$check(count($offsets) === 6, 'Finds exactly 6 safe standalone paragraphs (ignoring table/div/details/list/quote/spacer and lead-ins before table/list).');
+
+// 3b. Lead-in with Chinese colon + Gutenberg paragraph comment + image-only paragraph
+$gutenbergHtml = "<!-- wp:paragraph -->\n<p>主要特点如下：</p>\n<!-- /wp:paragraph -->\n"
+    . "<!-- wp:paragraph -->\n<p>第一段完整介绍。</p>\n<!-- /wp:paragraph -->\n"
+    . "<!-- wp:heading -->\n<h2>核心性能</h2>\n<!-- /wp:heading -->\n"
+    . "<!-- wp:paragraph -->\n<p><img src=\"https://example.com/a.jpg\" alt=\"\" /></p>\n<!-- /wp:paragraph -->\n"
+    . "<!-- wp:list -->\n<ul><li>特性一</li><li>特性二</li></ul>\n<!-- /wp:list -->\n"
+    . "<!-- wp:heading -->\n<h2>续航体验</h2>\n<!-- /wp:heading -->\n"
+    . "<!-- wp:paragraph -->\n<p>续航实测表现稳定。</p>\n<!-- /wp:paragraph -->\n"
+    . "<!-- wp:heading -->\n<h2>购买建议</h2>\n<!-- /wp:heading -->\n"
+    . "<!-- wp:paragraph -->\n<p>总结推荐理由。</p>\n<!-- /wp:paragraph -->";
+
+$gPoints = Oyiso_WC_Post_Product_Cards::findSafeInsertionPoints($gutenbergHtml);
+$gSectionPoints = array_values(array_filter($gPoints, static fn(array $pt): bool => $pt['before_heading']));
+$check(count($gSectionPoints) === 3, 'Detects all 3 natural H2 section breaks (including after completed top-level <ul> before <h2>) while skipping lead-in colon and image-only <p>.');
 
 // 4. Smart insertion rules
 $cardA = [
@@ -93,27 +113,50 @@ $cardB = [
 ];
 $baseSettings = Oyiso_WC_Post_Product_Cards::getDefaults();
 
-// 4a. Single card in 5-paragraph post -> inserted inline around 40% (not at end, not before p1)
+// 4a. Single card in 6-paragraph unstructured post -> inserted inline around middle (never inside containers or before first safe p)
 $singleInjected = Oyiso_WC_Post_Product_Cards::injectIntoContent($articleHtml, [$cardA], $baseSettings, 'smart_inline');
 $posCard = strpos($singleInjected, 'oyiso-pc-group');
-$posP1 = strpos($singleInjected, 'First intro paragraph.');
-$posP5 = strpos($singleInjected, 'Fifth closing paragraph.');
-$check($posCard !== false && $posCard > $posP1 && $posCard < $posP5, 'Smart inline places single card inside article body.');
+$posP1 = strpos($singleInjected, 'First safe paragraph.');
+$posP6 = strpos($singleInjected, 'Sixth closing paragraph.');
+$check($posCard !== false && $posCard > $posP1 && $posCard < $posP6, 'Smart inline places single card safely inside long unstructured article.');
 $check(str_contains($singleInjected, 'Flavor:</span> Mint') && str_contains($singleInjected, 'Top Pick'), 'Rendered HTML includes readable variation attribute and custom badge.');
 
-// 4b. Multi-card (2 cards) in 5-paragraph long post (>= 2*2+1=5) -> evenly distributed as 2 separate inline cards
+// 4b. Multi-card (2 cards) in long 6-paragraph unstructured post (>= 2*3=6) -> 2 inline cards with >= 2 paragraphs between them
 $multiLong = Oyiso_WC_Post_Product_Cards::injectIntoContent($articleHtml, [$cardA, $cardB], $baseSettings, 'smart_inline');
-$check(substr_count($multiLong, '<aside class="oyiso-pc-group"') === 2, 'Smart inline distributes 2 cards evenly in long 5-paragraph article.');
-$check(strpos($multiLong, 'Alpha Pod') < strpos($multiLong, 'Beta Kit'), 'Preserves card ordering during inline distribution.');
+$check(substr_count($multiLong, '<aside class="oyiso-pc-group"') === 2, 'Smart inline distributes 2 cards in 6-paragraph unstructured article.');
+$posAlpha = strpos($multiLong, 'Alpha Pod');
+$posBeta = strpos($multiLong, 'Beta Kit');
+$betweenCards = substr($multiLong, (int) $posAlpha, max(0, (int) $posBeta - (int) $posAlpha));
+$check($posAlpha !== false && $posBeta !== false && $posAlpha < $posBeta && substr_count($betweenCards, '</p>') >= 2, 'Enforces at least 2 safe paragraphs between adjacent inline cards.');
 
-// 4c. Multi-card (2 cards) in short 2-paragraph post -> grouped showcase at end
+// 4c. Structured article with H2 headings -> places cards strictly at natural H2 section breaks & keeps <!-- /wp:... --> intact
+$structuredMulti = Oyiso_WC_Post_Product_Cards::injectIntoContent($gutenbergHtml, [$cardA, $cardB], $baseSettings, 'smart_inline');
+$check(substr_count($structuredMulti, '<aside class="oyiso-pc-group"') === 2, 'Places 2 cards cleanly at H2 section breaks.');
+$check(
+    strpos($structuredMulti, '<!-- /wp:list -->') < strpos($structuredMulti, 'Alpha Pod')
+    && strpos($structuredMulti, 'Alpha Pod') < strpos($structuredMulti, '<h2>续航体验</h2>')
+    && strpos($structuredMulti, '续航实测表现稳定。') < strpos($structuredMulti, 'Beta Kit')
+    && strpos($structuredMulti, 'Beta Kit') < strpos($structuredMulti, '<h2>购买建议</h2>'),
+    'Cards land strictly before H2 headings after closing block comments without splitting any section or list.'
+);
+
+// 4d. Medium plain post (5 paragraphs, no headings) with 2 cards -> groups at end instead of crowding paragraphs
+$mediumHtml = '<p>Para 1.</p><p>Para 2.</p><p>Para 3.</p><p>Para 4.</p><p>Para 5.</p>';
+$multiMedium = Oyiso_WC_Post_Product_Cards::injectIntoContent($mediumHtml, [$cardA, $cardB], $baseSettings, 'smart_inline');
+$check(
+    substr_count($multiMedium, '<aside class="oyiso-pc-group"') === 1
+    && strpos($multiMedium, 'Para 5.') < strpos($multiMedium, 'oyiso-pc-group'),
+    'Medium 5-paragraph post with 2 cards groups cleanly at end instead of crowding.'
+);
+
+// 4e. Short 2-paragraph post -> grouped showcase at end
 $shortHtml = '<p>Short intro.</p><p>Short conclusion.</p>';
 $multiShort = Oyiso_WC_Post_Product_Cards::injectIntoContent($shortHtml, [$cardA, $cardB], array_merge($baseSettings, ['template' => 'showcase', 'theme' => 'dark']), 'smart_inline', 'Featured');
 $check(substr_count($multiShort, '<aside class="oyiso-pc-group"') === 1, 'Smart inline groups multiple cards into one showcase in short posts.');
 $check(str_contains($multiShort, 'data-template="showcase"') && str_contains($multiShort, 'data-theme="dark"') && str_contains($multiShort, 'data-layout="grid"'), 'Showcase dark multi-card outputs dark grid attributes.');
 $check(str_contains($multiShort, '-20%') && str_contains($multiShort, 'Featured'), 'Outputs sale discount percentage and section title.');
 
-// 4d. Manual shortcode presence skips auto-injection to prevent duplicates
+// 4f. Manual shortcode presence skips auto-injection to prevent duplicates
 $withShortcode = '<p>Para 1</p>[oyiso_product_cards]<p>Para 2</p><p>Para 3</p>';
 $noDup = Oyiso_WC_Post_Product_Cards::injectIntoContent($withShortcode, [$cardA], $baseSettings, 'smart_inline');
 $check($noDup === $withShortcode, 'Skips auto-injection when post already contains [oyiso_product_cards] shortcode.');

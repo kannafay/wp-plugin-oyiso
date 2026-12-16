@@ -883,25 +883,36 @@ final class Oyiso_WC_Post_Product_Cards
     }
 
     /**
-     * Find safe top-level closing </p> byte offsets in article HTML (never inside tables, lists, blockquotes, pre, figure, or form).
+     * Find safe top-level insertion points in article HTML.
      *
-     * @return list<int>
+     * Rules to prevent interrupting reading flow or breaking HTML:
+     * - Never inside containers (div, section, article, details, table, ul, ol, dl, blockquote, pre, figure, form, aside, etc.)
+     * - Never after empty/spacer/image-only paragraphs
+     * - Never immediately after a lead-in paragraph ending with ":" / "：" or followed by a list/table/quote/code/figure/image
+     * - Preserves Gutenberg block comment boundaries (advances past closing `<!-- /wp:... -->` comments)
+     * - Marks offsets directly before a top-level `<h2>`/`<h3>` (after either `</p>` or a completed top-level list/table/quote/figure block) as preferred natural section breaks
+     *
+     * @return list<array{offset: int, before_heading: bool, kind: string}>
      */
-    public static function findSafeParagraphEndOffsets(string $content): array
+    public static function findSafeInsertionPoints(string $content): array
     {
-        if ($content === '' || stripos($content, '</p>') === false) {
+        if ($content === '') {
             return [];
         }
 
-        $protected = ['table', 'ul', 'ol', 'blockquote', 'pre', 'figure', 'form', 'script', 'style', 'aside'];
-        $pattern = '/<(\/)?(p|table|ul|ol|blockquote|pre|figure|form|script|style|aside)\b[^>]*>/i';
+        $protected = [
+            'div', 'section', 'article', 'details', 'table', 'ul', 'ol', 'dl',
+            'blockquote', 'pre', 'figure', 'form', 'script', 'style', 'aside', 'header', 'footer', 'nav',
+        ];
+        $sectionEndingBlocks = ['table', 'ul', 'ol', 'dl', 'blockquote', 'pre', 'figure'];
+        $pattern = '/<(\/)?(p|div|section|article|details|table|ul|ol|dl|blockquote|pre|figure|form|script|style|aside|header|footer|nav)\b[^>]*>/i';
         if (!preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE)) {
             return [];
         }
 
         $depth = 0;
         $pStart = -1;
-        $offsets = [];
+        $points = [];
 
         foreach ($matches[0] as $i => $full) {
             $tagHtml = $full[0];
@@ -911,7 +922,24 @@ final class Oyiso_WC_Post_Product_Cards
 
             if (in_array($tagName, $protected, true)) {
                 if ($isClosing) {
+                    $wasTopLevelBlock = ($depth === 1 && in_array($tagName, $sectionEndingBlocks, true));
                     $depth = max(0, $depth - 1);
+                    if ($wasTopLevelBlock && $depth === 0) {
+                        $endPos = $offset + strlen($tagHtml);
+                        $afterSlice = substr($content, $endPos, 512);
+                        if (preg_match('/^\s*<!--\s*\/wp:[a-z0-9\/_-]+\s*-->/i', $afterSlice, $closeComment) === 1) {
+                            $endPos += strlen($closeComment[0]);
+                            $afterSlice = substr($content, $endPos, 512);
+                        }
+                        $afterClean = preg_replace('/^(?:\s|<!--[\s\S]*?-->)+/', '', $afterSlice) ?? '';
+                        if (preg_match('/^<h[23]\b/i', $afterClean) === 1) {
+                            $points[] = [
+                                'offset' => $endPos,
+                                'before_heading' => true,
+                                'kind' => 'block',
+                            ];
+                        }
+                    }
                 } else {
                     $depth++;
                 }
@@ -924,16 +952,62 @@ final class Oyiso_WC_Post_Product_Cards
                 } else {
                     $inner = $pStart >= 0 ? substr($content, $pStart, max(0, $offset - $pStart)) : '';
                     $cleanInner = trim(html_entity_decode(wp_strip_all_tags($inner), ENT_QUOTES, 'UTF-8'));
-                    // Skip empty/spacer paragraphs (&nbsp; or <br>)
-                    if ($cleanInner !== '' && $cleanInner !== "\u{00A0}") {
-                        $offsets[] = $offset + strlen($tagHtml);
-                    }
+                    $endPos = $offset + strlen($tagHtml);
                     $pStart = -1;
+
+                    // Skip empty / spacer / image-only paragraphs
+                    if ($cleanInner === '' || $cleanInner === "\u{00A0}") {
+                        continue;
+                    }
+
+                    // Skip lead-in sentences ending with ":" or "："
+                    if (preg_match('/[:：]\s*$/u', $cleanInner) === 1) {
+                        continue;
+                    }
+
+                    // Keep Gutenberg paragraph block comments intact
+                    $afterSlice = substr($content, $endPos, 512);
+                    if (preg_match('/^\s*<!--\s*\/wp:paragraph\s*-->/i', $afterSlice, $closeComment) === 1) {
+                        $endPos += strlen($closeComment[0]);
+                        $afterSlice = substr($content, $endPos, 512);
+                    }
+
+                    // Peek at the next meaningful HTML element (skip whitespace & WP block comments)
+                    $afterClean = preg_replace('/^(?:\s|<!--[\s\S]*?-->)+/', '', $afterSlice) ?? '';
+
+                    // Never split a paragraph from its directly following list/table/code/quote/figure/image
+                    if (preg_match('/^<(?:ul|ol|dl|table|pre|blockquote|figure|img)\b/i', $afterClean) === 1) {
+                        continue;
+                    }
+                    if (preg_match('/^<p\b[^>]*>\s*<img\b/i', $afterClean) === 1) {
+                        continue;
+                    }
+
+                    $beforeHeading = preg_match('/^<h[23]\b/i', $afterClean) === 1;
+                    $points[] = [
+                        'offset' => $endPos,
+                        'before_heading' => $beforeHeading,
+                        'kind' => 'paragraph',
+                    ];
                 }
             }
         }
 
-        return $offsets;
+        return $points;
+    }
+
+    /**
+     * Backwards-compatible list of safe top-level closing </p> byte offsets.
+     *
+     * @return list<int>
+     */
+    public static function findSafeParagraphEndOffsets(string $content): array
+    {
+        $paragraphs = array_values(array_filter(
+            self::findSafeInsertionPoints($content),
+            static fn(array $pt): bool => $pt['kind'] === 'paragraph'
+        ));
+        return array_map(static fn(array $pt): int => $pt['offset'], $paragraphs);
     }
 
     /**
@@ -967,51 +1041,81 @@ final class Oyiso_WC_Post_Product_Cards
             return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
         }
 
-        $pOffsets = self::findSafeParagraphEndOffsets($content);
-        $pCount = count($pOffsets);
+        $points = self::findSafeInsertionPoints($content);
+        $paragraphPoints = array_values(array_filter($points, static fn(array $pt): bool => $pt['kind'] === 'paragraph'));
+        $pCount = count($paragraphPoints);
 
         if ($placement === 'after_first_p') {
-            if ($pCount >= 1) {
-                $pos = $pOffsets[0];
+            $firstPoint = $paragraphPoints[0] ?? ($points[0] ?? null);
+            if ($firstPoint !== null) {
+                $pos = $firstPoint['offset'];
                 return substr($content, 0, $pos) . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . substr($content, $pos);
             }
             return self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . $content;
         }
 
-        // Default: smart_inline
-        // Case 1: Single card -> insert around 40% into the post (after 2nd paragraph) if post has >= 3 paragraphs; otherwise append.
+        // Default: smart_inline (anti-interruption priority: section breaks before <h2>/<h3>, min spacing >= 2 paragraphs, else group at end)
+        $sectionPoints = array_values(array_filter($points, static fn(array $pt): bool => $pt['before_heading']));
+        $totalPoints = count($points);
+
+        // Case 1: Single card -> prefer natural section break around middle (if article has >= 3 safe blocks), else >= 4 paragraphs; short posts append cleanly.
         if ($count === 1) {
-            if ($pCount >= 3) {
-                $targetIdx = max(1, min($pCount - 2, (int) floor($pCount * 0.4)));
-                $pos = $pOffsets[$targetIdx];
+            if ($sectionPoints !== [] && $totalPoints >= 3) {
+                $target = $sectionPoints[(int) floor(count($sectionPoints) / 2)]['offset'];
+                return substr($content, 0, $target) . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . substr($content, $target);
+            }
+            if ($pCount >= 4) {
+                $targetIdx = max(1, min($pCount - 2, (int) floor($pCount * 0.45)));
+                $pos = $paragraphPoints[$targetIdx]['offset'];
                 return substr($content, 0, $pos) . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . substr($content, $pos);
             }
             return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
         }
 
-        // Case 2: Multiple cards in a long article (>= count * 2 + 1 safe paragraphs) -> evenly distribute individual cards.
-        if ($pCount >= ($count * 2 + 1)) {
-            $slots = [];
-            $step = $pCount / ($count + 1);
+        // Case 2a: Multi-card in structured article with enough natural <h2>/<h3> section breaks -> place strictly between sections.
+        $sectionCount = count($sectionPoints);
+        if ($sectionCount >= $count && $totalPoints >= ($count + 1)) {
+            $chosen = [];
             for ($i = 0; $i < $count; $i++) {
-                $idx = (int) round(($i + 1) * $step) - 1;
-                $idx = max(0, min($pCount - 1, $idx));
-                if ($slots !== [] && $idx <= end($slots)) {
-                    $idx = min($pCount - 1, end($slots) + 1);
+                $idx = min($sectionCount - 1, (int) floor((($i + 1) * $sectionCount) / ($count + 1)));
+                if ($chosen !== [] && $idx <= end($chosen)) {
+                    $idx = min($sectionCount - 1, end($chosen) + 1);
                 }
-                $slots[$i] = $idx;
+                $chosen[] = $idx;
             }
-            // Insert from back to front so earlier byte offsets remain valid.
             $result = $content;
             for ($i = $count - 1; $i >= 0; $i--) {
-                $pos = $pOffsets[$slots[$i]];
+                $pos = $sectionPoints[$chosen[$i]]['offset'];
                 $cardHtml = self::renderCardsHtml([$cards[$i]], $settings, '');
                 $result = substr($result, 0, $pos) . "\n" . $cardHtml . "\n" . substr($result, $pos);
             }
             return $result;
         }
 
-        // Case 3: Short/medium post with multiple cards -> group cleanly into a unified showcase at the bottom.
+        // Case 2b: Multi-card in long unstructured post -> require >= 2 paragraphs between adjacent cards (pCount >= count * 3).
+        if ($pCount >= ($count * 3)) {
+            $slots = [];
+            $step = $pCount / ($count + 1);
+            for ($i = 0; $i < $count; $i++) {
+                $idx = (int) round(($i + 1) * $step) - 1;
+                $idx = max(1, min($pCount - 2, $idx));
+                if ($slots !== [] && $idx < end($slots) + 2) {
+                    $idx = min($pCount - 2, end($slots) + 2);
+                }
+                $slots[$i] = $idx;
+            }
+            if (count(array_unique($slots)) === $count) {
+                $result = $content;
+                for ($i = $count - 1; $i >= 0; $i--) {
+                    $pos = $paragraphPoints[$slots[$i]]['offset'];
+                    $cardHtml = self::renderCardsHtml([$cards[$i]], $settings, '');
+                    $result = substr($result, 0, $pos) . "\n" . $cardHtml . "\n" . substr($result, $pos);
+                }
+                return $result;
+            }
+        }
+
+        // Case 3: Short/medium post -> never crowd paragraphs; group cleanly into one unified showcase at the end.
         return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
     }
 
