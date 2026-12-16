@@ -1,0 +1,1215 @@
+<?php
+
+declare(strict_types=1);
+
+defined('ABSPATH') || exit;
+
+final class Oyiso_WC_Post_Product_Cards
+{
+    public const OPTION_ENABLED = 'oyiso_wc_post_product_cards_enabled';
+    public const OPTION_SETTINGS = 'oyiso_wc_post_product_cards_options';
+    public const META_KEY = '_oyiso_post_product_cards';
+    public const NONCE_ACTION = 'oyiso_post_product_cards_save';
+    public const NONCE_FIELD = 'oyiso_post_product_cards_nonce';
+    public const PAYLOAD_FIELD = 'oyiso_post_product_cards_payload';
+    public const AJAX_SEARCH_ACTION = 'oyiso_post_product_cards_search';
+    public const AJAX_SEARCH_NONCE = 'oyiso_post_product_cards_search_nonce';
+    public const FRONTEND_STYLE_HANDLE = 'oyiso-post-product-cards';
+    public const METABOX_ASSET_HANDLE = 'oyiso-post-product-cards-metabox';
+    public const SHORTCODE = 'oyiso_product_cards';
+    public const MAX_ITEMS = 12;
+
+    /** @var list<string> */
+    public const TEMPLATES = ['editorial', 'showcase', 'minimal', 'spotlight', 'compact', 'glass'];
+
+    /** @var list<string> */
+    public const PLACEMENTS = ['smart_inline', 'after_content', 'before_content', 'after_first_p', 'manual_only'];
+
+    private static bool $rendering = false;
+
+    /** @return array<string, mixed> */
+    public static function getDefaults(): array
+    {
+        $isZh = self::isChineseLocale();
+        return [
+            'template' => 'editorial',
+            'theme' => 'light',
+            'accent' => '#3858e9',
+            'placement' => 'smart_inline',
+            'section_title' => '',
+            'cta_text' => $isZh ? '查看商品' : 'Shop Now',
+            'show_price' => true,
+            'show_attributes' => true,
+            'show_excerpt' => true,
+            'open_new_tab' => true,
+            'nofollow' => false,
+        ];
+    }
+
+    /** @return list<array{id: string, label: string, desc: string}> */
+    public static function getTemplateDefinitions(): array
+    {
+        return [
+            ['id' => 'editorial', 'label' => '横版推荐', 'desc' => '左图右文，价格与按钮独立右列'],
+            ['id' => 'showcase', 'label' => '橱窗网格', 'desc' => '大图置顶，多商品自动双列展示'],
+            ['id' => 'minimal', 'label' => '极简线条', 'desc' => '上下细线收束，轻盈融入正文'],
+            ['id' => 'spotlight', 'label' => '焦点展台', 'desc' => '浅色展台底座，主推高转化样式'],
+            ['id' => 'compact', 'label' => '紧凑横条', 'desc' => '低高度单行条幅，减少阅读打断'],
+            ['id' => 'glass', 'label' => '质感层卡', 'desc' => '柔光层次边框，明暗两色均通透'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function getPlacementLabels(): array
+    {
+        return [
+            'smart_inline' => '智能穿插',
+            'after_content' => '文章末尾',
+            'before_content' => '文章开头',
+            'after_first_p' => '首段之后',
+            'manual_only' => '仅短代码',
+        ];
+    }
+
+    public static function isChineseLocale(): bool
+    {
+        $locale = function_exists('determine_locale') ? (string) determine_locale() : (string) get_locale();
+        return str_starts_with(strtolower($locale), 'zh');
+    }
+
+    public static function normalizeHexColor(mixed $value, string $fallback = '#3858e9'): string
+    {
+        if (!is_string($value)) {
+            return $fallback;
+        }
+        $trimmed = strtolower(trim($value));
+        if (!preg_match('/^#(?:[\da-f]{3}|[\da-f]{6})$/', $trimmed)) {
+            return $fallback;
+        }
+        if (strlen($trimmed) === 4) {
+            return '#' . $trimmed[1] . $trimmed[1] . $trimmed[2] . $trimmed[2] . $trimmed[3] . $trimmed[3];
+        }
+        return $trimmed;
+    }
+
+    /** @return array<string, string> */
+    public static function computeAccentVars(string $accentHex): array
+    {
+        $accent = self::normalizeHexColor($accentHex, '#3858e9');
+        $r = hexdec(substr($accent, 1, 2)) / 255;
+        $g = hexdec(substr($accent, 3, 2)) / 255;
+        $b = hexdec(substr($accent, 5, 2)) / 255;
+
+        $lin = static fn(float $c): float => $c <= 0.04045 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        $lum = 0.2126 * $lin($r) + 0.7152 * $lin($g) + 0.0722 * $lin($b);
+        $onAccent = (($lum + 0.05) / 0.05) > (1.05 / ($lum + 0.05)) ? '#000000' : '#ffffff';
+
+        if ($lum < 0.04) {
+            $hover = sprintf(
+                '#%02x%02x%02x',
+                min(255, (int) round($r * 255) + 22),
+                min(255, (int) round($g * 255) + 22),
+                min(255, (int) round($b * 255) + 22)
+            );
+        } else {
+            $hover = sprintf(
+                '#%02x%02x%02x',
+                max(0, (int) round($r * 255 * 0.88)),
+                max(0, (int) round($g * 255 * 0.88)),
+                max(0, (int) round($b * 255 * 0.88))
+            );
+        }
+
+        $darkAccent = $lum < 0.06 ? '#f4f4f5' : $accent;
+        $darkHover = $lum < 0.06 ? '#ffffff' : $hover;
+        $onDarkAccent = $lum < 0.06 ? '#111827' : $onAccent;
+
+        return [
+            '--oyiso-pc-accent' => $accent,
+            '--oyiso-pc-on-accent' => $onAccent,
+            '--oyiso-pc-accent-hover' => $hover,
+            '--oyiso-pc-accent-soft' => sprintf('rgba(%d, %d, %d, 0.10)', (int) round($r * 255), (int) round($g * 255), (int) round($b * 255)),
+            '--oyiso-pc-accent-border' => sprintf('rgba(%d, %d, %d, 0.24)', (int) round($r * 255), (int) round($g * 255), (int) round($b * 255)),
+            '--oyiso-pc-dark-accent' => $darkAccent,
+            '--oyiso-pc-on-dark-accent' => $onDarkAccent,
+            '--oyiso-pc-dark-accent-hover' => $darkHover,
+        ];
+    }
+
+    /** @param array<string, mixed>|null $raw */
+    public static function getSettings(?array $raw = null): array
+    {
+        $defaults = self::getDefaults();
+        if ($raw === null) {
+            $all = get_option('oyiso', []);
+            $raw = is_array($all) && is_array($all[self::OPTION_SETTINGS] ?? null)
+                ? $all[self::OPTION_SETTINGS]
+                : [];
+        }
+        return self::sanitizeSettings($raw, $defaults);
+    }
+
+    public static function isEnabled(?array $allOptions = null): bool
+    {
+        if ($allOptions === null) {
+            $saved = get_option('oyiso', []);
+            $allOptions = is_array($saved) ? $saved : [];
+        }
+        return !empty($allOptions[self::OPTION_ENABLED]);
+    }
+
+    /**
+     * @param mixed $input
+     * @param array<string, mixed>|null $defaults
+     * @return array<string, mixed>
+     */
+    public static function sanitizeSettings(mixed $input, ?array $defaults = null): array
+    {
+        $base = $defaults ?? self::getDefaults();
+        $data = is_array($input) ? $input : [];
+
+        $template = is_string($data['template'] ?? null) ? trim($data['template']) : $base['template'];
+        if (!in_array($template, self::TEMPLATES, true)) {
+            $template = $base['template'];
+        }
+
+        $theme = is_string($data['theme'] ?? null) && trim($data['theme']) === 'dark' ? 'dark' : 'light';
+        $accent = self::normalizeHexColor($data['accent'] ?? $base['accent'], (string) $base['accent']);
+
+        $placement = is_string($data['placement'] ?? null) ? trim($data['placement']) : $base['placement'];
+        if (!in_array($placement, self::PLACEMENTS, true)) {
+            $placement = $base['placement'];
+        }
+
+        $sectionTitle = is_string($data['section_title'] ?? null)
+            ? sanitize_text_field(mb_substr(trim($data['section_title']), 0, 60))
+            : (string) $base['section_title'];
+
+        $ctaRaw = is_string($data['cta_text'] ?? null) ? sanitize_text_field(mb_substr(trim($data['cta_text']), 0, 32)) : '';
+        $ctaText = $ctaRaw !== '' ? $ctaRaw : (string) $base['cta_text'];
+
+        $toBool = static function (array $src, string $key, bool $fallback): bool {
+            if (!array_key_exists($key, $src)) {
+                return $fallback;
+            }
+            $val = $src[$key];
+            if (is_bool($val)) {
+                return $val;
+            }
+            return !in_array(strtolower(trim((string) $val)), ['', '0', 'false', 'no', 'off'], true);
+        };
+
+        return [
+            'template' => $template,
+            'theme' => $theme,
+            'accent' => $accent,
+            'placement' => $placement,
+            'section_title' => $sectionTitle,
+            'cta_text' => $ctaText,
+            'show_price' => $toBool($data, 'show_price', (bool) $base['show_price']),
+            'show_attributes' => $toBool($data, 'show_attributes', (bool) $base['show_attributes']),
+            'show_excerpt' => $toBool($data, 'show_excerpt', (bool) $base['show_excerpt']),
+            'open_new_tab' => $toBool($data, 'open_new_tab', (bool) $base['open_new_tab']),
+            'nofollow' => $toBool($data, 'nofollow', (bool) $base['nofollow']),
+        ];
+    }
+
+    /**
+     * Sanitize per-post metabox meta payload.
+     *
+     * @param mixed $raw
+     * @return array{placement: string, section_title: string, items: list<array{product_id: int, variation_id: int, badge: string}>}
+     */
+    public static function sanitizePostMeta(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($raw)) {
+            $raw = [];
+        }
+
+        $placement = is_string($raw['placement'] ?? null) ? trim($raw['placement']) : 'default';
+        if ($placement !== 'default' && !in_array($placement, self::PLACEMENTS, true)) {
+            $placement = 'default';
+        }
+
+        $sectionTitle = is_string($raw['section_title'] ?? null)
+            ? sanitize_text_field(mb_substr(trim($raw['section_title']), 0, 60))
+            : '';
+
+        $items = [];
+        $seen = [];
+        $rawItems = is_array($raw['items'] ?? null) ? $raw['items'] : [];
+        foreach ($rawItems as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $productId = isset($entry['product_id']) ? (int) $entry['product_id'] : 0;
+            $variationId = isset($entry['variation_id']) ? (int) $entry['variation_id'] : 0;
+            if ($productId <= 0 && $variationId <= 0) {
+                continue;
+            }
+            if ($productId <= 0 && $variationId > 0) {
+                $productId = (int) wp_get_post_parent_id($variationId);
+            }
+            if ($productId <= 0) {
+                continue;
+            }
+            $dedupeKey = $productId . ':' . max(0, $variationId);
+            if (isset($seen[$dedupeKey])) {
+                continue;
+            }
+            $seen[$dedupeKey] = true;
+
+            $badge = is_string($entry['badge'] ?? null)
+                ? sanitize_text_field(mb_substr(trim($entry['badge']), 0, 24))
+                : '';
+
+            $items[] = [
+                'product_id' => $productId,
+                'variation_id' => max(0, $variationId),
+                'badge' => $badge,
+            ];
+            if (count($items) >= self::MAX_ITEMS) {
+                break;
+            }
+        }
+
+        return [
+            'placement' => $placement,
+            'section_title' => $sectionTitle,
+            'items' => $items,
+        ];
+    }
+
+    /** @return array{placement: string, section_title: string, items: list<array{product_id: int, variation_id: int, badge: string}>} */
+    public static function getPostMeta(int $postId): array
+    {
+        if ($postId <= 0) {
+            return ['placement' => 'default', 'section_title' => '', 'items' => []];
+        }
+        $raw = get_post_meta($postId, self::META_KEY, true);
+        return self::sanitizePostMeta($raw);
+    }
+
+    public static function register(): void
+    {
+        add_action('admin_enqueue_scripts', [self::class, 'enqueueSettingsPreviewStyle'], 25);
+
+        if (!self::isEnabled()) {
+            return;
+        }
+
+        add_shortcode(self::SHORTCODE, [self::class, 'renderShortcode']);
+        add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets'], 25);
+        add_filter('the_content', [self::class, 'filterPostContent'], 25);
+
+        if (is_admin()) {
+            add_action('add_meta_boxes', [self::class, 'registerMetaBox']);
+            add_action('save_post_post', [self::class, 'saveMetaBox'], 10, 2);
+            add_action('admin_enqueue_scripts', [self::class, 'enqueueMetaboxAssets'], 25);
+            add_action('wp_ajax_' . self::AJAX_SEARCH_ACTION, [self::class, 'ajaxSearchProducts']);
+        }
+    }
+
+    public static function enqueueSettingsPreviewStyle(string $hook): void
+    {
+        if (!function_exists('oyiso_is_settings_page_hook') || !oyiso_is_settings_page_hook($hook)) {
+            return;
+        }
+        self::enqueueCardStylesheet();
+    }
+
+    private static function enqueueCardStylesheet(): void
+    {
+        $cssFile = __DIR__ . '/assets/post-product-cards.css';
+        $cssUrl = plugin_dir_url(__FILE__) . 'assets/post-product-cards.css';
+        $ver = file_exists($cssFile) ? (string) filemtime($cssFile) : '2.0.0';
+        wp_enqueue_style(self::FRONTEND_STYLE_HANDLE, $cssUrl, [], $ver);
+    }
+
+    public static function enqueueFrontendAssets(): void
+    {
+        if (!is_singular('post')) {
+            return;
+        }
+        $postId = (int) get_queried_object_id();
+        if ($postId <= 0) {
+            return;
+        }
+        $meta = self::getPostMeta($postId);
+        if ($meta['items'] === []) {
+            return;
+        }
+        self::enqueueCardStylesheet();
+    }
+
+    public static function registerMetaBox(): void
+    {
+        add_meta_box(
+            'oyiso-post-product-cards',
+            '文章产品卡片',
+            [self::class, 'renderMetaBox'],
+            'post',
+            'normal',
+            'default'
+        );
+    }
+
+    public static function renderMetaBox(WP_Post $post): void
+    {
+        wp_nonce_field(self::NONCE_ACTION, self::NONCE_FIELD);
+        $meta = self::getPostMeta((int) $post->ID);
+        printf(
+            '<input type="hidden" id="oyiso-ppc-payload" name="%s" value="%s" />',
+            esc_attr(self::PAYLOAD_FIELD),
+            esc_attr(wp_json_encode($meta) ?: '{}')
+        );
+        echo '<div id="oyiso-post-product-cards-root" class="oyiso-ppc-metabox-host"></div>';
+    }
+
+    public static function saveMetaBox(int $postId, WP_Post $post): void
+    {
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+            return;
+        }
+        if (wp_is_post_revision($postId) || $post->post_type !== 'post') {
+            return;
+        }
+        if (empty($_POST[self::NONCE_FIELD]) || !is_string($_POST[self::NONCE_FIELD])) {
+            return;
+        }
+        if (!wp_verify_nonce(wp_unslash($_POST[self::NONCE_FIELD]), self::NONCE_ACTION)) {
+            return;
+        }
+        if (!current_user_can('edit_post', $postId)) {
+            return;
+        }
+        if (!isset($_POST[self::PAYLOAD_FIELD])) {
+            return;
+        }
+
+        $raw = wp_unslash((string) $_POST[self::PAYLOAD_FIELD]);
+        $clean = self::sanitizePostMeta($raw);
+
+        if ($clean['items'] === [] && $clean['placement'] === 'default' && $clean['section_title'] === '') {
+            delete_post_meta($postId, self::META_KEY);
+            return;
+        }
+
+        update_post_meta($postId, self::META_KEY, $clean);
+    }
+
+    public static function enqueueMetaboxAssets(string $hook): void
+    {
+        if (!in_array($hook, ['post.php', 'post-new.php'], true)) {
+            return;
+        }
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if (!$screen || $screen->post_type !== 'post') {
+            return;
+        }
+
+        $baseDir = __DIR__ . '/assets/';
+        $baseUrl = plugin_dir_url(__FILE__) . 'assets/';
+        $assetFile = $baseDir . 'post-product-cards-metabox.asset.php';
+        $asset = file_exists($assetFile) ? (array) require $assetFile : [];
+        $deps = isset($asset['dependencies']) && is_array($asset['dependencies'])
+            ? $asset['dependencies']
+            : ['wp-element'];
+        $jsVer = is_string($asset['version'] ?? null)
+            ? $asset['version']
+            : (file_exists($baseDir . 'post-product-cards-metabox.js') ? (string) filemtime($baseDir . 'post-product-cards-metabox.js') : '2.0.0');
+        $cssVer = file_exists($baseDir . 'post-product-cards-metabox.css') ? (string) filemtime($baseDir . 'post-product-cards-metabox.css') : '2.0.0';
+
+        $styleDeps = [];
+        $osCssFile = dirname(__DIR__, 2) . '/admin/assets/overlayscrollbars.min.css';
+        if (file_exists($osCssFile)) {
+            wp_enqueue_style(
+                'oyiso-overlayscrollbars',
+                plugins_url('../../admin/assets/overlayscrollbars.min.css', __FILE__),
+                [],
+                (string) filemtime($osCssFile)
+            );
+            $styleDeps[] = 'oyiso-overlayscrollbars';
+        }
+
+        wp_enqueue_style(self::METABOX_ASSET_HANDLE, $baseUrl . 'post-product-cards-metabox.css', $styleDeps, $cssVer);
+        wp_enqueue_script(self::METABOX_ASSET_HANDLE, $baseUrl . 'post-product-cards-metabox.js', $deps, $jsVer, true);
+
+        $postId = isset($_GET['post']) && is_numeric($_GET['post']) ? (int) $_GET['post'] : 0;
+        $meta = self::getPostMeta($postId);
+        $hydrated = self::hydrateItemsForAdmin($meta['items']);
+        $settings = self::getSettings();
+
+        wp_localize_script(self::METABOX_ASSET_HANDLE, 'oyisoPostProductCards', [
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'searchAction' => self::AJAX_SEARCH_ACTION,
+            'searchNonce' => wp_create_nonce(self::AJAX_SEARCH_NONCE),
+            'maxItems' => self::MAX_ITEMS,
+            'placement' => $meta['placement'],
+            'sectionTitle' => $meta['section_title'],
+            'globalPlacement' => $settings['placement'],
+            'globalPlacementLabel' => self::getPlacementLabels()[$settings['placement']] ?? '智能穿插',
+            'items' => $hydrated,
+            'shortcode' => '[' . self::SHORTCODE . ']',
+            'settingsUrl' => function_exists('oyiso_get_settings_page_url')
+                ? oyiso_get_settings_page_url() . '#tab=shop/storefront-display'
+                : admin_url('plugins.php?page=oyiso#tab=shop/storefront-display'),
+        ]);
+    }
+
+    /**
+     * Format readable variation attribute pairs for display.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public static function formatVariationAttributes(WC_Product_Variation $variation, ?WC_Product $parent = null): array
+    {
+        $rawAttrs = $variation->get_variation_attributes(false);
+        $result = [];
+        foreach ($rawAttrs as $attrKey => $attrVal) {
+            if (!is_string($attrVal) || $attrVal === '') {
+                continue;
+            }
+            $taxonomy = str_starts_with($attrKey, 'attribute_') ? substr($attrKey, 10) : $attrKey;
+            $label = function_exists('wc_attribute_label')
+                ? (string) wc_attribute_label($taxonomy, $parent ?? $variation)
+                : $taxonomy;
+            $displayVal = $attrVal;
+            if (taxonomy_exists($taxonomy)) {
+                $term = get_term_by('slug', $attrVal, $taxonomy);
+                if ($term instanceof WP_Term) {
+                    $displayVal = $term->name;
+                }
+            }
+            $result[] = [
+                'label' => wp_strip_all_tags($label),
+                'value' => wp_strip_all_tags($displayVal),
+            ];
+        }
+        return $result;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function getProductVariationsSummary(WC_Product $product): array
+    {
+        if (!$product->is_type('variable')) {
+            return [];
+        }
+        $list = [];
+        $childIds = $product->get_children();
+        foreach ($childIds as $vid) {
+            $variation = wc_get_product((int) $vid);
+            if (!$variation instanceof WC_Product_Variation) {
+                continue;
+            }
+            if ($variation->get_status() !== 'publish') {
+                continue;
+            }
+            $attrs = self::formatVariationAttributes($variation, $product);
+            $attrText = implode(' / ', array_map(static fn(array $a): string => $a['value'], $attrs));
+            $imgId = (int) ($variation->get_image_id() ?: $product->get_image_id());
+            $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
+            if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
+                $thumb = (string) wc_placeholder_img_src('thumbnail');
+            }
+            $list[] = [
+                'id' => (int) $variation->get_id(),
+                'label' => $attrText !== '' ? $attrText : ('#' . $variation->get_id()),
+                'attributes' => $attrs,
+                'sku' => (string) $variation->get_sku(),
+                'priceText' => html_entity_decode(wp_strip_all_tags($variation->get_price_html()), ENT_QUOTES, 'UTF-8'),
+                'inStock' => $variation->is_in_stock(),
+                'thumb' => $thumb,
+            ];
+        }
+        return $list;
+    }
+
+    /**
+     * @param list<array{product_id: int, variation_id: int, badge: string}> $items
+     * @return list<array<string, mixed>>
+     */
+    private static function hydrateItemsForAdmin(array $items): array
+    {
+        if (!function_exists('wc_get_product')) {
+            return [];
+        }
+        $hydrated = [];
+        foreach ($items as $entry) {
+            $product = wc_get_product($entry['product_id']);
+            if (!$product instanceof WC_Product || $product->get_status() === 'trash') {
+                continue;
+            }
+            $variation = null;
+            $variationId = $entry['variation_id'];
+            if ($variationId > 0) {
+                $candidate = wc_get_product($variationId);
+                if ($candidate instanceof WC_Product_Variation && (int) $candidate->get_parent_id() === (int) $product->get_id()) {
+                    $variation = $candidate;
+                } else {
+                    $variationId = 0;
+                }
+            }
+
+            $active = $variation ?? $product;
+            $imgId = (int) ($active->get_image_id() ?: $product->get_image_id());
+            $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
+            if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
+                $thumb = (string) wc_placeholder_img_src('thumbnail');
+            }
+            $attrs = $variation instanceof WC_Product_Variation
+                ? self::formatVariationAttributes($variation, $product)
+                : [];
+            $variations = $product->is_type('variable') ? self::getProductVariationsSummary($product) : [];
+
+            $hydrated[] = [
+                'product_id' => (int) $product->get_id(),
+                'variation_id' => $variationId,
+                'badge' => $entry['badge'],
+                'type' => $product->get_type(),
+                'title' => $product->get_name(),
+                'variationLabel' => implode(' / ', array_map(static fn(array $a): string => $a['value'], $attrs)),
+                'sku' => (string) ($active->get_sku() ?: $product->get_sku()),
+                'priceText' => html_entity_decode(wp_strip_all_tags($active->get_price_html()), ENT_QUOTES, 'UTF-8'),
+                'inStock' => $active->is_in_stock(),
+                'thumb' => $thumb,
+                'permalink' => (string) $active->get_permalink(),
+                'variations' => $variations,
+            ];
+        }
+        return $hydrated;
+    }
+
+    public static function ajaxSearchProducts(): void
+    {
+        check_ajax_referer(self::AJAX_SEARCH_NONCE, 'nonce');
+
+        if (!current_user_can('edit_posts')) {
+            wp_send_json_error(['message' => '无权搜索商品。'], 403);
+        }
+        if (!function_exists('wc_get_products')) {
+            wp_send_json_error(['message' => 'WooCommerce 未启用。'], 400);
+        }
+
+        $query = isset($_REQUEST['q']) && is_string($_REQUEST['q']) ? trim(wp_unslash($_REQUEST['q'])) : '';
+        $args = [
+            'status' => ['publish', 'private'],
+            'limit' => 15,
+            'orderby' => 'date',
+            'order' => 'DESC',
+            'return' => 'objects',
+        ];
+        if ($query !== '') {
+            $args['s'] = $query;
+        }
+
+        $found = wc_get_products($args);
+        if (!is_array($found)) {
+            $found = [];
+        }
+
+        // Also match by SKU when query is present
+        if ($query !== '' && function_exists('wc_get_product_id_by_sku')) {
+            $skuId = (int) wc_get_product_id_by_sku($query);
+            if ($skuId > 0) {
+                $skuProd = wc_get_product($skuId);
+                if ($skuProd instanceof WC_Product_Variation) {
+                    $skuProd = wc_get_product((int) $skuProd->get_parent_id());
+                }
+                if ($skuProd instanceof WC_Product && $skuProd->get_status() !== 'trash') {
+                    $exists = false;
+                    foreach ($found as $item) {
+                        if ((int) $item->get_id() === (int) $skuProd->get_id()) {
+                            $exists = true;
+                            break;
+                        }
+                    }
+                    if (!$exists) {
+                        array_unshift($found, $skuProd);
+                    }
+                }
+            }
+        }
+
+        $results = [];
+        foreach ($found as $product) {
+            if (!$product instanceof WC_Product) {
+                continue;
+            }
+            $imgId = (int) $product->get_image_id();
+            $thumb = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'thumbnail') : '';
+            if ($thumb === '' && function_exists('wc_placeholder_img_src')) {
+                $thumb = (string) wc_placeholder_img_src('thumbnail');
+            }
+            $variations = $product->is_type('variable') ? self::getProductVariationsSummary($product) : [];
+
+            $results[] = [
+                'id' => (int) $product->get_id(),
+                'type' => $product->get_type(),
+                'title' => $product->get_name(),
+                'sku' => (string) $product->get_sku(),
+                'priceText' => html_entity_decode(wp_strip_all_tags($product->get_price_html()), ENT_QUOTES, 'UTF-8'),
+                'inStock' => $product->is_in_stock(),
+                'thumb' => $thumb,
+                'permalink' => (string) $product->get_permalink(),
+                'variationCount' => count($variations),
+                'variations' => $variations,
+            ];
+        }
+
+        wp_send_json_success(['products' => $results]);
+    }
+
+    /**
+     * Resolve live WooCommerce product/variation data into a renderable card payload.
+     *
+     * @param array{product_id: int, variation_id: int, badge: string} $entry
+     * @return array<string, mixed>|null
+     */
+    public static function resolveCardData(array $entry): ?array
+    {
+        if (!function_exists('wc_get_product')) {
+            return null;
+        }
+        $product = wc_get_product($entry['product_id']);
+        if (!$product instanceof WC_Product || !in_array($product->get_status(), ['publish', 'private'], true)) {
+            return null;
+        }
+
+        $variation = null;
+        if (!empty($entry['variation_id'])) {
+            $candidate = wc_get_product((int) $entry['variation_id']);
+            if ($candidate instanceof WC_Product_Variation
+                && (int) $candidate->get_parent_id() === (int) $product->get_id()
+                && $candidate->get_status() === 'publish'
+            ) {
+                $variation = $candidate;
+            }
+        }
+
+        $active = $variation ?? $product;
+        $imgId = (int) ($active->get_image_id() ?: $product->get_image_id());
+        $imageUrl = $imgId > 0 ? (string) wp_get_attachment_image_url($imgId, 'woocommerce_thumbnail') : '';
+        if ($imageUrl === '' && $imgId > 0) {
+            $imageUrl = (string) wp_get_attachment_image_url($imgId, 'medium');
+        }
+        if ($imageUrl === '' && function_exists('wc_placeholder_img_src')) {
+            $imageUrl = (string) wc_placeholder_img_src('woocommerce_thumbnail');
+        }
+
+        $attrs = [];
+        $optionCount = 0;
+        if ($variation instanceof WC_Product_Variation) {
+            $attrs = self::formatVariationAttributes($variation, $product);
+        } elseif ($product->is_type('variable')) {
+            $optionCount = count($product->get_visible_children());
+        }
+
+        $discountPercent = 0;
+        if ($active->is_on_sale()) {
+            $reg = (float) $active->get_regular_price();
+            $sale = (float) $active->get_sale_price();
+            if ($reg > 0 && $sale > 0 && $sale < $reg) {
+                $discountPercent = (int) round((($reg - $sale) / $reg) * 100);
+            }
+        }
+
+        $excerptSource = '';
+        if ($variation instanceof WC_Product_Variation && trim((string) $variation->get_description()) !== '') {
+            $excerptSource = (string) $variation->get_description();
+        }
+        if ($excerptSource === '') {
+            $excerptSource = (string) ($product->get_short_description() ?: $product->get_description());
+        }
+        $excerptClean = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags(strip_shortcodes($excerptSource))) ?? '');
+        if (mb_strlen($excerptClean) > 100) {
+            $excerptClean = rtrim(mb_substr($excerptClean, 0, 98)) . '…';
+        }
+
+        return [
+            'product_id' => (int) $product->get_id(),
+            'variation_id' => $variation instanceof WC_Product_Variation ? (int) $variation->get_id() : 0,
+            'title' => $product->get_name(),
+            'url' => (string) $active->get_permalink(),
+            'image' => $imageUrl,
+            'price_html' => (string) $active->get_price_html(),
+            'on_sale' => $active->is_on_sale(),
+            'discount_percent' => $discountPercent,
+            'in_stock' => $active->is_in_stock(),
+            'badge' => $entry['badge'] ?? '',
+            'attributes' => $attrs,
+            'option_count' => $optionCount,
+            'excerpt' => $excerptClean,
+            'sku' => (string) ($active->get_sku() ?: $product->get_sku()),
+        ];
+    }
+
+    /**
+     * Render one or more cards as self-contained semantic HTML.
+     *
+     * @param list<array<string, mixed>> $cards
+     * @param array<string, mixed> $settings
+     */
+    public static function renderCardsHtml(array $cards, array $settings, string $sectionTitle = ''): string
+    {
+        if ($cards === []) {
+            return '';
+        }
+
+        $template = in_array($settings['template'] ?? '', self::TEMPLATES, true) ? (string) $settings['template'] : 'editorial';
+        $theme = ($settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
+        $vars = self::computeAccentVars((string) ($settings['accent'] ?? '#3858e9'));
+        $styleParts = [];
+        foreach ($vars as $k => $v) {
+            $styleParts[] = $k . ':' . $v;
+        }
+        $styleAttr = implode(';', $styleParts);
+
+        $count = count($cards);
+        $layout = $count === 1 ? 'single' : ($template === 'showcase' ? 'grid' : 'stack');
+        $ctaText = trim((string) ($settings['cta_text'] ?? ''));
+        if ($ctaText === '') {
+            $ctaText = self::isChineseLocale() ? '查看商品' : 'Shop Now';
+        }
+        $outOfStockLabel = self::isChineseLocale() ? '暂时缺货' : 'Out of Stock';
+        $optionsTpl = self::isChineseLocale() ? '%d 种规格可选' : '%d Options';
+
+        $targetAttr = !empty($settings['open_new_tab']) ? ' target="_blank"' : '';
+        $relTokens = [];
+        if (!empty($settings['open_new_tab'])) {
+            $relTokens[] = 'noopener';
+        }
+        if (!empty($settings['nofollow'])) {
+            $relTokens[] = 'nofollow';
+            $relTokens[] = 'sponsored';
+        }
+        $relAttr = $relTokens !== [] ? ' rel="' . esc_attr(implode(' ', $relTokens)) . '"' : '';
+
+        $arrowSvg = '<svg class="oyiso-pc-cta-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+
+        $html = sprintf(
+            '<aside class="oyiso-pc-group" data-template="%s" data-theme="%s" data-layout="%s" data-count="%d" style="%s">',
+            esc_attr($template),
+            esc_attr($theme),
+            esc_attr($layout),
+            $count,
+            esc_attr($styleAttr)
+        );
+
+        if ($sectionTitle !== '') {
+            $html .= '<div class="oyiso-pc-group-head"><span class="oyiso-pc-group-title">' . esc_html($sectionTitle) . '</span></div>';
+        }
+
+        $html .= '<div class="oyiso-pc-list">';
+        foreach ($cards as $card) {
+            $url = esc_url((string) ($card['url'] ?? '#'));
+            $title = esc_html((string) ($card['title'] ?? ''));
+            $imgUrl = esc_url((string) ($card['image'] ?? ''));
+            $badge = trim((string) ($card['badge'] ?? ''));
+            $discount = (int) ($card['discount_percent'] ?? 0);
+            $inStock = !array_key_exists('in_stock', $card) || !empty($card['in_stock']);
+            $attrs = is_array($card['attributes'] ?? null) ? $card['attributes'] : [];
+            $optionCount = (int) ($card['option_count'] ?? 0);
+            $excerpt = (string) ($card['excerpt'] ?? '');
+            $priceHtml = (string) ($card['price_html'] ?? '');
+
+            $html .= '<article class="oyiso-pc-card' . ($inStock ? '' : ' is-out-of-stock') . '" data-product-id="' . (int) ($card['product_id'] ?? 0) . '" data-variation-id="' . (int) ($card['variation_id'] ?? 0) . '">';
+
+            // Media
+            $html .= '<a class="oyiso-pc-media" href="' . $url . '"' . $targetAttr . $relAttr . ' aria-label="' . $title . '">';
+            if ($imgUrl !== '') {
+                $html .= '<img class="oyiso-pc-img" src="' . $imgUrl . '" alt="' . $title . '" loading="lazy" decoding="async" />';
+            } else {
+                $html .= '<span class="oyiso-pc-img-placeholder" aria-hidden="true"></span>';
+            }
+            if ($discount > 0) {
+                $html .= '<span class="oyiso-pc-sale-tag">-' . $discount . '%</span>';
+            }
+            $html .= '</a>';
+
+            // Content body
+            $html .= '<div class="oyiso-pc-body">';
+            if ($badge !== '' || !$inStock) {
+                $html .= '<div class="oyiso-pc-badges">';
+                if ($badge !== '') {
+                    $html .= '<span class="oyiso-pc-badge">' . esc_html($badge) . '</span>';
+                }
+                if (!$inStock) {
+                    $html .= '<span class="oyiso-pc-stock-tag">' . esc_html($outOfStockLabel) . '</span>';
+                }
+                $html .= '</div>';
+            }
+
+            $html .= '<a class="oyiso-pc-title" href="' . $url . '"' . $targetAttr . $relAttr . '>' . $title . '</a>';
+
+            if (!empty($settings['show_attributes']) && ($attrs !== [] || $optionCount > 0)) {
+                $html .= '<div class="oyiso-pc-attrs">';
+                if ($attrs !== []) {
+                    foreach ($attrs as $pair) {
+                        $lbl = trim((string) ($pair['label'] ?? ''));
+                        $val = trim((string) ($pair['value'] ?? ''));
+                        if ($val === '') {
+                            continue;
+                        }
+                        $html .= '<span class="oyiso-pc-attr-chip">';
+                        if ($lbl !== '') {
+                            $html .= '<span class="oyiso-pc-attr-key">' . esc_html($lbl) . ':</span> ';
+                        }
+                        $html .= esc_html($val) . '</span>';
+                    }
+                } elseif ($optionCount > 0) {
+                    $html .= '<span class="oyiso-pc-attr-chip oyiso-pc-attr-chip--muted">' . esc_html(sprintf($optionsTpl, $optionCount)) . '</span>';
+                }
+                $html .= '</div>';
+            }
+
+            if (!empty($settings['show_excerpt']) && $excerpt !== '') {
+                $html .= '<p class="oyiso-pc-excerpt">' . esc_html($excerpt) . '</p>';
+            }
+            $html .= '</div>';
+
+            // Footer / Action area (price + CTA)
+            $html .= '<div class="oyiso-pc-footer">';
+            if (!empty($settings['show_price']) && $priceHtml !== '') {
+                $html .= '<div class="oyiso-pc-price">' . wp_kses_post($priceHtml) . '</div>';
+            }
+            $html .= '<a class="oyiso-pc-cta" href="' . $url . '"' . $targetAttr . $relAttr . '><span>' . esc_html($ctaText) . '</span>' . $arrowSvg . '</a>';
+            $html .= '</div>';
+
+            $html .= '</article>';
+        }
+        $html .= '</div></aside>';
+
+        return $html;
+    }
+
+    /**
+     * Find safe top-level closing </p> byte offsets in article HTML (never inside tables, lists, blockquotes, pre, figure, or form).
+     *
+     * @return list<int>
+     */
+    public static function findSafeParagraphEndOffsets(string $content): array
+    {
+        if ($content === '' || stripos($content, '</p>') === false) {
+            return [];
+        }
+
+        $protected = ['table', 'ul', 'ol', 'blockquote', 'pre', 'figure', 'form', 'script', 'style', 'aside'];
+        $pattern = '/<(\/)?(p|table|ul|ol|blockquote|pre|figure|form|script|style|aside)\b[^>]*>/i';
+        if (!preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+
+        $depth = 0;
+        $pStart = -1;
+        $offsets = [];
+
+        foreach ($matches[0] as $i => $full) {
+            $tagHtml = $full[0];
+            $offset = (int) $full[1];
+            $isClosing = $matches[1][$i][0] === '/';
+            $tagName = strtolower($matches[2][$i][0]);
+
+            if (in_array($tagName, $protected, true)) {
+                if ($isClosing) {
+                    $depth = max(0, $depth - 1);
+                } else {
+                    $depth++;
+                }
+                continue;
+            }
+
+            if ($tagName === 'p' && $depth === 0) {
+                if (!$isClosing) {
+                    $pStart = $offset + strlen($tagHtml);
+                } else {
+                    $inner = $pStart >= 0 ? substr($content, $pStart, max(0, $offset - $pStart)) : '';
+                    $cleanInner = trim(html_entity_decode(wp_strip_all_tags($inner), ENT_QUOTES, 'UTF-8'));
+                    // Skip empty/spacer paragraphs (&nbsp; or <br>)
+                    if ($cleanInner !== '' && $cleanInner !== "\u{00A0}") {
+                        $offsets[] = $offset + strlen($tagHtml);
+                    }
+                    $pStart = -1;
+                }
+            }
+        }
+
+        return $offsets;
+    }
+
+    /**
+     * Inject rendered product cards into post HTML according to the chosen insertion rule.
+     *
+     * @param list<array<string, mixed>> $cards
+     * @param array<string, mixed> $settings
+     */
+    public static function injectIntoContent(string $content, array $cards, array $settings, string $placement = 'smart_inline', string $sectionTitle = ''): string
+    {
+        if ($cards === [] || $placement === 'manual_only') {
+            return $content;
+        }
+
+        // If author already used the manual shortcode, respect manual placement and avoid duplicating.
+        if (
+            has_shortcode($content, self::SHORTCODE)
+            || preg_match('/\[' . preg_quote(self::SHORTCODE, '/') . '(?:\s|\])/', $content) === 1
+            || str_contains($content, 'class="oyiso-pc-group"')
+        ) {
+            return $content;
+        }
+
+        $count = count($cards);
+
+        if ($placement === 'before_content') {
+            return self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . $content;
+        }
+
+        if ($placement === 'after_content') {
+            return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
+        }
+
+        $pOffsets = self::findSafeParagraphEndOffsets($content);
+        $pCount = count($pOffsets);
+
+        if ($placement === 'after_first_p') {
+            if ($pCount >= 1) {
+                $pos = $pOffsets[0];
+                return substr($content, 0, $pos) . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . substr($content, $pos);
+            }
+            return self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . $content;
+        }
+
+        // Default: smart_inline
+        // Case 1: Single card -> insert around 40% into the post (after 2nd paragraph) if post has >= 3 paragraphs; otherwise append.
+        if ($count === 1) {
+            if ($pCount >= 3) {
+                $targetIdx = max(1, min($pCount - 2, (int) floor($pCount * 0.4)));
+                $pos = $pOffsets[$targetIdx];
+                return substr($content, 0, $pos) . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle) . "\n" . substr($content, $pos);
+            }
+            return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
+        }
+
+        // Case 2: Multiple cards in a long article (>= count * 2 + 1 safe paragraphs) -> evenly distribute individual cards.
+        if ($pCount >= ($count * 2 + 1)) {
+            $slots = [];
+            $step = $pCount / ($count + 1);
+            for ($i = 0; $i < $count; $i++) {
+                $idx = (int) round(($i + 1) * $step) - 1;
+                $idx = max(0, min($pCount - 1, $idx));
+                if ($slots !== [] && $idx <= end($slots)) {
+                    $idx = min($pCount - 1, end($slots) + 1);
+                }
+                $slots[$i] = $idx;
+            }
+            // Insert from back to front so earlier byte offsets remain valid.
+            $result = $content;
+            for ($i = $count - 1; $i >= 0; $i--) {
+                $pos = $pOffsets[$slots[$i]];
+                $cardHtml = self::renderCardsHtml([$cards[$i]], $settings, '');
+                $result = substr($result, 0, $pos) . "\n" . $cardHtml . "\n" . substr($result, $pos);
+            }
+            return $result;
+        }
+
+        // Case 3: Short/medium post with multiple cards -> group cleanly into a unified showcase at the bottom.
+        return $content . "\n" . self::renderCardsHtml($cards, $settings, $sectionTitle);
+    }
+
+    public static function filterPostContent(string $content): string
+    {
+        if (self::$rendering || is_admin() || !is_singular('post') || !in_the_loop() || !is_main_query()) {
+            return $content;
+        }
+        $postId = (int) get_the_ID();
+        if ($postId <= 0) {
+            return $content;
+        }
+        $meta = self::getPostMeta($postId);
+        if ($meta['items'] === []) {
+            return $content;
+        }
+
+        self::$rendering = true;
+        try {
+            $settings = self::getSettings();
+            $placement = $meta['placement'] !== 'default' ? $meta['placement'] : (string) $settings['placement'];
+            $sectionTitle = $meta['section_title'] !== '' ? $meta['section_title'] : (string) $settings['section_title'];
+
+            $cards = [];
+            foreach ($meta['items'] as $entry) {
+                $resolved = self::resolveCardData($entry);
+                if ($resolved !== null) {
+                    $cards[] = $resolved;
+                }
+            }
+            if ($cards === []) {
+                return $content;
+            }
+
+            return self::injectIntoContent($content, $cards, $settings, $placement, $sectionTitle);
+        } finally {
+            self::$rendering = false;
+        }
+    }
+
+    /** @param array<string, mixed>|string $atts */
+    public static function renderShortcode(array|string $atts = []): string
+    {
+        $postId = (int) get_the_ID();
+        if ($postId <= 0) {
+            return '';
+        }
+        $meta = self::getPostMeta($postId);
+        if ($meta['items'] === []) {
+            return '';
+        }
+
+        $parsed = shortcode_atts(['index' => '0'], is_array($atts) ? $atts : [], self::SHORTCODE);
+        $index = (int) $parsed['index'];
+        $settings = self::getSettings();
+        $sectionTitle = $meta['section_title'] !== '' ? $meta['section_title'] : (string) $settings['section_title'];
+
+        self::enqueueCardStylesheet();
+
+        $cards = [];
+        foreach ($meta['items'] as $entry) {
+            $resolved = self::resolveCardData($entry);
+            if ($resolved !== null) {
+                $cards[] = $resolved;
+            }
+        }
+        if ($cards === []) {
+            return '';
+        }
+
+        if ($index > 0) {
+            if (!isset($cards[$index - 1])) {
+                return '';
+            }
+            return self::renderCardsHtml([$cards[$index - 1]], $settings, '');
+        }
+
+        return self::renderCardsHtml($cards, $settings, $sectionTitle);
+    }
+
+    /** @return array<string, mixed> */
+    public static function templateWidgetData(): array
+    {
+        $settings = self::getSettings();
+        return [
+            'channel' => 'post-product-cards',
+            'default' => 'editorial',
+            'theme' => $settings['theme'],
+            'accent' => $settings['accent'],
+            'templates' => self::getTemplateDefinitions(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function accentWidgetData(): array
+    {
+        $settings = self::getSettings();
+        return [
+            'channel' => 'post-product-cards',
+            'default' => '#3858e9',
+            'theme' => $settings['theme'],
+            'presets' => [
+                ['color' => '#3858e9', 'label' => '橘子钴蓝'],
+                ['color' => '#18181b', 'label' => '曜石黑'],
+                ['color' => '#0f766e', 'label' => '深青'],
+                ['color' => '#059669', 'label' => '翠绿'],
+                ['color' => '#d97706', 'label' => '琥珀'],
+                ['color' => '#e11d48', 'label' => '绯红'],
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function previewWidgetData(): array
+    {
+        $settings = self::getSettings();
+        $sampleCards = self::buildPreviewSampleCards();
+        return [
+            'channel' => 'post-product-cards',
+            'settingsRoot' => 'oyiso[' . self::OPTION_SETTINGS . ']',
+            'defaults' => self::getDefaults(),
+            'initial' => $settings,
+            'templates' => self::TEMPLATES,
+            'samples' => $sampleCards,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function buildPreviewSampleCards(): array
+    {
+        $samples = [];
+        if (function_exists('wc_get_products')) {
+            $products = wc_get_products(['status' => 'publish', 'limit' => 2, 'return' => 'objects']);
+            foreach ($products as $prod) {
+                if (!$prod instanceof WC_Product) {
+                    continue;
+                }
+                $varId = 0;
+                if ($prod->is_type('variable')) {
+                    $children = $prod->get_visible_children();
+                    if (!empty($children)) {
+                        $varId = (int) $children[0];
+                    }
+                }
+                $resolved = self::resolveCardData([
+                    'product_id' => (int) $prod->get_id(),
+                    'variation_id' => $varId,
+                    'badge' => $samples === [] ? (self::isChineseLocale() ? '编辑推荐' : 'Editor Pick') : '',
+                ]);
+                if ($resolved !== null) {
+                    $samples[] = $resolved;
+                }
+            }
+        }
+
+        if (count($samples) < 2) {
+            $currency = function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '$';
+            if ($samples === []) {
+                $samples[] = [
+                    'product_id' => 0,
+                    'variation_id' => 0,
+                    'title' => 'Aura Pro Wireless Studio',
+                    'url' => '#preview',
+                    'image' => '',
+                    'price_html' => '<del aria-hidden="true"><span class="woocommerce-Price-amount amount">' . esc_html($currency) . '129.00</span></del> <ins><span class="woocommerce-Price-amount amount">' . esc_html($currency) . '99.00</span></ins>',
+                    'on_sale' => true,
+                    'discount_percent' => 23,
+                    'in_stock' => true,
+                    'badge' => self::isChineseLocale() ? '编辑推荐' : 'Editor Pick',
+                    'attributes' => [['label' => 'Color', 'value' => 'Midnight Slate']],
+                    'option_count' => 0,
+                    'excerpt' => 'Lightweight precision build with long-lasting battery and crisp balanced profile.',
+                ];
+            }
+            $samples[] = [
+                'product_id' => 0,
+                'variation_id' => 0,
+                'title' => 'Nordic Ceramic Pour-Over Kit',
+                'url' => '#preview',
+                'image' => '',
+                'price_html' => '<span class="woocommerce-Price-amount amount">' . esc_html($currency) . '58.00</span>',
+                'on_sale' => false,
+                'discount_percent' => 0,
+                'in_stock' => true,
+                'badge' => '',
+                'attributes' => [],
+                'option_count' => 4,
+                'excerpt' => 'Matte stoneware dripper paired with borosilicate server for daily brewing.',
+            ];
+        }
+
+        return $samples;
+    }
+}
+
+Oyiso_WC_Post_Product_Cards::register();

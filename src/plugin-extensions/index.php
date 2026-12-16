@@ -54,6 +54,8 @@ add_action('plugins_loaded', function () {
     require_once __DIR__ . '/woocommerce-variation-inline/index.php';
     require_once __DIR__ . '/woocommerce-variation-swatches/index.php';
     require_once __DIR__ . '/woocommerce-variation-swatches/settings.php';
+    require_once __DIR__ . '/woocommerce-post-product-cards/index.php';
+    require_once __DIR__ . '/woocommerce-post-product-cards/settings.php';
     require_once __DIR__ . '/woocommerce-shipping-maintenance/index.php';
     require_once __DIR__ . '/woocommerce-shipping-maintenance/settings.php';
     require_once __DIR__ . '/woocommerce-checkout-maintenance/index.php';
@@ -72,6 +74,9 @@ add_action('plugins_loaded', static function (): void {
     $storefront_fields = [];
     if (function_exists('oyiso_wc_variation_swatches_get_fields')) {
         $storefront_fields = array_merge($storefront_fields, oyiso_wc_variation_swatches_get_fields());
+    }
+    if (function_exists('oyiso_wc_post_product_cards_get_fields')) {
+        $storefront_fields = array_merge($storefront_fields, oyiso_wc_post_product_cards_get_fields());
     }
     if (function_exists('oyiso_compliance_popup_get_fields')) {
         $storefront_fields = array_merge($storefront_fields, oyiso_compliance_popup_get_fields());

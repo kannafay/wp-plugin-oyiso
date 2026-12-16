@@ -26,6 +26,10 @@ const TARGETS = {
     entry: 'src/wp-optimize/gutenberg-editor/ui/post-editor.jsx',
     bundle: 'src/wp-optimize/gutenberg-editor/assets/post-editor',
   },
+  'post-product-cards': {
+    entry: 'src/plugin-extensions/woocommerce-post-product-cards/ui/metabox.jsx',
+    bundle: 'src/plugin-extensions/woocommerce-post-product-cards/assets/post-product-cards-metabox',
+  },
 };
 const targetKey = process.argv[2] && TARGETS[process.argv[2]] ? process.argv[2] : 'agent';
 const target = TARGETS[targetKey];

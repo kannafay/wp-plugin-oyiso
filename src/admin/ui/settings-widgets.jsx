@@ -987,6 +987,10 @@ import {
     CheckoutMaintenanceTemplateWidget,
 } from './checkout-maintenance-widgets';
 import { CompliancePopupPreviewWidget } from './compliance-popup-widgets';
+import {
+    PostProductCardsPreviewWidget,
+    PostProductCardsTemplateWidget,
+} from './post-product-cards-widgets';
 import { RegistrationCaptchaPreviewWidget } from './registration-captcha-preview-widget';
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
@@ -1017,12 +1021,21 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
         return <CheckoutMaintenanceTemplateWidget field={field} revertEpoch={revertEpoch} />;
     }
-    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent' || field.widget === 'registration-captcha-accent') {
+    if (field.widget === 'post-product-cards-template') {
+        return <PostProductCardsTemplateWidget field={field} revertEpoch={revertEpoch} />;
+    }
+    if (
+        field.widget === 'checkout-maintenance-accent'
+        || field.widget === 'compliance-popup-accent'
+        || field.widget === 'registration-captcha-accent'
+        || field.widget === 'post-product-cards-accent'
+    ) {
         return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
     }
     if (field.widget === 'color-picker') return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} broadcast={false} />;
     if (field.widget === 'checkout-maintenance-preview') return <CheckoutMaintenancePreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'compliance-popup-preview') return <CompliancePopupPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
+    if (field.widget === 'post-product-cards-preview') return <PostProductCardsPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'registration-captcha-preview') return <RegistrationCaptchaPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     return null;
 }
