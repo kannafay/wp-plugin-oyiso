@@ -100,8 +100,8 @@ const contentProposal = (extra = {}) => ({ id: 'content-latest', post_id: 7, pos
 
 function fixture(t, router = () => undefined, settings = {}, before = () => {}, view = {}) {
     const navigation = '<div id="oyiso-settings-app"></div><nav id="oyiso-settings-nav" class="oyiso-settings-nav"></nav>';
-    const content = view.nativeNavigation ? `<section class="oyiso-settings-section" data-section-id="ai-agent/agent-model"><h2>模型配置</h2>${markup.connection}${markup.launcher}</section><section class="oyiso-settings-section" data-section-id="ai-agent/agent-records" hidden>${markup.history}</section>` : markup.history + markup.connection;
-    const schema = { menu: [{ id: 'ai-agent', title: 'AI Agent', pages: [{ id: 'ai-agent/agent-model', title: '模型配置' }, { id: 'ai-agent/agent-records', title: '对话记录' }] }], fields: markup.controls, tabs: [] };
+    const content = view.nativeNavigation ? `<section class="oyiso-settings-section" data-section-id="ai-agent/agent-model"><h2>模型配置</h2>${markup.connection}${markup.launcher}</section><section class="oyiso-settings-section" data-section-id="ai-agent/agent-personalization" hidden><h2>个性化</h2></section><section class="oyiso-settings-section" data-section-id="ai-agent/agent-tools" hidden><h2>工具权限</h2></section><section class="oyiso-settings-section" data-section-id="ai-agent/agent-records" hidden>${markup.history}</section>` : markup.history + markup.connection;
+    const schema = { menu: [{ id: 'ai-agent', title: 'AI Agent', pages: [{ id: 'ai-agent/agent-model', title: '模型配置' }, { id: 'ai-agent/agent-personalization', title: '个性化' }, { id: 'ai-agent/agent-tools', title: '工具权限' }, { id: 'ai-agent/agent-records', title: '对话记录' }] }], fields: markup.controls, tabs: [] };
     const schemaMarkup = view.nativeNavigation ? `<script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>` : "";
     const settingsMarkup = `<div class="oyiso-settings" data-unique="oyiso"><form id="oyiso-settings-form">${navigation}<div class="oyiso-settings-content">${content}</div><input name="oyiso[agent_deepseek_url]" value="https://api.deepseek.com" data-agent-connection="deepseek"><input name="oyiso[agent_deepseek_model]" value="deepseek-flash" data-agent-connection="deepseek"><input type="password" name="oyiso[agent_deepseek_key]" data-agent-connection="deepseek"><input type="checkbox" name="oyiso[agent_deepseek_key_clear]" data-agent-connection="deepseek"></form>${schemaMarkup}</div>`;
     const dom = new JSDOM(`${view.globalOnly ? '<div id="wpcontent">仪表盘</div>' : settingsMarkup}${markup.panel}`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only', pretendToBeVisual: true });
@@ -671,7 +671,7 @@ test('history is directly accessible in the toolbar and settings retain keyboard
     const settings = openSettings(f);
     const toggle = f.$('[data-agent-settings-toggle]');
     await settle();
-    for (const selector of ['[data-agent-layout-choice="left"]', '[data-agent-reset]']) {
+    for (const selector of ['[data-agent-layout-choice="floating"]', '[data-agent-layout-choice="left"]', '[data-agent-reset]', '[data-agent-launcher-toggle]', 'a[aria-label="模型配置"]', 'a[aria-label="个性化"]', 'a[aria-label="工具权限"]']) {
         assert.equal(settings.contains(f.$(selector)), true);
         assert.ok(f.$(selector).querySelector('svg.lucide'));
         assert.ok(f.$(selector).textContent.trim());
@@ -685,7 +685,7 @@ test('history is directly accessible in the toolbar and settings retain keyboard
     assert.equal(settingsOpen(f), true);
     menuKey(f, 'ArrowDown');
     await settle();
-    assertFocused(f, '[data-agent-layout-choice="right"]');
+    assertFocused(f, '[data-agent-layout-choice="left"]');
     menuKey(f, 'Escape');
     await settle();
     assert.equal(settingsOpen(f), false);
@@ -2983,7 +2983,10 @@ test('failed settings saves preserve unsaved keys and connection tests show erro
 });
 
 test('panel resize changes split width, persists it and supports keyboard limits', async t => {
-    const f = fixture(t, undefined, {}, geometry);
+    const f = fixture(t, undefined, {}, window => {
+        geometry(window);
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:layout', 'docked');
+    });
     const handle = f.$('[data-agent-resize]');
     assert.equal(handle.getAttribute('aria-valuenow'), '544');
     pointer(f, handle, 'pointerdown', 1056, 400);
@@ -3097,6 +3100,7 @@ test('fullscreen tracks viewport changes and restores saved geometry after tempo
 test('fullscreen from a split panel restores its side and width on Escape and yields to layout changes', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         window.localStorage.setItem(windowKey + ':side', 'left');
         window.localStorage.setItem(windowKey + ':width', '700');
     }, { globalOnly: true });
@@ -3148,14 +3152,22 @@ test('resetting a fullscreen panel restores default geometry and preserves the f
     assert.equal(f.$('#oyiso-agent-prompt').value, '恢复全屏布局时保留');
 });
 
-test('layout menu supports both split sides, keyboard navigation, dismissal and saved side restoration', async t => {
+test('layout menu defaults to floating segmented first, supports split sides, keyboard navigation, dismissal and saved side restoration', async t => {
     const f = fixture(t, undefined, {}, geometry, { globalOnly: true });
+    assert.equal(f.$('#oyiso-agent-panel').hasAttribute('data-agent-window'), true);
+    assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, undefined);
     openSettings(f);
     await settle();
     const menu = f.$('[data-agent-layout-menu]');
     assert.equal(settingsOpen(f), true);
     assert.equal(menu.querySelectorAll('button').length, 4);
+    assert.deepEqual([...menu.querySelectorAll('.oyiso-agent-layout-segmented [data-agent-layout-choice]')].map(el => el.dataset.agentLayoutChoice), ['floating', 'left', 'right']);
+    assert.equal(menu.querySelector('.oyiso-agent-layout-segmented [data-agent-reset]'), null);
+    assert.ok(menu.querySelector('.oyiso-agent-layout-reset[data-agent-reset]'));
+    assert.equal(f.$('[data-agent-layout-choice="floating"]').getAttribute('aria-checked'), 'true');
     assert.equal(menu.querySelector('[aria-haspopup]'), null);
+    assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'floating');
+    menuKey(f, 'ArrowRight');
     assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'left');
     menuKey(f, 'ArrowRight');
     assert.equal(f.window.document.activeElement.dataset.agentLayoutChoice, 'right');
@@ -3165,6 +3177,7 @@ test('layout menu supports both split sides, keyboard navigation, dismissal and 
     assert.equal(settingsOpen(f), false);
     assert.equal(f.$('#oyiso-agent-panel').dataset.agentDock, 'left');
     assert.equal(f.window.localStorage.getItem(windowKey + ':side'), 'left');
+    assert.equal(f.window.localStorage.getItem(windowKey + ':layout'), 'docked');
     await settle();
     openSettings(f);
     assert.equal(f.$('[data-agent-layout-choice="left"]').getAttribute('aria-checked'), 'true');
@@ -3179,6 +3192,7 @@ test('layout menu supports both split sides, keyboard navigation, dismissal and 
     assert.equal(settingsOpen(f), false);
     const restored = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         window.localStorage.setItem(windowKey + ':side', 'left');
     }, { globalOnly: true });
     assert.equal(restored.$('#oyiso-agent-panel').dataset.agentDock, 'left');
@@ -3195,6 +3209,7 @@ test('layout menu supports both split sides, keyboard navigation, dismissal and 
 test('narrow windows report the floating fallback and disable split choices until there is enough room', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window, 1023, 900); window.document.body.classList.add('block-editor-page');
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         window.localStorage.setItem(windowKey + ':side', 'left');
     }, { globalOnly: true });
     const panel = f.$('#oyiso-agent-panel');
@@ -3262,6 +3277,7 @@ test('frontend docking reserves page space and restores it for floating, closed 
     let original; let content;
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         const document = window.document;
         document.body.classList.add('wd', 'admin-bar', 'oyiso-agent-frontend');
         document.body.insertAdjacentHTML('afterbegin', '<div id="wpadminbar"></div><div class="wd-page-wrapper website-wrapper"><header class="whb-header whb-sticked"><div class="whb-main-header">Sticky header</div></header><main id="storefront-content"><section class="wd-section-stretch">Full width section</section><div class="alignfull">Full width block</div><button type="button">Keep storefront events</button></main></div><div class="whb-sticky-header whb-clone whb-main-header whb-sticked">Cloned header</div>');
@@ -3310,6 +3326,7 @@ test('frontend docking reserves page space and restores it for floating, closed 
 test('block editor split modes leave room for the native editor in normal and fullscreen editing', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         const document = window.document;
         document.body.classList.add('js', 'block-editor-page', 'admin-bar', 'auto-fold');
         document.body.insertAdjacentHTML('afterbegin', '<div id="wpadminbar"></div><div id="adminmenumain"><div id="adminmenuback"></div><div id="adminmenuwrap"></div></div><div id="editor"><div class="interface-interface-skeleton editor-editor-interface"><div class="interface-interface-skeleton__editor"><header>Native editor header</header><main>Unsaved article content</main><aside>Document settings</aside></div></div></div><div id="wpfooter"></div>');
@@ -3362,6 +3379,7 @@ test('split layout separates the full-height assistant from the native WordPress
     let desktopCss;
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
         const document = window.document;
         document.body.classList.add('admin-bar', 'sticky-menu');
         document.body.insertAdjacentHTML('afterbegin', '<div id="wpadminbar"></div><div id="adminmenumain"><div id="adminmenuback"></div><div id="adminmenuwrap"></div></div><div id="wpfooter"></div>');
@@ -3790,6 +3808,7 @@ test('saved width and edge position adapt to narrow viewports without losing pre
     const key = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/';
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem(key + ':layout', 'docked');
         window.localStorage.setItem(key + ':width', '700');
         window.localStorage.setItem(key + ':position', JSON.stringify({ x: 1, y: 0.5, edge: 'right' }));
     }, { closed: true, globalOnly: true });
@@ -3818,7 +3837,10 @@ test('saved width and edge position adapt to narrow viewports without losing pre
 });
 
 test('escape and lost pointer capture restore geometry and release drag state', async t => {
-    const f = fixture(t, undefined, {}, geometry);
+    const f = fixture(t, undefined, {}, window => {
+        geometry(window);
+        window.localStorage.setItem(windowKey + ':layout', 'docked');
+    });
     const handle = f.$('[data-agent-resize]');
     pointer(f, handle, 'pointerdown', 1056, 400);
     pointer(f, f.window.document, 'pointermove', 900, 400, { id: 2 });
@@ -3870,6 +3892,7 @@ test('launcher keyboard movement can leave an edge and touch cancellation does n
 test('invalid geometry preferences and unavailable storage keep the launcher usable', async t => {
     const f = fixture(t, undefined, {}, window => {
         geometry(window);
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:layout', 'docked');
         window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:width', 'NaN');
         window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:position', '{invalid');
     }, { closed: true, globalOnly: true });
@@ -3897,6 +3920,15 @@ test('settings shortcut uses native tab navigation and resets page scroll', asyn
     assert.equal(f.$('.oyiso-settings-nav [data-tab-id="ai-agent/agent-model"]').getAttribute('aria-current'), 'page');
     assert.equal(scrolls.at(-1).top, 0);
     assert.equal(f.calls.some(call => call.route.endsWith('/cancel')), false);
+    for (const [label, tab] of [['个性化', 'ai-agent/agent-personalization'], ['工具权限', 'ai-agent/agent-tools']]) {
+        f.$('#oyiso-agent-launcher').click();
+        openSettings(f);
+        f.click(`a[aria-label="${label}"]`); await settle();
+        assert.equal(f.$('#oyiso-agent-panel').hidden, true);
+        assert.equal(f.window.location.hash, `#tab=${tab}`);
+        assert.equal(f.$(`[data-section-id="${tab}"]`).hidden, false);
+        assert.equal(f.$(`.oyiso-settings-nav [data-tab-id="${tab}"]`).getAttribute('aria-current'), 'page');
+    }
 });
 
 test('conversation shortcut opens panel history without switching native tabs or changing the URL', async t => {
@@ -3919,6 +3951,8 @@ test('settings shortcut closes the panel before normal navigation from another a
     const f = fixture(t, undefined, {}, window => window.history.replaceState(null, '', '/wp-admin/edit.php?post_type=product'), { globalOnly: true });
     openSettings(f);
     const link = f.$('a[aria-label="模型配置"]');
+    const personalizationLink = f.$('a[aria-label="个性化"]');
+    const toolsLink = f.$('a[aria-label="工具权限"]');
     let prevented;
     f.window.document.addEventListener('click', event => {
         prevented = event.defaultPrevented;
@@ -3929,7 +3963,49 @@ test('settings shortcut closes the panel before normal navigation from another a
     assert.equal(f.$('#oyiso-agent-panel').hidden, true);
     assert.equal(f.window.localStorage.getItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/:open'), '0');
     assert.equal(new URL(link.href).hash, '#tab=ai-agent/agent-model');
+    assert.equal(new URL(personalizationLink.href).hash, '#tab=ai-agent/agent-personalization');
+    assert.equal(new URL(toolsLink.href).hash, '#tab=ai-agent/agent-tools');
     assert.equal(f.calls.some(call => call.route.endsWith('/cancel')), false);
+});
+
+test('floating composer dynamically reserves bottom message padding as composer height changes', async t => {
+    let composerHeight = 108;
+    let resizeCallback = null;
+    const f = fixture(t, undefined, {}, window => {
+        geometry(window);
+        window.ResizeObserver = class {
+            constructor(cb) { this.cb = cb; }
+            observe(target) { if (target.classList?.contains('oyiso-agent-composer')) resizeCallback = this.cb; }
+            disconnect() {}
+        };
+    });
+    const panel = f.$('#oyiso-agent-panel');
+    const area = f.$('.oyiso-agent-composer');
+    const scroll = f.$('.oyiso-agent-scroll');
+    area.getBoundingClientRect = () => ({ width: 460, height: composerHeight, top: 0, left: 0, right: 460, bottom: composerHeight });
+    let scrollTop = 400;
+    Object.defineProperty(scroll, 'scrollHeight', { get: () => 500 + composerHeight, configurable: true });
+    Object.defineProperty(scroll, 'clientHeight', { get: () => 200, configurable: true });
+    Object.defineProperty(scroll, 'scrollTop', { get: () => scrollTop, set: value => { scrollTop = value; }, configurable: true });
+
+    // Initial height sync via ResizeObserver
+    resizeCallback?.();
+    assert.equal(panel.style.getPropertyValue('--oyiso-agent-composer-height'), '108px');
+
+    // When scrolled near bottom and composer grows taller, reserved height updates and stays pinned to bottom
+    scrollTop = 408;
+    composerHeight = 186;
+    f.$('#oyiso-agent-prompt').value = 'line1\nline2\nline3\nline4';
+    f.$('#oyiso-agent-prompt').dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    assert.equal(panel.style.getPropertyValue('--oyiso-agent-composer-height'), '186px');
+    assert.equal(scrollTop, 686);
+
+    // When scrolled far up, composer growth still updates reserved height without hijacking scroll position
+    scrollTop = 40;
+    composerHeight = 224;
+    resizeCallback?.();
+    assert.equal(panel.style.getPropertyValue('--oyiso-agent-composer-height'), '224px');
+    assert.equal(scrollTop, 40);
 });
 
 test('proposal cards stay with their original reply while later messages and refreshes leave them in place', async t => {
@@ -4218,7 +4294,8 @@ test('mobile viewports switch AI assistant to a bottom sheet with backdrop tap-t
     assert.equal(backdrop.hidden, true);
     assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-open'), false);
     assert.equal(f.window.document.body.classList.contains('oyiso-agent-sheet-mode'), false);
-    assert.equal(panel.dataset.agentDock, 'right');
+    assert.equal(panel.hasAttribute('data-agent-window'), true);
+    assert.equal(panel.dataset.agentDock, undefined);
 });
 
 test('mobile bottom sheet handle supports upward rubber-band lift, snap-back, cancel, and downward drag-to-dismiss', async t => {

@@ -194,6 +194,8 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
     const pendingObservers = new Map();
     let current = 0;
     let disabled = !!prompt.disabled;
+    let lastComposerHeight = 0;
+    let lastComposerWidth = 0;
 
     const observer = window.IntersectionObserver
         ? new IntersectionObserver(entries => {
@@ -237,9 +239,22 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         });
     }
 
+    function syncInset(forcePinned = false) {
+        const scroll = panel.querySelector('.oyiso-agent-scroll');
+        const pinned = forcePinned === true || !!(scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
+        const rect = area.getBoundingClientRect();
+        const measured = Math.ceil(rect.height || area.offsetHeight || 0);
+        if (rect.width > 0) lastComposerWidth = Math.round(rect.width);
+        if (measured > 0 && measured !== lastComposerHeight) {
+            lastComposerHeight = measured;
+            panel.style.setProperty('--oyiso-agent-composer-height', `${measured}px`);
+        }
+        if (pinned && scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
     function resize(forcePinned = false) {
         const scroll = panel.querySelector('.oyiso-agent-scroll');
-        const pinned = forcePinned || (scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
+        const pinned = forcePinned === true || !!(scroll && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90);
         prompt.style.height = '0px';
         const style = getComputedStyle(prompt);
         const min = parseFloat(style.minHeight) || 21;
@@ -247,7 +262,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         const height = Math.max(min, Math.min(prompt.scrollHeight + 2, max));
         prompt.style.height = `${height}px`;
         prompt.style.overflowY = prompt.scrollHeight + 2 > max ? 'auto' : 'hidden';
-        if (pinned && scroll) scroll.scrollTop = scroll.scrollHeight;
+        syncInset(pinned);
     }
 
     function getDraftUrl(file) {
@@ -468,9 +483,21 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         event.preventDefault();
         add([...event.dataTransfer.files]);
     });
-    prompt.addEventListener('input', resize);
-    window.addEventListener('resize', resize);
-    if (window.ResizeObserver) new ResizeObserver(resize).observe(area);
+    prompt.addEventListener('input', () => resize());
+    window.addEventListener('resize', () => resize());
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+            const rect = area.getBoundingClientRect();
+            const width = Math.round(rect.width || 0);
+            if (width > 0 && width !== lastComposerWidth) {
+                lastComposerWidth = width;
+                resize();
+            } else {
+                syncInset();
+            }
+        }).observe(area);
+    }
+    syncInset(false);
     window.addEventListener('pagehide', event => {
         if (event.persisted) return;
         syncFiles([]);
@@ -484,6 +511,7 @@ export function createAgentComposer({ panel, prompt, key, api, notice }) {
         switchTo,
         clear,
         resize,
+        syncInset,
         syncFiles,
         setDisabled,
         size: formatSize,

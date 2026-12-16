@@ -2,7 +2,7 @@ import { createPortal, createRoot, flushSync, useSyncExternalStore } from '@word
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, SlidersHorizontal, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, ShieldCheck, SlidersHorizontal, UserCog, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
 import { AgentTooltip, IconButton, PanelLayout } from './panel-layout';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
@@ -13,10 +13,22 @@ import { createAgentComposer } from './composer';
 import { createAgentHistory } from './history';
 
 const layouts = [
+    { value: 'floating', label: '悬浮', name: '悬浮窗', Icon: PanelsTopLeft },
     { value: 'left', label: '左侧', name: '左侧分屏', Icon: PanelLeft },
     { value: 'right', label: '右侧', name: '右侧分屏', Icon: PanelRight },
-    { value: 'floating', label: '悬浮', name: '悬浮窗', Icon: PanelsTopLeft },
 ];
+const settingsLinks = [
+    { tab: 'ai-agent/agent-model', label: '模型配置', Icon: SlidersHorizontal },
+    { tab: 'ai-agent/agent-personalization', label: '个性化', Icon: UserCog },
+    { tab: 'ai-agent/agent-tools', label: '工具权限', Icon: ShieldCheck },
+];
+
+function settingsTabUrl(baseUrl, tabId) {
+    if (!baseUrl) return `#tab=${tabId}`;
+    const hashIndex = baseUrl.indexOf('#');
+    const prefix = hashIndex === -1 ? baseUrl : baseUrl.slice(0, hashIndex);
+    return `${prefix}#tab=${tabId}`;
+}
 const menuButton = <button type="button" />;
 const emptyActions = {};
 const defaultContext = {
@@ -48,6 +60,7 @@ function moveMenuFocus(event) {
 }
 
 function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
+    const activeLayoutIndex = Math.max(0, layouts.findIndex(item => item.value === view.layout));
     return (
         <Menu.Root modal={false} open={view.settingsOpen} onOpenChange={open => update({ settingsOpen: open && getSnapshot().panelOpen })}>
             <AgentTooltip content="设置" side="bottom" disabled={view.settingsOpen}>
@@ -57,7 +70,12 @@ function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
             </AgentTooltip>
             <DropdownMenuContent id="oyiso-agent-settings-menu" data-agent-settings-menu aria-label="助手设置" onKeyDown={moveMenuFocus}>
                 <Menu.Group className="oyiso-agent-layout-grid" data-agent-layout-menu aria-label="窗口布局">
-                    <Menu.RadioGroup value={view.layout}>
+                    <Menu.RadioGroup
+                        value={view.layout}
+                        className="oyiso-agent-layout-segmented"
+                        style={{ '--oyiso-layout-index': activeLayoutIndex }}
+                    >
+                        <span className="oyiso-agent-layout-slider" aria-hidden="true" />
                         {layouts.map(({ value, label, name, Icon }) => (
                             <Menu.RadioItem key={value} value={value} data-agent-layout-choice={value}
                                 disabled={value !== 'floating' && !view.canSplit} aria-label={name}
@@ -67,17 +85,20 @@ function AssistantSettings({ view, modelUrl, getSnapshot, update, actions }) {
                             </Menu.RadioItem>
                         ))}
                     </Menu.RadioGroup>
-                    <Menu.Item render={menuButton} nativeButton data-agent-reset aria-label="恢复默认大小和位置" title="重置窗口" onClick={actions.reset}>
+                    <Menu.Item render={menuButton} nativeButton data-agent-reset className="oyiso-agent-layout-reset" aria-label="恢复默认大小和位置" title="重置窗口" onClick={actions.reset}>
                         <RotateCcw aria-hidden="true" /><span>重置</span>
                     </Menu.Item>
                 </Menu.Group>
                 <Menu.CheckboxItem render={menuButton} nativeButton checked={view.showLauncher} closeOnClick={false}
                     disabled={!view.enabled} onCheckedChange={visible => actions.setLauncherVisible(visible)} data-agent-launcher-toggle>
-                    <span>显示悬浮球</span><span className="oyiso-agent-launcher-switch" aria-hidden="true" />
+                    <MessageCircle aria-hidden="true" /><span>显示悬浮球</span><span className="oyiso-agent-launcher-switch" aria-hidden="true" />
                 </Menu.CheckboxItem>
-                <Menu.LinkItem href={modelUrl} className="oyiso-agent-settings-link" aria-label="模型配置" data-agent-tab="ai-agent/agent-model" onClick={actions.modelSettings}>
-                    <SlidersHorizontal aria-hidden="true" /><span>模型配置</span>
-                </Menu.LinkItem>
+                <Menu.Separator className="oyiso-agent-settings-separator" />
+                {settingsLinks.map(({ tab, label, Icon }) => (
+                    <Menu.LinkItem key={tab} href={settingsTabUrl(modelUrl, tab)} className="oyiso-agent-settings-link" aria-label={label} data-agent-tab={tab} onClick={actions.modelSettings}>
+                        <Icon aria-hidden="true" /><span>{label}</span><ChevronRight className="oyiso-agent-settings-chevron" aria-hidden="true" />
+                    </Menu.LinkItem>
+                ))}
             </DropdownMenuContent>
         </Menu.Root>
     );
@@ -168,7 +189,7 @@ if (panel && launcher) {
     let snapshot = {
         enabled: false, showLauncher: true, panelOpen: false, historyOpen: false,
         fullscreen: false, refreshing: false, newDisabled: true, refreshDisabled: true,
-        settingsOpen: false, launcherMenuOpen: false, canSplit: false, layout: 'right',
+        settingsOpen: false, launcherMenuOpen: false, canSplit: false, layout: 'floating',
         modelGroups: [], selectedModel: '', modelLabel: '暂无可用模型', modelMenuOpen: false, modelDisabled: true,
         active: false, sending: false, stopping: false, sendDisabled: true, promptDisabled: true,
         legacyProposalsHidden: true,

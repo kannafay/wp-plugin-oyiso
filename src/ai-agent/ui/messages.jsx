@@ -52,7 +52,9 @@ function handleProgressToggle(event, isLatest) {
         }
         const scrollRect = scroll.getBoundingClientRect();
         const detailsRect = details.getBoundingClientRect();
-        const overflow = detailsRect.bottom - scrollRect.bottom + 16;
+        const composer = details.closest('#oyiso-agent-chat')?.querySelector('.oyiso-agent-composer');
+        const composerHeight = composer ? Math.ceil(composer.getBoundingClientRect().height || composer.offsetHeight || 0) : 0;
+        const overflow = detailsRect.bottom - (scrollRect.bottom - composerHeight) + 16;
         if (overflow > 0) {
             const maxShift = Math.max(0, detailsRect.top - scrollRect.top - 12);
             scroll.scrollTop += Math.min(overflow, maxShift);

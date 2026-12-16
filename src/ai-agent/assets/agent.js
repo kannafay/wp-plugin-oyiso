@@ -372,6 +372,7 @@
         }
         if (open) {
             alignContent();
+            composer.syncInset(false);
             if (focus) $('[data-agent-close]').focus({ preventScroll: true });
             if (runId > 0 && (!run || run.id !== runId)) {
                 const cached = liveRuns.get(runId) || loadCachedRun(runId);
@@ -1543,13 +1544,19 @@
     messageView.set([], 'empty');
     populateModels(config.models, Object.hasOwn(config.models || {}, preferredModel) ? preferredModel : '');
     controls(); initialNotice(); loadLists();
+    let savedSide = null;
+    let savedLayout = null;
     try {
         const saved = Number(localStorage.getItem(storageKey));
         if (Number.isSafeInteger(saved) && saved > 0) runId = saved;
         prompt.value = draftFor(runId);
         composer.switchTo(runId);
-        setSide(localStorage.getItem(storageKey + ':side') === 'left');
-        setLayout(localStorage.getItem(storageKey + ':layout') === 'floating');
+        savedSide = localStorage.getItem(storageKey + ':side');
+        savedLayout = localStorage.getItem(storageKey + ':layout');
+    } catch { /* Storage is optional. */ }
+    setSide(savedSide === 'left');
+    setLayout(savedLayout !== 'docked');
+    try {
         if (localStorage.getItem(storageKey + ':fullscreen') === '1') setFullscreen(true, false);
         if (localStorage.getItem(storageKey + ':history-open') === '1') setHistory(true, false, false);
         if (localStorage.getItem(storageKey + ':open') === '1') setPanel(true, false, false);
