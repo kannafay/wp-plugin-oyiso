@@ -22,13 +22,13 @@ $checks = 0;
 $check = static function (bool $condition, string $message) use (&$checks): void {
     $checks++;
     if (!$condition) {
-        fwrite(STDERR, "FAIL: {$message}\n");
-        exit(1);
+        throw new RuntimeException($message);
     }
 };
 
 $orig = get_option('oyiso', null);
 $origVault = get_option(Oyiso_Secrets::VAULT_OPTION, null);
+$failed = null;
 
 try {
     $sample = [
@@ -139,18 +139,25 @@ try {
         && !str_contains($scrubbed, 'tok_xyz'),
         'redactString strips bot tokens, webhook keys, and Bearer tokens.'
     );
+} catch (Throwable $e) {
+    $failed = $e;
 } finally {
-    if ($orig === null) {
-        delete_option('oyiso');
-    } else {
-        update_option('oyiso', $orig);
-    }
-    if ($origVault === null) {
+    if ($origVault === null || $origVault === false) {
         delete_option(Oyiso_Secrets::VAULT_OPTION);
     } else {
         update_option(Oyiso_Secrets::VAULT_OPTION, $origVault, false);
     }
     Oyiso_Secrets::resetCache();
+    if ($orig === null || $orig === false) {
+        delete_option('oyiso');
+    } else {
+        update_option('oyiso', $orig);
+    }
+    Oyiso_Secrets::resetCache();
+}
+if ($failed !== null) {
+    fwrite(STDERR, 'FAIL: ' . $failed->getMessage() . "\n");
+    exit(1);
 }
 
 echo "Secrets & Backup security PHP checks passed ({$checks} assertions).\n";

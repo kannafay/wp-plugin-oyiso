@@ -1631,6 +1631,9 @@ final class Oyiso_Registration_Captcha
 
     private static function clientIp(): string
     {
+        if (class_exists('Oyiso_General_Settings')) {
+            return Oyiso_General_Settings::getClientIp();
+        }
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
         if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
             return '';

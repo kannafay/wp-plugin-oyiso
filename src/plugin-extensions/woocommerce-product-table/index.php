@@ -430,6 +430,19 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
             if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->options) && method_exists($wpdb, 'query') && method_exists($wpdb, 'prepare')) {
                 $likeA = $wpdb->esc_like('_transient_' . self::ROWS_CACHE_PREFIX) . '%';
                 $likeB = $wpdb->esc_like('_transient_timeout_' . self::ROWS_CACHE_PREFIX) . '%';
+                if (method_exists($wpdb, 'get_col') && function_exists('delete_transient')) {
+                    $names = $wpdb->get_col($wpdb->prepare(
+                        "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+                        $likeA
+                    ));
+                    if (is_array($names)) {
+                        foreach ($names as $optName) {
+                            if (is_string($optName) && str_starts_with($optName, '_transient_')) {
+                                delete_transient(substr($optName, strlen('_transient_')));
+                            }
+                        }
+                    }
+                }
                 $wpdb->query($wpdb->prepare(
                     "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
                     $likeA,
@@ -849,7 +862,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
         private static function accessKeyRateOptionName(): ?string
         {
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+            $ip = class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::getClientIp()
+                : (is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '');
             if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
                 return null;
             }

@@ -289,7 +289,9 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 return new WP_REST_Response(['ok' => false], 404);
             }
             // Lightweight per-IP + post dedup (30s) via object cache / transient
-            $ip = is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '';
+            $ip = class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::getClientIp()
+                : (is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '');
             if ($ip !== '') {
                 $dedupKey = 'oyiso_vh_' . substr(hash_hmac('sha256', $ip . '|' . $post_id, wp_salt('auth')), 0, 20);
                 if (wp_cache_get($dedupKey, 'oyiso_views') !== false) {

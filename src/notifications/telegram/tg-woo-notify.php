@@ -71,6 +71,10 @@ if (!function_exists('oyiso_wc_price')) {
  */
 if (!function_exists('oyiso_get_client_ip')) {
 function oyiso_get_client_ip(): string {
+    if (class_exists('Oyiso_General_Settings')) {
+        $resolved = Oyiso_General_Settings::getClientIp();
+        return $resolved !== '' ? $resolved : 'unknown';
+    }
     $trustProxies = (bool) apply_filters('oyiso_trust_proxy_headers', false);
     $keys = $trustProxies
         ? ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']

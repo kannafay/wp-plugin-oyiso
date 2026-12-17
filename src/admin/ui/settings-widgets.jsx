@@ -366,6 +366,49 @@ function TelegramNotifyChannelTestWidget({ scope }) {
     );
 }
 
+function PluginCacheClearWidget() {
+    const [busy, setBusy] = useState(false);
+    const notify = useNotifyToast();
+
+    async function handleClear() {
+        const config = window.oyisoGeneralSettings || {};
+        if (!config.ajaxUrl || !config.nonce || busy) return;
+        setBusy(true);
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_clear_plugin_cache',
+                nonce: config.nonce,
+            });
+            if (ok && json?.success) {
+                notify(responseMessage(json, '插件缓存已清除。'), 'success');
+                return;
+            }
+            notify(responseMessage(json, '清除插件缓存失败，请重试。'), 'error');
+        } catch {
+            notify('清除插件缓存失败，请重试。', 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div className="oyiso-plugin-cache-clear-widget">
+            <SettingsButton
+                variant="secondary"
+                data-plugin-cache-clear=""
+                disabled={busy}
+                onClick={handleClear}
+            >
+                {busy
+                    ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" />
+                    : <RefreshCw size={13} strokeWidth={1.8} aria-hidden="true" />}
+                {busy ? '清理中…' : '清除插件缓存'}
+            </SettingsButton>
+            <p className="oyiso-setting-description">清除概览统计、商品目录及更新检查缓存，不影响任何已保存配置。</p>
+        </div>
+    );
+}
+
 function OrderEmailHistoryWidget({ data }) {
     const health = data?.health;
     const isError = health?.status === 'error';
@@ -1111,6 +1154,7 @@ import { RegistrationCaptchaPreviewWidget } from './registration-captcha-preview
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
+    if (field.widget === 'plugin-cache-clear') return <PluginCacheClearWidget />;
     if (field.widget === 'telegram-test') return <TelegramTestWidget />;
     if (field.widget === 'login-unlock') return <LoginUnlockWidget />;
     if (field.widget === 'product-table-routes') return <ProductTableRoutesWidget field={field} data={field.widget_data} revertEpoch={revertEpoch} />;

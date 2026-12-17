@@ -67,7 +67,9 @@ final class Oyiso_Login_Protection
         if (defined('REST_REQUEST') && REST_REQUEST) {
             return null;
         }
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $ip = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::getClientIp()
+            : (is_string($_SERVER['REMOTE_ADDR'] ?? null) ? $_SERVER['REMOTE_ADDR'] : '');
         if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
             return null;
         }

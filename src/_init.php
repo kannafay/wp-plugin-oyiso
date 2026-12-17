@@ -6,6 +6,7 @@ require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/private-files.php';
 require_once __DIR__ . '/secrets.php';
 Oyiso_Secrets::registerHooks();
+require_once __DIR__ . '/general-settings.php';
 
 // 统一获取选项，子模块共享此变量
 $options = get_option('oyiso', []);
@@ -36,7 +37,7 @@ if (!function_exists('oyiso_can_access_settings_page')) {
 
 if (!function_exists('oyiso_register_admin_bar_menu')) {
     function oyiso_register_admin_bar_menu(WP_Admin_Bar $admin_bar): void {
-        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page()) {
+        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
             return;
         }
 
@@ -95,7 +96,7 @@ add_action('admin_bar_menu', 'oyiso_register_admin_bar_menu', 90);
 
 if (!function_exists('oyiso_admin_bar_update_dot_css')) {
     function oyiso_admin_bar_update_dot_css(): void {
-        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page()) {
+        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
             return;
         }
         echo '<style>
@@ -142,7 +143,7 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
 
 if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
     function oyiso_render_admin_bar_update_check_modal(): void {
-        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page()) {
+        if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
             return;
         }
 
@@ -881,6 +882,7 @@ if (is_admin()) {
     require_once __DIR__ . '/admin/rest-api-docs.php';
     require_once __DIR__ . '/admin/mcp-docs.php';
 }
+Oyiso_General_Settings::register();
 
 $dir = plugin_dir_path(__FILE__);
 require_once $dir . 'wp-optimize/index.php';

@@ -40,6 +40,7 @@ final class Oyiso_Admin_Settings
             'code-analytics/custom-code' => '自定义代码',
         ]],
         'plugin' => ['插件管理', [
+            'oyiso-general' => '常规设置',
             'rest-api' => 'REST API',
             'mcp-server' => 'MCP 服务',
             'oyiso-backup' => '备份与恢复',
@@ -112,6 +113,19 @@ final class Oyiso_Admin_Settings
         if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->options) && method_exists($wpdb, 'query') && method_exists($wpdb, 'prepare')) {
             $likeA = $wpdb->esc_like('_transient_' . self::OVERVIEW_CACHE_PREFIX) . '%';
             $likeB = $wpdb->esc_like('_transient_timeout_' . self::OVERVIEW_CACHE_PREFIX) . '%';
+            if (method_exists($wpdb, 'get_col') && function_exists('delete_transient')) {
+                $names = $wpdb->get_col($wpdb->prepare(
+                    "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+                    $likeA
+                ));
+                if (is_array($names)) {
+                    foreach ($names as $optName) {
+                        if (is_string($optName) && str_starts_with($optName, '_transient_')) {
+                            delete_transient(substr($optName, strlen('_transient_')));
+                        }
+                    }
+                }
+            }
             $wpdb->query($wpdb->prepare(
                 "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
                 $likeA,
@@ -268,7 +282,24 @@ final class Oyiso_Admin_Settings
             $setBadge('shop/checkout-shipping', '正常', 'neutral');
         }
 
-        // 插件管理（备份与更新）
+        // 插件管理（常规、备份与更新）
+        $generalTags = [];
+        if ($on('oyiso_trust_proxy_headers')) {
+            $generalTags[] = '反代 IP';
+        }
+        if ($on('oyiso_debug_logging')) {
+            $generalTags[] = '调试';
+        }
+        if ($on('oyiso_delete_data_on_uninstall')) {
+            $generalTags[] = '卸载清理';
+        }
+        $setBadge(
+            'oyiso-general',
+            $generalTags !== [] ? implode(' · ', array_slice($generalTags, 0, 2)) : '默认',
+            ($on('oyiso_debug_logging') || $on('oyiso_delete_data_on_uninstall'))
+                ? 'warning'
+                : ($generalTags !== [] ? 'default' : 'neutral')
+        );
         $setBadge('oyiso-backup', '导入 / 导出', 'neutral');
         $hasPluginUpdate = false;
         if (class_exists('Oyiso_GitHub_Updater')) {
@@ -326,6 +357,9 @@ final class Oyiso_Admin_Settings
             'pages' => $pageMetrics,
             'environment' => self::environmentMetrics(),
             'adminBar' => [
+                'menuVisible' => class_exists('Oyiso_General_Settings')
+                    ? Oyiso_General_Settings::showAdminBarMenu($values)
+                    : true,
                 'productTable' => [
                     'enabled' => $product_enabled,
                     'url' => $product_url,

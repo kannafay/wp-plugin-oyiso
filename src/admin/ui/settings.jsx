@@ -1011,6 +1011,11 @@ function SettingsToasts() {
 
 function syncAdminBarMenu(adminBar) {
     if (!adminBar || typeof adminBar !== 'object') return;
+    const rootItem = document.getElementById('wp-admin-bar-oyiso');
+    if (typeof adminBar.menuVisible === 'boolean' && rootItem) {
+        rootItem.hidden = !adminBar.menuVisible;
+        rootItem.style.display = adminBar.menuVisible ? '' : 'none';
+    }
     const list = document.getElementById('wp-admin-bar-oyiso-default');
 
     if (adminBar.productTable && typeof adminBar.productTable === 'object') {

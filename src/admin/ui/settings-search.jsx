@@ -32,6 +32,7 @@ const CATEGORY_ICONS = {
 
 const PAGE_EXTRA_KEYWORDS = {
     overview: 'overview 概览 首页 总览 状态 模块 提醒',
+    'oyiso-general': 'general global settings proxy ip cdn cloudflare admin bar cache clear debug uninstall 全局 常规 设置 代理 真实ip 顶部工具栏 缓存 清理 调试 日志 卸载',
     'rest-api': 'rest api wp-json settings 接口 文档 端点',
     'mcp-server': 'mcp server model context protocol claude cursor antigravity abilities 端点 外部 ai',
     'oyiso-backup': 'backup export import 备份 恢复 导出 导入 json 配置',

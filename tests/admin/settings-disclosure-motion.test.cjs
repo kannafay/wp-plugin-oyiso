@@ -4065,3 +4065,85 @@ test('TelegramNotifyChannelTestWidget sends per-channel token/secret_ref and cha
     assert.ok(statusBox && statusBox.classList.contains('is-warning'), 'renders warning status box on partial result');
     assert.ok(statusBox.textContent.includes('7997698960：发送成功') && statusBox.textContent.includes('-1001234567890：找不到该 Chat ID'));
 });
+
+test('PluginCacheClearWidget clears caches via AJAX and no-reload save toggles admin bar root visibility', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-cache-clear',
+                id: '',
+                name: '',
+                type: 'widget',
+                widget: 'plugin-cache-clear',
+                title: '插件缓存',
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="plugin_cache_clear">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-cache-clear"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    // Mount mock WP admin bar root item
+    const barRoot = f.document.createElement('li');
+    barRoot.id = 'wp-admin-bar-oyiso';
+    f.document.getElementById('wpadminbar').appendChild(barRoot);
+
+    f.window.oyisoGeneralSettings = {
+        ajaxUrl: '/wp-admin/admin-ajax.php',
+        nonce: 'cache-nonce-1',
+    };
+
+    let clearParams = null;
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        if (params.get('action') === 'oyiso_clear_plugin_cache') {
+            clearParams = params;
+            return {
+                ok: true,
+                status: 200,
+                async json() {
+                    return { success: true, data: { message: '已清除：概览统计缓存、商品目录缓存、更新检查缓存' } };
+                },
+            };
+        }
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        notice: '设置已保存',
+                        errors: {},
+                        overview: {
+                            badges: {},
+                            alerts: [],
+                            adminBar: { menuVisible: false, productTable: { enabled: false, url: '' }, agentEnabled: false },
+                        },
+                    },
+                };
+            },
+        };
+    };
+
+    const clearBtn = f.document.querySelector('[data-plugin-cache-clear]');
+    assert.ok(clearBtn, 'PluginCacheClearWidget renders clear button');
+    clearBtn.click();
+    await settle(40);
+
+    assert.equal(clearParams?.get('action'), 'oyiso_clear_plugin_cache');
+    assert.equal(clearParams?.get('nonce'), 'cache-nonce-1');
+    assert.match(f.document.body.textContent, /已清除：概览统计缓存/);
+
+    // Triggering a save whose overview reports adminBar.menuVisible=false immediately hides #wp-admin-bar-oyiso
+    const toggle = f.document.querySelector('[data-setting-id="oyiso_wc_checkout_maintenance_enabled"] [role="switch"]');
+    toggle.click();
+    await settle();
+    const saveBtn = f.document.querySelector('.oyiso-settings-save');
+    saveBtn.click();
+    await settle(40);
+    assert.equal(barRoot.hidden, true, 'admin bar root item hides immediately when menuVisible becomes false');
+});

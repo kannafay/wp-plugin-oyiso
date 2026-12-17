@@ -343,6 +343,12 @@ final class Oyiso_Settings_REST
         $schema['woo_new_order_email_html_archive'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '订单截图转发', 'default' => false];
         $schema['woo_new_order_email_image_format'] = ['type' => 'enum', 'group' => 'notifications', 'label' => '订单截图图片格式', 'enum' => ['png', 'jpeg'], 'default' => 'png'];
 
+        // 插件常规设置
+        $schema['oyiso_show_admin_bar_menu'] = ['type' => 'bool', 'group' => 'general', 'label' => '顶部工具栏入口', 'default' => true];
+        $schema['oyiso_trust_proxy_headers'] = ['type' => 'bool', 'group' => 'general', 'label' => '信任反向代理 IP', 'default' => false];
+        $schema['oyiso_debug_logging'] = ['type' => 'bool', 'group' => 'general', 'label' => '调试日志', 'default' => false];
+        $schema['oyiso_delete_data_on_uninstall'] = ['type' => 'bool', 'group' => 'general', 'label' => '卸载时清理数据', 'default' => false];
+
         return $schema;
     }
 
@@ -350,6 +356,7 @@ final class Oyiso_Settings_REST
     public static function groups(): array
     {
         $groups = [
+            'general' => '常规设置',
             'editor_comments' => '编辑器与评论',
             'security' => '安全防护',
             'updates' => '自动更新控制',
