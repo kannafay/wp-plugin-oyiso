@@ -344,8 +344,7 @@ final class Oyiso_Settings_REST
         $schema['woo_new_order_email_image_format'] = ['type' => 'enum', 'group' => 'notifications', 'label' => '订单截图图片格式', 'enum' => ['png', 'jpeg'], 'default' => 'png'];
 
         // 插件常规设置
-        $schema['oyiso_admin_accent_mode'] = ['type' => 'enum', 'group' => 'general', 'label' => '后台强调色模式', 'enum' => ['wordpress', 'custom'], 'default' => 'wordpress'];
-        $schema['oyiso_admin_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '后台自定义强调色', 'default' => '#3858e9'];
+        $schema['oyiso_admin_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '后台强调色', 'default' => '#3858e9'];
         $schema['oyiso_storefront_accent_mode'] = ['type' => 'enum', 'group' => 'general', 'label' => '前台默认品牌色模式', 'enum' => ['off', 'custom'], 'default' => 'off'];
         $schema['oyiso_storefront_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '前台默认品牌色', 'default' => '#3858e9'];
         $schema['oyiso_show_admin_bar_menu'] = ['type' => 'bool', 'group' => 'general', 'label' => '顶部工具栏入口', 'default' => true];

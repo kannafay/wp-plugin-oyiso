@@ -284,7 +284,9 @@ final class Oyiso_Admin_Settings
 
         // 插件管理（常规、备份与更新）
         $generalTags = [];
-        if (($values['oyiso_admin_accent_mode'] ?? 'wordpress') === 'custom' || ($values['oyiso_storefront_accent_mode'] ?? 'off') === 'custom') {
+        $hasCustomAdminAccent = class_exists('Oyiso_General_Settings')
+            && Oyiso_General_Settings::adminAccentColor($values) !== '';
+        if ($hasCustomAdminAccent || ($values['oyiso_storefront_accent_mode'] ?? 'off') === 'custom') {
             $generalTags[] = '自定义配色';
         }
         if ($on('oyiso_trust_proxy_headers')) {

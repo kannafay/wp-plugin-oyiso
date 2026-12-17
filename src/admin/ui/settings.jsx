@@ -1023,7 +1023,7 @@ function SettingsToasts() {
     );
 }
 
-function applyAdminAccentRoot(mode, hex) {
+function applyAdminAccentRoot(hex) {
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     if (!root) return;
     const vars = [
@@ -1034,13 +1034,17 @@ function applyAdminAccentRoot(mode, hex) {
         '--oyiso-custom-ring',
     ];
     const clean = typeof hex === 'string' ? hex.trim().toLowerCase() : '';
-    if (mode !== 'custom' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(clean)) {
+    if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(clean)) {
         for (const key of vars) root.style.removeProperty(key);
         return;
     }
     const norm = clean.length === 4
         ? '#' + clean.slice(1).split('').map(ch => ch + ch).join('')
         : clean;
+    if (norm === '#3858e9') {
+        for (const key of vars) root.style.removeProperty(key);
+        return;
+    }
     const r = parseInt(norm.slice(1, 3), 16);
     const g = parseInt(norm.slice(3, 5), 16);
     const b = parseInt(norm.slice(5, 7), 16);
@@ -2015,19 +2019,16 @@ function Settings({ schema, config, form }) {
     }
 
     const syncAdminAccent = useCallback((overrideHex = null) => {
-        const modeEl = form.querySelector('[name="oyiso[oyiso_admin_accent_mode]"]');
-        if (!modeEl) return;
-        const mode = String(modeEl.value || 'wordpress');
         const colorEl = form.querySelector('[name="oyiso[oyiso_admin_accent_color]"]');
+        if (!colorEl && typeof overrideHex !== 'string') return;
         const hex = typeof overrideHex === 'string' ? overrideHex : String(colorEl?.value || '');
-        applyAdminAccentRoot(mode, hex);
+        applyAdminAccentRoot(hex);
     }, [form]);
 
     useEffect(() => {
         const onAdminAccentPreview = event => syncAdminAccent(typeof event?.detail === 'string' ? event.detail : null);
         const onFormAccentChange = event => {
-            const name = event?.target?.name;
-            if (name === 'oyiso[oyiso_admin_accent_mode]' || name === 'oyiso[oyiso_admin_accent_color]') {
+            if (event?.target?.name === 'oyiso[oyiso_admin_accent_color]') {
                 syncAdminAccent();
             }
         };
@@ -2805,6 +2806,11 @@ function Settings({ schema, config, form }) {
             || field.widget === 'checkout-maintenance-accent'
             || field.widget === 'compliance-popup-template'
             || field.widget === 'compliance-popup-accent'
+            || field.widget === 'post-product-cards-template'
+            || field.widget === 'post-product-cards-accent'
+            || field.widget === 'registration-captcha-accent'
+            || field.widget === 'admin-accent'
+            || field.widget === 'color-picker'
             || field.widget === 'product-table-routes'
             || field.widget === 'product-table-access-key'
         );

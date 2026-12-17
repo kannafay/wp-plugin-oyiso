@@ -43,33 +43,30 @@ try {
         static fn(array $f): string => (string) ($f['id'] ?? ($f['widget'] ?? '')),
         $pages['oyiso-general']['fields'] ?? []
     )));
-    foreach (['oyiso_admin_accent_mode', 'oyiso_storefront_accent_mode', 'oyiso_show_admin_bar_menu', 'oyiso_trust_proxy_headers', 'oyiso_proxy_options', 'oyiso_debug_logging', 'plugin-cache-clear', 'oyiso_delete_data_on_uninstall'] as $expectedId) {
+    foreach (['oyiso_admin_accent_color', 'oyiso_storefront_accent_mode', 'oyiso_show_admin_bar_menu', 'oyiso_trust_proxy_headers', 'oyiso_proxy_options', 'oyiso_debug_logging', 'plugin-cache-clear', 'oyiso_delete_data_on_uninstall'] as $expectedId) {
         $check(in_array($expectedId, $fieldIds, true), "Expected general setting control {$expectedId}.");
     }
 
-    // 1b. Admin accent color CSS generation (wordpress default, custom light/vivid, dark lightening)
-    $check(Oyiso_General_Settings::buildAdminAccentCss([]) === '', 'WordPress mode emits no custom admin accent CSS.');
+    // 1b. Admin accent color CSS generation (default cobalt emits empty, custom vivid/dark emits tokens)
+    $check(Oyiso_General_Settings::buildAdminAccentCss([]) === '', 'Default admin accent emits no extra override CSS.');
     $check(
-        Oyiso_General_Settings::buildAdminAccentCss(['oyiso_admin_accent_mode' => 'wordpress', 'oyiso_admin_accent_color' => '#e11d48']) === '',
-        'WordPress mode ignores custom hex color.'
+        Oyiso_General_Settings::buildAdminAccentCss(['oyiso_admin_accent_color' => '#3858E9']) === '',
+        'Explicit default cobalt #3858e9 emits no extra override CSS.'
     );
     $customCss = Oyiso_General_Settings::buildAdminAccentCss([
-        'oyiso_admin_accent_mode'  => 'custom',
         'oyiso_admin_accent_color' => '#E11D48',
     ]);
-    $check(str_contains($customCss, '--oyiso-custom-primary:#e11d48;'), 'Custom mode outputs normalized lowercase primary token.');
-    $check(str_contains($customCss, '--oyiso-custom-primary-soft:rgba(225, 29, 72, 0.1);'), 'Custom mode outputs soft alpha token.');
-    $check(str_contains($customCss, '--oyiso-custom-ring:rgba(225, 29, 72, 0.22);'), 'Custom mode outputs focus ring token.');
+    $check(str_contains($customCss, '--oyiso-custom-primary:#e11d48;'), 'Custom admin accent outputs normalized lowercase primary token.');
+    $check(str_contains($customCss, '--oyiso-custom-primary-soft:rgba(225, 29, 72, 0.1);'), 'Custom admin accent outputs soft alpha token.');
+    $check(str_contains($customCss, '--oyiso-custom-ring:rgba(225, 29, 72, 0.22);'), 'Custom admin accent outputs focus ring token.');
     $darkCss = Oyiso_General_Settings::buildAdminAccentCss([
-        'oyiso_admin_accent_mode'  => 'custom',
         'oyiso_admin_accent_color' => '#18181b',
     ]);
     $check(str_contains($darkCss, '--oyiso-custom-primary:#18181b;--oyiso-custom-primary-hover:#2e2e31;'), 'Near-black admin accent lightens on hover instead of turning pure black.');
     $invalidFallbackCss = Oyiso_General_Settings::buildAdminAccentCss([
-        'oyiso_admin_accent_mode'  => 'custom',
         'oyiso_admin_accent_color' => 'javascript:alert(1)',
     ]);
-    $check(str_contains($invalidFallbackCss, '--oyiso-custom-primary:#3858e9;'), 'Invalid admin accent hex falls back safely to default cobalt.');
+    $check($invalidFallbackCss === '', 'Invalid admin accent hex falls back safely to default cobalt (no CSS emitted).');
 
     // 1c. Storefront brand accent inheritance across all 5 storefront modules + sync cascade
     update_option('oyiso', ['oyiso_storefront_accent_mode' => 'off']);
@@ -240,7 +237,6 @@ try {
     $check(($groups['general'] ?? '') === '常规设置', 'REST schema exposes general group.');
     $check(
         isset(
-            $schema['oyiso_admin_accent_mode'],
             $schema['oyiso_admin_accent_color'],
             $schema['oyiso_storefront_accent_mode'],
             $schema['oyiso_storefront_accent_color'],
@@ -248,8 +244,8 @@ try {
             $schema['oyiso_trust_proxy_headers'],
             $schema['oyiso_debug_logging'],
             $schema['oyiso_delete_data_on_uninstall']
-        ),
-        'REST schema exposes all general theme color and system keys.'
+        ) && !isset($schema['oyiso_admin_accent_mode']),
+        'REST schema exposes direct admin accent color and all general keys.'
     );
     update_option('oyiso', [
         'oyiso_storefront_accent_mode' => 'off',
@@ -257,7 +253,6 @@ try {
         'oyiso_compliance_popup_options' => ['accent' => '#16a34a'],
     ]);
     $restUpdated = Oyiso_Settings_REST::applyPatch([
-        'oyiso_admin_accent_mode' => 'custom',
         'oyiso_admin_accent_color' => '#0f766e',
         'oyiso_storefront_accent_mode' => 'custom',
         'oyiso_storefront_accent_color' => '#4f46e5',

@@ -39,10 +39,8 @@ final class Oyiso_General_Settings
     public static function adminAccentColor(?array $options = null): string
     {
         $opts = self::options($options);
-        if (($opts['oyiso_admin_accent_mode'] ?? 'wordpress') !== 'custom') {
-            return '';
-        }
-        return self::sanitizeHexColor($opts['oyiso_admin_accent_color'] ?? '', self::DEFAULT_ADMIN_ACCENT);
+        $hex = self::sanitizeHexColor($opts['oyiso_admin_accent_color'] ?? '', self::DEFAULT_ADMIN_ACCENT);
+        return $hex === self::DEFAULT_ADMIN_ACCENT ? '' : $hex;
     }
 
     public static function storefrontBrandAccent(?array $options = null): string
@@ -613,38 +611,18 @@ final class Oyiso_General_Settings
 
         return [
             [
-                'id'      => 'oyiso_admin_accent_mode',
-                'type'    => 'tabbed',
-                'title'   => '后台强调色',
-                'default' => 'wordpress',
-                'tabs'    => [
-                    [
-                        'value'  => 'wordpress',
-                        'title'  => '跟随 WordPress',
-                        'desc'   => '自动跟随当前 WordPress 后台配色方案（默认钴蓝 #3858e9）。',
-                        'fields' => [],
-                    ],
-                    [
-                        'value'  => 'custom',
-                        'title'  => '自定义',
-                        'desc'   => '统一应用于插件设置页、概览图表、AI 助手、编辑器及后台弹窗。',
-                        'fields' => [
-                            [
-                                'id'          => 'oyiso_admin_accent_color',
-                                'type'        => 'widget',
-                                'widget'      => 'admin-accent',
-                                'title'       => '自定义强调色',
-                                'default'     => self::DEFAULT_ADMIN_ACCENT,
-                                'sanitize'    => static fn(mixed $v): string => self::sanitizeHexColor($v, self::DEFAULT_ADMIN_ACCENT),
-                                'widget_data' => [
-                                    'channel' => 'admin-accent',
-                                    'default' => self::DEFAULT_ADMIN_ACCENT,
-                                    'presets' => $accentPresets,
-                                ],
-                            ],
-                        ],
-                    ],
+                'id'          => 'oyiso_admin_accent_color',
+                'type'        => 'widget',
+                'widget'      => 'admin-accent',
+                'title'       => '后台强调色',
+                'default'     => self::DEFAULT_ADMIN_ACCENT,
+                'sanitize'    => static fn(mixed $v): string => self::sanitizeHexColor($v, self::DEFAULT_ADMIN_ACCENT),
+                'widget_data' => [
+                    'channel' => 'admin-accent',
+                    'default' => self::DEFAULT_ADMIN_ACCENT,
+                    'presets' => $accentPresets,
                 ],
+                'desc'        => '统一应用于插件设置页、概览图表、AI 助手、编辑器及后台弹窗。',
             ],
             [
                 'id'      => 'oyiso_storefront_accent_mode',
