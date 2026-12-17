@@ -1223,9 +1223,115 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
         'touch drag reorder in explorer does not move right editor tabs'
     );
 
+    // Desktop Explorer drag: strictly clamped inside list bounds (never clips under header or floats into void),
+    // rapid multi-move shifts siblings cleanly without double-swap, blur cancels cleanly, and right tabs stay untouched
+    explorerList.getBoundingClientRect = () => ({ top: 100, bottom: 380, height: 280, left: 0, right: 204, width: 204 });
+    const mockExplorerGeometry = () => {
+        const rows = [...explorer.querySelectorAll('[data-code-explorer-id]')];
+        rows.forEach((row, idx) => {
+            const top = 102 + idx * 29;
+            row.getBoundingClientRect = () => ({ top, bottom: top + 28, height: 28, left: 6, right: 198, width: 192 });
+        });
+        return rows;
+    };
+    let desktopRows = mockExplorerGeometry();
+    const dragDown = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 60, clientY: 116 });
+    Object.assign(dragDown, { pointerType: 'mouse', pointerId: 11 });
+    desktopRows[0].dispatchEvent(dragDown);
+    const dragUpOvershoot = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 60, clientY: 70 });
+    Object.assign(dragUpOvershoot, { pointerType: 'mouse', pointerId: 11 });
+    window.dispatchEvent(dragUpOvershoot);
+    await flush();
+    assert.equal(desktopRows[0].classList.contains('is-dragging'), true, 'mouse drag marks row as dragging');
+    assert.equal(desktopRows[0].style.transform, 'translateY(0px)', 'pulling first row upward is clamped at 0px so it never clips under Explorer header');
+
+    // Rapid downward overshoot past all 4 rows -> clamped to exact bottom of last row (3 * 29 = 87px) and siblings shift up by -29px
+    for (const y of [136, 150, 175, 210, 320]) {
+        const moveEv = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 60, clientY: y });
+        Object.assign(moveEv, { pointerType: 'mouse', pointerId: 11 });
+        window.dispatchEvent(moveEv);
+    }
+    assert.equal(desktopRows[0].style.transform, 'translateY(87px)', 'pulling downward past list end clamps flush at last row bottom');
+    assert.equal(desktopRows[1].style.transform, 'translateY(-29px)', 'displaced sibling glides up smoothly by exact row pitch');
+    assert.equal(desktopRows[2].style.transform, 'translateY(-29px)');
+    assert.equal(desktopRows[3].style.transform, 'translateY(-29px)');
+
+    // Window blur cancels active drag cleanly without leaving stuck transforms or reordering
+    window.dispatchEvent(new window.Event('blur'));
+    await flush();
+    assert.equal(desktopRows[0].classList.contains('is-dragging'), false, 'window blur clears dragging state');
+    for (const row of desktopRows) {
+        assert.equal(row.style.transform, '', 'window blur clears inline transform on all explorer rows');
+    }
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['theme-copy.css', 'head.html', 'theme.css', 'script-1.js'],
+        'cancelled drag preserves explorer order'
+    );
+
+    // Drag first row down 1 slot and commit on pointerup
+    desktopRows = mockExplorerGeometry();
+    const dragCommitStart = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 60, clientY: 116 });
+    Object.assign(dragCommitStart, { pointerType: 'mouse', pointerId: 12 });
+    desktopRows[0].dispatchEvent(dragCommitStart);
+    const dragCommitMove = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 60, clientY: 142 });
+    Object.assign(dragCommitMove, { pointerType: 'mouse', pointerId: 12 });
+    window.dispatchEvent(dragCommitMove);
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 60, clientY: 142 }));
+    await flush();
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js'],
+        'committed explorer drag moves item cleanly by 1 slot'
+    );
+    for (const row of explorer.querySelectorAll('[data-code-explorer-id]')) {
+        assert.equal(row.style.transform, '', 'all explorer row transforms reset cleanly after drop');
+    }
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent),
+        ['head.html', 'theme.css', 'theme-copy.css', 'script-1.js'],
+        'desktop explorer drag does not shuffle right editor tabs'
+    );
+
+    // Desktop Horizontal Tab drag: strictly clamped inside tabs strip, reorders tabs ONLY without touching Explorer order
+    const tabsEl = headShell.querySelector('.oyiso-code-editor-tabs');
+    tabsEl.getBoundingClientRect = () => ({ left: 210, right: 700, width: 490, top: 0, bottom: 36, height: 36 });
+    const tabEls = [...headShell.querySelectorAll('[data-code-tab-id]')];
+    const tabWidths = [110, 100, 140, 110];
+    let curLeft = 210;
+    tabEls.forEach((tab, idx) => {
+        const w = tabWidths[idx];
+        const l = curLeft;
+        tab.getBoundingClientRect = () => ({ left: l, right: l + w, width: w, top: 0, bottom: 36, height: 36 });
+        curLeft += w;
+    });
+    const tabDragStart = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 265, clientY: 18 });
+    Object.assign(tabDragStart, { pointerType: 'mouse', pointerId: 13 });
+    tabEls[0].dispatchEvent(tabDragStart);
+    const tabLeftOvershoot = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 150, clientY: 18 });
+    Object.assign(tabLeftOvershoot, { pointerType: 'mouse', pointerId: 13 });
+    window.dispatchEvent(tabLeftOvershoot);
+    await flush();
+    assert.equal(tabEls[0].style.transform, 'translateX(0px)', 'pulling first tab left is clamped at 0px');
+    const tabRightMove = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 350, clientY: 18 });
+    Object.assign(tabRightMove, { pointerType: 'mouse', pointerId: 13 });
+    window.dispatchEvent(tabRightMove);
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 350, clientY: 18 }));
+    await flush();
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent),
+        ['theme.css', 'head.html', 'theme-copy.css', 'script-1.js'],
+        'horizontal tab drag reorders open editor tabs'
+    );
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js'],
+        'horizontal tab drag leaves Explorer file/output order untouched'
+    );
+
     // Verify form output contains all files in exact Explorer order
     const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
-    assert.deepEqual(serialized.map(item => item.name), ['theme-copy.css', 'head.html', 'theme.css', 'script-1.js']);
+    assert.deepEqual(serialized.map(item => item.name), ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js']);
 
     // Verify VS Code 2026 Modern UI CSS contracts (Island cards, neutral selection, curved active tab without 2020 top blue bar)
     const settingsCss = read('src/admin/assets/settings.css');

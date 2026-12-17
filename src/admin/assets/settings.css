@@ -4881,6 +4881,10 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     touch-action: none;
 }
 
+.oyiso-code-editor-explorer-list.is-dragging-list .oyiso-code-editor-tree-item:not(.is-dragging) {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 110ms ease, color 110ms ease;
+}
+
 .oyiso-code-editor-tree-item {
     position: relative;
     display: flex;
@@ -4946,13 +4950,13 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     z-index: 6;
     background: var(--cm-bar);
     color: var(--cm-tab-active-fg);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 0 0 1px var(--cm-tree-focus-border);
     cursor: grabbing;
     transition: none;
 }
 
 .oyiso-code-editor[data-theme="light"] .oyiso-code-editor-tree-item.is-dragging {
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14), inset 0 0 0 1px var(--cm-tree-focus-border);
 }
 
 .oyiso-code-editor-tree-name {
@@ -5165,6 +5169,10 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
         var(--cm-bg) 8.25px
     );
     pointer-events: none;
+}
+
+.oyiso-code-editor-tabs.is-dragging-tabs .oyiso-code-editor-tab:not(.is-dragging) {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, color 120ms ease;
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-dragging {

@@ -50,6 +50,134 @@ const ALLOWED_VIRTUAL_EXTS = new Set(VIRTUAL_FILE_TYPES.map(item => item.ext));
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
 
+function moveArrayItem(list, fromIndex, toIndex) {
+    if (!Array.isArray(list) || fromIndex === toIndex) return list;
+    if (fromIndex < 0 || fromIndex >= list.length || toIndex < 0 || toIndex >= list.length) return list;
+    const next = list.slice();
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    return next;
+}
+
+function createAxisDragSession({
+    axis,
+    containerEl,
+    itemAttr,
+    ids,
+    dragId,
+    padStart = 0,
+    padEnd = 0,
+}) {
+    if (!containerEl || !Array.isArray(ids) || ids.length < 2) return null;
+    const startIndex = ids.indexOf(dragId);
+    if (startIndex < 0) return null;
+    const isY = axis === 'y';
+    const slots = [];
+    for (let i = 0; i < ids.length; i += 1) {
+        const el = containerEl.querySelector(`[${itemAttr}="${ids[i]}"]`);
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        const start = isY ? rect.top : rect.left;
+        const end = isY ? rect.bottom : rect.right;
+        const size = isY ? rect.height : rect.width;
+        slots.push({
+            id: ids[i],
+            el,
+            start,
+            end,
+            size,
+            mid: start + (size / 2),
+        });
+    }
+    const dragSlot = slots[startIndex];
+    const firstSlot = slots[0];
+    const lastSlot = slots[slots.length - 1];
+    const containerRect = containerEl.getBoundingClientRect();
+    const containerSize = isY ? containerRect.height : containerRect.width;
+    let minStart = firstSlot.start;
+    let maxEnd = lastSlot.end;
+    if (containerSize > 0) {
+        minStart = Math.max(minStart, (isY ? containerRect.top : containerRect.left) + padStart);
+        maxEnd = Math.min(maxEnd, (isY ? containerRect.bottom : containerRect.right) - padEnd);
+    }
+    const minDelta = Math.min(0, minStart - dragSlot.start);
+    const maxDelta = Math.max(0, maxEnd - dragSlot.end);
+    const gapAfter = startIndex < slots.length - 1
+        ? Math.max(0, slots[startIndex + 1].start - dragSlot.end)
+        : 0;
+    const gapBefore = startIndex > 0
+        ? Math.max(0, dragSlot.start - slots[startIndex - 1].end)
+        : 0;
+    const forwardSpan = dragSlot.size + gapAfter;
+    const backwardSpan = dragSlot.size + gapBefore;
+    const startScroll = isY ? (containerEl.scrollTop || 0) : (containerEl.scrollLeft || 0);
+    const transformFn = isY ? 'translateY' : 'translateX';
+
+    let targetIndex = startIndex;
+
+    const update = rawDelta => {
+        const curScroll = isY ? (containerEl.scrollTop || 0) : (containerEl.scrollLeft || 0);
+        const scrollDelta = curScroll - startScroll;
+        const clampedDelta = Math.max(minDelta, Math.min(maxDelta, rawDelta + scrollDelta));
+        dragSlot.el.style.transform = `${transformFn}(${clampedDelta}px)`;
+
+        let nextTarget = startIndex;
+        if (clampedDelta > 0) {
+            const dragEnd = dragSlot.end + clampedDelta;
+            while (nextTarget < slots.length - 1 && dragEnd > slots[nextTarget + 1].mid) {
+                nextTarget += 1;
+            }
+        } else if (clampedDelta < 0) {
+            const dragStart = dragSlot.start + clampedDelta;
+            while (nextTarget > 0 && dragStart < slots[nextTarget - 1].mid) {
+                nextTarget -= 1;
+            }
+        }
+
+        if (nextTarget !== targetIndex) {
+            targetIndex = nextTarget;
+            for (let i = 0; i < slots.length; i += 1) {
+                if (i === startIndex) continue;
+                let shift = 0;
+                if (targetIndex > startIndex && i > startIndex && i <= targetIndex) {
+                    shift = -forwardSpan;
+                } else if (targetIndex < startIndex && i >= targetIndex && i < startIndex) {
+                    shift = backwardSpan;
+                }
+                slots[i].el.style.transform = shift ? `${transformFn}(${shift}px)` : '';
+            }
+        }
+
+        return { clampedDelta, targetIndex };
+    };
+
+    const clearTransforms = (suppressTransition = false) => {
+        for (let i = 0; i < slots.length; i += 1) {
+            const { el } = slots[i];
+            if (suppressTransition) {
+                el.style.transition = 'none';
+            }
+            el.style.transform = '';
+        }
+        if (suppressTransition) {
+            requestAnimationFrame(() => {
+                for (let i = 0; i < slots.length; i += 1) {
+                    slots[i].el.style.transition = '';
+                }
+            });
+        }
+    };
+
+    return {
+        startIndex,
+        dragEl: dragSlot.el,
+        getTargetIndex: () => targetIndex,
+        hasMoved: () => targetIndex !== startIndex,
+        update,
+        clearTransforms,
+    };
+}
+
 function countIndentColumns(lineText, tabSize = 2) {
     let cols = 0;
     for (let i = 0; i < lineText.length; i += 1) {
@@ -2102,12 +2230,15 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         longPressCleanupRef.current?.();
 
         const triggerEl = event.currentTarget;
+        const pointerId = event.pointerId;
         const startX = Number(event.clientX) || 0;
-        let startY = Number(event.clientY) || 0;
+        const startY = Number(event.clientY) || 0;
         let armed = false;
         let dragging = false;
-        let reordered = false;
         let menuFired = false;
+        let captured = false;
+        let closed = false;
+        let session = null;
 
         const canTouchDrag = Boolean(
             allowDrag
@@ -2122,6 +2253,15 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         const armTimer = window.setTimeout(() => {
             armed = true;
             if (canTouchDrag) {
+                session = createAxisDragSession({
+                    axis: 'y',
+                    containerEl: explorerListRef.current,
+                    itemAttr: 'data-code-explorer-id',
+                    ids: filesRef.current.map(item => item.id),
+                    dragId: fileId,
+                    padStart: 2,
+                    padEnd: 2,
+                });
                 setLiftedExplorerId(fileId);
             }
             try { navigator.vibrate?.(10); } catch { /* ignore */ }
@@ -2138,7 +2278,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
             }, 600);
             try { navigator.vibrate?.(12); } catch { /* ignore */ }
             openContextMenu({ kind, fileId, x: startX, y: startY, source, triggerEl, openedByLongPress: true });
-            cleanup();
+            finish(false);
         }, LONG_PRESS_MS);
 
         function onMove(moveEvent) {
@@ -2149,12 +2289,12 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
             if (!armed) {
                 if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_TOLERANCE) {
-                    cleanup();
+                    finish(false);
                 }
                 return;
             }
 
-            if (canTouchDrag && !dragging && Math.abs(dy) > 6) {
+            if (canTouchDrag && session && !dragging && Math.abs(dy) > 6) {
                 window.clearTimeout(menuTimer);
                 dragging = true;
                 setLiftedExplorerId(null);
@@ -2162,91 +2302,84 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                 suppressNextTabClickRef.current = true;
                 suppressNextContextClickRef.current = true;
                 document.body.style.userSelect = 'none';
+                if (typeof pointerId === 'number') {
+                    try {
+                        triggerEl.setPointerCapture?.(pointerId);
+                        captured = true;
+                    } catch { /* ignore */ }
+                }
             }
 
             if (!dragging) {
                 if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_TOLERANCE) {
-                    cleanup();
+                    finish(false);
                 }
                 return;
             }
 
             if (moveEvent.cancelable) moveEvent.preventDefault();
-            triggerEl.style.transform = `translateY(${dy}px)`;
-
-            const listEl = explorerListRef.current;
-            if (!listEl) return;
-            const currentList = filesRef.current;
-            const curIdx = currentList.findIndex(item => item.id === fileId);
-            if (curIdx < 0) return;
-            const dragRect = triggerEl.getBoundingClientRect();
-            const dragCenter = dragRect.top + (dragRect.height / 2);
-
-            if (curIdx < currentList.length - 1) {
-                const nextId = currentList[curIdx + 1].id;
-                const nextEl = listEl.querySelector(`[data-code-explorer-id="${nextId}"]`);
-                if (nextEl) {
-                    const nextRect = nextEl.getBoundingClientRect();
-                    if (dragCenter > nextRect.top + (nextRect.height / 2)) {
-                        const nextFiles = currentList.slice();
-                        const [item] = nextFiles.splice(curIdx, 1);
-                        nextFiles.splice(curIdx + 1, 0, item);
-                        filesRef.current = nextFiles;
-                        setFiles(nextFiles);
-                        reordered = true;
-                        startY += nextRect.height;
-                        triggerEl.style.transform = `translateY(${curY - startY}px)`;
-                        return;
-                    }
-                }
-            }
-            if (curIdx > 0) {
-                const prevId = currentList[curIdx - 1].id;
-                const prevEl = listEl.querySelector(`[data-code-explorer-id="${prevId}"]`);
-                if (prevEl) {
-                    const prevRect = prevEl.getBoundingClientRect();
-                    if (dragCenter < prevRect.top + (prevRect.height / 2)) {
-                        const nextFiles = currentList.slice();
-                        const [item] = nextFiles.splice(curIdx, 1);
-                        nextFiles.splice(curIdx - 1, 0, item);
-                        filesRef.current = nextFiles;
-                        setFiles(nextFiles);
-                        reordered = true;
-                        startY -= prevRect.height;
-                        triggerEl.style.transform = `translateY(${curY - startY}px)`;
-                    }
-                }
-            }
+            session?.update(dy);
         }
 
-        function cleanup() {
+        function onPointerUp() {
+            finish(true);
+        }
+
+        function onCancel() {
+            finish(false);
+        }
+
+        function onVisibilityChange() {
+            if (document.hidden) finish(false);
+        }
+
+        function finish(shouldCommit) {
+            if (closed) return;
+            closed = true;
             window.clearTimeout(armTimer);
             window.clearTimeout(menuTimer);
             window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', cleanup);
-            window.removeEventListener('pointercancel', cleanup);
-            triggerEl.style.transform = '';
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('blur', onCancel);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            if (captured && typeof pointerId === 'number') {
+                try {
+                    if (triggerEl.hasPointerCapture?.(pointerId)) {
+                        triggerEl.releasePointerCapture(pointerId);
+                    }
+                } catch { /* ignore */ }
+            }
             document.body.style.userSelect = '';
             setLiftedExplorerId(null);
             if (dragging) {
-                setDraggingExplorerId(null);
-                if (reordered) {
-                    commitFilesToForm(filesRef.current);
+                const didReorder = Boolean(shouldCommit && session?.hasMoved());
+                if (didReorder) {
+                    const nextFiles = moveArrayItem(filesRef.current, session.startIndex, session.getTargetIndex());
+                    setDraggingExplorerId(null);
+                    commitFilesToForm(nextFiles);
+                } else {
+                    session?.clearTransforms(true);
+                    setDraggingExplorerId(null);
                 }
                 requestAnimationFrame(() => {
                     suppressNextTabClickRef.current = false;
                     suppressNextContextClickRef.current = false;
                 });
+            } else {
+                session?.clearTransforms(true);
             }
             if (!menuFired) {
                 longPressCleanupRef.current = null;
             }
         }
 
-        longPressCleanupRef.current = cleanup;
+        longPressCleanupRef.current = onCancel;
         window.addEventListener('pointermove', onMove, { passive: false });
-        window.addEventListener('pointerup', cleanup);
-        window.addEventListener('pointercancel', cleanup);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
+        document.addEventListener('visibilitychange', onVisibilityChange);
     }, [isMultiFile, isLocked, openContextMenu, commitFilesToForm]);
 
     const handleAddFile = useCallback((ext = 'html', source = 'tab') => {
@@ -2458,6 +2591,55 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         });
     }, [isMultiFile, updateTabOverflow]);
 
+    // Clear drag transforms synchronously right after React commits reordered DOM (zero snap-back flicker)
+    useLayoutEffect(() => {
+        if (draggingExplorerId) return;
+        const listEl = explorerListRef.current;
+        if (!listEl) return;
+        const rows = listEl.querySelectorAll('[data-code-explorer-id]');
+        let clearedAny = false;
+        rows.forEach(el => {
+            if (el.style.transform) {
+                el.style.transition = 'none';
+                el.style.transform = '';
+                clearedAny = true;
+            }
+        });
+        if (!clearedAny) return undefined;
+        const frame = requestAnimationFrame(() => {
+            rows.forEach(el => {
+                if (el.style.transition === 'none') {
+                    el.style.transition = '';
+                }
+            });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [files, draggingExplorerId]);
+
+    useLayoutEffect(() => {
+        if (draggingTabId) return;
+        const listEl = tabsListRef.current;
+        if (!listEl) return;
+        const tabs = listEl.querySelectorAll('[data-code-tab-id]');
+        let clearedAny = false;
+        tabs.forEach(el => {
+            if (el.style.transform) {
+                el.style.transition = 'none';
+                el.style.transform = '';
+                clearedAny = true;
+            }
+        });
+        if (!clearedAny) return undefined;
+        const frame = requestAnimationFrame(() => {
+            tabs.forEach(el => {
+                if (el.style.transition === 'none') {
+                    el.style.transition = '';
+                }
+            });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [openTabIds, draggingTabId]);
+
     const handleTabPointerDown = useCallback((event, file) => {
         if (!isMultiFile || openTabIdsRef.current.length <= 1 || editingTabIdRef.current) return;
         if (event.pointerType === 'touch') return;
@@ -2466,12 +2648,28 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
         dragCleanupRef.current?.();
         const tabEl = event.currentTarget;
+        const pointerId = event.pointerId;
         const dragId = file.id;
-        let startX = event.clientX;
+        const startX = Number(event.clientX) || 0;
+        const session = createAxisDragSession({
+            axis: 'x',
+            containerEl: tabsListRef.current,
+            itemAttr: 'data-code-tab-id',
+            ids: openTabIdsRef.current,
+            dragId,
+        });
+        if (!session) return;
+
         let dragging = false;
+        let captured = false;
+        let closed = false;
 
         function onMove(moveEvent) {
-            const dx = moveEvent.clientX - startX;
+            if (dragging && moveEvent.pointerType === 'mouse' && typeof moveEvent.buttons === 'number' && moveEvent.buttons === 0) {
+                finish(false);
+                return;
+            }
+            const dx = (Number(moveEvent.clientX) || 0) - startX;
             if (!dragging && Math.abs(dx) < 5) return;
             if (!dragging) {
                 dragging = true;
@@ -2482,73 +2680,82 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                 }
                 document.body.style.userSelect = 'none';
                 document.body.style.cursor = 'grabbing';
-            }
-            tabEl.style.transform = `translateX(${dx}px)`;
-
-            const listEl = tabsListRef.current;
-            if (!listEl) return;
-            const currentTabs = openTabIdsRef.current;
-            const curIdx = currentTabs.indexOf(dragId);
-            if (curIdx < 0) return;
-            const dragRect = tabEl.getBoundingClientRect();
-            const dragCenter = dragRect.left + (dragRect.width / 2);
-
-            if (curIdx < currentTabs.length - 1) {
-                const nextId = currentTabs[curIdx + 1];
-                const nextEl = listEl.querySelector(`[data-code-tab-id="${nextId}"]`);
-                if (nextEl) {
-                    const nextRect = nextEl.getBoundingClientRect();
-                    if (dragCenter > nextRect.left + (nextRect.width / 2)) {
-                        const nextTabs = currentTabs.slice();
-                        const [item] = nextTabs.splice(curIdx, 1);
-                        nextTabs.splice(curIdx + 1, 0, item);
-                        openTabIdsRef.current = nextTabs;
-                        setOpenTabIds(nextTabs);
-                        startX += nextRect.width;
-                        tabEl.style.transform = `translateX(${moveEvent.clientX - startX}px)`;
-                        return;
-                    }
+                if (typeof pointerId === 'number') {
+                    try {
+                        tabEl.setPointerCapture?.(pointerId);
+                        captured = true;
+                    } catch { /* ignore */ }
                 }
             }
-            if (curIdx > 0) {
-                const prevId = currentTabs[curIdx - 1];
-                const prevEl = listEl.querySelector(`[data-code-tab-id="${prevId}"]`);
-                if (prevEl) {
-                    const prevRect = prevEl.getBoundingClientRect();
-                    if (dragCenter < prevRect.left + (prevRect.width / 2)) {
-                        const nextTabs = currentTabs.slice();
-                        const [item] = nextTabs.splice(curIdx, 1);
-                        nextTabs.splice(curIdx - 1, 0, item);
-                        openTabIdsRef.current = nextTabs;
-                        setOpenTabIds(nextTabs);
-                        startX -= prevRect.width;
-                        tabEl.style.transform = `translateX(${moveEvent.clientX - startX}px)`;
-                    }
-                }
+            session.update(dx);
+        }
+
+        function onPointerUp() {
+            finish(true);
+        }
+
+        function onCancel() {
+            finish(false);
+        }
+
+        function onVisibilityChange() {
+            if (document.hidden) finish(false);
+        }
+
+        function onKeyDown(keyEvent) {
+            if (dragging && keyEvent.key === 'Escape') {
+                keyEvent.preventDefault();
+                finish(false);
             }
         }
 
-        function cleanup() {
+        function finish(shouldCommit) {
+            if (closed) return;
+            closed = true;
             window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', cleanup);
-            window.removeEventListener('pointercancel', cleanup);
-            tabEl.style.transform = '';
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('blur', onCancel);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('keydown', onKeyDown);
+            if (captured && typeof pointerId === 'number') {
+                try {
+                    if (tabEl.hasPointerCapture?.(pointerId)) {
+                        tabEl.releasePointerCapture(pointerId);
+                    }
+                } catch { /* ignore */ }
+            }
             document.body.style.userSelect = '';
             document.body.style.cursor = '';
             dragCleanupRef.current = null;
             if (dragging) {
-                setDraggingTabId(null);
+                const didReorder = Boolean(shouldCommit && session.hasMoved());
+                if (didReorder) {
+                    const nextTabs = moveArrayItem(openTabIdsRef.current, session.startIndex, session.getTargetIndex());
+                    openTabIdsRef.current = nextTabs;
+                    setOpenTabIds(nextTabs);
+                    setDraggingTabId(null);
+                    requestAnimationFrame(updateTabOverflow);
+                } else {
+                    session.clearTransforms(true);
+                    setDraggingTabId(null);
+                }
                 requestAnimationFrame(() => {
                     suppressNextTabClickRef.current = false;
                 });
+            } else {
+                session.clearTransforms(true);
             }
         }
 
-        dragCleanupRef.current = cleanup;
+        dragCleanupRef.current = onCancel;
         window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', cleanup);
-        window.addEventListener('pointercancel', cleanup);
-    }, [isMultiFile, selectFile]);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('keydown', onKeyDown);
+    }, [isMultiFile, selectFile, updateTabOverflow]);
 
     const handleExplorerPointerDown = useCallback((event, file) => {
         if (!isMultiFile || isLocked || filesRef.current.length <= 1 || editingTabIdRef.current) return;
@@ -2558,13 +2765,30 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
         explorerDragCleanupRef.current?.();
         const rowEl = event.currentTarget;
+        const pointerId = event.pointerId;
         const dragId = file.id;
-        let startY = event.clientY;
+        const startY = Number(event.clientY) || 0;
+        const session = createAxisDragSession({
+            axis: 'y',
+            containerEl: explorerListRef.current,
+            itemAttr: 'data-code-explorer-id',
+            ids: filesRef.current.map(item => item.id),
+            dragId,
+            padStart: 2,
+            padEnd: 2,
+        });
+        if (!session) return;
+
         let dragging = false;
-        let reordered = false;
+        let captured = false;
+        let closed = false;
 
         function onMove(moveEvent) {
-            const dy = moveEvent.clientY - startY;
+            if (dragging && moveEvent.pointerType === 'mouse' && typeof moveEvent.buttons === 'number' && moveEvent.buttons === 0) {
+                finish(false);
+                return;
+            }
+            const dy = (Number(moveEvent.clientY) || 0) - startY;
             if (!dragging && Math.abs(dy) < 5) return;
             if (!dragging) {
                 dragging = true;
@@ -2572,78 +2796,80 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                 setDraggingExplorerId(dragId);
                 document.body.style.userSelect = 'none';
                 document.body.style.cursor = 'grabbing';
-            }
-            rowEl.style.transform = `translateY(${dy}px)`;
-
-            const listEl = explorerListRef.current;
-            if (!listEl) return;
-            const currentList = filesRef.current;
-            const curIdx = currentList.findIndex(item => item.id === dragId);
-            if (curIdx < 0) return;
-            const dragRect = rowEl.getBoundingClientRect();
-            const dragCenter = dragRect.top + (dragRect.height / 2);
-
-            if (curIdx < currentList.length - 1) {
-                const nextId = currentList[curIdx + 1].id;
-                const nextEl = listEl.querySelector(`[data-code-explorer-id="${nextId}"]`);
-                if (nextEl) {
-                    const nextRect = nextEl.getBoundingClientRect();
-                    if (dragCenter > nextRect.top + (nextRect.height / 2)) {
-                        const nextFiles = currentList.slice();
-                        const [item] = nextFiles.splice(curIdx, 1);
-                        nextFiles.splice(curIdx + 1, 0, item);
-                        filesRef.current = nextFiles;
-                        setFiles(nextFiles);
-                        reordered = true;
-                        startY += nextRect.height;
-                        rowEl.style.transform = `translateY(${moveEvent.clientY - startY}px)`;
-                        return;
-                    }
+                if (typeof pointerId === 'number') {
+                    try {
+                        rowEl.setPointerCapture?.(pointerId);
+                        captured = true;
+                    } catch { /* ignore */ }
                 }
             }
-            if (curIdx > 0) {
-                const prevId = currentList[curIdx - 1].id;
-                const prevEl = listEl.querySelector(`[data-code-explorer-id="${prevId}"]`);
-                if (prevEl) {
-                    const prevRect = prevEl.getBoundingClientRect();
-                    if (dragCenter < prevRect.top + (prevRect.height / 2)) {
-                        const nextFiles = currentList.slice();
-                        const [item] = nextFiles.splice(curIdx, 1);
-                        nextFiles.splice(curIdx - 1, 0, item);
-                        filesRef.current = nextFiles;
-                        setFiles(nextFiles);
-                        reordered = true;
-                        startY -= prevRect.height;
-                        rowEl.style.transform = `translateY(${moveEvent.clientY - startY}px)`;
-                    }
-                }
+            session.update(dy);
+        }
+
+        function onPointerUp() {
+            finish(true);
+        }
+
+        function onCancel() {
+            finish(false);
+        }
+
+        function onVisibilityChange() {
+            if (document.hidden) finish(false);
+        }
+
+        function onKeyDown(keyEvent) {
+            if (dragging && keyEvent.key === 'Escape') {
+                keyEvent.preventDefault();
+                finish(false);
             }
         }
 
-        function cleanup() {
+        function finish(shouldCommit) {
+            if (closed) return;
+            closed = true;
             window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', cleanup);
-            window.removeEventListener('pointercancel', cleanup);
-            rowEl.style.transform = '';
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('blur', onCancel);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('keydown', onKeyDown);
+            if (captured && typeof pointerId === 'number') {
+                try {
+                    if (rowEl.hasPointerCapture?.(pointerId)) {
+                        rowEl.releasePointerCapture(pointerId);
+                    }
+                } catch { /* ignore */ }
+            }
             document.body.style.userSelect = '';
             document.body.style.cursor = '';
             explorerDragCleanupRef.current = null;
             if (dragging) {
-                setDraggingExplorerId(null);
-                if (reordered) {
-                    commitFilesToForm(filesRef.current);
+                const didReorder = Boolean(shouldCommit && session.hasMoved());
+                if (didReorder) {
+                    const nextFiles = moveArrayItem(filesRef.current, session.startIndex, session.getTargetIndex());
+                    setDraggingExplorerId(null);
+                    commitFilesToForm(nextFiles);
+                } else {
+                    session.clearTransforms(true);
+                    setDraggingExplorerId(null);
                 }
                 requestAnimationFrame(() => {
                     suppressNextTabClickRef.current = false;
                 });
+            } else {
+                session.clearTransforms(true);
             }
         }
 
-        explorerDragCleanupRef.current = cleanup;
+        explorerDragCleanupRef.current = onCancel;
         window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', cleanup);
-        window.addEventListener('pointercancel', cleanup);
-    }, [isMultiFile, isLocked, selectFile, commitFilesToForm]);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('keydown', onKeyDown);
+    }, [isMultiFile, isLocked, commitFilesToForm]);
 
     const handleTabsWheel = useCallback(event => {
         const el = tabsListRef.current;
@@ -2854,6 +3080,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                                     + (isLifted ? ' is-lifted' : '')
                                                     + (isContextTarget ? ' is-context-target' : '')
                                                 }
+                                                onDragStart={event => event.preventDefault()}
                                                 onPointerDown={event => {
                                                     if (event.pointerType === 'touch' || event.pointerType === 'pen') {
                                                         startLongPress(event, { kind: 'file', fileId: file.id, source: 'explorer', allowDrag: true });
@@ -2954,7 +3181,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                             >
                                 <div
                                     ref={tabsListRef}
-                                    className="oyiso-code-editor-tabs"
+                                    className={'oyiso-code-editor-tabs' + (draggingTabId ? ' is-dragging-tabs' : '')}
                                     role="tablist"
                                     aria-label="已打开的编辑器页签"
                                     onScroll={updateTabOverflow}
@@ -2983,6 +3210,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                                     + (tabDirty ? ' is-tab-dirty' : '')
                                                     + ' is-closable'
                                                 }
+                                                onDragStart={event => event.preventDefault()}
                                                 onPointerDown={event => {
                                                     if (event.pointerType === 'touch' || event.pointerType === 'pen') {
                                                         startLongPress(event, { kind: 'file', fileId: file.id, source: 'tab' });
