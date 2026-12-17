@@ -5086,7 +5086,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     box-shadow: none;
 }
 
-.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first {
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first:not(.is-dragging) {
     border-start-start-radius: 0;
 }
 
@@ -5172,9 +5172,6 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     cursor: grabbing;
     border-start-start-radius: 8px;
     border-start-end-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
-    transition: none;
-}
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
     transition: none;
 }
