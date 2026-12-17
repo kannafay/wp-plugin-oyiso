@@ -1049,3 +1049,110 @@ test('CodeEditor multi-file virtual tabs support dropdown creation, locked-exten
         '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
     );
 });
+
+test('CodeEditor explorer sidebar supports toggle, right-click context menu, mobile long-press, duplicate, reorder, and CSS layout contracts', async t => {
+    const { window, document, fake } = mountEditors(t, {
+        multiFile: true,
+        headFiles: [
+            { id: 'file-1', name: 'head.html', content: '<meta name="a">' },
+            { id: 'file-2', name: 'theme.css', content: '.btn { color: red; }' },
+        ],
+    });
+    await flush();
+
+    const headShell = document.querySelectorAll('.oyiso-code-editor')[0];
+    const form = document.getElementById('oyiso-settings-form');
+    const headCm = fake.instances[0].codemirror;
+    const explorer = headShell.querySelector('[data-code-explorer]');
+    const toggleBtn = headShell.querySelector('[data-code-explorer-toggle]');
+    assert.ok(explorer, 'multi-file editor mounts left explorer sidebar');
+    assert.equal(explorer.getAttribute('data-open'), 'true', 'explorer starts open on desktop');
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'theme.css']
+    );
+
+    // Toggle explorer closed and open
+    toggleBtn.click();
+    await flush();
+    assert.equal(explorer.getAttribute('data-open'), 'false');
+    toggleBtn.click();
+    await flush();
+    assert.equal(explorer.getAttribute('data-open'), 'true');
+
+    // Desktop right-click on theme.css -> duplicate -> inserts theme-copy.css right after theme.css
+    const cssTreeItem = () => [...explorer.querySelectorAll('[data-code-explorer-id]')]
+        .find(el => el.querySelector('.oyiso-code-editor-tree-name')?.textContent === 'theme.css');
+    cssTreeItem().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 140 }));
+    await flush();
+    const ctxMenu = document.querySelector('[data-code-context-menu]');
+    assert.ok(ctxMenu, 'right-click opens custom context menu');
+    assert.equal(ctxMenu.getAttribute('data-context-kind'), 'file');
+    ctxMenu.querySelector('[data-code-context-action="duplicate"]').click();
+    await flush();
+    assert.equal(document.querySelector('[data-code-context-menu]'), null, 'menu closes after action');
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'theme.css', 'theme-copy.css']
+    );
+    assert.equal(headCm.getValue(), '.btn { color: red; }', 'duplicated file preserves source code');
+
+    // Right-click theme-copy.css -> move up -> moves above theme.css and updates combined output order
+    const copyTreeItem = () => [...explorer.querySelectorAll('[data-code-explorer-id]')]
+        .find(el => el.querySelector('.oyiso-code-editor-tree-name')?.textContent === 'theme-copy.css');
+    copyTreeItem().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 160 }));
+    await flush();
+    document.querySelector('[data-code-context-action="move-up"]').click();
+    await flush();
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'theme-copy.css', 'theme.css']
+    );
+
+    // Right-click blank area -> add-js creates script-1.js and opens inline rename inside explorer
+    const explorerList = explorer.querySelector('[data-code-explorer-list]');
+    explorerList.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 260 }));
+    await flush();
+    const blankMenu = document.querySelector('[data-code-context-menu]');
+    assert.equal(blankMenu?.getAttribute('data-context-kind'), 'blank');
+    blankMenu.querySelector('[data-code-context-action="add-js"]').click();
+    await flush();
+    const explorerRename = explorer.querySelector('[data-code-tab-rename]');
+    assert.ok(explorerRename, 'adding from explorer opens locked-extension inline rename inside explorer');
+    assert.equal(explorer.querySelector('[data-code-tab-rename-ext]')?.textContent, '.js');
+    explorerRename.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+
+    // Mobile touch long-press (>= 460ms) opens context menu; moving > 8px cancels it
+    const headTreeItem = explorer.querySelector('[data-code-explorer-id="file-1"]');
+    const touchMoveStart = new window.Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.assign(touchMoveStart, { pointerType: 'touch', clientX: 40, clientY: 90 });
+    headTreeItem.dispatchEvent(touchMoveStart);
+    const touchMoveFar = new window.Event('pointermove', { bubbles: true });
+    Object.assign(touchMoveFar, { pointerType: 'touch', clientX: 60, clientY: 90 });
+    window.dispatchEvent(touchMoveFar);
+    await new Promise(resolve => setTimeout(resolve, 520));
+    await flush();
+    assert.equal(document.querySelector('[data-code-context-menu]'), null, 'touch movement cancels long-press menu');
+
+    const touchHold = new window.Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.assign(touchHold, { pointerType: 'touch', clientX: 40, clientY: 90 });
+    headTreeItem.dispatchEvent(touchHold);
+    await new Promise(resolve => setTimeout(resolve, 520));
+    await flush();
+    const touchMenu = document.querySelector('[data-code-context-menu]');
+    assert.ok(touchMenu, 'holding touch pointer for >= 460ms opens context menu');
+    assert.equal(touchMenu.getAttribute('data-context-kind'), 'file');
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(document.querySelector('[data-code-context-menu]'), null);
+
+    // Verify form output contains all files in exact order
+    const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
+    assert.deepEqual(serialized.map(item => item.name), ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js']);
+
+    // Verify CSS contracts for custom-code single-column layout and 2-row mobile header
+    const settingsCss = read('src/admin/assets/settings.css');
+    assert.match(settingsCss, /\.oyiso-settings-section\[data-section-id="code-analytics\/custom-code"\] \.oyiso-setting\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+    assert.match(settingsCss, /@container oyiso-code-editor \(max-width:\s*640px\)[\s\S]*?\.oyiso-code-editor:not\(\.is-readonly\) \.oyiso-code-editor-bar\s*\{\s*flex-direction:\s*column;/);
+});
