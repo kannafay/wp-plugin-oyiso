@@ -616,6 +616,7 @@
 .oyiso-agent-model-dialog .oyiso-agent-model-option {
     display: flex;
     align-items: flex-start;
+    justify-content: flex-start;
     gap: 10px;
     width: 100%;
     min-width: 0;
@@ -655,6 +656,7 @@
     display: block;
     color: var(--oyiso-fg, #141926);
     font-size: 13px;
+    line-height: 1.5;
 }
 
 .oyiso-agent-model-dialog .oyiso-agent-model-option small {

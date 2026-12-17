@@ -1380,7 +1380,7 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     letter-spacing: 0.02em;
     user-select: none;
 }
-.oyiso-agent-model-option {
+.oyiso-agent-model-menu .oyiso-agent-model-option {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1398,21 +1398,21 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     cursor: pointer;
     transition: color 120ms ease, box-shadow 120ms ease;
 }
-.oyiso-agent-model-option:hover,
-.oyiso-agent-model-option[data-highlighted] {
+.oyiso-agent-model-menu .oyiso-agent-model-option:hover,
+.oyiso-agent-model-menu .oyiso-agent-model-option[data-highlighted] {
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
-.oyiso-agent-model-option[data-selected] {
+.oyiso-agent-model-menu .oyiso-agent-model-option[data-selected] {
     color: var(--oyiso-color-primary);
     font-weight: 400;
 }
-.oyiso-agent-model-option[data-selected]:hover,
-.oyiso-agent-model-option[data-selected][data-highlighted] {
+.oyiso-agent-model-menu .oyiso-agent-model-option[data-selected]:hover,
+.oyiso-agent-model-menu .oyiso-agent-model-option[data-selected][data-highlighted] {
     color: var(--oyiso-color-primary);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
-.oyiso-agent-model-option svg { display: block; flex: none; width: 14px; height: 14px; color: var(--oyiso-color-primary); }
+.oyiso-agent-model-menu .oyiso-agent-model-option svg { display: block; flex: none; width: 14px; height: 14px; color: var(--oyiso-color-primary); }
 #oyiso-agent-panel .oyiso-agent-composer-actions .oyiso-agent-composer-control,
 .oyiso-agent-composer-actions .oyiso-agent-composer-control {
     display: inline-flex;
