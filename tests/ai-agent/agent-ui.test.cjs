@@ -4835,6 +4835,7 @@ test('AI agent renders Codex-style single/multi-select question cards with custo
     assert.match(card.textContent, /目标写作风格？/);
     assert.match(card.textContent, /推荐/);
     assert.match(card.textContent, /1 \/ 2/);
+    assert.equal(card.querySelector('.oyiso-agent-q-skip')?.textContent.trim(), '全部跳过');
 
     // Select option 1 in Q1 (single-select) and advance to Q2
     f.flush(() => card.querySelector('[data-agent-q-option="o1"]').click());

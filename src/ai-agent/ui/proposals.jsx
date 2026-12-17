@@ -664,7 +664,7 @@ function QuestionCard({ change: request, index, view, commands }) {
                             disabled={disabled}
                             onClick={() => commands.answerQuestion(request.id, 'dismiss')}
                         >
-                            跳过
+                            {multiStep ? '全部跳过' : '跳过'}
                         </button>
                         <div className="oyiso-agent-q-footer-right">
                             {multiStep && safeStep > 0 ? (
