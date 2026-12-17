@@ -4525,17 +4525,17 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     /* VS Code Dark 2026 (2026-dark.json) */
     --cm-font-code: Consolas, Menlo, Monaco, "Courier New", "PingFang SC", "Microsoft YaHei", monospace;
     --cm-bg: #121314;
-    --cm-bar: #1c1d1e;
-    --cm-sidebar: #181818;
-    --cm-tree-hover: #2a2d2e;
-    --cm-tree-inactive-select: #37373d;
-    --cm-tree-active-select: #04395e;
+    --cm-shell: #1b1c1e;
+    --cm-bar: #1f2022;
+    --cm-sidebar: #161719;
+    --cm-tree-hover: rgba(255, 255, 255, 0.055);
+    --cm-tree-inactive-select: rgba(255, 255, 255, 0.095);
+    --cm-tree-active-select: rgba(255, 255, 255, 0.13);
     --cm-tree-active-select-fg: #ffffff;
-    --cm-tree-focus-border: #007fd4;
-    --cm-tab-active-border: #0078d4;
+    --cm-tree-focus-border: rgba(255, 255, 255, 0.24);
     --cm-tab-active-fg: #ffffff;
-    --cm-tab-inactive-fg: #9d9d9d;
-    --cm-status: #181818;
+    --cm-tab-inactive-fg: #9c9c9c;
+    --cm-status: #1b1c1e;
     --cm-border: #2a2b2c;
     --cm-border-hover: #3d3d3e;
     --cm-fg: #cccccc;
@@ -4609,17 +4609,17 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 .oyiso-code-editor[data-theme="light"] {
     /* VS Code Light 2026 (2026-light.json) */
     --cm-bg: #ffffff;
-    --cm-bar: #f3f3f3;
-    --cm-sidebar: #f8f8f8;
-    --cm-tree-hover: #e8e8e8;
-    --cm-tree-inactive-select: #e4e6f1;
-    --cm-tree-active-select: #0060c0;
-    --cm-tree-active-select-fg: #ffffff;
-    --cm-tree-focus-border: #0060c0;
-    --cm-tab-active-border: #005fb8;
+    --cm-shell: #eceef1;
+    --cm-bar: #f3f5f8;
+    --cm-sidebar: #f7f8fa;
+    --cm-tree-hover: rgba(31, 35, 40, 0.05);
+    --cm-tree-inactive-select: rgba(31, 35, 40, 0.09);
+    --cm-tree-active-select: rgba(31, 35, 40, 0.13);
+    --cm-tree-active-select-fg: #1f2328;
+    --cm-tree-focus-border: rgba(31, 35, 40, 0.26);
     --cm-tab-active-fg: #1f2328;
-    --cm-tab-inactive-fg: #616161;
-    --cm-status: #f8f8f8;
+    --cm-tab-inactive-fg: #656d76;
+    --cm-status: #eceef1;
     --cm-border: #d8dee4;
     --cm-border-hover: #b7c5dd;
     --cm-fg: #1f2328;
@@ -4695,7 +4695,11 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     box-shadow: none;
 }
 
-/* Workbench Split (Left File Explorer + Main Editor Column) */
+/* VS Code 2026 Modern UI Island Workbench (Floating Explorer Card + Editor Card) */
+.oyiso-code-editor.is-multifile {
+    background: var(--cm-shell);
+}
+
 .oyiso-code-editor-workbench {
     position: relative;
     display: flex;
@@ -4703,6 +4707,16 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     flex: 1 1 auto;
     min-inline-size: 0;
     min-block-size: 0;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-workbench {
+    gap: 6px;
+    padding: 6px 6px 0;
+    background: var(--cm-shell);
+}
+
+.oyiso-code-editor.is-multifile:not(.has-explorer-open) .oyiso-code-editor-workbench {
+    gap: 0;
 }
 
 .oyiso-code-editor-main {
@@ -4713,21 +4727,31 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     min-block-size: 0;
 }
 
+.oyiso-code-editor.is-multifile .oyiso-code-editor-main {
+    overflow: hidden;
+    border: 1px solid var(--cm-border);
+    border-radius: 8px;
+    background: var(--cm-bg);
+}
+
 .oyiso-code-editor-explorer {
     position: relative;
     flex: none;
     inline-size: 204px;
-    border-inline-end: 1px solid var(--cm-border);
+    border: 1px solid var(--cm-border);
+    border-radius: 8px;
     background: var(--cm-sidebar);
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    transition: inline-size 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+    transition: inline-size 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, opacity 160ms ease;
 }
 
 .oyiso-code-editor-explorer[data-open="false"]:not([data-overlay="true"]) {
     inline-size: 0;
-    border-inline-end-color: transparent;
+    border-width: 0;
+    border-color: transparent;
+    opacity: 0;
     pointer-events: none;
 }
 
@@ -4742,19 +4766,20 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 
 .oyiso-code-editor-explorer[data-overlay="true"] {
     position: absolute;
-    inset-block: 0;
-    inset-inline-start: 0;
+    inset-block: 6px;
+    inset-inline-start: 6px;
     z-index: 12;
-    inline-size: min(236px, 82%);
-    border-inline-end: 1px solid var(--cm-border);
-    box-shadow: 10px 0 28px rgba(0, 0, 0, 0.42);
+    inline-size: min(236px, calc(100% - 24px));
+    border: 1px solid var(--cm-border);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
     transform: translateX(0);
     opacity: 1;
     transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
 }
 
 .oyiso-code-editor[data-theme="light"] .oyiso-code-editor-explorer[data-overlay="true"] {
-    box-shadow: 10px 0 26px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
 }
 
 .oyiso-code-editor-explorer[data-overlay="true"] .oyiso-code-editor-explorer-inner {
@@ -4762,7 +4787,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 }
 
 .oyiso-code-editor-explorer[data-overlay="true"][data-open="false"] {
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - 12px));
     opacity: 0;
     pointer-events: none;
     box-shadow: none;
@@ -4780,11 +4805,10 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    block-size: 36px;
-    min-block-size: 36px;
+    block-size: 35px;
+    min-block-size: 35px;
     padding: 0 6px 0 12px;
-    border-block-end: 1px solid var(--cm-border);
-    background: var(--cm-sidebar);
+    background: transparent;
     box-sizing: border-box;
 }
 
@@ -4794,10 +4818,9 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     min-inline-size: 0;
     color: var(--cm-tab-inactive-fg);
     font-family: var(--oyiso-font-sans);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.02em;
 }
 
 .oyiso-code-editor-explorer-head-actions {
@@ -4816,7 +4839,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     block-size: 24px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: 5px;
     background: transparent;
     color: var(--cm-tool-fg);
     cursor: pointer;
@@ -4848,7 +4871,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     min-block-size: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 4px 0;
+    padding: 2px 6px 6px;
     touch-action: pan-y;
     scrollbar-width: thin;
     scrollbar-color: var(--cm-scroll-thumb) transparent;
@@ -4863,12 +4886,12 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     display: flex;
     align-items: center;
     gap: 7px;
-    block-size: 26px;
-    padding: 0 12px;
-    border-radius: 0;
-    color: var(--cm-fg);
+    block-size: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    color: var(--cm-tab-inactive-fg);
     font-family: var(--oyiso-font-sans);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 400;
     line-height: 1.3;
     cursor: pointer;
@@ -4876,6 +4899,11 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+    transition: background-color 110ms ease, color 110ms ease;
+}
+
+.oyiso-code-editor-tree-item + .oyiso-code-editor-tree-item {
+    margin-block-start: 1px;
 }
 
 .oyiso-code-editor-explorer[data-overlay="true"] .oyiso-code-editor-tree-item {
@@ -4903,6 +4931,8 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 }
 
 .oyiso-code-editor-tree-item.is-context-target {
+    background: var(--cm-tree-active-select);
+    color: var(--cm-tree-active-select-fg);
     box-shadow: inset 0 0 0 1px var(--cm-tree-focus-border);
 }
 
@@ -4914,14 +4944,15 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 
 .oyiso-code-editor-tree-item.is-dragging {
     z-index: 6;
-    background: var(--cm-tree-active-select);
-    color: var(--cm-tree-active-select-fg);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+    background: var(--cm-bar);
+    color: var(--cm-tab-active-fg);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
     cursor: grabbing;
+    transition: none;
 }
 
 .oyiso-code-editor[data-theme="light"] .oyiso-code-editor-tree-item.is-dragging {
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
 }
 
 .oyiso-code-editor-tree-name {
@@ -5030,25 +5061,33 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab {
     margin-block-end: 0;
-    padding: 0 8px 0 12px;
-    border-radius: 0;
-    border-inline-end: 1px solid var(--cm-border);
+    padding: 0 10px 0 12px;
+    border-inline-end: 0;
     cursor: pointer;
     -webkit-touch-callout: none;
-    transition: background-color 110ms ease, color 110ms ease;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab:last-child {
+    margin-inline-end: 8px;
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:focus-visible {
     outline: 1px solid var(--cm-tree-focus-border);
-    outline-offset: -1px;
+    outline-offset: -2px;
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active {
     z-index: 2;
-    border-radius: 0;
+    border-start-start-radius: 8px;
+    border-start-end-radius: 8px;
     border-block-end: 1px solid var(--cm-bg);
     background: var(--cm-bg);
-    box-shadow: inset 0 2px 0 var(--cm-tab-active-border);
+    box-shadow: none;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first {
+    border-start-start-radius: 0;
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active .oyiso-code-editor-filename {
@@ -5082,7 +5121,19 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     opacity: 1;
 }
 
-.oyiso-code-editor:not(.is-multifile) .oyiso-code-editor-tab:not(.is-inactive)::after {
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive + .oyiso-code-editor-tab.is-inactive::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    inline-size: 1px;
+    block-size: 14px;
+    transform: translateY(-50%);
+    background: var(--cm-sep);
+    pointer-events: none;
+}
+
+.oyiso-code-editor-tab:not(.is-inactive)::after {
     content: "";
     position: absolute;
     inset-block-end: 0;
@@ -5099,10 +5150,28 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     pointer-events: none;
 }
 
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active:not(.is-first)::before {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: -8px;
+    inline-size: 8px;
+    block-size: 8px;
+    background: radial-gradient(
+        circle at 0 0,
+        transparent 7px,
+        var(--cm-border) 7.25px,
+        var(--cm-border) 8px,
+        var(--cm-bg) 8.25px
+    );
+    pointer-events: none;
+}
+
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-dragging {
     z-index: 6;
     cursor: grabbing;
-    border-radius: 0;
+    border-start-start-radius: 8px;
+    border-start-end-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
     transition: none;
 }
@@ -6194,6 +6263,10 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     user-select: none;
 }
 
+.oyiso-code-editor.is-multifile .oyiso-code-editor-status {
+    border-block-start: 0;
+}
+
 .oyiso-code-editor-status-left,
 .oyiso-code-editor-status-right {
     display: inline-flex;
@@ -6535,6 +6608,20 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 @container oyiso-code-editor (max-width: 640px) {
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-workbench {
+        gap: 0;
+        padding: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-main {
+        border: 0;
+        border-radius: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-status {
+        border-block-start: 1px solid var(--cm-border);
+    }
+
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-bar {
         flex-direction: column;
         align-items: stretch;
@@ -6544,16 +6631,40 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-tabs-wrap {
         inline-size: 100%;
-        min-block-size: 36px;
-        padding-inline-end: 6px;
+        min-block-size: 38px;
+        padding: 4px 6px;
         margin-block-end: 0;
         border-block-end: 1px solid var(--cm-border);
         box-sizing: border-box;
     }
 
-    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active {
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab {
+        block-size: 29px;
+        padding: 0 8px 0 10px;
+        border-radius: 6px;
         border-block-end: 0;
-        box-shadow: inset 0 2px 0 var(--cm-tab-active-border);
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:last-child {
+        margin-inline-end: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first {
+        border-radius: 6px;
+        border-block-end: 0;
+        background: var(--cm-bg);
+        box-shadow: inset 0 0 0 1px var(--cm-border);
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive {
+        border-block-end: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active::before,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:not(.is-inactive)::after,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive + .oyiso-code-editor-tab.is-inactive::before {
+        display: none;
     }
 
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions {
@@ -6588,6 +6699,20 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 @media (max-width: 640px) {
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-workbench {
+        gap: 0;
+        padding: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-main {
+        border: 0;
+        border-radius: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-status {
+        border-block-start: 1px solid var(--cm-border);
+    }
+
     .oyiso-code-editor-bar {
         gap: 6px;
         padding-inline-end: 6px;
@@ -6602,16 +6727,39 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-tabs-wrap {
         inline-size: 100%;
-        min-block-size: 36px;
-        padding-inline-end: 6px;
+        min-block-size: 38px;
+        padding: 4px 6px;
         margin-block-end: 0;
         border-block-end: 1px solid var(--cm-border);
         box-sizing: border-box;
     }
 
-    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active {
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab {
+        block-size: 29px;
+        border-radius: 6px;
         border-block-end: 0;
-        box-shadow: inset 0 2px 0 var(--cm-tab-active-border);
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:last-child {
+        margin-inline-end: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first {
+        border-radius: 6px;
+        border-block-end: 0;
+        background: var(--cm-bg);
+        box-shadow: inset 0 0 0 1px var(--cm-border);
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive {
+        border-block-end: 0;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active::before,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:not(.is-inactive)::after,
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive + .oyiso-code-editor-tab.is-inactive::before {
+        display: none;
     }
 
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions {

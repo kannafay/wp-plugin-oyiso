@@ -1227,10 +1227,11 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
     assert.deepEqual(serialized.map(item => item.name), ['theme-copy.css', 'head.html', 'theme.css', 'script-1.js']);
 
-    // Verify VS Code Modern CSS contracts
+    // Verify VS Code 2026 Modern UI CSS contracts (Island cards, neutral selection, curved active tab without 2020 top blue bar)
     const settingsCss = read('src/admin/assets/settings.css');
     assert.match(settingsCss, /\.oyiso-settings-section\[data-section-id="code-analytics\/custom-code"\] \.oyiso-setting\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
     assert.match(settingsCss, /@container oyiso-code-editor \(max-width:\s*640px\)[\s\S]*?\.oyiso-code-editor:not\(\.is-readonly\) \.oyiso-code-editor-bar\s*\{\s*flex-direction:\s*column;/);
-    assert.doesNotMatch(settingsCss, /\.oyiso-code-editor-tree-item\.is-active::before/, 'removes non-VS-Code vertical accent pill bar on explorer items');
-    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\.is-active[\s\S]*?box-shadow:\s*inset 0 2px 0 var\(--cm-tab-active-border\);/);
+    assert.doesNotMatch(settingsCss, /\.oyiso-code-editor-tree-item\.is-active::before/, 'no AI-style vertical accent bar on explorer rows');
+    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-main[\s\S]*?border-radius:\s*8px;/, 'uses VS Code 2026 floating Island card layout');
+    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\.is-active[\s\S]*?border-start-end-radius:\s*8px;[\s\S]*?box-shadow:\s*none;/, 'uses VS Code 2026 curved active tab without 2020 top blue stripe');
 });
