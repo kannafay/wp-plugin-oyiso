@@ -222,7 +222,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'id' => 'oyiso_custom_code_head',
                 'type' => 'code_editor',
                 'title' => '头部代码（Head）',
-                'desc' => '注入至 &lt;head&gt; 标签内，支持多文件分组与拖拽排序，前台按页签顺序合并输出（需具备 unfiltered_html 权限）。',
+                'desc' => '注入至 &lt;head&gt; 标签内，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',
@@ -236,7 +236,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'id' => 'oyiso_custom_code_footer',
                 'type' => 'code_editor',
                 'title' => '底部代码（Footer）',
-                'desc' => '注入至 &lt;/body&gt; 标签前，支持多文件分组与拖拽排序，前台按页签顺序合并输出（需具备 unfiltered_html 权限）。',
+                'desc' => '注入至 &lt;/body&gt; 标签前，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
                 'sanitize' => false,
                 'settings' => [
                     'mode' => 'htmlmixed',

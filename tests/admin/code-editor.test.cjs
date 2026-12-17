@@ -983,16 +983,20 @@ test('CodeEditor multi-file virtual tabs support dropdown creation, locked-exten
     headCm.setValue('console.log("ga");');
     await flush();
 
-    // 3. Reorder ga.js to first position via Alt+ArrowLeft x2 -> combined output follows exact tab order!
+    // 3. Reordering in Explorer changes directory & output order WITHOUT moving right editor tabs!
     const getTabByName = name => [...headShell.querySelectorAll('[data-code-tab-id]')]
         .find(el => el.querySelector('.oyiso-code-editor-filename')?.textContent === name);
-    getTabByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    const getTreeByName = name => [...headShell.querySelectorAll('[data-code-explorer-id]')]
+        .find(el => el.querySelector('.oyiso-code-editor-tree-name')?.textContent === name);
+    getTreeByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }));
     await flush();
-    getTabByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    getTreeByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }));
     await flush();
 
-    const orderedNames = [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent);
-    assert.deepEqual(orderedNames, ['ga.js', 'head.html', 'theme.css']);
+    const explorerOrder = [...headShell.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent);
+    const tabOrderAfterExplorerSort = [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent);
+    assert.deepEqual(explorerOrder, ['ga.js', 'head.html', 'theme.css']);
+    assert.deepEqual(tabOrderAfterExplorerSort, ['head.html', 'theme.css', 'ga.js'], 'sorting explorer does not move right-side editor tabs');
     assert.equal(
         new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
         '<script>\nconsole.log("ga");\n</script>\n<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
@@ -1000,28 +1004,53 @@ test('CodeEditor multi-file virtual tabs support dropdown creation, locked-exten
     const serializedFiles = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
     assert.deepEqual(serializedFiles.map(f => f.name), ['ga.js', 'head.html', 'theme.css']);
 
+    // Reordering a right-side tab only affects open tabs, NOT explorer or output order
+    getTabByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await flush();
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent),
+        ['head.html', 'ga.js', 'theme.css']
+    );
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['ga.js', 'head.html', 'theme.css'],
+        'sorting right-side tabs does not alter explorer order'
+    );
+
     // 4. Switching back to theme.css restores its content independently
     getTabByName('theme.css').click();
     await flush();
     assert.equal(headCm.getValue(), '.hero { color: blue; }');
 
-    // 5. Deleting an empty file removes immediately; deleting a non-empty file requires confirmation dialog
+    // 5. Closing a tab only closes the editor tab (file stays in Explorer); deleting happens in Explorer
     await pickAddType('html');
     headShell.querySelector('[data-code-tab-rename]')?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await flush();
     assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 4);
-    const emptyCloseBtn = getTabByName('snippet-1.html').querySelector('[data-code-tab-close]');
-    emptyCloseBtn.click();
-    await flush();
-    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 3, 'empty file closes immediately');
+    assert.equal(headShell.querySelectorAll('[data-code-explorer-id]').length, 4);
 
-    const jsCloseBtn = getTabByName('ga.js').querySelector('[data-code-tab-close]');
-    jsCloseBtn.click();
+    // Close snippet-1.html tab -> stays in Explorer, can be reopened by clicking Explorer
+    getTabByName('snippet-1.html').querySelector('[data-code-tab-close]').click();
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 3, 'closing tab removes only from editor tab bar');
+    assert.equal(headShell.querySelectorAll('[data-code-explorer-id]').length, 4, 'file remains in explorer directory');
+    getTreeByName('snippet-1.html').click();
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 4, 'clicking closed file in explorer reopens tab');
+
+    // Delete empty file via Explorer Delete key -> removes immediately; non-empty requires confirmation dialog
+    getTreeByName('snippet-1.html').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-explorer-id]').length, 3, 'empty file deletes immediately');
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 3);
+
+    getTreeByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
     await flush();
     const confirmDeleteBtn = document.querySelector('[data-code-tab-delete-confirm]');
     assert.ok(confirmDeleteBtn, 'non-empty file shows delete confirmation dialog');
     confirmDeleteBtn.click();
     await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-explorer-id]').length, 2);
     assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 2);
     assert.equal(
         new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
@@ -1037,20 +1066,20 @@ test('CodeEditor multi-file virtual tabs support dropdown creation, locked-exten
     assert.ok(revertBtn, 'single-item revert button exists');
     revertBtn.click();
     await flush();
-    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 1, 'revert collapses back to baseline single file');
+    assert.equal(headShell.querySelectorAll('[data-code-explorer-id]').length, 1, 'revert collapses back to baseline single file');
     const undoBtn = document.querySelector('.oyiso-settings-toast-action');
     assert.ok(undoBtn, 'revert toast provides undo button');
     undoBtn.click();
     await flush();
-    const restoredNames = [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent);
-    assert.deepEqual(restoredNames, ['head.html', 'theme.css'], 'undo restores multi-file tabs from files_value');
+    const restoredNames = [...headShell.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent);
+    assert.deepEqual(restoredNames, ['head.html', 'theme.css'], 'undo restores multi-file files from files_value');
     assert.equal(
         new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
         '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
     );
 });
 
-test('CodeEditor explorer sidebar supports toggle, right-click context menu, mobile long-press, duplicate, reorder, and CSS layout contracts', async t => {
+test('CodeEditor explorer sidebar supports toggle, right-click context menu, mobile long-press menu & drag-reorder, independent tabs, and VS Code Modern CSS', async t => {
     const { window, document, fake } = mountEditors(t, {
         multiFile: true,
         headFiles: [
@@ -1097,7 +1126,7 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     );
     assert.equal(headCm.getValue(), '.btn { color: red; }', 'duplicated file preserves source code');
 
-    // Right-click theme-copy.css -> move up -> moves above theme.css and updates combined output order
+    // Right-click theme-copy.css -> move up -> changes explorer order ONLY, right tabs remain ['head.html', 'theme.css', 'theme-copy.css']
     const copyTreeItem = () => [...explorer.querySelectorAll('[data-code-explorer-id]')]
         .find(el => el.querySelector('.oyiso-code-editor-tree-name')?.textContent === 'theme-copy.css');
     copyTreeItem().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 160 }));
@@ -1108,6 +1137,21 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
         [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
         ['head.html', 'theme-copy.css', 'theme.css']
     );
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent),
+        ['head.html', 'theme.css', 'theme-copy.css'],
+        'explorer move-up keeps right editor tab positions unchanged'
+    );
+
+    // Right-click a tab -> offers tab-specific menu (close-tab, close-others, reveal)
+    const firstTab = headShell.querySelector('[data-code-tab-id="file-1"]');
+    firstTab.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 280, clientY: 40 }));
+    await flush();
+    assert.ok(document.querySelector('[data-code-context-action="close-tab"]'));
+    assert.ok(document.querySelector('[data-code-context-action="close-others"]'));
+    assert.ok(document.querySelector('[data-code-context-action="reveal"]'));
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
 
     // Right-click blank area -> add-js creates script-1.js and opens inline rename inside explorer
     const explorerList = explorer.querySelector('[data-code-explorer-list]');
@@ -1123,7 +1167,7 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     explorerRename.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await flush();
 
-    // Mobile touch long-press (>= 460ms) opens context menu; moving > 8px cancels it
+    // Mobile touch: quick swipe cancels long-press; holding >= 460ms opens context menu
     const headTreeItem = explorer.querySelector('[data-code-explorer-id="file-1"]');
     const touchMoveStart = new window.Event('pointerdown', { bubbles: true, cancelable: true });
     Object.assign(touchMoveStart, { pointerType: 'touch', clientX: 40, clientY: 90 });
@@ -1147,12 +1191,46 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     await flush();
     assert.equal(document.querySelector('[data-code-context-menu]'), null);
 
-    // Verify form output contains all files in exact order
-    const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
-    assert.deepEqual(serialized.map(item => item.name), ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js']);
+    // Mobile touch long-press (~260ms armed) + vertical drag reorders Explorer without opening context menu or moving tabs!
+    const treeRows = [...explorer.querySelectorAll('[data-code-explorer-id]')];
+    treeRows.forEach((row, idx) => {
+        row.getBoundingClientRect = () => ({ top: idx * 34, height: 34, bottom: (idx + 1) * 34, left: 0, right: 200, width: 200 });
+    });
+    const touchDragStart = new window.Event('pointerdown', { bubbles: true, cancelable: true });
+    Object.assign(touchDragStart, { pointerType: 'touch', clientX: 40, clientY: 17 });
+    treeRows[0].dispatchEvent(touchDragStart);
+    await new Promise(resolve => setTimeout(resolve, 280));
+    await flush();
+    assert.equal(treeRows[0].classList.contains('is-lifted'), true, 'touch long-press enters lifted state at ~240ms');
+    // Simulate dragged element moving below second row midpoint
+    treeRows[0].getBoundingClientRect = () => ({ top: 44, height: 34, bottom: 78, left: 0, right: 200, width: 200 });
+    const touchDragMove = new window.Event('pointermove', { bubbles: true, cancelable: true });
+    Object.assign(touchDragMove, { pointerType: 'touch', clientX: 40, clientY: 60 });
+    window.dispatchEvent(touchDragMove);
+    await flush();
+    window.dispatchEvent(new window.Event('pointerup', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 260));
+    await flush();
+    assert.equal(document.querySelector('[data-code-context-menu]'), null, 'touch drag cancels context menu');
+    assert.deepEqual(
+        [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['theme-copy.css', 'head.html', 'theme.css', 'script-1.js'],
+        'touch long-press + vertical drag reorders explorer files'
+    );
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent),
+        ['head.html', 'theme.css', 'theme-copy.css', 'script-1.js'],
+        'touch drag reorder in explorer does not move right editor tabs'
+    );
 
-    // Verify CSS contracts for custom-code single-column layout and 2-row mobile header
+    // Verify form output contains all files in exact Explorer order
+    const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
+    assert.deepEqual(serialized.map(item => item.name), ['theme-copy.css', 'head.html', 'theme.css', 'script-1.js']);
+
+    // Verify VS Code Modern CSS contracts
     const settingsCss = read('src/admin/assets/settings.css');
     assert.match(settingsCss, /\.oyiso-settings-section\[data-section-id="code-analytics\/custom-code"\] \.oyiso-setting\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
     assert.match(settingsCss, /@container oyiso-code-editor \(max-width:\s*640px\)[\s\S]*?\.oyiso-code-editor:not\(\.is-readonly\) \.oyiso-code-editor-bar\s*\{\s*flex-direction:\s*column;/);
+    assert.doesNotMatch(settingsCss, /\.oyiso-code-editor-tree-item\.is-active::before/, 'removes non-VS-Code vertical accent pill bar on explorer items');
+    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\.is-active[\s\S]*?box-shadow:\s*inset 0 2px 0 var\(--cm-tab-active-border\);/);
 });
