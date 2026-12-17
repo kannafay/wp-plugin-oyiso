@@ -286,7 +286,7 @@ final class Oyiso_Admin_Settings
         $generalTags = [];
         $hasCustomAdminAccent = class_exists('Oyiso_General_Settings')
             && Oyiso_General_Settings::adminAccentColor($values) !== '';
-        if ($hasCustomAdminAccent || ($values['oyiso_storefront_accent_mode'] ?? 'off') === 'custom') {
+        if ($hasCustomAdminAccent || ($values['oyiso_storefront_accent_mode'] ?? 'follow_admin') === 'custom') {
             $generalTags[] = '自定义配色';
         }
         if ($on('oyiso_trust_proxy_headers')) {

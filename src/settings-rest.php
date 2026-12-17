@@ -345,7 +345,7 @@ final class Oyiso_Settings_REST
 
         // 插件常规设置
         $schema['oyiso_admin_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '后台强调色', 'default' => '#3858e9'];
-        $schema['oyiso_storefront_accent_mode'] = ['type' => 'enum', 'group' => 'general', 'label' => '前台默认品牌色模式', 'enum' => ['off', 'custom'], 'default' => 'off'];
+        $schema['oyiso_storefront_accent_mode'] = ['type' => 'enum', 'group' => 'general', 'label' => '前台默认品牌色模式', 'enum' => ['follow_admin', 'custom'], 'default' => 'follow_admin'];
         $schema['oyiso_storefront_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '前台默认品牌色', 'default' => '#3858e9'];
         $schema['oyiso_show_admin_bar_menu'] = ['type' => 'bool', 'group' => 'general', 'label' => '顶部工具栏入口', 'default' => true];
         $schema['oyiso_trust_proxy_headers'] = ['type' => 'bool', 'group' => 'general', 'label' => '信任反向代理 IP', 'default' => false];

@@ -36,20 +36,25 @@ final class Oyiso_General_Settings
         return $hex;
     }
 
-    public static function adminAccentColor(?array $options = null): string
+    public static function effectiveAdminAccentColor(?array $options = null): string
     {
         $opts = self::options($options);
-        $hex = self::sanitizeHexColor($opts['oyiso_admin_accent_color'] ?? '', self::DEFAULT_ADMIN_ACCENT);
+        return self::sanitizeHexColor($opts['oyiso_admin_accent_color'] ?? '', self::DEFAULT_ADMIN_ACCENT);
+    }
+
+    public static function adminAccentColor(?array $options = null): string
+    {
+        $hex = self::effectiveAdminAccentColor($options);
         return $hex === self::DEFAULT_ADMIN_ACCENT ? '' : $hex;
     }
 
     public static function storefrontBrandAccent(?array $options = null): string
     {
         $opts = self::options($options);
-        if (($opts['oyiso_storefront_accent_mode'] ?? 'off') !== 'custom') {
-            return '';
+        if (($opts['oyiso_storefront_accent_mode'] ?? 'follow_admin') === 'custom') {
+            return self::sanitizeHexColor($opts['oyiso_storefront_accent_color'] ?? '', self::DEFAULT_STOREFRONT_ACCENT);
         }
-        return self::sanitizeHexColor($opts['oyiso_storefront_accent_color'] ?? '', self::DEFAULT_STOREFRONT_ACCENT);
+        return self::effectiveAdminAccentColor($opts);
     }
 
     public static function defaultStorefrontAccent(string $factoryDefault, ?array $options = null): string
@@ -93,6 +98,7 @@ final class Oyiso_General_Settings
         if ($oldBrand === $newBrand) {
             return $nextOptions;
         }
+        $wasLegacyOff = ($previousOptions['oyiso_storefront_accent_mode'] ?? null) === 'off';
 
         foreach (self::STOREFRONT_ACCENT_TARGETS as $target) {
             $optKey = $target['option'];
@@ -105,9 +111,8 @@ final class Oyiso_General_Settings
                 continue;
             }
             $current = self::sanitizeHexColor($nextOptions[$optKey][$fieldKey], '');
-            $inheritedOld = $oldBrand !== '' ? $oldBrand : $factory;
-            if ($current === '' || $current === $inheritedOld) {
-                $nextOptions[$optKey][$fieldKey] = $newBrand !== '' ? $newBrand : $factory;
+            if ($current === '' || $current === $oldBrand || ($wasLegacyOff && $current === $factory)) {
+                $nextOptions[$optKey][$fieldKey] = $newBrand;
             }
         }
 
@@ -628,18 +633,18 @@ final class Oyiso_General_Settings
                 'id'      => 'oyiso_storefront_accent_mode',
                 'type'    => 'tabbed',
                 'title'   => '前台默认品牌色',
-                'default' => 'off',
+                'default' => 'follow_admin',
                 'tabs'    => [
                     [
-                        'value'  => 'off',
-                        'title'  => '各模块独立',
-                        'desc'   => '变体色块、文章产品卡片、合规弹窗、下单维护与内置验证码各自使用独立默认色。',
+                        'value'  => 'follow_admin',
+                        'title'  => '跟随后台强调色',
+                        'desc'   => '变体色块、文章产品卡片、合规弹窗、下单维护与内置验证码默认自动跟随后台强调色；已单独设置的模块保持独立。',
                         'fields' => [],
                     ],
                     [
                         'value'  => 'custom',
-                        'title'  => '统一品牌色',
-                        'desc'   => '为前台各模块提供统一默认品牌色；若某模块已单独设置其他颜色，将保留该模块的独立配置。',
+                        'title'  => '自定义',
+                        'desc'   => '为前台各模块单独指定统一默认品牌色；已单独设置的模块保持独立。',
                         'fields' => [
                             [
                                 'id'          => 'oyiso_storefront_accent_color',
