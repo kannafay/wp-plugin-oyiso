@@ -4864,11 +4864,11 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     align-items: center;
     justify-content: center;
     align-self: center;
-    gap: 2px;
     flex: none;
+    inline-size: 26px;
     block-size: 26px;
     margin: 0 0 1px 0;
-    padding: 0 5px 0 6px;
+    padding: 0;
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
@@ -4877,19 +4877,9 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
 
-.oyiso-code-editor-tab-add-caret {
-    opacity: 0.72;
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
-}
-
 .oyiso-code-editor-tab-add[data-popup-open] {
     background: var(--cm-tool-hover-bg);
     color: var(--cm-tool-hover-fg);
-}
-
-.oyiso-code-editor-tab-add[data-popup-open] .oyiso-code-editor-tab-add-caret {
-    opacity: 1;
-    transform: rotate(180deg);
 }
 
 .oyiso-code-editor-tab-add:hover:not(:disabled) {

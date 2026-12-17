@@ -6,7 +6,6 @@ import {
     AlertTriangle,
     Check,
     CheckCircle2,
-    ChevronDown,
     Copy,
     Lock,
     Maximize2,
@@ -2246,8 +2245,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                         aria-label="新建文件"
                                         disabled={!canAddFile}
                                     >
-                                        <Plus size={13.5} strokeWidth={2} aria-hidden="true" />
-                                        <ChevronDown size={10.5} strokeWidth={2} className="oyiso-code-editor-tab-add-caret" aria-hidden="true" />
+                                        <Plus size={14} strokeWidth={2} aria-hidden="true" />
                                     </Menu.Trigger>
                                 </SettingsTooltip>
                                 <Menu.Portal>
