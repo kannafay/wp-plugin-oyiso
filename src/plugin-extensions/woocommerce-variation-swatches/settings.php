@@ -114,8 +114,8 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                 'type' => 'select',
                                 'title' => '加购后行为',
                                 'options' => [
-                                    'stay' => '仅提示',
                                     'drawer' => '打开侧边购物车',
+                                    'stay' => '仅提示',
                                     'redirect' => '跳转购物车',
                                 ],
                                 'default' => $defaults['after_add_to_cart'],

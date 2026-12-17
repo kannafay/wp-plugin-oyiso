@@ -301,7 +301,7 @@ final class Oyiso_Settings_REST
                     'card_primary_attribute' => ['type' => 'attribute_slug', 'label' => '卡片主属性', 'default' => (string) $swatchesDefaults['card_primary_attribute']],
                     'card_update_image' => ['type' => 'bool', 'label' => '点选切换卡片封面', 'default' => (bool) $swatchesDefaults['card_update_image']],
                     'modal_show_sku' => ['type' => 'bool', 'label' => '弹窗显示 SKU 与库存', 'default' => (bool) $swatchesDefaults['modal_show_sku']],
-                    'after_add_to_cart' => ['type' => 'enum', 'label' => '加购后行为', 'enum' => ['stay', 'drawer', 'redirect'], 'default' => (string) $swatchesDefaults['after_add_to_cart']],
+                    'after_add_to_cart' => ['type' => 'enum', 'label' => '加购后行为', 'enum' => ['drawer', 'stay', 'redirect'], 'default' => (string) $swatchesDefaults['after_add_to_cart']],
                     'show_tooltip' => ['type' => 'bool', 'label' => '悬停名称浮层', 'default' => (bool) $swatchesDefaults['show_tooltip']],
                     'tooltip_font_size' => ['type' => 'int', 'label' => '浮层提示字号（px）', 'min' => 10, 'max' => 20, 'default' => (int) $swatchesDefaults['tooltip_font_size']],
                     'default_style' => ['type' => 'enum', 'label' => '默认属性样式', 'enum' => ['auto_image', 'image_label', 'label'], 'default' => (string) $swatchesDefaults['default_style']],

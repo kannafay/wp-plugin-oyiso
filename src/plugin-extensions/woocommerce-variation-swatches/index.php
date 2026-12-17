@@ -91,7 +91,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'card_primary_attribute' => '',
                 'card_update_image' => true,
                 'modal_show_sku' => true,
-                'after_add_to_cart' => 'stay',
+                'after_add_to_cart' => 'drawer',
                 'single_enabled' => true,
                 'single_show_selected' => true,
                 'oos_behavior' => 'cross',
@@ -426,7 +426,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             // Prevent third-party add-to-cart hooks from leaking stale green WC notices onto the next page load
             $settings = self::getSettings();
-            if (function_exists('wc_clear_notices') && ($settings['after_add_to_cart'] ?? 'stay') !== 'redirect') {
+            if (function_exists('wc_clear_notices') && ($settings['after_add_to_cart'] ?? 'drawer') !== 'redirect') {
                 wc_clear_notices();
             }
 

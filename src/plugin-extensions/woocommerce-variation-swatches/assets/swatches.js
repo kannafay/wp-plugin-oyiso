@@ -1071,7 +1071,7 @@
         }
 
         const data = json.data || {};
-        const afterMode = settings.afterAddToCart || 'stay';
+        const afterMode = settings.afterAddToCart || 'drawer';
 
         // Always update classic fragments in DOM quietly so mini-cart counts/items stay accurate
         if (data.fragments && typeof data.fragments === 'object') {
@@ -1753,7 +1753,7 @@
                 if (modalState.open && submitToken === modalRequestSeq) {
                     closeModal();
                 }
-                if ((settings.afterAddToCart || 'stay') === 'stay') {
+                if ((settings.afterAddToCart || 'drawer') === 'stay') {
                     showToast(i18n.added || 'Added to cart', true);
                 }
             } catch (err) {
@@ -1792,7 +1792,7 @@
                 try {
                     const attrs = { [hybridBox.dataset.oyisoPreselectAttr]: hybridBox.dataset.oyisoPreselectVal };
                     await ajaxAddToCart(productId, readyVariationId, attrs, 1, trigger);
-                    if ((settings.afterAddToCart || 'stay') === 'stay') {
+                    if ((settings.afterAddToCart || 'drawer') === 'stay') {
                         showToast(i18n.added || 'Added to cart', true);
                     }
                 } catch (err) {
@@ -1818,7 +1818,7 @@
                     trigger.classList.add('loading');
                     try {
                         await ajaxAddToCart(productId, st.matched.id, st.selected, 1, trigger);
-                        if ((settings.afterAddToCart || 'stay') === 'stay') {
+                        if ((settings.afterAddToCart || 'drawer') === 'stay') {
                             showToast(i18n.added || 'Added to cart', true);
                         }
                     } catch (err) {
@@ -2174,7 +2174,7 @@
 
         try {
             await ajaxAddToCart(productId, variationId, attrs, qty, submitBtn);
-            if ((settings.afterAddToCart || 'stay') === 'stay') {
+            if ((settings.afterAddToCart || 'drawer') === 'stay') {
                 showToast(i18n.added || 'Added to cart', true);
             }
         } catch (err) {

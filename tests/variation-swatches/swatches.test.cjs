@@ -158,6 +158,7 @@ test('hybrid card swaps image on swatch click and preselects value when opening 
             <a href="http://vape.local/product/airmez/" class="button add_to_cart_button" data-oyiso-swatch-trigger="1876" data-oyiso-swatch-mode="hybrid">Select options</a>
         </li>
     `, {
+        settings: { afterAddToCart: 'stay' },
         onFetch: async (url) => {
             if (url.includes('/variation-swatches/product/1876')) {
                 return { ok: true, json: async () => modalProduct };
@@ -1022,6 +1023,7 @@ test('non-element event targets (document / text node) and invalid fragment sele
             <a href="#" class="button add_to_cart_button" data-oyiso-swatch-trigger="999" data-oyiso-swatch-mode="hybrid">Select options</a>
         </li>
     `, {
+        settings: { afterAddToCart: 'stay' },
         onFetch: async () => ({
             ok: true,
             json: async () => ({
