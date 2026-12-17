@@ -543,7 +543,7 @@ export function SettingsWelcome({
                 <header className="oyiso-welcome-topbar">
                     <div className="oyiso-welcome-brand">
                         <span className="oyiso-welcome-brand-mark" aria-hidden="true">
-                            <OyisoBrandIcon size={19} />
+                            <OyisoBrandIcon size={21} />
                         </span>
                         <span className="oyiso-welcome-brand-name">橘子猫头</span>
                         {version ? <span className="oyiso-welcome-brand-version">v{version}</span> : null}

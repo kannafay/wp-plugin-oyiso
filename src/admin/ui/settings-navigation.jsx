@@ -94,7 +94,7 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
     const brandContent = (
         <>
             <span className="oyiso-settings-brand-icon" aria-hidden="true">
-                <OyisoBrandIcon size={21} />
+                <OyisoBrandIcon size={23} />
             </span>
             <span className="oyiso-settings-brand-meta">
                 <span className="oyiso-settings-brand-name">橘子猫头</span>
