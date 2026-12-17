@@ -315,9 +315,9 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     line-height: 1;
 }
 
-/* Unified v2 Buttons inside AI Panel & History Page */
+/* Unified v2 Buttons inside AI Panel (leave .oyiso-settings tables/toolbars to settings.css) */
 #oyiso-agent-panel .button,
-.oyiso-agent .button {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -339,53 +339,54 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #oyiso-agent-panel .button:active:not(:disabled),
-.oyiso-agent .button:active:not(:disabled) {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button:active:not(:disabled) {
     transform: scale(0.97);
 }
 #oyiso-agent-panel .button.button-small,
-.oyiso-agent .button.button-small {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button.button-small {
     min-height: 28px;
-    padding: 3px 10px;
+    padding: 0 10px;
     border-radius: var(--oyiso-radius-sm);
     font-size: 12px;
+    line-height: 1;
 }
 #oyiso-agent-panel .button:hover:not(:disabled, .button-primary, .oyiso-button-danger, .oyiso-agent-new),
-.oyiso-agent .button:hover:not(:disabled, .button-primary, .oyiso-button-danger, .oyiso-agent-new) {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button:hover:not(:disabled, .button-primary, .oyiso-button-danger, .oyiso-agent-new) {
     background: var(--oyiso-bg);
     border-color: #bdc9de;
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
 #oyiso-agent-panel .button-primary,
-.oyiso-agent .button-primary {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button-primary {
     background: var(--oyiso-color-primary);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 1px 2px rgba(56, 88, 233, 0.24);
 }
 #oyiso-agent-panel .button-primary:hover:not(:disabled),
-.oyiso-agent .button-primary:hover:not(:disabled) {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button-primary:hover:not(:disabled) {
     background: var(--oyiso-color-primary-hover);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 #oyiso-agent-panel .button.oyiso-button-danger:not(:disabled, .disabled),
-.oyiso-agent .button.oyiso-button-danger:not(:disabled, .disabled) {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button.oyiso-button-danger:not(:disabled, .disabled) {
     background: var(--oyiso-destructive);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 1px 2px rgba(220, 38, 38, 0.24);
 }
 #oyiso-agent-panel .button.oyiso-button-danger:not(:disabled, .disabled):is(:hover, :focus-visible),
-.oyiso-agent .button.oyiso-button-danger:not(:disabled, .disabled):is(:hover, :focus-visible) {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button.oyiso-button-danger:not(:disabled, .disabled):is(:hover, :focus-visible) {
     background: var(--oyiso-destructive-hover);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 2px 6px rgba(220, 38, 38, 0.28);
 }
 #oyiso-agent-panel .button:disabled,
-.oyiso-agent .button:disabled {
+.oyiso-agent:not(.oyiso-settings .oyiso-agent) .button:disabled {
     border-color: transparent !important;
     background: var(--oyiso-muted) !important;
     color: var(--oyiso-muted-fg) !important;

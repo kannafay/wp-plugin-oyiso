@@ -2697,6 +2697,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     padding: 0 10px;
     border-radius: var(--oyiso-radius-sm);
     font-size: 12px;
+    line-height: 1;
 }
 
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):is(:disabled, .disabled) {
@@ -9156,6 +9157,15 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
         min-block-size: 30px;
         padding: 0 10px;
         font-size: 12.5px;
+        line-height: 1;
+    }
+
+    :is(.oyiso-settings, .oyiso-settings-dialog) .oyiso-table-icon-btn {
+        width: 30px;
+        height: 30px;
+        inline-size: 30px;
+        block-size: 30px;
+        min-height: 30px;
     }
 
     .oyiso-settings .button.oyiso-icon-btn,
