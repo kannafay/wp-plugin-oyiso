@@ -41,33 +41,85 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
             return;
         }
 
-        $title = '橘子猫头';
-        
-        // 检查是否有更新，如果有，添加小红点
+        $baseUrl = oyiso_get_settings_page_url();
+        $icon = '<span class="oyiso-ab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg></span>';
+        $title = $icon . '<span class="oyiso-ab-label">橘子猫头</span>';
+        $hasUpdate = false;
+        $updateBadgeLabel = '';
+
+        // 检查是否有更新，如果有，添加角标提示
         if (class_exists('Oyiso_GitHub_Updater')) {
             $updater = new Oyiso_GitHub_Updater();
             $badge = $updater->getHeaderBadgePayload();
             if (!empty($badge['show'])) {
+                $hasUpdate = true;
                 $title .= ' <span class="oyiso-admin-bar-update-dot"></span>';
+                $rawText = is_string($badge['text'] ?? null) ? trim($badge['text']) : '';
+                if (preg_match('/v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?/', $rawText, $m)) {
+                    $updateBadgeLabel = str_starts_with(strtolower($m[0]), 'v') ? $m[0] : 'v' . $m[0];
+                } else {
+                    $updateBadgeLabel = '有更新';
+                }
             }
         }
 
         $admin_bar->add_node([
             'id'    => 'oyiso',
             'title' => $title,
-            'href'  => oyiso_get_settings_page_url(),
+            'href'  => $baseUrl,
             'meta'  => [
                 'title' => '橘子猫头',
             ],
         ]);
 
-        // 子菜单：商品目录（仅在启用时显示）
+        // 主导航：概览与全部分组
+        $admin_bar->add_node([
+            'id'     => 'oyiso-overview',
+            'parent' => 'oyiso',
+            'title'  => '概览',
+            'href'   => $baseUrl . '#tab=overview',
+        ]);
+
+        foreach (Oyiso_General_Settings::adminBarMenuGroups() as $group) {
+            $pages = $group['pages'] ?? [];
+            if ($pages === []) {
+                continue;
+            }
+            $groupNodeId = 'oyiso-nav-' . $group['id'];
+            $firstTab = $pages[0]['id'];
+            $admin_bar->add_node([
+                'id'     => $groupNodeId,
+                'parent' => 'oyiso',
+                'title'  => $group['title'],
+                'href'   => $baseUrl . '#tab=' . $firstTab,
+            ]);
+            foreach ($pages as $page) {
+                $slugKey = preg_replace('/[^a-z0-9_-]+/i', '-', (string) $page['id']);
+                $admin_bar->add_node([
+                    'id'     => 'oyiso-page-' . trim((string) $slugKey, '-'),
+                    'parent' => $groupNodeId,
+                    'title'  => $page['title'],
+                    'href'   => $baseUrl . '#tab=' . $page['id'],
+                ]);
+            }
+        }
+
+        // 次级快捷操作分组（自带分隔样式）
+        $admin_bar->add_group([
+            'id'     => 'oyiso-actions',
+            'parent' => 'oyiso',
+            'meta'   => [
+                'class' => 'ab-sub-secondary',
+            ],
+        ]);
+
+        // 快捷项：商品目录（仅在启用时显示）
         if (class_exists('Oyiso_WC_Product_Table')) {
             $pt_settings = Oyiso_WC_Product_Table::getSettings();
             if (!empty($pt_settings['enabled'])) {
                 $admin_bar->add_node([
                     'id'     => 'oyiso-product-table',
-                    'parent' => 'oyiso',
+                    'parent' => 'oyiso-actions',
                     'title'  => '商品目录',
                     'href'   => Oyiso_WC_Product_Table::getRouteUrl(),
                     'meta'   => [
@@ -79,10 +131,27 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
 
         $isStandaloneProductTable = class_exists('Oyiso_WC_Product_Table') && Oyiso_WC_Product_Table::isCurrentRequest();
 
+        // 快捷项：清除插件缓存
+        $admin_bar->add_node([
+            'id'     => 'oyiso-clear-cache',
+            'parent' => 'oyiso-actions',
+            'title'  => '清除插件缓存',
+            'href'   => $isStandaloneProductTable ? $baseUrl . '#tab=oyiso-general' : '#oyiso-clear-cache',
+            'meta'   => [
+                'class' => 'oyiso-admin-bar-clear-cache',
+                'title' => '清除概览统计、商品目录与更新检查缓存',
+            ],
+        ]);
+
+        // 快捷项：检查更新
+        $updateTitle = '检查更新';
+        if ($hasUpdate && $updateBadgeLabel !== '') {
+            $updateTitle .= ' <span class="oyiso-ab-badge">' . esc_html($updateBadgeLabel) . '</span>';
+        }
         $admin_bar->add_node([
             'id'     => 'oyiso-check-update',
-            'parent' => 'oyiso',
-            'title'  => '检查更新',
+            'parent' => 'oyiso-actions',
+            'title'  => $updateTitle,
             'href'   => $isStandaloneProductTable ? oyiso_get_update_page_url() : '#oyiso-check-update',
             'meta'   => [
                 'class' => 'oyiso-admin-bar-check-update',
@@ -107,15 +176,37 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
         }
         #wpadminbar #wp-admin-bar-oyiso > a {
             position: relative;
+            display: flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+        }
+        #wpadminbar #wp-admin-bar-oyiso > a .oyiso-ab-icon {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 16px !important;
+            height: 16px !important;
+            color: rgba(240, 246, 252, 0.72) !important;
+            flex-shrink: 0 !important;
+        }
+        #wpadminbar #wp-admin-bar-oyiso > a .oyiso-ab-icon svg {
+            display: block !important;
+            width: 15px !important;
+            height: 15px !important;
+        }
+        #wpadminbar #wp-admin-bar-oyiso:hover > a .oyiso-ab-icon,
+        #wpadminbar #wp-admin-bar-oyiso.hover > a .oyiso-ab-icon,
+        #wpadminbar #wp-admin-bar-oyiso > a:focus .oyiso-ab-icon {
+            color: currentColor !important;
         }
         #wpadminbar .oyiso-admin-bar-update-dot {
             display: inline-block !important;
             width: 6px !important;
             height: 6px !important;
-            background-color: var(--oyiso-color-accent, #3858e9) !important;
+            background-color: var(--oyiso-custom-primary, var(--oyiso-color-accent, #3858e9)) !important;
             border-radius: 50% !important;
             position: absolute !important;
-            top: 10px !important;
+            top: 9px !important;
             right: 3px !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -130,11 +221,62 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
             left: 0 !important;
             width: 100% !important;
             height: 100% !important;
-            background-color: var(--oyiso-color-accent, #3858e9) !important;
+            background-color: var(--oyiso-custom-primary, var(--oyiso-color-accent, #3858e9)) !important;
             border-radius: 50% !important;
             animation: oyiso-pulse-dot 1.5s cubic-bezier(0.24, 0, 0.38, 1) infinite !important;
             box-sizing: border-box !important;
             display: block !important;
+        }
+        #wpadminbar #wp-admin-bar-oyiso-check-update > a {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+        }
+        #wpadminbar .oyiso-ab-badge {
+            display: inline-flex !important;
+            align-items: center !important;
+            height: 17px !important;
+            padding: 0 6px !important;
+            border-radius: 999px !important;
+            background: var(--oyiso-custom-primary, var(--oyiso-color-accent, #3858e9)) !important;
+            color: #ffffff !important;
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            line-height: 1 !important;
+            letter-spacing: 0.01em !important;
+        }
+        #wpadminbar #wp-admin-bar-oyiso-clear-cache > a[aria-busy="true"] {
+            opacity: 0.65 !important;
+            pointer-events: none !important;
+        }
+        .oyiso-ab-toast {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 100100;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            max-width: min(380px, calc(100vw - 32px));
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: #141926;
+            color: #f8fafc;
+            font-size: 13px;
+            line-height: 1.45;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 180ms ease, transform 180ms ease;
+            pointer-events: none;
+        }
+        .oyiso-ab-toast.is-open {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .oyiso-ab-toast.is-error {
+            background: #991b1b;
         }
         </style>';
     }
@@ -151,12 +293,18 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
         $config = [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('oyiso_plugin_update_check'),
+            'clearCacheAction' => Oyiso_General_Settings::CACHE_CLEAR_ACTION,
+            'clearCacheNonce' => wp_create_nonce(Oyiso_General_Settings::CACHE_CLEAR_NONCE),
             'updatePageUrl' => oyiso_get_update_page_url(),
             'labels' => [
                 'checking' => '正在检查 GitHub 更新…',
                 'error' => '检查失败，请稍后重试。',
                 'openUpdatePage' => '前往更新页',
                 'recheck' => '重新检查',
+                'clearingCache' => '正在清除缓存…',
+                'clearCacheLabel' => '清除插件缓存',
+                'clearCacheSuccess' => '插件缓存已清除',
+                'clearCacheError' => '清除缓存失败，请重试。',
             ],
         ];
         ?>
@@ -697,19 +845,91 @@ if (!function_exists('oyiso_render_admin_bar_update_check_modal')) {
 
             function syncAdminBarDot(payload) {
                 var link = document.querySelector('#wp-admin-bar-oyiso > a');
-                if (!link) {
+                if (link) {
+                    link.querySelectorAll('.oyiso-admin-bar-update-dot').forEach(function (dot) {
+                        dot.remove();
+                    });
+                    if (payload && payload.show) {
+                        var dot = document.createElement('span');
+                        dot.className = 'oyiso-admin-bar-update-dot';
+                        link.appendChild(dot);
+                    }
+                }
+                if (trigger) {
+                    trigger.querySelectorAll('.oyiso-ab-badge').forEach(function (b) {
+                        b.remove();
+                    });
+                    if (payload && payload.show) {
+                        var rawText = String(payload.text || '').trim();
+                        var match = rawText.match(/v?\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?/);
+                        var badgeText = match ? (/^v/i.test(match[0]) ? match[0] : 'v' + match[0]) : '有更新';
+                        var badge = document.createElement('span');
+                        badge.className = 'oyiso-ab-badge';
+                        badge.textContent = badgeText;
+                        trigger.appendChild(badge);
+                    }
+                }
+            }
+
+            var abToastEl = null;
+            var abToastTimer = 0;
+            function showAdminBarToast(message, isError) {
+                if (!isError && document.querySelector('.oyiso-settings')) {
+                    document.dispatchEvent(new CustomEvent('oyiso-settings-notice', { detail: message }));
                     return;
                 }
-
-                link.querySelectorAll('.oyiso-admin-bar-update-dot').forEach(function (dot) {
-                    dot.remove();
-                });
-
-                if (payload && payload.show) {
-                    var dot = document.createElement('span');
-                    dot.className = 'oyiso-admin-bar-update-dot';
-                    link.appendChild(dot);
+                if (!abToastEl) {
+                    abToastEl = document.createElement('div');
+                    abToastEl.className = 'oyiso-ab-toast';
+                    abToastEl.setAttribute('role', 'status');
+                    abToastEl.setAttribute('aria-live', 'polite');
+                    document.body.appendChild(abToastEl);
                 }
+                abToastEl.textContent = message;
+                abToastEl.classList.toggle('is-error', !!isError);
+                abToastEl.offsetHeight;
+                abToastEl.classList.add('is-open');
+                if (abToastTimer) window.clearTimeout(abToastTimer);
+                abToastTimer = window.setTimeout(function () {
+                    if (abToastEl) abToastEl.classList.remove('is-open');
+                }, isError ? 4200 : 2800);
+            }
+
+            var clearCacheTrigger = document.querySelector('#wp-admin-bar-oyiso-clear-cache > a');
+            var isClearingCache = false;
+            if (clearCacheTrigger && clearCacheTrigger.getAttribute('href') === '#oyiso-clear-cache') {
+                clearCacheTrigger.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    if (isClearingCache) return;
+                    isClearingCache = true;
+                    clearCacheTrigger.setAttribute('aria-busy', 'true');
+                    clearCacheTrigger.textContent = config.labels.clearingCache;
+
+                    var body = new URLSearchParams();
+                    body.append('action', config.clearCacheAction);
+                    body.append('nonce', config.clearCacheNonce);
+
+                    fetch(config.ajaxUrl, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                        body: body.toString()
+                    }).then(function (response) {
+                        return response.json();
+                    }).then(function (response) {
+                        if (response && response.success) {
+                            showAdminBarToast((response.data && response.data.message) || config.labels.clearCacheSuccess, false);
+                        } else {
+                            showAdminBarToast((response && response.data && response.data.error) || config.labels.clearCacheError, true);
+                        }
+                    }).catch(function () {
+                        showAdminBarToast(config.labels.clearCacheError, true);
+                    }).finally(function () {
+                        isClearingCache = false;
+                        clearCacheTrigger.removeAttribute('aria-busy');
+                        clearCacheTrigger.textContent = config.labels.clearCacheLabel;
+                    });
+                });
             }
 
             function syncSettingsUpdatePanel(data) {

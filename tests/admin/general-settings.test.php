@@ -166,9 +166,57 @@ try {
     ]);
     $check($sanitizedProxy['trusted_proxies'] === "10.0.0.0/8\n2001:db8::/32", 'sanitizeProxyOptions keeps valid unique IP/CIDRs only.');
 
-    // 3. Admin bar toggle defaults to true and respects false
+    // 3. Admin bar toggle defaults to true, respects false, and exposes full navigation + quick actions
     $check(Oyiso_General_Settings::showAdminBarMenu([]) === true, 'Admin bar menu defaults to visible.');
     $check(Oyiso_General_Settings::showAdminBarMenu(['oyiso_show_admin_bar_menu' => false]) === false, 'Admin bar menu respects false.');
+    $adminBarGroupsWithWc = Oyiso_General_Settings::adminBarMenuGroups(true);
+    $adminBarGroupsNoWc = Oyiso_General_Settings::adminBarMenuGroups(false);
+    $check(count($adminBarGroupsWithWc) === 5 && $adminBarGroupsWithWc[0]['id'] === 'shop', 'Admin bar menu includes all 5 groups when WooCommerce is active.');
+    $check(count($adminBarGroupsNoWc) === 4 && $adminBarGroupsNoWc[0]['id'] === 'content', 'Admin bar menu omits shop group when WooCommerce is inactive.');
+    $layoutPageIds = [];
+    foreach ($menu as $menuGroup) {
+        foreach ($menuGroup['pages'] ?? [] as $p) {
+            $layoutPageIds[] = (string) ($p['id'] ?? '');
+        }
+    }
+    $barPageIds = [];
+    foreach ($adminBarGroupsWithWc as $barGroup) {
+        foreach ($barGroup['pages'] as $p) {
+            $barPageIds[] = $p['id'];
+        }
+    }
+    $check($barPageIds === $layoutPageIds, 'Admin bar menu subpages stay 1:1 synced with Oyiso_Admin_Settings layout.');
+
+    require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+    wp_set_current_user(1);
+    update_option('oyiso', ['oyiso_show_admin_bar_menu' => true]);
+    add_filter('show_admin_bar', '__return_true', 999);
+    try {
+        $bar = new WP_Admin_Bar();
+        oyiso_register_admin_bar_menu($bar);
+        $nodes = $bar->get_nodes();
+        $check(is_array($nodes) && isset($nodes['oyiso'], $nodes['oyiso-overview'], $nodes['oyiso-actions'], $nodes['oyiso-clear-cache'], $nodes['oyiso-check-update']), 'Admin bar registers root, overview, actions group, clear-cache, and check-update nodes.');
+        foreach ($adminBarGroupsWithWc as $barGroup) {
+            $navId = 'oyiso-nav-' . $barGroup['id'];
+            $check(isset($nodes[$navId]) && $nodes[$navId]->parent === 'oyiso', "Admin bar registers group node {$navId}.");
+            foreach ($barGroup['pages'] as $p) {
+                $pageNodeId = 'oyiso-page-' . trim((string) preg_replace('/[^a-z0-9_-]+/i', '-', $p['id']), '-');
+                $check(
+                    isset($nodes[$pageNodeId]) && $nodes[$pageNodeId]->parent === $navId && str_ends_with((string) $nodes[$pageNodeId]->href, '#tab=' . $p['id']),
+                    "Admin bar registers subpage node {$pageNodeId} linking to #tab={$p['id']}."
+                );
+            }
+        }
+        $check($nodes['oyiso-clear-cache']->parent === 'oyiso-actions', 'Clear-cache node belongs to secondary actions group.');
+        $check($nodes['oyiso-check-update']->parent === 'oyiso-actions', 'Check-update node belongs to secondary actions group.');
+
+        update_option('oyiso', ['oyiso_show_admin_bar_menu' => false]);
+        $hiddenBar = new WP_Admin_Bar();
+        oyiso_register_admin_bar_menu($hiddenBar);
+        $check(empty($hiddenBar->get_nodes()), 'Admin bar registers no nodes when oyiso_show_admin_bar_menu is disabled.');
+    } finally {
+        remove_filter('show_admin_bar', '__return_true', 999);
+    }
 
     // 4. Cache clearing removes plugin transients without touching saved options
     update_option('oyiso', ['oyiso_show_admin_bar_menu' => false, 'oyiso_debug_logging' => false]);

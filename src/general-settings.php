@@ -173,6 +173,70 @@ final class Oyiso_General_Settings
         return !empty($opts['oyiso_show_admin_bar_menu']);
     }
 
+    /**
+     * Full settings navigation hierarchy exposed in the WordPress Admin Bar dropdown.
+     *
+     * @return list<array{id: string, title: string, pages: list<array{id: string, title: string}>}>
+     */
+    public static function adminBarMenuGroups(?bool $hasWooCommerce = null): array
+    {
+        $wcActive = $hasWooCommerce ?? class_exists('WooCommerce');
+        $groups = [];
+        if ($wcActive) {
+            $groups[] = [
+                'id' => 'shop',
+                'title' => '店铺管理',
+                'pages' => [
+                    ['id' => 'plugin-extensions/woocommerce-product-table', 'title' => '后台工具'],
+                    ['id' => 'shop/storefront-display', 'title' => '前台展示'],
+                    ['id' => 'shop/checkout-shipping', 'title' => '结账与配送'],
+                    ['id' => 'shop/order-notifications', 'title' => '消息通知'],
+                ],
+            ];
+        }
+        $groups[] = [
+            'id' => 'content',
+            'title' => '内容与扩展',
+            'pages' => [
+                ['id' => 'wp-optimize/gutenberg-editor', 'title' => '编辑器与评论'],
+                ['id' => 'code-analytics/content-view-metrics', 'title' => '浏览量统计'],
+                ['id' => 'content/third-party', 'title' => '插件扩展'],
+            ],
+        ];
+        $groups[] = [
+            'id' => 'ai-agent',
+            'title' => 'AI 助手设置',
+            'pages' => [
+                ['id' => 'ai-agent/agent-model', 'title' => '模型配置'],
+                ['id' => 'ai-agent/agent-personalization', 'title' => '个性化'],
+                ['id' => 'ai-agent/agent-tools', 'title' => '工具权限'],
+                ['id' => 'ai-agent/agent-records', 'title' => '对话记录'],
+                ['id' => 'ai-agent/agent-files', 'title' => '附件管理'],
+            ],
+        ];
+        $groups[] = [
+            'id' => 'site',
+            'title' => '站点维护',
+            'pages' => [
+                ['id' => 'wp-optimize/security', 'title' => '安全防护'],
+                ['id' => 'wp-optimize/wp-update', 'title' => '自动更新控制'],
+                ['id' => 'code-analytics/custom-code', 'title' => '自定义代码'],
+            ],
+        ];
+        $groups[] = [
+            'id' => 'plugin',
+            'title' => '插件管理',
+            'pages' => [
+                ['id' => 'oyiso-general', 'title' => '常规设置'],
+                ['id' => 'rest-api', 'title' => 'REST API'],
+                ['id' => 'mcp-server', 'title' => 'MCP 服务'],
+                ['id' => 'oyiso-backup', 'title' => '备份与恢复'],
+                ['id' => 'oyiso-update', 'title' => '检查更新'],
+            ],
+        ];
+        return $groups;
+    }
+
     public static function debugLoggingEnabled(?array $options = null): bool
     {
         $opts = self::options($options);

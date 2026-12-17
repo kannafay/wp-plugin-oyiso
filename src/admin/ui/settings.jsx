@@ -1067,7 +1067,8 @@ function syncAdminBarMenu(adminBar) {
         rootItem.hidden = !adminBar.menuVisible;
         rootItem.style.display = adminBar.menuVisible ? '' : 'none';
     }
-    const list = document.getElementById('wp-admin-bar-oyiso-default');
+    const list = document.getElementById('wp-admin-bar-oyiso-actions')
+        || document.getElementById('wp-admin-bar-oyiso-default');
 
     if (adminBar.productTable && typeof adminBar.productTable === 'object') {
         const { enabled, url } = adminBar.productTable;
@@ -1082,9 +1083,10 @@ function syncAdminBarMenu(adminBar) {
                 link.target = '_blank';
                 link.textContent = '商品目录';
                 ptItem.appendChild(link);
-                const checkItem = document.getElementById('wp-admin-bar-oyiso-check-update');
-                if (checkItem && checkItem.parentNode === list) {
-                    list.insertBefore(ptItem, checkItem);
+                const anchorItem = document.getElementById('wp-admin-bar-oyiso-clear-cache')
+                    || document.getElementById('wp-admin-bar-oyiso-check-update');
+                if (anchorItem && anchorItem.parentNode === list) {
+                    list.insertBefore(ptItem, anchorItem);
                 } else {
                     list.prepend(ptItem);
                 }

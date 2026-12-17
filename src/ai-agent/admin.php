@@ -327,7 +327,8 @@ final class Oyiso_Agent_Admin
     {
         if (!self::available() || !$bar->get_node('oyiso')) return;
         if (class_exists('Oyiso_WC_Product_Table') && Oyiso_WC_Product_Table::isCurrentRequest()) return;
-        $bar->add_node(['id' => 'oyiso-agent', 'parent' => 'oyiso', 'title' => 'AI 助手', 'href' => '#oyiso-agent-panel']);
+        $parent = $bar->get_node('oyiso-actions') ? 'oyiso-actions' : 'oyiso';
+        $bar->add_node(['id' => 'oyiso-agent', 'parent' => $parent, 'title' => 'AI 助手', 'href' => '#oyiso-agent-panel']);
     }
 
     public static function panel(): void
