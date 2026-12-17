@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Dialog } from '@base-ui/react/dialog';
-import { Cat, ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
+import { ChevronDown, FileText, LayoutGrid, Menu, Package, Search, Sparkles, Store, Wrench, X } from 'lucide-react';
+import { OyisoBrandIcon } from './brand-icon';
 import { SettingsTooltip } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
 import { getSearchShortcutLabel } from './settings-search';
@@ -93,7 +94,7 @@ export function SidebarMenu({ menu, active, select, version, overview, onOpenSea
     const brandContent = (
         <>
             <span className="oyiso-settings-brand-icon" aria-hidden="true">
-                <Cat size={20} strokeWidth={2} />
+                <OyisoBrandIcon size={21} />
             </span>
             <span className="oyiso-settings-brand-meta">
                 <span className="oyiso-settings-brand-name">橘子猫头</span>

@@ -35,6 +35,31 @@ if (!function_exists('oyiso_can_access_settings_page')) {
     }
 }
 
+if (!function_exists('oyiso_brand_icon_svg')) {
+    function oyiso_brand_icon_svg(int $size = 18, string $fill = 'currentColor'): string {
+        $path = 'M12 7.3L15.1 6.1L19.6 2.8Q20.6 2.1 20.8 3.3L21.3 10.6C21.4 12.8 20.6 14.9 19 16.5L14.3 20.5C13 21.5 11 21.5 9.7 20.5L5 16.5C3.4 14.9 2.6 12.8 2.7 10.6L3.2 3.3Q3.4 2.1 4.4 2.8L8.9 6.1Z M5.8 11.1L10.3 12.4L9.5 14.3L6.3 13.4Z M18.2 11.1L13.7 12.4L14.5 14.3L17.7 13.4Z M10.4 15.9L13.6 15.9L12 17.8Z';
+        return sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="%1$d" height="%1$d" viewBox="1.5 1.5 21 21" fill="%2$s" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="%3$s"/></svg>',
+            max(12, $size),
+            esc_attr($fill),
+            $path
+        );
+    }
+}
+
+if (!function_exists('oyiso_brand_icon_data_uri')) {
+    function oyiso_brand_icon_data_uri(string $bg = '#3858e9', string $fg = '#ffffff'): string {
+        $path = 'M12 7.3L15.1 6.1L19.6 2.8Q20.6 2.1 20.8 3.3L21.3 10.6C21.4 12.8 20.6 14.9 19 16.5L14.3 20.5C13 21.5 11 21.5 9.7 20.5L5 16.5C3.4 14.9 2.6 12.8 2.7 10.6L3.2 3.3Q3.4 2.1 4.4 2.8L8.9 6.1Z M5.8 11.1L10.3 12.4L9.5 14.3L6.3 13.4Z M18.2 11.1L13.7 12.4L14.5 14.3L17.7 13.4Z M10.4 15.9L13.6 15.9L12 17.8Z';
+        $svg = sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" rx="8" fill="%s"/><g transform="translate(6 6)" fill="%s"><path fill-rule="evenodd" clip-rule="evenodd" d="%s"/></g></svg>',
+            esc_attr($bg),
+            esc_attr($fg),
+            $path
+        );
+        return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+}
+
 if (!function_exists('oyiso_register_admin_bar_menu')) {
     function oyiso_register_admin_bar_menu(WP_Admin_Bar $admin_bar): void {
         if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
@@ -42,7 +67,7 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
         }
 
         $baseUrl = oyiso_get_settings_page_url();
-        $icon = '<span class="oyiso-ab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg></span>';
+        $icon = '<span class="oyiso-ab-icon" aria-hidden="true">' . oyiso_brand_icon_svg(18) . '</span>';
         $title = $icon . '<span class="oyiso-ab-label">橘子猫头</span>';
         $hasUpdate = false;
         $updateBadgeLabel = '';
@@ -184,15 +209,15 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            width: 16px !important;
-            height: 16px !important;
+            width: 18px !important;
+            height: 18px !important;
             color: rgba(240, 246, 252, 0.72) !important;
             flex-shrink: 0 !important;
         }
         #wpadminbar #wp-admin-bar-oyiso > a .oyiso-ab-icon svg {
             display: block !important;
-            width: 15px !important;
-            height: 15px !important;
+            width: 18px !important;
+            height: 18px !important;
         }
         #wpadminbar #wp-admin-bar-oyiso:hover > a .oyiso-ab-icon,
         #wpadminbar #wp-admin-bar-oyiso.hover > a .oyiso-ab-icon,

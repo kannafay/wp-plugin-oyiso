@@ -5,7 +5,6 @@ import {
     ArrowLeft,
     ArrowRight,
     BarChart3,
-    Cat,
     Check,
     FileEdit,
     FileText,
@@ -23,6 +22,7 @@ import {
     Wrench,
 } from 'lucide-react';
 import { OverlayScrollBox } from './scrollbar';
+import { OyisoBrandIcon } from './brand-icon';
 
 const QUICK_OP_KEYS = [
     'oyiso_wc_quick_attributes_enabled',
@@ -543,7 +543,7 @@ export function SettingsWelcome({
                 <header className="oyiso-welcome-topbar">
                     <div className="oyiso-welcome-brand">
                         <span className="oyiso-welcome-brand-mark" aria-hidden="true">
-                            <Cat size={18} strokeWidth={2} />
+                            <OyisoBrandIcon size={19} />
                         </span>
                         <span className="oyiso-welcome-brand-name">橘子猫头</span>
                         {version ? <span className="oyiso-welcome-brand-version">v{version}</span> : null}

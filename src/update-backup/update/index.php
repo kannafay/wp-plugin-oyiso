@@ -124,6 +124,8 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 ? $release['download_url']
                 : '';
 
+            $iconUri = function_exists('oyiso_brand_icon_data_uri') ? oyiso_brand_icon_data_uri() : '';
+
             return (object) [
                 'name'           => $pluginData['Name'] ?: '橘子猫头',
                 'slug'           => self::PLUGIN_SLUG,
@@ -136,6 +138,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 'requires_php'   => $release['requires_php'],
                 'last_updated'   => $release['last_updated'],
                 'download_link'  => $downloadLink,
+                'icons'          => $iconUri !== '' ? ['svg' => $iconUri, 'default' => $iconUri] : [],
                 'sections'       => [
                     'description' => $this->buildDescriptionSection($pluginData, $release),
                     'changelog'   => $this->buildChangelogSection($release),
