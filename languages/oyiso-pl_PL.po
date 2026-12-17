@@ -874,3 +874,23 @@ msgstr "Brak w magazynie"
 msgid "Shop Now"
 msgstr "Kup teraz"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Kliknij, aby zweryfikować"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Kod"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Wpisz kod"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Weryfikacja nie powiodła się. Kliknij ponownie, aby zweryfikować."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Nieprawidłowy kod weryfikacyjny. Spróbuj ponownie."
+

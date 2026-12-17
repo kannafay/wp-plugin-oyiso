@@ -95,6 +95,183 @@
     display: none !important;
 }
 
+/* Built-in click verification */
+.oyiso-captcha-click {
+    width: 100%;
+    max-width: 100%;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click button.oyiso-captcha-click-btn {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 11px !important;
+    float: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--oyiso-rc-border) !important;
+    border-radius: 10px !important;
+    background: var(--oyiso-rc-bg) !important;
+    color: var(--oyiso-rc-fg) !important;
+    box-shadow: none !important;
+    font-family: inherit !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    text-align: left !important;
+    text-transform: none !important;
+    text-decoration: none !important;
+    text-shadow: none !important;
+    letter-spacing: 0 !important;
+    filter: none !important;
+    transform: none !important;
+    cursor: pointer;
+    outline: none !important;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 160ms ease, background-color 180ms ease, box-shadow 160ms ease !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click button.oyiso-captcha-click-btn::before,
+.oyiso-captcha-field .oyiso-captcha-click button.oyiso-captcha-click-btn::after {
+    content: none !important;
+    display: none !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click[data-state="idle"] button.oyiso-captcha-click-btn:hover:not(:disabled) {
+    border-color: var(--oyiso-rc-primary-border) !important;
+    background: var(--oyiso-rc-bg) !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06) !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click button.oyiso-captcha-click-btn:focus-visible {
+    border-color: var(--oyiso-rc-primary) !important;
+    box-shadow: 0 0 0 3px var(--oyiso-rc-ring) !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click[data-state="verifying"] button.oyiso-captcha-click-btn {
+    border-color: var(--oyiso-rc-primary-border) !important;
+    background: var(--oyiso-rc-bg) !important;
+    cursor: wait !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click[data-state="verified"] button.oyiso-captcha-click-btn,
+.oyiso-captcha-field .oyiso-captcha-click[data-state="verified"] button.oyiso-captcha-click-btn:disabled {
+    border-color: var(--oyiso-rc-success-border) !important;
+    background: var(--oyiso-rc-success-bg) !important;
+    color: var(--oyiso-rc-success) !important;
+    opacity: 1 !important;
+    cursor: default !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click[data-state="error"] button.oyiso-captcha-click-btn {
+    border-color: var(--oyiso-rc-danger) !important;
+    background: var(--oyiso-rc-danger-bg) !important;
+    color: var(--oyiso-rc-danger) !important;
+    animation: oyiso-captcha-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.oyiso-captcha-click-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 1.75px solid var(--oyiso-rc-border-hover);
+    border-radius: 6px;
+    background: var(--oyiso-rc-bg);
+    color: var(--oyiso-rc-primary);
+    transition: border-color 150ms ease, background-color 160ms ease, color 160ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-captcha-field .oyiso-captcha-click[data-state="idle"] button.oyiso-captcha-click-btn:hover .oyiso-captcha-click-check {
+    border-color: var(--oyiso-rc-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-rc-primary-soft);
+}
+
+.oyiso-captcha-click[data-state="verifying"] .oyiso-captcha-click-check {
+    border-color: transparent;
+    background: var(--oyiso-rc-fill-bg);
+    color: var(--oyiso-rc-primary);
+}
+
+.oyiso-captcha-click[data-state="verified"] .oyiso-captcha-click-check {
+    border-color: var(--oyiso-rc-success);
+    background: var(--oyiso-rc-success);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(5, 150, 105, 0.28);
+}
+
+.oyiso-captcha-click[data-state="error"] .oyiso-captcha-click-check {
+    border-color: var(--oyiso-rc-danger);
+}
+
+.oyiso-captcha-click-spinner,
+.oyiso-captcha-click-tick {
+    display: none;
+    flex: none;
+    fill: none !important;
+    stroke: currentColor !important;
+    pointer-events: none;
+}
+
+.oyiso-captcha-click[data-state="verifying"] .oyiso-captcha-click-spinner {
+    display: block;
+    animation: oyiso-captcha-spin 700ms linear infinite;
+}
+
+.oyiso-captcha-click[data-state="verified"] .oyiso-captcha-click-tick {
+    display: block;
+    animation: oyiso-captcha-check-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-captcha-click-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.oyiso-captcha-click-shield {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: var(--oyiso-rc-muted);
+    opacity: 0.72;
+    transition: color 160ms ease, opacity 160ms ease;
+}
+
+.oyiso-captcha-click-shield svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: none !important;
+    stroke: currentColor !important;
+    pointer-events: none;
+}
+
+.oyiso-captcha-click[data-state="verifying"] .oyiso-captcha-click-shield {
+    color: var(--oyiso-rc-primary);
+    opacity: 0.9;
+}
+
+.oyiso-captcha-click[data-state="verified"] .oyiso-captcha-click-shield {
+    color: var(--oyiso-rc-success);
+    opacity: 1;
+}
+
 /* Built-in interactive slider */
 .oyiso-captcha-slider {
     width: 100%;
@@ -451,6 +628,32 @@
     stroke-opacity: 0.28;
 }
 
+.oyiso-captcha-svg-dot {
+    fill: var(--oyiso-rc-primary);
+    fill-opacity: 0.34;
+}
+
+.oyiso-captcha-code-visual {
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.oyiso-captcha-code-visual:hover {
+    border-color: var(--oyiso-rc-primary-border);
+}
+
+.oyiso-captcha-field .oyiso-captcha-code input.oyiso-captcha-code-input {
+    letter-spacing: 0.14em !important;
+    text-transform: uppercase !important;
+    font-weight: 600 !important;
+}
+
+.oyiso-captcha-field .oyiso-captcha-code input.oyiso-captcha-code-input::placeholder {
+    letter-spacing: normal;
+    text-transform: none;
+    font-weight: 400;
+}
+
 .oyiso-captcha-field .oyiso-captcha-math input.oyiso-captcha-math-input {
     flex: 1 1 0;
     min-width: 68px;
@@ -529,6 +732,9 @@ body.login .oyiso-turnstile-slot {
     }
 
     .oyiso-captcha-slider[data-state="error"] .oyiso-captcha-track,
+    .oyiso-captcha-field .oyiso-captcha-click[data-state="error"] button.oyiso-captcha-click-btn,
+    .oyiso-captcha-click[data-state="verifying"] .oyiso-captcha-click-spinner,
+    .oyiso-captcha-click[data-state="verified"] .oyiso-captcha-click-tick,
     .oyiso-captcha-field .oyiso-captcha-slider[data-state="verified"] button.oyiso-captcha-handle .oyiso-captcha-icon-check,
     .oyiso-captcha-field .oyiso-captcha-math button.oyiso-captcha-refresh[data-loading="true"] svg {
         animation: none;

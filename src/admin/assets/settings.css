@@ -3528,6 +3528,14 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     color: var(--oyiso-sidebar-fg);
 }
 
+@container oyiso-settings (max-width: 1160px) {
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+}
+
 @container oyiso-settings (max-width: 860px) {
     .oyiso-settings .oyiso-settings-nested-panel > .oyiso-setting,
     .oyiso-settings .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
@@ -6580,12 +6588,24 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 }
 
 .oyiso-dependent-disclosure-panel .oyiso-setting {
-    grid-template-columns: 150px minmax(0, 1fr);
-    gap: 8px 18px;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 8px 16px;
 }
 
-.oyiso-dependent-disclosure-panel .oyiso-setting:has(> .oyiso-setting-body:only-child) {
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel > .oyiso-setting,
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 8px 12px;
+}
+
+.oyiso-dependent-disclosure-panel .oyiso-setting:has(> .oyiso-setting-body:only-child),
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel > .oyiso-setting:has(> .oyiso-setting-body:only-child),
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting:has(> .oyiso-setting-body:only-child) {
     grid-template-columns: minmax(0, 1fr);
+}
+
+.oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel .oyiso-segmented > .oyiso-segmented-item {
+    padding-inline: 10px;
 }
 
 @media screen and (max-width: 640px) {
@@ -8662,6 +8682,14 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
 /* ==========================================================================
    Responsive & Motion Preferences
    ========================================================================== */
+
+@container oyiso-settings (max-width: 1160px) {
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+}
 
 @container oyiso-settings (max-width: 860px) {
     .oyiso-settings-layout {

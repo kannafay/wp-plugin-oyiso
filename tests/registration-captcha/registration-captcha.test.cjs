@@ -28,6 +28,7 @@ function bootCaptchaDom(t, html, options = {}) {
         ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
         refreshAction: 'oyiso_captcha_refresh',
         i18n: {
+            clickPrompt: '点击完成验证',
             slidePrompt: '向右拖动滑块完成验证',
             verifying: '验证中…',
             verified: '验证通过',
@@ -168,6 +169,116 @@ test('built-in math refresh updates SVG, challenge ID, and signed timestamp via 
     assert.equal(dom.window.document.querySelector('.oyiso-captcha-math-input').value, '');
 });
 
+test('built-in click mode blocks unverified submit, solves PoW on click, allows submit, and resets cleanly', async t => {
+    const salt = 'clicksalt0123456789a';
+    const html = `
+        <form id="click-reg-form">
+            <div class="oyiso-captcha-field" data-oyiso-captcha-scope="wc_register" data-oyiso-captcha-provider="builtin" data-oyiso-captcha-theme="light">
+                <div class="oyiso-captcha-box oyiso-captcha-click" data-oyiso-captcha-mode="click" data-state="idle" data-salt="${salt}" data-prefix="000">
+                    <input type="hidden" name="oyiso_captcha_id" value="clicktoken0123456789abcd" data-oyiso-captcha-id="" />
+                    <input type="hidden" name="oyiso_captcha_pow" value="" data-oyiso-captcha-pow="" />
+                    <input type="hidden" name="oyiso_captcha_duration" value="" data-oyiso-captcha-duration="" />
+                    <button type="button" class="oyiso-captcha-click-btn" data-oyiso-captcha-click="" role="checkbox" aria-checked="false">
+                        <span class="oyiso-captcha-click-check" aria-hidden="true"></span>
+                        <span class="oyiso-captcha-click-label" data-oyiso-captcha-prompt="">点击完成验证</span>
+                    </button>
+                </div>
+            </div>
+            <button type="submit">Register</button>
+        </form>
+    `;
+    const dom = bootCaptchaDom(t, html);
+    const { document, Event } = dom.window;
+    const form = document.getElementById('click-reg-form');
+    const box = document.querySelector('.oyiso-captcha-click');
+    const btn = document.querySelector('[data-oyiso-captcha-click]');
+    const textEl = document.querySelector('[data-oyiso-captcha-prompt]');
+
+    // Unverified submit blocked
+    const blockedEvent = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(blockedEvent);
+    assert.equal(blockedEvent.defaultPrevented, true, 'unverified click submit must be prevented');
+    assert.equal(box.dataset.state, 'error');
+    assert.equal(textEl.textContent, '请先完成人机验证。');
+
+    // Click triggers async PoW solve and transitions to verified
+    btn.click();
+    const deadline = Date.now() + 2000;
+    while (box.dataset.state !== 'verified' && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 15));
+    }
+    assert.equal(box.dataset.state, 'verified');
+    assert.equal(btn.getAttribute('aria-checked'), 'true');
+    assert.equal(textEl.textContent, '验证通过');
+
+    const pow = document.querySelector('[data-oyiso-captcha-pow]').value;
+    const duration = Number(document.querySelector('[data-oyiso-captcha-duration]').value);
+    assert.ok(pow.length > 0 && duration >= 140);
+    const digest = crypto.createHash('sha256').update(`${salt}:${pow}`, 'utf8').digest('hex');
+    assert.ok(digest.startsWith('000'));
+
+    // Verified submit proceeds
+    const allowedEvent = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(allowedEvent);
+    assert.equal(allowedEvent.defaultPrevented, false, 'verified click submit must proceed');
+});
+
+test('built-in code mode refreshes on visual click and toggles required with checkout #createaccount', async t => {
+    const calls = [];
+    const mockFetch = async (url, init) => {
+        calls.push(init.body.toString());
+        return {
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        id: 'fresh-code-token',
+                        mode: 'code',
+                        scope: 'wc_checkout_register',
+                        svg: '<svg class="oyiso-captcha-code-svg"><path d="M0 0"/></svg>',
+                        ts: 1799000999,
+                        sig: 'fresh-code-sig',
+                    },
+                };
+            },
+        };
+    };
+
+    const html = `
+        <input type="checkbox" id="createaccount" />
+        <div class="oyiso-captcha-checkout-wrap">
+            <div class="oyiso-captcha-field" data-oyiso-captcha-scope="wc_checkout_register" data-oyiso-captcha-provider="builtin">
+                <input type="hidden" name="oyiso_hp_ts" value="1799000000" data-oyiso-hp-ts="" />
+                <input type="hidden" name="oyiso_hp_sig" value="old-sig" data-oyiso-hp-sig="" />
+                <div class="oyiso-captcha-box oyiso-captcha-math oyiso-captcha-code" data-oyiso-captcha-mode="code">
+                    <input type="hidden" name="oyiso_captcha_id" value="old-code-token" data-oyiso-captcha-id="" />
+                    <button type="button" class="oyiso-captcha-refresh" data-oyiso-captcha-refresh=""></button>
+                    <button type="button" class="oyiso-captcha-math-visual oyiso-captcha-code-visual" data-oyiso-captcha-svg="" data-oyiso-captcha-refresh-visual="">
+                        <svg class="oyiso-captcha-code-svg"><path d="M1 1"/></svg>
+                    </button>
+                    <input type="text" class="oyiso-captcha-math-input oyiso-captcha-code-input" name="oyiso_captcha_answer" value="ABCD" required />
+                </div>
+            </div>
+        </div>
+    `;
+    const dom = bootCaptchaDom(t, html, { fetch: mockFetch });
+    const { document, Event } = dom.window;
+    const input = document.querySelector('.oyiso-captcha-code-input');
+    const checkbox = document.getElementById('createaccount');
+    assert.equal(input.required, false, 'code input not required while #createaccount unchecked');
+
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(input.required, true, 'code input becomes required when #createaccount checked');
+
+    document.querySelector('[data-oyiso-captcha-refresh-visual]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(calls.length, 1);
+    assert.equal(document.querySelector('[data-oyiso-captcha-id]').value, 'fresh-code-token');
+    assert.equal(input.value, '');
+    assert.match(document.querySelector('[data-oyiso-captcha-svg]').innerHTML, /oyiso-captcha-code-svg/);
+});
+
 test('Turnstile renders multiple independent slots and checkout #createaccount toggles widget visibility', t => {
     const rendered = [];
     const resetIds = [];
@@ -245,6 +356,29 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                             },
                         };
                     }
+                    if (mode === 'code') {
+                        return {
+                            success: true,
+                            data: {
+                                id: 'cccccccccccccccccccccccc',
+                                mode: 'code',
+                                scope: 'preview',
+                                svg: '<svg class="oyiso-captcha-code-svg"><path d="M2 2"/></svg>',
+                            },
+                        };
+                    }
+                    if (mode === 'click') {
+                        return {
+                            success: true,
+                            data: {
+                                id: 'dddddddddddddddddddddddd',
+                                mode: 'click',
+                                scope: 'preview',
+                                salt: 'preview_click_salt_0123',
+                                prefix: '000',
+                            },
+                        };
+                    }
                     return {
                         success: true,
                         data: {
@@ -261,8 +395,12 @@ test('settings preview widget switches languages, modes, themes, and runs real A
         if (action === 'oyiso_captcha_preview_verify') {
             const pow = params.get('oyiso_captcha_pow');
             const answer = params.get('oyiso_captcha_answer');
-            const ok = (pow && crypto.createHash('sha256').update(`preview_salt_0123456:${pow}`).digest('hex').startsWith('000'))
-                || answer === '11';
+            const ok = (pow && (
+                    crypto.createHash('sha256').update(`preview_salt_0123456:${pow}`).digest('hex').startsWith('000')
+                    || crypto.createHash('sha256').update(`preview_click_salt_0123:${pow}`).digest('hex').startsWith('000')
+                ))
+                || answer === '11'
+                || (answer && answer.toUpperCase() === 'K7M2');
             return {
                 ok,
                 async json() {
@@ -295,6 +433,7 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                     bundles: {
                         zh_CN: {
                             humanVerification: '人机验证',
+                            clickPrompt: '点击完成验证',
                             slidePrompt: '向右拖动滑块完成验证',
                             verifying: '验证中…',
                             verified: '验证通过',
@@ -302,10 +441,13 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                             completeFirst: '请先完成人机验证。',
                             answer: '结果',
                             enterResult: '输入计算结果',
+                            codePlaceholder: '验证码',
+                            enterCode: '请输入验证码',
                             refresh: '刷新验证码',
                         },
                         pl_PL: {
                             humanVerification: 'Weryfikacja',
+                            clickPrompt: 'Kliknij, aby zweryfikować',
                             slidePrompt: 'Przesuń w prawo, aby zweryfikować',
                             verifying: 'Weryfikacja…',
                             verified: 'Zweryfikowano',
@@ -313,6 +455,8 @@ test('settings preview widget switches languages, modes, themes, and runs real A
                             completeFirst: 'Ukończ weryfikację.',
                             answer: 'Wynik',
                             enterResult: 'Wpisz wynik',
+                            codePlaceholder: 'Kod',
+                            enterCode: 'Wpisz kod',
                             refresh: 'Odśwież weryfikację',
                         },
                     },
@@ -408,6 +552,28 @@ test('settings preview widget switches languages, modes, themes, and runs real A
     await new Promise(r => setTimeout(r, 60));
     assert.match(document.querySelector('[data-oyiso-preview-math-svg]').innerHTML, /6 \+ 5 = \?/);
     assert.equal(document.querySelector('.oyiso-captcha-math-label').textContent, 'Weryfikacja');
+
+    // Switch to click mode and verify PoW + server check
+    modeInput.value = 'click';
+    modeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 60));
+    const clickBtn = document.querySelector('.oyiso-captcha-click-btn');
+    assert.ok(clickBtn, 'click mode renders checkbox button in preview');
+    assert.equal(document.querySelector('.oyiso-captcha-click-label').textContent, 'Kliknij, aby zweryfikować');
+    clickBtn.click();
+    const clickDeadline = Date.now() + 2000;
+    while (document.querySelector('.oyiso-captcha-click').dataset.state !== 'verified' && Date.now() < clickDeadline) {
+        await new Promise(r => setTimeout(r, 20));
+    }
+    assert.equal(document.querySelector('.oyiso-captcha-click').dataset.state, 'verified');
+    assert.match(document.querySelector('.oyiso-captcha-preview-status').textContent, /服务端校验通过/);
+
+    // Switch to code mode and render SVG + input
+    modeInput.value = 'code';
+    modeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 60));
+    assert.match(document.querySelector('[data-oyiso-preview-code-svg]').innerHTML, /oyiso-captcha-code-svg/);
+    assert.equal(document.querySelector('.oyiso-captcha-code-input').placeholder, 'Kod');
 
     // Switch to Turnstile provider and verify language + compact size + key status
     const providerInput = document.querySelector('[name="oyiso[oyiso_registration_captcha_options][provider]"]');

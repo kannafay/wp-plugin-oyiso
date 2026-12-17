@@ -153,11 +153,14 @@ function turnstileLangCode(language, siteLocale) {
 
 const DEFAULT_BUNDLE = {
     humanVerification: 'Human Verification',
+    clickPrompt: 'Click to verify',
     slidePrompt: 'Slide right to verify',
     verifying: 'Verifying…',
     verified: 'Verified',
     failed: 'Verification failed, try again',
     completeFirst: 'Please complete the human verification.',
+    codePlaceholder: 'Code',
+    enterCode: 'Enter the code',
     answer: 'Answer',
     enterResult: 'Enter the result',
     refresh: 'Refresh verification',
@@ -247,10 +250,14 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
     const [challenge, setChallenge] = useState(null);
     const [loadingChallenge, setLoadingChallenge] = useState(false);
     const [sliderState, setSliderState] = useState('idle'); // idle | dragging | verifying | verified | error
+    const [clickState, setClickState] = useState('idle'); // idle | verifying | verified | error
     const [mathAnswer, setMathAnswer] = useState('');
     const [verifying, setVerifying] = useState(false);
     const [statusNote, setStatusNote] = useState(null); // { tone: 'success'|'error', text: string }
 
+    const clickStateRef = useRef('idle');
+    clickStateRef.current = clickState;
+    const clickMountTimeRef = useRef(Date.now());
     sliderStateRef.current = sliderState;
 
     useEffect(() => {
@@ -350,6 +357,8 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         d.moves = 0;
         setLoadingChallenge(true);
         setSliderState('idle');
+        setClickState('idle');
+        clickMountTimeRef.current = Date.now();
         setMathAnswer('');
         setStatusNote(null);
         measureSlider();
@@ -560,18 +569,58 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         }
     }
 
-    async function handleMathVerify() {
+    async function handleClickVerify() {
+        if (clickStateRef.current === 'verified' || clickStateRef.current === 'verifying' || loadingChallenge) return;
+        if (!challenge?.salt || challenge.mode !== 'click') {
+            setClickState('error');
+            setStatusNote({ tone: 'error', text: i18n.failed });
+            return;
+        }
+        setClickState('verifying');
+        setStatusNote(null);
+        const t0 = performance.now ? performance.now() : Date.now();
+        const pow = await solvePowAsync(challenge.salt, challenge.prefix || '000');
+        const powMs = Math.max(1, Math.round((performance.now ? performance.now() : Date.now()) - t0));
+        if (!pow) {
+            setClickState('error');
+            setStatusNote({ tone: 'error', text: i18n.failed });
+            return;
+        }
+        const duration = Math.max(150, Date.now() - clickMountTimeRef.current);
+        const res = await verifyOnServer({
+            oyiso_captcha_pow: pow,
+            oyiso_captcha_duration: duration,
+        });
+        if (res.ok) {
+            setClickState('verified');
+            setStatusNote({
+                tone: 'success',
+                text: `服务端校验通过（PoW ${powMs}ms · 单次令牌已销毁）`,
+            });
+        } else {
+            setClickState('error');
+            setStatusNote({ tone: 'error', text: res.message });
+            window.setTimeout(() => loadChallenge('click'), 700);
+        }
+    }
+
+    async function handleAnswerVerify(mode) {
         if (verifying || loadingChallenge || !challenge?.id) return;
         const res = await verifyOnServer({ oyiso_captcha_answer: mathAnswer.trim() });
         if (res.ok) {
-            setStatusNote({ tone: 'success', text: '服务端校验通过（答案已校验且单次令牌已销毁）' });
+            setStatusNote({
+                tone: 'success',
+                text: mode === 'code'
+                    ? '服务端校验通过（验证码已校验且单次令牌已销毁）'
+                    : '服务端校验通过（答案已校验且单次令牌已销毁）',
+            });
         } else {
             setStatusNote({ tone: 'error', text: res.message });
         }
         const body = new URLSearchParams();
         body.set('action', challengeAction);
         body.set('nonce', nonce);
-        body.set('mode', 'math');
+        body.set('mode', mode);
         try {
             const nextRes = await fetch(ajaxUrl, { method: 'POST', credentials: 'same-origin', body });
             const json = await nextRes.json().catch(() => null);
@@ -581,6 +630,14 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
             }
         } catch { /* ignore */ }
     }
+
+    const clickPrompt = clickState === 'verified'
+        ? i18n.verified
+        : clickState === 'verifying'
+            ? i18n.verifying
+            : clickState === 'error'
+                ? i18n.failed
+                : (i18n.clickPrompt || DEFAULT_BUNDLE.clickPrompt);
 
     const sliderPrompt = sliderState === 'verified'
         ? i18n.verified
@@ -606,7 +663,78 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                             data-oyiso-captcha-accent={live.builtin_accent}
                             style={accentVars}
                         >
-                            {live.builtin_mode === 'math' ? (
+                            {live.builtin_mode === 'click' ? (
+                                <div
+                                    className="oyiso-captcha-box oyiso-captcha-click"
+                                    data-oyiso-captcha-mode="click"
+                                    data-state={clickState}
+                                >
+                                    <button
+                                        type="button"
+                                        className="oyiso-captcha-click-btn"
+                                        data-oyiso-preview-click=""
+                                        role="checkbox"
+                                        aria-checked={clickState === 'verified' ? 'true' : 'false'}
+                                        aria-busy={clickState === 'verifying' ? 'true' : undefined}
+                                        aria-label={i18n.clickPrompt || DEFAULT_BUNDLE.clickPrompt}
+                                        disabled={clickState === 'verified' || loadingChallenge}
+                                        onClick={handleClickVerify}
+                                    >
+                                        <span className="oyiso-captcha-click-check" aria-hidden="true">
+                                            <svg className="oyiso-captcha-click-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
+                                            <Check className="oyiso-captcha-click-tick" size={14} strokeWidth={2.8} aria-hidden="true" />
+                                        </span>
+                                        <span className="oyiso-captcha-click-label" aria-live="polite">{clickPrompt}</span>
+                                        <span className="oyiso-captcha-click-shield" aria-hidden="true">
+                                            <ShieldCheck size={16} strokeWidth={1.9} />
+                                        </span>
+                                    </button>
+                                </div>
+                            ) : live.builtin_mode === 'code' ? (
+                                <div className="oyiso-captcha-box oyiso-captcha-math oyiso-captcha-code" data-oyiso-captcha-mode="code">
+                                    <div className="oyiso-captcha-math-top">
+                                        <span className="oyiso-captcha-math-label">{i18n.humanVerification}</span>
+                                        <SettingsTooltip content={i18n.refresh}>
+                                            <button
+                                                type="button"
+                                                className="oyiso-captcha-refresh"
+                                                data-loading={loadingChallenge ? 'true' : undefined}
+                                                aria-label={i18n.refresh}
+                                                disabled={loadingChallenge}
+                                                onClick={() => loadChallenge('code')}
+                                            >
+                                                <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+                                            </button>
+                                        </SettingsTooltip>
+                                    </div>
+                                    <div className="oyiso-captcha-math-row">
+                                        <div
+                                            className="oyiso-captcha-math-visual oyiso-captcha-code-visual"
+                                            data-oyiso-preview-code-svg=""
+                                            onClick={() => !loadingChallenge && loadChallenge('code')}
+                                            dangerouslySetInnerHTML={{ __html: challenge?.mode === 'code' && challenge.svg ? challenge.svg : '' }}
+                                        />
+                                        <input
+                                            type="text"
+                                            maxLength={8}
+                                            autoComplete="off"
+                                            autoCapitalize="characters"
+                                            spellCheck={false}
+                                            className="oyiso-captcha-math-input oyiso-captcha-code-input"
+                                            placeholder={i18n.codePlaceholder || DEFAULT_BUNDLE.codePlaceholder}
+                                            aria-label={i18n.enterCode || DEFAULT_BUNDLE.enterCode}
+                                            value={mathAnswer}
+                                            onChange={e => setMathAnswer(e.target.value)}
+                                            onKeyDown={e => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    handleAnswerVerify('code');
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            ) : live.builtin_mode === 'math' ? (
                                 <div className="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">
                                     <div className="oyiso-captcha-math-top">
                                         <span className="oyiso-captcha-math-label">{i18n.humanVerification}</span>
@@ -640,7 +768,7 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                                             onKeyDown={e => {
                                                 if (e.key === 'Enter') {
                                                     e.preventDefault();
-                                                    handleMathVerify();
+                                                    handleAnswerVerify('math');
                                                 }
                                             }}
                                         />
@@ -679,12 +807,12 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
 
                     <div className="oyiso-captcha-preview-footer">
                         <div className="oyiso-captcha-preview-actions">
-                            {live.builtin_mode === 'math' ? (
+                            {live.builtin_mode === 'math' || live.builtin_mode === 'code' ? (
                                 <SettingsButton
                                     variant="secondary"
                                     size="sm"
                                     disabled={verifying || loadingChallenge || !mathAnswer.trim()}
-                                    onClick={handleMathVerify}
+                                    onClick={() => handleAnswerVerify(live.builtin_mode)}
                                 >
                                     测试服务端校验
                                 </SettingsButton>
@@ -693,7 +821,7 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                                     variant="secondary"
                                     size="sm"
                                     disabled={loadingChallenge}
-                                    onClick={() => loadChallenge('slider')}
+                                    onClick={() => loadChallenge(live.builtin_mode)}
                                 >
                                     <RotateCcw size={12.5} strokeWidth={2} aria-hidden="true" />
                                     重置体验

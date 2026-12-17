@@ -874,3 +874,23 @@ msgstr "Out of Stock"
 msgid "Shop Now"
 msgstr "Shop Now"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Click to verify"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Code"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Enter the code"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Human verification failed. Please click to verify again."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Incorrect verification code. Please try again."
+

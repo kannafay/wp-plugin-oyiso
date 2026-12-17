@@ -874,3 +874,23 @@ msgstr "Elfogyott"
 msgid "Shop Now"
 msgstr "Vásárlás"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Kattintson az ellenőrzéshez"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Kód"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Adja meg a kódot"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Az ellenőrzés sikertelen. Kérjük, kattintson újra az ellenőrzéshez."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Hibás ellenőrző kód. Kérjük, próbálja újra."
+

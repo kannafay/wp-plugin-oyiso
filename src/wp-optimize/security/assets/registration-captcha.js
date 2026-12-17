@@ -403,7 +403,7 @@
                 if (tsInput && data.ts) tsInput.value = String(data.ts);
                 if (sigInput && data.sig) sigInput.value = String(data.sig);
 
-                if (data.mode === 'math') {
+                if (data.mode === 'math' || data.mode === 'code') {
                     var svgWrap = box.querySelector('[data-oyiso-captcha-svg]');
                     if (svgWrap && data.svg) svgWrap.innerHTML = data.svg;
                     var ansInput = box.querySelector('.oyiso-captcha-math-input');
@@ -411,7 +411,7 @@
                         ansInput.value = '';
                         ansInput.focus();
                     }
-                } else if (data.mode === 'slider') {
+                } else if (data.mode === 'slider' || data.mode === 'click') {
                     if (data.salt) box.dataset.salt = data.salt;
                     if (data.prefix) box.dataset.prefix = data.prefix;
                 }
@@ -425,6 +425,90 @@
             });
     }
 
+    function initClick(box) {
+        if (box.dataset.oyisoBound === '1') return;
+        box.dataset.oyisoBound = '1';
+
+        var field = box.closest('.oyiso-captcha-field');
+        var btn = box.querySelector('[data-oyiso-captcha-click]');
+        var promptEl = box.querySelector('[data-oyiso-captcha-prompt]');
+        var powInput = box.querySelector('[data-oyiso-captcha-pow]');
+        var durInput = box.querySelector('[data-oyiso-captcha-duration]');
+        if (!btn || !powInput) return;
+
+        var mountTime = Date.now();
+        var verifying = false;
+        var verified = false;
+        var cancelPow = null;
+
+        function resetClick() {
+            if (cancelPow) {
+                cancelPow();
+                cancelPow = null;
+            }
+            verifying = false;
+            verified = false;
+            mountTime = Date.now();
+            powInput.value = '';
+            if (durInput) durInput.value = '';
+            box.dataset.state = 'idle';
+            btn.disabled = false;
+            btn.setAttribute('aria-checked', 'false');
+            btn.removeAttribute('aria-busy');
+            if (promptEl) promptEl.textContent = i18n.clickPrompt || 'Click to verify';
+        }
+
+        function startVerify() {
+            if (verified || verifying) return;
+            verifying = true;
+            box.dataset.state = 'verifying';
+            btn.setAttribute('aria-busy', 'true');
+            if (promptEl) promptEl.textContent = i18n.verifying || 'Verifying…';
+
+            var salt = box.dataset.salt || '';
+            var prefix = box.dataset.prefix || '000';
+            if (cancelPow) cancelPow();
+            cancelPow = solvePowAsync(salt, prefix, function (pow) {
+                cancelPow = null;
+                verifying = false;
+                btn.removeAttribute('aria-busy');
+                if (!pow) {
+                    box.dataset.state = 'error';
+                    btn.setAttribute('aria-checked', 'false');
+                    if (promptEl) promptEl.textContent = i18n.failed || 'Verification failed, try again';
+                    return;
+                }
+                verified = true;
+                powInput.value = pow;
+                if (durInput) durInput.value = String(Math.max(150, Date.now() - mountTime));
+                box.dataset.state = 'verified';
+                btn.setAttribute('aria-checked', 'true');
+                btn.disabled = true;
+                if (promptEl) promptEl.textContent = i18n.verified || 'Verified';
+            });
+        }
+
+        btn.addEventListener('click', function () {
+            startVerify();
+        });
+
+        var form = field ? field.closest('form') : null;
+        if (form) {
+            form.addEventListener('submit', function (event) {
+                if (verified || !isElementVisible(field)) return;
+                event.preventDefault();
+                box.dataset.state = 'error';
+                if (promptEl) promptEl.textContent = i18n.completeFirst || 'Please complete the human verification.';
+                btn.focus();
+            });
+        }
+
+        box._oyisoReset = function () {
+            resetClick();
+            refreshChallenge(field, box);
+        };
+    }
+
     function initMath(box) {
         if (box.dataset.oyisoBound === '1') return;
         box.dataset.oyisoBound = '1';
@@ -432,6 +516,12 @@
         var refreshBtn = box.querySelector('[data-oyiso-captcha-refresh]');
         if (refreshBtn) {
             refreshBtn.addEventListener('click', function () {
+                refreshChallenge(field, box);
+            });
+        }
+        var refreshVisual = box.querySelector('[data-oyiso-captcha-refresh-visual]');
+        if (refreshVisual) {
+            refreshVisual.addEventListener('click', function () {
                 refreshChallenge(field, box);
             });
         }
@@ -498,6 +588,10 @@
     }
 
     function initAll() {
+        var clicks = document.querySelectorAll('.oyiso-captcha-click');
+        for (var c = 0; c < clicks.length; c++) {
+            initClick(clicks[c]);
+        }
         var sliders = document.querySelectorAll('.oyiso-captcha-slider');
         for (var i = 0; i < sliders.length; i++) {
             initSlider(sliders[i]);

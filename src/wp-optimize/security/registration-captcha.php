@@ -36,6 +36,12 @@ final class Oyiso_Registration_Captcha
 
     public const DEFAULT_BUILTIN_ACCENT = '#3858e9';
 
+    /** @var list<string> */
+    public const BUILTIN_MODES = ['click', 'slider', 'code', 'math'];
+
+    private const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    private const CODE_LENGTH = 4;
+
     private const USED_PREFIX = '_oyiso_cap_used_';
     private const RATE_PREFIX = '_oyiso_reg_rl_';
     private const REFRESH_RATE_PREFIX = '_oyiso_cap_ref_';
@@ -132,7 +138,7 @@ final class Oyiso_Registration_Captcha
 
         return [
             'provider' => $enum('provider', ['builtin', 'turnstile']),
-            'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
+            'builtin_mode' => $enum('builtin_mode', self::BUILTIN_MODES),
             'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
             'accent_mode' => class_exists('Oyiso_General_Settings')
                 ? Oyiso_General_Settings::resolveStorefrontAccentMode($raw, 'builtin_accent', self::DEFAULT_BUILTIN_ACCENT)
@@ -213,8 +219,18 @@ final class Oyiso_Registration_Captcha
                                                 'default' => $defaults['builtin_mode'],
                                                 'tabs' => [
                                                     [
+                                                        'value' => 'click',
+                                                        'title' => '点击验证',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
                                                         'value' => 'slider',
                                                         'title' => '滑块验证',
+                                                        'fields' => [],
+                                                    ],
+                                                    [
+                                                        'value' => 'code',
+                                                        'title' => '输入验证码',
                                                         'fields' => [],
                                                     ],
                                                     [
@@ -601,11 +617,16 @@ final class Oyiso_Registration_Captcha
     {
         return [
             'Answer' => oyiso_t('Answer'),
+            'Click to verify' => oyiso_t('Click to verify'),
+            'Code' => oyiso_t('Code'),
+            'Enter the code' => oyiso_t('Enter the code'),
             'Enter the result' => oyiso_t('Enter the result'),
             'Human Verification' => oyiso_t('Human Verification'),
+            'Human verification failed. Please click to verify again.' => oyiso_t('Human verification failed. Please click to verify again.'),
             'Human verification failed. Please slide to verify again.' => oyiso_t('Human verification failed. Please slide to verify again.'),
             'Human verification failed. Please try again.' => oyiso_t('Human verification failed. Please try again.'),
             'Incorrect verification answer. Please try again.' => oyiso_t('Incorrect verification answer. Please try again.'),
+            'Incorrect verification code. Please try again.' => oyiso_t('Incorrect verification code. Please try again.'),
             'Invalid verification scope.' => oyiso_t('Invalid verification scope.'),
             'Please complete the human verification.' => oyiso_t('Please complete the human verification.'),
             'Please enable JavaScript to complete human verification.' => oyiso_t('Please enable JavaScript to complete human verification.'),
@@ -783,11 +804,14 @@ final class Oyiso_Registration_Captcha
         $siteLocale = function_exists('oyiso_get_site_locale') ? oyiso_get_site_locale() : 'en_US';
         $keys = [
             'humanVerification' => 'Human Verification',
+            'clickPrompt' => 'Click to verify',
             'slidePrompt' => 'Slide right to verify',
             'verifying' => 'Verifying…',
             'verified' => 'Verified',
             'failed' => 'Verification failed, try again',
             'completeFirst' => 'Please complete the human verification.',
+            'codePlaceholder' => 'Code',
+            'enterCode' => 'Enter the code',
             'answer' => 'Answer',
             'enterResult' => 'Enter the result',
             'refresh' => 'Refresh verification',
@@ -868,7 +892,8 @@ final class Oyiso_Registration_Captcha
             wp_send_json_error(['message' => '权限不足'], 403);
         }
         check_ajax_referer(self::PREVIEW_NONCE_ACTION, 'nonce');
-        $mode = is_string($_POST['mode'] ?? null) && trim($_POST['mode']) === 'math' ? 'math' : 'slider';
+        $rawMode = is_string($_POST['mode'] ?? null) ? trim($_POST['mode']) : 'slider';
+        $mode = in_array($rawMode, self::BUILTIN_MODES, true) ? $rawMode : 'slider';
         wp_send_json_success(self::issueChallenge('preview', $mode));
     }
 
@@ -1263,12 +1288,42 @@ final class Oyiso_Registration_Captcha
     }
 
     /** @return array<string, mixed> */
+    private static function createCodeChallenge(string $scope, string $code): array
+    {
+        $normalized = strtoupper(trim($code));
+        $nonce = bin2hex(random_bytes(8));
+        $ipHash = self::clientIpHash();
+        $now = time();
+        $answerHash = hash_hmac('sha256', $nonce . '|code|' . $normalized, self::challengeSigningKey());
+        $token = self::encodeChallengeToken([
+            'v' => 2,
+            'n' => $nonce,
+            'sc' => $scope,
+            'm' => 'code',
+            'ah' => $answerHash,
+            'iat' => $now,
+            'ip' => $ipHash !== '' ? substr($ipHash, 0, 24) : '',
+        ]);
+
+        return [
+            'id' => $token,
+            'scope' => $scope,
+            'mode' => 'code',
+            'svg' => self::renderCodeSvg($normalized),
+            'ts' => $now,
+            'sig' => self::signTimestamp($scope, $now),
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public static function issueChallenge(string $scope, string $mode = 'slider'): array
     {
         if ($scope !== 'preview' && !in_array($scope, self::SCOPES, true)) {
             $scope = 'wp_register';
         }
-        $mode = $mode === 'math' ? 'math' : 'slider';
+        if (!in_array($mode, self::BUILTIN_MODES, true)) {
+            $mode = 'slider';
+        }
 
         if ($mode === 'math') {
             $isAdd = random_int(0, 1) === 0;
@@ -1284,6 +1339,16 @@ final class Oyiso_Registration_Captcha
             return self::createMathChallenge($scope, $a, $op, $b);
         }
 
+        if ($mode === 'code') {
+            $alphabet = self::CODE_ALPHABET;
+            $maxIdx = strlen($alphabet) - 1;
+            $code = '';
+            for ($i = 0; $i < self::CODE_LENGTH; $i++) {
+                $code .= $alphabet[random_int(0, $maxIdx)];
+            }
+            return self::createCodeChallenge($scope, $code);
+        }
+
         $nonce = bin2hex(random_bytes(8));
         $ipHash = self::clientIpHash();
         $now = time();
@@ -1292,7 +1357,7 @@ final class Oyiso_Registration_Captcha
             'v' => 2,
             'n' => $nonce,
             'sc' => $scope,
-            'm' => 'slider',
+            'm' => $mode,
             's' => $salt,
             'p' => self::POW_PREFIX,
             'iat' => $now,
@@ -1302,7 +1367,7 @@ final class Oyiso_Registration_Captcha
         return [
             'id' => $token,
             'scope' => $scope,
-            'mode' => 'slider',
+            'mode' => $mode,
             'salt' => $salt,
             'prefix' => self::POW_PREFIX,
             'ts' => $now,
@@ -1379,6 +1444,51 @@ final class Oyiso_Registration_Captcha
                     self::translate('Incorrect verification answer. Please try again.', $settings)
                 );
             }
+            return true;
+        }
+
+        if ($mode === 'code') {
+            $answer = is_scalar($post['oyiso_captcha_answer'] ?? null)
+                ? strtoupper(trim((string) $post['oyiso_captcha_answer']))
+                : '';
+            if ($answer === '') {
+                return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
+            }
+            $expectedAnswerHash = is_string($record['ah'] ?? null) ? $record['ah'] : '';
+            $submittedHash = hash_hmac('sha256', $nonce . '|code|' . $answer, self::challengeSigningKey());
+            if (!preg_match('/^[A-Z0-9]{4,8}$/', $answer) || $expectedAnswerHash === '' || !hash_equals($expectedAnswerHash, $submittedHash)) {
+                return new WP_Error(
+                    'oyiso_captcha_invalid',
+                    self::translate('Incorrect verification code. Please try again.', $settings)
+                );
+            }
+            return true;
+        }
+
+        if ($mode === 'click') {
+            $pow = is_scalar($post['oyiso_captcha_pow'] ?? null) ? trim((string) $post['oyiso_captcha_pow']) : '';
+            $duration = is_numeric($post['oyiso_captcha_duration'] ?? null) ? (int) $post['oyiso_captcha_duration'] : 0;
+
+            if ($pow === '' || strlen($pow) > 64) {
+                return new WP_Error('oyiso_captcha_missing', self::translate('Please complete the human verification.', $settings));
+            }
+            if ($duration < 100 || $duration > 600000) {
+                return new WP_Error(
+                    'oyiso_captcha_invalid',
+                    self::translate('Human verification failed. Please click to verify again.', $settings)
+                );
+            }
+
+            $salt = (string) ($record['s'] ?? '');
+            $prefix = (string) ($record['p'] ?? self::POW_PREFIX);
+            $digest = hash('sha256', $salt . ':' . $pow);
+            if ($salt === '' || !str_starts_with($digest, $prefix)) {
+                return new WP_Error(
+                    'oyiso_captcha_invalid',
+                    self::translate('Human verification failed. Please click to verify again.', $settings)
+                );
+            }
+
             return true;
         }
 
@@ -1769,6 +1879,104 @@ final class Oyiso_Registration_Captcha
         );
     }
 
+    /** @return array<string, string> Normalized 8x12 vector stroke paths for alphanumeric verification codes. */
+    private static function codeGlyphPaths(): array
+    {
+        return self::mathGlyphPaths() + [
+            'A' => 'M1 11 L4 1 L7 11 M2.1 7.6 L5.9 7.6',
+            'B' => 'M1.4 11 L1.4 1 L4.8 1 C6.7 1 6.8 5.4 4.6 5.8 L1.4 5.8 M4.8 5.8 C7.1 6 7.1 11 4.8 11 L1.4 11',
+            'C' => 'M6.8 2.8 C5.6 0.9 1.2 1.2 1.2 6 C1.2 10.8 5.6 11.1 6.8 9.2',
+            'D' => 'M1.4 11 L1.4 1 L4.2 1 C7.2 1 7.2 11 4.2 11 L1.4 11',
+            'E' => 'M6.8 1.2 L1.6 1.2 L1.6 10.8 L6.8 10.8 M1.6 5.9 L5.8 5.9',
+            'F' => 'M6.8 1.2 L1.6 1.2 L1.6 11 M1.6 6 L5.8 6',
+            'G' => 'M6.8 2.8 C5.6 0.9 1.2 1.2 1.2 6 C1.2 10.8 5.6 11.2 6.8 9.2 L6.8 6.2 L4.2 6.2',
+            'H' => 'M1.4 1 L1.4 11 M6.6 1 L6.6 11 M1.4 5.9 L6.6 5.9',
+            'J' => 'M6.2 1 L6.2 8.2 C6.2 11.1 2.2 11.4 1.2 9',
+            'K' => 'M1.4 1 L1.4 11 M6.8 1 L1.8 6.2 L7 11',
+            'M' => 'M1 11 L1 1 L4 6.8 L7 1 L7 11',
+            'N' => 'M1.3 11 L1.3 1 L6.7 11 L6.7 1',
+            'P' => 'M1.5 11 L1.5 1 L4.9 1 C7.2 1 7.2 6.4 4.9 6.4 L1.5 6.4',
+            'Q' => 'M4 1 C1.2 1 1 3.6 1 6 C1 8.4 1.2 11 4 11 C6.8 11 7 8.4 7 6 C7 3.6 6.8 1 4 1 Z M4.9 8.5 L7.3 11.2',
+            'R' => 'M1.5 11 L1.5 1 L4.9 1 C7.1 1 7.1 6.1 4.9 6.1 L1.5 6.1 M4.4 6.1 L7 11',
+            'S' => 'M6.6 2.6 C5.8 0.9 1.4 0.9 1.4 3.4 C1.4 5.7 6.8 5.7 6.8 8.4 C6.8 11.1 2.2 11.3 1.2 9.4',
+            'T' => 'M0.8 1.2 L7.2 1.2 M4 1.2 L4 11',
+            'U' => 'M1.4 1 L1.4 7.8 C1.4 11.2 6.6 11.2 6.6 7.8 L6.6 1',
+            'V' => 'M1 1 L4 11 L7 1',
+            'W' => 'M0.6 1 L2.2 11 L4 5 L5.8 11 L7.4 1',
+            'X' => 'M1.2 1 L6.8 11 M6.8 1 L1.2 11',
+            'Y' => 'M1 1 L4 5.8 L7 1 M4 5.8 L4 11',
+            'Z' => 'M1.2 1.2 L6.8 1.2 L1.2 10.8 L6.8 10.8',
+        ];
+    }
+
+    public static function renderCodeSvg(string $code): string
+    {
+        $chars = str_split(strtoupper(trim($code)));
+        $glyphs = self::codeGlyphPaths();
+        $width = 136;
+        $height = 38;
+        $count = max(1, count($chars));
+        $step = (int) floor(($width - 24) / $count);
+        $x = 16;
+        $glyphNodes = '';
+        foreach ($chars as $ch) {
+            $pathData = $glyphs[$ch] ?? null;
+            if ($pathData === null) {
+                continue;
+            }
+            $rot = random_int(-14, 14);
+            $dx = random_int(-2, 2);
+            $dy = random_int(-3, 3);
+            $scaleX = round(1.18 + (random_int(-6, 8) / 100), 2);
+            $scaleY = round(1.18 + (random_int(-6, 8) / 100), 2);
+            $gx = $x + $dx;
+            $gy = 12 + $dy;
+            $glyphNodes .= sprintf(
+                '<g transform="translate(%d %d) rotate(%d 4 6) scale(%.2F %.2F)"><path d="%s" class="oyiso-captcha-svg-glyph" /></g>',
+                $gx,
+                $gy,
+                $rot,
+                $scaleX,
+                $scaleY,
+                $pathData
+            );
+            $x += $step;
+        }
+
+        $y1 = random_int(7, 31);
+        $y2 = random_int(7, 31);
+        $y3 = random_int(5, 33);
+        $y4 = random_int(5, 33);
+        $dots = '';
+        for ($d = 0; $d < 5; $d++) {
+            $dots .= sprintf(
+                '<circle cx="%d" cy="%d" r="1.15" class="oyiso-captcha-svg-dot" />',
+                random_int(10, $width - 10),
+                random_int(6, $height - 6)
+            );
+        }
+
+        return sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="oyiso-captcha-math-svg oyiso-captcha-code-svg" role="img" aria-label="%s">'
+            . '<path d="M4 %d Q 68 %d 132 %d" class="oyiso-captcha-svg-noise" fill="none" />'
+            . '<path d="M8 %d Q 68 %d 128 %d" class="oyiso-captcha-svg-noise" fill="none" />'
+            . '%s%s</svg>',
+            $width,
+            $height,
+            $width,
+            $height,
+            esc_attr('Human Verification'),
+            $y1,
+            $y3,
+            $y2,
+            $y4,
+            $y1,
+            $y3,
+            $dots,
+            $glyphNodes
+        );
+    }
+
     public static function ajaxRefresh(): void
     {
         $options = get_option('oyiso', []);
@@ -1789,7 +1997,8 @@ final class Oyiso_Registration_Captcha
         if (!in_array($scope, self::SCOPES, true)) {
             $scope = 'wp_register';
         }
-        $mode = ($settings['builtin_mode'] ?? 'slider') === 'math' ? 'math' : 'slider';
+        $rawMode = (string) ($settings['builtin_mode'] ?? 'slider');
+        $mode = in_array($rawMode, self::BUILTIN_MODES, true) ? $rawMode : 'slider';
         $challenge = self::issueChallenge($scope, $mode);
 
         wp_send_json_success($challenge);
@@ -1843,8 +2052,46 @@ final class Oyiso_Registration_Captcha
             return;
         }
 
-        $mode = ($settings['builtin_mode'] ?? 'slider') === 'math' ? 'math' : 'slider';
+        $rawMode = (string) ($settings['builtin_mode'] ?? 'slider');
+        $mode = in_array($rawMode, self::BUILTIN_MODES, true) ? $rawMode : 'slider';
         $challenge = self::issueChallenge($scope, $mode);
+
+        if ($mode === 'click') {
+            echo '<div class="oyiso-captcha-box oyiso-captcha-click" data-oyiso-captcha-mode="click" data-state="idle" data-salt="' . esc_attr((string) $challenge['salt']) . '" data-prefix="' . esc_attr((string) $challenge['prefix']) . '">';
+            echo '<input type="hidden" name="oyiso_captcha_id" value="' . esc_attr((string) $challenge['id']) . '" data-oyiso-captcha-id="" />';
+            echo '<input type="hidden" name="oyiso_captcha_pow" value="" data-oyiso-captcha-pow="" />';
+            echo '<input type="hidden" name="oyiso_captcha_duration" value="" data-oyiso-captcha-duration="" />';
+            echo '<button type="button" class="oyiso-captcha-click-btn" data-oyiso-captcha-click="" role="checkbox" aria-checked="false" aria-label="' . esc_attr(self::translate('Click to verify', $settings)) . '">';
+            echo '<span class="oyiso-captcha-click-check" aria-hidden="true">';
+            echo '<svg class="oyiso-captcha-click-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+            echo '<svg class="oyiso-captcha-click-tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+            echo '</span>';
+            echo '<span class="oyiso-captcha-click-label" data-oyiso-captcha-prompt="" aria-live="polite">' . esc_html(self::translate('Click to verify', $settings)) . '</span>';
+            echo '<span class="oyiso-captcha-click-shield" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>';
+            echo '</button>';
+            echo '<noscript><p class="oyiso-captcha-noscript">' . esc_html(self::translate('Please enable JavaScript to complete human verification.', $settings)) . '</p></noscript>';
+            echo '</div>';
+            echo '</div>';
+            return;
+        }
+
+        if ($mode === 'code') {
+            echo '<div class="oyiso-captcha-box oyiso-captcha-math oyiso-captcha-code" data-oyiso-captcha-mode="code">';
+            echo '<input type="hidden" name="oyiso_captcha_id" value="' . esc_attr((string) $challenge['id']) . '" data-oyiso-captcha-id="" />';
+            echo '<div class="oyiso-captcha-math-top">';
+            echo '<span class="oyiso-captcha-math-label">' . esc_html(self::translate('Human Verification', $settings)) . '</span>';
+            echo '<button type="button" class="oyiso-captcha-refresh" data-oyiso-captcha-refresh="" aria-label="' . esc_attr(self::translate('Refresh verification', $settings)) . '">';
+            echo '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
+            echo '</button>';
+            echo '</div>';
+            echo '<div class="oyiso-captcha-math-row">';
+            echo '<div class="oyiso-captcha-math-visual oyiso-captcha-code-visual" data-oyiso-captcha-svg="" data-oyiso-captcha-refresh-visual="" title="' . esc_attr(self::translate('Refresh verification', $settings)) . '">' . $challenge['svg'] . '</div>';
+            echo '<input type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" class="oyiso-captcha-math-input oyiso-captcha-code-input" name="oyiso_captcha_answer" placeholder="' . esc_attr(self::translate('Code', $settings)) . '" aria-label="' . esc_attr(self::translate('Enter the code', $settings)) . '" required />';
+            echo '</div>';
+            echo '</div>';
+            echo '</div>';
+            return;
+        }
 
         if ($mode === 'math') {
             echo '<div class="oyiso-captcha-box oyiso-captcha-math" data-oyiso-captcha-mode="math">';
@@ -1935,6 +2182,7 @@ final class Oyiso_Registration_Captcha
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'refreshAction' => self::REFRESH_ACTION,
                 'i18n' => [
+                    'clickPrompt' => self::translate('Click to verify', $settings),
                     'slidePrompt' => self::translate('Slide right to verify', $settings),
                     'verifying' => self::translate('Verifying…', $settings),
                     'verified' => self::translate('Verified', $settings),

@@ -54,6 +54,18 @@ $check($sanitized['min_submit_seconds'] === 15, 'min_submit_seconds clamped to 1
 $check($sanitized['rate_limit_max'] === 1, 'rate_limit_max clamped to 1.');
 $check($sanitized['rate_limit_window_minutes'] === 1440, 'rate_limit_window_minutes clamped to 1440.');
 $check($sanitized['turnstile_site_key'] === '0x4AAA_test', 'Turnstile key stripped of whitespace/control chars.');
+$check(Oyiso_Registration_Captcha::sanitizeSettings(['builtin_mode' => 'click'])['builtin_mode'] === 'click', 'Click mode preserved by sanitizeSettings.');
+$check(Oyiso_Registration_Captcha::sanitizeSettings(['builtin_mode' => 'code'])['builtin_mode'] === 'code', 'Code mode preserved by sanitizeSettings.');
+$check(Oyiso_Registration_Captcha::sanitizeSettings(['builtin_mode' => 'bogus'])['builtin_mode'] === 'slider', 'Invalid builtin_mode falls back to slider.');
+
+// Verify exact tab order in settings schema: 点击验证, 滑块验证, 输入验证码, 算术验证码
+$fields = Oyiso_Registration_Captcha::getSettingsFields();
+$builtinTabs = $fields[1]['tabs'][0]['fields'][0]['tabs'][0]['fields'][0]['tabs'] ?? [];
+$check(
+    array_column($builtinTabs, 'value') === ['click', 'slider', 'code', 'math']
+    && array_column($builtinTabs, 'title') === ['点击验证', '滑块验证', '输入验证码', '算术验证码'],
+    'Built-in mode tabs must be ordered: 点击验证, 滑块验证, 输入验证码, 算术验证码.'
+);
 
 // 1b. Language resolution, Accept-Language q-weights, Turnstile language mapping, and preview widget data
 $check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'zh_CN']) === 'zh_CN', 'Explicit zh_CN locale resolves directly.');
@@ -66,6 +78,9 @@ $check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'en_A
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'zh_CN']) === '向右拖动滑块完成验证', 'Built-in translate loads zh_CN catalog.');
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'pl_PL']) === 'Przesuń w prawo, aby zweryfikować', 'Built-in translate loads pl_PL catalog.');
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'en_AU']) === 'Slide right to verify', 'Built-in translate loads en_AU catalog.');
+$check(Oyiso_Registration_Captcha::translate('Click to verify', ['language' => 'zh_CN']) === '点击完成验证', 'Built-in translate loads zh_CN click prompt.');
+$check(Oyiso_Registration_Captcha::translate('Click to verify', ['language' => 'pl_PL']) === 'Kliknij, aby zweryfikować', 'Built-in translate loads pl_PL click prompt.');
+$check(Oyiso_Registration_Captcha::translate('Enter the code', ['language' => 'zh_CN']) === '请输入验证码', 'Built-in translate loads zh_CN code prompt.');
 
 $previewData = Oyiso_Registration_Captcha::previewWidgetData();
 $check(
@@ -73,6 +88,9 @@ $check(
     && isset($previewData['bundles']['pl_PL']['slidePrompt'], $previewData['bundles']['zh_CN']['slidePrompt'])
     && $previewData['bundles']['pl_PL']['slidePrompt'] === 'Przesuń w prawo, aby zweryfikować'
     && $previewData['bundles']['zh_CN']['slidePrompt'] === '向右拖动滑块完成验证'
+    && ($previewData['bundles']['zh_CN']['clickPrompt'] ?? '') === '点击完成验证'
+    && ($previewData['bundles']['zh_CN']['enterCode'] ?? '') === '请输入验证码'
+    && ($previewData['bundles']['pl_PL']['clickPrompt'] ?? '') === 'Kliknij, aby zweryfikować'
     && !empty($previewData['nonce'])
     && isset($previewData['localeLabels']['pl_PL'])
     && ($previewData['accentChannel'] ?? '') === 'captcha'
@@ -214,6 +232,113 @@ $tamperedToken = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
     'oyiso_captcha_answer' => '13',
 ], $mathSettings);
 $check(is_wp_error($tamperedToken), 'Tampered challenge signature must fail without DB writes.');
+
+// 3b. Built-in click challenge (PoW + duration + single-use + scope + renderField)
+$clickSettings = array_merge($sliderSettings, ['builtin_mode' => 'click']);
+$cch = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'click');
+$cpow = $solvePow((string) $cch['salt'], (string) $cch['prefix']);
+$check(($cch['mode'] ?? '') === 'click' && $cpow !== '', 'Click challenge issues stateless PoW token.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$badClickFast = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $cch['id'],
+    'oyiso_captcha_pow' => $cpow,
+    'oyiso_captcha_duration' => 15,
+], $clickSettings);
+$check(is_wp_error($badClickFast), 'Click challenge rejects sub-100ms instant click.');
+
+$cch2 = Oyiso_Registration_Captcha::issueChallenge('wp_register', 'click');
+$cpow2 = $solvePow((string) $cch2['salt'], (string) $cch2['prefix']);
+Oyiso_Registration_Captcha::resetRequestState();
+$okClick = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $cch2['id'],
+    'oyiso_captcha_pow' => $cpow2,
+    'oyiso_captcha_duration' => 260,
+], $clickSettings);
+$check($okClick === true, 'Valid click PoW + duration passes verification.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$replayClick = Oyiso_Registration_Captcha::verifySubmission('wp_register', [
+    'oyiso_captcha_id' => $cch2['id'],
+    'oyiso_captcha_pow' => $cpow2,
+    'oyiso_captcha_duration' => 260,
+], $clickSettings);
+$check(is_wp_error($replayClick), 'Replaying consumed click challenge fails.');
+
+$pClick = Oyiso_Registration_Captcha::issueChallenge('preview', 'click');
+$pClickPow = $solvePow((string) $pClick['salt'], (string) $pClick['prefix']);
+$check(
+    Oyiso_Registration_Captcha::verifyBuiltin('preview', [
+        'oyiso_captcha_id' => $pClick['id'],
+        'oyiso_captcha_pow' => $pClickPow,
+        'oyiso_captcha_duration' => 240,
+    ], $clickSettings) === true,
+    'Preview click challenge verifies via server PoW check.'
+);
+
+ob_start();
+Oyiso_Registration_Captcha::renderField('wp_register', array_merge($defaults, ['builtin_mode' => 'click', 'language' => 'zh_CN']));
+$clickHtml = (string) ob_get_clean();
+$check(
+    str_contains($clickHtml, 'oyiso-captcha-click')
+    && str_contains($clickHtml, 'role="checkbox"')
+    && str_contains($clickHtml, '点击完成验证'),
+    'Click renderField outputs accessible checkbox button with localized prompt.'
+);
+
+// 3c. Built-in code challenge (pure stroked-path SVG, zero <text>, case-insensitive verify, single-use)
+$codeSettings = array_merge($sliderSettings, ['builtin_mode' => 'code']);
+$kch = Oyiso_Registration_Captcha::issueChallenge('wc_register', 'code');
+$check(
+    ($kch['mode'] ?? '') === 'code'
+    && str_contains((string) $kch['svg'], '<svg')
+    && str_contains((string) $kch['svg'], 'oyiso-captcha-code-svg')
+    && str_contains((string) $kch['svg'], 'oyiso-captcha-svg-glyph')
+    && !str_contains((string) $kch['svg'], '<text'),
+    'Code challenge emits pure stroked path SVG without <text> nodes.'
+);
+
+$createCodeRef = new ReflectionMethod(Oyiso_Registration_Captcha::class, 'createCodeChallenge');
+$createCodeRef->setAccessible(true);
+$kchKnown = $createCodeRef->invoke(null, 'wc_register', 'A7K3');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$okCode = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $kchKnown['id'],
+    'oyiso_captcha_answer' => 'a7k3',
+], $codeSettings);
+$check($okCode === true, 'Code challenge verifies case-insensitively.');
+
+Oyiso_Registration_Captcha::resetRequestState();
+$replayCode = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $kchKnown['id'],
+    'oyiso_captcha_answer' => 'A7K3',
+], $codeSettings);
+$check(is_wp_error($replayCode), 'Replaying consumed code challenge fails.');
+
+$kchWrong = $createCodeRef->invoke(null, 'wc_register', 'M4P9');
+Oyiso_Registration_Captcha::resetRequestState();
+$badCode = Oyiso_Registration_Captcha::verifySubmission('wc_register', [
+    'oyiso_captcha_id' => $kchWrong['id'],
+    'oyiso_captcha_answer' => 'ZZZZ',
+], array_merge($codeSettings, ['language' => 'zh_CN']));
+$check(
+    is_wp_error($badCode)
+    && $badCode->get_error_code() === 'oyiso_captcha_invalid'
+    && $badCode->get_error_message() === '验证码不正确，请重试。',
+    'Wrong code fails with oyiso_captcha_invalid and localized message.'
+);
+
+ob_start();
+Oyiso_Registration_Captcha::renderField('wc_register', array_merge($defaults, ['builtin_mode' => 'code', 'language' => 'zh_CN']));
+$codeHtml = (string) ob_get_clean();
+$check(
+    str_contains($codeHtml, 'oyiso-captcha-code')
+    && str_contains($codeHtml, 'oyiso-captcha-code-input')
+    && str_contains($codeHtml, 'oyiso-captcha-code-svg')
+    && !str_contains($codeHtml, '<text'),
+    'Code renderField outputs stroked SVG and code input.'
+);
 
 // 4. Honeypot & timing checks
 $hpSettings = array_merge($defaults, ['honeypot_enabled' => true, 'min_submit_seconds' => 3]);

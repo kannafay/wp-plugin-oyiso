@@ -874,3 +874,23 @@ msgstr "Stoc epuizat"
 msgid "Shop Now"
 msgstr "Cumpără acum"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Faceți clic pentru verificare"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Cod"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Introduceți codul"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Verificarea a eșuat. Vă rugăm să faceți clic din nou pentru verificare."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Cod de verificare incorect. Vă rugăm să încercați din nou."
+

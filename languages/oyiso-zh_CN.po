@@ -874,3 +874,23 @@ msgstr "暂时缺货"
 msgid "Shop Now"
 msgstr "立即选购"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "点击完成验证"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "验证码"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "请输入验证码"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "人机验证未通过，请重新点击验证。"
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "验证码不正确，请重试。"
+

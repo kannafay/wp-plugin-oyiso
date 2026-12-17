@@ -128,7 +128,7 @@ final class Oyiso_Settings_REST
                 'label' => '注册人机验证配置',
                 'properties' => [
                     'provider' => ['type' => 'enum', 'label' => '验证引擎', 'enum' => ['builtin', 'turnstile'], 'default' => 'builtin'],
-                    'builtin_mode' => ['type' => 'enum', 'label' => '内置交互形态', 'enum' => ['slider', 'math'], 'default' => 'slider'],
+                    'builtin_mode' => ['type' => 'enum', 'label' => '内置交互形态', 'enum' => ['click', 'slider', 'code', 'math'], 'default' => 'slider'],
                     'builtin_theme' => ['type' => 'enum', 'label' => '内置组件主题', 'enum' => ['light', 'dark', 'auto'], 'default' => 'light'],
                     'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                     'builtin_accent' => ['type' => 'string', 'label' => '内置组件强调色', 'pattern' => '^#[0-9a-fA-F]{6}$', 'default' => '#3858e9'],

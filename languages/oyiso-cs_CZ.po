@@ -874,3 +874,23 @@ msgstr "Vyprodáno"
 msgid "Shop Now"
 msgstr "Koupit nyní"
 
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Klikněte pro ověření"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Kód"
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Zadejte kód"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Ověření se nezdařilo. Klikněte prosím znovu pro ověření."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Nesprávný ověřovací kód. Zkuste to prosím znovu."
+
