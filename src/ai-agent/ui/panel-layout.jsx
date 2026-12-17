@@ -283,13 +283,19 @@ const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHid
 
 function NoticeBar({ notice, sendDisabled, onDismiss }) {
     const active = Boolean(notice?.text);
-    const lastRef = useRef(notice);
-    if (active) lastRef.current = notice;
-    const shown = active ? notice : lastRef.current;
-    const text = shown?.text || '';
-    const isError = !!shown?.error;
-    const retry = shown?.retry || null;
-    const persistent = !!shown?.persistent;
+    const lastRef = useRef({ text: '', error: false, hasRetry: false });
+    if (active) {
+        lastRef.current = {
+            text: notice.text,
+            error: !!notice.error,
+            hasRetry: Boolean(notice.retry),
+        };
+    }
+    const text = active ? notice.text : lastRef.current.text;
+    const isError = active ? !!notice.error : lastRef.current.error;
+    const retry = active ? (notice?.retry || null) : null;
+    const showRetryShell = active ? Boolean(retry) : lastRef.current.hasRetry;
+    const persistent = !!notice?.persistent;
     const shouldAutoDismiss = active && !isError && !retry && !persistent && typeof onDismiss === 'function';
     const [paused, setPaused] = useState(false);
 
@@ -323,8 +329,8 @@ function NoticeBar({ notice, sendDisabled, onDismiss }) {
         >
             <Icon size={15} strokeWidth={2.2} className="oyiso-agent-notice-icon" aria-hidden="true" />
             <span className="oyiso-agent-notice-text">{text}</span>
-            {text && retry ? (
-                active ? (
+            {text && showRetryShell ? (
+                active && retry ? (
                     <button
                         type="button"
                         className="oyiso-agent-notice-action"
