@@ -4617,7 +4617,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     box-shadow: none;
 }
 
-/* Header / Tab Bar (VS Code 2026 Curved Active Tab) */
+/* Header / Tab Bar (VS Code 2026 Curved Active Tab + Multi-File Virtual Tabs) */
 .oyiso-code-editor-bar {
     display: flex;
     align-items: stretch;
@@ -4630,21 +4630,127 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     user-select: none;
 }
 
+.oyiso-code-editor-tabs-wrap {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin-block-end: -1px;
+}
+
+.oyiso-code-editor-tabs {
+    display: flex;
+    align-items: stretch;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-inline-end: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.oyiso-code-editor-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.oyiso-code-editor-tabs-wrap.has-left-fade .oyiso-code-editor-tabs {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+}
+
+.oyiso-code-editor-tabs-wrap.has-right-fade .oyiso-code-editor-tabs {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+
+.oyiso-code-editor-tabs-wrap.has-left-fade.has-right-fade .oyiso-code-editor-tabs {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 22px), transparent 100%);
+}
+
 .oyiso-code-editor-tab {
     position: relative;
     z-index: 1;
     display: inline-flex;
     align-items: center;
     gap: 7px;
+    flex: none;
     min-inline-size: 0;
+    max-inline-size: 220px;
     margin-block-end: -1px;
-    padding: 0 16px 1px 14px;
+    padding: 0 14px 1px 14px;
     border: 0;
     border-start-end-radius: 8px;
     background: var(--cm-bg);
+    box-sizing: border-box;
 }
 
-.oyiso-code-editor-tab::after {
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab {
+    margin-block-end: 0;
+    padding: 0 10px 0 12px;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab:focus-visible {
+    outline: 2px solid var(--oyiso-color-primary);
+    outline-offset: -2px;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active {
+    z-index: 2;
+    border-start-start-radius: 8px;
+    border-start-end-radius: 8px;
+    border-block-end: 1px solid var(--cm-bg);
+    background: var(--cm-bg);
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active.is-first {
+    border-start-start-radius: 0;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive {
+    z-index: 0;
+    border-radius: 0;
+    border-block-end: 1px solid var(--cm-border);
+    background: transparent;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive .oyiso-code-editor-filename {
+    color: var(--cm-tool-fg);
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive .oyiso-code-lang-icon {
+    opacity: 0.78;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive:hover {
+    background: var(--cm-tool-hover-bg);
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive:hover .oyiso-code-editor-filename {
+    color: var(--cm-tool-hover-fg);
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive:hover .oyiso-code-lang-icon {
+    opacity: 1;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-inactive + .oyiso-code-editor-tab.is-inactive::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    inline-size: 1px;
+    block-size: 14px;
+    transform: translateY(-50%);
+    background: var(--cm-sep);
+    pointer-events: none;
+}
+
+.oyiso-code-editor-tab:not(.is-inactive)::after {
     content: "";
     position: absolute;
     inset-block-end: 0;
@@ -4659,6 +4765,273 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
         var(--cm-bg) 8.25px
     );
     pointer-events: none;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-active:not(.is-first)::before {
+    content: "";
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: -8px;
+    inline-size: 8px;
+    block-size: 8px;
+    background: radial-gradient(
+        circle at 0 0,
+        transparent 7px,
+        var(--cm-border) 7.25px,
+        var(--cm-border) 8px,
+        var(--cm-bg) 8.25px
+    );
+    pointer-events: none;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-dragging {
+    z-index: 6;
+    cursor: grabbing;
+    border-start-start-radius: 8px;
+    border-start-end-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+    transition: none;
+}
+
+.oyiso-code-editor[data-theme="light"].is-multifile .oyiso-code-editor-tab.is-dragging {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-dragging::before,
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab.is-dragging::after {
+    display: none;
+}
+
+.oyiso-code-editor-tab-trail {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.oyiso-code-editor-tab.is-closable .oyiso-code-editor-tab-trail {
+    inline-size: 18px;
+    block-size: 18px;
+    margin-inline-start: 1px;
+    margin-inline-end: -2px;
+}
+
+.oyiso-code-editor-tab.is-closable .oyiso-code-editor-dirty-slot {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    margin-inline-start: 0;
+    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-code-editor-tab.is-closable:is(:hover, :focus-within) .oyiso-code-editor-dirty-slot.is-visible {
+    opacity: 0;
+    transform: scale(0.4);
+    pointer-events: none;
+}
+
+.oyiso-code-editor-tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 18px;
+    block-size: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--cm-tool-fg);
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-code-editor-tab.is-active:not(.is-tab-dirty) .oyiso-code-editor-tab-close,
+.oyiso-code-editor-tab:is(:hover, :focus-within) .oyiso-code-editor-tab-close {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.oyiso-code-editor-tab-close:hover {
+    background: var(--cm-tool-hover-bg);
+    color: var(--cm-tool-hover-fg);
+}
+
+.oyiso-code-editor-tab-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    gap: 2px;
+    flex: none;
+    block-size: 26px;
+    margin: 0 0 1px 0;
+    padding: 0 5px 0 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cm-tool-fg);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.oyiso-code-editor-tab-add-caret {
+    opacity: 0.72;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+
+.oyiso-code-editor-tab-add[data-popup-open] {
+    background: var(--cm-tool-hover-bg);
+    color: var(--cm-tool-hover-fg);
+}
+
+.oyiso-code-editor-tab-add[data-popup-open] .oyiso-code-editor-tab-add-caret {
+    opacity: 1;
+    transform: rotate(180deg);
+}
+
+.oyiso-code-editor-tab-add:hover:not(:disabled) {
+    background: var(--cm-tool-hover-bg);
+    color: var(--cm-tool-hover-fg);
+}
+
+.oyiso-code-editor-tab-add:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.oyiso-code-editor-tab-add:focus-visible {
+    outline: 2px solid var(--oyiso-color-primary);
+    outline-offset: -1px;
+}
+
+.oyiso-code-editor-menu-positioner {
+    z-index: 100025;
+    outline: none;
+}
+
+.oyiso-code-editor-menu {
+    min-inline-size: 158px;
+    padding: 4px;
+    border: 1px solid #2b2f38;
+    border-radius: 8px;
+    background: #181a1f;
+    color: #e6edf3;
+    box-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.5), 0 4px 10px -2px rgba(0, 0, 0, 0.32);
+    outline: none;
+    transform-origin: var(--transform-origin);
+    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-code-editor-menu[data-theme="light"] {
+    border-color: #dce4ef;
+    background: #ffffff;
+    color: #141926;
+    box-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.16), 0 3px 8px -2px rgba(15, 23, 42, 0.08);
+}
+
+.oyiso-code-editor-menu:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: scale(0.96);
+}
+
+.oyiso-code-editor-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 5px;
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    line-height: 1.3;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    transition: background-color 110ms ease, color 110ms ease;
+}
+
+.oyiso-code-editor-menu-item:is(:hover, [data-highlighted]) {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.oyiso-code-editor-menu[data-theme="light"] .oyiso-code-editor-menu-item:is(:hover, [data-highlighted]) {
+    background: #f1f5fb;
+}
+
+.oyiso-code-editor-menu-icon {
+    inline-size: 14px;
+    block-size: 14px;
+    flex: none;
+}
+
+.oyiso-code-editor-menu-label {
+    flex: 1 1 auto;
+    font-weight: 500;
+}
+
+.oyiso-code-editor-menu-ext {
+    flex: none;
+    color: #8b949e;
+    font-family: var(--oyiso-font-mono);
+    font-size: 11.5px;
+}
+
+.oyiso-code-editor-menu[data-theme="light"] .oyiso-code-editor-menu-ext {
+    color: #76829a;
+}
+
+.oyiso-code-editor-rename-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-inline-size: 0;
+}
+
+.oyiso-code-editor-rename-ext {
+    flex: none;
+    color: var(--cm-tool-fg);
+    font-family: var(--oyiso-font-mono);
+    font-size: 12px;
+    line-height: 1.3;
+    user-select: none;
+}
+
+.oyiso-code-editor input.oyiso-code-editor-rename-input,
+.oyiso-code-editor input.oyiso-code-editor-rename-input:hover,
+.oyiso-code-editor input.oyiso-code-editor-rename-input:focus {
+    width: auto;
+    inline-size: auto;
+    min-width: 52px;
+    min-inline-size: 52px;
+    max-width: 150px;
+    max-inline-size: 150px;
+    height: 22px;
+    min-height: 22px;
+    block-size: 22px;
+    min-block-size: 22px;
+    margin: 0;
+    padding: 0 5px;
+    border: 1px solid var(--oyiso-color-primary);
+    border-radius: 4px;
+    background: var(--cm-bg);
+    color: var(--cm-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--oyiso-color-primary) 24%, transparent);
+    box-sizing: border-box;
+}
+
+.oyiso-code-editor-confirm-backdrop {
+    z-index: 100030;
+}
+
+.oyiso-code-editor-confirm-dialog {
+    z-index: 100031;
 }
 
 .oyiso-code-lang-icon {
@@ -5706,6 +6079,11 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         padding: 0 11px 1px 10px;
         gap: 6px;
         max-inline-size: 52%;
+    }
+
+    .oyiso-code-editor.is-multifile .oyiso-code-editor-tab {
+        padding: 0 8px 0 9px;
+        max-inline-size: 168px;
     }
 
     .oyiso-code-editor.is-readonly .oyiso-code-editor-tab {
@@ -9186,7 +9564,7 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
         padding: 0;
     }
 
-    .oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select):not(.oyiso-combobox-input, .oyiso-accent-pill-hex, .CodeMirror-search-field, .oyiso-select-search-input, .oyiso-token-input-sync) {
+    .oyiso-setting-body :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="email"], input[type="search"], select):not(.oyiso-combobox-input, .oyiso-accent-pill-hex, .CodeMirror-search-field, .oyiso-select-search-input, .oyiso-token-input-sync, .oyiso-code-editor-rename-input) {
         min-height: 38px;
         min-block-size: 38px;
         padding: 0 12px;

@@ -580,6 +580,9 @@ function ownedOptionNames(field) {
         const writeName = field.widget_data?.writeOptionName || 'agent_write_tools';
         return ['oyiso[agent_mcp_namespaces]', 'oyiso[' + writeName + ']'];
     }
+    if (field.type === 'code_editor' && field.files_name && typeof field.name === 'string') {
+        return [field.name, field.files_name];
+    }
     return typeof field.name === 'string' && field.name.startsWith('oyiso[') ? [field.name] : [];
 }
 
@@ -710,7 +713,14 @@ function formatFieldChange(field, beforeValues, afterValues) {
         const cleaned = String(after ?? '').trim();
         return diffNote(cleaned && cleaned !== '__oyiso_secret_clear__' ? '密钥已修改' : '密钥已清空');
     }
-    if (['wp_editor', 'rich_editor', 'code_editor', 'textarea'].includes(field.type)) {
+    if (field.type === 'code_editor') {
+        const codeChanged = String(before ?? '') !== String(after ?? '');
+        if (!codeChanged && beforeValues.length > 1) {
+            return diffNote('文件结构已调整');
+        }
+        return diffNote(String(after ?? '').trim() ? '内容已修改' : '内容已清空');
+    }
+    if (['wp_editor', 'rich_editor', 'textarea'].includes(field.type)) {
         return diffNote(String(after ?? '').trim() ? '内容已修改' : '内容已清空');
     }
     const unit = field.unit ? ` ${field.unit}` : '';
@@ -985,6 +995,25 @@ function applyOptionsToFields(previous, options, accentDefaults = null, brandAcc
                     theme: nextTheme,
                     ...(typeof nextAccent === 'string' && nextAccent ? { accent: nextAccent } : {}),
                 },
+            };
+        }
+        if (field.type === 'code_editor' && field.files_name) {
+            const rawFiles = readByName(options, field.files_name);
+            let parsedFiles = [];
+            if (Array.isArray(rawFiles)) {
+                parsedFiles = rawFiles;
+            } else if (typeof rawFiles === 'string' && rawFiles.trim()) {
+                try {
+                    const decoded = JSON.parse(rawFiles);
+                    if (Array.isArray(decoded)) parsedFiles = decoded;
+                } catch {
+                    // Ignore malformed client-side JSON snapshot.
+                }
+            }
+            return {
+                ...field,
+                value: nextValue !== undefined ? nextValue : '',
+                files_value: parsedFiles,
             };
         }
         let nextField = field;
@@ -2849,6 +2878,7 @@ function Settings({ schema, config, form }) {
             || field.type === 'radio'
             || field.type === 'wp_editor'
             || field.type === 'rich_editor'
+            || field.type === 'code_editor'
             || field.type === 'select'
             || field.type === 'cascader'
             || field.widget === 'checkout-maintenance-template'

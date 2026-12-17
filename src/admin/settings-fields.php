@@ -459,6 +459,12 @@ final class Oyiso_Admin_Settings_Fields
             } else {
                 $control['value'] = $value;
             }
+            if ($type === 'code_editor' && !empty($field['settings']['filesOption'])) {
+                $filesOption = (string) $field['settings']['filesOption'];
+                $control['files_name'] = $prefix !== '' ? $prefix . '[' . $filesOption . ']' : $filesOption;
+                $rawFiles = $parentValues[$filesOption] ?? [];
+                $control['files_value'] = is_array($rawFiles) ? array_values($rawFiles) : [];
+            }
             $this->controls[] = $control;
             printf('<div data-setting-control="%s"></div>', esc_attr($key));
         }

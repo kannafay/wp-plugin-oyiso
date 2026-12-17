@@ -207,7 +207,7 @@ function createFakeCodeEditor(window) {
     };
 }
 
-function mountEditors(t, { withCodeMirror = true, clipboard, readyState } = {}) {
+function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFile = false, headFiles = undefined } = {}) {
     const schema = {
         menu: [{ id: 'custom-code', title: '自定义代码', pages: [{ id: 'custom-code', title: '自定义代码' }] }],
         fields: [
@@ -215,12 +215,14 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState } = {}) 
                 key: 'oyiso-code-head',
                 id: 'oyiso_custom_code_head',
                 name: 'oyiso[oyiso_custom_code_head]',
+                ...(multiFile ? { files_name: 'oyiso[oyiso_custom_code_head_files]', files_value: headFiles || [] } : {}),
                 type: 'code_editor',
                 title: '头部代码（Head）',
                 value: '<style>\nbody { color: red; }\n</style>',
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'head.html',
+                    ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_head_files' } : {}),
                     placeholder: '<!-- head -->',
                 },
             },
@@ -228,12 +230,14 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState } = {}) 
                 key: 'oyiso-code-footer',
                 id: 'oyiso_custom_code_footer',
                 name: 'oyiso[oyiso_custom_code_footer]',
+                ...(multiFile ? { files_name: 'oyiso[oyiso_custom_code_footer_files]', files_value: [] } : {}),
                 type: 'code_editor',
                 title: '底部代码（Footer）',
                 value: '',
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'footer.html',
+                    ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_footer_files' } : {}),
                     placeholder: '<!-- footer -->',
                 },
             },
@@ -897,4 +901,130 @@ test('CodeEditor defers wp.codeEditor.initialize until DOMContentLoaded when doc
     await flush();
 
     assert.equal(fake.instances.length, 2, 'initializes both editors once DOMContentLoaded fires');
+});
+
+test('CodeEditor multi-file virtual tabs support dropdown creation, locked-extension rename, reorder, delete, and ordered single combined output', async t => {
+    const { window, document, fake } = mountEditors(t, { multiFile: true });
+    await flush();
+    const form = document.getElementById('oyiso-settings-form');
+    const headShell = document.querySelectorAll('.oyiso-code-editor')[0];
+    const headCm = fake.instances[0].codemirror;
+
+    assert.ok(headShell.classList.contains('is-multifile'));
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 1);
+
+    const addBtn = headShell.querySelector('[data-code-tab-add]');
+    assert.ok(addBtn, 'renders + dropdown trigger button');
+    assert.equal(addBtn.getAttribute('aria-label'), '新建文件');
+
+    const pickAddType = async ext => {
+        addBtn.click();
+        await flush();
+        const menuItem = document.querySelector(`[data-code-tab-add-menu] [data-code-tab-add-type="${ext}"]`);
+        assert.ok(menuItem, `dropdown exposes .${ext} file type option`);
+        menuItem.click();
+        await flush();
+    };
+    const setInputValue = (el, val) => {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(el, val);
+        el.dispatchEvent(new window.Event('input', { bubbles: true }));
+    };
+
+    // 1. Add CSS file via dropdown -> extension .css is locked during rename
+    await pickAddType('css');
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 2);
+    const renameInput = headShell.querySelector('[data-code-tab-rename]');
+    assert.ok(renameInput, 'enters inline stem rename mode immediately after choosing file type');
+    assert.equal(renameInput.value, 'style-1');
+    assert.equal(headShell.querySelector('[data-code-tab-rename-ext]')?.textContent, '.css', 'displays locked .css extension');
+    // Typing duplicate .css or a fake suffix cannot change the locked .css extension
+    setInputValue(renameInput, 'theme.css');
+    renameInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+
+    assert.equal(headShell.querySelector('[data-code-tab-rename]'), null);
+    const tabsAfterCss = [...headShell.querySelectorAll('[data-code-tab-id]')];
+    assert.deepEqual(tabsAfterCss.map(el => el.querySelector('.oyiso-code-editor-filename').textContent), ['head.html', 'theme.css']);
+    assert.match(headShell.querySelector('.oyiso-code-editor-status').textContent, /CSS/);
+    assert.equal(tabsAfterCss[1].querySelector('.oyiso-code-lang-icon').dataset.lang, 'css');
+
+    // Double-clicking theme.css and trying to inject .php still keeps .css locked
+    tabsAfterCss[1].dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    await flush();
+    const renameAgain = headShell.querySelector('[data-code-tab-rename]');
+    setInputValue(renameAgain, 'theme.php');
+    renameAgain.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]')[1].querySelector('.oyiso-code-editor-filename').textContent, 'themephp.css');
+
+    // Rename cleanly back to theme.css
+    headShell.querySelectorAll('[data-code-tab-id]')[1].dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    await flush();
+    setInputValue(headShell.querySelector('[data-code-tab-rename]'), 'theme');
+    headShell.querySelector('[data-code-tab-rename]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+
+    // Edit pure CSS inside theme.css -> automatically wrapped in <style> in combined frontend output
+    headCm.setValue('.hero { color: blue; }');
+    await flush();
+    assert.equal(
+        new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
+        '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
+    );
+
+    // 2. Add JS file via dropdown -> stem-only rename to ga -> ga.js -> write pure JS
+    await pickAddType('js');
+    const renameJs = headShell.querySelector('[data-code-tab-rename]');
+    assert.equal(headShell.querySelector('[data-code-tab-rename-ext]')?.textContent, '.js');
+    setInputValue(renameJs, 'ga');
+    renameJs.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+    headCm.setValue('console.log("ga");');
+    await flush();
+
+    // 3. Reorder ga.js to first position via Alt+ArrowLeft x2 -> combined output follows exact tab order!
+    const getTabByName = name => [...headShell.querySelectorAll('[data-code-tab-id]')]
+        .find(el => el.querySelector('.oyiso-code-editor-filename')?.textContent === name);
+    getTabByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await flush();
+    getTabByName('ga.js').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await flush();
+
+    const orderedNames = [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent);
+    assert.deepEqual(orderedNames, ['ga.js', 'head.html', 'theme.css']);
+    assert.equal(
+        new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
+        '<script>\nconsole.log("ga");\n</script>\n<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
+    );
+    const serializedFiles = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
+    assert.deepEqual(serializedFiles.map(f => f.name), ['ga.js', 'head.html', 'theme.css']);
+
+    // 4. Switching back to theme.css restores its content independently
+    getTabByName('theme.css').click();
+    await flush();
+    assert.equal(headCm.getValue(), '.hero { color: blue; }');
+
+    // 5. Deleting an empty file removes immediately; deleting a non-empty file requires confirmation dialog
+    await pickAddType('html');
+    headShell.querySelector('[data-code-tab-rename]')?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 4);
+    const emptyCloseBtn = getTabByName('snippet-1.html').querySelector('[data-code-tab-close]');
+    emptyCloseBtn.click();
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 3, 'empty file closes immediately');
+
+    const jsCloseBtn = getTabByName('ga.js').querySelector('[data-code-tab-close]');
+    jsCloseBtn.click();
+    await flush();
+    const confirmDeleteBtn = document.querySelector('[data-code-tab-delete-confirm]');
+    assert.ok(confirmDeleteBtn, 'non-empty file shows delete confirmation dialog');
+    confirmDeleteBtn.click();
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 2);
+    assert.equal(
+        new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
+        '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
+    );
 });

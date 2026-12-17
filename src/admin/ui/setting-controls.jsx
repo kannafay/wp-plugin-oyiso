@@ -1745,7 +1745,7 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (field.type === 'wp_editor' || field.type === 'rich_editor') {
         control = <RichEditor field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'code_editor') {
-        control = <CodeEditor field={field} config={config} inputProps={props} />;
+        control = <CodeEditor field={field} config={config} inputProps={props} revertEpoch={revertEpoch} />;
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     } else if (field.type === 'cascader') {

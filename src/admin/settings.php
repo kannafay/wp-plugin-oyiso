@@ -2709,6 +2709,13 @@ final class Oyiso_Admin_Settings
                 $raw = '';
             }
             $data[$id] = self::sanitizeFieldValue($field, $raw);
+            if (($field['type'] ?? '') === 'code_editor' && !empty($field['settings']['filesOption'])) {
+                $filesKey = (string) $field['settings']['filesOption'];
+                if (array_key_exists($filesKey, $data) && function_exists('oyiso_custom_code_sanitize_files')) {
+                    $fallbackName = is_string($field['settings']['filename'] ?? null) ? $field['settings']['filename'] : 'snippet.html';
+                    $data[$filesKey] = oyiso_custom_code_sanitize_files($data[$filesKey], $fallbackName);
+                }
+            }
         }
         return $data;
     }
@@ -2733,6 +2740,11 @@ final class Oyiso_Admin_Settings
             [, $pages] = self::layout();
             if (!isset($pages[$page])) return new WP_Error('oyiso_settings_page', '找不到该设置页。', ['status' => 400]);
             $options = array_replace($options, self::defaults($pages[$page]['fields']));
+            foreach (self::flattenFields($pages[$page]['fields']) as $resetField) {
+                if (($resetField['type'] ?? '') === 'code_editor' && !empty($resetField['settings']['filesOption'])) {
+                    $options[(string) $resetField['settings']['filesOption']] = [];
+                }
+            }
             if ($page === 'shop/order-notifications') {
                 $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
                 $options['bot_token'] = '';
@@ -2740,6 +2752,11 @@ final class Oyiso_Admin_Settings
             }
         } elseif ($operation === 'reset_all') {
             $options = array_replace($options, self::defaults($fields));
+            foreach ($fields as $resetField) {
+                if (($resetField['type'] ?? '') === 'code_editor' && !empty($resetField['settings']['filesOption'])) {
+                    $options[(string) $resetField['settings']['filesOption']] = [];
+                }
+            }
             $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
             $options['bot_token'] = '';
             $options['tg_chatids'] = '';
@@ -2758,6 +2775,11 @@ final class Oyiso_Admin_Settings
                 return new WP_Error('oyiso_settings_reset_fields', '未找到可重置的配置项。', ['status' => 400]);
             }
             $options = array_replace($options, self::defaults($subset));
+            foreach ($subset as $resetField) {
+                if (($resetField['type'] ?? '') === 'code_editor' && !empty($resetField['settings']['filesOption'])) {
+                    $options[(string) $resetField['settings']['filesOption']] = [];
+                }
+            }
             if (in_array('woo_notify', $ids, true) || in_array('woo_notify_channels', $ids, true)) {
                 $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
                 $options['bot_token'] = '';
@@ -2826,6 +2848,21 @@ final class Oyiso_Admin_Settings
                     }
                 }
                 $options[$id] = $value;
+                if (($field['type'] ?? '') === 'code_editor' && !empty($field['settings']['filesOption'])) {
+                    $filesKey = (string) $field['settings']['filesOption'];
+                    if (array_key_exists($filesKey, $incoming)) {
+                        $fallbackName = is_string($field['settings']['filename'] ?? null) ? $field['settings']['filename'] : 'snippet.html';
+                        $sanitizedFiles = function_exists('oyiso_custom_code_sanitize_files')
+                            ? oyiso_custom_code_sanitize_files($incoming[$filesKey], $fallbackName)
+                            : [];
+                        $options[$filesKey] = $sanitizedFiles;
+                        if ($sanitizedFiles !== [] && function_exists('oyiso_custom_code_combine_files')) {
+                            $options[$id] = oyiso_custom_code_combine_files($sanitizedFiles);
+                        }
+                    } elseif (($previousOptions[$id] ?? null) !== $value) {
+                        unset($options[$filesKey]);
+                    }
+                }
             }
             if (array_key_exists('woo_notify_channels', $incoming)) {
                 $options['bot_token'] = '';

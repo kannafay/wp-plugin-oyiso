@@ -1,19 +1,24 @@
 import { createPortal, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
+import { Menu } from '@base-ui/react/menu';
 import {
     AlertCircle,
     AlertTriangle,
     Check,
     CheckCircle2,
+    ChevronDown,
     Copy,
     Lock,
     Maximize2,
     Minimize2,
     Moon,
+    Plus,
     Search,
     Sun,
     Trash2,
     WandSparkles,
     WrapText,
+    X,
 } from 'lucide-react';
 import { CodeLangIcon, VsCodeBlock as StaticVsCodeBlock } from './code-highlight';
 import { ensureVsCodeOverlayMode, OVERLAY_MODE_NAME } from './code-highlight-overlay';
@@ -25,6 +30,13 @@ const THEME_EVENT = 'oyiso-code-editor-theme';
 const MIN_HEIGHT = 200;
 const MAX_HEIGHT = 760;
 const DEFAULT_HEIGHT = 320;
+const MAX_VIRTUAL_FILES = 20;
+const VIRTUAL_FILE_TYPES = [
+    { ext: 'html', label: 'HTML', stemPrefix: 'snippet' },
+    { ext: 'css', label: 'CSS', stemPrefix: 'style' },
+    { ext: 'js', label: 'JavaScript', stemPrefix: 'script' },
+];
+const ALLOWED_VIRTUAL_EXTS = new Set(VIRTUAL_FILE_TYPES.map(item => item.ext));
 
 const text = value => value === true ? '1' : typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const notifyChange = element => element?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -458,7 +470,183 @@ function resolveModeMeta(field) {
         ? field.settings.placeholder
         : `<!-- 在此输入 ${lang} 代码 -->`;
 
-    return { lang, dot, filename, placeholder };
+    const cmMode = typeof rawMode === 'string' && rawMode.trim() ? rawMode.trim() : 'htmlmixed';
+    return { lang, dot, filename, placeholder, cmMode, allowLint: dot === 'html' };
+}
+
+function splitVirtualFilename(raw, fallback = 'snippet.html') {
+    const fbMatch = String(fallback || 'snippet.html').match(/^(.*)\.([a-zA-Z0-9]+)$/);
+    const fbExt = fbMatch && ALLOWED_VIRTUAL_EXTS.has(fbMatch[2].toLowerCase()) ? fbMatch[2].toLowerCase() : 'html';
+    const fbStem = (fbMatch ? fbMatch[1] : String(fallback || 'snippet')).replace(/[\x00-\x1F\x7F/\\.]+/g, '').trim() || 'snippet';
+
+    const clean = String(raw ?? '')
+        .replace(/[\x00-\x1F\x7F/\\]+/g, '')
+        .trim()
+        .replace(/\.\./g, '')
+        .replace(/^\.+/, '');
+
+    let ext = fbExt;
+    let stem = clean;
+    const match = clean.match(/^(.*)\.([a-zA-Z0-9]+)$/);
+    if (match && ALLOWED_VIRTUAL_EXTS.has(match[2].toLowerCase())) {
+        ext = match[2].toLowerCase();
+        stem = match[1];
+    }
+
+    const maxStem = 60 - ext.length - 1;
+    stem = stem.replace(/\./g, '').trim().slice(0, maxStem).trim();
+    return { stem: stem || fbStem, ext };
+}
+
+function sanitizeVirtualFilename(raw, fallback = 'snippet.html') {
+    const { stem, ext } = splitVirtualFilename(raw, fallback);
+    return `${stem}.${ext}`;
+}
+
+function sanitizeVirtualStem(rawStem, lockedExt, fallbackStem = 'snippet') {
+    const ext = ALLOWED_VIRTUAL_EXTS.has(lockedExt) ? lockedExt : 'html';
+    let stem = String(rawStem ?? '')
+        .replace(/[\x00-\x1F\x7F/\\]+/g, '')
+        .trim()
+        .replace(/\.\./g, '')
+        .replace(/^\.+/, '');
+    const trailingLocked = new RegExp(`\\.${ext}$`, 'i');
+    stem = stem.replace(trailingLocked, '');
+    const maxStem = 60 - ext.length - 1;
+    stem = stem.replace(/\./g, '').trim().slice(0, maxStem).trim();
+    const safeFallback = String(fallbackStem || 'snippet').replace(/[\x00-\x1F\x7F/\\.]+/g, '').trim() || 'snippet';
+    return `${stem || safeFallback}.${ext}`;
+}
+
+function resolveFileModeMeta(filename, defaultMeta) {
+    const name = String(filename || '').trim();
+    const match = name.match(/\.([a-zA-Z0-9]+)$/);
+    const ext = match ? match[1].toLowerCase() : '';
+    if (ext === 'css') {
+        return {
+            lang: 'CSS',
+            dot: 'css',
+            cmMode: 'css',
+            allowLint: false,
+            placeholder: '/* 在此输入 CSS 样式（前台输出时自动包裹 <style> 标签） */',
+        };
+    }
+    if (ext === 'js') {
+        return {
+            lang: 'JS',
+            dot: 'js',
+            cmMode: 'javascript',
+            allowLint: false,
+            placeholder: '// 在此输入 JavaScript 代码（前台输出时自动包裹 <script> 标签）',
+        };
+    }
+    if (ext === 'json') {
+        return {
+            lang: 'JSON',
+            dot: 'json',
+            cmMode: 'application/json',
+            allowLint: false,
+            placeholder: defaultMeta.placeholder,
+        };
+    }
+    return {
+        lang: defaultMeta.lang,
+        dot: defaultMeta.dot,
+        cmMode: defaultMeta.cmMode || 'htmlmixed',
+        allowLint: true,
+        placeholder: defaultMeta.placeholder,
+    };
+}
+
+function combineVirtualFiles(files) {
+    const parts = [];
+    for (const file of files) {
+        const content = String(file?.content ?? '').replace(/\r\n?/g, '\n');
+        if (!content.trim()) continue;
+        const name = String(file?.name ?? '');
+        const match = name.match(/\.([a-zA-Z0-9]+)$/);
+        const ext = match ? match[1].toLowerCase() : '';
+        if (ext === 'css' && !/^\s*(?:<!--[\s\S]*?-->\s*)*<style\b/i.test(content)) {
+            parts.push(`<style>\n${content}\n</style>`);
+        } else if (ext === 'js' && !/^\s*(?:<!--[\s\S]*?-->\s*)*<script\b/i.test(content)) {
+            parts.push(`<script>\n${content}\n</script>`);
+        } else {
+            parts.push(content);
+        }
+    }
+    return parts.join('\n');
+}
+
+function serializeFilesPayload(files) {
+    return JSON.stringify(files.map(({ id, name, content }) => ({ id, name, content })));
+}
+
+function cloneFiles(files) {
+    return files.map(file => ({ id: file.id, name: file.name, content: file.content }));
+}
+
+function normalizeInitialFiles(field, defaultMeta, isMultiFile) {
+    if (isMultiFile && Array.isArray(field?.files_value) && field.files_value.length > 0) {
+        const seen = new Set();
+        const normalized = [];
+        for (let i = 0; i < field.files_value.length && normalized.length < MAX_VIRTUAL_FILES; i += 1) {
+            const entry = field.files_value[i];
+            if (!entry || typeof entry !== 'object') continue;
+            let id = String(entry.id ?? '').replace(/[^a-zA-Z0-9_-]/g, '');
+            if (!id || seen.has(id)) {
+                let n = i + 1;
+                id = `file-${n}`;
+                while (seen.has(id)) {
+                    n += 1;
+                    id = `file-${n}`;
+                }
+            }
+            seen.add(id);
+            const fallbackName = normalized.length === 0 ? defaultMeta.filename : `snippet-${normalized.length}.html`;
+            normalized.push({
+                id,
+                name: sanitizeVirtualFilename(entry.name, fallbackName),
+                content: text(entry.content).replace(/\r\n?/g, '\n'),
+            });
+        }
+        if (normalized.length > 0) return normalized;
+    }
+    return [{
+        id: 'file-1',
+        name: defaultMeta.filename,
+        content: text(field?.value).replace(/\r\n?/g, '\n'),
+    }];
+}
+
+function makeNextFileId(files) {
+    const used = new Set(files.map(file => file.id));
+    let n = files.length + 1;
+    while (used.has(`file-${n}`)) n += 1;
+    return `file-${n}`;
+}
+
+function makeNextFilename(files, ext = 'html') {
+    const typeSpec = VIRTUAL_FILE_TYPES.find(item => item.ext === ext) || VIRTUAL_FILE_TYPES[0];
+    const used = new Set(files.map(file => file.name.toLowerCase()));
+    let n = 1;
+    while (used.has(`${typeSpec.stemPrefix}-${n}.${typeSpec.ext}`)) n += 1;
+    return `${typeSpec.stemPrefix}-${n}.${typeSpec.ext}`;
+}
+
+function areFilesEqual(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+        if (a[i].id !== b[i].id || a[i].name !== b[i].name || a[i].content !== b[i].content) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function isSingleFileDirty(file, savedFiles) {
+    const baseline = savedFiles.find(item => item.id === file.id);
+    if (!baseline) return true;
+    return baseline.name !== file.name || baseline.content !== file.content;
 }
 
 async function copyTextToClipboard(value) {
@@ -512,10 +700,11 @@ function EditorToolButton({ label, active = false, disabled = false, danger = fa
     );
 }
 
-export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy = null, copied: externalCopied = undefined, copyAttr = '' }) {
+export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy: externalOnCopy = null, copied: externalCopied = undefined, copyAttr = '' }) {
     const initialValue = text(field.value);
     const meta = useMemo(() => resolveModeMeta(field), [field]);
     const isReadOnly = Boolean(inputProps?.readOnly || field?.settings?.readOnly);
+    const isMultiFile = Boolean(field?.settings?.multiFile) && !isReadOnly;
     const minHeight = useMemo(() => {
         const parsed = Number(field?.settings?.minHeight);
         return Number.isFinite(parsed) && parsed >= 100 ? Math.min(MAX_HEIGHT, parsed) : MIN_HEIGHT;
@@ -525,43 +714,73 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         return Number.isFinite(parsed) && parsed >= minHeight ? Math.min(MAX_HEIGHT, parsed) : Math.max(minHeight, DEFAULT_HEIGHT);
     }, [field?.settings?.height, minHeight]);
 
+    const initialFiles = useMemo(() => normalizeInitialFiles(field, meta, isMultiFile), [field.key]);
+    const initialCombined = isMultiFile ? combineVirtualFiles(initialFiles) : initialFiles[0].content;
+    const initialActiveContent = initialFiles[0]?.content ?? '';
+
     const [theme, setTheme] = useState(readStoredTheme);
     const [wrap, setWrap] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
     const [focused, setFocused] = useState(false);
     const [internalCopied, setInternalCopied] = useState(false);
-    const [codeValue, setCodeValue] = useState(initialValue);
-    const [savedValue, setSavedValue] = useState(initialValue);
+    const [files, setFiles] = useState(initialFiles);
+    const [savedFiles, setSavedFiles] = useState(() => cloneFiles(initialFiles));
+    const [activeFileId, setActiveFileId] = useState(() => initialFiles[0].id);
+    const [editingTabId, setEditingTabId] = useState(null);
+    const [editingStem, setEditingStem] = useState('');
+    const [editingExt, setEditingExt] = useState('html');
+    const [addMenuOpen, setAddMenuOpen] = useState(false);
+    const [draggingTabId, setDraggingTabId] = useState(null);
+    const [pendingDeleteFile, setPendingDeleteFile] = useState(null);
+    const [tabOverflow, setTabOverflow] = useState({ left: false, right: false });
+    const [codeValue, setCodeValue] = useState(initialCombined);
+    const [savedValue, setSavedValue] = useState(initialCombined);
     const [height, setHeight] = useState(resolvedHeight);
     const [cursor, setCursor] = useState({ line: 1, col: 1, selected: 0 });
     const [stats, setStats] = useState(() => ({
-        lines: initialValue ? initialValue.split(/\r?\n/).length : 1,
-        chars: initialValue.length,
-        empty: initialValue.trim().length === 0,
+        lines: initialActiveContent ? initialActiveContent.split(/\r?\n/).length : 1,
+        chars: initialActiveContent.length,
+        empty: initialActiveContent.trim().length === 0,
     }));
     const [lintState, setLintState] = useState({ errors: 0, warnings: 0, first: null });
     const [hasCodeMirror, setHasCodeMirror] = useState(false);
 
     const hiddenRef = useRef(null);
+    const filesHiddenRef = useRef(null);
     const wrapRefEl = useRef(null);
     const shellRef = useRef(null);
     const surfaceRef = useRef(null);
+    const tabsListRef = useRef(null);
+    const renameInputRef = useRef(null);
     const hostNodeRef = useRef(null);
     const textareaRef = useRef(null);
     const editorRef = useRef(null);
+    const docsMapRef = useRef(new Map());
+    const baseLintConfigRef = useRef(false);
+    const suppressEditorChangeRef = useRef(false);
+    const suppressNextTabClickRef = useRef(false);
     const copyTimerRef = useRef(0);
     const resizeCleanupRef = useRef(null);
+    const dragCleanupRef = useRef(null);
     const toggleFullscreenRef = useRef(null);
     const inlineHeightRef = useRef(resolvedHeight + 68);
     const manualResizedRef = useRef(false);
     const heightRef = useRef(height);
     const themeRef = useRef(theme);
     const wrapStateRef = useRef(wrap);
+    const filesRef = useRef(files);
+    const savedFilesRef = useRef(savedFiles);
+    const activeFileIdRef = useRef(activeFileId);
+    const editingTabIdRef = useRef(editingTabId);
+    const pendingDeleteRef = useRef(pendingDeleteFile);
+    const fieldRef = useRef(field);
+    const metaRef = useRef(meta);
+    const isMultiFileRef = useRef(isMultiFile);
     const settingsRef = useRef({
         fieldSettings: field.settings,
         codeEditor: config?.codeEditor,
         placeholder: meta.placeholder,
-        initialValue,
+        initialValue: initialActiveContent,
         disabled: Boolean(inputProps?.disabled),
         readOnly: isReadOnly,
     });
@@ -569,11 +788,19 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
     heightRef.current = height;
     themeRef.current = theme;
     wrapStateRef.current = wrap;
+    filesRef.current = files;
+    savedFilesRef.current = savedFiles;
+    activeFileIdRef.current = activeFileId;
+    editingTabIdRef.current = editingTabId;
+    pendingDeleteRef.current = pendingDeleteFile;
+    fieldRef.current = field;
+    metaRef.current = meta;
+    isMultiFileRef.current = isMultiFile;
     settingsRef.current = {
         fieldSettings: field.settings,
         codeEditor: config?.codeEditor,
         placeholder: meta.placeholder,
-        initialValue,
+        initialValue: initialActiveContent,
         disabled: Boolean(inputProps?.disabled),
         readOnly: isReadOnly,
     };
@@ -587,15 +814,103 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         });
     }, []);
 
-    const commitValueToForm = useCallback(value => {
-        const str = typeof value === 'string' ? value : '';
-        setCodeValue(str);
+    const commitFilesToForm = useCallback((nextFiles, activeContentOverride = undefined) => {
+        filesRef.current = nextFiles;
+        setFiles(nextFiles);
+        const multi = isMultiFileRef.current;
+        const nextCombined = multi ? combineVirtualFiles(nextFiles) : (nextFiles[0]?.content ?? '');
+        setCodeValue(nextCombined);
+        if (filesHiddenRef.current && multi) {
+            filesHiddenRef.current.value = serializeFilesPayload(nextFiles);
+        }
         if (hiddenRef.current) {
-            hiddenRef.current.value = str;
+            hiddenRef.current.value = nextCombined;
             notifyChange(hiddenRef.current);
         }
-        syncStatsFromValue(str);
+        const activeFile = nextFiles.find(item => item.id === activeFileIdRef.current) || nextFiles[0];
+        syncStatsFromValue(activeContentOverride !== undefined ? activeContentOverride : (activeFile?.content ?? ''));
     }, [syncStatsFromValue]);
+
+    const commitValueToForm = useCallback(value => {
+        const str = typeof value === 'string' ? value : '';
+        const targetId = activeFileIdRef.current;
+        const nextFiles = filesRef.current.map(file => (
+            file.id === targetId ? { ...file, content: str } : file
+        ));
+        commitFilesToForm(nextFiles, str);
+    }, [commitFilesToForm]);
+
+    const resolveCodeMirrorMode = useCallback(fileMeta => {
+        const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
+        const baseModeSpec = fileMeta.cmMode || 'htmlmixed';
+        if (ensureVsCodeOverlayMode(cmGlobal)) {
+            return { name: OVERLAY_MODE_NAME, baseMode: baseModeSpec };
+        }
+        return baseModeSpec;
+    }, []);
+
+    const applyFileToEditor = useCallback(file => {
+        if (!file) return;
+        const fileMeta = isMultiFileRef.current ? resolveFileModeMeta(file.name, metaRef.current) : metaRef.current;
+        const cm = editorRef.current;
+        const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
+        const modeSpec = resolveCodeMirrorMode(fileMeta);
+
+        suppressEditorChangeRef.current = true;
+        try {
+            if (cm) {
+                const canSwapDoc = typeof cm.swapDoc === 'function' && typeof cmGlobal?.Doc === 'function';
+                if (canSwapDoc) {
+                    let doc = docsMapRef.current.get(file.id);
+                    if (!doc) {
+                        doc = new cmGlobal.Doc(file.content, modeSpec);
+                        docsMapRef.current.set(file.id, doc);
+                    } else if (doc.getValue() !== file.content) {
+                        doc.setValue(file.content);
+                    }
+                    if (cm.getDoc?.() !== doc) {
+                        cm.swapDoc(doc);
+                    }
+                    cm.setOption('mode', modeSpec);
+                } else {
+                    if (cm.getValue() !== file.content) {
+                        cm.setValue(file.content);
+                    }
+                    cm.setOption('mode', modeSpec);
+                }
+                cm.setOption('placeholder', isReadOnly ? '' : fileMeta.placeholder);
+                const nextLint = !isReadOnly && fileMeta.allowLint && baseLintConfigRef.current
+                    ? baseLintConfigRef.current
+                    : false;
+                cm.setOption('lint', nextLint);
+                if (!nextLint) {
+                    setLintState({ errors: 0, warnings: 0, first: null });
+                }
+                const head = cm.getCursor?.('head');
+                const selected = cm.getSelection?.()?.length || 0;
+                if (head) {
+                    setCursor({ line: head.line + 1, col: head.ch + 1, selected });
+                }
+                requestAnimationFrame(() => cm.refresh?.());
+            } else if (textareaRef.current) {
+                textareaRef.current.value = file.content;
+                textareaRef.current.placeholder = isReadOnly ? '' : fileMeta.placeholder;
+                setCursor({ line: 1, col: 1, selected: 0 });
+            }
+        } finally {
+            suppressEditorChangeRef.current = false;
+        }
+        syncStatsFromValue(file.content);
+    }, [isReadOnly, resolveCodeMirrorMode, syncStatsFromValue]);
+
+    const updateTabOverflow = useCallback(() => {
+        const el = tabsListRef.current;
+        if (!el) return;
+        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+        const left = el.scrollLeft > 2;
+        const right = maxScroll - el.scrollLeft > 2;
+        setTabOverflow(prev => (prev.left === left && prev.right === right ? prev : { left, right }));
+    }, []);
 
     useEffect(() => {
         function onThemeSync(event) {
@@ -611,10 +926,11 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
     useEffect(() => {
         if (isReadOnly) return undefined;
         function onSettingsSaved() {
-            const current = editorRef.current
-                ? editorRef.current.getValue()
-                : (textareaRef.current?.value ?? '');
-            setSavedValue(current);
+            const snap = cloneFiles(filesRef.current);
+            savedFilesRef.current = snap;
+            setSavedFiles(snap);
+            const currentCombined = isMultiFileRef.current ? combineVirtualFiles(snap) : (snap[0]?.content ?? '');
+            setSavedValue(currentCombined);
         }
         document.addEventListener('oyiso-settings-saved', onSettingsSaved);
         document.addEventListener('oyiso-settings-restored', onSettingsSaved);
@@ -625,13 +941,60 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
     }, [isReadOnly]);
 
     useEffect(() => {
+        if (!revertEpoch || isReadOnly) return;
+        const restored = normalizeInitialFiles(fieldRef.current, metaRef.current, isMultiFileRef.current);
+        docsMapRef.current.clear();
+        filesRef.current = restored;
+        setFiles(restored);
+        const savedSnap = cloneFiles(restored);
+        savedFilesRef.current = savedSnap;
+        setSavedFiles(savedSnap);
+        activeFileIdRef.current = restored[0].id;
+        setActiveFileId(restored[0].id);
+        setEditingTabId(null);
+        setPendingDeleteFile(null);
+        const combined = isMultiFileRef.current ? combineVirtualFiles(restored) : restored[0].content;
+        setCodeValue(combined);
+        setSavedValue(combined);
+        if (hiddenRef.current) hiddenRef.current.value = combined;
+        if (filesHiddenRef.current && isMultiFileRef.current) {
+            filesHiddenRef.current.value = serializeFilesPayload(restored);
+        }
+        applyFileToEditor(restored[0]);
+    }, [revertEpoch, isReadOnly, applyFileToEditor]);
+
+    useEffect(() => {
         syncBodyPopupTheme(theme);
     }, [theme]);
 
     useEffect(() => () => {
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
         resizeCleanupRef.current?.();
+        dragCleanupRef.current?.();
     }, []);
+
+    useEffect(() => {
+        if (!isMultiFile) return undefined;
+        updateTabOverflow();
+        const el = tabsListRef.current;
+        if (!el || typeof ResizeObserver !== 'function') return undefined;
+        const observer = new ResizeObserver(updateTabOverflow);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [isMultiFile, files.length, fullscreen, updateTabOverflow]);
+
+    useEffect(() => {
+        if (!editingTabId) return undefined;
+        const focusInput = () => {
+            const input = renameInputRef.current;
+            if (!input) return;
+            input.focus();
+            input.select?.();
+        };
+        focusInput();
+        const frame = requestAnimationFrame(focusInput);
+        return () => cancelAnimationFrame(frame);
+    }, [editingTabId]);
 
     useEffect(() => {
         if (!fullscreen) return undefined;
@@ -639,6 +1002,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         document.body.style.overflow = 'hidden';
         function onKeyDown(event) {
             if (event.key === 'Escape') {
+                if (editingTabIdRef.current || pendingDeleteRef.current) return;
                 const cm = editorRef.current;
                 if (cm?.state?.completionActive) return;
                 if (cm?.getWrapperElement?.()?.querySelector('.CodeMirror-dialog')) return;
@@ -740,8 +1104,15 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 minHeight: _minHeight,
                 language: _language,
                 readOnly: _readOnly,
+                multiFile: _multiFile,
+                filesOption: _filesOption,
                 ...cmOverrides
             } = activeFieldSettings || {};
+
+            const activeStartFile = filesRef.current.find(item => item.id === activeFileIdRef.current) || filesRef.current[0];
+            const activeStartMeta = isMultiFileRef.current && activeStartFile
+                ? resolveFileModeMeta(activeStartFile.name, metaRef.current)
+                : metaRef.current;
 
             const baseCm = activeCodeEditor.codemirror || {};
             const allowLint = !activeReadOnly && cmOverrides.lint !== false && Boolean(baseCm.lint);
@@ -773,6 +1144,8 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                     onUpdateLinting: handleLintUpdate,
                 }
                 : false;
+            baseLintConfigRef.current = lintConfig;
+            const effectiveInitialLint = activeStartMeta.allowLint ? lintConfig : false;
 
             const hintOptions = activeReadOnly
                 ? undefined
@@ -799,7 +1172,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 },
                 codemirror: {
                     ...baseCm,
-                    lint: lintConfig,
+                    lint: effectiveInitialLint,
                     ...(hintOptions ? { hintOptions } : {}),
                     indentUnit: 2,
                     tabSize: 2,
@@ -815,7 +1188,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                     foldOptions: foldConfig,
                     gutters,
                     highlightSelectionMatches: { showToken: false, minChars: 2, annotateScrollbar: false },
-                    placeholder: activeReadOnly ? '' : activePlaceholder,
+                    placeholder: activeReadOnly ? '' : (activeStartMeta.placeholder || activePlaceholder),
                     readOnly: activeDisabled || activeReadOnly ? true : false,
                 ...cmOverrides,
                 extraKeys: {
@@ -1007,12 +1380,18 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         editor.on('renderLine', onRenderLine);
 
         const cmGlobal = window.wp?.CodeMirror || window.CodeMirror;
-        const baseModeSpec = cmOverrides.mode || baseCm.mode || 'htmlmixed';
+        const baseModeSpec = activeStartMeta.cmMode || cmOverrides.mode || baseCm.mode || 'htmlmixed';
         if (ensureVsCodeOverlayMode(cmGlobal)) {
             editor.setOption('mode', { name: OVERLAY_MODE_NAME, baseMode: baseModeSpec });
+        } else {
+            editor.setOption('mode', baseModeSpec);
+        }
+        if (activeStartFile && typeof editor.getDoc === 'function') {
+            docsMapRef.current.set(activeStartFile.id, editor.getDoc());
         }
 
         function updateValue() {
+            if (suppressEditorChangeRef.current) return;
             if (activeReadOnly) {
                 syncStatsFromValue(editor.getValue());
                 syncActiveIndentScope();
@@ -1202,6 +1581,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 editor.off('fold', onFold);
                 editor.off('unfold', onUnfold);
                 editorRef.current = null;
+                docsMapRef.current.clear();
                 if (textarea.parentNode) {
                     editor.toTextArea();
                 } else {
@@ -1451,11 +1831,252 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
         window.addEventListener('pointercancel', cleanup);
     }, [fullscreen, minHeight]);
 
-    const hasLintIssues = !isReadOnly && (lintState.errors > 0 || lintState.warnings > 0);
     const isLocked = Boolean(inputProps?.disabled || isReadOnly);
-    const isDirty = !isReadOnly && codeValue !== savedValue;
+
+    const selectFile = useCallback((targetId, { focusEditor = false } = {}) => {
+        const target = filesRef.current.find(file => file.id === targetId);
+        if (!target) return;
+        activeFileIdRef.current = target.id;
+        setActiveFileId(target.id);
+        applyFileToEditor(target);
+        requestAnimationFrame(() => {
+            const tabEl = tabsListRef.current?.querySelector?.(`[data-code-tab-id="${target.id}"]`);
+            tabEl?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            updateTabOverflow();
+            if (focusEditor) {
+                editorRef.current?.focus?.();
+                if (!editorRef.current) textareaRef.current?.focus?.();
+            }
+        });
+    }, [applyFileToEditor, updateTabOverflow]);
+
+    const handleAddFile = useCallback((ext = 'html') => {
+        if (!isMultiFile || isLocked || filesRef.current.length >= MAX_VIRTUAL_FILES) return;
+        const lockedExt = ALLOWED_VIRTUAL_EXTS.has(ext) ? ext : 'html';
+        const nextName = makeNextFilename(filesRef.current, lockedExt);
+        const { stem } = splitVirtualFilename(nextName, nextName);
+        const nextFile = {
+            id: makeNextFileId(filesRef.current),
+            name: nextName,
+            content: '',
+        };
+        const nextFiles = [...filesRef.current, nextFile];
+        activeFileIdRef.current = nextFile.id;
+        setActiveFileId(nextFile.id);
+        setAddMenuOpen(false);
+        commitFilesToForm(nextFiles, '');
+        applyFileToEditor(nextFile);
+        editingTabIdRef.current = nextFile.id;
+        setEditingTabId(nextFile.id);
+        setEditingStem(stem);
+        setEditingExt(lockedExt);
+        requestAnimationFrame(() => {
+            const listEl = tabsListRef.current;
+            if (listEl) listEl.scrollLeft = listEl.scrollWidth;
+            updateTabOverflow();
+        });
+    }, [isMultiFile, isLocked, commitFilesToForm, applyFileToEditor, updateTabOverflow]);
+
+    const startRenameFile = useCallback(file => {
+        if (!isMultiFile || isLocked || !file) return;
+        if (activeFileIdRef.current !== file.id) {
+            selectFile(file.id);
+        }
+        const { stem, ext } = splitVirtualFilename(file.name, metaRef.current.filename);
+        editingTabIdRef.current = file.id;
+        setEditingTabId(file.id);
+        setEditingStem(stem);
+        setEditingExt(ext);
+    }, [isMultiFile, isLocked, selectFile]);
+
+    const cancelRenameFile = useCallback(() => {
+        editingTabIdRef.current = null;
+        setEditingTabId(null);
+        setEditingStem('');
+    }, []);
+
+    const commitRenameFile = useCallback(() => {
+        const targetId = editingTabIdRef.current;
+        if (!targetId) return;
+        editingTabIdRef.current = null;
+        const current = filesRef.current.find(file => file.id === targetId);
+        setEditingTabId(null);
+        if (!current) return;
+        const { stem: fallbackStem, ext: lockedExt } = splitVirtualFilename(current.name, metaRef.current.filename);
+        const nextName = sanitizeVirtualStem(editingStem, lockedExt, fallbackStem);
+        if (nextName === current.name) return;
+        const nextFiles = filesRef.current.map(file => (
+            file.id === targetId ? { ...file, name: nextName } : file
+        ));
+        commitFilesToForm(nextFiles);
+    }, [editingStem, commitFilesToForm]);
+
+    const removeFileById = useCallback(targetId => {
+        if (!isMultiFile || isLocked || filesRef.current.length <= 1) return;
+        const currentList = filesRef.current;
+        const idx = currentList.findIndex(file => file.id === targetId);
+        if (idx < 0) return;
+        const nextFiles = currentList.filter(file => file.id !== targetId);
+        docsMapRef.current.delete(targetId);
+        const wasActive = activeFileIdRef.current === targetId;
+        const nextActive = wasActive
+            ? (nextFiles[Math.min(idx, nextFiles.length - 1)] || nextFiles[0])
+            : (nextFiles.find(file => file.id === activeFileIdRef.current) || nextFiles[0]);
+        if (wasActive && nextActive) {
+            activeFileIdRef.current = nextActive.id;
+            setActiveFileId(nextActive.id);
+        }
+        if (editingTabIdRef.current === targetId) {
+            setEditingTabId(null);
+        }
+        commitFilesToForm(nextFiles, nextActive?.content ?? '');
+        if (wasActive && nextActive) {
+            applyFileToEditor(nextActive);
+        }
+    }, [isMultiFile, isLocked, commitFilesToForm, applyFileToEditor]);
+
+    const handleRequestDeleteFile = useCallback(file => {
+        if (!isMultiFile || isLocked || filesRef.current.length <= 1 || !file) return;
+        if (!String(file.content || '').trim()) {
+            removeFileById(file.id);
+            return;
+        }
+        setPendingDeleteFile({ id: file.id, name: file.name });
+    }, [isMultiFile, isLocked, removeFileById]);
+
+    const moveFileByOffset = useCallback((targetId, delta) => {
+        if (!isMultiFile || isLocked || filesRef.current.length <= 1) return;
+        const list = filesRef.current;
+        const fromIdx = list.findIndex(file => file.id === targetId);
+        const toIdx = fromIdx + delta;
+        if (fromIdx < 0 || toIdx < 0 || toIdx >= list.length) return;
+        const nextFiles = list.slice();
+        const [moved] = nextFiles.splice(fromIdx, 1);
+        nextFiles.splice(toIdx, 0, moved);
+        commitFilesToForm(nextFiles);
+        requestAnimationFrame(() => {
+            const tabEl = tabsListRef.current?.querySelector?.(`[data-code-tab-id="${targetId}"]`);
+            tabEl?.focus?.();
+            tabEl?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+            updateTabOverflow();
+        });
+    }, [isMultiFile, isLocked, commitFilesToForm, updateTabOverflow]);
+
+    const handleTabPointerDown = useCallback((event, file) => {
+        if (!isMultiFile || isLocked || filesRef.current.length <= 1 || editingTabIdRef.current) return;
+        if (event.button !== 0) return;
+        if (event.target?.closest?.('button, input')) return;
+
+        dragCleanupRef.current?.();
+        const tabEl = event.currentTarget;
+        const dragId = file.id;
+        let startX = event.clientX;
+        let dragging = false;
+        let reordered = false;
+
+        function onMove(moveEvent) {
+            const dx = moveEvent.clientX - startX;
+            if (!dragging && Math.abs(dx) < 5) return;
+            if (!dragging) {
+                dragging = true;
+                suppressNextTabClickRef.current = true;
+                setDraggingTabId(dragId);
+                if (activeFileIdRef.current !== dragId) {
+                    selectFile(dragId);
+                }
+                document.body.style.userSelect = 'none';
+                document.body.style.cursor = 'grabbing';
+            }
+            tabEl.style.transform = `translateX(${dx}px)`;
+
+            const listEl = tabsListRef.current;
+            if (!listEl) return;
+            const currentList = filesRef.current;
+            const curIdx = currentList.findIndex(item => item.id === dragId);
+            if (curIdx < 0) return;
+            const dragRect = tabEl.getBoundingClientRect();
+            const dragCenter = dragRect.left + (dragRect.width / 2);
+
+            if (curIdx < currentList.length - 1) {
+                const nextId = currentList[curIdx + 1].id;
+                const nextEl = listEl.querySelector(`[data-code-tab-id="${nextId}"]`);
+                if (nextEl) {
+                    const nextRect = nextEl.getBoundingClientRect();
+                    if (dragCenter > nextRect.left + (nextRect.width / 2)) {
+                        const nextFiles = currentList.slice();
+                        const [item] = nextFiles.splice(curIdx, 1);
+                        nextFiles.splice(curIdx + 1, 0, item);
+                        filesRef.current = nextFiles;
+                        setFiles(nextFiles);
+                        reordered = true;
+                        startX += nextRect.width;
+                        tabEl.style.transform = `translateX(${moveEvent.clientX - startX}px)`;
+                        return;
+                    }
+                }
+            }
+            if (curIdx > 0) {
+                const prevId = currentList[curIdx - 1].id;
+                const prevEl = listEl.querySelector(`[data-code-tab-id="${prevId}"]`);
+                if (prevEl) {
+                    const prevRect = prevEl.getBoundingClientRect();
+                    if (dragCenter < prevRect.left + (prevRect.width / 2)) {
+                        const nextFiles = currentList.slice();
+                        const [item] = nextFiles.splice(curIdx, 1);
+                        nextFiles.splice(curIdx - 1, 0, item);
+                        filesRef.current = nextFiles;
+                        setFiles(nextFiles);
+                        reordered = true;
+                        startX -= prevRect.width;
+                        tabEl.style.transform = `translateX(${moveEvent.clientX - startX}px)`;
+                    }
+                }
+            }
+        }
+
+        function cleanup() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', cleanup);
+            window.removeEventListener('pointercancel', cleanup);
+            tabEl.style.transform = '';
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+            dragCleanupRef.current = null;
+            if (dragging) {
+                setDraggingTabId(null);
+                if (reordered) {
+                    commitFilesToForm(filesRef.current);
+                }
+                requestAnimationFrame(() => {
+                    suppressNextTabClickRef.current = false;
+                });
+            }
+        }
+
+        dragCleanupRef.current = cleanup;
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', cleanup);
+        window.addEventListener('pointercancel', cleanup);
+    }, [isMultiFile, isLocked, selectFile, commitFilesToForm]);
+
+    const handleTabsWheel = useCallback(event => {
+        const el = tabsListRef.current;
+        if (!el || el.scrollWidth <= el.clientWidth) return;
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+            event.preventDefault();
+            el.scrollLeft += event.deltaY;
+            updateTabOverflow();
+        }
+    }, [updateTabOverflow]);
+
+    const activeFile = files.find(file => file.id === activeFileId) || files[0];
+    const activeMeta = isMultiFile && activeFile ? resolveFileModeMeta(activeFile.name, meta) : meta;
+    const filesJson = useMemo(() => (isMultiFile ? serializeFilesPayload(files) : ''), [isMultiFile, files]);
+    const hasLintIssues = !isReadOnly && activeMeta.allowLint && (lintState.errors > 0 || lintState.warnings > 0);
+    const isDirty = !isReadOnly && (isMultiFile ? !areFilesEqual(files, savedFiles) : codeValue !== savedValue);
     const copied = externalCopied !== undefined ? Boolean(externalCopied) : internalCopied;
     const copyExtraProps = copyAttr ? { [copyAttr]: '' } : null;
+    const canAddFile = isMultiFile && !isLocked && files.length < MAX_VIRTUAL_FILES;
 
     const editorShell = (
         <div
@@ -1466,6 +2087,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 + (fullscreen ? ' is-fullscreen' : '')
                 + (isReadOnly ? ' is-readonly' : '')
                 + (isDirty ? ' is-dirty' : '')
+                + (isMultiFile ? ' is-multifile' : '')
             }
             data-theme={theme}
             data-wrap={wrap ? 'true' : 'false'}
@@ -1477,23 +2099,208 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 : undefined}
         >
             <div className="oyiso-code-editor-bar">
-                <div className="oyiso-code-editor-tab">
-                    <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
-                    <span className="oyiso-code-editor-filename">{meta.filename}</span>
-                    {!isReadOnly ? (
-                        <span
-                            className={'oyiso-code-editor-dirty-slot' + (isDirty ? ' is-visible' : '')}
-                            aria-hidden={isDirty ? undefined : 'true'}
+                {isMultiFile ? (
+                    <div
+                        className={
+                            'oyiso-code-editor-tabs-wrap'
+                            + (tabOverflow.left ? ' has-left-fade' : '')
+                            + (tabOverflow.right ? ' has-right-fade' : '')
+                        }
+                    >
+                        <div
+                            ref={tabsListRef}
+                            className="oyiso-code-editor-tabs"
+                            role="tablist"
+                            aria-label="虚拟代码文件"
+                            onScroll={updateTabOverflow}
+                            onWheel={handleTabsWheel}
                         >
-                            <SettingsTooltip content="未保存更改">
-                                <span
-                                    className="oyiso-code-editor-dirty-dot"
-                                    aria-label={isDirty ? '未保存更改' : undefined}
-                                />
-                            </SettingsTooltip>
-                        </span>
-                    ) : null}
-                </div>
+                            {files.map((file, index) => {
+                                const isActive = file.id === activeFile?.id;
+                                const isEditing = editingTabId === file.id;
+                                const isDragging = draggingTabId === file.id;
+                                const tabMeta = resolveFileModeMeta(file.name, meta);
+                                const tabDirty = isSingleFileDirty(file, savedFiles);
+                                const canClose = !isLocked && files.length > 1;
+                                return (
+                                    <div
+                                        key={file.id}
+                                        role="tab"
+                                        tabIndex={isActive ? 0 : -1}
+                                        aria-selected={isActive}
+                                        data-code-tab-id={file.id}
+                                        data-code-tab-index={index}
+                                        className={
+                                            'oyiso-code-editor-tab'
+                                            + (isActive ? ' is-active' : ' is-inactive')
+                                            + (index === 0 ? ' is-first' : '')
+                                            + (isEditing ? ' is-editing' : '')
+                                            + (isDragging ? ' is-dragging' : '')
+                                            + (tabDirty ? ' is-tab-dirty' : '')
+                                            + (canClose ? ' is-closable' : '')
+                                        }
+                                        onPointerDown={event => handleTabPointerDown(event, file)}
+                                        onClick={() => {
+                                            if (suppressNextTabClickRef.current || isEditing) return;
+                                            if (!isActive) selectFile(file.id);
+                                        }}
+                                        onDoubleClick={event => {
+                                            if (event.target?.closest?.('button, input')) return;
+                                            event.preventDefault();
+                                            startRenameFile(file);
+                                        }}
+                                        onKeyDown={event => {
+                                            if (isEditing) return;
+                                            if (event.key === 'F2') {
+                                                event.preventDefault();
+                                                startRenameFile(file);
+                                            } else if (event.altKey && event.key === 'ArrowLeft') {
+                                                event.preventDefault();
+                                                moveFileByOffset(file.id, -1);
+                                            } else if (event.altKey && event.key === 'ArrowRight') {
+                                                event.preventDefault();
+                                                moveFileByOffset(file.id, 1);
+                                            } else if (!event.altKey && event.key === 'ArrowLeft' && index > 0) {
+                                                event.preventDefault();
+                                                selectFile(files[index - 1].id);
+                                                tabsListRef.current?.querySelector?.(`[data-code-tab-id="${files[index - 1].id}"]`)?.focus?.();
+                                            } else if (!event.altKey && event.key === 'ArrowRight' && index < files.length - 1) {
+                                                event.preventDefault();
+                                                selectFile(files[index + 1].id);
+                                                tabsListRef.current?.querySelector?.(`[data-code-tab-id="${files[index + 1].id}"]`)?.focus?.();
+                                            }
+                                        }}
+                                    >
+                                        <CodeLangIcon lang={tabMeta.dot} className="oyiso-code-editor-lang-icon" />
+                                        {isEditing ? (
+                                            <span className="oyiso-code-editor-rename-wrap">
+                                                <input
+                                                    ref={renameInputRef}
+                                                    type="text"
+                                                    className="oyiso-code-editor-rename-input"
+                                                    data-code-tab-rename=""
+                                                    aria-label="重命名文件"
+                                                    maxLength={55}
+                                                    value={editingStem}
+                                                    size={Math.max(4, Math.min(22, editingStem.length + 1))}
+                                                    onChange={event => setEditingStem(event.target.value)}
+                                                    onBlur={commitRenameFile}
+                                                    onKeyDown={event => {
+                                                        if (event.key === 'Enter') {
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            commitRenameFile();
+                                                            requestAnimationFrame(() => editorRef.current?.focus?.());
+                                                        } else if (event.key === 'Escape') {
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            cancelRenameFile();
+                                                        }
+                                                    }}
+                                                />
+                                                <span className="oyiso-code-editor-rename-ext" data-code-tab-rename-ext="">.{editingExt}</span>
+                                            </span>
+                                        ) : (
+                                            <span className="oyiso-code-editor-filename">{file.name}</span>
+                                        )}
+                                        <span className="oyiso-code-editor-tab-trail">
+                                            <span
+                                                className={'oyiso-code-editor-dirty-slot' + (tabDirty ? ' is-visible' : '')}
+                                                aria-hidden={tabDirty ? undefined : 'true'}
+                                            >
+                                                <span
+                                                    className="oyiso-code-editor-dirty-dot"
+                                                    aria-label={tabDirty ? '未保存更改' : undefined}
+                                                />
+                                            </span>
+                                            {canClose ? (
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-code-editor-tab-close"
+                                                    data-code-tab-close={file.id}
+                                                    aria-label={`删除 ${file.name}`}
+                                                    tabIndex={-1}
+                                                    onPointerDown={event => event.stopPropagation()}
+                                                    onClick={event => {
+                                                        event.stopPropagation();
+                                                        handleRequestDeleteFile(file);
+                                                    }}
+                                                >
+                                                    <X size={12} strokeWidth={2} aria-hidden="true" />
+                                                </button>
+                                            ) : null}
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {!isLocked ? (
+                            <Menu.Root modal={false} open={addMenuOpen} onOpenChange={setAddMenuOpen}>
+                                <SettingsTooltip
+                                    content={files.length >= MAX_VIRTUAL_FILES ? `最多支持 ${MAX_VIRTUAL_FILES} 个文件` : '新建文件'}
+                                    disabled={addMenuOpen}
+                                >
+                                    <Menu.Trigger
+                                        className="oyiso-code-editor-tab-add"
+                                        data-code-tab-add=""
+                                        aria-label="新建文件"
+                                        disabled={!canAddFile}
+                                    >
+                                        <Plus size={13.5} strokeWidth={2} aria-hidden="true" />
+                                        <ChevronDown size={10.5} strokeWidth={2} className="oyiso-code-editor-tab-add-caret" aria-hidden="true" />
+                                    </Menu.Trigger>
+                                </SettingsTooltip>
+                                <Menu.Portal>
+                                    <Menu.Positioner
+                                        className="oyiso-code-editor-menu-positioner"
+                                        align="start"
+                                        side="bottom"
+                                        sideOffset={6}
+                                        collisionPadding={10}
+                                    >
+                                        <Menu.Popup
+                                            className="oyiso-code-editor-menu"
+                                            data-theme={theme}
+                                            data-code-tab-add-menu=""
+                                            finalFocus={false}
+                                        >
+                                            {VIRTUAL_FILE_TYPES.map(item => (
+                                                <Menu.Item
+                                                    key={item.ext}
+                                                    className="oyiso-code-editor-menu-item"
+                                                    data-code-tab-add-type={item.ext}
+                                                    onClick={() => handleAddFile(item.ext)}
+                                                >
+                                                    <CodeLangIcon lang={item.ext} className="oyiso-code-editor-menu-icon" />
+                                                    <span className="oyiso-code-editor-menu-label">{item.label}</span>
+                                                    <span className="oyiso-code-editor-menu-ext">.{item.ext}</span>
+                                                </Menu.Item>
+                                            ))}
+                                        </Menu.Popup>
+                                    </Menu.Positioner>
+                                </Menu.Portal>
+                            </Menu.Root>
+                        ) : null}
+                    </div>
+                ) : (
+                    <div className="oyiso-code-editor-tab is-active is-first">
+                        <CodeLangIcon lang={meta.dot} className="oyiso-code-editor-lang-icon" />
+                        <span className="oyiso-code-editor-filename">{meta.filename}</span>
+                        {!isReadOnly ? (
+                            <span
+                                className={'oyiso-code-editor-dirty-slot' + (isDirty ? ' is-visible' : '')}
+                                aria-hidden={isDirty ? undefined : 'true'}
+                            >
+                                <SettingsTooltip content="未保存更改">
+                                    <span
+                                        className="oyiso-code-editor-dirty-dot"
+                                        aria-label={isDirty ? '未保存更改' : undefined}
+                                    />
+                                </SettingsTooltip>
+                            </span>
+                        ) : null}
+                    </div>
+                )}
 
                 <div className="oyiso-code-editor-actions">
                     {hasCodeMirror ? (
@@ -1540,7 +2347,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
 
                     {!isReadOnly ? (
                         <EditorToolButton
-                            label="清空代码"
+                            label={isMultiFile && files.length > 1 ? '清空当前文件' : '清空代码'}
                             danger
                             disabled={stats.empty || isLocked}
                             onClick={handleClear}
@@ -1601,6 +2408,9 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                 </div>
 
                 <div className="oyiso-code-editor-status-right">
+                    {isMultiFile && files.length > 1 ? (
+                        <span className="oyiso-code-editor-stat">{files.length} 个文件</span>
+                    ) : null}
                     <span className="oyiso-code-editor-stat">
                         行 {cursor.line}, 列 {cursor.col}
                         {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
@@ -1612,7 +2422,7 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                             <span className="oyiso-code-editor-stat">UTF-8</span>
                         </>
                     ) : null}
-                    <span className="oyiso-code-editor-stat">{meta.lang}</span>
+                    <span className="oyiso-code-editor-stat">{activeMeta.lang}</span>
                     {!fullscreen ? (
                         <span
                             className="oyiso-code-editor-resize"
@@ -1649,6 +2459,15 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                     disabled={inputProps?.disabled}
                 />
             ) : null}
+            {isMultiFile && field.files_name ? (
+                <input
+                    ref={filesHiddenRef}
+                    type="hidden"
+                    name={field.files_name}
+                    value={filesJson}
+                    disabled={inputProps?.disabled}
+                />
+            ) : null}
             {fullscreen && typeof document !== 'undefined'
                 ? createPortal(
                     <div className="oyiso-code-editor-portal" data-theme={theme}>
@@ -1662,6 +2481,46 @@ export function CodeEditor({ field, config, inputProps, onCopy: externalOnCopy =
                     document.body,
                 )
                 : editorShell}
+            {isMultiFile ? (
+                <AlertDialog.Root
+                    open={Boolean(pendingDeleteFile)}
+                    onOpenChange={nextOpen => {
+                        if (!nextOpen) setPendingDeleteFile(null);
+                    }}
+                >
+                    <AlertDialog.Portal>
+                        <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop oyiso-code-editor-confirm-backdrop" />
+                        <AlertDialog.Popup className="oyiso-settings-dialog oyiso-code-editor-confirm-dialog">
+                            <div className="oyiso-settings-dialog-head">
+                                <AlertDialog.Title>删除文件</AlertDialog.Title>
+                                <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
+                                    <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                </AlertDialog.Close>
+                            </div>
+                            <div className="oyiso-settings-dialog-body">
+                                <AlertDialog.Description>
+                                    确定删除「{pendingDeleteFile?.name}」？该文件中的代码将在保存更改后从前台输出中移除。
+                                </AlertDialog.Description>
+                            </div>
+                            <div className="oyiso-settings-dialog-footer">
+                                <AlertDialog.Close className="oyiso-settings-dialog-cancel">取消</AlertDialog.Close>
+                                <button
+                                    type="button"
+                                    className="oyiso-settings-dialog-confirm"
+                                    data-code-tab-delete-confirm=""
+                                    onClick={() => {
+                                        const id = pendingDeleteFile?.id;
+                                        setPendingDeleteFile(null);
+                                        if (id) removeFileById(id);
+                                    }}
+                                >
+                                    删除
+                                </button>
+                            </div>
+                        </AlertDialog.Popup>
+                    </AlertDialog.Portal>
+                </AlertDialog.Root>
+            ) : null}
         </div>
     );
 }
