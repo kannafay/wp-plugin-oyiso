@@ -567,9 +567,14 @@ function truncateText(value, max = 18) {
 }
 
 function ownedOptionNames(field) {
-    if ((field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') && typeof field.name === 'string') {
+    if ((field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template' || field.widget === 'post-product-cards-template') && typeof field.name === 'string') {
         const themeName = field.name.replace(/\[template\]$/, '[theme]');
         return themeName !== field.name ? [field.name, themeName] : [field.name];
+    }
+    if (field.widget_data?.followable && typeof field.name === 'string') {
+        const modeField = field.widget_data.modeField || 'accent_mode';
+        const modeName = field.name.replace(/\[[^\]]+\]$/, `[${modeField}]`);
+        return modeName !== field.name ? [field.name, modeName] : [field.name];
     }
     if (field.widget === 'agent-permissions') {
         const writeName = field.widget_data?.writeOptionName || 'agent_write_tools';
@@ -653,7 +658,24 @@ function formatFieldChange(field, beforeValues, afterValues) {
         }
         return diffNote('样式已修改');
     }
-    if (field.widget === 'checkout-maintenance-accent' || field.widget === 'compliance-popup-accent' || field.widget === 'color-picker') {
+    if (
+        field.widget === 'checkout-maintenance-accent'
+        || field.widget === 'compliance-popup-accent'
+        || field.widget === 'post-product-cards-accent'
+        || field.widget === 'registration-captcha-accent'
+        || field.widget === 'admin-accent'
+        || field.widget === 'color-picker'
+    ) {
+        if (field.widget_data?.followable && beforeValues.length > 1) {
+            const prevMode = beforeValues[1] === 'custom' ? 'custom' : 'follow';
+            const nextMode = afterValues[1] === 'custom' ? 'custom' : 'follow';
+            const prevLabel = prevMode === 'follow' ? '跟随全局' : String(before || '默认');
+            const nextLabel = nextMode === 'follow' ? '跟随全局' : String(after || '默认');
+            return diffPair(prevLabel, nextLabel, {
+                beforeColor: prevMode === 'custom' && isHexColor(prevLabel) ? prevLabel : '',
+                afterColor: nextMode === 'custom' && isHexColor(nextLabel) ? nextLabel : '',
+            });
+        }
         const prev = String(before || '默认');
         const next = String(after || '默认');
         return diffPair(prev, next, {
@@ -909,9 +931,10 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
     );
 }
 
-function applyOptionsToFields(previous, options, accentDefaults = null) {
+function applyOptionsToFields(previous, options, accentDefaults = null, brandAccent = null) {
     if (!options || typeof options !== 'object') return previous;
     const savedNamespaces = new Set((Array.isArray(options.agent_mcp_namespaces) ? options.agent_mcp_namespaces : []).filter(Boolean));
+    const resolvedBrand = typeof brandAccent === 'string' && isHexColor(brandAccent) ? brandAccent.trim().toLowerCase() : null;
     return previous.map(field => {
         if (field.widget === 'agent-permissions' && field.widget_data?.plugins) {
             const writeOptionName = field.widget_data.writeOptionName || 'agent_write_tools';
@@ -944,9 +967,15 @@ function applyOptionsToFields(previous, options, accentDefaults = null) {
             const accentName = typeof field.name === 'string'
                 ? field.name.replace(/\[template\]$/, '[accent]')
                 : 'oyiso[oyiso_wc_checkout_maintenance_options][accent]';
+            const modeName = typeof field.name === 'string'
+                ? field.name.replace(/\[template\]$/, '[accent_mode]')
+                : 'oyiso[oyiso_wc_checkout_maintenance_options][accent_mode]';
             const rawTheme = readByName(options, themeName);
             const nextTheme = rawTheme === 'dark' || (rawTheme === undefined && nextValue === 'dark') ? 'dark' : 'light';
-            const nextAccent = readByName(options, accentName);
+            const nextAccentMode = readByName(options, modeName);
+            const nextAccent = nextAccentMode === 'follow' && resolvedBrand
+                ? resolvedBrand
+                : readByName(options, accentName);
             const resolvedValue = nextValue !== undefined ? nextValue : (field.default ?? '');
             return {
                 ...field,
@@ -958,19 +987,36 @@ function applyOptionsToFields(previous, options, accentDefaults = null) {
                 },
             };
         }
-        const withDefault = syncedDefault
-            ? {
+        let nextField = field;
+        if (field.widget_data?.followable && typeof field.name === 'string') {
+            const modeField = field.widget_data.modeField || 'accent_mode';
+            const modeName = field.name.replace(/\[[^\]]+\]$/, `[${modeField}]`);
+            const rawMode = readByName(options, modeName);
+            const nextMode = rawMode === 'custom' || rawMode === 'follow' ? rawMode : field.widget_data.mode;
+            const nextBrand = resolvedBrand || syncedDefault || field.widget_data.brandColor;
+            nextField = {
+                ...field,
+                ...(syncedDefault ? { default: syncedDefault } : {}),
+                widget_data: {
+                    ...field.widget_data,
+                    ...(nextMode ? { mode: nextMode } : {}),
+                    ...(nextBrand ? { brandColor: nextBrand } : {}),
+                    ...(syncedDefault ? { default: syncedDefault } : {}),
+                },
+            };
+        } else if (syncedDefault) {
+            nextField = {
                 ...field,
                 default: syncedDefault,
                 ...(field.widget_data ? { widget_data: { ...field.widget_data, default: syncedDefault } } : {}),
-            }
-            : field;
-        if (nextValue === undefined) {
-            return typeof withDefault.name === 'string' && withDefault.name.startsWith('oyiso[') && Object.hasOwn(withDefault, 'default')
-                ? { ...withDefault, value: withDefault.default }
-                : withDefault;
+            };
         }
-        return { ...withDefault, value: nextValue };
+        if (nextValue === undefined) {
+            return typeof nextField.name === 'string' && nextField.name.startsWith('oyiso[') && Object.hasOwn(nextField, 'default')
+                ? { ...nextField, value: nextField.default }
+                : nextField;
+        }
+        return { ...nextField, value: nextValue };
     });
 }
 
@@ -2082,6 +2128,9 @@ function Settings({ schema, config, form }) {
             const accentDefaults = result.data.storefront_accent_defaults && typeof result.data.storefront_accent_defaults === 'object'
                 ? result.data.storefront_accent_defaults
                 : null;
+            const brandAccent = typeof result.data.storefront_brand_accent === 'string'
+                ? result.data.storefront_brand_accent
+                : null;
             if (operation === 'save' && rejected.length === 0 && snapshot) {
                 const syncedOptions = result.data.synced_options && typeof result.data.synced_options === 'object'
                     ? result.data.synced_options
@@ -2107,7 +2156,7 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
-                const nextFields = applyOptionsToFields(baselineFieldsRef.current, effectiveSnapshot, accentDefaults);
+                const nextFields = applyOptionsToFields(baselineFieldsRef.current, effectiveSnapshot, accentDefaults, brandAccent);
                 baselineFieldsRef.current = nextFields;
                 setBaselineFields(nextFields);
                 setUndoOverrides({});
@@ -2126,7 +2175,7 @@ function Settings({ schema, config, form }) {
                 const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
                 if (serverOptions) {
                     const currentFields = baselineFieldsRef.current;
-                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, accentDefaults);
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, accentDefaults, brandAccent);
                     const nextFields = currentFields.map((field, index) => (matchesReset(field) ? updatedAll[index] : field));
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
@@ -2173,7 +2222,7 @@ function Settings({ schema, config, form }) {
                 }
             } else if (operation !== 'save') {
                 if (result.data.options && typeof result.data.options === 'object') {
-                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options, accentDefaults);
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options, accentDefaults, brandAccent);
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
                 }

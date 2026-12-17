@@ -78,7 +78,9 @@ export function CompliancePopupPreviewWidget({ data, revertEpoch = 0 }) {
             if (!input) continue;
             const editor = (fieldName === 'age_message' || fieldName === 'cookie_message')
                 && window.tinymce && window.tinymce.get(input.id);
-            const raw = editor && !editor.isHidden() ? editor.getContent() : input.value;
+            const raw = editor && !editor.isHidden()
+                ? editor.getContent()
+                : (fieldName === 'accent' && input.dataset?.oyisoEffectiveAccent ? input.dataset.oyisoEffectiveAccent : input.value);
             if (typeof raw === 'string') {
                 const trimmed = raw.trim();
                 next[fieldName] = trimmed !== '' || allowBlank.has(fieldName) ? trimmed : defaults[fieldName];

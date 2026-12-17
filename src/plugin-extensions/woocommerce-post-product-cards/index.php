@@ -44,6 +44,7 @@ final class Oyiso_WC_Post_Product_Cards
         return [
             'template' => 'editorial',
             'theme' => 'light',
+            'accent_mode' => 'follow',
             'accent' => self::defaultAccentColor(),
             'placement' => 'smart_inline',
             'section_title' => '',
@@ -150,7 +151,11 @@ final class Oyiso_WC_Post_Product_Cards
                 ? $all[self::OPTION_SETTINGS]
                 : [];
         }
-        return self::sanitizeSettings($raw, $defaults);
+        $settings = self::sanitizeSettings($raw, $defaults);
+        if (($settings['accent_mode'] ?? 'follow') === 'follow') {
+            $settings['accent'] = self::defaultAccentColor();
+        }
+        return $settings;
     }
 
     public static function isEnabled(?array $allOptions = null): bool
@@ -178,6 +183,9 @@ final class Oyiso_WC_Post_Product_Cards
         }
 
         $theme = is_string($data['theme'] ?? null) && trim($data['theme']) === 'dark' ? 'dark' : 'light';
+        $accentMode = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::resolveStorefrontAccentMode($data, 'accent', '#3858e9')
+            : (in_array(trim((string) ($data['accent_mode'] ?? '')), ['follow', 'custom'], true) ? trim((string) $data['accent_mode']) : 'follow');
         $accent = self::normalizeHexColor($data['accent'] ?? $base['accent'], (string) $base['accent']);
 
         $placement = is_string($data['placement'] ?? null) ? trim($data['placement']) : $base['placement'];
@@ -206,6 +214,7 @@ final class Oyiso_WC_Post_Product_Cards
         return [
             'template' => $template,
             'theme' => $theme,
+            'accent_mode' => $accentMode,
             'accent' => $accent,
             'placement' => $placement,
             'section_title' => $sectionTitle,
@@ -1541,9 +1550,11 @@ final class Oyiso_WC_Post_Product_Cards
     public static function accentWidgetData(): array
     {
         $settings = self::getSettings();
-        return [
+        $meta = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::storefrontAccentWidgetMeta(self::OPTION_SETTINGS, 'accent', '#3858e9')
+            : ['default' => self::defaultAccentColor()];
+        return $meta + [
             'channel' => 'post-product-cards',
-            'default' => self::defaultAccentColor(),
             'theme' => $settings['theme'],
             'presets' => [
                 ['color' => '#3858e9', 'label' => '橘子钴蓝'],

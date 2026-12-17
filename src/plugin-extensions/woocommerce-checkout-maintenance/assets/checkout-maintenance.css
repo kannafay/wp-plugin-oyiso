@@ -1113,6 +1113,83 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
    Admin Accent Picker Controls (Unified Single-Row Bar)
    ========================================================================== */
 
+.oyiso-maintenance-accent-widget {
+    display: flex;
+    flex-direction: column;
+}
+
+.oyiso-accent-mode-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.oyiso-accent-mode-control {
+    align-self: flex-start;
+}
+
+.oyiso-accent-follow-chip {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    block-size: 30px;
+    padding: 0 10px 0 8px;
+    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border-radius: 999px;
+    background: var(--oyiso-muted, #f4f7fb);
+    color: var(--oyiso-muted-fg, #526077);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.oyiso-accent-follow-dot {
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.14);
+    flex: none;
+}
+
+.oyiso-accent-custom-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-top: 0;
+    visibility: hidden;
+    transition:
+        grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 180ms ease,
+        margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 220ms;
+}
+
+.oyiso-accent-custom-drawer[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 10px;
+    visibility: visible;
+    transition:
+        grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 200ms ease 40ms,
+        margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 0s linear 0s;
+}
+
+.oyiso-accent-custom-drawer-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-accent-custom-drawer,
+    .oyiso-accent-custom-drawer[data-open="true"] {
+        transition: none;
+    }
+}
+
 .oyiso-maintenance-accent-row {
     display: flex;
     align-items: center;

@@ -102,17 +102,21 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'swatch_size' => 44,
                 'card_swatch_size' => 34,
                 'tooltip_font_size' => 12,
+                'accent_mode' => 'follow',
                 'accent_color' => self::defaultAccentColor(),
                 'accent_text_mode' => 'auto',
                 'accent_text_color' => '#ffffff',
             ];
         }
 
-        /** @return array{default: string, presets: list<array{color: string, label: string}>} */
+        /** @return array<string, mixed> */
         public static function accentWidgetData(): array
         {
-            return [
-                'default' => self::getDefaults()['accent_color'],
+            $meta = class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::storefrontAccentWidgetMeta(self::OPTION_SETTINGS, 'accent_color', '#111827')
+                : ['default' => self::defaultAccentColor()];
+            return $meta + [
+                'channel' => 'swatches',
                 'presets' => [
                     ['color' => '#111827', 'label' => '曜石黑'],
                     ['color' => '#2563eb', 'label' => '科技蓝'],
@@ -160,7 +164,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
         public static function getSettings(): array
         {
             $options = get_option('oyiso', []);
-            return self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+            $settings = self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+            if (($settings['accent_mode'] ?? 'follow') === 'follow') {
+                $settings['accent_color'] = self::defaultAccentColor();
+            }
+            return $settings;
         }
 
         /** @return array<string, mixed> */
@@ -231,6 +239,10 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             if (isset($value['tooltip_font_size']) && is_numeric($value['tooltip_font_size'])) {
                 $out['tooltip_font_size'] = max(10, min(20, (int) $value['tooltip_font_size']));
             }
+
+            $out['accent_mode'] = class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::resolveStorefrontAccentMode($value, 'accent_color', '#111827')
+                : (in_array(trim((string) ($value['accent_mode'] ?? '')), ['follow', 'custom'], true) ? trim((string) $value['accent_mode']) : 'follow');
 
             if (is_string($value['accent_color'] ?? null)) {
                 $rawAccent = trim($value['accent_color']);

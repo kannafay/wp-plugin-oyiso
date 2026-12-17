@@ -63,6 +63,39 @@ final class Oyiso_General_Settings
         return $brand !== '' ? $brand : strtolower($factoryDefault);
     }
 
+    public static function resolveStorefrontAccentMode(array $raw, string $colorKey, string $factoryDefault = '', ?array $options = null): string
+    {
+        $explicit = is_string($raw['accent_mode'] ?? null) ? trim($raw['accent_mode']) : '';
+        if (in_array($explicit, ['follow', 'custom'], true)) {
+            return $explicit;
+        }
+        $hex = self::sanitizeHexColor($raw[$colorKey] ?? '', '');
+        if ($hex === '') {
+            return 'follow';
+        }
+        $factory = strtolower($factoryDefault);
+        $brand = self::storefrontBrandAccent($options);
+        if ($hex === $factory || $hex === $brand) {
+            return 'follow';
+        }
+        return 'custom';
+    }
+
+    /** @return array{followable: true, modeField: string, mode: string, brandColor: string, default: string} */
+    public static function storefrontAccentWidgetMeta(string $optionKey, string $colorKey, string $factoryDefault, ?array $options = null): array
+    {
+        $opts = self::options($options);
+        $raw = is_array($opts[$optionKey] ?? null) ? $opts[$optionKey] : [];
+        $brand = self::storefrontBrandAccent($opts);
+        return [
+            'followable' => true,
+            'modeField' => 'accent_mode',
+            'mode' => self::resolveStorefrontAccentMode($raw, $colorKey, $factoryDefault, $opts),
+            'brandColor' => $brand,
+            'default' => $brand,
+        ];
+    }
+
     public static function resolveStorefrontAccent(mixed $stored, string $factoryDefault, ?array $options = null): string
     {
         $storedHex = self::sanitizeHexColor($stored, '');
@@ -110,7 +143,17 @@ final class Oyiso_General_Settings
             if (!isset($nextOptions[$optKey]) || !is_array($nextOptions[$optKey]) || !array_key_exists($fieldKey, $nextOptions[$optKey])) {
                 continue;
             }
+            $explicitMode = is_string($nextOptions[$optKey]['accent_mode'] ?? null)
+                ? trim($nextOptions[$optKey]['accent_mode'])
+                : '';
+            if ($explicitMode === 'custom') {
+                continue;
+            }
             $current = self::sanitizeHexColor($nextOptions[$optKey][$fieldKey], '');
+            if ($explicitMode === 'follow' && $current !== '' && $current !== $oldBrand && $current !== $factory) {
+                // Keep user's previously saved custom color intact while in follow mode.
+                continue;
+            }
             if ($current === '' || $current === $oldBrand || ($wasLegacyOff && $current === $factory)) {
                 $nextOptions[$optKey][$fieldKey] = $newBrand;
             }

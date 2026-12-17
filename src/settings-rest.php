@@ -130,6 +130,7 @@ final class Oyiso_Settings_REST
                     'provider' => ['type' => 'enum', 'label' => '验证引擎', 'enum' => ['builtin', 'turnstile'], 'default' => 'builtin'],
                     'builtin_mode' => ['type' => 'enum', 'label' => '内置交互形态', 'enum' => ['slider', 'math'], 'default' => 'slider'],
                     'builtin_theme' => ['type' => 'enum', 'label' => '内置组件主题', 'enum' => ['light', 'dark', 'auto'], 'default' => 'light'],
+                    'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                     'builtin_accent' => ['type' => 'string', 'label' => '内置组件强调色', 'pattern' => '^#[0-9a-fA-F]{6}$', 'default' => '#3858e9'],
                     'language' => ['type' => 'enum', 'label' => '显示语言', 'enum' => ['site', 'auto', 'en_AU', 'pl_PL', 'cs_CZ', 'hu_HU', 'ro_RO', 'zh_CN'], 'default' => 'site'],
                     'turnstile_site_key' => ['type' => 'string', 'label' => 'Turnstile Site Key', 'maxLength' => 128, 'default' => ''],
@@ -223,6 +224,7 @@ final class Oyiso_Settings_REST
                     'cookie_remember_days' => ['type' => 'int', 'label' => '记住选择天数', 'min' => 1, 'max' => 365, 'default' => (int) $complianceDefaults['cookie_remember_days']],
                     'template' => ['type' => 'enum', 'label' => '弹窗模板', 'enum' => $complianceTemplates, 'default' => (string) $complianceDefaults['template']],
                     'theme' => ['type' => 'enum', 'label' => '弹窗主题', 'enum' => ['light', 'dark'], 'default' => (string) $complianceDefaults['theme']],
+                    'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                     'accent' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => false, 'default' => (string) $complianceDefaults['accent']],
                     'bypass_role' => ['type' => 'enum', 'label' => '登录用户免弹窗', 'enum' => ['off', 'admin', 'logged_in'], 'default' => (string) $complianceDefaults['bypass_role']],
                     'excluded_pages' => ['type' => 'page_id_list', 'label' => '排除页面 ID 列表', 'default' => []],
@@ -308,6 +310,7 @@ final class Oyiso_Settings_REST
                     'border_radius' => ['type' => 'int', 'label' => '色块圆角（px）', 'min' => 0, 'max' => 999, 'default' => (int) $swatchesDefaults['border_radius']],
                     'swatch_size' => ['type' => 'int', 'label' => '详情页/弹窗图块尺寸（px）', 'min' => 20, 'max' => 72, 'default' => (int) $swatchesDefaults['swatch_size']],
                     'card_swatch_size' => ['type' => 'int', 'label' => '卡片图块尺寸（px）', 'min' => 18, 'max' => 56, 'default' => (int) $swatchesDefaults['card_swatch_size']],
+                    'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                     'accent_color' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => true, 'default' => (string) $swatchesDefaults['accent_color']],
                     'accent_text_mode' => ['type' => 'enum', 'label' => '强调色文字模式', 'enum' => ['auto', 'custom'], 'default' => (string) $swatchesDefaults['accent_text_mode']],
                     'accent_text_color' => ['type' => 'hex_color', 'label' => '强调色文字颜色', 'allowEmpty' => true, 'default' => (string) $swatchesDefaults['accent_text_color']],
@@ -324,6 +327,7 @@ final class Oyiso_Settings_REST
                 'mode' => ['type' => 'enum', 'label' => '触发模式', 'enum' => ['block', 'confirm'], 'default' => $checkoutDefaults['mode']],
                 'template' => ['type' => 'enum', 'label' => '弹窗模板', 'enum' => $checkoutTemplates, 'default' => $checkoutDefaults['template']],
                 'theme' => ['type' => 'enum', 'label' => '弹窗主题', 'enum' => ['light', 'dark'], 'default' => $checkoutDefaults['theme']],
+                'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                 'accent' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => false, 'default' => $checkoutDefaults['accent']],
                 'title' => ['type' => 'string', 'label' => '维护弹窗标题', 'maxLength' => 300, 'default' => $checkoutDefaults['title']],
                 'message' => ['type' => 'html', 'label' => '维护提示正文', 'maxLength' => 8000, 'default' => $checkoutDefaults['message']],
@@ -426,6 +430,10 @@ final class Oyiso_Settings_REST
         }
         if ($key === self::COMPLIANCE_OPTIONS && class_exists('Oyiso_Compliance_Popup')) {
             $current = Oyiso_Compliance_Popup::getSettings();
+            return array_intersect_key($current, $spec['properties']);
+        }
+        if ($key === self::REGISTRATION_CAPTCHA_OPTIONS && class_exists('Oyiso_Registration_Captcha')) {
+            $current = Oyiso_Registration_Captcha::getSettings($options);
             return array_intersect_key($current, $spec['properties']);
         }
         if ($key === self::SHIPPING_RULES && class_exists('Oyiso_WC_Shipping_Maintenance')) {
@@ -591,21 +599,33 @@ final class Oyiso_Settings_REST
 
         if (isset($sanitized[self::CHECKOUT_OPTIONS]) && class_exists('Oyiso_WC_Checkout_Maintenance')) {
             $copy = $sanitized[self::CHECKOUT_OPTIONS];
+            if (isset($copy['accent']) && $copy['accent'] !== '' && !array_key_exists('accent_mode', $copy)) {
+                $copy['accent_mode'] = 'custom';
+            }
             $sanitized[self::CHECKOUT_OPTIONS] = array_intersect_key(Oyiso_WC_Checkout_Maintenance::sanitizeSettings($copy), $copy);
         }
 
         if (isset($sanitized[self::SWATCHES_OPTIONS]) && class_exists('Oyiso_WC_Variation_Swatches')) {
             $copy = $sanitized[self::SWATCHES_OPTIONS];
+            if (isset($copy['accent_color']) && $copy['accent_color'] !== '' && !array_key_exists('accent_mode', $copy)) {
+                $copy['accent_mode'] = 'custom';
+            }
             $sanitized[self::SWATCHES_OPTIONS] = array_intersect_key(Oyiso_WC_Variation_Swatches::sanitizeSettings($copy), $copy);
         }
 
         if (isset($sanitized[self::COMPLIANCE_OPTIONS]) && class_exists('Oyiso_Compliance_Popup')) {
             $copy = $sanitized[self::COMPLIANCE_OPTIONS];
+            if (isset($copy['accent']) && $copy['accent'] !== '' && !array_key_exists('accent_mode', $copy)) {
+                $copy['accent_mode'] = 'custom';
+            }
             $sanitized[self::COMPLIANCE_OPTIONS] = array_intersect_key(Oyiso_Compliance_Popup::sanitizeSettings($copy), $copy);
         }
 
         if (isset($sanitized[self::REGISTRATION_CAPTCHA_OPTIONS]) && class_exists('Oyiso_Registration_Captcha')) {
             $copy = $sanitized[self::REGISTRATION_CAPTCHA_OPTIONS];
+            if (isset($copy['builtin_accent']) && $copy['builtin_accent'] !== '' && !array_key_exists('accent_mode', $copy)) {
+                $copy['accent_mode'] = 'custom';
+            }
             $sanitized[self::REGISTRATION_CAPTCHA_OPTIONS] = array_intersect_key(Oyiso_Registration_Captcha::sanitizeSettings($copy), $copy);
         }
 

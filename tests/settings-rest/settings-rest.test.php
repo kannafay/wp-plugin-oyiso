@@ -104,7 +104,7 @@ try {
     $settings = $initial->get_data();
     $check($settings[$variation]['oyiso_wc_quick_attributes_enabled'] === true, 'GET must normalize older switch values.');
     $check(array_keys($settings[$maintenance]) === [
-        'mode', 'template', 'theme', 'accent',
+        'mode', 'template', 'theme', 'accent_mode', 'accent',
         'title', 'message', 'button',
         'confirm_title', 'confirm_message', 'confirm_button', 'confirm_cancel_button',
     ], 'GET must return all non-sensitive checkout maintenance fields.');

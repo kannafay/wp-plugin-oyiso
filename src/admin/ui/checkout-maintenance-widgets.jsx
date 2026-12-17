@@ -287,7 +287,16 @@ export function CheckoutMaintenanceTemplateWidget({ field, revertEpoch = 0 }) {
 
 export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadcast = true }) {
     const channel = field.widget_data?.channel || 'maintenance';
+    const followable = Boolean(field.widget_data?.followable);
+    const modeField = typeof field.widget_data?.modeField === 'string' && field.widget_data.modeField
+        ? field.widget_data.modeField
+        : 'accent_mode';
+    const modeName = followable && typeof field.name === 'string'
+        ? field.name.replace(/\[[^\]]+\]$/, `[${modeField}]`)
+        : '';
     const fallback = normalizeMaintenanceColor(field.widget_data?.default || field.default || DEFAULT_ACCENT, DEFAULT_ACCENT);
+    const brandColor = normalizeMaintenanceColor(field.widget_data?.brandColor || fallback, fallback);
+    const initialMode = followable ? (field.widget_data?.mode === 'custom' ? 'custom' : 'follow') : 'custom';
     const presets = useMemo(
         () => (Array.isArray(field.widget_data?.presets) && field.widget_data.presets.length
             ? field.widget_data.presets
@@ -295,38 +304,86 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
         [field.widget_data]
     );
     const resolvedAccent = normalizeMaintenanceColor(field.value || fallback, fallback);
+    const [mode, setMode] = useState(() => initialMode);
     const [accent, setAccent] = useState(() => resolvedAccent);
     const [hexText, setHexText] = useState(() => resolvedAccent);
     const [hsv, setHsv] = useState(() => hexToHsv(resolvedAccent));
     const [pickerOpen, setPickerOpen] = useState(false);
     const colorInputRef = useRef(null);
+    const modeInputRef = useRef(null);
     const boardRef = useRef(null);
     const hueRef = useRef(null);
+    const savedModeRef = useRef(initialMode);
+    const lastFieldModeRef = useRef(initialMode);
+    const modeRef = useRef(mode);
+    modeRef.current = mode;
     const lastRevertRef = useRef(revertEpoch);
     const lastFieldAccentRef = useRef(resolvedAccent);
 
-    if (lastFieldAccentRef.current !== resolvedAccent || lastRevertRef.current !== revertEpoch) {
+    if (followable && lastFieldModeRef.current !== initialMode) {
+        lastFieldModeRef.current = initialMode;
+        savedModeRef.current = initialMode;
+        if (mode !== initialMode) setMode(initialMode);
+    }
+    if (lastFieldAccentRef.current !== resolvedAccent) {
         lastFieldAccentRef.current = resolvedAccent;
-        lastRevertRef.current = revertEpoch;
         if (accent !== resolvedAccent) setAccent(resolvedAccent);
         if (hexText !== resolvedAccent) setHexText(resolvedAccent);
         setHsv(hexToHsv(resolvedAccent));
     }
+    if (lastRevertRef.current !== revertEpoch) {
+        lastRevertRef.current = revertEpoch;
+        if (accent !== resolvedAccent) setAccent(resolvedAccent);
+        if (hexText !== resolvedAccent) setHexText(resolvedAccent);
+        setHsv(hexToHsv(resolvedAccent));
+        if (followable && mode !== savedModeRef.current) setMode(savedModeRef.current);
+    }
+
+    const effectiveAccent = followable && mode === 'follow' ? brandColor : accent;
 
     useEffect(() => {
-        if (broadcast) broadcastAccent(accent, channel);
-    }, [accent, revertEpoch, broadcast, channel]);
+        if (broadcast) broadcastAccent(effectiveAccent, channel);
+    }, [effectiveAccent, revertEpoch, broadcast, channel]);
+
+    useEffect(() => {
+        if (!followable) return undefined;
+        const onSaved = event => {
+            if (event?.detail?.operation && event.detail.operation !== 'save') return;
+            savedModeRef.current = modeRef.current;
+        };
+        document.addEventListener('oyiso-settings-saved', onSaved);
+        return () => document.removeEventListener('oyiso-settings-saved', onSaved);
+    }, [followable]);
+
+    const selectMode = useCallback(nextMode => {
+        const resolved = nextMode === 'custom' ? 'custom' : 'follow';
+        if (resolved === modeRef.current) return;
+        modeRef.current = resolved;
+        setMode(resolved);
+        if (resolved !== 'custom') setPickerOpen(false);
+        const nextEffective = resolved === 'follow' ? brandColor : accent;
+        if (modeInputRef.current) modeInputRef.current.value = resolved;
+        if (colorInputRef.current) colorInputRef.current.dataset.oyisoEffectiveAccent = nextEffective;
+        if (broadcast) broadcastAccent(nextEffective, channel);
+        queueMicrotask(() => notifyFormChange(modeInputRef.current || colorInputRef.current));
+    }, [accent, brandColor, broadcast, channel]);
 
     const commitColor = useCallback((rawValue, notify = true) => {
         const next = normalizeMaintenanceColor(rawValue, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        if (broadcast) broadcastAccent(next, channel);
+        if (colorInputRef.current) {
+            colorInputRef.current.value = next;
+            if (!followable || modeRef.current === 'custom') {
+                colorInputRef.current.dataset.oyisoEffectiveAccent = next;
+            }
+        }
+        if (broadcast && (!followable || modeRef.current === 'custom')) broadcastAccent(next, channel);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, [fallback, broadcast, channel]);
+    }, [fallback, broadcast, channel, followable]);
 
     const commitHsv = useCallback((nextHsv, notify = true) => {
         const clamped = {
@@ -338,18 +395,27 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
         setHsv(clamped);
         setAccent(next);
         setHexText(next);
-        if (broadcast) broadcastAccent(next, channel);
+        if (colorInputRef.current) {
+            colorInputRef.current.value = next;
+            if (!followable || modeRef.current === 'custom') {
+                colorInputRef.current.dataset.oyisoEffectiveAccent = next;
+            }
+        }
+        if (broadcast && (!followable || modeRef.current === 'custom')) broadcastAccent(next, channel);
         if (notify) {
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
-    }, [broadcast, channel]);
+    }, [broadcast, channel, followable]);
 
     function handleNativeChange(event) {
         const next = normalizeMaintenanceColor(event.target.value, fallback);
         setAccent(next);
         setHexText(next);
         setHsv(hexToHsv(next));
-        if (broadcast) broadcastAccent(next, channel);
+        if (colorInputRef.current && (!followable || modeRef.current === 'custom')) {
+            colorInputRef.current.dataset.oyisoEffectiveAccent = next;
+        }
+        if (broadcast && (!followable || modeRef.current === 'custom')) broadcastAccent(next, channel);
     }
 
     function handleHexInput(event) {
@@ -359,7 +425,13 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
             const next = normalizeMaintenanceColor(raw, fallback);
             setAccent(next);
             setHsv(hexToHsv(next));
-            if (broadcast) broadcastAccent(next, channel);
+            if (colorInputRef.current) {
+                colorInputRef.current.value = next;
+                if (!followable || modeRef.current === 'custom') {
+                    colorInputRef.current.dataset.oyisoEffectiveAccent = next;
+                }
+            }
+            if (broadcast && (!followable || modeRef.current === 'custom')) broadcastAccent(next, channel);
             queueMicrotask(() => notifyFormChange(colorInputRef.current));
         }
     }
@@ -396,218 +468,258 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
     const canEyeDrop = typeof window !== 'undefined' && typeof window.EyeDropper === 'function';
     const hueColor = hsvToHex(hsv.h, 1, 1);
 
-    return (
-        <div className="oyiso-maintenance-accent-widget">
-            <div className="oyiso-maintenance-accent-row">
-                <input
-                    ref={colorInputRef}
-                    id={field.key}
-                    type="color"
-                    className="screen-reader-text"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    name={field.name}
-                    value={accent}
-                    data-oyiso-maintenance-accent=""
-                    onChange={handleNativeChange}
-                />
-                <div className="oyiso-maintenance-color-presets" role="group" aria-label="预设颜色">
-                    {presets.map(preset => {
-                        const selected = accent === preset.color;
-                        const isLight = colorLuminance(preset.color) > 0.65;
-                        return (
-                            <SettingsTooltip key={preset.color} content={preset.label}>
-                                <button
-                                    type="button"
-                                    className="oyiso-maintenance-color-preset"
-                                    data-oyiso-maintenance-color={preset.color}
-                                    style={{
-                                        '--oyiso-preset-color': preset.color,
-                                        '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
-                                        '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
-                                    }}
-                                    aria-label={preset.label}
-                                    aria-pressed={selected}
-                                    onClick={() => commitColor(preset.color, true)}
-                                >
-                                    {selected ? <Check size={11} strokeWidth={2.8} aria-hidden="true" /> : null}
-                                </button>
-                            </SettingsTooltip>
-                        );
-                    })}
-                </div>
-                <span className="oyiso-accent-divider" aria-hidden="true" />
-                <div className="oyiso-accent-controls">
-                    <div className="oyiso-accent-pill">
-                        <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
-                            <SettingsTooltip content="自定义颜色">
-                                <Popover.Trigger
-                                    type="button"
-                                    className="oyiso-color-swatch-trigger"
-                                    aria-label="选择强调色"
-                                >
-                                    <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
-                                </Popover.Trigger>
-                            </SettingsTooltip>
-                            <Popover.Portal>
-                                <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={10}>
-                                    <Popover.Popup className="oyiso-color-popover" aria-label="自定义强调色">
+    const paletteRow = (
+        <div className="oyiso-maintenance-accent-row">
+            <div className="oyiso-maintenance-color-presets" role="group" aria-label="预设颜色">
+                {presets.map(preset => {
+                    const selected = accent === preset.color;
+                    const isLight = colorLuminance(preset.color) > 0.65;
+                    return (
+                        <SettingsTooltip key={preset.color} content={preset.label}>
+                            <button
+                                type="button"
+                                className="oyiso-maintenance-color-preset"
+                                data-oyiso-maintenance-color={preset.color}
+                                style={{
+                                    '--oyiso-preset-color': preset.color,
+                                    '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                    '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                }}
+                                aria-label={preset.label}
+                                aria-pressed={selected}
+                                onClick={() => commitColor(preset.color, true)}
+                            >
+                                {selected ? <Check size={11} strokeWidth={2.8} aria-hidden="true" /> : null}
+                            </button>
+                        </SettingsTooltip>
+                    );
+                })}
+            </div>
+            <span className="oyiso-accent-divider" aria-hidden="true" />
+            <div className="oyiso-accent-controls">
+                <div className="oyiso-accent-pill">
+                    <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
+                        <SettingsTooltip content="自定义颜色">
+                            <Popover.Trigger
+                                type="button"
+                                className="oyiso-color-swatch-trigger"
+                                aria-label="选择强调色"
+                            >
+                                <span className="oyiso-color-swatch-chip" style={{ backgroundColor: accent }} aria-hidden="true" />
+                            </Popover.Trigger>
+                        </SettingsTooltip>
+                        <Popover.Portal>
+                            <Popover.Positioner className="oyiso-settings-popup-positioner" align="start" sideOffset={8} collisionPadding={10}>
+                                <Popover.Popup className="oyiso-color-popover" aria-label="自定义强调色">
+                                    <div
+                                        ref={boardRef}
+                                        className="oyiso-color-board"
+                                        style={{ backgroundColor: hueColor }}
+                                        role="slider"
+                                        tabIndex={0}
+                                        aria-label="饱和度与亮度"
+                                        aria-valuetext={accent}
+                                        onPointerDown={event => {
+                                            event.preventDefault();
+                                            event.currentTarget.setPointerCapture?.(event.pointerId);
+                                            updateBoardFromPointer(event);
+                                        }}
+                                        onPointerMove={event => {
+                                            if (event.buttons === 1) updateBoardFromPointer(event);
+                                        }}
+                                        onKeyDown={event => {
+                                            const step = event.shiftKey ? 0.1 : 0.03;
+                                            if (event.key === 'ArrowRight') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s + step }); }
+                                            else if (event.key === 'ArrowLeft') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s - step }); }
+                                            else if (event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v + step }); }
+                                            else if (event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v - step }); }
+                                        }}
+                                    >
+                                        <span
+                                            className="oyiso-color-board-thumb"
+                                            style={{
+                                                left: `${hsv.s * 100}%`,
+                                                top: `${(1 - hsv.v) * 100}%`,
+                                                backgroundColor: accent,
+                                            }}
+                                            aria-hidden="true"
+                                        />
+                                    </div>
+                                    <div className="oyiso-color-hue-row">
+                                        {canEyeDrop ? (
+                                            <SettingsTooltip content="屏幕取色">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-color-eyedropper"
+                                                    aria-label="屏幕取色"
+                                                    onClick={handleEyeDropper}
+                                                >
+                                                    <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                </button>
+                                            </SettingsTooltip>
+                                        ) : null}
                                         <div
-                                            ref={boardRef}
-                                            className="oyiso-color-board"
-                                            style={{ backgroundColor: hueColor }}
+                                            ref={hueRef}
+                                            className="oyiso-color-hue-track"
                                             role="slider"
                                             tabIndex={0}
-                                            aria-label="饱和度与亮度"
-                                            aria-valuetext={accent}
+                                            aria-label="色相"
+                                            aria-valuemin={0}
+                                            aria-valuemax={360}
+                                            aria-valuenow={Math.round(hsv.h)}
                                             onPointerDown={event => {
                                                 event.preventDefault();
                                                 event.currentTarget.setPointerCapture?.(event.pointerId);
-                                                updateBoardFromPointer(event);
+                                                updateHueFromPointer(event);
                                             }}
                                             onPointerMove={event => {
-                                                if (event.buttons === 1) updateBoardFromPointer(event);
+                                                if (event.buttons === 1) updateHueFromPointer(event);
                                             }}
                                             onKeyDown={event => {
-                                                const step = event.shiftKey ? 0.1 : 0.03;
-                                                if (event.key === 'ArrowRight') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s + step }); }
-                                                else if (event.key === 'ArrowLeft') { event.preventDefault(); commitHsv({ ...hsv, s: hsv.s - step }); }
-                                                else if (event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v + step }); }
-                                                else if (event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, v: hsv.v - step }); }
+                                                const step = event.shiftKey ? 15 : 5;
+                                                if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h + step }); }
+                                                else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h - step }); }
                                             }}
                                         >
                                             <span
-                                                className="oyiso-color-board-thumb"
-                                                style={{
-                                                    left: `${hsv.s * 100}%`,
-                                                    top: `${(1 - hsv.v) * 100}%`,
-                                                    backgroundColor: accent,
-                                                }}
+                                                className="oyiso-color-hue-thumb"
+                                                style={{ left: `${(hsv.h / 360) * 100}%`, backgroundColor: hueColor }}
                                                 aria-hidden="true"
                                             />
                                         </div>
-                                        <div className="oyiso-color-hue-row">
-                                            {canEyeDrop ? (
-                                                <SettingsTooltip content="屏幕取色">
+                                    </div>
+                                    <div className="oyiso-color-popover-footer">
+                                        <span className="oyiso-color-popover-preview" style={{ backgroundColor: accent }} aria-hidden="true" />
+                                        <SettingsInput
+                                            type="text"
+                                            className="oyiso-color-popover-hex"
+                                            value={hexText}
+                                            maxLength={7}
+                                            aria-label="弹窗色值输入"
+                                            onChange={handleHexInput}
+                                            onBlur={handleHexBlur}
+                                            onKeyDown={event => {
+                                                if (event.key === 'Enter') {
+                                                    event.preventDefault();
+                                                    commitColor(hexText, true);
+                                                }
+                                            }}
+                                        />
+                                    </div>
+                                    <div className="oyiso-color-popover-presets" role="group" aria-label="快捷色板">
+                                        {presets.map(preset => {
+                                            const selected = accent === preset.color;
+                                            const isLight = colorLuminance(preset.color) > 0.65;
+                                            return (
+                                                <SettingsTooltip key={preset.color} content={preset.label}>
                                                     <button
                                                         type="button"
-                                                        className="oyiso-color-eyedropper"
-                                                        aria-label="屏幕取色"
-                                                        onClick={handleEyeDropper}
+                                                        className="oyiso-maintenance-color-preset"
+                                                        style={{
+                                                            '--oyiso-preset-color': preset.color,
+                                                            '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
+                                                            '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
+                                                        }}
+                                                        aria-label={preset.label}
+                                                        aria-pressed={selected}
+                                                        onClick={() => commitColor(preset.color, true)}
                                                     >
-                                                        <Pipette size={14} strokeWidth={1.9} aria-hidden="true" />
+                                                        {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
                                                     </button>
                                                 </SettingsTooltip>
-                                            ) : null}
-                                            <div
-                                                ref={hueRef}
-                                                className="oyiso-color-hue-track"
-                                                role="slider"
-                                                tabIndex={0}
-                                                aria-label="色相"
-                                                aria-valuemin={0}
-                                                aria-valuemax={360}
-                                                aria-valuenow={Math.round(hsv.h)}
-                                                onPointerDown={event => {
-                                                    event.preventDefault();
-                                                    event.currentTarget.setPointerCapture?.(event.pointerId);
-                                                    updateHueFromPointer(event);
-                                                }}
-                                                onPointerMove={event => {
-                                                    if (event.buttons === 1) updateHueFromPointer(event);
-                                                }}
-                                                onKeyDown={event => {
-                                                    const step = event.shiftKey ? 15 : 5;
-                                                    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h + step }); }
-                                                    else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); commitHsv({ ...hsv, h: hsv.h - step }); }
-                                                }}
-                                            >
-                                                <span
-                                                    className="oyiso-color-hue-thumb"
-                                                    style={{ left: `${(hsv.h / 360) * 100}%`, backgroundColor: hueColor }}
-                                                    aria-hidden="true"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="oyiso-color-popover-footer">
-                                            <span className="oyiso-color-popover-preview" style={{ backgroundColor: accent }} aria-hidden="true" />
-                                            <SettingsInput
-                                                type="text"
-                                                className="oyiso-color-popover-hex"
-                                                value={hexText}
-                                                maxLength={7}
-                                                aria-label="弹窗色值输入"
-                                                onChange={handleHexInput}
-                                                onBlur={handleHexBlur}
-                                                onKeyDown={event => {
-                                                    if (event.key === 'Enter') {
-                                                        event.preventDefault();
-                                                        commitColor(hexText, true);
-                                                    }
-                                                }}
-                                            />
-                                        </div>
-                                        <div className="oyiso-color-popover-presets" role="group" aria-label="快捷色板">
-                                            {presets.map(preset => {
-                                                const selected = accent === preset.color;
-                                                const isLight = colorLuminance(preset.color) > 0.65;
-                                                return (
-                                                    <SettingsTooltip key={preset.color} content={preset.label}>
-                                                        <button
-                                                            type="button"
-                                                            className="oyiso-maintenance-color-preset"
-                                                            style={{
-                                                                '--oyiso-preset-color': preset.color,
-                                                                '--oyiso-preset-check': isLight ? '#111827' : '#ffffff',
-                                                                '--oyiso-preset-ring': isLight ? '#64748b' : preset.color,
-                                                            }}
-                                                            aria-label={preset.label}
-                                                            aria-pressed={selected}
-                                                            onClick={() => commitColor(preset.color, true)}
-                                                        >
-                                                            {selected ? <Check size={10} strokeWidth={2.8} aria-hidden="true" /> : null}
-                                                        </button>
-                                                    </SettingsTooltip>
-                                                );
-                                            })}
-                                        </div>
-                                    </Popover.Popup>
-                                </Popover.Positioner>
-                            </Popover.Portal>
-                        </Popover.Root>
-                        <SettingsInput
-                            type="text"
-                            className="oyiso-accent-pill-hex"
-                            value={hexText}
-                            maxLength={7}
-                            pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?"
-                            aria-label="强调色色值"
-                            data-oyiso-maintenance-accent-hex=""
-                            onChange={handleHexInput}
-                            onBlur={handleHexBlur}
-                            onKeyDown={event => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    commitColor(hexText, true);
-                                }
-                            }}
-                        />
-                    </div>
-                    <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
-                        <SettingsButton
-                            variant="secondary"
-                            iconOnly
-                            className="oyiso-accent-reset-btn"
-                            aria-label="恢复默认颜色"
-                            data-oyiso-color-reset=""
-                            disabled={accent === fallback}
-                            onClick={() => commitColor(fallback, true)}
-                        >
-                            <RotateCcw size={14} strokeWidth={1.9} aria-hidden="true" />
-                        </SettingsButton>
-                    </SettingsTooltip>
+                                            );
+                                        })}
+                                    </div>
+                                </Popover.Popup>
+                            </Popover.Positioner>
+                        </Popover.Portal>
+                    </Popover.Root>
+                    <SettingsInput
+                        type="text"
+                        className="oyiso-accent-pill-hex"
+                        value={hexText}
+                        maxLength={7}
+                        pattern="#[a-fA-F0-9]{3}([a-fA-F0-9]{3})?"
+                        aria-label="强调色色值"
+                        data-oyiso-maintenance-accent-hex=""
+                        onChange={handleHexInput}
+                        onBlur={handleHexBlur}
+                        onKeyDown={event => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                commitColor(hexText, true);
+                            }
+                        }}
+                    />
                 </div>
+                <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
+                    <SettingsButton
+                        variant="secondary"
+                        iconOnly
+                        className="oyiso-accent-reset-btn"
+                        aria-label="恢复默认颜色"
+                        data-oyiso-color-reset=""
+                        disabled={accent === fallback}
+                        onClick={() => commitColor(fallback, true)}
+                    >
+                        <RotateCcw size={14} strokeWidth={1.9} aria-hidden="true" />
+                    </SettingsButton>
+                </SettingsTooltip>
             </div>
+        </div>
+    );
+
+    return (
+        <div className="oyiso-maintenance-accent-widget" data-accent-mode={followable ? mode : 'custom'}>
+            {followable && modeName ? (
+                <input
+                    ref={modeInputRef}
+                    type="hidden"
+                    name={modeName}
+                    value={mode}
+                    data-oyiso-accent-mode=""
+                />
+            ) : null}
+            <input
+                ref={colorInputRef}
+                id={field.key}
+                type="color"
+                className="screen-reader-text"
+                tabIndex={-1}
+                aria-hidden="true"
+                name={field.name}
+                value={accent}
+                data-oyiso-maintenance-accent=""
+                data-oyiso-effective-accent={effectiveAccent}
+                onChange={handleNativeChange}
+            />
+            {followable ? (
+                <div className="oyiso-accent-mode-bar">
+                    <SettingsSegmentedControl
+                        className="oyiso-accent-mode-control"
+                        ariaLabel="强调色模式"
+                        value={mode}
+                        onValueChange={selectMode}
+                        items={[
+                            { value: 'follow', label: '跟随全局' },
+                            { value: 'custom', label: '自定义' },
+                        ]}
+                    />
+                    {mode === 'follow' ? (
+                        <span className="oyiso-accent-follow-chip" data-oyiso-follow-color={brandColor}>
+                            <span className="oyiso-accent-follow-dot" style={{ backgroundColor: brandColor }} aria-hidden="true" />
+                            <span>{brandColor}</span>
+                        </span>
+                    ) : null}
+                </div>
+            ) : null}
+            {followable ? (
+                <div className="oyiso-accent-custom-drawer" data-open={mode === 'custom' ? 'true' : 'false'}>
+                    <div className="oyiso-accent-custom-drawer-inner" aria-hidden={mode !== 'custom' ? 'true' : undefined}>
+                        {paletteRow}
+                    </div>
+                </div>
+            ) : paletteRow}
         </div>
     );
 }
@@ -714,7 +826,9 @@ export function CheckoutMaintenancePreviewWidget({ data, revertEpoch = 0 }) {
         for (const fieldName of fields) {
             const input = document.querySelector(`[name="${settingsRoot}[${fieldName}]"]`);
             const editor = (fieldName === 'message' || fieldName === 'confirm_message') && input && window.tinymce && window.tinymce.get(input.id);
-            const raw = editor && !editor.isHidden() ? editor.getContent() : input?.value;
+            const raw = editor && !editor.isHidden()
+                ? editor.getContent()
+                : (fieldName === 'accent' && input?.dataset?.oyisoEffectiveAccent ? input.dataset.oyisoEffectiveAccent : input?.value);
             result[fieldName] = (typeof raw === 'string' && raw.trim()) ? raw.trim() : defaults[fieldName];
         }
         return result;

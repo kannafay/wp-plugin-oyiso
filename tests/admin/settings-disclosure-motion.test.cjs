@@ -4177,10 +4177,14 @@ test('Admin accent picker live-previews custom CSS vars on root, clears on defau
                 widget: 'color-picker',
                 title: '强调色',
                 value: '#111827',
-                default: '#111827',
+                default: '#3858e9',
                 widget_data: {
                     channel: 'swatches',
-                    default: '#111827',
+                    followable: true,
+                    modeField: 'accent_mode',
+                    mode: 'follow',
+                    brandColor: '#3858e9',
+                    default: '#3858e9',
                     presets: [
                         { color: '#111827', label: '曜石黑' },
                         { color: '#e11d48', label: '绯红' },
@@ -4230,8 +4234,9 @@ test('Admin accent picker live-previews custom CSS vars on root, clears on defau
                 data: {
                     notice: '设置已保存',
                     errors: {},
+                    storefront_brand_accent: '#e11d48',
                     synced_options: {
-                        oyiso_wc_variation_swatches_options: { accent_color: '#e11d48' },
+                        oyiso_wc_variation_swatches_options: { accent_mode: 'follow', accent_color: '#e11d48' },
                     },
                     storefront_accent_defaults: {
                         'oyiso[oyiso_wc_variation_swatches_options][accent_color]': '#e11d48',
@@ -4244,8 +4249,21 @@ test('Admin accent picker live-previews custom CSS vars on root, clears on defau
     saveBtn.click();
     await settle(50);
 
+    const swatchWrap = f.document.querySelector('[data-setting-control="oyiso-setting-swatch-accent"] .oyiso-maintenance-accent-widget');
     const swatchColorInput = f.document.querySelector('[name="oyiso[oyiso_wc_variation_swatches_options][accent_color]"]');
-    assert.equal(swatchColorInput?.value, '#e11d48', 'save with synced_options immediately updates storefront accent picker without reload');
+    const swatchModeInput = f.document.querySelector('[name="oyiso[oyiso_wc_variation_swatches_options][accent_mode]"]');
+    assert.equal(swatchModeInput?.value, 'follow', 'followable storefront accent defaults to follow mode');
+    assert.equal(swatchWrap?.querySelector('[data-oyiso-follow-color]')?.getAttribute('data-oyiso-follow-color'), '#e11d48', 'save updates follow chip brand color live without reload');
+    assert.equal(swatchColorInput?.dataset?.oyisoEffectiveAccent, '#e11d48', 'effective accent reflects updated global brand color in follow mode');
+    assert.equal(swatchWrap?.querySelector('.oyiso-accent-custom-drawer')?.getAttribute('data-open'), 'false', 'custom palette stays collapsed in follow mode');
+
+    // Switch storefront module accent to custom mode -> expands drawer and broadcasts custom accent
+    const customModeBtn = [...swatchWrap.querySelectorAll('button')].find(btn => btn.textContent.includes('自定义'));
+    assert.ok(customModeBtn, 'storefront accent widget renders 自定义 mode toggle');
+    customModeBtn.click();
+    await settle(40);
+    assert.equal(swatchModeInput?.value, 'custom', 'clicking 自定义 updates hidden accent_mode input');
+    assert.equal(swatchWrap?.querySelector('.oyiso-accent-custom-drawer')?.getAttribute('data-open'), 'true', 'custom palette drawer opens smoothly in custom mode');
     const swatchResetBtn = f.document.querySelector('[data-setting-control="oyiso-setting-swatch-accent"] [data-oyiso-color-reset]');
     assert.equal(swatchResetBtn?.disabled, true, 'storefront accent reset button recognizes new global brand color as default');
 });

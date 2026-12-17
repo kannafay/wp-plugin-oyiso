@@ -54,6 +54,7 @@ final class Oyiso_Compliance_Popup
             'cookie_remember_days' => 180,
             'template' => 'default',
             'theme' => 'light',
+            'accent_mode' => 'follow',
             'accent' => self::defaultAccentColor(),
             'bypass_role' => 'off',
             'excluded_pages' => [],
@@ -106,7 +107,11 @@ final class Oyiso_Compliance_Popup
     public static function getSettings(): array
     {
         $options = get_option('oyiso', []);
-        return self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+        $settings = self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+        if (($settings['accent_mode'] ?? 'follow') === 'follow') {
+            $settings['accent'] = self::defaultAccentColor();
+        }
+        return $settings;
     }
 
     /** @return array<string, mixed> */
@@ -150,6 +155,10 @@ final class Oyiso_Compliance_Popup
         if (in_array($theme, ['light', 'dark'], true)) {
             $settings['theme'] = $theme;
         }
+
+        $settings['accent_mode'] = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::resolveStorefrontAccentMode($value, 'accent', '#18181b')
+            : (in_array(trim((string) ($value['accent_mode'] ?? '')), ['follow', 'custom'], true) ? trim((string) $value['accent_mode']) : 'follow');
 
         if (is_string($value['accent'] ?? null)) {
             $accent = sanitize_hex_color(trim($value['accent']));
@@ -541,8 +550,10 @@ final class Oyiso_Compliance_Popup
     /** @return array<string, mixed> */
     public static function accentWidgetData(): array
     {
-        return [
-            'default' => self::defaultAccentColor(),
+        $meta = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::storefrontAccentWidgetMeta(self::OPTION_SETTINGS, 'accent', '#18181b')
+            : ['default' => self::defaultAccentColor()];
+        return $meta + [
             'channel' => 'compliance',
             'presets' => [
                 ['color' => '#18181b', 'label' => '默认曜石'],

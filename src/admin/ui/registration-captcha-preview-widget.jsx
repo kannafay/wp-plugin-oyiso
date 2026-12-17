@@ -215,8 +215,9 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
             ? (secretVal !== '__oyiso_secret_clear__' && (secretVal !== '' || secretEl.dataset?.hasSecret === '1'))
             : Boolean(initial.has_secret_key);
         const accentEl = findField('builtin_accent');
-        const rawAccent = accentEl && typeof accentEl.value === 'string' && accentEl.value !== ''
-            ? accentEl.value
+        const accentRawVal = accentEl?.dataset?.oyisoEffectiveAccent || accentEl?.value;
+        const rawAccent = typeof accentRawVal === 'string' && accentRawVal !== ''
+            ? accentRawVal
             : (initial.builtin_accent || DEFAULT_ACCENT);
         return {
             provider: readEnum('provider', initial.provider || 'builtin'),

@@ -91,6 +91,34 @@ try {
     $check(Oyiso_Compliance_Popup::accentWidgetData()['default'] === '#e11d48', 'Compliance popup widget default follows custom brand color.');
     $check(Oyiso_WC_Checkout_Maintenance::accentWidgetData()['default'] === '#e11d48', 'Checkout maintenance widget default follows custom brand color.');
     $check(Oyiso_Registration_Captcha::accentWidgetData()['default'] === '#e11d48', 'Registration captcha widget default follows custom brand color.');
+    $check(
+        !empty(Oyiso_WC_Variation_Swatches::accentWidgetData()['followable'])
+        && !empty(Oyiso_WC_Post_Product_Cards::accentWidgetData()['followable'])
+        && !empty(Oyiso_Compliance_Popup::accentWidgetData()['followable'])
+        && !empty(Oyiso_WC_Checkout_Maintenance::accentWidgetData()['followable'])
+        && !empty(Oyiso_Registration_Captcha::accentWidgetData()['followable']),
+        'All 5 storefront module accent widgets advertise followable mode.'
+    );
+
+    // Explicit follow mode overrides stored custom hex at runtime while preserving custom color in storage
+    update_option('oyiso', [
+        'oyiso_admin_accent_color' => '#0f766e',
+        'oyiso_compliance_popup_options' => ['accent_mode' => 'follow', 'accent' => '#e11d48'],
+        'oyiso_wc_checkout_maintenance_options' => ['accent_mode' => 'custom', 'accent' => '#a36616'],
+    ]);
+    $check(Oyiso_Compliance_Popup::getSettings()['accent'] === '#0f766e', 'Follow mode resolves compliance accent to live global brand color.');
+    $check(Oyiso_Compliance_Popup::accentWidgetData()['mode'] === 'follow', 'Follow mode exposes mode=follow in widget data.');
+    $check(Oyiso_WC_Checkout_Maintenance::getSettings()['accent'] === '#a36616', 'Explicit custom mode preserves factory amber override.');
+    $check(Oyiso_WC_Checkout_Maintenance::accentWidgetData()['mode'] === 'custom', 'Explicit custom mode exposes mode=custom in widget data.');
+
+    // Legacy saved untouched factory color without accent_mode migrates cleanly to follow
+    update_option('oyiso', [
+        'oyiso_admin_accent_color' => '#0f766e',
+        'oyiso_compliance_popup_options' => ['accent' => '#18181b'],
+        'oyiso_wc_variation_swatches_options' => ['accent_color' => '#16a34a'],
+    ]);
+    $check(Oyiso_Compliance_Popup::accentWidgetData()['mode'] === 'follow' && Oyiso_Compliance_Popup::getSettings()['accent'] === '#0f766e', 'Legacy untouched factory accent migrates to follow global.');
+    $check(Oyiso_WC_Variation_Swatches::accentWidgetData()['mode'] === 'custom' && Oyiso_WC_Variation_Swatches::getSettings()['accent_color'] === '#16a34a', 'Legacy customized accent migrates to custom mode without data loss.');
 
     // Sync cascade in follow_admin mode: changing admin accent #3858e9 -> #0f766e cascades to following modules, preserves custom #16a34a
     $followPrev = [

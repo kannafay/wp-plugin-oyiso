@@ -36,6 +36,7 @@ final class Oyiso_WC_Checkout_Maintenance
             'mode' => 'block',
             'template' => 'default',
             'theme' => 'light',
+            'accent_mode' => 'follow',
             'accent' => self::defaultAccentColor(),
             'title' => oyiso_t('Checkout is under maintenance'),
             'message' => oyiso_t('Checkout is currently under maintenance. Please try placing your order again later.'),
@@ -91,7 +92,11 @@ final class Oyiso_WC_Checkout_Maintenance
     public static function getSettings(): array
     {
         $options = get_option('oyiso', []);
-        return self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+        $settings = self::sanitizeSettings(is_array($options) ? ($options[self::OPTION_SETTINGS] ?? []) : []);
+        if (($settings['accent_mode'] ?? 'follow') === 'follow') {
+            $settings['accent'] = self::defaultAccentColor();
+        }
+        return $settings;
     }
 
     /** @return array{mode: string, template: string, theme: string, accent: string, title: string, message: string, button: string, confirm_title: string, confirm_message: string, confirm_button: string, confirm_cancel_button: string} */
@@ -122,6 +127,10 @@ final class Oyiso_WC_Checkout_Maintenance
         if (in_array($rawTheme, ['light', 'dark'], true)) {
             $settings['theme'] = $rawTheme;
         }
+        $settings['accent_mode'] = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::resolveStorefrontAccentMode($value, 'accent', '#a36616')
+            : (in_array(trim((string) ($value['accent_mode'] ?? '')), ['follow', 'custom'], true) ? trim((string) $value['accent_mode']) : 'follow');
+
         if (is_string($value['accent'] ?? null)) {
             $accent = sanitize_hex_color(trim($value['accent']));
             if ($accent) {
@@ -278,11 +287,13 @@ final class Oyiso_WC_Checkout_Maintenance
         ];
     }
 
-    /** @return array{default: string, presets: list<array{color: string, label: string}>} */
+    /** @return array<string, mixed> */
     public static function accentWidgetData(): array
     {
-        return [
-            'default' => self::getDefaults()['accent'],
+        $meta = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::storefrontAccentWidgetMeta(self::OPTION_SETTINGS, 'accent', '#a36616')
+            : ['default' => self::defaultAccentColor()];
+        return $meta + [
             'presets' => [
                 ['color' => '#a36616', 'label' => '默认琥珀'],
                 ['color' => '#18181b', 'label' => '曜石黑'],

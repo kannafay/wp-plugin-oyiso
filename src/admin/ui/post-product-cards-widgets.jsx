@@ -278,7 +278,7 @@ export function PostProductCardsPreviewWidget({ data, revertEpoch = 0 }) {
         for (const name of textFields) {
             const input = document.querySelector(`[name="${settingsRoot}[${name}]"]`);
             if (!input) continue;
-            const raw = String(input.value ?? '').trim();
+            const raw = String((name === 'accent' && input.dataset?.oyisoEffectiveAccent) ? input.dataset.oyisoEffectiveAccent : (input.value ?? '')).trim();
             next[name] = raw !== '' || allowBlank.has(name) ? raw : defaults[name];
         }
         const boolFields = ['show_price', 'show_attributes', 'show_excerpt'];

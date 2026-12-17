@@ -81,6 +81,7 @@ final class Oyiso_Registration_Captcha
             'provider' => 'builtin',
             'builtin_mode' => 'slider',
             'builtin_theme' => 'light',
+            'accent_mode' => 'follow',
             'builtin_accent' => self::defaultBuiltinAccent(),
             'language' => 'site',
             'turnstile_site_key' => '',
@@ -133,6 +134,9 @@ final class Oyiso_Registration_Captcha
             'provider' => $enum('provider', ['builtin', 'turnstile']),
             'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
             'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
+            'accent_mode' => class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::resolveStorefrontAccentMode($raw, 'builtin_accent', self::DEFAULT_BUILTIN_ACCENT)
+                : $enum('accent_mode', ['follow', 'custom']),
             'builtin_accent' => self::normalizeHexColor($raw['builtin_accent'] ?? null, (string) $defaults['builtin_accent']),
             'language' => $enum('language', array_keys(self::LANGUAGE_OPTIONS)),
             'turnstile_site_key' => $cleanKey('turnstile_site_key'),
@@ -160,7 +164,11 @@ final class Oyiso_Registration_Captcha
             $saved = get_option('oyiso', []);
             $options = is_array($saved) ? $saved : [];
         }
-        return self::sanitizeSettings($options[self::OPTION_SETTINGS] ?? []);
+        $settings = self::sanitizeSettings($options[self::OPTION_SETTINGS] ?? []);
+        if (($settings['accent_mode'] ?? 'follow') === 'follow') {
+            $settings['builtin_accent'] = self::defaultBuiltinAccent();
+        }
+        return $settings;
     }
 
     /** @return list<array<string, mixed>> */
@@ -752,8 +760,10 @@ final class Oyiso_Registration_Captcha
     /** @return array<string, mixed> */
     public static function accentWidgetData(): array
     {
-        return [
-            'default' => self::defaultBuiltinAccent(),
+        $meta = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::storefrontAccentWidgetMeta(self::OPTION_SETTINGS, 'builtin_accent', self::DEFAULT_BUILTIN_ACCENT)
+            : ['default' => self::defaultBuiltinAccent()];
+        return $meta + [
             'channel' => 'captcha',
             'presets' => [
                 ['color' => '#3858e9', 'label' => '钴蓝'],

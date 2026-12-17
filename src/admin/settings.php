@@ -2902,6 +2902,7 @@ final class Oyiso_Admin_Settings
         if (class_exists('Oyiso_General_Settings')) {
             $afterBrand = Oyiso_General_Settings::storefrontBrandAccent($options);
             if ($beforeBrand !== $afterBrand || $operation !== 'save') {
+                $payload['storefront_brand_accent'] = $afterBrand;
                 $payload['storefront_accent_defaults'] = Oyiso_General_Settings::storefrontAccentDefaults($options);
             }
             if ($beforeBrand !== $afterBrand && in_array($operation, ['save', 'reset_fields'], true)) {
