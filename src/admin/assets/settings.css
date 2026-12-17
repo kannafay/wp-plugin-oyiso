@@ -7622,7 +7622,7 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     pointer-events: none;
 }
 
-body:has(#oyiso-agent-launcher-wrap:not([hidden])) .oyiso-settings-toasts {
+body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-right"]) .oyiso-settings-toasts {
     inset-block-end: 82px;
 }
 

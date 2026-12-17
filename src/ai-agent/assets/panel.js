@@ -334,6 +334,14 @@
         return { maxX: Math.max(0, w - launcherWidth), minY: Math.min(top, Math.max(0, h - launcherHeight)), maxY: Math.max(0, h - launcherHeight), gap };
     }
 
+    function syncLauncherCorner(x, y) {
+        const { w, h } = viewport();
+        const inBottomRight = (x + launcherWidth) > Math.max(0, w - 364)
+            && (y + launcherHeight) > Math.max(0, h - 84);
+        if (inBottomRight) wrapper.dataset.agentCorner = 'bottom-right';
+        else delete wrapper.dataset.agentCorner;
+    }
+
     function placeLauncher() {
         const { maxX, minY, maxY, gap } = launcherBounds();
         let x = position ? position.x * maxX : Math.max(0, maxX - gap);
@@ -346,6 +354,7 @@
         wrapper.style.top = `${Math.round(y)}px`;
         if (position?.edge) wrapper.dataset.agentEdge = position.edge;
         else delete wrapper.dataset.agentEdge;
+        syncLauncherCorner(x, y);
         return { x, y };
     }
 
@@ -363,6 +372,7 @@
             wrapper.style.left = `${Math.round(x)}px`;
             wrapper.style.top = `${Math.round(y)}px`;
             delete wrapper.dataset.agentEdge;
+            syncLauncherCorner(x, y);
             return;
         }
         placeLauncher();

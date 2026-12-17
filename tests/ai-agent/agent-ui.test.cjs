@@ -4704,3 +4704,29 @@ test('notice toast floats without shifting chat, retains content during exit, au
     assert.match(css, /\.oyiso-agent\s+\.oyiso-agent-notice\s*\{[\s\S]*?position:\s*absolute;/);
     assert.match(css, /\.oyiso-agent\s+\.oyiso-agent-notice\[hidden\]\s*\{[\s\S]*?display:\s*flex\s*!important;/);
 });
+
+test('launcher only flags data-agent-corner=bottom-right when actually overlapping bottom-right toast area', async t => {
+    // Default untouched launcher sits at bottom-right -> flags bottom-right corner
+    const fDefault = fixture(t, undefined, {}, undefined, { closed: true });
+    await settle();
+    assert.equal(fDefault.$('#oyiso-agent-launcher-wrap').dataset.agentCorner, 'bottom-right');
+
+    // Docked mid-right edge launcher does not occupy bottom-right -> toast stays anchored at bottom 24px
+    const posKey = 'oyiso-agent:1:/wp-json/oyiso-agent/v1/:position';
+    const fDocked = fixture(
+        t,
+        undefined,
+        {},
+        window => window.localStorage.setItem(posKey, JSON.stringify({ x: 1, y: 0.55, edge: 'right' })),
+        { closed: true }
+    );
+    await settle();
+    assert.equal(fDocked.$('#oyiso-agent-launcher-wrap').dataset.agentEdge, 'right');
+    assert.equal(fDocked.$('#oyiso-agent-launcher-wrap').dataset.agentCorner, undefined);
+
+    const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
+    assert.match(
+        settingsCss,
+        /body:has\(#oyiso-agent-launcher-wrap:not\(\[hidden\]\)\[data-agent-corner="bottom-right"\]\)\s*\.oyiso-settings-toasts/
+    );
+});
