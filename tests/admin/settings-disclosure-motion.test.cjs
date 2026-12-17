@@ -4339,9 +4339,10 @@ test('SettingsSegmentedTabs updates left/right fade masks, converts wheel scroll
     list.dispatchEvent(wheelAtEnd);
     assert.equal(wheelAtEnd.defaultPrevented, false, 'wheel at right boundary passes through to page scroll');
 
-    // CSS contract: segmented fade masks & narrow top-bottom stacking breakpoint exist
+    // CSS contract: segmented fade masks, early drawer float (<=1020px), & narrow top-bottom stacking breakpoint exist
     const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
     assert.match(settingsCss, /@property --oyiso-seg-fade-left/);
     assert.match(settingsCss, /\.oyiso-segmented\[data-fade-left="true"\]/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*1120px\)[\s\S]*?\.oyiso-setting\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*1020px\)[\s\S]*?\.oyiso-settings-nav\s*\{[\s\S]*?display:\s*none;/);
 });
