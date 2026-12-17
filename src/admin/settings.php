@@ -284,6 +284,9 @@ final class Oyiso_Admin_Settings
 
         // 插件管理（常规、备份与更新）
         $generalTags = [];
+        if (($values['oyiso_admin_accent_mode'] ?? 'wordpress') === 'custom' || ($values['oyiso_storefront_accent_mode'] ?? 'off') === 'custom') {
+            $generalTags[] = '自定义配色';
+        }
         if ($on('oyiso_trust_proxy_headers')) {
             $generalTags[] = '反代 IP';
         }
@@ -2717,6 +2720,7 @@ final class Oyiso_Admin_Settings
     {
         $fields = self::fields();
         $options = self::options();
+        $previousOptions = $options;
         $errors = [];
         if ($operation === 'reset_page') {
             [, $pages] = self::layout();
@@ -2780,6 +2784,9 @@ final class Oyiso_Admin_Settings
                 $appliedCount++;
             }
             if ($appliedCount > 0) {
+                if (class_exists('Oyiso_General_Settings')) {
+                    $options = Oyiso_General_Settings::syncStorefrontBrandTargets($options, $previousOptions);
+                }
                 $options = apply_filters('oyiso_settings_save', $options);
                 if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
                     return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
@@ -2821,6 +2828,9 @@ final class Oyiso_Admin_Settings
             return new WP_Error('oyiso_settings_operation', '设置操作无效。', ['status' => 400]);
         }
 
+        if (class_exists('Oyiso_General_Settings')) {
+            $options = Oyiso_General_Settings::syncStorefrontBrandTargets($options, $previousOptions);
+        }
         $options = apply_filters('oyiso_settings_save', $options);
         if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
             return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
@@ -2874,6 +2884,9 @@ final class Oyiso_Admin_Settings
         if ($operation === 'reset_fields' && (!is_array($incoming) || !$incoming)) {
             wp_send_json_error(['error' => '未指定要重置的配置项。'], 400);
         }
+        $beforeBrand = class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::storefrontBrandAccent(self::options())
+            : '';
         $result = self::save($operation, $page, $incoming);
         if (is_wp_error($result)) {
             wp_send_json_error(['error' => $result->get_error_message()], (int) $result->get_error_data()['status']);
@@ -2884,6 +2897,24 @@ final class Oyiso_Admin_Settings
             'overview' => self::overview($options, true),
             'onboarding' => self::onboardingState($options),
         ];
+        if (class_exists('Oyiso_General_Settings')) {
+            $afterBrand = Oyiso_General_Settings::storefrontBrandAccent($options);
+            if ($beforeBrand !== $afterBrand || $operation !== 'save') {
+                $payload['storefront_accent_defaults'] = Oyiso_General_Settings::storefrontAccentDefaults($options);
+            }
+            if ($beforeBrand !== $afterBrand && in_array($operation, ['save', 'reset_fields'], true)) {
+                $syncedOptions = [];
+                foreach (Oyiso_General_Settings::STOREFRONT_ACCENT_TARGETS as $target) {
+                    $optKey = $target['option'];
+                    if (isset($options[$optKey]) && is_array($options[$optKey])) {
+                        $syncedOptions[$optKey] = $options[$optKey];
+                    }
+                }
+                if ($syncedOptions !== []) {
+                    $payload['synced_options'] = $syncedOptions;
+                }
+            }
+        }
         if ($operation !== 'save') {
             $payload['options'] = class_exists('Oyiso_Secrets')
                 ? Oyiso_Secrets::redactOptionsForClient($options)

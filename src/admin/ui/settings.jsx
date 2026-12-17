@@ -909,7 +909,7 @@ function UnsavedChangesPopover({ items, activeSection, saving, onLocate, onRever
     );
 }
 
-function applyOptionsToFields(previous, options) {
+function applyOptionsToFields(previous, options, accentDefaults = null) {
     if (!options || typeof options !== 'object') return previous;
     const savedNamespaces = new Set((Array.isArray(options.agent_mcp_namespaces) ? options.agent_mcp_namespaces : []).filter(Boolean));
     return previous.map(field => {
@@ -930,7 +930,14 @@ function applyOptionsToFields(previous, options) {
             };
         }
         const nextValue = readByName(options, field.name);
-        if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
+        const syncedDefault = accentDefaults && typeof field.name === 'string' && typeof accentDefaults[field.name] === 'string'
+            ? accentDefaults[field.name]
+            : null;
+        if (
+            field.widget === 'checkout-maintenance-template'
+            || field.widget === 'compliance-popup-template'
+            || field.widget === 'post-product-cards-template'
+        ) {
             const themeName = typeof field.name === 'string'
                 ? field.name.replace(/\[template\]$/, '[theme]')
                 : 'oyiso[oyiso_wc_checkout_maintenance_options][theme]';
@@ -951,12 +958,19 @@ function applyOptionsToFields(previous, options) {
                 },
             };
         }
+        const withDefault = syncedDefault
+            ? {
+                ...field,
+                default: syncedDefault,
+                ...(field.widget_data ? { widget_data: { ...field.widget_data, default: syncedDefault } } : {}),
+            }
+            : field;
         if (nextValue === undefined) {
-            return typeof field.name === 'string' && field.name.startsWith('oyiso[') && Object.hasOwn(field, 'default')
-                ? { ...field, value: field.default }
-                : field;
+            return typeof withDefault.name === 'string' && withDefault.name.startsWith('oyiso[') && Object.hasOwn(withDefault, 'default')
+                ? { ...withDefault, value: withDefault.default }
+                : withDefault;
         }
-        return { ...field, value: nextValue };
+        return { ...withDefault, value: nextValue };
     });
 }
 
@@ -1007,6 +1021,43 @@ function SettingsToasts() {
             </Toast.Viewport>
         </Toast.Portal>
     );
+}
+
+function applyAdminAccentRoot(mode, hex) {
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    if (!root) return;
+    const vars = [
+        '--oyiso-custom-primary',
+        '--oyiso-custom-primary-hover',
+        '--oyiso-custom-primary-active',
+        '--oyiso-custom-primary-soft',
+        '--oyiso-custom-ring',
+    ];
+    const clean = typeof hex === 'string' ? hex.trim().toLowerCase() : '';
+    if (mode !== 'custom' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(clean)) {
+        for (const key of vars) root.style.removeProperty(key);
+        return;
+    }
+    const norm = clean.length === 4
+        ? '#' + clean.slice(1).split('').map(ch => ch + ch).join('')
+        : clean;
+    const r = parseInt(norm.slice(1, 3), 16);
+    const g = parseInt(norm.slice(3, 5), 16);
+    const b = parseInt(norm.slice(5, 7), 16);
+    const toLinear = ch => {
+        const v = ch / 255;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+    const clampByte = v => Math.max(0, Math.min(255, Math.round(v)));
+    const makeHex = (nr, ng, nb) => '#' + [nr, ng, nb].map(v => clampByte(v).toString(16).padStart(2, '0')).join('');
+    const hover = lum < 0.04 ? makeHex(r + 22, g + 22, b + 22) : makeHex(r * 0.88, g * 0.88, b * 0.88);
+    const active = lum < 0.04 ? makeHex(r + 36, g + 36, b + 36) : makeHex(r * 0.78, g * 0.78, b * 0.78);
+    root.style.setProperty('--oyiso-custom-primary', norm);
+    root.style.setProperty('--oyiso-custom-primary-hover', hover);
+    root.style.setProperty('--oyiso-custom-primary-active', active);
+    root.style.setProperty('--oyiso-custom-primary-soft', `rgba(${r}, ${g}, ${b}, 0.1)`);
+    root.style.setProperty('--oyiso-custom-ring', `rgba(${r}, ${g}, ${b}, 0.22)`);
 }
 
 function syncAdminBarMenu(adminBar) {
@@ -1961,6 +2012,39 @@ function Settings({ schema, config, form }) {
         });
     }
 
+    const syncAdminAccent = useCallback((overrideHex = null) => {
+        const modeEl = form.querySelector('[name="oyiso[oyiso_admin_accent_mode]"]');
+        if (!modeEl) return;
+        const mode = String(modeEl.value || 'wordpress');
+        const colorEl = form.querySelector('[name="oyiso[oyiso_admin_accent_color]"]');
+        const hex = typeof overrideHex === 'string' ? overrideHex : String(colorEl?.value || '');
+        applyAdminAccentRoot(mode, hex);
+    }, [form]);
+
+    useEffect(() => {
+        const onAdminAccentPreview = event => syncAdminAccent(typeof event?.detail === 'string' ? event.detail : null);
+        const onFormAccentChange = event => {
+            const name = event?.target?.name;
+            if (name === 'oyiso[oyiso_admin_accent_mode]' || name === 'oyiso[oyiso_admin_accent_color]') {
+                syncAdminAccent();
+            }
+        };
+        const onRestored = () => syncAdminAccent();
+        syncAdminAccent();
+        form.addEventListener('change', onFormAccentChange);
+        document.addEventListener('oyiso-admin-accent-accent-preview', onAdminAccentPreview);
+        document.addEventListener('oyiso-settings-restored', onRestored);
+        return () => {
+            form.removeEventListener('change', onFormAccentChange);
+            document.removeEventListener('oyiso-admin-accent-accent-preview', onAdminAccentPreview);
+            document.removeEventListener('oyiso-settings-restored', onRestored);
+        };
+    }, [form, syncAdminAccent]);
+
+    useEffect(() => {
+        syncAdminAccent();
+    }, [syncAdminAccent, revertEpoch, singleRevertTick]);
+
     useEffect(() => {
         const notice = event => addToast({ id: 'settings-action', title: event.detail, type: 'success', timeout: 2800 });
         document.addEventListener('oyiso-settings-notice', notice);
@@ -1992,9 +2076,26 @@ function Settings({ schema, config, form }) {
             }
             const invalid = result.data.errors || {};
             const rejected = Object.keys(invalid);
+            const accentDefaults = result.data.storefront_accent_defaults && typeof result.data.storefront_accent_defaults === 'object'
+                ? result.data.storefront_accent_defaults
+                : null;
             if (operation === 'save' && rejected.length === 0 && snapshot) {
-                baselineSettingsRef.current = snapshot;
-                baselineSnapshot.current = JSON.stringify(snapshot);
+                const syncedOptions = result.data.synced_options && typeof result.data.synced_options === 'object'
+                    ? result.data.synced_options
+                    : null;
+                const effectiveSnapshot = syncedOptions ? { ...snapshot } : snapshot;
+                if (syncedOptions) {
+                    for (const [optKey, optValue] of Object.entries(syncedOptions)) {
+                        if (optValue && typeof optValue === 'object' && !Array.isArray(optValue)
+                            && effectiveSnapshot[optKey] && typeof effectiveSnapshot[optKey] === 'object' && !Array.isArray(effectiveSnapshot[optKey])) {
+                            effectiveSnapshot[optKey] = { ...effectiveSnapshot[optKey], ...optValue };
+                        } else {
+                            effectiveSnapshot[optKey] = optValue;
+                        }
+                    }
+                }
+                baselineSettingsRef.current = effectiveSnapshot;
+                baselineSnapshot.current = JSON.stringify(effectiveSnapshot);
                 if (window.tinymce?.editors?.length) {
                     for (const editor of window.tinymce.editors) {
                         const textarea = editor.getElement?.();
@@ -2003,22 +2104,26 @@ function Settings({ schema, config, form }) {
                         }
                     }
                 }
-                const nextFields = applyOptionsToFields(baselineFieldsRef.current, snapshot);
+                const nextFields = applyOptionsToFields(baselineFieldsRef.current, effectiveSnapshot, accentDefaults);
                 baselineFieldsRef.current = nextFields;
                 setBaselineFields(nextFields);
                 setUndoOverrides({});
                 setFieldRevertEpochs({});
             } else if (operation === 'reset_fields' && resetIds.length > 0) {
-                const idSet = new Set(resetIds);
+                const syncedOptionKeys = result.data.synced_options && typeof result.data.synced_options === 'object'
+                    ? Object.keys(result.data.synced_options)
+                    : [];
+                const idSet = new Set([...resetIds, ...syncedOptionKeys]);
                 const matchesReset = field => {
                     if (typeof field.name !== 'string') return false;
+                    if (accentDefaults && typeof accentDefaults[field.name] === 'string') return true;
                     const match = field.name.match(/^oyiso\[([^\]]+)\]/);
                     return Boolean(match && idSet.has(match[1]));
                 };
                 const serverOptions = result.data.options && typeof result.data.options === 'object' ? result.data.options : null;
                 if (serverOptions) {
                     const currentFields = baselineFieldsRef.current;
-                    const updatedAll = applyOptionsToFields(currentFields, serverOptions);
+                    const updatedAll = applyOptionsToFields(currentFields, serverOptions, accentDefaults);
                     const nextFields = currentFields.map((field, index) => (matchesReset(field) ? updatedAll[index] : field));
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
@@ -2065,7 +2170,7 @@ function Settings({ schema, config, form }) {
                 }
             } else if (operation !== 'save') {
                 if (result.data.options && typeof result.data.options === 'object') {
-                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options);
+                    const nextFields = applyOptionsToFields(baselineFieldsRef.current, result.data.options, accentDefaults);
                     baselineFieldsRef.current = nextFields;
                     setBaselineFields(nextFields);
                 }

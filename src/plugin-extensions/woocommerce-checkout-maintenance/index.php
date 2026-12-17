@@ -22,6 +22,13 @@ final class Oyiso_WC_Checkout_Maintenance
         add_action('wp_footer', [self::class, 'renderFrontendDialog']);
     }
 
+    private static function defaultAccentColor(): string
+    {
+        return class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::defaultStorefrontAccent('#a36616')
+            : '#a36616';
+    }
+
     /** @return array{mode: string, template: string, theme: string, accent: string, title: string, message: string, button: string, confirm_title: string, confirm_message: string, confirm_button: string, confirm_cancel_button: string} */
     public static function getDefaults(): array
     {
@@ -29,7 +36,7 @@ final class Oyiso_WC_Checkout_Maintenance
             'mode' => 'block',
             'template' => 'default',
             'theme' => 'light',
-            'accent' => '#a36616',
+            'accent' => self::defaultAccentColor(),
             'title' => oyiso_t('Checkout is under maintenance'),
             'message' => oyiso_t('Checkout is currently under maintenance. Please try placing your order again later.'),
             'button' => oyiso_t('Got it'),

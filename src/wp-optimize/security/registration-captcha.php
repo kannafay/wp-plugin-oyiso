@@ -67,6 +67,13 @@ final class Oyiso_Registration_Captcha
     private static bool $assetsEnqueued = false;
     private static bool $turnstileScriptQueued = false;
 
+    private static function defaultBuiltinAccent(): string
+    {
+        return class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::defaultStorefrontAccent(self::DEFAULT_BUILTIN_ACCENT)
+            : self::DEFAULT_BUILTIN_ACCENT;
+    }
+
     /** @return array<string, mixed> */
     public static function getDefaults(): array
     {
@@ -74,7 +81,7 @@ final class Oyiso_Registration_Captcha
             'provider' => 'builtin',
             'builtin_mode' => 'slider',
             'builtin_theme' => 'light',
-            'builtin_accent' => self::DEFAULT_BUILTIN_ACCENT,
+            'builtin_accent' => self::defaultBuiltinAccent(),
             'language' => 'site',
             'turnstile_site_key' => '',
             'turnstile_secret_key' => '',
@@ -126,7 +133,7 @@ final class Oyiso_Registration_Captcha
             'provider' => $enum('provider', ['builtin', 'turnstile']),
             'builtin_mode' => $enum('builtin_mode', ['slider', 'math']),
             'builtin_theme' => $enum('builtin_theme', ['light', 'dark', 'auto']),
-            'builtin_accent' => self::normalizeHexColor($raw['builtin_accent'] ?? null, self::DEFAULT_BUILTIN_ACCENT),
+            'builtin_accent' => self::normalizeHexColor($raw['builtin_accent'] ?? null, (string) $defaults['builtin_accent']),
             'language' => $enum('language', array_keys(self::LANGUAGE_OPTIONS)),
             'turnstile_site_key' => $cleanKey('turnstile_site_key'),
             'turnstile_secret_key' => $cleanKey('turnstile_secret_key'),
@@ -746,7 +753,7 @@ final class Oyiso_Registration_Captcha
     public static function accentWidgetData(): array
     {
         return [
-            'default' => self::DEFAULT_BUILTIN_ACCENT,
+            'default' => self::defaultBuiltinAccent(),
             'channel' => 'captcha',
             'presets' => [
                 ['color' => '#3858e9', 'label' => '钴蓝'],
@@ -1791,7 +1798,7 @@ final class Oyiso_Registration_Captcha
         $now = time();
         $sig = self::signTimestamp($scope, $now);
         $accentStyle = !$useTurnstile && $provider === 'builtin'
-            ? ' style="' . esc_attr(self::buildAccentStyleVars((string) ($settings['builtin_accent'] ?? self::DEFAULT_BUILTIN_ACCENT))) . '"'
+            ? ' style="' . esc_attr(self::buildAccentStyleVars((string) ($settings['builtin_accent'] ?? self::defaultBuiltinAccent()))) . '"'
             : '';
 
         echo '<div class="oyiso-captcha-field" data-oyiso-captcha-scope="' . esc_attr($scope) . '" data-oyiso-captcha-provider="' . esc_attr($useTurnstile ? 'turnstile' : 'builtin') . '" data-oyiso-captcha-theme="' . esc_attr($theme) . '"' . $accentStyle . '>';

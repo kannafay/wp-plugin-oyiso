@@ -21,7 +21,7 @@ test('settings.css keeps focused input border blue when hovered and scopes token
     );
     assert.match(
         css,
-        /\.oyiso-rich-editor-link-popover[\s\S]*--oyiso-color-primary:\s*#3858e9;[\s\S]*--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/,
+        /\.oyiso-rich-editor-link-popover[\s\S]*--oyiso-color-primary:\s*(?:var\(--oyiso-custom-primary,\s*#3858e9\)|#3858e9);[\s\S]*--oyiso-ring:\s*(?:var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\)|rgba\(56,\s*88,\s*233,\s*0\.22\));/,
         'portaled rich-editor link popover must inherit primary blue and ring tokens'
     );
     assert.match(css, /\.oyiso-rich-editor:hover:not\(:focus-within\)/);
@@ -38,12 +38,12 @@ test('settings.css keeps focused input border blue when hovered and scopes token
 
 test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue 3px focus rings', () => {
     const adminTheme = read('src/admin/assets/admin-theme.css');
-    assert.match(adminTheme, /--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(adminTheme, /--oyiso-ring:\s*(?:var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\)|rgba\(56,\s*88,\s*233,\s*0\.22\));/);
     assert.match(adminTheme, /\.oyiso-settings\s+:is\(input\[type="text"\][^)]+\):focus\s*\{[\s\S]*?box-shadow:\s*0 0 0 3px var\(--oyiso-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\);/);
     assert.doesNotMatch(adminTheme, /outline:\s*2px\s+solid\s+var\(--oyiso-color-primary\)\s*!important/, 'admin-theme button focus must use unified 3px soft ring instead of 2px solid !important outline');
 
     const modals = read('src/admin/assets/modals.css');
-    assert.match(modals, /\.oyiso-confirm-dialog\s*\{[^}]*--oyiso-color-primary:\s*#3858e9;[^}]*--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(modals, /\.oyiso-confirm-dialog\s*\{[^}]*--oyiso-color-primary:\s*(?:var\(--oyiso-custom-primary,\s*#3858e9\)|#3858e9);[^}]*--oyiso-ring:\s*(?:var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\)|rgba\(56,\s*88,\s*233,\s*0\.22\));/);
     assert.match(modals, /\.oyiso-confirm-dialog__close:hover:focus-visible:not\(:disabled\)/);
     assert.match(modals, /\.oyiso-confirm-dialog\s+\.oyiso-confirm-dialog__footer\s+\.button:not\(\.oyiso-button-danger,\s*:disabled,\s*\.disabled\):focus-visible/);
 
@@ -69,8 +69,8 @@ test('admin-theme, modals, agent, wc-modals, and checkout-maintenance unify blue
     assert.match(agent, /\.oyiso-agent-table-icon-btn:focus-visible:not\(:disabled\)/);
 
     const wcModals = read('src/plugin-extensions/wc-admin-modals/assets/wc-admin-modals.css');
-    assert.match(wcModals, /\.oyiso-wc-modal-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*#3858e9;[\s\S]*?--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
-    assert.match(wcModals, /\.oyiso-wc-popover-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*#3858e9;[\s\S]*?--oyiso-ring:\s*rgba\(56,\s*88,\s*233,\s*0\.22\);/);
+    assert.match(wcModals, /\.oyiso-wc-modal-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*(?:var\(--oyiso-custom-primary,\s*#3858e9\)|#3858e9);[\s\S]*?--oyiso-ring:\s*(?:var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\)|rgba\(56,\s*88,\s*233,\s*0\.22\));/);
+    assert.match(wcModals, /\.oyiso-wc-popover-popup\s*\{[\s\S]*?--oyiso-color-primary:\s*(?:var\(--oyiso-custom-primary,\s*#3858e9\)|#3858e9);[\s\S]*?--oyiso-ring:\s*(?:var\(--oyiso-custom-ring,\s*rgba\(56,\s*88,\s*233,\s*0\.22\)\)|rgba\(56,\s*88,\s*233,\s*0\.22\));/);
     assert.match(wcModals, /\.oyiso-wc-modal-popup\s+:is\(\.oyiso-wc-input,\s*\.oyiso-wc-textarea,\s*\.oyiso-wc-select\):hover:not\(:disabled,\s*:focus\)/);
     assert.match(wcModals, /\.oyiso-wc-modal-popup\s+\.oyiso-wc-select-trigger:hover:not\(:disabled,\s*:focus-visible,\s*\[data-popup-open\]\)/);
     assert.match(wcModals, /\.oyiso-wc-vim-picker-trigger:hover:not\(:disabled,\s*:focus-visible,\s*\[data-popup-open\]\)/);

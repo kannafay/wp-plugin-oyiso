@@ -1189,6 +1189,7 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
         || field.widget === 'compliance-popup-accent'
         || field.widget === 'registration-captcha-accent'
         || field.widget === 'post-product-cards-accent'
+        || field.widget === 'admin-accent'
     ) {
         return <CheckoutMaintenanceAccentWidget field={field} revertEpoch={revertEpoch} />;
     }

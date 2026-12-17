@@ -4147,3 +4147,136 @@ test('PluginCacheClearWidget clears caches via AJAX and no-reload save toggles a
     await settle(40);
     assert.equal(barRoot.hidden, true, 'admin bar root item hides immediately when menuVisible becomes false');
 });
+
+test('Admin accent mode live-previews custom CSS vars on root, clears on wordpress/revert, and syncs storefront brand defaults on save', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-admin-accent-mode',
+                id: 'oyiso_admin_accent_mode',
+                name: 'oyiso[oyiso_admin_accent_mode]',
+                type: 'tabbed_select',
+                title: '后台强调色',
+                value: 'wordpress',
+                default: 'wordpress',
+                options: { wordpress: '跟随 WordPress', custom: '自定义' },
+                tab_titles: ['跟随 WordPress', '自定义'],
+                tab_values: ['wordpress', 'custom'],
+            },
+            {
+                key: 'oyiso-setting-admin-accent-color',
+                id: 'oyiso_admin_accent_color',
+                name: 'oyiso[oyiso_admin_accent_color]',
+                type: 'widget',
+                widget: 'admin-accent',
+                title: '自定义强调色',
+                value: '#3858e9',
+                default: '#3858e9',
+                widget_data: {
+                    channel: 'admin-accent',
+                    default: '#3858e9',
+                    presets: [
+                        { color: '#3858e9', label: '钴蓝' },
+                        { color: '#e11d48', label: '绯红' },
+                    ],
+                },
+            },
+            {
+                key: 'oyiso-setting-swatch-accent',
+                id: 'accent_color',
+                name: 'oyiso[oyiso_wc_variation_swatches_options][accent_color]',
+                type: 'widget',
+                widget: 'color-picker',
+                title: '强调色',
+                value: '#111827',
+                default: '#111827',
+                widget_data: {
+                    channel: 'swatches',
+                    default: '#111827',
+                    presets: [
+                        { color: '#111827', label: '曜石黑' },
+                        { color: '#e11d48', label: '绯红' },
+                    ],
+                },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="oyiso_admin_accent_mode">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-admin-accent-mode"></div>
+                    <div class="oyiso-settings-tab-panels">
+                        <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-admin-accent-mode" data-tab-index="0"></div>
+                        <div class="oyiso-settings-tab-content" data-settings-tab="oyiso-setting-admin-accent-mode" data-tab-index="1" hidden>
+                            <div class="oyiso-setting" data-setting-id="oyiso_admin_accent_color">
+                                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-admin-accent-color"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="oyiso-setting" data-setting-id="swatch_accent_wrap">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-swatch-accent"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    const rootStyle = f.document.documentElement.style;
+    assert.equal(rootStyle.getPropertyValue('--oyiso-custom-primary'), '', 'wordpress mode leaves --oyiso-custom-primary unset');
+
+    // Switch admin accent mode to custom
+    const customTabBtn = f.document.getElementById('oyiso-setting-admin-accent-mode-tab-1');
+    assert.ok(customTabBtn, 'custom admin accent tab button exists');
+    customTabBtn.click();
+    await settle(40);
+    assert.equal(rootStyle.getPropertyValue('--oyiso-custom-primary'), '#3858e9', 'switching to custom applies default custom accent live');
+
+    // Click crimson preset in admin accent color widget
+    const crimsonBtn = f.document.querySelector('[data-setting-id="oyiso_admin_accent_color"] [data-oyiso-maintenance-color="#e11d48"]');
+    assert.ok(crimsonBtn, 'crimson preset exists');
+    crimsonBtn.click();
+    await settle(40);
+    assert.equal(rootStyle.getPropertyValue('--oyiso-custom-primary'), '#e11d48', 'picking preset updates --oyiso-custom-primary live');
+    assert.equal(rootStyle.getPropertyValue('--oyiso-custom-primary-soft'), 'rgba(225, 29, 72, 0.1)', 'picking preset updates soft alpha var live');
+
+    // Click revert button -> clears custom CSS vars back to wordpress mode
+    const revertBtn = f.document.querySelector('.oyiso-settings-revert');
+    assert.ok(revertBtn, 'revert button is visible when dirty');
+    revertBtn.click();
+    await settle(40);
+    assert.equal(rootStyle.getPropertyValue('--oyiso-custom-primary'), '', 'reverting clears --oyiso-custom-primary back to WordPress default');
+
+    // Re-apply custom + mock save returning synced storefront brand color + default
+    customTabBtn.click();
+    await settle(30);
+    crimsonBtn.click();
+    await settle(30);
+
+    f.window.fetch = async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                success: true,
+                data: {
+                    notice: '设置已保存',
+                    errors: {},
+                    synced_options: {
+                        oyiso_wc_variation_swatches_options: { accent_color: '#e11d48' },
+                    },
+                    storefront_accent_defaults: {
+                        'oyiso[oyiso_wc_variation_swatches_options][accent_color]': '#e11d48',
+                    },
+                },
+            };
+        },
+    });
+    const saveBtn = f.document.querySelector('.oyiso-settings-save');
+    saveBtn.click();
+    await settle(50);
+
+    const swatchColorInput = f.document.querySelector('[name="oyiso[oyiso_wc_variation_swatches_options][accent_color]"]');
+    assert.equal(swatchColorInput?.value, '#e11d48', 'save with synced_options immediately updates storefront accent picker without reload');
+    const swatchResetBtn = f.document.querySelector('[data-setting-control="oyiso-setting-swatch-accent"] [data-oyiso-color-reset]');
+    assert.equal(swatchResetBtn?.disabled, true, 'storefront accent reset button recognizes new global brand color as default');
+});

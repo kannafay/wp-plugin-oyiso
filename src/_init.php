@@ -99,7 +99,8 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
         if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
             return;
         }
-        echo '<style>
+        $customAccentCss = !is_admin() ? Oyiso_General_Settings::buildAdminAccentCss() : '';
+        echo '<style>' . $customAccentCss . '
         @keyframes oyiso-pulse-dot {
             0% { transform: scale(1); opacity: 0.8; }
             100% { transform: scale(3); opacity: 0; }

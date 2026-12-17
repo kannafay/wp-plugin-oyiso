@@ -24,6 +24,13 @@ final class Oyiso_Compliance_Popup
         add_action('wp_footer', [self::class, 'renderFrontend'], 95);
     }
 
+    private static function defaultAccentColor(): string
+    {
+        return class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::defaultStorefrontAccent('#18181b')
+            : '#18181b';
+    }
+
     /** @return array<string, mixed> */
     public static function getDefaults(): array
     {
@@ -47,7 +54,7 @@ final class Oyiso_Compliance_Popup
             'cookie_remember_days' => 180,
             'template' => 'default',
             'theme' => 'light',
-            'accent' => '#18181b',
+            'accent' => self::defaultAccentColor(),
             'bypass_role' => 'off',
             'excluded_pages' => [],
             'seo_allow_bots' => true,
@@ -535,7 +542,7 @@ final class Oyiso_Compliance_Popup
     public static function accentWidgetData(): array
     {
         return [
-            'default' => '#18181b',
+            'default' => self::defaultAccentColor(),
             'channel' => 'compliance',
             'presets' => [
                 ['color' => '#18181b', 'label' => '默认曜石'],
@@ -722,7 +729,7 @@ final class Oyiso_Compliance_Popup
 
     public static function buildColorStyle(string $accent): string
     {
-        $hex = sanitize_hex_color($accent) ?: '#18181b';
+        $hex = sanitize_hex_color($accent) ?: self::defaultAccentColor();
         if (strlen($hex) === 4) {
             $hex = '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3];
         }

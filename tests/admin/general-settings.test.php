@@ -43,9 +43,90 @@ try {
         static fn(array $f): string => (string) ($f['id'] ?? ($f['widget'] ?? '')),
         $pages['oyiso-general']['fields'] ?? []
     )));
-    foreach (['oyiso_show_admin_bar_menu', 'oyiso_trust_proxy_headers', 'oyiso_proxy_options', 'oyiso_debug_logging', 'plugin-cache-clear', 'oyiso_delete_data_on_uninstall'] as $expectedId) {
+    foreach (['oyiso_admin_accent_mode', 'oyiso_storefront_accent_mode', 'oyiso_show_admin_bar_menu', 'oyiso_trust_proxy_headers', 'oyiso_proxy_options', 'oyiso_debug_logging', 'plugin-cache-clear', 'oyiso_delete_data_on_uninstall'] as $expectedId) {
         $check(in_array($expectedId, $fieldIds, true), "Expected general setting control {$expectedId}.");
     }
+
+    // 1b. Admin accent color CSS generation (wordpress default, custom light/vivid, dark lightening)
+    $check(Oyiso_General_Settings::buildAdminAccentCss([]) === '', 'WordPress mode emits no custom admin accent CSS.');
+    $check(
+        Oyiso_General_Settings::buildAdminAccentCss(['oyiso_admin_accent_mode' => 'wordpress', 'oyiso_admin_accent_color' => '#e11d48']) === '',
+        'WordPress mode ignores custom hex color.'
+    );
+    $customCss = Oyiso_General_Settings::buildAdminAccentCss([
+        'oyiso_admin_accent_mode'  => 'custom',
+        'oyiso_admin_accent_color' => '#E11D48',
+    ]);
+    $check(str_contains($customCss, '--oyiso-custom-primary:#e11d48;'), 'Custom mode outputs normalized lowercase primary token.');
+    $check(str_contains($customCss, '--oyiso-custom-primary-soft:rgba(225, 29, 72, 0.1);'), 'Custom mode outputs soft alpha token.');
+    $check(str_contains($customCss, '--oyiso-custom-ring:rgba(225, 29, 72, 0.22);'), 'Custom mode outputs focus ring token.');
+    $darkCss = Oyiso_General_Settings::buildAdminAccentCss([
+        'oyiso_admin_accent_mode'  => 'custom',
+        'oyiso_admin_accent_color' => '#18181b',
+    ]);
+    $check(str_contains($darkCss, '--oyiso-custom-primary:#18181b;--oyiso-custom-primary-hover:#2e2e31;'), 'Near-black admin accent lightens on hover instead of turning pure black.');
+    $invalidFallbackCss = Oyiso_General_Settings::buildAdminAccentCss([
+        'oyiso_admin_accent_mode'  => 'custom',
+        'oyiso_admin_accent_color' => 'javascript:alert(1)',
+    ]);
+    $check(str_contains($invalidFallbackCss, '--oyiso-custom-primary:#3858e9;'), 'Invalid admin accent hex falls back safely to default cobalt.');
+
+    // 1c. Storefront brand accent inheritance across all 5 storefront modules + sync cascade
+    update_option('oyiso', ['oyiso_storefront_accent_mode' => 'off']);
+    $check(Oyiso_WC_Variation_Swatches::getSettings()['accent_color'] === '#111827', 'Variation swatches defaults to factory accent when brand off.');
+    $check(Oyiso_WC_Post_Product_Cards::getSettings()['accent'] === '#3858e9', 'Post product cards defaults to factory accent when brand off.');
+    $check(Oyiso_Compliance_Popup::getSettings()['accent'] === '#18181b', 'Compliance popup defaults to factory accent when brand off.');
+    $check(Oyiso_WC_Checkout_Maintenance::getSettings()['accent'] === '#a36616', 'Checkout maintenance defaults to factory accent when brand off.');
+    $check(Oyiso_Registration_Captcha::getSettings()['builtin_accent'] === '#3858e9', 'Registration captcha defaults to factory accent when brand off.');
+
+    update_option('oyiso', [
+        'oyiso_storefront_accent_mode'  => 'custom',
+        'oyiso_storefront_accent_color' => '#e11d48',
+    ]);
+    $check(Oyiso_WC_Variation_Swatches::getSettings()['accent_color'] === '#e11d48', 'Variation swatches inherits global storefront brand color.');
+    $check(Oyiso_WC_Post_Product_Cards::getSettings()['accent'] === '#e11d48', 'Post product cards inherits global storefront brand color.');
+    $check(Oyiso_Compliance_Popup::getSettings()['accent'] === '#e11d48', 'Compliance popup inherits global storefront brand color.');
+    $check(Oyiso_WC_Checkout_Maintenance::getSettings()['accent'] === '#e11d48', 'Checkout maintenance inherits global storefront brand color.');
+    $check(Oyiso_Registration_Captcha::getSettings()['builtin_accent'] === '#e11d48', 'Registration captcha inherits global storefront brand color.');
+    $check(Oyiso_WC_Variation_Swatches::accentWidgetData()['default'] === '#e11d48', 'Variation swatches widget default follows global brand color.');
+    $check(Oyiso_WC_Post_Product_Cards::accentWidgetData()['default'] === '#e11d48', 'Post product cards widget default follows global brand color.');
+    $check(Oyiso_Compliance_Popup::accentWidgetData()['default'] === '#e11d48', 'Compliance popup widget default follows global brand color.');
+    $check(Oyiso_WC_Checkout_Maintenance::accentWidgetData()['default'] === '#e11d48', 'Checkout maintenance widget default follows global brand color.');
+    $check(Oyiso_Registration_Captcha::accentWidgetData()['default'] === '#e11d48', 'Registration captcha widget default follows global brand color.');
+
+    // Sync cascade: off -> #e11d48 updates factory defaults, preserves custom #16a34a
+    $prevOpts = [
+        'oyiso_storefront_accent_mode' => 'off',
+        'oyiso_wc_variation_swatches_options' => ['accent_color' => '#111827'],
+        'oyiso_compliance_popup_options' => ['accent' => '#16a34a'],
+        'oyiso_wc_checkout_maintenance_options' => ['accent' => '#a36616'],
+    ];
+    $turnedOn = Oyiso_General_Settings::syncStorefrontBrandTargets(
+        array_replace($prevOpts, ['oyiso_storefront_accent_mode' => 'custom', 'oyiso_storefront_accent_color' => '#e11d48']),
+        $prevOpts
+    );
+    $check($turnedOn['oyiso_wc_variation_swatches_options']['accent_color'] === '#e11d48', 'Sync updates untouched factory swatches accent to new brand.');
+    $check($turnedOn['oyiso_wc_checkout_maintenance_options']['accent'] === '#e11d48', 'Sync updates untouched factory checkout accent to new brand.');
+    $check($turnedOn['oyiso_compliance_popup_options']['accent'] === '#16a34a', 'Sync preserves independently customized compliance accent.');
+
+    // Change brand #e11d48 -> #0f766e updates followers, preserves explicit factory override #111827 and custom #16a34a
+    $withManualFactory = $turnedOn;
+    $withManualFactory['oyiso_wc_variation_swatches_options']['accent_color'] = '#111827';
+    $changedBrand = Oyiso_General_Settings::syncStorefrontBrandTargets(
+        array_replace($withManualFactory, ['oyiso_storefront_accent_color' => '#0f766e']),
+        $withManualFactory
+    );
+    $check($changedBrand['oyiso_wc_checkout_maintenance_options']['accent'] === '#0f766e', 'Sync cascades brand color change to following module.');
+    $check($changedBrand['oyiso_wc_variation_swatches_options']['accent_color'] === '#111827', 'Sync preserves module explicitly set back to factory color.');
+    $check($changedBrand['oyiso_compliance_popup_options']['accent'] === '#16a34a', 'Sync preserves custom module across brand color updates.');
+
+    // Turn off brand #0f766e -> off restores followers to factory defaults, preserves custom overrides
+    $turnedOff = Oyiso_General_Settings::syncStorefrontBrandTargets(
+        array_replace($changedBrand, ['oyiso_storefront_accent_mode' => 'off']),
+        $changedBrand
+    );
+    $check($turnedOff['oyiso_wc_checkout_maintenance_options']['accent'] === '#a36616', 'Turning off brand restores following module to factory accent.');
+    $check($turnedOff['oyiso_compliance_popup_options']['accent'] === '#16a34a', 'Turning off brand keeps independently customized accent.');
 
     // 2. Client IP resolution & CIDR proxy whitelist enforcement
     $fakeServer = [
@@ -105,11 +186,37 @@ try {
     $check(Oyiso_General_Settings::purgeCurrentSiteData() === false, 'purgeCurrentSiteData is a no-op when delete-on-uninstall is disabled.');
     $check(is_array(get_option('oyiso')), 'Saved options remain intact when delete-on-uninstall is disabled.');
 
-    // 6. REST schema exposes general group & keys
+    // 6. REST schema exposes general group & keys, and applyPatch cascades brand color
     $groups = Oyiso_Settings_REST::groups();
     $schema = Oyiso_Settings_REST::schema();
     $check(($groups['general'] ?? '') === '常规设置', 'REST schema exposes general group.');
-    $check(isset($schema['oyiso_show_admin_bar_menu'], $schema['oyiso_trust_proxy_headers'], $schema['oyiso_debug_logging'], $schema['oyiso_delete_data_on_uninstall']), 'REST schema exposes all 4 general toggles.');
+    $check(
+        isset(
+            $schema['oyiso_admin_accent_mode'],
+            $schema['oyiso_admin_accent_color'],
+            $schema['oyiso_storefront_accent_mode'],
+            $schema['oyiso_storefront_accent_color'],
+            $schema['oyiso_show_admin_bar_menu'],
+            $schema['oyiso_trust_proxy_headers'],
+            $schema['oyiso_debug_logging'],
+            $schema['oyiso_delete_data_on_uninstall']
+        ),
+        'REST schema exposes all general theme color and system keys.'
+    );
+    update_option('oyiso', [
+        'oyiso_storefront_accent_mode' => 'off',
+        'oyiso_wc_checkout_maintenance_options' => ['accent' => '#a36616'],
+        'oyiso_compliance_popup_options' => ['accent' => '#16a34a'],
+    ]);
+    $restUpdated = Oyiso_Settings_REST::applyPatch([
+        'oyiso_admin_accent_mode' => 'custom',
+        'oyiso_admin_accent_color' => '#0f766e',
+        'oyiso_storefront_accent_mode' => 'custom',
+        'oyiso_storefront_accent_color' => '#4f46e5',
+    ]);
+    $check(is_array($restUpdated) && ($restUpdated['oyiso_admin_accent_color'] ?? '') === '#0f766e', 'REST applyPatch persists custom admin accent color.');
+    $check(($restUpdated['oyiso_wc_checkout_maintenance_options']['accent'] ?? '') === '#4f46e5', 'REST applyPatch cascades brand color to untouched checkout maintenance.');
+    $check(($restUpdated['oyiso_compliance_popup_options']['accent'] ?? '') === '#16a34a', 'REST applyPatch preserves custom compliance popup accent.');
 
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {

@@ -31,13 +31,20 @@ final class Oyiso_WC_Post_Product_Cards
 
     private static bool $rendering = false;
 
+    private static function defaultAccentColor(): string
+    {
+        return class_exists('Oyiso_General_Settings')
+            ? Oyiso_General_Settings::defaultStorefrontAccent('#3858e9')
+            : '#3858e9';
+    }
+
     /** @return array<string, mixed> */
     public static function getDefaults(): array
     {
         return [
             'template' => 'editorial',
             'theme' => 'light',
-            'accent' => '#3858e9',
+            'accent' => self::defaultAccentColor(),
             'placement' => 'smart_inline',
             'section_title' => '',
             'cta_text' => oyiso_t('Shop Now'),
@@ -889,7 +896,7 @@ final class Oyiso_WC_Post_Product_Cards
 
         $template = in_array($settings['template'] ?? '', self::TEMPLATES, true) ? (string) $settings['template'] : 'editorial';
         $theme = ($settings['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
-        $vars = self::computeAccentVars((string) ($settings['accent'] ?? '#3858e9'));
+        $vars = self::computeAccentVars((string) ($settings['accent'] ?? self::defaultAccentColor()));
         $styleParts = [];
         foreach ($vars as $k => $v) {
             $styleParts[] = $k . ':' . $v;
@@ -1536,7 +1543,7 @@ final class Oyiso_WC_Post_Product_Cards
         $settings = self::getSettings();
         return [
             'channel' => 'post-product-cards',
-            'default' => '#3858e9',
+            'default' => self::defaultAccentColor(),
             'theme' => $settings['theme'],
             'presets' => [
                 ['color' => '#3858e9', 'label' => '橘子钴蓝'],

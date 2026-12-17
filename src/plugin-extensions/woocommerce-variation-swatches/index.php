@@ -76,6 +76,13 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
          *   accent_color: string
          * }
          */
+        private static function defaultAccentColor(): string
+        {
+            return class_exists('Oyiso_General_Settings')
+                ? Oyiso_General_Settings::defaultStorefrontAccent('#111827')
+                : '#111827';
+        }
+
         public static function getDefaults(): array
         {
             return [
@@ -95,7 +102,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'swatch_size' => 44,
                 'card_swatch_size' => 34,
                 'tooltip_font_size' => 12,
-                'accent_color' => '#111827',
+                'accent_color' => self::defaultAccentColor(),
                 'accent_text_mode' => 'auto',
                 'accent_text_color' => '#ffffff',
             ];
@@ -560,7 +567,7 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 is_file($cssPath) ? (string) filemtime($cssPath) : null
             );
 
-            $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : '#111827';
+            $accent = $settings['accent_color'] !== '' ? $settings['accent_color'] : self::defaultAccentColor();
             $onAccent = ($settings['accent_text_mode'] === 'custom' && $settings['accent_text_color'] !== '')
                 ? $settings['accent_text_color']
                 : self::contrastingText($accent);

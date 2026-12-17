@@ -8,6 +8,151 @@ final class Oyiso_General_Settings
 {
     public const CACHE_CLEAR_ACTION = 'oyiso_clear_plugin_cache';
     public const CACHE_CLEAR_NONCE  = 'oyiso_clear_plugin_cache';
+    public const DEFAULT_ADMIN_ACCENT = '#3858e9';
+    public const DEFAULT_STOREFRONT_ACCENT = '#3858e9';
+
+    /** @var list<array{option: string, key: string, factory: string}> */
+    public const STOREFRONT_ACCENT_TARGETS = [
+        ['option' => 'oyiso_wc_variation_swatches_options', 'key' => 'accent_color', 'factory' => '#111827'],
+        ['option' => 'oyiso_wc_post_product_cards_options', 'key' => 'accent', 'factory' => '#3858e9'],
+        ['option' => 'oyiso_compliance_popup_options', 'key' => 'accent', 'factory' => '#18181b'],
+        ['option' => 'oyiso_wc_checkout_maintenance_options', 'key' => 'accent', 'factory' => '#a36616'],
+        ['option' => 'oyiso_registration_captcha_options', 'key' => 'builtin_accent', 'factory' => '#3858e9'],
+    ];
+
+    public static function sanitizeHexColor(mixed $value, string $fallback = ''): string
+    {
+        if (!is_scalar($value)) {
+            return $fallback;
+        }
+        $raw = trim((string) $value);
+        if (!preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $raw)) {
+            return $fallback;
+        }
+        $hex = strtolower($raw);
+        if (strlen($hex) === 4) {
+            return '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3];
+        }
+        return $hex;
+    }
+
+    public static function adminAccentColor(?array $options = null): string
+    {
+        $opts = self::options($options);
+        if (($opts['oyiso_admin_accent_mode'] ?? 'wordpress') !== 'custom') {
+            return '';
+        }
+        return self::sanitizeHexColor($opts['oyiso_admin_accent_color'] ?? '', self::DEFAULT_ADMIN_ACCENT);
+    }
+
+    public static function storefrontBrandAccent(?array $options = null): string
+    {
+        $opts = self::options($options);
+        if (($opts['oyiso_storefront_accent_mode'] ?? 'off') !== 'custom') {
+            return '';
+        }
+        return self::sanitizeHexColor($opts['oyiso_storefront_accent_color'] ?? '', self::DEFAULT_STOREFRONT_ACCENT);
+    }
+
+    public static function defaultStorefrontAccent(string $factoryDefault, ?array $options = null): string
+    {
+        $brand = self::storefrontBrandAccent($options);
+        return $brand !== '' ? $brand : strtolower($factoryDefault);
+    }
+
+    public static function resolveStorefrontAccent(mixed $stored, string $factoryDefault, ?array $options = null): string
+    {
+        $storedHex = self::sanitizeHexColor($stored, '');
+        if ($storedHex !== '') {
+            return $storedHex;
+        }
+        return self::defaultStorefrontAccent($factoryDefault, $options);
+    }
+
+    /** @return array<string, string> */
+    public static function storefrontAccentDefaults(?array $options = null): array
+    {
+        $defaults = [];
+        foreach (self::STOREFRONT_ACCENT_TARGETS as $target) {
+            $name = sprintf('oyiso[%s][%s]', $target['option'], $target['key']);
+            $defaults[$name] = self::defaultStorefrontAccent($target['factory'], $options);
+        }
+        return $defaults;
+    }
+
+    /**
+     * Keeps non-overridden storefront module accents synchronized when global brand color changes.
+     *
+     * @param array<string, mixed> $nextOptions
+     * @param array<string, mixed> $previousOptions
+     * @param array<string, array<string, bool>> $skipTargets
+     * @return array<string, mixed>
+     */
+    public static function syncStorefrontBrandTargets(array $nextOptions, array $previousOptions, array $skipTargets = []): array
+    {
+        $oldBrand = self::storefrontBrandAccent($previousOptions);
+        $newBrand = self::storefrontBrandAccent($nextOptions);
+        if ($oldBrand === $newBrand) {
+            return $nextOptions;
+        }
+
+        foreach (self::STOREFRONT_ACCENT_TARGETS as $target) {
+            $optKey = $target['option'];
+            $fieldKey = $target['key'];
+            $factory = strtolower($target['factory']);
+            if (!empty($skipTargets[$optKey][$fieldKey])) {
+                continue;
+            }
+            if (!isset($nextOptions[$optKey]) || !is_array($nextOptions[$optKey]) || !array_key_exists($fieldKey, $nextOptions[$optKey])) {
+                continue;
+            }
+            $current = self::sanitizeHexColor($nextOptions[$optKey][$fieldKey], '');
+            $inheritedOld = $oldBrand !== '' ? $oldBrand : $factory;
+            if ($current === '' || $current === $inheritedOld) {
+                $nextOptions[$optKey][$fieldKey] = $newBrand !== '' ? $newBrand : $factory;
+            }
+        }
+
+        return $nextOptions;
+    }
+
+    public static function buildAdminAccentCss(?array $options = null): string
+    {
+        $hex = self::adminAccentColor($options);
+        if ($hex === '') {
+            return '';
+        }
+        $r = hexdec(substr($hex, 1, 2));
+        $g = hexdec(substr($hex, 3, 2));
+        $b = hexdec(substr($hex, 5, 2));
+
+        $toLinear = static function (int $ch): float {
+            $v = $ch / 255.0;
+            return $v <= 0.04045 ? ($v / 12.92) : pow(($v + 0.055) / 1.055, 2.4);
+        };
+        $lum = (0.2126 * $toLinear($r)) + (0.7152 * $toLinear($g)) + (0.0722 * $toLinear($b));
+        $adjust = static function (int $r, int $g, int $b, float $factor, int $delta): string {
+            $clamp = static fn(int $v): int => max(0, min(255, $v));
+            $nr = $delta !== 0 ? $clamp($r + $delta) : $clamp((int) round($r * $factor));
+            $ng = $delta !== 0 ? $clamp($g + $delta) : $clamp((int) round($g * $factor));
+            $nb = $delta !== 0 ? $clamp($b + $delta) : $clamp((int) round($b * $factor));
+            return sprintf('#%02x%02x%02x', $nr, $ng, $nb);
+        };
+
+        $hover = $lum < 0.04 ? $adjust($r, $g, $b, 1.0, 22) : $adjust($r, $g, $b, 0.88, 0);
+        $active = $lum < 0.04 ? $adjust($r, $g, $b, 1.0, 36) : $adjust($r, $g, $b, 0.78, 0);
+        $soft = sprintf('rgba(%d, %d, %d, 0.1)', $r, $g, $b);
+        $ring = sprintf('rgba(%d, %d, %d, 0.22)', $r, $g, $b);
+
+        return sprintf(
+            ':root{--oyiso-custom-primary:%s;--oyiso-custom-primary-hover:%s;--oyiso-custom-primary-active:%s;--oyiso-custom-primary-soft:%s;--oyiso-custom-ring:%s;}',
+            $hex,
+            $hover,
+            $active,
+            $soft,
+            $ring
+        );
+    }
 
     /** @return array<string, mixed> */
     private static function options(?array $override = null): array
@@ -392,7 +537,85 @@ final class Oyiso_General_Settings
     /** @return list<array<string, mixed>> */
     public static function getSettingsFields(): array
     {
+        $accentPresets = [
+            ['color' => '#3858e9', 'label' => '钴蓝'],
+            ['color' => '#18181b', 'label' => '曜石黑'],
+            ['color' => '#0f766e', 'label' => '深青'],
+            ['color' => '#16a34a', 'label' => '森绿'],
+            ['color' => '#4f46e5', 'label' => '靛蓝'],
+            ['color' => '#e11d48', 'label' => '绯红'],
+            ['color' => '#a36616', 'label' => '琥珀'],
+        ];
+
         return [
+            [
+                'id'      => 'oyiso_admin_accent_mode',
+                'type'    => 'tabbed',
+                'title'   => '后台强调色',
+                'default' => 'wordpress',
+                'tabs'    => [
+                    [
+                        'value'  => 'wordpress',
+                        'title'  => '跟随 WordPress',
+                        'desc'   => '自动跟随当前 WordPress 后台配色方案（默认钴蓝 #3858e9）。',
+                        'fields' => [],
+                    ],
+                    [
+                        'value'  => 'custom',
+                        'title'  => '自定义',
+                        'desc'   => '统一应用于插件设置页、概览图表、AI 助手、编辑器及后台弹窗。',
+                        'fields' => [
+                            [
+                                'id'          => 'oyiso_admin_accent_color',
+                                'type'        => 'widget',
+                                'widget'      => 'admin-accent',
+                                'title'       => '自定义强调色',
+                                'default'     => self::DEFAULT_ADMIN_ACCENT,
+                                'sanitize'    => static fn(mixed $v): string => self::sanitizeHexColor($v, self::DEFAULT_ADMIN_ACCENT),
+                                'widget_data' => [
+                                    'channel' => 'admin-accent',
+                                    'default' => self::DEFAULT_ADMIN_ACCENT,
+                                    'presets' => $accentPresets,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'id'      => 'oyiso_storefront_accent_mode',
+                'type'    => 'tabbed',
+                'title'   => '前台默认品牌色',
+                'default' => 'off',
+                'tabs'    => [
+                    [
+                        'value'  => 'off',
+                        'title'  => '各模块独立',
+                        'desc'   => '变体色块、文章产品卡片、合规弹窗、下单维护与内置验证码各自使用独立默认色。',
+                        'fields' => [],
+                    ],
+                    [
+                        'value'  => 'custom',
+                        'title'  => '统一品牌色',
+                        'desc'   => '为前台各模块提供统一默认品牌色；若某模块已单独设置其他颜色，将保留该模块的独立配置。',
+                        'fields' => [
+                            [
+                                'id'          => 'oyiso_storefront_accent_color',
+                                'type'        => 'widget',
+                                'widget'      => 'color-picker',
+                                'title'       => '默认品牌色',
+                                'default'     => self::DEFAULT_STOREFRONT_ACCENT,
+                                'sanitize'    => static fn(mixed $v): string => self::sanitizeHexColor($v, self::DEFAULT_STOREFRONT_ACCENT),
+                                'widget_data' => [
+                                    'channel' => 'storefront-brand',
+                                    'default' => self::DEFAULT_STOREFRONT_ACCENT,
+                                    'presets' => $accentPresets,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
             [
                 'id'      => 'oyiso_show_admin_bar_menu',
                 'type'    => 'switcher',
