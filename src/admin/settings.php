@@ -210,11 +210,16 @@ final class Oyiso_Admin_Settings
             $setBadge('shop/storefront-display', '未启用', 'neutral');
         }
 
-        $variant_options = array_intersect_key((array) ($values['oyiso_wc_variation_quick_ops'] ?? []), array_flip([
-            'oyiso_wc_quick_attributes_enabled', 'oyiso_wc_variation_inline_enabled', 'oyiso_wc_variation_image_match_enabled',
-            'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination',
-        ]));
-        $product_count = count(array_filter($variant_options)) + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
+        $quick_ops = (array) ($values['oyiso_wc_variation_quick_ops'] ?? []);
+        $inline_enabled = !empty($quick_ops['oyiso_wc_variation_inline_enabled']);
+        $variant_count = (int) !empty($quick_ops['oyiso_wc_quick_attributes_enabled'])
+            + (int) $inline_enabled
+            + ($inline_enabled ? (
+                (int) !empty($quick_ops['oyiso_wc_variation_image_match_enabled'])
+                + (int) !empty($quick_ops['oyiso_wc_variation_sku_batch_enabled'])
+                + (int) !empty($quick_ops['oyiso_wc_variation_inline_unlimited_pagination'])
+            ) : 0);
+        $product_count = $variant_count + (int) $on('oyiso_wc_product_table_enabled') + (int) $on('oyiso_wc_variation_split_enabled');
         $setBadge('plugin-extensions/woocommerce-product-table', $product_count > 0 ? $product_count . '/7 已启用' : '未启用', $product_count > 0 ? 'success' : 'neutral');
 
         // 编辑器与评论

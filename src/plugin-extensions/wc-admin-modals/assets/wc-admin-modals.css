@@ -539,18 +539,88 @@
 }
 
 /* Unified Sliding Segmented Control (matching settings.css) */
+@property --oyiso-seg-fade-left {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --oyiso-seg-fade-right {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-root {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-shell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    border-radius: calc(var(--oyiso-radius-sm) + 3px);
+    background: var(--oyiso-muted);
+    overflow: hidden;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-shell--sm {
+    border-radius: calc(var(--oyiso-radius-sm) + 2px);
+}
+
 .oyiso-wc-modal-popup .oyiso-segmented {
+    --oyiso-seg-fade-left: 0px;
+    --oyiso-seg-fade-right: 0px;
     position: relative;
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
     gap: 2px;
     max-inline-size: 100%;
+    min-inline-size: 0;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     padding: 3px;
     border-radius: calc(var(--oyiso-radius-sm) + 3px);
     background: var(--oyiso-muted);
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0px,
+        rgba(0, 0, 0, 0.45) calc(var(--oyiso-seg-fade-left) * 0.45),
+        #000 var(--oyiso-seg-fade-left),
+        #000 calc(100% - var(--oyiso-seg-fade-right)),
+        rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-seg-fade-right) * 0.45),
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        transparent 0px,
+        rgba(0, 0, 0, 0.45) calc(var(--oyiso-seg-fade-left) * 0.45),
+        #000 var(--oyiso-seg-fade-left),
+        #000 calc(100% - var(--oyiso-seg-fade-right)),
+        rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-seg-fade-right) * 0.45),
+        transparent 100%
+    );
+    transition: --oyiso-seg-fade-left 180ms ease, --oyiso-seg-fade-right 180ms ease;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented-shell > .oyiso-segmented {
+    background: transparent;
+    border-radius: inherit;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented[data-fade-left="true"] {
+    --oyiso-seg-fade-left: 26px;
+}
+
+.oyiso-wc-modal-popup .oyiso-segmented[data-fade-right="true"] {
+    --oyiso-seg-fade-right: 26px;
 }
 
 .oyiso-wc-modal-popup .oyiso-segmented::-webkit-scrollbar {
@@ -2485,7 +2555,8 @@
     min-inline-size: 0;
 }
 
-.oyiso-wc-sku-current {
+.oyiso-wc-sku-current,
+.oyiso-wc-sku-current-btn {
     max-inline-size: 180px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2527,6 +2598,7 @@
 }
 
 .oyiso-wc-modal-popup .oyiso-wc-input.oyiso-wc-sku-preview-single {
+    padding-inline-end: 30px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 13px;
     font-weight: 600;
@@ -2541,11 +2613,11 @@
 }
 
 .oyiso-wc-sku-preview-scroll {
-    max-block-size: 212px;
+    max-block-size: 248px;
 }
 
 .oyiso-wc-sku-preview-viewport {
-    max-block-size: 212px;
+    max-block-size: 248px;
 }
 
 .oyiso-wc-sku-preview-list {
@@ -2562,28 +2634,125 @@
 .oyiso-wc-sku-preview-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 5px 9px;
+    gap: 8px;
+    padding: 4px 8px;
     border-radius: var(--oyiso-radius-xs);
     background: #ffffff;
     border: 1px solid var(--oyiso-row-border);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12px;
-    line-height: 1.45;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-wc-sku-preview-row:focus-within {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-wc-sku-preview-row.is-duplicate {
+    border-color: rgba(220, 38, 38, 0.55);
+    background: #fef2f2;
+}
+
+.oyiso-wc-sku-preview-row.is-duplicate:focus-within {
+    border-color: var(--oyiso-destructive);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+.oyiso-wc-sku-preview-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    max-inline-size: 36%;
+    min-inline-size: 0;
 }
 
 .oyiso-wc-sku-preview-id {
     flex: none;
     color: var(--oyiso-muted-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
     font-variant-numeric: tabular-nums;
 }
 
-.oyiso-wc-sku-preview-val {
-    flex: 1 1 auto;
+.oyiso-wc-sku-preview-attr {
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--oyiso-sidebar-fg);
+    font-size: 11.5px;
+    font-weight: 400;
+}
+
+.oyiso-wc-modal-popup input.oyiso-wc-sku-preview-val {
+    flex: 1 1 auto;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 26px;
+    min-block-size: 26px;
+    margin: 0;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
     color: var(--oyiso-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
     font-weight: 600;
-    word-break: break-all;
+    line-height: 1.4;
+    box-shadow: none;
+    outline: none;
+}
+
+.oyiso-wc-modal-popup input.oyiso-wc-sku-preview-val::placeholder {
+    color: var(--oyiso-muted-fg);
+    font-family: var(--oyiso-font);
+    font-weight: 400;
+    opacity: 0.78;
+}
+
+.oyiso-wc-sku-preview-row-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+}
+
+.oyiso-wc-sku-row-reset {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 20px;
+    block-size: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--oyiso-muted-fg);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-wc-sku-row-reset:hover:not(:disabled) {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-wc-sku-row-reset:focus-visible:not(:disabled) {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
+.oyiso-wc-sku-dup-badge {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #dc2626;
+    font-family: var(--oyiso-font);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.35;
 }
 
 .oyiso-wc-sku-overwrite-badge {

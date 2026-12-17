@@ -46,12 +46,12 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
 
         public static function isUnlimitedPagination(): bool
         {
-            return self::getSwitchValue(self::OPTION_UNLIMITED_PAGINATION);
+            return self::isEnabled() && self::getSwitchValue(self::OPTION_UNLIMITED_PAGINATION);
         }
 
         public static function isSkuBatchEnabled(): bool
         {
-            return self::getSwitchValue(self::OPTION_SKU_BATCH);
+            return self::isEnabled() && self::getSwitchValue(self::OPTION_SKU_BATCH);
         }
 
         private static function getSwitchValue(string $key): bool
@@ -225,7 +225,7 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 wp_send_json_error(['message' => '参数无效']);
             }
 
-            if (!in_array($mode, ['clear', 'all', 'missing'], true)) {
+            if (!in_array($mode, ['clear', 'all', 'missing', 'manual'], true)) {
                 wp_send_json_error(['message' => '无效的 SKU 操作']);
             }
 
@@ -302,6 +302,77 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 ]);
             }
 
+            // 多变体手动编辑 / 规则逐条微调直接保存（统一校验批次内与跨商品唯一性，支持互换 SKU）
+            if (!$preview_only && $mode !== 'clear' && isset($_POST['custom_skus']) && $_POST['custom_skus'] !== '') {
+                $custom_map = self::parseCustomSkuMap($_POST['custom_skus'], $variation_ids);
+                if ($custom_map === null) {
+                    wp_send_json_error(['message' => 'SKU 提交数据无效，请重试。']);
+                }
+                if (empty($custom_map)) {
+                    wp_send_json_error(['message' => '没有需要保存的 SKU 更改。']);
+                }
+
+                $seen_upper = [];
+                foreach ($custom_map as $vid => $sku_val) {
+                    if ($sku_val === '') {
+                        if ($mode !== 'manual') {
+                            unset($custom_map[$vid]);
+                        }
+                        continue;
+                    }
+                    $upper = strtoupper($sku_val);
+                    if (isset($seen_upper[$upper])) {
+                        wp_send_json_error(['message' => sprintf('存在重复 SKU「%s」，请修改后重试。', $sku_val)]);
+                    }
+                    $seen_upper[$upper] = $vid;
+                }
+
+                if (empty($custom_map)) {
+                    wp_send_json_error(['message' => '没有需要保存的 SKU 更改。']);
+                }
+
+                foreach ($custom_map as $vid => $sku_val) {
+                    if ($sku_val === '') {
+                        continue;
+                    }
+                    $existing_id = (int) wc_get_product_id_by_sku($sku_val);
+                    if ($existing_id > 0 && $existing_id !== $vid && !array_key_exists($existing_id, $custom_map)) {
+                        wp_send_json_error(['message' => sprintf('SKU「%s」已被其他商品或变体使用，请更换后重试。', $sku_val)]);
+                    }
+                }
+
+                $results = [];
+                $saved_count = 0;
+                $cleared_count = 0;
+                foreach ($custom_map as $vid => $sku_val) {
+                    if ($sku_val === '') {
+                        delete_post_meta($vid, '_sku');
+                        $cleared_count++;
+                    } else {
+                        update_post_meta($vid, '_sku', $sku_val);
+                        $saved_count++;
+                    }
+                    $results[] = ['variation_id' => $vid, 'sku' => $sku_val];
+                }
+
+                if (function_exists('wc_update_product_lookup_tables_column')) {
+                    wc_update_product_lookup_tables_column('sku');
+                }
+
+                if ($saved_count > 0 && $cleared_count > 0) {
+                    $msg = sprintf('SKU 保存完成：更新 %d 个，清空 %d 个', $saved_count, $cleared_count);
+                } elseif ($cleared_count > 0) {
+                    $msg = sprintf('已清空 %d 个变体 SKU', $cleared_count);
+                } else {
+                    $msg = sprintf('已保存 %d 个变体 SKU', $saved_count);
+                }
+
+                wp_send_json_success([
+                    'message' => $msg,
+                    'results' => $results,
+                ]);
+            }
+
             // 预收集同产品内不会被本次覆盖的已有 SKU，保证批次内冲突去重准确
             $target_map = array_flip($variation_ids);
             $used_skus = [];
@@ -349,12 +420,23 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                     if ($attr_value && '' !== $attr_value) {
                         $attr_label = self::getVariationAttributeLabel($attr_name, $attr_value);
                         $attr_labels[] = $attr_label;
-                        if ($suffix_mode !== 'seq') {
+                        if ($mode !== 'manual' && $suffix_mode !== 'seq') {
                             $attr_parts[] = $suffix_mode === 'abbr'
                                 ? self::abbreviateSkuAttribute($attr_label, $separator)
                                 : self::sanitizeSkuSegment($attr_label, $separator);
                         }
                     }
+                }
+
+                if ($mode === 'manual') {
+                    $results[] = [
+                        'variation_id' => $variation_id,
+                        'sku' => $current_sku,
+                        'current_sku' => $current_sku,
+                        'attrs' => $attr_labels,
+                        'skipped' => false,
+                    ];
+                    continue;
                 }
 
                 $is_skipped = ($mode === 'missing' && $current_sku !== '');
@@ -482,6 +564,39 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
                 'message' => $message,
                 'results' => $results,
             ]);
+        }
+
+        /**
+         * @param list<int> $allowed_variation_ids
+         * @return array<int, string>|null
+         */
+        private static function parseCustomSkuMap($raw, array $allowed_variation_ids): ?array
+        {
+            if (is_string($raw)) {
+                $decoded = json_decode(trim((string) wp_unslash($raw)), true);
+            } elseif (is_array($raw)) {
+                $decoded = $raw;
+            } else {
+                return null;
+            }
+            if (!is_array($decoded)) {
+                return null;
+            }
+
+            $allowed_map = array_flip($allowed_variation_ids);
+            $result = [];
+            foreach ($decoded as $raw_id => $raw_sku) {
+                $vid = absint($raw_id);
+                if (!$vid || !isset($allowed_map[$vid])) {
+                    continue;
+                }
+                if (!is_scalar($raw_sku) && $raw_sku !== null) {
+                    return null;
+                }
+                $result[$vid] = trim(sanitize_text_field((string) ($raw_sku ?? '')));
+            }
+
+            return $result;
         }
 
         /** @return list<int> */

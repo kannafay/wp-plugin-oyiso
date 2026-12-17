@@ -348,8 +348,8 @@ test('SkuConfirmModal batch mode resolves collisions deterministically, supports
     await flush();
     assert.equal(env.requests.length, 1, 'recomputes client-side without extra AJAX');
     rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
-    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-BRI');
-    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-BRI-2');
+    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').value, 'VAPE-BRI');
+    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').value, 'VAPE-BRI-2');
 
     // Toggling "覆盖已有 SKU" immediately includes #1 with overwrite badge and switches to sequential mode
     doc.querySelector('#oyiso-vi-sku-overwrite').click();
@@ -361,9 +361,9 @@ test('SkuConfirmModal batch mode resolves collisions deterministically, supports
     doc.querySelector('[data-sku-suffix="seq"]').click();
     await flush();
     rows = doc.querySelectorAll('.oyiso-wc-sku-preview-row');
-    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-01');
-    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-02');
-    assert.equal(rows[2].querySelector('.oyiso-wc-sku-preview-val').textContent, 'VAPE-03');
+    assert.equal(rows[0].querySelector('.oyiso-wc-sku-preview-val').value, 'VAPE-01');
+    assert.equal(rows[1].querySelector('.oyiso-wc-sku-preview-val').value, 'VAPE-02');
+    assert.equal(rows[2].querySelector('.oyiso-wc-sku-preview-val').value, 'VAPE-03');
 
     // Submitting sends mode=all + suffix_mode=seq + prefix_explicit=1
     doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-btn--primary').click();
@@ -373,6 +373,113 @@ test('SkuConfirmModal batch mode resolves collisions deterministically, supports
     assert.equal(submitParams.get('mode'), 'all');
     assert.equal(submitParams.get('suffix_mode'), 'seq');
     assert.equal(submitParams.get('prefix_explicit'), '1');
+});
+
+test('SkuConfirmModal supports manual input for both single and batch modes, per-row edits, multi-line paste, and duplicate blocking', async t => {
+    const env = createEnv(t, `<input id="_sku" value="VAPE" />`);
+    let applied = null;
+    const baseCfg = {
+        ajaxurl: 'https://vape.local/wp-admin/admin-ajax.php',
+        nonce: 'sku-nonce',
+        generate_sku_action: 'gen_sku',
+        clear_covers_action: 'clear_covers',
+    };
+    const baseBridge = {
+        getProductId: () => 99,
+        getParentSku: () => 'VAPE',
+        lockEditor: () => {},
+        unlockEditor: () => {},
+        resetBulkDropdown: () => {},
+        onSkuResults: results => { applied = results; },
+    };
+
+    // 1. Single variation switching to 手动输入 hides prefix grid, loads current SKU, and submits custom_sku
+    env.window.oyisoWcModals.openSkuConfirm({
+        title: '变体 SKU (#71)',
+        message: '',
+        mode: 'all',
+        variationId: 71,
+        hasSku: true,
+        currentSku: 'EXIST-71',
+        attrValues: ['Mint'],
+        config: baseCfg,
+        bridge: baseBridge,
+    });
+    await flush();
+
+    const doc = env.window.document;
+    doc.querySelector('[data-sku-suffix="manual"]').click();
+    await flush();
+    assert.equal(doc.querySelector('#oyiso-vi-sku-prefix'), null, 'manual single mode hides prefix input');
+    const singleInput = doc.querySelector('#oyiso-vi-sku-single-input');
+    assert.equal(singleInput.value, 'EXIST-71', 'switching to manual mode pre-fills current SKU');
+    setReactInput(env.window, singleInput, 'MANUAL-71');
+    await flush();
+    doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-btn--primary').click();
+    await flush();
+    assert.equal(env.requests.length, 1);
+    assert.equal(new URLSearchParams(env.requests[0].options.data).get('custom_sku'), 'MANUAL-71');
+    env.requests[0].reply({ success: true, data: { message: '已保存 SKU：MANUAL-71', results: [{ variation_id: 71, sku: 'MANUAL-71' }] } });
+    await flush();
+    assert.deepEqual(JSON.parse(JSON.stringify(applied)), [{ variation_id: 71, sku: 'MANUAL-71' }]);
+
+    // 2. Batch manual mode loads all variations' current SKUs, supports multi-line paste, blocks duplicates, and saves only changed rows
+    env.window.oyisoWcModals.openSkuConfirm({
+        title: '手动编辑全部 SKU',
+        message: '',
+        mode: 'manual',
+        variationId: 0,
+        hasSku: false,
+        attrValues: [],
+        config: baseCfg,
+        bridge: baseBridge,
+    });
+    await flush();
+    assert.equal(env.requests.length, 2);
+    assert.equal(new URLSearchParams(env.requests[1].options.data).get('mode'), 'manual');
+    env.requests[1].reply({
+        success: true,
+        data: {
+            message: '共 3 个变体',
+            results: [
+                { variation_id: 11, sku: 'OLD-11', current_sku: 'OLD-11', attrs: ['Mango'], skipped: false },
+                { variation_id: 12, sku: '', current_sku: '', attrs: ['Peach'], skipped: false },
+                { variation_id: 13, sku: 'OLD-13', current_sku: 'OLD-13', attrs: ['Grape'], skipped: false },
+            ],
+        },
+    });
+    await flush();
+
+    const rowInputs = doc.querySelectorAll('.oyiso-wc-sku-preview-val');
+    assert.equal(rowInputs.length, 3);
+    assert.equal(rowInputs[0].value, 'OLD-11');
+    assert.equal(rowInputs[1].value, '');
+    const primaryBtn = doc.querySelector('#oyiso-vi-sku-modal .oyiso-wc-btn--primary');
+    assert.equal(primaryBtn.disabled, true, 'disabled when 0 rows changed in manual mode');
+
+    // Duplicate detection blocks submit
+    setReactInput(env.window, rowInputs[1], 'old-11');
+    await flush();
+    assert.equal(doc.querySelectorAll('.oyiso-wc-sku-preview-row.is-duplicate').length, 2, 'highlights duplicate rows');
+    assert.equal(primaryBtn.disabled, true, 'blocks submit on duplicate SKUs');
+
+    // Multi-line paste distributes values across rows and resolves duplicates
+    const pasteEvent = new env.window.Event('paste', { bubbles: true, cancelable: true });
+    pasteEvent.clipboardData = { getData: () => 'NEW-11\nNEW-12\nOLD-13\n' };
+    rowInputs[0].dispatchEvent(pasteEvent);
+    await flush();
+    assert.equal(rowInputs[0].value, 'NEW-11');
+    assert.equal(rowInputs[1].value, 'NEW-12');
+    assert.equal(rowInputs[2].value, 'OLD-13');
+    assert.equal(primaryBtn.disabled, false, 'enables submit when changed rows are unique');
+    assert.match(primaryBtn.textContent, /保存 SKU \(2\)/);
+
+    primaryBtn.click();
+    await flush();
+    assert.equal(env.requests.length, 3);
+    const manualParams = new URLSearchParams(env.requests[2].options.data);
+    assert.equal(manualParams.get('mode'), 'manual');
+    assert.deepEqual(JSON.parse(manualParams.get('custom_skus')), { '11': 'NEW-11', '12': 'NEW-12' });
 });
 
 test('ImageMatchModal mounts native trigger button, scans matches, and applies selected covers', async t => {

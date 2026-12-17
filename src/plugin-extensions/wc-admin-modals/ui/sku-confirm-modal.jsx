@@ -14,11 +14,13 @@ const SUFFIX_MODES_BATCH = [
     { value: 'full', label: '完整属性' },
     { value: 'abbr', label: '首字母' },
     { value: 'seq', label: '数字序号' },
+    { value: 'manual', label: '手动输入' },
 ];
 
 const SUFFIX_MODES_SINGLE = [
     { value: 'full', label: '完整属性' },
     { value: 'abbr', label: '首字母' },
+    { value: 'manual', label: '手动输入' },
 ];
 
 function decodeHtmlEntities(value) {
@@ -88,6 +90,8 @@ export function SkuConfirmModal({ session, onClose }) {
     const [separator, setSeparator] = useState('-');
     const [overwriteExisting, setOverwriteExisting] = useState(true);
     const [manualSku, setManualSku] = useState(null);
+    const [manualBatchSkus, setManualBatchSkus] = useState({});
+    const [manualDraftSkus, setManualDraftSkus] = useState({});
     const [copied, setCopied] = useState(false);
 
     const [running, setRunning] = useState(false);
@@ -106,6 +110,8 @@ export function SkuConfirmModal({ session, onClose }) {
     const previewReqRef = useRef(null);
     const activeReqRef = useRef(null);
     const copyTimerRef = useRef(null);
+    const singleInputRef = useRef(null);
+    const batchRowInputRefs = useRef({});
 
     const cancelPreview = useCallback(() => {
         if (previewReqRef.current) {
@@ -133,7 +139,7 @@ export function SkuConfirmModal({ session, onClose }) {
                 action: curSession.config.generate_sku_action,
                 nonce: curSession.config.nonce,
                 product_id: curSession.bridge?.getProductId?.() || 0,
-                mode: initOverwrite ? 'all' : 'missing',
+                mode: curSession.mode === 'manual' ? 'manual' : (initOverwrite ? 'all' : 'missing'),
                 prefix: String(initPrefix || '').trim(),
                 prefix_explicit: '1',
                 separator: '-',
@@ -184,12 +190,15 @@ export function SkuConfirmModal({ session, onClose }) {
         }
         const initialParentSku = String(session.bridge?.getParentSku?.() || '').trim();
         const initialOverwrite = session.mode !== 'missing';
+        const initialManualMode = session.mode === 'manual';
 
         setPrefix(initialParentSku);
-        setSuffixMode('full');
+        setSuffixMode(initialManualMode ? 'manual' : 'full');
         setSeparator('-');
         setOverwriteExisting(initialOverwrite);
-        setManualSku(null);
+        setManualSku(initialManualMode && Number(session.variationId || 0) > 0 ? String(session.currentSku || '').trim() : null);
+        setManualBatchSkus({});
+        setManualDraftSkus({});
         setCopied(false);
         setRunning(false);
         setProgressMessage('');
@@ -230,41 +239,93 @@ export function SkuConfirmModal({ session, onClose }) {
     const parentSku = String(displaySession?.bridge?.getParentSku?.() || '').trim();
     const currentSingleSku = String(displaySession?.currentSku || '').trim();
     const hasLocalAttrs = isGenerate && isSingle;
+    const isManualMode = isGenerate && suffixMode === 'manual';
 
     const singlePreviewSku = useMemo(() => {
-        if (!hasLocalAttrs) return '';
+        if (!hasLocalAttrs || isManualMode) return '';
         return buildSkuValue({
             base: prefix,
             attrs: displaySession?.attrValues || [],
             suffixMode: suffixMode === 'seq' ? 'full' : suffixMode,
             separator,
         });
-    }, [hasLocalAttrs, displaySession?.attrValues, prefix, suffixMode, separator]);
+    }, [hasLocalAttrs, isManualMode, displaySession?.attrValues, prefix, suffixMode, separator]);
 
-    const effectiveSingleSku = manualSku !== null ? manualSku : singlePreviewSku;
+    const effectiveSingleSku = isManualMode
+        ? (manualSku !== null ? manualSku : currentSingleSku)
+        : (manualSku !== null ? manualSku : singlePreviewSku);
 
     const computedBatchPlan = useMemo(() => {
         if (!isGenerate || hasLocalAttrs || !previewRows.length) {
-            return { rows: [], toUpdateCount: 0, skippedCount: 0, overwriteCount: 0 };
+            return { rows: [], toUpdateCount: 0, skippedCount: 0, overwriteCount: 0, manualCount: 0, duplicateCount: 0 };
+        }
+
+        if (isManualMode) {
+            const draftRows = previewRows.map(item => {
+                const vid = item.variation_id;
+                const existing = String(item.current_sku || '').trim();
+                const hasDraft = Object.prototype.hasOwnProperty.call(manualDraftSkus, vid);
+                const inputValue = hasDraft ? manualDraftSkus[vid] : existing;
+                const normalized = String(inputValue || '').trim();
+                const changed = normalized !== existing;
+                const attrText = Array.isArray(item.attrs) ? item.attrs.filter(Boolean).join(' / ') : '';
+                return {
+                    variation_id: vid,
+                    sku: normalized,
+                    inputValue,
+                    currentSku: existing,
+                    attrText,
+                    willOverwrite: changed && existing !== '' && normalized !== '',
+                    changed,
+                    isManual: changed,
+                    isDuplicate: false,
+                };
+            });
+
+            const counts = new Map();
+            draftRows.forEach(row => {
+                if (!row.sku) return;
+                const key = row.sku.toUpperCase();
+                counts.set(key, (counts.get(key) || 0) + 1);
+            });
+            let duplicateCount = 0;
+            let changedCount = 0;
+            draftRows.forEach(row => {
+                if (row.sku && (counts.get(row.sku.toUpperCase()) || 0) > 1) {
+                    row.isDuplicate = true;
+                    duplicateCount += 1;
+                }
+                if (row.changed) changedCount += 1;
+            });
+
+            return {
+                rows: draftRows,
+                toUpdateCount: changedCount,
+                skippedCount: 0,
+                overwriteCount: draftRows.filter(r => r.willOverwrite).length,
+                manualCount: changedCount,
+                duplicateCount,
+            };
         }
 
         const seqPad = Math.max(2, String(previewRows.length).length);
         const collisionSep = separator || '-';
-        const usedSkus = new Set();
+        const reservedSkus = new Set();
 
         // Reserve SKUs of variations that will be skipped (not overwritten)
         previewRows.forEach(item => {
             const existing = String(item.current_sku || '').trim();
             if (!overwriteExisting && existing) {
-                usedSkus.add(existing.toUpperCase());
+                reservedSkus.add(existing.toUpperCase());
             }
         });
 
+        const usedSkus = new Set(reservedSkus);
         const activeRows = [];
         let skippedCount = 0;
-        let overwriteCount = 0;
 
         previewRows.forEach((item, index) => {
+            const vid = item.variation_id;
             const existing = String(item.current_sku || '').trim();
             const isSkipped = (!overwriteExisting && (existing !== '' || item.skipped === true));
             if (isSkipped) {
@@ -287,55 +348,169 @@ export function SkuConfirmModal({ session, onClose }) {
                 pending = String(item.sku || '').trim();
             }
 
-            if (!pending) {
+            let resolved = pending;
+            if (resolved) {
+                if (usedSkus.has(resolved.toUpperCase())) {
+                    for (let n = 2; n <= 99; n += 1) {
+                        const candidate = `${pending}${collisionSep}${n}`;
+                        if (!usedSkus.has(candidate.toUpperCase())) {
+                            resolved = candidate;
+                            break;
+                        }
+                    }
+                }
+                usedSkus.add(resolved.toUpperCase());
+            }
+
+            const hasManual = Object.prototype.hasOwnProperty.call(manualBatchSkus, vid);
+            const inputValue = hasManual ? manualBatchSkus[vid] : resolved;
+            const effectiveSku = String(inputValue || '').trim();
+
+            if (!resolved && !hasManual) {
                 skippedCount += 1;
                 return;
             }
 
-            let resolved = pending;
-            if (usedSkus.has(resolved.toUpperCase())) {
-                for (let n = 2; n <= 99; n += 1) {
-                    const candidate = `${pending}${collisionSep}${n}`;
-                    if (!usedSkus.has(candidate.toUpperCase())) {
-                        resolved = candidate;
-                        break;
-                    }
-                }
-            }
-            usedSkus.add(resolved.toUpperCase());
-
-            const willOverwrite = existing !== '' && existing.toUpperCase() !== resolved.toUpperCase();
-            if (willOverwrite) overwriteCount += 1;
+            const willOverwrite = effectiveSku !== '' && existing !== '' && existing.toUpperCase() !== effectiveSku.toUpperCase();
+            const attrText = Array.isArray(item.attrs) ? item.attrs.filter(Boolean).join(' / ') : '';
 
             activeRows.push({
-                variation_id: item.variation_id,
-                sku: resolved,
+                variation_id: vid,
+                sku: effectiveSku,
+                inputValue,
+                ruleSku: resolved,
                 currentSku: existing,
+                attrText,
                 willOverwrite,
+                changed: effectiveSku !== '',
+                isManual: hasManual,
+                isDuplicate: false,
             });
+        });
+
+        const counts = new Map();
+        activeRows.forEach(row => {
+            if (!row.sku) return;
+            const key = row.sku.toUpperCase();
+            counts.set(key, (counts.get(key) || 0) + 1);
+        });
+
+        let duplicateCount = 0;
+        let toUpdateCount = 0;
+        let overwriteCount = 0;
+        let manualCount = 0;
+        activeRows.forEach(row => {
+            if (row.isManual) manualCount += 1;
+            if (!row.sku) return;
+            toUpdateCount += 1;
+            if (row.willOverwrite) overwriteCount += 1;
+            const upper = row.sku.toUpperCase();
+            if ((counts.get(upper) || 0) > 1 || reservedSkus.has(upper)) {
+                row.isDuplicate = true;
+                duplicateCount += 1;
+            }
         });
 
         return {
             rows: activeRows,
-            toUpdateCount: activeRows.length,
+            toUpdateCount,
             skippedCount,
             overwriteCount,
+            manualCount,
+            duplicateCount,
         };
-    }, [isGenerate, hasLocalAttrs, previewRows, prefix, suffixMode, separator, overwriteExisting]);
+    }, [isGenerate, hasLocalAttrs, isManualMode, previewRows, prefix, suffixMode, separator, overwriteExisting, manualBatchSkus, manualDraftSkus]);
 
     const handlePrefixChange = event => {
         setPrefix(event.target.value);
         if (isSingle) setManualSku(null);
+        else setManualBatchSkus({});
     };
 
     const handleSuffixModeChange = nextMode => {
         setSuffixMode(nextMode);
+        if (nextMode === 'manual') {
+            if (isSingle) {
+                setManualSku(prev => (prev !== null ? prev : currentSingleSku));
+                window.setTimeout(() => singleInputRef.current?.focus(), 0);
+            }
+            return;
+        }
         if (isSingle) setManualSku(null);
+        else setManualBatchSkus({});
     };
 
     const handleSeparatorChange = nextSep => {
         setSeparator(nextSep);
         if (isSingle) setManualSku(null);
+        else setManualBatchSkus({});
+    };
+
+    const handleBatchRowChange = (vid, nextVal) => {
+        if (isManualMode) {
+            setManualDraftSkus(prev => ({ ...prev, [vid]: nextVal }));
+        } else {
+            setManualBatchSkus(prev => ({ ...prev, [vid]: nextVal }));
+        }
+    };
+
+    const handleBatchRowReset = vid => {
+        if (isManualMode) {
+            setManualDraftSkus(prev => {
+                if (!Object.prototype.hasOwnProperty.call(prev, vid)) return prev;
+                const next = { ...prev };
+                delete next[vid];
+                return next;
+            });
+        } else {
+            setManualBatchSkus(prev => {
+                if (!Object.prototype.hasOwnProperty.call(prev, vid)) return prev;
+                const next = { ...prev };
+                delete next[vid];
+                return next;
+            });
+        }
+    };
+
+    const handleBatchRowPaste = (event, rowIndex) => {
+        const text = event.clipboardData?.getData('text/plain') || '';
+        if (!text.includes('\n')) return;
+        const lines = text.replace(/\r\n?/g, '\n').split('\n');
+        while (lines.length > 1 && lines[lines.length - 1] === '') {
+            lines.pop();
+        }
+        if (lines.length <= 1) return;
+        event.preventDefault();
+
+        const targetRows = computedBatchPlan.rows.slice(rowIndex, rowIndex + lines.length);
+        if (!targetRows.length) return;
+        const updater = prev => {
+            const next = { ...prev };
+            targetRows.forEach((row, offset) => {
+                next[row.variation_id] = String(lines[offset] ?? '').trim();
+            });
+            return next;
+        };
+        if (isManualMode) {
+            setManualDraftSkus(updater);
+        } else {
+            setManualBatchSkus(updater);
+        }
+    };
+
+    const handleBatchRowKeyDown = (event, rowIndex) => {
+        if (event.key !== 'Enter' || running) return;
+        event.preventDefault();
+        const nextRow = computedBatchPlan.rows[rowIndex + 1];
+        if (nextRow) {
+            const nextInput = batchRowInputRefs.current[nextRow.variation_id];
+            if (nextInput) {
+                nextInput.focus();
+                nextInput.select?.();
+                return;
+            }
+        }
+        handleConfirm();
     };
 
     const handleCopySingleSku = () => {
@@ -363,7 +538,29 @@ export function SkuConfirmModal({ session, onClose }) {
         const targetIds = Array.isArray(curSession.variationIds) && curSession.variationIds.length > 0
             ? curSession.variationIds
             : null;
-        const isManualOverride = opMode !== 'clear' && Number(curSession.variationId || 0) > 0 && manualSku !== null;
+        const vid = Number(curSession.variationId || 0);
+        const isManualOverride = opMode !== 'clear' && vid > 0 && (manualSku !== null || isManualMode);
+
+        let batchCustomSkus = null;
+        if (opMode !== 'clear' && !vid) {
+            if (isManualMode) {
+                const map = {};
+                computedBatchPlan.rows.forEach(row => {
+                    if (row.changed) {
+                        map[row.variation_id] = row.sku;
+                    }
+                });
+                batchCustomSkus = map;
+            } else if (computedBatchPlan.manualCount > 0) {
+                const map = {};
+                computedBatchPlan.rows.forEach(row => {
+                    if (row.sku) {
+                        map[row.variation_id] = row.sku;
+                    }
+                });
+                batchCustomSkus = map;
+            }
+        }
 
         const req = sendAjax({
             url: curSession.config.ajaxurl,
@@ -376,10 +573,11 @@ export function SkuConfirmModal({ session, onClose }) {
                 prefix: prefix.trim(),
                 prefix_explicit: '1',
                 separator,
-                suffix_mode: suffixMode,
+                suffix_mode: suffixMode === 'manual' ? 'full' : suffixMode,
                 use_abbr: suffixMode === 'abbr' ? '1' : '',
-                variation_id: Number(curSession.variationId || 0),
-                ...(isManualOverride ? { custom_sku: manualSku.trim() } : {}),
+                variation_id: vid,
+                ...(isManualOverride ? { custom_sku: String(effectiveSingleSku || '').trim() } : {}),
+                ...(batchCustomSkus ? { custom_skus: JSON.stringify(batchCustomSkus) } : {}),
                 ...(targetIds ? { variation_ids: JSON.stringify(targetIds) } : {}),
             },
         });
@@ -393,7 +591,6 @@ export function SkuConfirmModal({ session, onClose }) {
 
         if (res.aborted || sessionRef.current?.id !== curSession.id) return;
 
-        const vid = Number(curSession.variationId || 0);
         if (res.ok && res.resp && res.resp.success) {
             curSession.bridge?.onSkuResults?.(res.resp.data?.results || []);
             setResultState({
@@ -515,8 +712,8 @@ export function SkuConfirmModal({ session, onClose }) {
             if (!String(effectiveSingleSku || '').trim()) return;
             submitSkuOp('all');
         } else {
-            if (computedBatchPlan.toUpdateCount === 0) return;
-            submitSkuOp(overwriteExisting ? 'all' : 'missing');
+            if (computedBatchPlan.duplicateCount > 0 || computedBatchPlan.toUpdateCount === 0) return;
+            submitSkuOp(isManualMode ? 'manual' : (overwriteExisting ? 'all' : 'missing'));
         }
     };
 
@@ -532,7 +729,11 @@ export function SkuConfirmModal({ session, onClose }) {
     const showDeleteBtn = !resultState && isSingle && Boolean(displaySession?.hasSku);
     const confirmDisabled = running
         || (isSingle && isGenerate && !String(effectiveSingleSku || '').trim())
-        || (!isSingle && isGenerate && (previewLoading || (previewLoaded && computedBatchPlan.toUpdateCount === 0)));
+        || (!isSingle && isGenerate && (
+            previewLoading
+            || computedBatchPlan.duplicateCount > 0
+            || (previewLoaded && computedBatchPlan.toUpdateCount === 0)
+        ));
 
     const confirmLabel = running
         ? '处理中…'
@@ -540,12 +741,16 @@ export function SkuConfirmModal({ session, onClose }) {
             ? '确认清除'
             : isSingle
                 ? '保存 SKU'
-                : (previewLoaded && computedBatchPlan.toUpdateCount > 0
-                    ? `生成 SKU (${computedBatchPlan.toUpdateCount})`
-                    : '生成 SKU');
+                : isManualMode
+                    ? (previewLoaded && computedBatchPlan.toUpdateCount > 0
+                        ? `保存 SKU (${computedBatchPlan.toUpdateCount})`
+                        : '保存 SKU')
+                    : (previewLoaded && computedBatchPlan.toUpdateCount > 0
+                        ? `生成 SKU (${computedBatchPlan.toUpdateCount})`
+                        : '生成 SKU');
 
     const skuStackHeightRef = useSmoothHeight(
-        `${resultState ? 'r' : 'f'}|${previewLoading ? 1 : 0}|${previewLoaded ? 1 : 0}|${computedBatchPlan.toUpdateCount}|${computedBatchPlan.skippedCount}|${previewEmptyMessage}|${effectiveSingleSku}`,
+        `${resultState ? 'r' : 'f'}|${suffixMode}|${previewLoading ? 1 : 0}|${previewLoaded ? 1 : 0}|${computedBatchPlan.toUpdateCount}|${computedBatchPlan.skippedCount}|${computedBatchPlan.duplicateCount}|${previewEmptyMessage}|${effectiveSingleSku}`,
         { resetKey: displaySession?.id || 0 }
     );
 
@@ -628,82 +833,89 @@ export function SkuConfirmModal({ session, onClose }) {
 
                             {isGenerate ? (
                                 <>
-                                    <div className="oyiso-wc-sku-grid">
-                                        <div className="oyiso-wc-field oyiso-wc-sku-prefix-field">
-                                            <div className="oyiso-wc-field-label-row">
-                                                <label className="oyiso-wc-field-label" htmlFor="oyiso-vi-sku-prefix">
-                                                    前缀
-                                                </label>
-                                                {parentSku && prefix !== parentSku ? (
-                                                    <button
-                                                        type="button"
-                                                        className="oyiso-wc-sku-link-btn"
+                                    {!isManualMode ? (
+                                        <div className="oyiso-wc-sku-grid">
+                                            <div className="oyiso-wc-field oyiso-wc-sku-prefix-field">
+                                                <div className="oyiso-wc-field-label-row">
+                                                    <label className="oyiso-wc-field-label" htmlFor="oyiso-vi-sku-prefix">
+                                                        前缀
+                                                    </label>
+                                                    {parentSku && prefix !== parentSku ? (
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-wc-sku-link-btn"
+                                                            disabled={running}
+                                                            onClick={() => {
+                                                                setPrefix(parentSku);
+                                                                if (isSingle) setManualSku(null);
+                                                                else setManualBatchSkus({});
+                                                            }}
+                                                        >
+                                                            恢复父 SKU
+                                                        </button>
+                                                    ) : null}
+                                                </div>
+                                                <div className="oyiso-wc-sku-input-wrap">
+                                                    <input
+                                                        id="oyiso-vi-sku-prefix"
+                                                        type="text"
+                                                        className="oyiso-wc-input oyiso-wc-sku-prefix-input"
+                                                        placeholder="留空则无前缀"
+                                                        value={prefix}
                                                         disabled={running}
-                                                        onClick={() => {
-                                                            setPrefix(parentSku);
-                                                            if (isSingle) setManualSku(null);
-                                                        }}
-                                                    >
-                                                        恢复父 SKU
-                                                    </button>
-                                                ) : null}
+                                                        onChange={handlePrefixChange}
+                                                        onKeyDown={handleInputKeyDown}
+                                                    />
+                                                    {prefix ? (
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-wc-sku-input-clear"
+                                                            aria-label="清空前缀"
+                                                            disabled={running}
+                                                            onClick={() => {
+                                                                setPrefix('');
+                                                                if (isSingle) setManualSku(null);
+                                                                else setManualBatchSkus({});
+                                                            }}
+                                                        >
+                                                            <X size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                                                        </button>
+                                                    ) : null}
+                                                </div>
                                             </div>
-                                            <div className="oyiso-wc-sku-input-wrap">
-                                                <input
-                                                    id="oyiso-vi-sku-prefix"
-                                                    type="text"
-                                                    className="oyiso-wc-input oyiso-wc-sku-prefix-input"
-                                                    placeholder="留空则无前缀"
-                                                    value={prefix}
-                                                    disabled={running}
-                                                    onChange={handlePrefixChange}
-                                                    onKeyDown={handleInputKeyDown}
-                                                />
-                                                {prefix ? (
-                                                    <button
-                                                        type="button"
-                                                        className="oyiso-wc-sku-input-clear"
-                                                        aria-label="清空前缀"
-                                                        disabled={running}
-                                                        onClick={() => {
-                                                            setPrefix('');
-                                                            if (isSingle) setManualSku(null);
-                                                        }}
-                                                    >
-                                                        <X size={12.5} strokeWidth={2.2} aria-hidden="true" />
-                                                    </button>
-                                                ) : null}
-                                            </div>
-                                        </div>
 
-                                        <div className="oyiso-wc-field oyiso-wc-sku-sep-field">
-                                            <span className="oyiso-wc-field-label">分隔符</span>
-                                            <SettingsSegmentedControl
-                                                className="oyiso-wc-sku-sep-seg"
-                                                ariaLabel="SKU 分隔符"
-                                                value={separator || 'none'}
-                                                onValueChange={next => handleSeparatorChange(next === 'none' ? '' : next)}
-                                                items={separatorItems}
-                                            />
+                                            <div className="oyiso-wc-field oyiso-wc-sku-sep-field">
+                                                <span className="oyiso-wc-field-label">分隔符</span>
+                                                <SettingsSegmentedControl
+                                                    className="oyiso-wc-sku-sep-seg"
+                                                    ariaLabel="SKU 分隔符"
+                                                    value={separator || 'none'}
+                                                    onValueChange={next => handleSeparatorChange(next === 'none' ? '' : next)}
+                                                    items={separatorItems}
+                                                />
+                                            </div>
                                         </div>
-                                    </div>
+                                    ) : null}
 
                                     <div className="oyiso-wc-sku-options-row">
                                         <SettingsSegmentedControl
                                             className="oyiso-wc-sku-suffix-seg"
-                                            ariaLabel="后缀格式"
+                                            ariaLabel="SKU 生成方式"
                                             value={suffixMode}
                                             onValueChange={handleSuffixModeChange}
                                             items={suffixItems}
                                         />
 
-                                        {!isSingle ? (
+                                        {!isSingle && !isManualMode ? (
                                             <label className={joinClasses('oyiso-wc-checkbox-label oyiso-wc-sku-overwrite-toggle', running && 'is-disabled')}>
                                                 <WcCheckbox
                                                     id="oyiso-vi-sku-overwrite"
                                                     checked={overwriteExisting}
                                                     disabled={running}
-                                                    onCheckedChange={checked => setOverwriteExisting(Boolean(checked))}
+                                                    onCheckedChange={checked => {
+                                                        setOverwriteExisting(Boolean(checked));
+                                                        setManualBatchSkus({});
+                                                    }}
                                                 />
                                                 <span>覆盖已有 SKU</span>
                                             </label>
@@ -713,19 +925,33 @@ export function SkuConfirmModal({ session, onClose }) {
                                     <div className="oyiso-wc-sku-preview">
                                         <div className="oyiso-wc-sku-preview-head">
                                             <span className="oyiso-wc-sku-preview-title">
-                                                {isSingle ? 'SKU 预览' : '生成预览'}
-                                                {isSingle && manualSku !== null ? (
+                                                {isSingle
+                                                    ? (isManualMode ? '手动 SKU' : 'SKU 预览')
+                                                    : (isManualMode ? '批量编辑 SKU' : '生成预览')}
+                                                {isSingle && !isManualMode && manualSku !== null ? (
                                                     <span className="oyiso-wc-sku-tag">手动</span>
+                                                ) : null}
+                                                {!isSingle && !isManualMode && computedBatchPlan.manualCount > 0 ? (
+                                                    <span className="oyiso-wc-sku-tag">已改 {computedBatchPlan.manualCount}</span>
+                                                ) : null}
+                                                {!isSingle && computedBatchPlan.duplicateCount > 0 ? (
+                                                    <span className="oyiso-wc-sku-dup-badge">重复 {computedBatchPlan.duplicateCount}</span>
                                                 ) : null}
                                             </span>
                                             {isSingle ? (
                                                 <span className="oyiso-wc-sku-preview-tools">
                                                     {currentSingleSku ? (
-                                                        <span className="oyiso-wc-sku-current" title={currentSingleSku}>
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-wc-sku-tool-btn oyiso-wc-sku-current-btn"
+                                                            disabled={running}
+                                                            title={`点击填入当前 SKU：${currentSingleSku}`}
+                                                            onClick={() => setManualSku(currentSingleSku)}
+                                                        >
                                                             当前 {currentSingleSku}
-                                                        </span>
+                                                        </button>
                                                     ) : null}
-                                                    {manualSku !== null ? (
+                                                    {!isManualMode && manualSku !== null ? (
                                                         <button
                                                             type="button"
                                                             className="oyiso-wc-sku-tool-btn"
@@ -751,31 +977,67 @@ export function SkuConfirmModal({ session, onClose }) {
                                                     ) : null}
                                                 </span>
                                             ) : previewLoaded ? (
-                                                <span className="oyiso-wc-sku-preview-stats">
-                                                    将更新 {computedBatchPlan.toUpdateCount} 个
-                                                    {computedBatchPlan.skippedCount > 0 ? ` · 跳过 ${computedBatchPlan.skippedCount} 个` : ''}
+                                                <span className="oyiso-wc-sku-preview-tools">
+                                                    {computedBatchPlan.manualCount > 0 ? (
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-wc-sku-tool-btn"
+                                                            disabled={running}
+                                                            onClick={() => (isManualMode ? setManualDraftSkus({}) : setManualBatchSkus({}))}
+                                                        >
+                                                            <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                                                            {isManualMode ? '重置修改' : '恢复规则'}
+                                                        </button>
+                                                    ) : null}
+                                                    <span className="oyiso-wc-sku-preview-stats">
+                                                        {isManualMode
+                                                            ? `已修改 ${computedBatchPlan.toUpdateCount} / ${computedBatchPlan.rows.length} 个`
+                                                            : (
+                                                                <>
+                                                                    将更新 {computedBatchPlan.toUpdateCount} 个
+                                                                    {computedBatchPlan.skippedCount > 0 ? ` · 跳过 ${computedBatchPlan.skippedCount} 个` : ''}
+                                                                </>
+                                                            )}
+                                                    </span>
                                                 </span>
                                             ) : null}
                                         </div>
 
                                         {hasLocalAttrs ? (
                                             <div className="oyiso-wc-sku-preview-body">
-                                                <input
-                                                    id="oyiso-vi-sku-single-input"
-                                                    type="text"
-                                                    className="oyiso-wc-input oyiso-wc-sku-preview-single"
-                                                    value={effectiveSingleSku}
-                                                    placeholder="输入或由规则自动生成 SKU"
-                                                    disabled={running}
-                                                    onChange={e => setManualSku(e.target.value)}
-                                                    onKeyDown={handleInputKeyDown}
-                                                />
+                                                <div className="oyiso-wc-sku-input-wrap">
+                                                    <input
+                                                        ref={singleInputRef}
+                                                        id="oyiso-vi-sku-single-input"
+                                                        type="text"
+                                                        className="oyiso-wc-input oyiso-wc-sku-preview-single"
+                                                        value={effectiveSingleSku}
+                                                        placeholder={isManualMode ? '手动输入变体 SKU' : '输入或由规则自动生成 SKU'}
+                                                        disabled={running}
+                                                        onChange={e => setManualSku(e.target.value)}
+                                                        onKeyDown={handleInputKeyDown}
+                                                    />
+                                                    {effectiveSingleSku ? (
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-wc-sku-input-clear"
+                                                            aria-label="清空 SKU"
+                                                            disabled={running}
+                                                            onClick={() => {
+                                                                setManualSku('');
+                                                                singleInputRef.current?.focus();
+                                                            }}
+                                                        >
+                                                            <X size={12.5} strokeWidth={2.2} aria-hidden="true" />
+                                                        </button>
+                                                    ) : null}
+                                                </div>
                                             </div>
                                         ) : previewLoading ? (
                                             <div className="oyiso-wc-sku-preview-body">
                                                 <div className="oyiso-wc-sku-preview-empty" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <LoaderCircle size={13.5} strokeWidth={2} className="oyiso-wc-spinner" aria-hidden="true" />
-                                                    <span>正在生成预览…</span>
+                                                    <span>正在加载变体列表…</span>
                                                 </div>
                                             </div>
                                         ) : computedBatchPlan.rows.length > 0 ? (
@@ -784,15 +1046,64 @@ export function SkuConfirmModal({ session, onClose }) {
                                                 viewportClassName="oyiso-wc-sku-preview-viewport"
                                                 contentClassName="oyiso-wc-sku-preview-list"
                                             >
-                                                {computedBatchPlan.rows.map(item => (
-                                                    <div key={item.variation_id} className="oyiso-wc-sku-preview-row">
-                                                        <span className="oyiso-wc-sku-preview-id">#{item.variation_id}</span>
-                                                        <span className="oyiso-wc-sku-preview-val">{item.sku || '-'}</span>
-                                                        {item.willOverwrite ? (
-                                                            <span className="oyiso-wc-sku-overwrite-badge" title={`将覆盖原 SKU：${item.currentSku}`}>
-                                                                覆盖
-                                                            </span>
-                                                        ) : null}
+                                                {computedBatchPlan.rows.map((item, rowIndex) => (
+                                                    <div
+                                                        key={item.variation_id}
+                                                        className={joinClasses(
+                                                            'oyiso-wc-sku-preview-row',
+                                                            item.isDuplicate && 'is-duplicate',
+                                                            item.isManual && 'is-manual'
+                                                        )}
+                                                    >
+                                                        <div className="oyiso-wc-sku-preview-meta">
+                                                            <span className="oyiso-wc-sku-preview-id">#{item.variation_id}</span>
+                                                            {item.attrText ? (
+                                                                <span className="oyiso-wc-sku-preview-attr" title={item.attrText}>
+                                                                    {item.attrText}
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                        <input
+                                                            ref={el => {
+                                                                if (el) batchRowInputRefs.current[item.variation_id] = el;
+                                                                else delete batchRowInputRefs.current[item.variation_id];
+                                                            }}
+                                                            type="text"
+                                                            className="oyiso-wc-sku-preview-val"
+                                                            data-sku-row-input={item.variation_id}
+                                                            aria-label={`变体 #${item.variation_id} SKU`}
+                                                            value={item.inputValue}
+                                                            placeholder={isManualMode ? '输入 SKU（留空清空）' : '留空跳过'}
+                                                            disabled={running}
+                                                            onChange={e => handleBatchRowChange(item.variation_id, e.target.value)}
+                                                            onPaste={e => handleBatchRowPaste(e, rowIndex)}
+                                                            onKeyDown={e => handleBatchRowKeyDown(e, rowIndex)}
+                                                        />
+                                                        <div className="oyiso-wc-sku-preview-row-end">
+                                                            {item.isDuplicate ? (
+                                                                <span className="oyiso-wc-sku-dup-badge">重复</span>
+                                                            ) : item.isManual ? (
+                                                                <>
+                                                                    <span className="oyiso-wc-sku-tag">
+                                                                        {isManualMode ? (item.sku ? '已改' : '清空') : '手动'}
+                                                                    </span>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="oyiso-wc-sku-row-reset"
+                                                                        aria-label={isManualMode ? '恢复原 SKU' : '恢复规则'}
+                                                                        title={isManualMode ? '恢复原 SKU' : '恢复规则'}
+                                                                        disabled={running}
+                                                                        onClick={() => handleBatchRowReset(item.variation_id)}
+                                                                    >
+                                                                        <RotateCcw size={11.5} strokeWidth={2} aria-hidden="true" />
+                                                                    </button>
+                                                                </>
+                                                            ) : item.willOverwrite ? (
+                                                                <span className="oyiso-wc-sku-overwrite-badge" title={`将覆盖原 SKU：${item.currentSku}`}>
+                                                                    覆盖
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
                                                     </div>
                                                 ))}
                                             </OverlayScrollBox>
@@ -800,7 +1111,7 @@ export function SkuConfirmModal({ session, onClose }) {
                                             <div className="oyiso-wc-sku-preview-body">
                                                 <span className="oyiso-wc-sku-preview-empty">
                                                     {previewLoaded && computedBatchPlan.skippedCount > 0 && !overwriteExisting
-                                                        ? '目标变体均已有 SKU，勾选「覆盖已有 SKU」可重新生成。'
+                                                        ? '目标变体均已有 SKU，勾选「覆盖已有 SKU」或切换到「手动输入」可直接编辑。'
                                                         : (previewEmptyMessage || '没有可处理的变体')}
                                                 </span>
                                             </div>

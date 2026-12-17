@@ -217,15 +217,88 @@ body.oyiso-post-editor-fullscreen-open {
 }
 
 /* Shared Oyiso Segmented Control (with sliding white pill thumb) */
+@property --oyiso-seg-fade-left {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --oyiso-seg-fade-right {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+.oyiso-pe-shell .oyiso-segmented-root {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+
+.oyiso-pe-shell .oyiso-segmented-shell {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    border-radius: calc(var(--oyiso-radius-sm) + 2px);
+    background: var(--oyiso-muted);
+    overflow: hidden;
+}
+
 .oyiso-pe-shell .oyiso-segmented {
+    --oyiso-seg-fade-left: 0px;
+    --oyiso-seg-fade-right: 0px;
     position: relative;
     display: inline-flex;
     align-items: center;
     flex-wrap: nowrap;
     gap: 2px;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
     padding: 2px;
     border-radius: calc(var(--oyiso-radius-sm) + 2px);
     background: var(--oyiso-muted);
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0px,
+        rgba(0, 0, 0, 0.45) calc(var(--oyiso-seg-fade-left) * 0.45),
+        #000 var(--oyiso-seg-fade-left),
+        #000 calc(100% - var(--oyiso-seg-fade-right)),
+        rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-seg-fade-right) * 0.45),
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        transparent 0px,
+        rgba(0, 0, 0, 0.45) calc(var(--oyiso-seg-fade-left) * 0.45),
+        #000 var(--oyiso-seg-fade-left),
+        #000 calc(100% - var(--oyiso-seg-fade-right)),
+        rgba(0, 0, 0, 0.45) calc(100% - var(--oyiso-seg-fade-right) * 0.45),
+        transparent 100%
+    );
+    transition: --oyiso-seg-fade-left 180ms ease, --oyiso-seg-fade-right 180ms ease;
+}
+
+.oyiso-pe-shell .oyiso-segmented::-webkit-scrollbar {
+    display: none;
+}
+
+.oyiso-pe-shell .oyiso-segmented-shell > .oyiso-segmented {
+    background: transparent;
+    border-radius: inherit;
+}
+
+.oyiso-pe-shell .oyiso-segmented[data-fade-left="true"] {
+    --oyiso-seg-fade-left: 22px;
+}
+
+.oyiso-pe-shell .oyiso-segmented[data-fade-right="true"] {
+    --oyiso-seg-fade-right: 22px;
 }
 
 .oyiso-pe-shell .oyiso-segmented-slider {

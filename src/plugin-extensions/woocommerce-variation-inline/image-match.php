@@ -39,7 +39,9 @@ final class Oyiso_WC_Variation_Image_Match
         }
         $quickOps = $options['oyiso_wc_variation_quick_ops'] ?? [];
 
-        return is_array($quickOps) && !empty($quickOps[self::OPTION]);
+        return is_array($quickOps)
+            && !empty($quickOps['oyiso_wc_variation_inline_enabled'])
+            && !empty($quickOps[self::OPTION]);
     }
 
     public static function enqueueAssets(string $hook): void

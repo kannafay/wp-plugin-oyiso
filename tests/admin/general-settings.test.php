@@ -297,6 +297,56 @@ try {
     $check(($restCustomUpdated['oyiso_wc_checkout_maintenance_options']['accent'] ?? '') === '#4f46e5', 'REST applyPatch cascades custom storefront brand color to following module.');
     $check(($restCustomUpdated['oyiso_compliance_popup_options']['accent'] ?? '') === '#16a34a', 'REST applyPatch preserves custom compliance popup accent in custom mode.');
 
+    // 7. Variation inline sub-options depend on oyiso_wc_variation_inline_enabled in UI & runtime gating, and batch custom_skus parses cleanly
+    if (function_exists('oyiso_wc_variation_inline_get_fields') && class_exists('Oyiso_WC_Variation_Inline')) {
+        $varFields = oyiso_wc_variation_inline_get_fields()[0]['fields'] ?? [];
+        $byId = [];
+        foreach ($varFields as $vf) {
+            if (!empty($vf['id'])) {
+                $byId[$vf['id']] = $vf;
+            }
+        }
+        foreach (['oyiso_wc_variation_image_match_enabled', 'oyiso_wc_variation_sku_batch_enabled', 'oyiso_wc_variation_inline_unlimited_pagination'] as $childId) {
+            $check(
+                ($byId[$childId]['dependency'] ?? null) === ['oyiso_wc_variation_inline_enabled', '==', true],
+                "{$childId} depends on oyiso_wc_variation_inline_enabled."
+            );
+        }
+
+        update_option('oyiso', [
+            'oyiso_wc_variation_quick_ops' => [
+                'oyiso_wc_variation_inline_enabled' => false,
+                'oyiso_wc_variation_image_match_enabled' => true,
+                'oyiso_wc_variation_sku_batch_enabled' => true,
+                'oyiso_wc_variation_inline_unlimited_pagination' => true,
+            ],
+        ]);
+        $check(Oyiso_WC_Variation_Inline::isSkuBatchEnabled() === false, 'isSkuBatchEnabled gates off when variation inline is disabled.');
+        $check(Oyiso_WC_Variation_Inline::isUnlimitedPagination() === false, 'isUnlimitedPagination gates off when variation inline is disabled.');
+        if (class_exists('Oyiso_WC_Variation_Image_Match')) {
+            $check(Oyiso_WC_Variation_Image_Match::isEnabled() === false, 'Image match gates off when variation inline is disabled.');
+        }
+
+        update_option('oyiso', [
+            'oyiso_wc_variation_quick_ops' => [
+                'oyiso_wc_variation_inline_enabled' => true,
+                'oyiso_wc_variation_image_match_enabled' => true,
+                'oyiso_wc_variation_sku_batch_enabled' => true,
+                'oyiso_wc_variation_inline_unlimited_pagination' => true,
+            ],
+        ]);
+        $check(Oyiso_WC_Variation_Inline::isSkuBatchEnabled() === true, 'isSkuBatchEnabled enables when variation inline and child switch are both on.');
+        $check(Oyiso_WC_Variation_Inline::isUnlimitedPagination() === true, 'isUnlimitedPagination enables when variation inline and child switch are both on.');
+        if (class_exists('Oyiso_WC_Variation_Image_Match')) {
+            $check(Oyiso_WC_Variation_Image_Match::isEnabled() === true, 'Image match enables when variation inline and child switch are both on.');
+        }
+
+        $parseRef = new ReflectionMethod(Oyiso_WC_Variation_Inline::class, 'parseCustomSkuMap');
+        $parseRef->setAccessible(true);
+        $parsedMap = $parseRef->invoke(null, wp_json_encode(['101' => '  CUSTOM-A ', '102' => '', '999' => 'HACKED']), [101, 102]);
+        $check($parsedMap === [101 => 'CUSTOM-A', 102 => ''], 'parseCustomSkuMap filters unauthorized variation IDs and trims values.');
+    }
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

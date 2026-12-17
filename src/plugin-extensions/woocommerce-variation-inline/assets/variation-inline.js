@@ -2049,6 +2049,7 @@
                     items: [
                         { value: 'all', label: '生成全部 SKU' },
                         { value: 'missing', label: '补全缺失 SKU' },
+                        { value: 'manual', label: '手动编辑全部 SKU' },
                         { value: 'clear', label: '清除全部 SKU', danger: true },
                     ],
                     onSelect: function (item) {
@@ -2092,6 +2093,7 @@
                     items: [
                         { value: 'all', label: '生成所选 SKU' },
                         { value: 'missing', label: '补全所选 SKU' },
+                        { value: 'manual', label: '手动编辑所选 SKU' },
                         { value: 'clear', label: '清除所选 SKU', danger: true },
                     ],
                     onSelect: function (item) {
@@ -2442,6 +2444,8 @@
                 : '确认清除全部变体 SKU？此操作不可撤销。';
         } else if (mode === 'all') {
             title = scoped ? ('生成所选 SKU (' + ids.length + ')') : '生成全部 SKU';
+        } else if (mode === 'manual') {
+            title = scoped ? ('手动编辑所选 SKU (' + ids.length + ')') : '手动编辑全部 SKU';
         } else {
             title = scoped ? ('补全所选 SKU (' + ids.length + ')') : '补全缺失 SKU';
         }

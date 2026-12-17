@@ -4267,3 +4267,81 @@ test('Admin accent picker live-previews custom CSS vars on root, clears on defau
     const swatchResetBtn = f.document.querySelector('[data-setting-control="oyiso-setting-swatch-accent"] [data-oyiso-color-reset]');
     assert.equal(swatchResetBtn?.disabled, true, 'storefront accent reset button recognizes new global brand color as default');
 });
+
+test('SettingsSegmentedTabs updates left/right fade masks, converts wheel scroll smoothly, centers selected tab, and stacks settings on narrow containers', async t => {
+    const f = createFixture(t, {
+        extraHtml: `
+            <div id="seg-overflow-bar" class="oyiso-settings-tabbar"></div>
+            <div class="oyiso-settings-tab-panels" data-settings-tab-panels="seg-overflow-bar">
+                <div class="oyiso-settings-tab-content" data-settings-tab="seg-overflow-bar" data-tab-index="0">P0</div>
+                <div class="oyiso-settings-tab-content" data-settings-tab="seg-overflow-bar" data-tab-index="1" hidden>P1</div>
+                <div class="oyiso-settings-tab-content" data-settings-tab="seg-overflow-bar" data-tab-index="2" hidden>P2</div>
+                <div class="oyiso-settings-tab-content" data-settings-tab="seg-overflow-bar" data-tab-index="3" hidden>P3</div>
+                <div class="oyiso-settings-tab-content" data-settings-tab="seg-overflow-bar" data-tab-index="4" hidden>P4</div>
+            </div>
+        `,
+        extraTabs: [
+            {
+                key: 'seg-overflow-bar',
+                titles: ['点击验证', '滑块验证', '输入验证码', '算术验证码', '更多方式'],
+            },
+        ],
+    });
+    await settle();
+
+    const list = f.document.querySelector('#seg-overflow-bar .oyiso-segmented');
+    assert.ok(list, 'segmented tablist mounted inside shell');
+    assert.ok(list.closest('.oyiso-segmented-shell'), 'tablist wrapped in rounded shell preserving crisp edges');
+
+    // Simulate horizontal overflow (clientWidth=200, scrollWidth=500) and tab layout metrics
+    let scrollLeftVal = 0;
+    Object.defineProperties(list, {
+        clientWidth: { configurable: true, get: () => 200 },
+        scrollWidth: { configurable: true, get: () => 500 },
+        scrollLeft: {
+            configurable: true,
+            get: () => scrollLeftVal,
+            set: v => { scrollLeftVal = Math.max(0, Math.min(300, Number(v) || 0)); },
+        },
+    });
+    const tabs = [...list.querySelectorAll('.oyiso-segmented-item')];
+    tabs.forEach((tab, idx) => {
+        Object.defineProperties(tab, {
+            offsetLeft: { configurable: true, get: () => idx * 100 },
+            offsetWidth: { configurable: true, get: () => 96 },
+        });
+    });
+
+    // At scrollLeft=0: only right fade is active
+    list.dispatchEvent(new f.window.Event('scroll'));
+    assert.equal(list.getAttribute('data-fade-left'), null, 'no left fade at start');
+    assert.equal(list.getAttribute('data-fade-right'), 'true', 'right fade active when overflowing right');
+
+    // Vertical mouse wheel over overflowing tablist converts to horizontal scroll and prevents default
+    const wheelDown = new f.window.WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+    list.dispatchEvent(wheelDown);
+    assert.equal(wheelDown.defaultPrevented, true, 'wheel over overflowing tablist prevents page scroll');
+    await settle(160);
+    assert.ok(scrollLeftVal > 0, 'wheel scrolled tablist horizontally');
+    assert.equal(list.getAttribute('data-fade-left'), 'true', 'left fade activates once scrolled right');
+    assert.equal(list.getAttribute('data-fade-right'), 'true', 'right fade stays active in middle');
+
+    // Clicking tab index 3 (offsetLeft=300, width=96 -> center 348 -> target scrollLeft=248) smoothly centers it
+    tabs[3].click();
+    await settle(340);
+    assert.ok(Math.abs(scrollLeftVal - 248) <= 2, `expected active tab centered near 248, got ${scrollLeftVal}`);
+
+    // At right boundary, wheelDown passes through without preventDefault
+    scrollLeftVal = 300;
+    list.dispatchEvent(new f.window.Event('scroll'));
+    assert.equal(list.getAttribute('data-fade-right'), null, 'right fade clears at end');
+    const wheelAtEnd = new f.window.WheelEvent('wheel', { deltaY: 80, bubbles: true, cancelable: true });
+    list.dispatchEvent(wheelAtEnd);
+    assert.equal(wheelAtEnd.defaultPrevented, false, 'wheel at right boundary passes through to page scroll');
+
+    // CSS contract: segmented fade masks & narrow top-bottom stacking breakpoint exist
+    const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
+    assert.match(settingsCss, /@property --oyiso-seg-fade-left/);
+    assert.match(settingsCss, /\.oyiso-segmented\[data-fade-left="true"\]/);
+    assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*1120px\)[\s\S]*?\.oyiso-setting\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+});

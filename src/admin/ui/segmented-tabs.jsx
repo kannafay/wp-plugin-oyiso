@@ -365,10 +365,197 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
 }
 
 /**
+ * Coordinates horizontal smooth wheel scrolling, active-tab auto-centering,
+ * and dynamic left/right gradient fade masks on overflowing `.oyiso-segmented` bars.
+ */
+function useSegmentedScrollBehavior(listRef, activeSelector, dependencyKey) {
+    const hasCenteredRef = useRef(false);
+    const animRef = useRef({ raf: 0, mode: null, target: 0, current: 0, lastTime: 0 });
+
+    const stopScrollAnim = useCallback(() => {
+        const anim = animRef.current;
+        if (anim.raf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(anim.raf);
+        }
+        anim.raf = 0;
+        anim.mode = null;
+    }, []);
+
+    const syncFades = useCallback(() => {
+        const el = listRef.current;
+        if (!el) return;
+        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+        const canLeft = maxScroll > 1 && el.scrollLeft > 1;
+        const canRight = maxScroll > 1 && el.scrollLeft < maxScroll - 1;
+        if (canLeft) el.setAttribute('data-fade-left', 'true');
+        else el.removeAttribute('data-fade-left');
+        if (canRight) el.setAttribute('data-fade-right', 'true');
+        else el.removeAttribute('data-fade-right');
+    }, [listRef]);
+
+    const animateScrollTo = useCallback((targetLeft, durationMs) => {
+        const el = listRef.current;
+        if (!el) return;
+        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+        const clamped = Math.max(0, Math.min(maxScroll, targetLeft));
+        stopScrollAnim();
+
+        const reducedMotion = typeof window !== 'undefined'
+            && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (
+            durationMs <= 0
+            || reducedMotion
+            || typeof requestAnimationFrame !== 'function'
+            || Math.abs(clamped - el.scrollLeft) <= 1
+        ) {
+            el.scrollLeft = clamped;
+            syncFades();
+            return;
+        }
+
+        const startLeft = el.scrollLeft;
+        const delta = clamped - startLeft;
+        const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const anim = animRef.current;
+        anim.mode = 'center';
+        anim.target = clamped;
+
+        const step = now => {
+            if (anim.mode !== 'center') return;
+            const currentTime = typeof now === 'number' ? now : Date.now();
+            const progress = Math.min(1, Math.max(0, (currentTime - startTime) / durationMs));
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.scrollLeft = startLeft + delta * eased;
+            syncFades();
+            if (progress < 1) {
+                anim.raf = requestAnimationFrame(step);
+            } else {
+                anim.raf = 0;
+                anim.mode = null;
+                el.scrollLeft = clamped;
+                syncFades();
+            }
+        };
+        anim.raf = requestAnimationFrame(step);
+    }, [listRef, stopScrollAnim, syncFades]);
+
+    const centerActiveTab = useCallback(animate => {
+        const el = listRef.current;
+        if (!el) return;
+        syncFades();
+        const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+        if (maxScroll <= 1) return;
+        const active = el.querySelector(activeSelector);
+        if (!active) return;
+        const target = active.offsetLeft + active.offsetWidth / 2 - el.clientWidth / 2;
+        animateScrollTo(target, animate ? 260 : 0);
+    }, [listRef, activeSelector, animateScrollTo, syncFades]);
+
+    useLayoutEffect(() => {
+        const shouldAnimate = hasCenteredRef.current;
+        hasCenteredRef.current = true;
+        centerActiveTab(shouldAnimate);
+    }, [dependencyKey, centerActiveTab]);
+
+    useEffect(() => {
+        const el = listRef.current;
+        if (!el) return undefined;
+
+        const onScroll = () => syncFades();
+        const onUserInteract = () => stopScrollAnim();
+
+        const onWheel = event => {
+            const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+            if (maxScroll <= 1) return;
+            // Let native trackpad horizontal scroll pass through undisturbed.
+            if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) return;
+
+            const unit = event.deltaMode === 1 ? 32 : (event.deltaMode === 2 ? el.clientWidth : 1);
+            const delta = event.deltaY * unit;
+            const anim = animRef.current;
+            const base = anim.mode === 'wheel' ? anim.target : el.scrollLeft;
+
+            // At horizontal boundaries, let vertical wheel pass through to scroll the page.
+            if ((delta < 0 && base <= 0.5) || (delta > 0 && base >= maxScroll - 0.5)) {
+                return;
+            }
+
+            event.preventDefault();
+            const nextTarget = Math.max(0, Math.min(maxScroll, base + delta));
+            const reducedMotion = typeof window !== 'undefined'
+                && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+            if (reducedMotion || typeof requestAnimationFrame !== 'function') {
+                stopScrollAnim();
+                el.scrollLeft = nextTarget;
+                syncFades();
+                return;
+            }
+
+            if (anim.mode !== 'wheel') {
+                stopScrollAnim();
+                anim.mode = 'wheel';
+                anim.current = el.scrollLeft;
+                anim.lastTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            }
+            anim.target = nextTarget;
+
+            if (!anim.raf) {
+                const tick = now => {
+                    if (anim.mode !== 'wheel') return;
+                    const currentTime = typeof now === 'number' ? now : Date.now();
+                    const dt = Math.min(48, Math.max(4, currentTime - anim.lastTime || 16));
+                    anim.lastTime = currentTime;
+                    const diff = anim.target - anim.current;
+                    if (Math.abs(diff) <= 0.5) {
+                        anim.current = anim.target;
+                        el.scrollLeft = anim.target;
+                        anim.raf = 0;
+                        anim.mode = null;
+                        syncFades();
+                        return;
+                    }
+                    const factor = 1 - Math.exp(-dt / 75);
+                    anim.current += diff * factor;
+                    el.scrollLeft = anim.current;
+                    syncFades();
+                    anim.raf = requestAnimationFrame(tick);
+                };
+                anim.raf = requestAnimationFrame(tick);
+            }
+        };
+
+        el.addEventListener('scroll', onScroll, { passive: true });
+        el.addEventListener('wheel', onWheel, { passive: false });
+        el.addEventListener('pointerdown', onUserInteract, { passive: true });
+        el.addEventListener('touchstart', onUserInteract, { passive: true });
+
+        let observer = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(() => syncFades());
+            observer.observe(el);
+        }
+
+        syncFades();
+
+        return () => {
+            stopScrollAnim();
+            el.removeEventListener('scroll', onScroll);
+            el.removeEventListener('wheel', onWheel);
+            el.removeEventListener('pointerdown', onUserInteract);
+            el.removeEventListener('touchstart', onUserInteract);
+            if (observer) observer.disconnect();
+        };
+    }, [listRef, syncFades, stopScrollAnim]);
+
+    return centerActiveTab;
+}
+
+/**
  * Base sliding-pill segmented control primitive shared across the entire settings UI.
  * All segmented switchers (section tabs, value-bound tabs, theme toggles, editor mode bars,
  * preview switchers) should compose this component so pill geometry, sliding motion,
- * ResizeObserver sync, and keyboard navigation remain 100% consistent.
+ * ResizeObserver sync, horizontal smooth scrolling, auto-centering, and edge fades remain 100% consistent.
  */
 export function SettingsSegmentedControl({
     items = [],
@@ -383,61 +570,71 @@ export function SettingsSegmentedControl({
     const listRef = useRef(null);
     const thumbKey = `${String(value ?? '')}:${items.map(item => (item?.disabled ? '0' : '1')).join('')}`;
     const thumb = useSlidingThumb(listRef, '[aria-selected="true"]', thumbKey);
+    const centerActiveTab = useSegmentedScrollBehavior(listRef, '[aria-selected="true"]', thumbKey);
 
     return (
         <Tabs.Root
             value={value}
-            className={className}
+            className={joinClasses('oyiso-segmented-root', className)}
             onValueChange={next => {
                 if (next === value) return;
                 onValueChange?.(next);
             }}
         >
             {children}
-            <Tabs.List
-                ref={listRef}
-                className={joinClasses('oyiso-segmented', size === 'sm' && 'oyiso-segmented--sm', listClassName)}
-                aria-label={ariaLabel}
-                activateOnFocus
-                loopFocus
-            >
-                {thumb.ready ? (
-                    <span
-                        aria-hidden="true"
-                        className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
-                        style={{
-                            width: `${thumb.width}px`,
-                            transform: `translate3d(${thumb.left}px, 0, 0)`,
-                        }}
-                    />
-                ) : null}
-                {items.map((item, index) => {
-                    const {
-                        key: itemKey,
-                        value: itemValue,
-                        label,
-                        icon,
-                        disabled,
-                        id,
-                        controls,
-                        itemProps,
-                    } = item;
-                    return (
-                        <Tabs.Tab
-                            key={itemKey ?? `${String(itemValue)}-${index}`}
-                            id={id}
-                            value={itemValue}
-                            disabled={disabled}
-                            aria-controls={controls}
-                            {...itemProps}
-                            className={joinClasses('oyiso-segmented-item', itemProps?.className)}
-                        >
-                            {icon}
-                            {label}
-                        </Tabs.Tab>
-                    );
-                })}
-            </Tabs.List>
+            <div className={joinClasses('oyiso-segmented-shell', size === 'sm' && 'oyiso-segmented-shell--sm')}>
+                <Tabs.List
+                    ref={listRef}
+                    className={joinClasses('oyiso-segmented', size === 'sm' && 'oyiso-segmented--sm', listClassName)}
+                    aria-label={ariaLabel}
+                    activateOnFocus
+                    loopFocus
+                >
+                    {thumb.ready ? (
+                        <span
+                            aria-hidden="true"
+                            className={'oyiso-segmented-slider' + (thumb.animate ? '' : ' is-instant')}
+                            style={{
+                                width: `${thumb.width}px`,
+                                transform: `translate3d(${thumb.left}px, 0, 0)`,
+                            }}
+                        />
+                    ) : null}
+                    {items.map((item, index) => {
+                        const {
+                            key: itemKey,
+                            value: itemValue,
+                            label,
+                            icon,
+                            disabled,
+                            id,
+                            controls,
+                            itemProps,
+                        } = item;
+                        const originalOnClick = itemProps?.onClick;
+                        return (
+                            <Tabs.Tab
+                                key={itemKey ?? `${String(itemValue)}-${index}`}
+                                id={id}
+                                value={itemValue}
+                                disabled={disabled}
+                                aria-controls={controls}
+                                {...itemProps}
+                                onClick={event => {
+                                    originalOnClick?.(event);
+                                    if (!disabled && itemValue === value) {
+                                        centerActiveTab(true);
+                                    }
+                                }}
+                                className={joinClasses('oyiso-segmented-item', itemProps?.className)}
+                            >
+                                {icon}
+                                {label}
+                            </Tabs.Tab>
+                        );
+                    })}
+                </Tabs.List>
+            </div>
         </Tabs.Root>
     );
 }
