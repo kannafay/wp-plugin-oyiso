@@ -72,7 +72,7 @@ final class Oyiso_Agent_Abilities
             'mcp-call-tool' => ['调用 MCP 工具', '调用已启用的 MCP 工具。input_json 为遵守工具 schema 的 JSON 对象字符串（无参数时为 {}）。只读工具立即执行；修改类仅生成待确认卡片，尚未保存。', ['name' => $text, 'input_json' => ['type' => 'string', 'maxLength' => 50000]], ['name', 'input_json']],
             'request-tool-permission' => ['请求工具写入授权', '当任务需要本站已具备但尚未开启写入权限的工具时调用，弹出快捷授权卡片供管理员一键确认，不会自行开启权限。仅传入所需工具名与简短理由，无需长篇文字解释。', ['tools' => ['type' => 'array', 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160], 'minItems' => 1, 'maxItems' => 10], 'reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200]], ['tools', 'reason']],
         ];
-        $definitions = array_merge($definitions, Oyiso_Agent_Query::definitions(), Oyiso_Agent_Order_Update::definitions());
+        $definitions = array_merge($definitions, Oyiso_Agent_Query::definitions(), Oyiso_Agent_Order_Update::definitions(), Oyiso_Agent_Questions::definitions());
         foreach ($definitions as $name => [$label, $description, $properties, $required]) {
             wp_register_ability('oyiso/' . $name, [
                 'label' => $label,
@@ -131,6 +131,9 @@ final class Oyiso_Agent_Abilities
         if (Oyiso_Agent_Query_Catalog::available() !== []) foreach (Oyiso_Agent_Query::TOOLS as $name) $names[] = 'oyiso/' . $name;
         if (current_user_can('manage_options') && Oyiso_Agent_Permissions::ungranted() !== []) {
             $names[] = Oyiso_Agent_Permissions::REQUEST_TOOL;
+        }
+        if (current_user_can('manage_options')) {
+            $names[] = Oyiso_Agent_Questions::TOOL;
         }
         return $includeLegacy ? $names : array_values(array_filter($names, static fn(string $name): bool => !in_array(substr($name, 6), Oyiso_Agent_Query::LEGACY, true)));
     }

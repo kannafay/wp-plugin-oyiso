@@ -203,7 +203,8 @@ final class Oyiso_Agent_Content
                 if ($product) { $original = $run['changes']; if (isset($original[$index])) $original[$index]['status'] = $items[$index]['status']; $run['changes'] = $original; }
                 else $run['content_changes'] = $items;
                 if ($workflow === null || $action !== 'filled') {
-                    $run['status'] = self::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run) || count(array_filter($run['changes'], static fn(array $item): bool => $item['status'] === 'pending')) > 0 ? 'waiting' : 'completed';
+                    $hasPendingAction = self::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run) || count(array_filter($run['changes'], static fn(array $item): bool => $item['status'] === 'pending')) > 0;
+                    $run['status'] = $hasPendingAction ? 'waiting' : (Oyiso_Agent_Questions::pending($run) ? 'awaiting_input' : 'completed');
                 }
                 Oyiso_Agent_Store::event($run, 'success', $action === 'filled' ? '已填入编辑器，尚未保存' : ($action === 'dismiss' ? '已取消内容方案' : '内容操作已完成'));
                 if ($workflow !== null && $action === 'filled') {

@@ -4730,3 +4730,155 @@ test('launcher only flags data-agent-corner=bottom-right when actually overlappi
         /body:has\(#oyiso-agent-launcher-wrap:not\(\[hidden\]\)\[data-agent-corner="bottom-right"\]\)\s*\.oyiso-settings-toasts/
     );
 });
+
+test('historical turns do not remain stuck in awaiting_input once a newer user turn exists', async t => {
+    const run = task({
+        status: 'completed',
+        conversation: [
+            { role: 'user', text: '已保存' },
+            { role: 'assistant', text: '接下来你希望先做哪一步？', model: 'model-a' },
+            { role: 'user', text: '啥意思' },
+            { role: 'assistant', text: '意思是英文版尚未写入。', model: 'model-a' },
+        ],
+        executions: [
+            { index: 0, status: 'awaiting_input', step: 2, tokens: 1200, events: [{ type: 'info', label: '模型已响应', detail: 'model-a' }] },
+            { index: 2, status: 'completed', step: 2, tokens: 1400, events: [{ type: 'info', label: '模型已响应', detail: 'model-a' }] },
+        ],
+    });
+    const f = fixture(t, route => route === 'runs/12' ? run : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    const firstExec = f.$('[data-execution-index="0"]');
+    const secondExec = f.$('[data-execution-index="2"]');
+    assert.ok(firstExec && secondExec, 'both execution progress rows render');
+    assert.equal(firstExec.dataset.status, 'completed', 'older turn awaiting_input resolves to completed once newer turn exists');
+    assert.equal(firstExec.querySelector('.oyiso-agent-progress-state').textContent, '已完成');
+    assert.equal(secondExec.dataset.status, 'completed');
+    assert.equal(secondExec.querySelector('.oyiso-agent-progress-state').textContent, '已完成');
+});
+
+test('AI agent renders Codex-style single/multi-select question cards with custom Other input and submits answers', async t => {
+    const reqId = '22222222-3333-4444-8555-666666666666';
+    const waitingRun = task({
+        status: 'awaiting_input',
+        conversation: [
+            { role: 'user', text: '帮我优化这篇文章' },
+            { role: 'assistant', text: '请确认优化方向和覆盖字段：', model: 'model-a' },
+        ],
+        executions: [
+            { index: 0, status: 'awaiting_input', step: 1, tokens: 500, events: [] },
+        ],
+        question_requests: [
+            {
+                id: reqId,
+                title: '确认优化方案',
+                message_index: 1,
+                status: 'pending',
+                questions: [
+                    {
+                        id: 'q1',
+                        question: '目标写作风格？',
+                        multi_select: false,
+                        allow_custom: true,
+                        options: [
+                            { id: 'o1', label: '专业评测风', description: '突出参数对比与实测结论', recommended: true },
+                            { id: 'o2', label: '轻松种草风', description: '偏口语化，适合转化引导', recommended: false },
+                        ],
+                    },
+                    {
+                        id: 'q2',
+                        question: '需要同步更新哪些字段？',
+                        multi_select: true,
+                        allow_custom: true,
+                        options: [
+                            { id: 'o1', label: '文章标题', description: '', recommended: false },
+                            { id: 'o2', label: '正文内容', description: '', recommended: true },
+                            { id: 'o3', label: 'SEO 摘要', description: '', recommended: false },
+                        ],
+                    },
+                ],
+            },
+        ],
+    });
+    const calls = [];
+    const f = fixture(t, (route, options) => {
+        if (route === 'runs/12') return waitingRun;
+        if (route === `runs/12/questions/${reqId}` && options.method === 'POST') {
+            const payload = JSON.parse(options.body);
+            calls.push(payload);
+            return {
+                ...waitingRun,
+                status: 'completed',
+                executions: [{ ...waitingRun.executions[0], status: 'completed' }],
+                question_requests: [{
+                    ...waitingRun.question_requests[0],
+                    status: payload.action === 'dismiss' ? 'dismissed' : 'answered',
+                    answers: payload.action === 'submit' ? [
+                        { question_id: 'q1', question: '目标写作风格？', selected: ['专业评测风'], custom_text: '' },
+                        { question_id: 'q2', question: '需要同步更新哪些字段？', selected: ['文章标题', '正文内容'], custom_text: '保留 FAQ 小节' },
+                    ] : undefined,
+                }],
+            };
+        }
+        return undefined;
+    }, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    const card = f.$(`[data-agent-proposal-id="${reqId}"]`);
+    assert.ok(card, 'renders question card inline under assistant message');
+    assert.equal(card.dataset.agentProposalKind, 'question');
+    assert.match(card.textContent, /确认优化方案/);
+    assert.match(card.textContent, /目标写作风格？/);
+    assert.match(card.textContent, /推荐/);
+    assert.match(card.textContent, /1 \/ 2/);
+
+    // Select option 1 in Q1 (single-select) and advance to Q2
+    f.flush(() => card.querySelector('[data-agent-q-option="o1"]').click());
+    await settle();
+    assert.equal(card.querySelector('[data-agent-q-option="o1"]').getAttribute('aria-checked'), 'true');
+    const nextBtn = Array.from(card.querySelectorAll('button')).find(b => b.textContent.includes('下一题'));
+    assert.ok(nextBtn, 'shows 下一题 button on first step of multi-question card');
+    f.flush(() => nextBtn.click());
+    await settle();
+
+    // Q2 is multi-select: select 2 options + toggle custom "其他" input
+    assert.match(card.textContent, /需要同步更新哪些字段？/);
+    assert.match(card.textContent, /多选/);
+    const submitBtn = () => Array.from(card.querySelectorAll('button')).find(b => b.textContent.includes('提交回答'));
+    assert.equal(submitBtn().disabled, true, 'submit stays disabled until Q2 has an answer');
+
+    f.flush(() => card.querySelector('[data-agent-q-option="o1"]').click());
+    f.flush(() => card.querySelector('[data-agent-q-option="o2"]').click());
+    f.flush(() => card.querySelector('[data-agent-q-custom-toggle]').click());
+    await settle();
+    const customInput = card.querySelector('[data-agent-q-custom-input]');
+    assert.ok(customInput, 'reveals inline custom input when 其他 is toggled');
+    f.flush(() => {
+        const setter = Object.getOwnPropertyDescriptor(f.window.HTMLInputElement.prototype, 'value').set;
+        setter.call(customInput, '保留 FAQ 小节');
+        customInput.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    });
+    await settle();
+
+    assert.equal(submitBtn().disabled, false, 'submit activates once all questions are answered');
+    submitBtn().click();
+    await settle();
+
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0], {
+        action: 'submit',
+        answers: [
+            { question_id: 'q1', selected: ['o1'], custom_text: '' },
+            { question_id: 'q2', selected: ['o1', 'o2'], custom_text: '保留 FAQ 小节' },
+        ],
+    });
+    const updated = f.$(`[data-agent-proposal-id="${reqId}"]`);
+    assert.equal(updated.dataset.status, 'answered');
+    assert.match(updated.textContent, /已回答/);
+    assert.match(updated.textContent, /专业评测风/);
+    assert.match(updated.textContent, /保留 FAQ 小节/);
+});

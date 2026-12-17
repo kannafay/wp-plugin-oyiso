@@ -14,6 +14,7 @@ require_once __DIR__ . '/file-migration.php';
 require_once __DIR__ . '/file-manager.php';
 require_once __DIR__ . '/mcp.php';
 require_once __DIR__ . '/permissions.php';
+require_once __DIR__ . '/questions.php';
 require_once __DIR__ . '/managed-connections.php';
 require_once __DIR__ . '/context-presets.php';
 require_once __DIR__ . '/context.php';

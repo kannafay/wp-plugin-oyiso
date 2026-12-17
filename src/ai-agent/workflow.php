@@ -350,7 +350,7 @@ final class Oyiso_Agent_Proposal_Workflow
     /** @param Run $run */
     private static function pendingCards(array $run): bool
     {
-        return Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run) || in_array('pending', array_column($run['changes'], 'status'), true);
+        return Oyiso_Agent_Content::pending($run) || Oyiso_Agent_MCP::pending($run) || Oyiso_Agent_Permissions::pending($run) || Oyiso_Agent_Questions::pending($run) || in_array('pending', array_column($run['changes'], 'status'), true);
     }
 
     /** @param Change|ContentChange $card */

@@ -15,8 +15,9 @@ defined('ABSPATH') || exit;
  * @phpstan-import-type OrderPreview from Oyiso_Agent_Order_Update
  * @phpstan-type MCPAction array{id:string,name:string,label:string,input_json:string,status:string,result:string,message_index?:int,plugin?:array{file:string,name:string,version:string,before:string,after:string},plugin_fingerprint?:string,orders?:OrderPreview,order_fingerprints?:array<int,string>}
  * @phpstan-import-type Attachment from Oyiso_Agent_Attachments
+ * @phpstan-import-type QuestionRequest from Oyiso_Agent_Questions
  * @phpstan-type PermissionRequest array{id:string,tools:list<array{name:string,label:string,source:string,source_label:string}>,reason:string,status:string,message_index?:int}
- * @phpstan-type Run array{id:int, selection?:string,context_usage?:array{selection:string,input:int,output:int,cursor?:int},context_memory?:array{cursor:int,summary:string,count:int},context_state?:array{phase:string,count:int},context_retry?:string,completion_state?:string,completion_retries?:int,tool_recovery?:string,proposal_resume?:true,order_snapshots?:array<int,string>, page_context?:PageContext,content_changes?:list<ContentChange>,post_snapshots?:array<int,array{fields:Fields,saved:Fields}>,partial?:array{text:string,model:string,model_label?:string,provisional?:bool}, mcp_actions?:list<MCPAction>, permission_requests?:list<PermissionRequest>, plugin_snapshots?:array<string,string>,plugin_retry?:bool,product_snapshots?:array<int,string>,executions?:list<Execution>, status:string, step:int, tokens:int, messages:list<array<string, mixed>>, conversation:list<array{role:string, text:string, model?:string,model_label?:string, attachments?:list<Attachment>}>, events:list<RunEvent>, changes:list<Change>, snapshots:array<int, Fields>, error:string}
+ * @phpstan-type Run array{id:int, selection?:string,context_usage?:array{selection:string,input:int,output:int,cursor?:int},context_memory?:array{cursor:int,summary:string,count:int},context_state?:array{phase:string,count:int},context_retry?:string,completion_state?:string,completion_retries?:int,tool_recovery?:string,proposal_resume?:true,order_snapshots?:array<int,string>, page_context?:PageContext,content_changes?:list<ContentChange>,post_snapshots?:array<int,array{fields:Fields,saved:Fields}>,partial?:array{text:string,model:string,model_label?:string,provisional?:bool}, mcp_actions?:list<MCPAction>, permission_requests?:list<PermissionRequest>, question_requests?:list<QuestionRequest>, plugin_snapshots?:array<string,string>,plugin_retry?:bool,product_snapshots?:array<int,string>,executions?:list<Execution>, status:string, step:int, tokens:int, messages:list<array<string, mixed>>, conversation:list<array{role:string, text:string, model?:string,model_label?:string, attachments?:list<Attachment>}>, events:list<RunEvent>, changes:list<Change>, snapshots:array<int, Fields>, error:string}
  */
 final class Oyiso_Agent_Store
 {
@@ -124,6 +125,9 @@ final class Oyiso_Agent_Store
             foreach ($run['permission_requests'] ?? [] as $index => $req) {
                 if (($req['status'] ?? '') === 'pending') $run['permission_requests'][$index]['status'] = 'cancelled';
             }
+            foreach ($run['question_requests'] ?? [] as $index => $req) {
+                if (($req['status'] ?? '') === 'pending') $run['question_requests'][$index]['status'] = 'cancelled';
+            }
         }
         if (isset($run['executions'])) $run['executions'] = self::updateExecutions($run['executions'], $run['status'], $run['step'], $run['tokens']);
         $updated = update_post_meta($run['id'], self::META, wp_slash($run), $previous ?? '');
@@ -152,7 +156,8 @@ final class Oyiso_Agent_Store
      */
     public static function beginExecution(array &$run, ?int $replaceFrom = null): void
     {
-        $executions = self::updateExecutions(($run['executions'] ?? []) ?: self::legacyExecutions($run), $run['status'], $run['step'], $run['tokens']);
+        $previousStatus = $run['status'] === 'awaiting_input' ? 'completed' : $run['status'];
+        $executions = self::updateExecutions(($run['executions'] ?? []) ?: self::legacyExecutions($run), $previousStatus, $run['step'], $run['tokens']);
         if ($replaceFrom !== null) $executions = array_values(array_filter($executions, static fn(array $record): bool => $record['index'] < $replaceFrom));
         $executions[] = ['index' => count($run['conversation']), 'status' => 'queued', 'step' => 0, 'tokens' => 0, 'token_start' => $run['tokens'], 'events' => [], 'model_label' => Oyiso_Agent_Connections::label($run['selection'] ?? null)];
         $run['executions'] = $executions;
@@ -295,7 +300,7 @@ final class Oyiso_Agent_Store
         unset($entry);
         if (self::cancelled($run['id'])) $run['status'] = 'cancelled';
         $executions = self::updateExecutions(($run['executions'] ?? []) ?: self::legacyExecutions($run), $run['status'], $run['step'], $run['tokens']);
-        $view = array_intersect_key($run, array_flip(['id', 'selection', 'partial', 'mcp_actions', 'permission_requests', 'status', 'step', 'tokens', 'conversation', 'events', 'executions', 'changes', 'content_changes', 'page_context', 'completion_state', 'error']));
+        $view = array_intersect_key($run, array_flip(['id', 'selection', 'partial', 'mcp_actions', 'permission_requests', 'question_requests', 'status', 'step', 'tokens', 'conversation', 'events', 'executions', 'changes', 'content_changes', 'page_context', 'completion_state', 'error']));
         $view['revision'] = $revision;
         if (($run['partial']['provisional'] ?? false) === true) unset($view['partial']);
         if (isset($run['mcp_actions'])) $view['mcp_actions'] = array_map(static function (array $action): array { unset($action['plugin_fingerprint'], $action['order_fingerprints']); return $action; }, $run['mcp_actions']);

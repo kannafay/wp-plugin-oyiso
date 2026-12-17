@@ -99,7 +99,7 @@
         },
     });
     const renderProposals = views.mountProposals($('[data-agent-changes]'), messages, {
-        applyChange, applyContent, confirmProductTrash, requestEditorFill, regenerate, decidePermission,
+        applyChange, applyContent, confirmProductTrash, requestEditorFill, regenerate, decidePermission, answerQuestion,
     });
 
     function store(key, value) {
@@ -596,7 +596,9 @@
         const latest = records[records.length - 1];
         const map = new Map();
         for (const record of records) {
-            const current = record === latest ? { ...record, status: next.status, step: next.step } : record;
+            const isLatest = record === latest;
+            const status = isLatest ? next.status : (record.status === 'awaiting_input' ? 'completed' : record.status);
+            const current = isLatest ? { ...record, status, step: next.step } : { ...record, status };
             map.set(current.index, {
                 index: current.index,
                 status: current.status,
@@ -1101,7 +1103,7 @@
         if (next.status === 'cancelled') { liveRuns.delete(next.id); abortStreams(next.id); }
         if (next.status === 'failed') restoreFailedDraft(next);
         const executionData = buildExecutions(next);
-        const signature = JSON.stringify([next.conversation, next.status, next.events, next.executions, next.changes, next.content_changes, next.mcp_actions, next.permission_requests]);
+        const signature = JSON.stringify([next.conversation, next.status, next.events, next.executions, next.changes, next.content_changes, next.mcp_actions, next.permission_requests, next.question_requests]);
         const partialLabel = next.partial?.text ? displayModel(next.partial.model, next.partial.model_label || next.executions?.at(-1)?.model_label) : '';
         const conversationSignature = JSON.stringify([next.conversation, [...executionData.map.keys()], partialLabel, active, !!next.partial?.text]);
         if (!version || pendingExecution || conversationSignature !== conversationVersion) {
@@ -1296,6 +1298,21 @@
         try {
             const next = await api(`runs/${id}/permissions/${proposal}`, { method: 'POST', body: JSON.stringify({ action }) });
             if (Array.isArray(next.writeTools)) config.writeTools = next.writeTools;
+            if (id === runId) { version = ''; render(next); if (next.status === 'queued') poll(); }
+            loadLists();
+        } catch (error) { if (id === runId) showNotice(error.message, true); }
+        finally { changing.delete(proposal); controls(); if (runId === id && run) renderChanges(run.changes); }
+    }
+
+    async function answerQuestion(proposal, action, answers) {
+        if (changing.has(proposal)) return;
+        const id = runId;
+        changing.add(proposal);
+        controls();
+        renderChanges(run.changes);
+        try {
+            const payload = action === 'submit' ? { action, answers } : { action };
+            const next = await api(`runs/${id}/questions/${proposal}`, { method: 'POST', body: JSON.stringify(payload) });
             if (id === runId) { version = ''; render(next); if (next.status === 'queued') poll(); }
             loadLists();
         } catch (error) { if (id === runId) showNotice(error.message, true); }

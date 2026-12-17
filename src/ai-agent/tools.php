@@ -58,6 +58,7 @@ final class Oyiso_Agent_Tools
             'revert-product-update' => $this->change(self::text($input, 'proposal_id'), true),
             'mcp-list-tools', 'mcp-describe-tool', 'mcp-call-tool' => Oyiso_Agent_MCP::call($name, $input, $this->run),
             'request-tool-permission' => Oyiso_Agent_Permissions::request($this->run, is_array($input['tools'] ?? null) ? $input['tools'] : [], self::text($input, 'reason')),
+            'ask-user-question' => Oyiso_Agent_Questions::ask($this->run, $input),
             default => new WP_Error('agent_unknown_tool', '工具不存在。'),
         };
     }

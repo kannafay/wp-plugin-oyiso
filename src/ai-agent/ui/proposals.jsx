@@ -1,5 +1,5 @@
-import { createPortal, createRoot, flushSync, Fragment, useState } from '@wordpress/element';
-import { Code2, ExternalLink, FileText, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
+import { createPortal, createRoot, flushSync, Fragment, useRef, useState } from '@wordpress/element';
+import { Check, ChevronLeft, ChevronRight, Code2, ExternalLink, FileText, ListChecks, LoaderCircle, Package, Plug, ShieldCheck, ShoppingBag, Trash2, Wrench } from 'lucide-react';
 import { AgentCheckbox, AgentTooltip, AgentTooltipProvider, SmoothDetails } from './panel-layout';
 
 export const proposalFieldLabels = {
@@ -11,6 +11,7 @@ const savedStates = { pending: '尚未保存', applied: '已保存', reverted: '
 const trashStates = { pending: '等待确认', applied: '已移入回收站', reverted: '已恢复', dismissed: '已取消' };
 const mcpStates = { pending: '等待确认', executing: '已提交执行，请核对实际结果', completed: '已执行', dismissed: '已取消', failed: '执行失败，请先核对实际结果' };
 const permissionStates = { pending: '等待授权', approved: '已授权', dismissed: '暂未授权' };
+const questionStates = { pending: '等待选择', answered: '已回答', dismissed: '已跳过' };
 
 const kindIcons = {
     product: Package,
@@ -20,6 +21,7 @@ const kindIcons = {
     plugin: Plug,
     mcp: Wrench,
     permission: ShieldCheck,
+    question: ListChecks,
 };
 
 function Proposal({ item, kind, iconKind, index, title, status, children }) {
@@ -458,6 +460,255 @@ function PermissionCard({ change: request, index, view, commands }) {
     );
 }
 
+function QuestionCard({ change: request, index, view, commands }) {
+    const questions = Array.isArray(request.questions) ? request.questions : [];
+    const answers = Array.isArray(request.answers) ? request.answers : [];
+    const pending = request.status === 'pending';
+    const working = view.changing.has(request.id);
+    const disabled = busy(view, request.id);
+    const [step, setStep] = useState(0);
+    const [drafts, setDrafts] = useState(() => ({}));
+    const customInputRef = useRef(null);
+
+    const safeStep = questions.length ? Math.min(step, questions.length - 1) : 0;
+    const currentQ = questions[safeStep] || null;
+    const multiStep = questions.length > 1;
+    const title = request.title || (multiStep ? `请确认 ${questions.length} 个问题` : '请确认选项');
+
+    const getDraft = q => drafts[q.id] || { selected: [], useCustom: false, customText: '' };
+    const isComplete = q => {
+        const d = getDraft(q);
+        return d.selected.length > 0 || (d.useCustom && d.customText.trim().length > 0);
+    };
+    const allComplete = questions.length > 0 && questions.every(isComplete);
+
+    function updateDraft(qid, updater) {
+        setDrafts(prev => {
+            const current = prev[qid] || { selected: [], useCustom: false, customText: '' };
+            return { ...prev, [qid]: updater(current) };
+        });
+    }
+
+    function toggleOption(q, optionId) {
+        if (disabled) return;
+        updateDraft(q.id, current => {
+            if (!q.multi_select) {
+                return { ...current, selected: [optionId], useCustom: false };
+            }
+            const exists = current.selected.includes(optionId);
+            return {
+                ...current,
+                selected: exists ? current.selected.filter(id => id !== optionId) : [...current.selected, optionId],
+            };
+        });
+    }
+
+    function toggleCustom(q) {
+        if (disabled) return;
+        const nextOpen = !q.multi_select ? true : !getDraft(q).useCustom;
+        updateDraft(q.id, current => {
+            if (!q.multi_select) {
+                return { ...current, selected: [], useCustom: true };
+            }
+            return { ...current, useCustom: !current.useCustom };
+        });
+        if (nextOpen) {
+            requestAnimationFrame(() => customInputRef.current?.focus?.());
+        }
+    }
+
+    function handleSubmit() {
+        if (disabled || !allComplete) return;
+        const payload = questions.map(q => {
+            const d = getDraft(q);
+            return {
+                question_id: q.id,
+                selected: q.multi_select ? d.selected : (d.useCustom ? [] : d.selected),
+                custom_text: d.useCustom ? d.customText.trim() : '',
+            };
+        });
+        commands.answerQuestion(request.id, 'submit', payload);
+    }
+
+    const currentDraft = currentQ ? getDraft(currentQ) : null;
+    const currentDone = currentQ ? isComplete(currentQ) : false;
+
+    return (
+        <Proposal item={request} kind="question" index={index} title={title} status={questionStates[request.status] || request.status}>
+            {pending && currentQ ? (
+                <>
+                    <div className="oyiso-agent-change-body oyiso-agent-q-body">
+                        {multiStep ? (
+                            <div className="oyiso-agent-q-steps" role="tablist" aria-label="问题进度">
+                                <div className="oyiso-agent-q-step-pills">
+                                    {questions.map((q, idx) => {
+                                        const done = isComplete(q);
+                                        const active = idx === safeStep;
+                                        return (
+                                            <button
+                                                key={q.id}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={active}
+                                                className={`oyiso-agent-q-step${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
+                                                onClick={() => setStep(idx)}
+                                            >
+                                                {done && !active ? <Check size={11} strokeWidth={2.5} aria-hidden="true" /> : <span>{idx + 1}</span>}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <span className="oyiso-agent-q-step-count">{safeStep + 1} / {questions.length}</span>
+                            </div>
+                        ) : null}
+
+                        <div className="oyiso-agent-q-prompt-row">
+                            <p className="oyiso-agent-q-prompt">{currentQ.question}</p>
+                            {currentQ.multi_select ? <span className="oyiso-agent-q-mode">多选</span> : null}
+                        </div>
+
+                        <div
+                            className="oyiso-agent-q-options"
+                            role={currentQ.multi_select ? 'group' : 'radiogroup'}
+                            aria-label={currentQ.question}
+                        >
+                            {(currentQ.options || []).map((opt, oIdx) => {
+                                const selected = currentDraft.selected.includes(opt.id);
+                                return (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        role={currentQ.multi_select ? 'checkbox' : 'radio'}
+                                        aria-checked={selected}
+                                        disabled={disabled}
+                                        className={`oyiso-agent-q-option${selected ? ' is-selected' : ''}`}
+                                        data-agent-q-option={opt.id}
+                                        onClick={() => toggleOption(currentQ, opt.id)}
+                                    >
+                                        <span className={`oyiso-agent-q-indicator ${currentQ.multi_select ? 'is-check' : 'is-radio'}`} aria-hidden="true">
+                                            {selected ? (currentQ.multi_select ? <Check size={11} strokeWidth={2.6} /> : <span className="oyiso-agent-q-dot" />) : null}
+                                        </span>
+                                        <span className="oyiso-agent-q-option-main">
+                                            <span className="oyiso-agent-q-option-head">
+                                                <span className="oyiso-agent-q-option-label">{opt.label}</span>
+                                                {opt.recommended ? <span className="oyiso-agent-q-rec">推荐</span> : null}
+                                            </span>
+                                            {opt.description ? <span className="oyiso-agent-q-option-desc">{opt.description}</span> : null}
+                                        </span>
+                                        <span className="oyiso-agent-q-index" aria-hidden="true">{oIdx + 1}</span>
+                                    </button>
+                                );
+                            })}
+
+                            {currentQ.allow_custom !== false ? (
+                                <div className={`oyiso-agent-q-other${currentDraft.useCustom ? ' is-selected' : ''}`}>
+                                    <button
+                                        type="button"
+                                        role={currentQ.multi_select ? 'checkbox' : 'radio'}
+                                        aria-checked={currentDraft.useCustom}
+                                        disabled={disabled}
+                                        className={`oyiso-agent-q-option is-other${currentDraft.useCustom ? ' is-selected' : ''}`}
+                                        data-agent-q-custom-toggle=""
+                                        onClick={() => toggleCustom(currentQ)}
+                                    >
+                                        <span className={`oyiso-agent-q-indicator ${currentQ.multi_select ? 'is-check' : 'is-radio'}`} aria-hidden="true">
+                                            {currentDraft.useCustom ? (currentQ.multi_select ? <Check size={11} strokeWidth={2.6} /> : <span className="oyiso-agent-q-dot" />) : null}
+                                        </span>
+                                        <span className="oyiso-agent-q-option-main">
+                                            <span className="oyiso-agent-q-option-head">
+                                                <span className="oyiso-agent-q-option-label">其他</span>
+                                            </span>
+                                        </span>
+                                        <span className="oyiso-agent-q-index" aria-hidden="true">{(currentQ.options?.length || 0) + 1}</span>
+                                    </button>
+                                    {currentDraft.useCustom ? (
+                                        <div className="oyiso-agent-q-custom-box">
+                                            <input
+                                                ref={customInputRef}
+                                                type="text"
+                                                className="oyiso-agent-q-custom-input"
+                                                data-agent-q-custom-input=""
+                                                value={currentDraft.customText}
+                                                maxLength={500}
+                                                disabled={disabled}
+                                                placeholder="输入你的自定义回答…"
+                                                aria-label="自定义回答"
+                                                onChange={event => {
+                                                    const value = event.target.value;
+                                                    updateDraft(currentQ.id, cur => ({ ...cur, useCustom: true, customText: value }));
+                                                }}
+                                                onKeyDown={event => {
+                                                    if (event.key !== 'Enter' || event.isComposing) return;
+                                                    event.preventDefault();
+                                                    if (multiStep && safeStep < questions.length - 1 && isComplete(currentQ)) {
+                                                        setStep(safeStep + 1);
+                                                    } else if (allComplete) {
+                                                        handleSubmit();
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+                                    ) : null}
+                                </div>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    <div className="oyiso-agent-change-footer oyiso-agent-q-footer">
+                        <div className="oyiso-agent-q-footer-left">
+                            {multiStep && safeStep > 0 ? (
+                                <ProposalButton disabled={disabled} onClick={() => setStep(safeStep - 1)}>
+                                    <ChevronLeft size={13} strokeWidth={2} aria-hidden="true" />
+                                    上一题
+                                </ProposalButton>
+                            ) : null}
+                            <ProposalButton disabled={disabled} onClick={() => commands.answerQuestion(request.id, 'dismiss')}>
+                                跳过
+                            </ProposalButton>
+                        </div>
+                        <div className="oyiso-agent-q-footer-right">
+                            {multiStep && safeStep < questions.length - 1 ? (
+                                <ProposalButton primary={!allComplete && currentDone} disabled={disabled} onClick={() => setStep(safeStep + 1)}>
+                                    下一题
+                                    <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
+                                </ProposalButton>
+                            ) : null}
+                            {!multiStep || safeStep === questions.length - 1 || allComplete ? (
+                                <ProposalButton primary loading={working} disabled={disabled || !allComplete} onClick={handleSubmit}>
+                                    {working ? '提交中…' : '提交回答'}
+                                </ProposalButton>
+                            ) : null}
+                        </div>
+                    </div>
+                </>
+            ) : request.status === 'answered' ? (
+                <div className="oyiso-agent-change-body oyiso-agent-q-summary">
+                    {answers.map((ans, idx) => (
+                        <div key={ans.question_id || idx} className="oyiso-agent-q-summary-row">
+                            <span className="oyiso-agent-q-summary-q">{ans.question}</span>
+                            <div className="oyiso-agent-q-summary-chips">
+                                {(ans.selected || []).map(label => (
+                                    <span key={label} className="oyiso-agent-q-answer-chip">
+                                        <Check size={11} strokeWidth={2.4} aria-hidden="true" />
+                                        {label}
+                                    </span>
+                                ))}
+                                {ans.custom_text ? (
+                                    <span className="oyiso-agent-q-answer-chip is-custom">{ans.custom_text}</span>
+                                ) : null}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : (
+                <div className="oyiso-agent-change-body">
+                    <p className="description oyiso-agent-q-dismissed">已跳过选择，可直接发消息继续对话。</p>
+                </div>
+            )}
+        </Proposal>
+    );
+}
+
 function groupCards(view, commands, messages) {
     const groups = new Map();
     const legacy = [];
@@ -467,7 +718,7 @@ function groupCards(view, commands, messages) {
     const historicalCandidate = change => !Number.isInteger(change.message_index) && change.post_id > 0 && change.kind !== 'draft';
     for (const change of contents) if (historicalCandidate(change)) latest.set(change.post_id, change);
     const history = [];
-    const labels = { permission: '权限授权', product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
+    const labels = { permission: '权限授权', question: '选择确认', product: product.some(change => change.type === 'trash') ? '商品操作' : '商品修改', content: '文章与页面', mcp: '插件操作', orders: '订单修改' };
     const slots = new Map([...messages.querySelectorAll('[data-agent-message-index]')].map(row => [Number(row.dataset.agentMessageIndex), row.querySelector('[data-agent-proposal-mount]')]));
     function add(kind, item, Component) {
         const index = Number.isInteger(item.message_index) && view.run?.conversation[item.message_index]?.role === 'assistant' ? item.message_index : undefined;
@@ -486,6 +737,9 @@ function groupCards(view, commands, messages) {
     }
     for (const req of view.run?.permission_requests || []) {
         if (req.status !== 'cancelled') add('permission', req, PermissionCard);
+    }
+    for (const req of view.run?.question_requests || []) {
+        if (req.status !== 'cancelled') add('question', req, QuestionCard);
     }
     for (const change of product) add('product', change, ProductCard);
     for (const change of contents) add('content', change, ContentCard);
