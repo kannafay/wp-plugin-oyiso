@@ -652,7 +652,7 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                         }}
                     />
                 </div>
-                <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'}>
+                <SettingsTooltip content={accent === fallback ? '已是默认颜色' : '恢复默认颜色'} allowWhenDisabled>
                     <SettingsButton
                         variant="secondary"
                         iconOnly

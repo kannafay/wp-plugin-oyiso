@@ -289,6 +289,7 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                         <SettingsTooltip
                             content="当前账号无权启用插件"
                             disabled={adapter.canActivate}
+                            allowWhenDisabled
                         >
                             <SettingsButton
                                 variant="secondary"

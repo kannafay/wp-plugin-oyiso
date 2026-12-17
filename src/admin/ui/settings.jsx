@@ -645,7 +645,11 @@ function formatFieldChange(field, beforeValues, afterValues) {
         const isOn = val => val === true || val === 1 || val === '1' || val === 'true';
         return isOn(after) ? diffPair('关', '开') : diffPair('开', '关');
     }
-    if (field.widget === 'checkout-maintenance-template' || field.widget === 'compliance-popup-template') {
+    if (
+        field.widget === 'checkout-maintenance-template'
+        || field.widget === 'compliance-popup-template'
+        || field.widget === 'post-product-cards-template'
+    ) {
         const templates = Array.isArray(field.widget_data?.templates) ? field.widget_data.templates : [];
         const tplName = id => templates.find(item => item.id === id)?.label || String(id || '默认');
         const themeName = val => (val === 'dark' ? '深色' : '浅色');
@@ -2609,6 +2613,7 @@ function Settings({ schema, config, form }) {
             nextOverrides[field.key] = {
                 value,
                 ...(nextField.widget_data ? { widget_data: nextField.widget_data } : {}),
+                ...(Object.prototype.hasOwnProperty.call(nextField, 'files_value') ? { files_value: nextField.files_value } : {}),
             };
             bumpedKeys.push(field.key);
         });
@@ -2918,7 +2923,12 @@ function Settings({ schema, config, form }) {
                 key={resettable && !inPlaceRevert ? field.key + '-' + fieldEpoch : field.key}
                 field={field}
                 config={config}
-                revertEpoch={inPlaceRevert ? fieldEpoch : ((field.widget === 'checkout-maintenance-preview' || field.widget === 'compliance-popup-preview') ? revertEpoch + singleRevertTick : 0)}
+                revertEpoch={inPlaceRevert ? fieldEpoch : ((
+                    field.widget === 'checkout-maintenance-preview'
+                    || field.widget === 'compliance-popup-preview'
+                    || field.widget === 'post-product-cards-preview'
+                    || field.widget === 'registration-captcha-preview'
+                ) ? revertEpoch + singleRevertTick : 0)}
                 onOptionsRefreshed={handleOptionsRefreshed}
                 onWidgetDataRefreshed={handleWidgetDataRefreshed}
                 onNotify={handleControlNotify}

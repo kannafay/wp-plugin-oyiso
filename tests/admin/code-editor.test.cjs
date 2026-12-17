@@ -1027,4 +1027,25 @@ test('CodeEditor multi-file virtual tabs support dropdown creation, locked-exten
         new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
         '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
     );
+
+    // 6. Reverting and clicking Undo in toast restores multi-file tabs (files_value) intact
+    const unsavedTrigger = document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(unsavedTrigger, 'unsaved trigger appears for multi-file edit');
+    unsavedTrigger.click();
+    await flush();
+    const revertBtn = document.querySelector('.oyiso-unsaved-item-revert');
+    assert.ok(revertBtn, 'single-item revert button exists');
+    revertBtn.click();
+    await flush();
+    assert.equal(headShell.querySelectorAll('[data-code-tab-id]').length, 1, 'revert collapses back to baseline single file');
+    const undoBtn = document.querySelector('.oyiso-settings-toast-action');
+    assert.ok(undoBtn, 'revert toast provides undo button');
+    undoBtn.click();
+    await flush();
+    const restoredNames = [...headShell.querySelectorAll('[data-code-tab-id]')].map(el => el.querySelector('.oyiso-code-editor-filename').textContent);
+    assert.deepEqual(restoredNames, ['head.html', 'theme.css'], 'undo restores multi-file tabs from files_value');
+    assert.equal(
+        new window.FormData(form).get('oyiso[oyiso_custom_code_head]'),
+        '<style>\nbody { color: red; }\n</style>\n<style>\n.hero { color: blue; }\n</style>'
+    );
 });

@@ -47,6 +47,6 @@ add_action('admin_enqueue_scripts', static function (string $hook): void {
     }
 
     $pluginFile = dirname(__DIR__, 2) . '/oyiso.php';
-    wp_enqueue_style('oyiso-rest-api-docs', plugins_url('assets/rest-api-docs.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/rest-api-docs.css'));
+    wp_enqueue_style('oyiso-rest-api-docs', plugins_url('assets/rest-api-docs.css', __FILE__), ['oyiso-admin-theme', 'oyiso-settings'], (string) filemtime(__DIR__ . '/assets/rest-api-docs.css'));
     wp_enqueue_script('oyiso-agent-markdown-it', plugins_url('src/ai-agent/assets/lib/markdown-it.min.js', $pluginFile), [], '15.0.3', true);
-}, 15);
+}, 25);

@@ -114,21 +114,36 @@
     min-inline-size: 110px;
 }
 
+.oyiso-settings .oyiso-rest-api-docs .button.oyiso-mcp-adapter-btn.is-active,
 .oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active {
     color: #047857;
     border-color: rgba(16, 185, 129, 0.34);
     background: rgba(16, 185, 129, 0.06);
+    box-shadow: none;
 }
 
+.oyiso-settings .oyiso-rest-api-docs .button.oyiso-mcp-adapter-btn.is-active:hover,
 .oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active:hover {
     color: #065f46;
     border-color: rgba(16, 185, 129, 0.5);
     background: rgba(16, 185, 129, 0.11);
+    box-shadow: none;
 }
 
+.oyiso-settings .oyiso-rest-api-docs .button.oyiso-mcp-adapter-btn.is-active:focus:not(:focus-visible),
+.oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active:focus:not(:focus-visible) {
+    color: #047857;
+    border-color: rgba(16, 185, 129, 0.34);
+    background: rgba(16, 185, 129, 0.06);
+    box-shadow: none;
+}
+
+.oyiso-settings .oyiso-rest-api-docs .button.oyiso-mcp-adapter-btn.is-active:focus-visible,
 .oyiso-rest-api-docs .oyiso-mcp-adapter-btn.is-active:focus-visible {
     outline: none;
+    color: #047857;
     border-color: rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.06);
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
@@ -797,8 +812,10 @@
     font-weight: 500;
 }
 
+.oyiso-settings .oyiso-rest-api-manual textarea,
 .oyiso-rest-api-manual textarea {
     inline-size: 100%;
+    max-inline-size: 100%;
     padding: 10px 12px;
     border: 1px solid var(--oyiso-input, #d4deec);
     border-radius: var(--oyiso-radius-md, 8px);

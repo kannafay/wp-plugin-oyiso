@@ -2238,6 +2238,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                 <SettingsTooltip
                                     content={files.length >= MAX_VIRTUAL_FILES ? `最多支持 ${MAX_VIRTUAL_FILES} 个文件` : '新建文件'}
                                     disabled={addMenuOpen}
+                                    allowWhenDisabled
                                 >
                                     <Menu.Trigger
                                         className="oyiso-code-editor-tab-add"

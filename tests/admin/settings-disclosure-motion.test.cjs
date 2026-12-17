@@ -4419,3 +4419,160 @@ test('ContentViewMetricsClearWidget confirms before clearing post type view data
     assert.match(f.document.querySelector('.oyiso-view-clear-widget').textContent, /当前暂无商品浏览数据/);
     assert.match(f.document.body.textContent, /已清除 18 条商品浏览量数据/);
 });
+
+test('SettingsTooltip with allowWhenDisabled renders tooltip for disabled buttons without remounting', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-disabled-tip-accent',
+                id: 'oyiso_disabled_tip_accent',
+                name: 'oyiso[oyiso_disabled_tip_accent]',
+                type: 'widget',
+                widget: 'admin-accent',
+                title: '后台强调色',
+                default: '#3858e9',
+                value: '#3858e9',
+                widget_data: {
+                    default: '#3858e9',
+                    presets: [
+                        { color: '#3858e9', label: '经典蓝' },
+                        { color: '#e11d48', label: '玫瑰红' },
+                    ],
+                },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="oyiso_disabled_tip_accent">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-disabled-tip-accent"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    const resetBtn = f.document.querySelector('[data-setting-control="oyiso-setting-disabled-tip-accent"] [data-oyiso-color-reset]');
+    assert.ok(resetBtn, 'renders accent reset button');
+    assert.equal(resetBtn.disabled, true, 'reset button starts disabled at default color');
+    const wrapper = resetBtn.closest('.oyiso-tooltip-disabled-trigger');
+    assert.ok(wrapper, 'disabled tooltip trigger wrapper surrounds reset button');
+    assert.equal(wrapper.getAttribute('tabindex'), '0', 'wrapper is keyboard focusable when button is disabled');
+
+    wrapper.focus();
+    await settle(30);
+    const tooltip = f.document.querySelector('.oyiso-settings-tooltip');
+    assert.ok(tooltip, 'focusing disabled tooltip wrapper opens SettingsTooltip');
+    assert.match(tooltip.textContent, /已是默认颜色/);
+
+    // Switching color enables the button without unmounting/remounting the same DOM node
+    const roseBtn = f.document.querySelector('[data-setting-control="oyiso-setting-disabled-tip-accent"] [data-oyiso-maintenance-color="#e11d48"]');
+    roseBtn.click();
+    await settle(30);
+    assert.equal(resetBtn.isConnected, true, 'reset button preserves DOM identity when disabled toggles');
+    assert.equal(resetBtn.disabled, false);
+    assert.equal(wrapper.getAttribute('tabindex'), null);
+});
+
+test('PostProductCardsTemplate diff shows localized template/theme labels and preview syncs on revert', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-ppc-tpl',
+                id: 'template',
+                name: 'oyiso[oyiso_wc_post_product_cards_options][template]',
+                type: 'widget',
+                widget: 'post-product-cards-template',
+                title: '卡片模板与外观',
+                default: 'editorial',
+                value: 'editorial',
+                widget_data: {
+                    channel: 'post-product-cards',
+                    default: 'editorial',
+                    theme: 'light',
+                    accent: '#3858e9',
+                    templates: [
+                        { id: 'editorial', label: '横版推荐' },
+                        { id: 'showcase', label: '橱窗网格' },
+                    ],
+                },
+            },
+            {
+                key: 'oyiso-setting-ppc-preview',
+                id: 'ppc_preview',
+                name: '',
+                type: 'widget',
+                widget: 'post-product-cards-preview',
+                title: '实时预览',
+                widget_data: {
+                    channel: 'post-product-cards',
+                    settingsRoot: 'oyiso[oyiso_wc_post_product_cards_options]',
+                    templates: ['editorial', 'showcase'],
+                    defaults: { template: 'editorial', theme: 'light', accent: '#3858e9' },
+                    initial: { template: 'editorial', theme: 'light', accent: '#3858e9' },
+                    samples: [{ id: 1, title: 'Sample Vape', price: '$19', image: '' }],
+                },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="template">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-ppc-tpl"></div></div>
+            </div>
+            <div class="oyiso-setting" data-setting-id="ppc_preview">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-ppc-preview"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    const showcaseBtn = f.document.querySelector('[data-setting-control="oyiso-setting-ppc-tpl"] [data-template-option="showcase"]');
+    const darkBtn = f.document.querySelector('[data-setting-control="oyiso-setting-ppc-tpl"] [data-theme-option="dark"]');
+    showcaseBtn.click();
+    darkBtn.click();
+    await settle(50);
+
+    const previewCard = f.document.querySelector('[data-oyiso-ppc-preview] [data-template]');
+    assert.equal(previewCard?.getAttribute('data-template'), 'showcase');
+    assert.equal(previewCard?.getAttribute('data-theme'), 'dark');
+
+    // Open unsaved badge popover and check localized diff label
+    const badge = f.document.querySelector('.oyiso-settings-unsaved-trigger');
+    assert.ok(badge, 'unsaved badge appears after changing template and theme');
+    badge.click();
+    await settle(40);
+    const popoverText = f.document.querySelector('.oyiso-unsaved-popover')?.textContent || '';
+    assert.match(popoverText, /横版推荐 · 浅色/);
+    assert.match(popoverText, /橱窗网格 · 深色/);
+
+    // Revert single item and verify live preview restores editorial + light
+    const revertBtn = f.document.querySelector('.oyiso-unsaved-item-revert');
+    assert.ok(revertBtn, 'single-item revert button exists');
+    revertBtn.click();
+    await settle(60);
+    const revertedPreview = f.document.querySelector('[data-oyiso-ppc-preview] [data-template]');
+    assert.equal(revertedPreview?.getAttribute('data-template'), 'editorial');
+    assert.equal(revertedPreview?.getAttribute('data-theme'), 'light');
+});
+
+test('Settings audit CSS and PHP contracts stay intact across stylesheets', () => {
+    const settingsCss = fs.readFileSync(path.join(repo, 'src/admin/assets/settings.css'), 'utf8');
+    const filesCss = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/files.css'), 'utf8');
+    const mcpCss = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/mcp-settings.css'), 'utf8');
+    const modelCss = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/model-settings.css'), 'utf8');
+    const archiveCss = fs.readFileSync(path.join(repo, 'src/notifications/order-email-html/assets/archive-manager.css'), 'utf8');
+    const checkoutCss = fs.readFileSync(path.join(repo, 'src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css'), 'utf8');
+    const restApiPhp = fs.readFileSync(path.join(repo, 'src/admin/rest-api-docs.php'), 'utf8');
+    const restApiCss = fs.readFileSync(path.join(repo, 'src/admin/assets/rest-api-docs.css'), 'utf8');
+
+    assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
+    assert.match(settingsCss, /@container oyiso-overview \(max-width:\s*520px\)[\s\S]*?\.oyiso-store-metrics:not\(\[data-columns="3"\]\)/);
+    assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*760px\)[\s\S]*?\.oyiso-dependent-disclosure-panel \.oyiso-settings-nested-panel > \.oyiso-setting/);
+    assert.match(filesCss, /\.oyiso-agent-files-table table:has\(\.oyiso-table-empty-cell\) thead\s*\{\s*display:\s*none;/);
+    assert.match(mcpCss, /\.oyiso-agent-mcp-table > thead > tr > th:nth-child\(4\)\s*\{\s*width:\s*136px;/);
+    assert.match(mcpCss, /\.oyiso-agent-plugin-partial\s*\{\s*white-space:\s*nowrap;/);
+    assert.match(modelCss, /@media \(prefers-reduced-motion:\s*reduce\)/);
+    assert.ok(
+        archiveCss.lastIndexOf('@media (prefers-reduced-motion: reduce)') > archiveCss.lastIndexOf('@media (max-width: 782px)'),
+        'archive-manager.css places reduced-motion override after mobile media query'
+    );
+    assert.match(checkoutCss, /\.oyiso-accent-divider\s*\{\s*display:\s*none;/);
+    assert.match(restApiPhp, /'oyiso-settings'[\s\S]*?\},\s*25\);/);
+    assert.match(restApiCss, /\.oyiso-settings \.oyiso-rest-api-docs \.button\.oyiso-mcp-adapter-btn\.is-active/);
+});

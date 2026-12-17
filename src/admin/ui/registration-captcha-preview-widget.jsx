@@ -275,19 +275,25 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
         sync();
         const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(sync) : 0;
         document.addEventListener(accentEvent, onAccentPreview);
+        const onReset = () => {
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(sync);
+            else sync();
+        };
+        document.addEventListener('oyiso-settings-restored', onReset);
         if (!form) {
             return () => {
                 if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
                 document.removeEventListener(accentEvent, onAccentPreview);
+                document.removeEventListener('oyiso-settings-restored', onReset);
             };
         }
         form.addEventListener('change', sync);
         form.addEventListener('input', sync);
-        const onReset = () => window.requestAnimationFrame(sync);
         form.addEventListener('reset', onReset);
         return () => {
             if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
             document.removeEventListener(accentEvent, onAccentPreview);
+            document.removeEventListener('oyiso-settings-restored', onReset);
             form.removeEventListener('change', sync);
             form.removeEventListener('input', sync);
             form.removeEventListener('reset', onReset);

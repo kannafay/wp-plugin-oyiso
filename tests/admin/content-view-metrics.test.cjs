@@ -571,7 +571,8 @@ test('settings.css gives tabbed panels generous top spacing and preserves inner 
     );
     assert.match(
         block1120,
-        /:is\(\.oyiso-settings-block,\s*\.oyiso-settings-section,\s*\.oyiso-setting-group-body,\s*\.oyiso-dependent-disclosure-panel \[data-setting-collapsible-body\]\) > \.oyiso-setting > \.oyiso-setting-title/
+        /:is\(\.oyiso-settings-block,\s*\.oyiso-settings-section\) > \.oyiso-setting > \.oyiso-setting-title/
     );
+    assert.doesNotMatch(block1120, /\.oyiso-dependent-disclosure-panel \[data-setting-collapsible-body\] > \.oyiso-setting > \.oyiso-setting-title/);
     assert.doesNotMatch(block1120, /^\s*\.oyiso-setting-title,/m);
 });

@@ -1359,6 +1359,12 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     }
 }
 
+@container oyiso-settings (max-width: 600px) {
+    .oyiso-accent-divider {
+        display: none;
+    }
+}
+
 @media (max-width: 600px) {
     .oyiso-maintenance-live-stage {
         padding: 16px 12px;
@@ -1366,6 +1372,10 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
 
     .oyiso-maintenance-accent-row {
         gap: 10px;
+    }
+
+    .oyiso-accent-divider {
+        display: none;
     }
 }
 

@@ -68,6 +68,7 @@
     box-shadow: none;
 }
 
+.oyiso-settings .oyiso-agent-provider-table table.widefat :is(thead, tbody) :is(th, td),
 .oyiso-agent-provider-table :is(th, td) {
     padding: 12px 14px;
     vertical-align: middle;
@@ -82,6 +83,7 @@
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
 }
 
+.oyiso-settings .oyiso-agent-provider-table table.widefat .check-column,
 .oyiso-agent-provider-table .check-column {
     width: 38px;
     min-width: 38px;
@@ -844,10 +846,12 @@
         min-inline-size: 560px;
     }
 
+    .oyiso-settings .oyiso-agent-provider-table table.widefat :is(thead, tbody) :is(th, td),
     .oyiso-agent-provider-table :is(th, td) {
         padding: 10px;
     }
 
+    .oyiso-settings .oyiso-agent-provider-table table.widefat .check-column,
     .oyiso-agent-provider-table .check-column {
         padding: 10px 0 10px 10px;
     }
@@ -858,5 +862,17 @@
 
     .oyiso-agent-model-footer-actions {
         flex-wrap: wrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-agent-provider-backdrop,
+    .oyiso-agent-model-backdrop,
+    .oyiso-agent-provider-popup,
+    .oyiso-agent-provider-popup *,
+    .oyiso-agent-model-popup,
+    .oyiso-agent-model-popup * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

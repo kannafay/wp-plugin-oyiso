@@ -569,13 +569,15 @@ export function SettingsTooltip({
     delay,
     closeDelay,
     disabled = false,
+    allowWhenDisabled = false,
     onlyWhenTruncated = false,
     className,
     children,
 }) {
     const triggerRef = useRef(null);
     const [open, setOpen] = useState(false);
-    const isDisabled = Boolean(disabled || children?.props?.disabled);
+    const childDisabled = Boolean(children?.props?.disabled);
+    const isDisabled = Boolean(disabled || (!allowWhenDisabled && childDisabled));
 
     useEffect(() => {
         if (isDisabled) setOpen(false);
@@ -584,6 +586,29 @@ export function SettingsTooltip({
     if (content === null || content === undefined || content === '') {
         return children;
     }
+
+    const triggerNode = allowWhenDisabled ? (
+        <Tooltip.Trigger
+            ref={onlyWhenTruncated ? triggerRef : undefined}
+            render={(
+                <span
+                    className="oyiso-tooltip-disabled-trigger"
+                    tabIndex={childDisabled && !disabled ? 0 : undefined}
+                />
+            )}
+            delay={delay}
+            closeDelay={closeDelay}
+        >
+            {children}
+        </Tooltip.Trigger>
+    ) : (
+        <Tooltip.Trigger
+            ref={onlyWhenTruncated ? triggerRef : undefined}
+            render={children}
+            delay={delay}
+            closeDelay={closeDelay}
+        />
+    );
 
     if (onlyWhenTruncated) {
         return (
@@ -594,14 +619,17 @@ export function SettingsTooltip({
                         setOpen(false);
                         return;
                     }
-                    if (isTooltipTargetTruncated(triggerRef.current)) {
+                    const target = allowWhenDisabled
+                        ? (triggerRef.current?.firstElementChild || triggerRef.current)
+                        : triggerRef.current;
+                    if (isTooltipTargetTruncated(target)) {
                         setOpen(true);
                     }
                 }}
                 disabled={isDisabled}
                 disableHoverablePopup
             >
-                <Tooltip.Trigger ref={triggerRef} render={children} delay={delay} closeDelay={closeDelay} />
+                {triggerNode}
                 <Tooltip.Portal>
                     <Tooltip.Positioner
                         className="oyiso-settings-tooltip-positioner"
@@ -622,7 +650,7 @@ export function SettingsTooltip({
 
     return (
         <Tooltip.Root disabled={isDisabled} disableHoverablePopup>
-            <Tooltip.Trigger render={children} delay={delay} closeDelay={closeDelay} />
+            {triggerNode}
             <Tooltip.Portal>
                 <Tooltip.Positioner
                     className="oyiso-settings-tooltip-positioner"

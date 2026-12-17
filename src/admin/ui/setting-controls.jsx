@@ -1150,7 +1150,7 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
     return (
         <div className="oyiso-combobox-row">
             {combobox}
-            <SettingsTooltip content={refreshing ? '正在获取最新选项…' : '刷新可选项'}>
+            <SettingsTooltip content={refreshing ? '正在获取最新选项…' : '刷新可选项'} allowWhenDisabled>
                 <button
                     type="button"
                     className="oyiso-combobox-refresh"

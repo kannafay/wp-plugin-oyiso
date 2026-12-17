@@ -803,6 +803,12 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
 }
 
+.oyiso-settings-mobile-trigger:focus-visible {
+    outline: none;
+    color: var(--oyiso-fg);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
 .oyiso-settings-drawer,
 .oyiso-settings-drawer-backdrop {
     --oyiso-drawer-top: var(--wp-admin--admin-bar--height, 32px);
@@ -2450,11 +2456,13 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 }
 
 @container oyiso-overview (max-width: 520px) {
-    .oyiso-store-metrics {
+    .oyiso-store-metrics,
+    .oyiso-store-metrics:not([data-columns="3"]) {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .oyiso-store-metric + .oyiso-store-metric {
+    .oyiso-store-metrics > .oyiso-store-metric + .oyiso-store-metric,
+    .oyiso-store-metrics:not([data-columns="3"]) > .oyiso-store-metric + .oyiso-store-metric {
         border-inline-start: 0;
         border-block-start: 1px solid var(--oyiso-row-border);
     }
@@ -2548,6 +2556,12 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1);
 }
 
+.oyiso-overview-group a:focus-visible {
+    outline: none;
+    color: var(--oyiso-fg);
+    box-shadow: inset 0 0 0 999px rgba(247, 249, 252, 1), 0 0 0 3px var(--oyiso-ring);
+}
+
 .oyiso-overview-row-label {
     min-inline-size: 0;
     overflow: hidden;
@@ -2600,7 +2614,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.oyiso-overview-group a:hover .oyiso-overview-row-arrow {
+.oyiso-overview-group a:is(:hover, :focus-visible) .oyiso-overview-row-arrow {
     opacity: 1;
     transform: translateX(0);
 }
@@ -2670,6 +2684,20 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
 }
 
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled) {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.24);
+}
+
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled):hover {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(220, 38, 38, 0.28);
+}
+
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus:not(:focus-visible) {
     outline: none;
 }
@@ -2686,8 +2714,23 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled):focus:not(:focus-visible) {
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #fff;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.24);
+}
+
 :is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) :is(.button, .button-primary, .button-secondary):not(:disabled, .disabled):focus-visible {
     outline: none;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+:is(.oyiso-settings, .oyiso-settings-dialog, .oyiso-agent-provider-popup, .oyiso-agent-model-popup, .oyiso-rich-editor-link-popover) .button.oyiso-button-danger:not(:disabled, .disabled):focus-visible {
+    outline: none;
+    border-color: transparent;
+    background: var(--oyiso-destructive);
+    color: #fff;
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
 }
 
@@ -7133,9 +7176,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     grid-template-columns: minmax(0, 1fr);
 }
 
-.oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting,
-.oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting,
-.oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting:first-child {
+.oyiso-settings .oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting,
+.oyiso-settings .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting,
+.oyiso-settings .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting:first-child,
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting,
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting,
+.oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting:first-child {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 8px 14px;
 }
@@ -7166,6 +7212,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-settings-icon:hover:not(:disabled) {
     color: var(--oyiso-fg);
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-settings-icon:focus-visible:not(:disabled) {
+    outline: none;
+    color: var(--oyiso-fg);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-settings-icon:disabled {
@@ -7308,6 +7360,13 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     opacity: 1;
 }
 
+.oyiso-combobox-chip button:focus-visible,
+.oyiso-combobox-trigger:focus-visible {
+    outline: none;
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
 .oyiso-settings-select {
     display: inline-flex;
     align-items: center;
@@ -7414,6 +7473,24 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 
 .oyiso-settings-tooltip-content {
     display: block;
+}
+
+.oyiso-tooltip-disabled-trigger {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    flex: none;
+    max-inline-size: 100%;
+    border-radius: var(--oyiso-radius-md);
+    outline: none;
+}
+
+.oyiso-tooltip-disabled-trigger:focus-visible {
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-tooltip-disabled-trigger > :disabled {
+    pointer-events: none;
 }
 
 .oyiso-settings-popup,
@@ -7529,12 +7606,17 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     min-inline-size: 0;
     padding: 0;
     border: 0;
+    border-radius: var(--oyiso-radius-sm);
     background: transparent;
     color: inherit;
     font: inherit;
     text-align: start;
     cursor: pointer;
     outline: none;
+}
+
+.oyiso-unsaved-item-jump:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
 }
 
 .oyiso-unsaved-item-title {
@@ -7657,6 +7739,13 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
     color: var(--oyiso-destructive);
 }
 
+.oyiso-unsaved-revert-all:focus-visible:not(:disabled) {
+    outline: none;
+    background: rgba(225, 29, 72, 0.08);
+    color: var(--oyiso-destructive);
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
+}
+
 .oyiso-unsaved-revert-all:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -7777,6 +7866,12 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
 .oyiso-select-search-clear:hover {
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+}
+
+.oyiso-select-search-clear:focus-visible {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+    box-shadow: 0 0 0 2px var(--oyiso-ring);
 }
 
 .oyiso-select-option-list {
@@ -8596,7 +8691,7 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0), 0 1px 2px rgba(20, 25, 38, 0.05);
 }
 
-.oyiso-settings-dialog-cancel:hover {
+.oyiso-settings-dialog-cancel:hover:not(:disabled) {
     border-color: #bdc9de;
     box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0.72), 0 1px 3px rgba(20, 25, 38, 0.08);
 }
@@ -8608,7 +8703,7 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(220, 38, 38, 0.24);
 }
 
-.oyiso-settings-dialog-confirm:hover {
+.oyiso-settings-dialog-confirm:hover:not(:disabled) {
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(220, 38, 38, 0.28);
 }
 
@@ -8617,8 +8712,23 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 1px 2px rgba(56, 88, 233, 0.25);
 }
 
-.oyiso-settings-dialog-confirm-primary:hover {
+.oyiso-settings-dialog-confirm-primary:hover:not(:disabled) {
     box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(56, 88, 233, 0.28);
+}
+
+.oyiso-settings-dialog-cancel:focus-visible:not(:disabled),
+.oyiso-settings-dialog-confirm:focus-visible:not(:disabled) {
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0), 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-settings-dialog-cancel:disabled,
+.oyiso-settings-dialog-confirm:disabled {
+    border-color: transparent;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-muted-fg);
+    box-shadow: none;
+    cursor: default;
 }
 
 .oyiso-settings-dialog-backdrop:is([data-starting-style], [data-ending-style]),
@@ -9159,12 +9269,12 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
         grid-column: 1;
     }
 
-    :is(.oyiso-settings-block, .oyiso-settings-section, .oyiso-setting-group-body, .oyiso-dependent-disclosure-panel [data-setting-collapsible-body]) > .oyiso-setting > .oyiso-setting-title,
+    :is(.oyiso-settings-block, .oyiso-settings-section) > .oyiso-setting > .oyiso-setting-title,
     .oyiso-setting-config-head > .oyiso-setting-title {
         min-block-size: 0;
     }
 
-    :is(.oyiso-settings-block, .oyiso-settings-section, .oyiso-setting-group-body, .oyiso-dependent-disclosure-panel [data-setting-collapsible-body]) > .oyiso-setting > .oyiso-setting-title > :is(label, .oyiso-setting-label),
+    :is(.oyiso-settings-block, .oyiso-settings-section) > .oyiso-setting > .oyiso-setting-title > :is(label, .oyiso-setting-label),
     .oyiso-setting-config-head > .oyiso-setting-title > :is(label, .oyiso-setting-label) {
         padding-block-start: 0;
     }
@@ -9211,7 +9321,19 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     .oyiso-settings .oyiso-setting-children > .oyiso-setting,
     .oyiso-settings .oyiso-setting-children > .oyiso-setting:first-child,
     .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,
-    .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting:first-child {
+    .oyiso-settings .oyiso-setting-children .oyiso-setting-children > .oyiso-setting:first-child,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting.oyiso-setting-tabbed > .oyiso-setting-body > .oyiso-settings-tab-panels > .oyiso-settings-tab-content > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-children > .oyiso-setting:first-child,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-children .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-children .oyiso-setting-children > .oyiso-setting:first-child,
+    .oyiso-settings .oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting:first-child,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-settings-nested-panel > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting,
+    .oyiso-settings .oyiso-dependent-disclosure-panel .oyiso-setting-group-body .oyiso-setting-children > .oyiso-setting:first-child {
         grid-template-columns: minmax(0, 1fr);
         gap: 8px;
     }
@@ -11191,11 +11313,21 @@ body.oyiso-welcome-open {
     .oyiso-settings-popup,
     .oyiso-settings-options,
     .oyiso-settings-drawer,
+    .oyiso-settings-drawer *,
     .oyiso-settings-drawer-backdrop,
     .oyiso-settings-dialog,
+    .oyiso-settings-dialog *,
     .oyiso-settings-dialog-backdrop,
+    .oyiso-color-popover,
+    .oyiso-color-popover *,
+    .oyiso-rich-editor-link-popover,
+    .oyiso-rich-editor-link-popover *,
+    .oyiso-code-editor-menu,
+    .oyiso-code-editor-portal *,
     .oyiso-agent-provider-popup,
+    .oyiso-agent-provider-popup *,
     .oyiso-agent-model-popup,
+    .oyiso-agent-model-popup *,
     .oyiso-settings-toast,
     .oyiso-settings-toast-content,
     .oyiso-settings-tooltip,

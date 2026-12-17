@@ -39,13 +39,14 @@
 }
 
 .oyiso-agent-mcp-table > thead > tr > th:nth-child(4) {
-    width: 104px;
+    width: 136px;
 }
 
 .oyiso-agent-permissions-table > thead > tr > th:last-child {
     width: 136px;
 }
 
+.oyiso-settings .oyiso-agent-permissions-table.widefat :is(thead, tbody) :is(th, td),
 .oyiso-agent-permissions-table :is(th, td) {
     padding: 14px 16px;
     vertical-align: middle;
@@ -205,6 +206,10 @@
     margin-top: 6px;
 }
 
+.oyiso-agent-plugin-partial {
+    white-space: nowrap;
+}
+
 .oyiso-agent-write-partial[hidden],
 .oyiso-agent-plugin-partial[hidden] {
     display: none;
@@ -224,6 +229,7 @@
         width: 112px;
     }
 
+    .oyiso-settings .oyiso-agent-permissions-table.widefat :is(thead, tbody) :is(th, td),
     .oyiso-agent-permissions-table :is(th, td) {
         padding: 12px 10px;
     }
@@ -232,10 +238,6 @@
 @media (max-width: 600px) {
     .oyiso-agent-permission-settings .oyiso-agent-permissions-table:not(:has(.oyiso-table-empty-cell)) {
         min-inline-size: 540px;
-    }
-
-    .oyiso-agent-tools-dialog {
-        inline-size: calc(100vw - 20px);
     }
 
     .oyiso-agent-tools-dialog-header {

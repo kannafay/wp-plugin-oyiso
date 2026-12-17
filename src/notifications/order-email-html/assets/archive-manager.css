@@ -662,13 +662,6 @@
     gap: 8px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .oyiso-archive-backdrop,
-    .oyiso-archive-modal {
-        transition: none;
-    }
-}
-
 @media (max-width: 900px) {
     .oyiso-archive-modal {
         padding: 12px;
@@ -762,5 +755,14 @@
 
     .oyiso-archive-image-preview {
         padding: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-archive-backdrop,
+    .oyiso-archive-modal,
+    .oyiso-archive-dialog * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

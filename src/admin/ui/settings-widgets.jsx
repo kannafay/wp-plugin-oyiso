@@ -995,7 +995,9 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
         <div className="oyiso-route-editor-wrap">
             <div className="oyiso-route-preview-row">
                 <div className="oyiso-route-slug-box">
-                    <span className="oyiso-route-slug-prefix" title={baseHome}>{baseHome}</span>
+                    <SettingsTooltip content={baseHome} onlyWhenTruncated>
+                        <span className="oyiso-route-slug-prefix" data-tooltip-ellipsis="">{baseHome}</span>
+                    </SettingsTooltip>
                     <input
                         ref={inputRef}
                         type="text"
@@ -1010,9 +1012,11 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
                         onChange={event => setSlug(event.target.value)}
                     />
                     {accessMode === 'token' && accessKey ? (
-                        <span className="oyiso-route-slug-query" title={`?key=${accessKey}`}>
-                            ?key={accessKey}
-                        </span>
+                        <SettingsTooltip content={`?key=${accessKey}`} onlyWhenTruncated>
+                            <span className="oyiso-route-slug-query" data-tooltip-ellipsis="">
+                                ?key={accessKey}
+                            </span>
+                        </SettingsTooltip>
                     ) : null}
                 </div>
                 <div className="oyiso-route-preview-actions">

@@ -66,6 +66,11 @@
     min-width: 760px;
 }
 
+.oyiso-agent-files-table table:has(.oyiso-table-empty-cell) thead {
+    display: none;
+}
+
+.oyiso-settings .oyiso-agent-files-table table.widefat .check-column,
 .oyiso-agent-files-table .widefat .check-column {
     width: 36px;
     padding: 12px 0 12px 14px;
