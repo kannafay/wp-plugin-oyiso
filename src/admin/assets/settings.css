@@ -4677,6 +4677,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     position: relative;
     display: flex;
     align-items: stretch;
+    gap: 4px;
     flex: 1 1 auto;
     min-inline-size: 0;
     margin-block-end: -1px;
@@ -4687,7 +4688,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     align-items: stretch;
     flex: 0 1 auto;
     min-inline-size: 0;
-    padding-inline-end: 8px;
+    padding-inline-end: 0;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -4735,6 +4736,10 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     padding: 0 10px 0 12px;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-code-editor.is-multifile .oyiso-code-editor-tab:last-child {
+    margin-inline-end: 8px;
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-tab:focus-visible {
