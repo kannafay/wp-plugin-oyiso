@@ -71,7 +71,14 @@ final class Oyiso_Agent_Admin
             return $run;
         }
         $id = $run['id'];
-        if (!Oyiso_Agent_Store::lock('run_' . $id)) {
+        $locked = Oyiso_Agent_Store::lock('run_' . $id);
+        if (!$locked && Oyiso_Agent_Store::cancelled($id)) {
+            for ($attempt = 0; $attempt < 5 && !$locked; $attempt++) {
+                usleep(200000);
+                $locked = Oyiso_Agent_Store::lock('run_' . $id);
+            }
+        }
+        if (!$locked) {
             return self::busy();
         }
         try {
@@ -79,8 +86,9 @@ final class Oyiso_Agent_Admin
             if (is_wp_error($run)) {
                 return $run;
             }
-            if (Oyiso_Agent_Store::cancelled($id) || ($run['conversation'] !== [] && in_array($run['status'], ['queued', 'running'], true))) {
-                return new WP_Error('agent_task_active', '当前任务已取消或仍在执行，请等待完成或新建对话。', ['status' => 409]);
+            $wasCancelled = Oyiso_Agent_Store::cancelled($id);
+            if (!$wasCancelled && $run['conversation'] !== [] && in_array($run['status'], ['queued', 'running'], true)) {
+                return new WP_Error('agent_task_active', '当前任务仍在执行，请等待完成或先停止后再发送。', ['status' => 409]);
             }
             $selection = is_string($selection) ? $selection : ($run['selection'] ?? null);
             if ($selection === null) return new WP_Error('agent_model_selection', '此对话尚未选择模型，请在 AI 助手中选择模型后重新发送。', ['status' => 400]);
@@ -88,6 +96,10 @@ final class Oyiso_Agent_Admin
             $run['selection'] = $selection;
             $attachments = Oyiso_Agent_Attachments::save($id, $uploads);
             if (is_wp_error($attachments)) return $attachments;
+            if ($wasCancelled) {
+                // The lock guarantees any cancelled worker has exited before starting a follow-up turn.
+                delete_post_meta($id, '_oyiso_agent_cancelled');
+            }
             Oyiso_Agent_Runner::message($run, $message, $attachments, $context);
         } finally {
             Oyiso_Agent_Store::unlock('run_' . $id);

@@ -773,9 +773,9 @@
         const active = !!(run && ['queued', 'running'].includes(run.status));
         const ready = !!(config.enabled && config.supported);
         const stopping = cancelling.has(runId);
-        const sendDisabled = !ready || !Object.hasOwn(config.models || {}, selectedModel) || loading || sending || deleting || changing.size > 0 || active || run?.status === 'cancelled' || messageView.isEditing();
+        const sendDisabled = !ready || !Object.hasOwn(config.models || {}, selectedModel) || loading || sending || deleting || changing.size > 0 || active || messageView.isEditing();
         const modelDisabled = !ready || loading || sending || deleting || changing.size > 0 || active;
-        const promptDisabled = !ready || loading || sending || deleting || run?.status === 'cancelled';
+        const promptDisabled = !ready || loading || sending || deleting;
         const stateLabel = sending ? '发送中' : loading ? '读取中' : pendingExecution ? '未发送' : run?.status === 'running' ? (run.partial?.text ? '回复中' : '思考中') : run ? statuses[run.status] || run.status : '尚未开始';
         const statusCode = pendingExecution ? (sending ? 'queued' : 'failed') : (run?.status || 'idle');
         const waiting = !loading && (sending || active);
@@ -831,7 +831,7 @@
         if (!entry) return;
         if (action === 'copy') { copyMessage(entry.text, trigger); return; }
         if (!canReviseMessages() || messageView.isEditing()) return;
-        const pending = { id: runId, index, revision: run.revision, trigger };
+        const pending = { id: runId, index, revision: run.revision, role: entry.role, originalText: entry.text, trigger };
         if (action === 'edit') {
             messageView.openEditor(pending, entry.text);
             controls();
@@ -912,12 +912,32 @@
         sending = true; controls(); renderChanges(run.changes);
         try {
             const pageContext = window.oyisoAgentPage?.snapshot();
-            const body = JSON.stringify({ action, revision: pending.revision, selection: selectedModel, ...(action === 'edit' ? { message: text } : {}), ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
-            const next = await api(`runs/${id}/messages/${pending.index}`, { method: 'POST', body, signal: controller.signal, live: receiver.event });
+            const makeBody = revision => JSON.stringify({ action, revision, selection: selectedModel, ...(action === 'edit' ? { message: text } : {}), ...(pageContext ? { page_context: JSON.stringify(pageContext) } : {}) });
+            const postRevision = revision => api(`runs/${id}/messages/${pending.index}`, { method: 'POST', body: makeBody(revision), signal: controller.signal, live: receiver.event });
+            let next;
+            try {
+                next = await postRevision(pending.revision);
+            } catch (firstError) {
+                if (!accepted && firstError?.status === 409 && firstError?.code === 'agent_message_stale' && id === runId) {
+                    const latest = await api(`runs/${id}`, { signal: controller.signal }).catch(() => null);
+                    const sameTarget = latest && !['queued', 'running'].includes(latest.status)
+                        && typeof latest.revision === 'string' && latest.revision !== pending.revision
+                        && latest.conversation?.[pending.index]?.role === pending.role
+                        && latest.conversation?.[pending.index]?.text === pending.originalText;
+                    if (sameTarget && id === runId) {
+                        run = latest;
+                        next = await postRevision(latest.revision);
+                    } else {
+                        throw firstError;
+                    }
+                } else {
+                    throw firstError;
+                }
+            }
             accept(next);
             if (id === runId && sequence === sendSequence && run?.status !== 'cancelled') render(next, true);
         } catch (error) {
-            if (id === runId && run?.status !== 'cancelled') showNotice(error.name === 'AbortError' ? '回复连接超时，请刷新查看对话进度。' : error.message, true);
+            if (id === runId && (!accepted || run?.status !== 'cancelled')) showNotice(error.name === 'AbortError' ? '回复连接超时，请刷新查看对话进度。' : error.message, true);
         } finally {
             clearTimeout(timeout); untrackStream(id, controller); receiver.close();
             if (sequence === sendSequence) { sending = false; controls(); if (run) renderChanges(run.changes); }
@@ -1083,7 +1103,7 @@
         }
         controls();
         if (next.error || next.status === 'failed') showNotice(!next.selection && next.error.startsWith('尚无可用的工具调用模型') ? '此对话尚未选择模型。请在下方选择已添加的模型后重新发送。' : next.error || '执行失败，原消息已保留。', true, next.status === 'failed' && failedRequest(next) ? () => retryFailedMessage(next) : null);
-        else if (next.status === 'cancelled') showNotice('任务已取消，后续步骤和待审核修改已停止。可新建对话继续。');
+        else if (next.status === 'cancelled') showNotice('任务已取消，后续步骤和待审核修改已停止。可继续发送新消息或新建对话。');
         else showNotice('');
         if (signature !== version) {
             version = signature;
@@ -1213,7 +1233,7 @@
             const next = await api('runs', { method: 'POST', body, signal: controller.signal, live: receiver.event });
             if (!accepted) accept(next);
             if (sentId === runId && sequence === sendSequence && panelOpen && run?.status !== 'cancelled') render(next, true);
-        } catch (error) { if ((!sentId || sentId === runId) && run?.status !== 'cancelled') showNotice(error.name === 'AbortError' ? '回复连接超时，正在重新读取对话进度。' : error.message, true); }
+        } catch (error) { if ((!sentId || sentId === runId) && (!accepted || run?.status !== 'cancelled')) showNotice(error.name === 'AbortError' ? '回复连接超时，正在重新读取对话进度。' : error.message, true); }
         finally {
             clearTimeout(timeout); untrackStream(source, controller); untrackStream(sentId, controller); receiver.close();
             if (sequence === sendSequence) {

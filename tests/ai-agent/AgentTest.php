@@ -414,7 +414,16 @@ final class AgentTest extends TestCase
         self::assertSame('cancelled', $this->request('POST', 'runs/' . $id . '/cancel')->get_data()['status']);
         $stale = Oyiso_Agent_Store::get($id); $stale['status'] = 'completed'; Oyiso_Agent_Store::save($stale);
         self::assertSame('cancelled', Oyiso_Agent_Store::get($id)['status']);
-        self::assertSame(409, $this->request('POST', 'runs', ['message' => 'Continue cancelled', 'run_id' => $id])->get_status());
+        // Provisional partial written by a dying worker must not invalidate the revision hash.
+        $baseRev = Oyiso_Agent_Store::revision(Oyiso_Agent_Store::get($id));
+        $withPartial = Oyiso_Agent_Store::get($id);
+        $withPartial['partial'] = ['text' => '', 'model' => 'fixture-model', 'model_label' => 'fixture-model', 'provisional' => true];
+        self::assertSame($baseRev, Oyiso_Agent_Store::revision($withPartial));
+        // An explicit new user message safely clears the cancel flag under the lock and resumes the conversation.
+        $resumed = $this->request('POST', 'runs', ['message' => 'Continue cancelled', 'run_id' => $id]);
+        self::assertSame(201, $resumed->get_status());
+        self::assertFalse(Oyiso_Agent_Store::cancelled($id));
+        self::assertSame('queued', $resumed->get_data()['status']);
         $list = $this->request('GET', 'runs')->get_data();
         self::assertContains($id, array_column($list['items'], 'id'));
     }

@@ -2884,10 +2884,11 @@ test('conflict leaves pending proposal visible and retryable', async t => {
     assert.equal(f.$('[data-agent-changes] button').textContent, '应用修改');
 });
 
-test('cancellation disables continuation and new conversation clears only client view', async t => {
+test('cancellation keeps composer usable for follow-up and new conversation clears only client view', async t => {
     const f = fixture(t, route => route === 'runs/12' ? task({ status: 'running' }) : route === 'runs/12/cancel' ? task({ status: 'cancelled' }) : undefined, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
     await settle(); f.$('[data-agent-cancel]').click(); await settle();
-    assert.equal(f.$('[data-agent-send]').disabled, true);
+    assert.equal(f.$('#oyiso-agent-prompt').disabled, false, 'composer stays focusable after cancel');
+    assert.equal(f.$('[data-agent-send]').disabled, false, 'send stays enabled to resume cancelled conversation');
     assert.match(f.$('[data-agent-notice]').textContent, /已取消/);
     assert.equal(f.$('[data-agent-notice]').hidden, false);
     f.$('[data-agent-notice] .oyiso-agent-notice-close').click();
@@ -4542,4 +4543,76 @@ test('proposal field disclosures animate height smoothly and support mid-close r
     anims[2].finish();
     assert.equal(diff.hasAttribute('data-closing'), false);
     assert.equal(diff.open, false);
+});
+
+test('editing a message in a cancelled run auto-recovers stale revision and surfaces unaccepted errors', async t => {
+    const rev1 = 'a'.repeat(64);
+    const rev2 = 'b'.repeat(64);
+    let attempts = 0;
+    let current = task({ status: 'cancelled', revision: rev1, conversation: [{ role: 'user', text: 'Original prompt' }] });
+    const f = fixture(t, (route, options) => {
+        if (route === 'runs/12') return current;
+        if (route === 'runs/12/messages/0') {
+            attempts += 1;
+            const body = JSON.parse(options.body);
+            if (attempts === 1) {
+                current = { ...current, revision: rev2 };
+                return { ok: false, status: 409, body: { code: 'agent_message_stale', message: '对话已更新，请刷新后重试。' } };
+            }
+            if (body.message === 'Fail busy') {
+                return { ok: false, status: 409, body: { code: 'agent_task_busy', message: '对话正在处理，请稍后重试。' } };
+            }
+            assert.equal(body.revision, rev2, 'auto-retries with refreshed revision when target message is unchanged');
+            current = task({ status: 'completed', revision: 'c'.repeat(64), conversation: [{ role: 'user', text: body.message }, { role: 'assistant', text: 'Fresh reply' }] });
+            return current;
+        }
+    }, {}, window => window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12'));
+    await settle();
+
+    // 1. Stale revision after cancel recovers transparently and resends
+    f.$('[data-agent-message-action="edit"]').click();
+    let input = f.$('.oyiso-agent-message-editor textarea');
+    input.value = 'Edited after cancel';
+    input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    f.$('[data-agent-edit-save]').click();
+    await settle();
+    assert.equal(attempts, 2);
+    assert.equal(f.$('.oyiso-agent-message-editor'), null);
+    assert.equal(f.$('[data-agent-message-index="0"] .oyiso-agent-message-content').textContent, 'Edited after cancel');
+
+    // 2. Non-stale unaccepted error on a cancelled run is surfaced in notice bar instead of silently swallowed
+    current = task({ status: 'cancelled', revision: rev2, conversation: [{ role: 'user', text: 'Second cancelled prompt' }] });
+    f.$('[data-agent-refresh]').click();
+    await settle();
+    f.$('[data-agent-message-action="edit"]').click();
+    input = f.$('.oyiso-agent-message-editor textarea');
+    input.value = 'Fail busy';
+    input.dispatchEvent(new f.window.Event('input', { bubbles: true }));
+    f.$('[data-agent-edit-save]').click();
+    await settle();
+    assert.equal(f.$('[data-agent-notice]').hidden, false, 'error notice stays visible on cancelled run');
+    assert.match(f.$('[data-agent-notice]').textContent, /对话正在处理/);
+    assert.ok(f.$('.oyiso-agent-message-editor'), 'editor remains open so user can retry');
+});
+
+test('history batch-selection toggle animates via grid drawer and pick slots while composer uses opaque bottom backdrop', async t => {
+    const f = fixture(t, route => {
+        if (route === 'runs?page=1') return { items: [{ id: 12, title: '测试对话', status: 'completed', updated: '2026-12-17' }], pages: 1 };
+    });
+    await settle();
+    f.$('[data-agent-history-toggle]').click();
+    await settle();
+    const wrap = f.$('#oyiso-agent-panel-history [data-agent-history-selection]');
+    const slot = f.$('#oyiso-agent-panel-history .oyiso-agent-history-pick-slot');
+    assert.ok(wrap.classList.contains('oyiso-agent-history-selection-wrap'));
+    assert.equal(wrap.hidden, true);
+    assert.equal(slot.hasAttribute('data-open'), false);
+    f.$('#oyiso-agent-panel-history [data-agent-history-manage]').click();
+    await settle();
+    assert.equal(wrap.hidden, false);
+    assert.equal(slot.hasAttribute('data-open'), true);
+    const css = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.css'), 'utf8');
+    assert.match(css, /\.oyiso-agent-scroll-box\s*>\s*\.os-scrollbar\s*\{\s*z-index:\s*5;/);
+    assert.match(css, /\.oyiso-agent-composer\s*\{[\s\S]*?var\(--oyiso-bg\)\s+52px,\s*var\(--oyiso-bg\)\s+100%/);
+    assert.match(css, /#oyiso-agent-panel\s+\.oyiso-agent-history-selection-wrap\[hidden\]\s*\{[\s\S]*?grid-template-rows:\s*0fr;/);
 });

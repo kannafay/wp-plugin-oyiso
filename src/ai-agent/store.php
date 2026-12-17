@@ -353,6 +353,9 @@ final class Oyiso_Agent_Store
     /** @param Run $run */
     public static function revision(array $run): string
     {
+        if (($run['partial']['provisional'] ?? false) === true) {
+            unset($run['partial']);
+        }
         return hash('sha256', serialize($run));
     }
 }

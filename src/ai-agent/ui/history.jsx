@@ -39,9 +39,9 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         <AgentCheckbox
             data-agent-history-pick={item.id}
             aria-label={`选择对话：${item.title}`}
-            hidden={inline ? !selecting : undefined}
             checked={selected.has(item.id)}
-            disabled={busy}
+            disabled={busy || (inline && !selecting)}
+            tabIndex={inline && !selecting ? -1 : undefined}
             onCheckedChange={checked => callbacks.pick(item.id, checked)}
         />
     );
@@ -107,7 +107,13 @@ function HistoryRow({ item, inline, selecting, selected, current, busy, cancelli
         );
         return (
             <Row className="oyiso-agent-history-item">
-                {pick}
+                <span
+                    className="oyiso-agent-history-pick-slot"
+                    data-open={selecting ? '' : undefined}
+                    aria-hidden={!selecting || undefined}
+                >
+                    {pick}
+                </span>
                 {open}
                 {inlineTools}
             </Row>
@@ -193,27 +199,38 @@ function HistoryRows({ items, inline, loaded, loading, selecting, selected, curr
 
 function HistorySelectionBar({ selecting, selectedCount, allChecked, indeterminate, disabledAll, deleteDisabled, onToggleAll, onDelete }) {
     return (
-        <div className="oyiso-agent-history-selection" data-agent-history-selection hidden={!selecting}>
-            <label>
-                <AgentCheckbox
-                    data-agent-history-all
-                    checked={allChecked}
-                    indeterminate={indeterminate}
-                    disabled={disabledAll}
-                    onCheckedChange={checked => onToggleAll(checked)}
-                />
-                <span>全选</span>
-            </label>
-            <span data-agent-history-count>{`已选 ${selectedCount}`}</span>
-            <button
-                type="button"
-                className="button button-small"
-                data-agent-history-delete
-                disabled={deleteDisabled}
-                onClick={event => onDelete(event.currentTarget)}
-            >
-                删除
-            </button>
+        <div
+            className="oyiso-agent-history-selection-wrap"
+            data-agent-history-selection
+            hidden={!selecting}
+            aria-hidden={!selecting || undefined}
+        >
+            <div className="oyiso-agent-history-selection-track">
+                <div className="oyiso-agent-history-selection">
+                    <label>
+                        <AgentCheckbox
+                            data-agent-history-all
+                            checked={allChecked}
+                            indeterminate={indeterminate}
+                            disabled={disabledAll || !selecting}
+                            tabIndex={!selecting ? -1 : undefined}
+                            onCheckedChange={checked => onToggleAll(checked)}
+                        />
+                        <span>全选</span>
+                    </label>
+                    <span data-agent-history-count>{`已选 ${selectedCount}`}</span>
+                    <button
+                        type="button"
+                        className="button button-small"
+                        data-agent-history-delete
+                        disabled={deleteDisabled || !selecting}
+                        tabIndex={!selecting ? -1 : undefined}
+                        onClick={event => onDelete(event.currentTarget)}
+                    >
+                        删除
+                    </button>
+                </div>
+            </div>
         </div>
     );
 }

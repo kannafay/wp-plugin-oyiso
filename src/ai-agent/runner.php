@@ -121,6 +121,7 @@ final class Oyiso_Agent_Runner
                 }
             });
             if (Oyiso_Agent_Store::cancelled($id)) {
+                if (($run['partial']['text'] ?? '') === '') unset($run['partial']);
                 Oyiso_Agent_Store::save($run);
                 return;
             }
@@ -295,7 +296,11 @@ final class Oyiso_Agent_Runner
             }
         } catch (Throwable $error) {
             if (isset($run) && is_array($run)) {
-                if (Oyiso_Agent_Store::cancelled($id)) { Oyiso_Agent_Store::save($run); return; }
+                if (Oyiso_Agent_Store::cancelled($id)) {
+                    if (($run['partial']['text'] ?? '') === '') unset($run['partial']);
+                    Oyiso_Agent_Store::save($run);
+                    return;
+                }
                 if (isset($checkpoint)) {
                     $checkpoint['events'] = $run['events'];
                     $checkpoint['executions'] = $run['executions'] ?? [];

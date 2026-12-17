@@ -36,7 +36,14 @@ final class Oyiso_Agent_Messages
         if (!Oyiso_Agent_Config::enabled() || !Oyiso_Agent_Config::supported()) return new WP_Error('agent_not_ready', '请先启用 AI 助手。', ['status' => 400]);
         $context = Oyiso_Agent_Page_Context::parse($request->get_param('page_context'));
         if (is_wp_error($context)) return $context;
-        if (!Oyiso_Agent_Store::lock('run_' . $id)) return new WP_Error('agent_task_busy', '对话正在处理，请稍后重试。', ['status' => 409]);
+        $locked = Oyiso_Agent_Store::lock('run_' . $id);
+        if (!$locked && Oyiso_Agent_Store::cancelled($id)) {
+            for ($attempt = 0; $attempt < 5 && !$locked; $attempt++) {
+                usleep(200000);
+                $locked = Oyiso_Agent_Store::lock('run_' . $id);
+            }
+        }
+        if (!$locked) return new WP_Error('agent_task_busy', '对话正在处理，请稍后重试。', ['status' => 409]);
         try {
             $run = Oyiso_Agent_Store::get($id);
             if (is_wp_error($run)) return $run;
