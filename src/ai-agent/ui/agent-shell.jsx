@@ -40,7 +40,7 @@ const defaultContext = {
     compacting: false,
     label: '上下文用量尚未获取',
 };
-const emptyNotice = { text: '', error: false, retry: null };
+const emptyNotice = { id: 0, text: '', error: false, retry: null, persistent: false };
 
 function syncFlush(fn) {
     try {
@@ -234,6 +234,7 @@ if (panel && launcher) {
         snapshot = { ...snapshot, ...patch };
         syncFlush(() => listeners.forEach(listener => listener()));
     }
+    const dismissNotice = () => update({ notice: emptyNotice });
     const { AgentDialogsHost, dialogsApi, filePreviewApi } = createAgentDialogs();
     function AssistantShell() {
         const view = useSyncExternalStore(subscribe, getSnapshot);
@@ -262,7 +263,7 @@ if (panel && launcher) {
                     historyToggle={historyToggle}
                     toolbar={toolbar}
                     modelPicker={<ModelPicker view={view} update={update} actions={actions} />}
-                    onDismissNotice={() => update({ notice: emptyNotice })}
+                    onDismissNotice={dismissNotice}
                 />
                 {createPortal(<Launcher view={view} getSnapshot={getSnapshot} update={update} actions={actions} />, launcher)}
                 <AgentDialogsHost />

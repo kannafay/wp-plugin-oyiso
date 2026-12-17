@@ -104,8 +104,8 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     const schema = { menu: [{ id: 'ai-agent', title: 'AI Agent', pages: [{ id: 'ai-agent/agent-model', title: '模型配置' }, { id: 'ai-agent/agent-personalization', title: '个性化' }, { id: 'ai-agent/agent-tools', title: '工具权限' }, { id: 'ai-agent/agent-records', title: '对话记录' }] }], fields: markup.controls, tabs: [] };
     const schemaMarkup = view.nativeNavigation ? `<script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>` : "";
     const settingsMarkup = `<div class="oyiso-settings" data-unique="oyiso"><form id="oyiso-settings-form">${navigation}<div class="oyiso-settings-content">${content}</div><input name="oyiso[agent_deepseek_url]" value="https://api.deepseek.com" data-agent-connection="deepseek"><input name="oyiso[agent_deepseek_model]" value="deepseek-flash" data-agent-connection="deepseek"><input type="password" name="oyiso[agent_deepseek_key]" data-agent-connection="deepseek"><input type="checkbox" name="oyiso[agent_deepseek_key_clear]" data-agent-connection="deepseek"></form>${schemaMarkup}</div>`;
-    const dom = new JSDOM(`${view.globalOnly ? '<div id="wpcontent">仪表盘</div>' : settingsMarkup}${markup.panel}`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only', pretendToBeVisual: true });
-    const { window } = dom;
+    let dom = new JSDOM(`${view.globalOnly ? '<div id="wpcontent">仪表盘</div>' : settingsMarkup}${markup.panel}`, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso', runScripts: 'outside-only', pretendToBeVisual: true });
+    let { window } = dom;
     const calls = [];
     const errors = [];
     window.addEventListener('error', event => errors.push(event.error));
@@ -123,7 +123,7 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     window.eval(jquery);
     for (const source of reactScripts) window.eval(source);
     window.eval(shellScript);
-    const flush = window.wp.element.flushSync;
+    let flush = window.wp.element.flushSync;
     before(window);
     if (view.nativeNavigation) {
         window.oyisoSettings = { endpoint: 'https://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
@@ -138,9 +138,29 @@ function fixture(t, router = () => undefined, settings = {}, before = () => {}, 
     window.eval(pageScript);
     view.afterGeometry?.(window);
     flush(() => window.eval(script));
-    t.after(() => { window.close(); assert.deepEqual(errors, []); });
-    const $ = selector => window.document.querySelector(selector);
-    return { window, calls, $, flush, click: selector => flush(() => $(selector).click()) };
+    let $ = selector => window.document.querySelector(selector);
+    const api = { window, calls, $, flush, click: selector => flush(() => $(selector).click()) };
+    t.after(() => {
+        const errSnapshot = errors.slice();
+        if (window) {
+            window.close();
+            window = null;
+        }
+        dom = null;
+        flush = null;
+        $ = null;
+        router = null;
+        before = null;
+        view = null;
+        errors.length = 0;
+        calls.length = 0;
+        api.window = null;
+        api.flush = null;
+        api.$ = null;
+        api.click = null;
+        assert.deepEqual(errSnapshot, []);
+    });
+    return api;
 }
 
 function geometry(window, width = 1600, height = 1000) {
@@ -1252,6 +1272,7 @@ test('restored partial replies and reduced motion are shown immediately without 
     wire.emit('state', task({ status: 'queued' })); wire.emit('text', { id: 12, step: 1, model: 'model-a', delta: text }); await settle();
     assert.equal(reduced.$('[data-agent-partial] .oyiso-agent-message-content').textContent, text);
     wire.close();
+    await settle();
 });
 
 test('buffered typing follows the bottom but leaves manual scrollback in place', async t => {
@@ -1271,6 +1292,7 @@ test('buffered typing follows the bottom but leaves manual scrollback in place',
     scroll.scrollTop = 75; clock.finish();
     assert.equal(scroll.scrollTop, 75);
     wire.close();
+    await settle();
 });
 
 test('cancellation and changing conversations stop pending typing frames', async t => {
@@ -4615,4 +4637,70 @@ test('history batch-selection toggle animates via grid drawer and pick slots whi
     assert.match(css, /\.oyiso-agent-scroll-box\s*>\s*\.os-scrollbar\s*\{\s*z-index:\s*5;/);
     assert.match(css, /\.oyiso-agent-composer\s*\{[\s\S]*?var\(--oyiso-bg\)\s+52px,\s*var\(--oyiso-bg\)\s+100%/);
     assert.match(css, /#oyiso-agent-panel\s+\.oyiso-agent-history-selection-wrap\[hidden\]\s*\{[\s\S]*?grid-template-rows:\s*0fr;/);
+});
+
+test('notice toast floats without shifting chat, retains content during exit, auto-dismisses info notices, and keeps error/persistent notices open', async t => {
+    const scheduled = [];
+    const f = fixture(t, route => route === 'runs/12' ? task({ status: 'running' }) : route === 'runs/12/cancel' ? task({ status: 'cancelled' }) : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+        const origSetTimeout = window.setTimeout.bind(window);
+        const origClearTimeout = window.clearTimeout.bind(window);
+        window.setTimeout = (fn, ms, ...args) => {
+            if (ms === 4500) {
+                const entry = { id: 9000 + scheduled.length, fn, cleared: false };
+                scheduled.push(entry);
+                return entry.id;
+            }
+            return origSetTimeout(fn, ms, ...args);
+        };
+        window.clearTimeout = id => {
+            const entry = scheduled.find(item => item.id === id);
+            if (entry) { entry.cleared = true; return; }
+            return origClearTimeout(id);
+        };
+    });
+    await settle();
+    f.$('[data-agent-cancel]').click();
+    await settle();
+    const notice = f.$('[data-agent-notice]');
+    assert.equal(notice.hidden, false);
+    assert.match(notice.textContent, /已取消/);
+    assert.equal(scheduled.filter(e => !e.cleared).length, 1, 'schedules 4.5s auto-dismiss for transient info toast');
+
+    // Hover pauses timer; leaving reschedules it
+    f.flush(() => notice.dispatchEvent(new f.window.MouseEvent('mouseover', { bubbles: true, relatedTarget: f.window.document.body })));
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(scheduled.filter(e => !e.cleared).length, 0, 'hover pauses auto-dismiss timer');
+    f.flush(() => notice.dispatchEvent(new f.window.MouseEvent('mouseout', { bubbles: true, relatedTarget: f.window.document.body })));
+    await new Promise(r => setTimeout(r, 20));
+    const activeTimer = scheduled.find(e => !e.cleared);
+    assert.ok(activeTimer, 'mouseleave resumes auto-dismiss timer');
+
+    // Firing auto-dismiss hides toast while retaining text & close button for smooth CSS exit
+    f.flush(() => activeTimer.fn());
+    await settle();
+    assert.equal(notice.hidden, true);
+    assert.match(notice.querySelector('.oyiso-agent-notice-text').textContent, /已取消/, 'preserves text during exit transition instead of collapsing into empty icon');
+    assert.ok(notice.querySelector('.oyiso-agent-notice-close'), 'preserves close button during exit transition');
+
+    // Persistent config guidance & errors must not schedule auto-dismiss
+    const beforeCount = scheduled.length;
+    const f2 = fixture(t, () => undefined, { enabled: false }, window => {
+        const origSetTimeout = window.setTimeout.bind(window);
+        window.setTimeout = (fn, ms, ...args) => {
+            if (ms === 4500) {
+                const entry = { id: 9900 + scheduled.length, fn, cleared: false };
+                scheduled.push(entry);
+                return entry.id;
+            }
+            return origSetTimeout(fn, ms, ...args);
+        };
+    });
+    await settle();
+    assert.equal(f2.$('[data-agent-notice]').hidden, false);
+    assert.equal(scheduled.length, beforeCount, 'persistent setup notice never auto-dismisses');
+
+    const css = fs.readFileSync(path.join(repo, 'src/ai-agent/assets/agent.css'), 'utf8');
+    assert.match(css, /\.oyiso-agent\s+\.oyiso-agent-notice\s*\{[\s\S]*?position:\s*absolute;/);
+    assert.match(css, /\.oyiso-agent\s+\.oyiso-agent-notice\[hidden\]\s*\{[\s\S]*?display:\s*flex\s*!important;/);
 });

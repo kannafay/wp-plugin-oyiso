@@ -698,14 +698,24 @@
         if (preset) document.querySelector(`[data-agent-connection-notice="${preset}"]`).textContent = '';
     });
 
-    function showNotice(text, error = false, retry = null) {
+    let noticeSeq = 0;
+    function showNotice(text, error = false, retry = null, options = {}) {
         const pinned = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 90;
         const failed = run?.status === 'failed' && failedRequest(run) ? run : null;
         if (failed) {
             if (!text) { text = failed.error || '执行失败，原消息已保留。'; error = true; }
             retry ||= () => retryFailedMessage(failed);
         }
-        shell.sync({ notice: { text: text || '', error: !!error, retry: text ? retry : null } });
+        const nextText = text || '';
+        shell.sync({
+            notice: {
+                id: nextText ? ++noticeSeq : 0,
+                text: nextText,
+                error: !!error,
+                retry: nextText ? retry : null,
+                persistent: !!(nextText && options?.persistent),
+            },
+        });
         if (pinned) scroll.scrollTop = scroll.scrollHeight;
     }
 
@@ -1561,9 +1571,9 @@
     });
 
     function initialNotice() {
-        if (!config.supported) showNotice('AI Agent 需要 WordPress 7.0 或以上版本。', true);
-        else if (!config.enabled) showNotice('请先在「模型配置」中启用 AI Agent，并配置模型连接。');
-        else if (!Object.keys(config.models || {}).length) showNotice('暂无可用模型，请先在「模型配置」中保存提供商密钥并添加模型。');
+        if (!config.supported) showNotice('AI Agent 需要 WordPress 7.0 或以上版本。', true, null, { persistent: true });
+        else if (!config.enabled) showNotice('请先在「模型配置」中启用 AI Agent，并配置模型连接。', false, null, { persistent: true });
+        else if (!Object.keys(config.models || {}).length) showNotice('暂无可用模型，请先在「模型配置」中保存提供商密钥并添加模型。', false, null, { persistent: true });
         else showNotice('');
     }
     document.addEventListener('oyiso-settings-saved', event => {

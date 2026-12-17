@@ -282,9 +282,29 @@ const ConversationScroll = memo(function ConversationScroll({ legacyProposalsHid
 });
 
 function NoticeBar({ notice, sendDisabled, onDismiss }) {
-    const text = notice?.text || '';
-    const isError = !!notice?.error;
-    const retry = notice?.retry || null;
+    const active = Boolean(notice?.text);
+    const lastRef = useRef(notice);
+    if (active) lastRef.current = notice;
+    const shown = active ? notice : lastRef.current;
+    const text = shown?.text || '';
+    const isError = !!shown?.error;
+    const retry = shown?.retry || null;
+    const persistent = !!shown?.persistent;
+    const shouldAutoDismiss = active && !isError && !retry && !persistent && typeof onDismiss === 'function';
+    const [paused, setPaused] = useState(false);
+
+    useEffect(() => {
+        if (!shouldAutoDismiss || paused) return undefined;
+        const timer = window.setTimeout(() => {
+            onDismiss();
+        }, 4500);
+        return () => window.clearTimeout(timer);
+    }, [shouldAutoDismiss, paused, notice?.id, notice?.text, onDismiss]);
+
+    useEffect(() => {
+        if (!active && paused) setPaused(false);
+    }, [active, paused]);
+
     const Icon = isError ? CircleAlert : Info;
     return (
         <div
@@ -292,26 +312,41 @@ function NoticeBar({ notice, sendDisabled, onDismiss }) {
             data-agent-notice
             role="status"
             aria-live="polite"
-            hidden={!text}
+            aria-hidden={!active || undefined}
+            hidden={!active}
+            onMouseEnter={() => { if (shouldAutoDismiss) setPaused(true); }}
+            onMouseLeave={() => { if (paused) setPaused(false); }}
+            onFocus={() => { if (shouldAutoDismiss) setPaused(true); }}
+            onBlur={event => {
+                if (paused && !event.currentTarget.contains(event.relatedTarget)) setPaused(false);
+            }}
         >
             <Icon size={15} strokeWidth={2.2} className="oyiso-agent-notice-icon" aria-hidden="true" />
             <span className="oyiso-agent-notice-text">{text}</span>
             {text && retry ? (
-                <button
-                    type="button"
-                    className="oyiso-agent-notice-action"
-                    data-agent-retry
-                    disabled={sendDisabled}
-                    onClick={retry}
-                >
-                    重试此消息
-                </button>
+                active ? (
+                    <button
+                        type="button"
+                        className="oyiso-agent-notice-action"
+                        data-agent-retry
+                        disabled={sendDisabled}
+                        onClick={retry}
+                    >
+                        重试此消息
+                    </button>
+                ) : (
+                    <span className="oyiso-agent-notice-action" aria-hidden="true">
+                        重试此消息
+                    </span>
+                )
             ) : null}
             {text && onDismiss ? (
                 <button
                     type="button"
                     className="oyiso-agent-notice-close"
                     aria-label="关闭提示"
+                    disabled={!active}
+                    tabIndex={active ? undefined : -1}
                     onClick={onDismiss}
                 >
                     <X size={14} strokeWidth={2} aria-hidden="true" />
