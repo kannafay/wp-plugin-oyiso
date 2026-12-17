@@ -9168,11 +9168,6 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     .oyiso-setting-config-head > .oyiso-setting-title > :is(label, .oyiso-setting-label) {
         padding-block-start: 0;
     }
-
-    .oyiso-settings .oyiso-setting-children {
-        padding-inline-start: 14px;
-        border-inline-start: 2px solid var(--oyiso-border);
-    }
 }
 
 @container oyiso-settings (max-width: 1020px) {
