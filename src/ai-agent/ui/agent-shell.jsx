@@ -2,7 +2,7 @@ import { createPortal, createRoot, flushSync, useSyncExternalStore } from '@word
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, ChevronRight, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, ShieldCheck, SlidersHorizontal, UserCog, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, History, Maximize, MessageCircle, Minimize, PanelLeft, PanelRight, PanelsTopLeft, Plus, RefreshCw, RotateCcw, Settings, ShieldCheck, SlidersHorizontal, UserCog, X } from 'lucide-react';
 import { ContextMenuContent, DropdownMenuContent } from './menus';
 import { AgentTooltip, AgentTooltipProvider, IconButton, PanelLayout } from './panel-layout';
 import { OverlayScrollBox } from '../../admin/ui/scrollbar';
@@ -240,7 +240,7 @@ if (panel && launcher) {
         const view = useSyncExternalStore(subscribe, getSnapshot);
         const actions = view.actions ?? emptyActions;
         const historyToggle = (
-            <IconButton icon={PanelLeft} label="对话记录" data-agent-history-toggle aria-controls="oyiso-agent-panel-history"
+            <IconButton icon={History} label="对话记录" data-agent-history-toggle aria-controls="oyiso-agent-panel-history"
                 aria-expanded={view.historyOpen} onClick={actions.history} />
         );
         const toolbar = (
