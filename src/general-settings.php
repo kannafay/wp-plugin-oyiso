@@ -233,8 +233,8 @@ final class Oyiso_General_Settings
                 'id' => 'shop',
                 'title' => '店铺管理',
                 'pages' => [
-                    ['id' => 'plugin-extensions/woocommerce-product-table', 'title' => '后台工具'],
                     ['id' => 'shop/storefront-display', 'title' => '前台展示'],
+                    ['id' => 'plugin-extensions/woocommerce-product-table', 'title' => '后台工具'],
                     ['id' => 'shop/checkout-shipping', 'title' => '结账与配送'],
                     ['id' => 'shop/order-notifications', 'title' => '消息通知'],
                 ],
