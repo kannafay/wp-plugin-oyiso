@@ -681,11 +681,19 @@ final class Oyiso_Admin_Settings
         for ($w = 0; $w < 12; $w++) {
             $wStart = $weeks12Start->modify('+' . $w . ' weeks');
             $wEndIncl = $wStart->modify('+6 days');
+            $wDisplayEnd = $wEndIncl > $todayStart ? $todayStart : $wEndIncl;
             $wNext = $wStart->modify('+7 days');
+            if ($wDisplayEnd <= $wStart) {
+                $wFullLabel = $wStart->format('Y-m-d');
+            } elseif ($wStart->format('Y') !== $wDisplayEnd->format('Y')) {
+                $wFullLabel = $wStart->format('Y-m-d') . ' ~ ' . $wDisplayEnd->format('Y-m-d');
+            } else {
+                $wFullLabel = $wStart->format('Y-m-d') . ' ~ ' . $wDisplayEnd->format('m-d');
+            }
             $weekRanges[] = [
                 'key' => $wStart->format('Y-m-d'),
                 'label' => $wStart->format('m/d'),
-                'fullLabel' => $wStart->format('Y-m-d') . ' ~ ' . $wEndIncl->format('m-d'),
+                'fullLabel' => $wFullLabel,
                 'start' => $fmtDate($wStart),
                 'end' => $fmtDate($wNext),
             ];
@@ -1261,12 +1269,15 @@ final class Oyiso_Admin_Settings
             $prodByDay30,
             $dayRanges[0]['label'] . ' – ' . $dayRanges[29]['label']
         ) + ['period' => $periodDays30];
+        $weeks12SpanText = $weeks12Start->format('Y') !== $todayStart->format('Y')
+            ? ($weeks12Start->format('Y/m/d') . ' – ' . $todayStart->format('Y/m/d'))
+            : ($weeks12Start->format('m/d') . ' – ' . $todayStart->format('m/d'));
         $analyticsWeeks12 = $buildAnalyticsView(
             $weekRanges,
             $weekRevByIdx,
             $weekCntByIdx,
             $prodByWeek12,
-            '近 12 周 · ' . $weekRanges[0]['label'] . ' – ' . $weekRanges[11]['label']
+            '近 12 周 · ' . $weeks12SpanText
         );
         $analyticsMonths12 = $buildAnalyticsView(
             $monthRanges,
@@ -1703,23 +1714,36 @@ final class Oyiso_Admin_Settings
         }
         $day7Points = array_slice($day30Points, -7);
 
-        // Weekly 12 buckets (Monday-aligned)
+        // Weekly 12 buckets (Monday-aligned, current week clamped to today)
         $dow = (int) $todayStart->format('N');
         $thisMonday = $todayStart->modify('-' . ($dow - 1) . ' days');
+        $weeks12Start = $thisMonday->modify('-11 weeks');
         $weekPoints = [];
         $weekTotal = 0;
         for ($w = 11; $w >= 0; $w--) {
             $wStart = $thisMonday->modify('-' . $w . ' weeks');
             $wEnd = $wStart->modify('+6 days');
+            $wDisplayEnd = $wEnd > $todayStart ? $todayStart : $wEnd;
             $wViews = 0;
             for ($d = 0; $d < 7; $d++) {
-                $dk = $wStart->modify('+' . $d . ' days')->format('Y-m-d');
+                $dayDt = $wStart->modify('+' . $d . ' days');
+                if ($dayDt > $todayStart) {
+                    break;
+                }
+                $dk = $dayDt->format('Y-m-d');
                 $wViews += $dailyTotals[$dk] ?? 0;
             }
             $weekTotal += $wViews;
+            if ($wDisplayEnd <= $wStart) {
+                $wDateText = $wStart->format('Y-m-d');
+            } elseif ($wStart->format('Y') !== $wDisplayEnd->format('Y')) {
+                $wDateText = $wStart->format('Y-m-d') . ' ~ ' . $wDisplayEnd->format('Y-m-d');
+            } else {
+                $wDateText = $wStart->format('Y-m-d') . ' ~ ' . $wDisplayEnd->format('m-d');
+            }
             $weekPoints[] = [
                 'key' => $wStart->format('Y-m-d'),
-                'date' => $wStart->format('Y-m-d') . ' ~ ' . $wEnd->format('m-d'),
+                'date' => $wDateText,
                 'label' => $wStart->format('m/d'),
                 'views' => $wViews,
                 'viewsFormatted' => self::formatCompactCount($wViews),
@@ -1729,6 +1753,9 @@ final class Oyiso_Admin_Settings
         // Monthly 12 buckets + monthly aggregation map
         $monthTotals = [];
         foreach ($dailyTotals as $dayKey => $cnt) {
+            if ($dayKey > $todayKey) {
+                continue;
+            }
             $ym = substr($dayKey, 0, 7);
             $monthTotals[$ym] = ($monthTotals[$ym] ?? 0) + $cnt;
         }
@@ -1849,7 +1876,11 @@ final class Oyiso_Admin_Settings
             ),
             'weeks12' => $buildRangeView(
                 'weeks12',
-                '近 12 周 · ' . $weekPoints[0]['label'] . ' – ' . $weekPoints[count($weekPoints) - 1]['label'],
+                '近 12 周 · ' . (
+                    $weeks12Start->format('Y') !== $todayStart->format('Y')
+                        ? ($weeks12Start->format('Y/m/d') . ' – ' . $todayStart->format('Y/m/d'))
+                        : ($weeks12Start->format('m/d') . ' – ' . $todayStart->format('m/d'))
+                ),
                 false,
                 $weekPoints,
                 $weekTotal

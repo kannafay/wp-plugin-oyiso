@@ -31,7 +31,7 @@ import { SettingsSegmentedControl, SettingsSegmentedTabs, SettingsTooltip } from
 import { OverlayScrollBox } from './scrollbar';
 import { categoryIcons } from './settings-navigation';
 
-const SALES_RANGE_ORDER = ['today', 'days7', 'days30', 'weeks12', 'months12', 'yearly', 'all'];
+const SALES_RANGE_ORDER = ['today', 'days7', 'days30', 'weeks12', 'months12', 'all'];
 
 const LEGACY_PERIOD_ORDER = ['today', 'days7', 'days30', 'month'];
 
@@ -65,28 +65,28 @@ const CHART_RANGE_META = {
         minTickGap: 20,
     },
     weeks12: {
-        label: '按周',
+        label: '12周',
         revenueTitle: '每周销售额',
         rankingTitle: '产品销量排名',
         emptyRange: '近 12 周',
         minTickGap: 18,
     },
     months12: {
-        label: '按月',
+        label: '1年',
         revenueTitle: '每月销售额',
         rankingTitle: '产品销量排名',
         emptyRange: '近 12 个月',
         minTickGap: 14,
     },
     yearly: {
-        label: '按年',
+        label: '历年',
         revenueTitle: '每年销售额',
         rankingTitle: '产品销量排名',
         emptyRange: '历年',
         minTickGap: 8,
     },
     all: {
-        label: '总计',
+        label: '全部',
         revenueTitle: '累计销售额',
         rankingTitle: '产品总销量排名',
         emptyRange: '全部历史',
@@ -116,19 +116,19 @@ const VIEWS_RANGE_META = {
         minTickGap: 26,
     },
     weeks12: {
-        label: '按周',
+        label: '12周',
         trendTitle: '每周浏览量',
         emptyRange: '近 12 周',
         minTickGap: 18,
     },
     months12: {
-        label: '按月',
+        label: '1年',
         trendTitle: '每月浏览量',
         emptyRange: '近 12 个月',
         minTickGap: 14,
     },
     all: {
-        label: '总计',
+        label: '全部',
         trendTitle: '累计浏览量',
         emptyRange: '全部历史',
         minTickGap: 14,
@@ -1455,18 +1455,27 @@ function SiteDataCard({
     }, [store, products, posts, pages, productsAlerts, postsAlerts]);
 
     const [selectedTab, setSelectedTab] = useState(() => tabs[0]?.value || '');
-    const [salesRange, setSalesRange] = useState(() => getDefaultSalesRange(store));
-    const [viewsRange, setViewsRange] = useState('days7');
+    const [selectedRange, setSelectedRange] = useState(() => getDefaultSalesRange(store));
 
     const salesRangeItems = useMemo(() => getAvailableSalesRangeItems(store), [store]);
-    const activeSalesRange = salesRangeItems.some(item => item.value === salesRange)
-        ? salesRange
+    const activeSalesRange = salesRangeItems.some(item => item.value === selectedRange)
+        ? selectedRange
         : (salesRangeItems[0]?.value || 'days7');
 
     if (!tabs.length) return null;
 
     const activeTabValue = tabs.some(tab => tab.value === selectedTab) ? selectedTab : tabs[0].value;
     const updatedAt = store?.updatedAt || posts?.updatedAt || pages?.updatedAt || '';
+
+    const resolveViewsRangeFor = entity => {
+        const items = entity && entity.viewsEnabled !== false
+            ? getAvailableViewsRangeItems(entity.viewsAnalytics)
+            : [];
+        if (items.some(item => item.value === selectedRange)) {
+            return selectedRange;
+        }
+        return items.find(item => item.value === 'days7')?.value || items[0]?.value || 'days7';
+    };
 
     const renderHeadControls = activeKey => {
         const rightLink = activeKey === 'sales'
@@ -1487,29 +1496,19 @@ function SiteDataCard({
         const viewsRangeItems = activeContentEntity && activeContentEntity.viewsEnabled !== false
             ? getAvailableViewsRangeItems(activeContentEntity.viewsAnalytics)
             : [];
-        const activeViewsRange = viewsRangeItems.some(item => item.value === viewsRange)
-            ? viewsRange
-            : (viewsRangeItems[0]?.value || 'days7');
+        const activeRangeItems = activeKey === 'sales' && store ? salesRangeItems : viewsRangeItems;
+        const activeRangeValue = activeKey === 'sales' && store
+            ? activeSalesRange
+            : resolveViewsRangeFor(activeContentEntity);
 
         return (
             <div className="oyiso-store-card-controls">
-                {activeKey === 'sales' && store && salesRangeItems.length ? (
+                {activeRangeItems.length ? (
                     <SettingsSegmentedControl
-                        items={salesRangeItems}
-                        value={activeSalesRange}
-                        onValueChange={setSalesRange}
-                        ariaLabel="销售统计周期"
-                        size="sm"
-                        className="oyiso-overview-range-control"
-                    />
-                ) : null}
-
-                {viewsRangeItems.length ? (
-                    <SettingsSegmentedControl
-                        items={viewsRangeItems}
-                        value={activeViewsRange}
-                        onValueChange={setViewsRange}
-                        ariaLabel="浏览量统计周期"
+                        items={activeRangeItems}
+                        value={activeRangeValue}
+                        onValueChange={setSelectedRange}
+                        ariaLabel={activeKey === 'sales' ? '销售统计周期' : '浏览量统计周期'}
                         size="sm"
                         className="oyiso-overview-range-control"
                     />
@@ -1565,7 +1564,7 @@ function SiteDataCard({
             return (
                 <ProductsMetricsPanel
                     products={products}
-                    viewsRange={viewsRange}
+                    viewsRange={resolveViewsRangeFor(products)}
                     onLoadMoreRanking={onLoadMoreRanking}
                     onGo={onGo}
                     onNotify={onNotify}
@@ -1576,7 +1575,7 @@ function SiteDataCard({
             return (
                 <PostsMetricsPanel
                     posts={posts}
-                    viewsRange={viewsRange}
+                    viewsRange={resolveViewsRangeFor(posts)}
                     onLoadMoreRanking={onLoadMoreRanking}
                     onGo={onGo}
                     onNotify={onNotify}
@@ -1587,7 +1586,7 @@ function SiteDataCard({
             return (
                 <PagesMetricsPanel
                     pages={pages}
-                    viewsRange={viewsRange}
+                    viewsRange={resolveViewsRangeFor(pages)}
                     onLoadMoreRanking={onLoadMoreRanking}
                     onGo={onGo}
                     onNotify={onNotify}

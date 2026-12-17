@@ -2982,27 +2982,26 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('共 3 款 · 42 件'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('Ice Grape'));
 
-    // Switch through 按周 / 按月 / 按年 / 总计
-    pickRange('按周').click();
+    // Unified range bar exposes strictly monotonic pure time spans (no mixed 按周/按月/按年 verbs)
+    const rangeLabels = [...storeCard.querySelectorAll('.oyiso-store-card-head .oyiso-overview-range-control [role="tab"]')].map(btn => btn.textContent.trim());
+    assert.deepEqual(rangeLabels, ['今日', '7天', '30天', '12周', '1年', '全部']);
+
+    // Switch through 12周 / 1年 / 全部
+    pickRange('12周').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'weeks12');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('3,500.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每周销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('88 件'));
 
-    pickRange('按月').click();
+    pickRange('1年').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'months12');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('12,000.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每月销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('260 件'));
 
-    pickRange('按年').click();
-    await settle();
-    assert.equal(chartsWrap.getAttribute('data-chart-range'), 'yearly');
-    assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('每年销售额'));
-
-    pickRange('总计').click();
+    pickRange('全部').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'all');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('100,000.00 zł'));
@@ -3300,7 +3299,7 @@ test('overview hides Sales and Products tabs without WooCommerce and supports de
     assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('840'));
     assert.equal(viewsWrap.querySelectorAll('[data-views-ranking-list="post"] .oyiso-views-ranking-row').length, 1);
 
-    pickViewsRange('总计').click();
+    pickViewsRange('全部').click();
     await settle();
     assert.equal(viewsWrap.getAttribute('data-views-range'), 'all');
     assert.ok(viewsWrap.textContent.includes('累计浏览量'));
@@ -3785,4 +3784,198 @@ test('TokenTextInput and RichEditor highlight configured placeholder tokens inli
     assert.equal(editorHidden.value, '<p>You must be at least {age} years old.</p>', 'saved HTML stays clean without wrapper tags');
     const pmMarks = [...editorHost.querySelectorAll('.oyiso-rich-editor-prosemirror .oyiso-token-mark')];
     assert.deepEqual(pmMarks.map(el => el.textContent), ['{age}'], 'ProseMirror decorates {age} inline');
+});
+
+test('overview manual refresh interrupts in-flight silent auto-refresh and keeps unified time range across tabs', async t => {
+    const scheduled = [];
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            overview: {
+                woocommerceActive: true,
+                badges: {},
+                alerts: [],
+                store: {
+                    currency: 'PLN',
+                    updatedAt: '13:00:00',
+                    analytics: {
+                        today: { rangeSpan: '今日 · 2026-12-17', cumulative: false, points: [], totalRevenue: 100, totalRevenueFormatted: '100,00 zł', totalOrders: 1, aovFormatted: '100,00 zł', totalQty: 1, topProducts: [] },
+                        days7: { rangeSpan: '12/11 – 12/17', cumulative: false, points: [], totalRevenue: 700, totalRevenueFormatted: '700,00 zł', totalOrders: 7, aovFormatted: '100,00 zł', totalQty: 7, topProducts: [] },
+                        days30: { rangeSpan: '11/18 – 12/17', cumulative: false, points: [], totalRevenue: 3000, totalRevenueFormatted: '3 000,00 zł', totalOrders: 30, aovFormatted: '100,00 zł', totalQty: 30, topProducts: [] },
+                        weeks12: { rangeSpan: '近 12 周 · 09/28 – 12/17', cumulative: false, points: [], totalRevenue: 7719.85, totalRevenueFormatted: '7 719,85 zł', totalOrders: 45, aovFormatted: '171,55 zł', totalQty: 90, topProducts: [] },
+                        months12: { rangeSpan: '近 12 个月 · 2026-01 – 2026-12', cumulative: false, points: [], totalRevenue: 20000, totalRevenueFormatted: '20 000,00 zł', totalOrders: 120, aovFormatted: '166,67 zł', totalQty: 240, topProducts: [] },
+                        all: { rangeSpan: '全部历史累计 · 2026-07 至今', cumulative: true, points: [], totalRevenue: 20000, totalRevenueFormatted: '20 000,00 zł', totalOrders: 120, aovFormatted: '166,67 zł', totalQty: 240, topProducts: [] },
+                    },
+                    queue: { processing: 0, onHold: 0, pending: 0, actionable: 0 },
+                    catalog: { published: 10, outOfStock: 0, lowStock: 0 },
+                    links: {},
+                },
+                posts: {
+                    updatedAt: '13:00:00',
+                    published: 10,
+                    draft: 0,
+                    pending: 0,
+                    scheduled: 0,
+                    pendingComments: 0,
+                    commentsDisabled: false,
+                    viewsEnabled: true,
+                    viewsTotal: 500,
+                    viewsTotalFormatted: '500',
+                    views7d: 120,
+                    views7dFormatted: '120',
+                    viewsAnalytics: {
+                        today: { rangeSpan: '今日 · 2026-12-17', cumulative: false, points: [], totalViews: 15, totalViewsFormatted: '15', activeItems: 1, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                        days7: { rangeSpan: '12/11 – 12/17', cumulative: false, points: [], totalViews: 120, totalViewsFormatted: '120', activeItems: 2, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                        days30: { rangeSpan: '11/18 – 12/17', cumulative: false, points: [], totalViews: 260, totalViewsFormatted: '260', activeItems: 3, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                        weeks12: { rangeSpan: '近 12 周 · 09/28 – 12/17', cumulative: false, points: [], totalViews: 410, totalViewsFormatted: '410', activeItems: 4, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                        months12: { rangeSpan: '近 12 个月 · 2026-01 – 2026-12', cumulative: false, points: [], totalViews: 500, totalViewsFormatted: '500', activeItems: 5, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                        all: { rangeSpan: '全部历史累计 · 2026-07 至今', cumulative: true, points: [], totalViews: 500, totalViewsFormatted: '500', activeItems: 5, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+                    },
+                    links: {},
+                },
+            },
+        },
+    });
+
+    const origSetTimeout = f.window.setTimeout.bind(f.window);
+    f.window.setTimeout = (fn, delay, ...args) => {
+        if (delay === 5000) {
+            const id = origSetTimeout(() => {}, 60000);
+            scheduled.push({ id, fn: () => fn(...args) });
+            return id;
+        }
+        return origSetTimeout(fn, delay, ...args);
+    };
+
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    await settle(40);
+
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.ok(storeCard);
+
+    // Selecting 12周 on 销售 tab stays synchronized when switching to 文章 tab
+    const pickRange = label => [...storeCard.querySelectorAll('.oyiso-store-card-head .oyiso-overview-range-control [role="tab"]')].find(btn => btn.textContent.trim() === label);
+    pickRange('12周').click();
+    await settle();
+    assert.equal(storeCard.querySelector('[data-oyiso-sales-charts]').getAttribute('data-chart-range'), 'weeks12');
+
+    const postsTab = [...storeCard.querySelectorAll('.oyiso-store-card-title [role="tab"]')].find(btn => btn.textContent.trim() === '文章');
+    assert.ok(postsTab);
+    postsTab.click();
+    await settle();
+    const viewsWrap = storeCard.querySelector('[data-oyiso-views-analytics="post"]');
+    assert.equal(viewsWrap.getAttribute('data-views-range'), 'weeks12', 'selected time range persists seamlessly across overview tabs');
+    assert.ok(storeCard.querySelector('[data-metric="posts-views"]').textContent.includes('410'));
+
+    const salesTab = [...storeCard.querySelectorAll('.oyiso-store-card-title [role="tab"]')].find(btn => btn.textContent.trim() === '销售');
+    salesTab.click();
+    await settle();
+
+    // Start an in-flight silent auto-refresh (force=0) and click manual refresh before it settles
+    assert.ok(scheduled.length > 0, '5s auto-refresh timer should be scheduled on overview');
+    const calls = [];
+    let resolveSilent = null;
+    let resolveManual = null;
+    f.window.fetch = (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        const entry = {
+            force: params.get('force'),
+            aborted: false,
+            signal: init?.signal || null,
+        };
+        if (init?.signal) {
+            init.signal.addEventListener('abort', () => { entry.aborted = true; });
+        }
+        calls.push(entry);
+        return new Promise(resolve => {
+            if (entry.force === '0') {
+                resolveSilent = resolve;
+            } else {
+                resolveManual = resolve;
+            }
+        });
+    };
+
+    const pollTask = scheduled[scheduled.length - 1];
+    pollTask.fn();
+    await settle(10);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].force, '0', 'background auto-refresh sends force=0');
+
+    const refreshBtn = storeCard.querySelector('.oyiso-store-refresh');
+    assert.equal(refreshBtn.disabled, false, 'manual refresh button stays clickable during silent poll');
+    refreshBtn.click();
+    await settle(10);
+
+    assert.equal(calls.length, 2, 'manual click immediately triggers force=1 request instead of being silently dropped');
+    assert.equal(calls[0].aborted, true, 'in-flight silent poll is aborted when manual refresh begins');
+    assert.equal(calls[1].force, '1', 'manual refresh sends force=1');
+    assert.equal(refreshBtn.disabled, true, 'refresh button enters loading state for manual request');
+
+    // Late resolution of superseded silent response must be ignored
+    const basePosts = {
+        updatedAt: '13:05:42',
+        published: 10,
+        draft: 0,
+        pending: 0,
+        scheduled: 0,
+        pendingComments: 0,
+        commentsDisabled: false,
+        viewsEnabled: true,
+        viewsTotal: 500,
+        viewsTotalFormatted: '500',
+        views7d: 120,
+        views7dFormatted: '120',
+        viewsAnalytics: {
+            weeks12: { rangeSpan: '近 12 周 · 09/28 – 12/17', cumulative: false, points: [], totalViews: 410, totalViewsFormatted: '410', activeItems: 4, ranking: [], rankingTotal: 0, nextOffset: 0, hasMore: false },
+        },
+        links: {},
+    };
+    resolveSilent({
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                success: true,
+                data: {
+                    overview: {
+                        woocommerceActive: true,
+                        badges: {},
+                        alerts: [],
+                        store: { currency: 'PLN', updatedAt: '13:00:05', analytics: { weeks12: { rangeSpan: '近 12 周 · 09/28 – 12/17', cumulative: false, points: [], totalRevenue: 1, totalRevenueFormatted: '1,00 zł', totalOrders: 1, aovFormatted: '1,00 zł', totalQty: 1, topProducts: [] } }, queue: { processing: 0, onHold: 0, pending: 0, actionable: 0 }, catalog: { published: 10, outOfStock: 0, lowStock: 0 }, links: {} },
+                        posts: basePosts,
+                    },
+                },
+            };
+        },
+    });
+    await settle(10);
+    assert.equal(refreshBtn.disabled, true, 'aborted silent finally-block does not clear active manual loading state');
+
+    // Manual response completes cleanly, updates UI and shows success toast
+    resolveManual({
+        ok: true,
+        status: 200,
+        async json() {
+            return {
+                success: true,
+                data: {
+                    overview: {
+                        woocommerceActive: true,
+                        badges: {},
+                        alerts: [],
+                        store: { currency: 'PLN', updatedAt: '13:05:42', analytics: { weeks12: { rangeSpan: '近 12 周 · 09/28 – 12/17', cumulative: false, points: [], totalRevenue: 8888, totalRevenueFormatted: '8 888,00 zł', totalOrders: 50, aovFormatted: '177,76 zł', totalQty: 99, topProducts: [] } }, queue: { processing: 0, onHold: 0, pending: 0, actionable: 0 }, catalog: { published: 10, outOfStock: 0, lowStock: 0 }, links: {} },
+                        posts: basePosts,
+                    },
+                },
+            };
+        },
+    });
+    await settle(30);
+
+    assert.equal(refreshBtn.disabled, false, 'manual refresh finishes and re-enables button');
+    assert.ok(storeCard.textContent.includes('13:05:42'), 'overview timestamp reflects fresh manual response');
+    assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('8 888,00 zł'));
+    assert.match(f.document.body.textContent, /已刷新商店与模块数据/);
 });

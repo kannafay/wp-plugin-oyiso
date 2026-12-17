@@ -1163,9 +1163,17 @@ function Settings({ schema, config, form }) {
     const [saving, setSaving] = useState(false);
     const [refreshingOverview, setRefreshingOverview] = useState(false);
     const refreshingOverviewRef = useRef(false);
+    const overviewInFlightSilentRef = useRef(false);
+    const overviewAbortRef = useRef(null);
+    const overviewSeqRef = useRef(0);
+    const lastOverviewRefreshAtRef = useRef(0);
     const mountedRef = useRef(true);
     const [autoRefreshSeconds, setAutoRefreshSeconds] = useState(readOverviewAutoRefresh);
-    useEffect(() => () => { mountedRef.current = false; }, []);
+    useEffect(() => () => {
+        mountedRef.current = false;
+        overviewAbortRef.current?.abort();
+        overviewAbortRef.current = null;
+    }, []);
     const [unsaved, setUnsaved] = useState(false);
     const [reset, setReset] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
@@ -2156,8 +2164,17 @@ function Settings({ schema, config, form }) {
     }, []);
 
     const refreshOverview = useCallback(async ({ silent = false } = {}) => {
-        if (refreshingOverviewRef.current || !config?.endpoint) return;
+        if (!config?.endpoint) return;
+        if (refreshingOverviewRef.current) {
+            if (silent || !overviewInFlightSilentRef.current) return;
+            overviewAbortRef.current?.abort();
+            overviewAbortRef.current = null;
+        }
+        const seq = ++overviewSeqRef.current;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        overviewAbortRef.current = controller;
         refreshingOverviewRef.current = true;
+        overviewInFlightSilentRef.current = Boolean(silent);
         if (!silent) setRefreshingOverview(true);
         try {
             const values = new URLSearchParams();
@@ -2165,13 +2182,16 @@ function Settings({ schema, config, form }) {
             values.set('nonce', config.nonce);
             values.set('operation', 'refresh_overview');
             values.set('force', silent ? '0' : '1');
-            const response = await fetch(config.endpoint, { method: 'POST', credentials: 'same-origin', body: values });
+            const fetchInit = { method: 'POST', credentials: 'same-origin', body: values };
+            if (controller) fetchInit.signal = controller.signal;
+            const response = await fetch(config.endpoint, fetchInit);
             let result = null;
             try { result = await response.json(); } catch { /* ignore */ }
-            if (!mountedRef.current) return;
+            if (!mountedRef.current || seq !== overviewSeqRef.current) return;
             if (!response.ok || !result?.success) {
                 throw new Error(result?.data?.error || '刷新概览数据失败，请重试。');
             }
+            lastOverviewRefreshAtRef.current = Date.now();
             if (result.data.overview) {
                 setOverview(result.data.overview);
                 syncAdminBarMenu(result.data.overview.adminBar);
@@ -2183,13 +2203,18 @@ function Settings({ schema, config, form }) {
                 showSaveResult('已刷新商店与模块数据', false);
             }
         } catch (error) {
+            if (error?.name === 'AbortError' || seq !== overviewSeqRef.current) return;
             if (mountedRef.current && !silent) {
                 showSaveResult(error.message || '刷新失败，请重试。', true);
             }
         } finally {
-            refreshingOverviewRef.current = false;
-            if (mountedRef.current && !silent) {
-                setRefreshingOverview(false);
+            if (seq === overviewSeqRef.current) {
+                refreshingOverviewRef.current = false;
+                overviewInFlightSilentRef.current = false;
+                overviewAbortRef.current = null;
+                if (mountedRef.current && !silent) {
+                    setRefreshingOverview(false);
+                }
             }
         }
     }, [config]);
@@ -2201,18 +2226,24 @@ function Settings({ schema, config, form }) {
         let cancelled = false;
         let timerId = 0;
 
-        const schedule = () => {
+        const schedule = (delayMs = autoRefreshSeconds * 1000) => {
             if (cancelled) return;
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             timerId = window.setTimeout(async () => {
                 timerId = 0;
                 if (cancelled) return;
                 if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                const intervalMs = autoRefreshSeconds * 1000;
+                const sinceLast = Date.now() - lastOverviewRefreshAtRef.current;
+                if (lastOverviewRefreshAtRef.current > 0 && sinceLast < intervalMs - 250) {
+                    schedule(Math.max(250, intervalMs - sinceLast));
+                    return;
+                }
                 if (!pending.current && !refreshingOverviewRef.current) {
                     await refreshOverview({ silent: true });
                 }
                 schedule();
-            }, autoRefreshSeconds * 1000);
+            }, delayMs);
         };
 
         const onVisibilityChange = () => {
