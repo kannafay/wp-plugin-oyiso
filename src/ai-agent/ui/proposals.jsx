@@ -24,7 +24,7 @@ const kindIcons = {
     question: ListChecks,
 };
 
-function Proposal({ item, kind, iconKind, index, title, status, children }) {
+function Proposal({ item, kind, iconKind, index, title, status, headerExtra, children }) {
     const badgeKind = iconKind || kind;
     const KindIcon = kindIcons[badgeKind] || Wrench;
     return (
@@ -44,7 +44,7 @@ function Proposal({ item, kind, iconKind, index, title, status, children }) {
                     </span>
                     <h4>{title}</h4>
                 </div>
-                <span className="oyiso-agent-change-status" data-status={item.status}>{status}</span>
+                {headerExtra || (status ? <span className="oyiso-agent-change-status" data-status={item.status}>{status}</span> : null)}
             </div>
             {['blocked', 'needs_review'].includes(item.workflow?.phase) ? (
                 <div className="oyiso-agent-change-alert" data-phase={item.workflow.phase}>
@@ -473,7 +473,8 @@ function QuestionCard({ change: request, index, view, commands }) {
     const safeStep = questions.length ? Math.min(step, questions.length - 1) : 0;
     const currentQ = questions[safeStep] || null;
     const multiStep = questions.length > 1;
-    const title = request.title || (multiStep ? `请确认 ${questions.length} 个问题` : '请确认选项');
+    const resolvedTitle = request.title || questions[0]?.question || '选择确认';
+    const cardTitle = pending && currentQ ? currentQ.question : resolvedTitle;
 
     const getDraft = q => drafts[q.id] || { selected: [], useCustom: false, customText: '' };
     const isComplete = q => {
@@ -533,46 +534,50 @@ function QuestionCard({ change: request, index, view, commands }) {
     const currentDraft = currentQ ? getDraft(currentQ) : null;
     const currentDone = currentQ ? isComplete(currentQ) : false;
 
+    const pendingHeaderExtra = pending && currentQ ? (
+        <div className="oyiso-agent-q-header-meta">
+            {currentQ.multi_select ? <span className="oyiso-agent-q-mode">多选</span> : null}
+            {multiStep ? (
+                <div className="oyiso-agent-q-step-nav" role="tablist" aria-label="问题进度">
+                    {questions.map((q, idx) => {
+                        const done = isComplete(q);
+                        const active = idx === safeStep;
+                        return (
+                            <button
+                                key={q.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                aria-label={`第 ${idx + 1} 题`}
+                                className={`oyiso-agent-q-step-dot${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
+                                onClick={() => setStep(idx)}
+                            />
+                        );
+                    })}
+                    <span className="oyiso-agent-q-step-count">{safeStep + 1} / {questions.length}</span>
+                </div>
+            ) : null}
+        </div>
+    ) : null;
+
     return (
-        <Proposal item={request} kind="question" index={index} title={title} status={questionStates[request.status] || request.status}>
+        <Proposal
+            item={request}
+            kind="question"
+            index={index}
+            title={cardTitle}
+            status={pending ? '' : (questionStates[request.status] || request.status)}
+            headerExtra={pendingHeaderExtra}
+        >
             {pending && currentQ ? (
                 <>
                     <div className="oyiso-agent-change-body oyiso-agent-q-body">
-                        {multiStep ? (
-                            <div className="oyiso-agent-q-steps" role="tablist" aria-label="问题进度">
-                                <div className="oyiso-agent-q-step-pills">
-                                    {questions.map((q, idx) => {
-                                        const done = isComplete(q);
-                                        const active = idx === safeStep;
-                                        return (
-                                            <button
-                                                key={q.id}
-                                                type="button"
-                                                role="tab"
-                                                aria-selected={active}
-                                                className={`oyiso-agent-q-step${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
-                                                onClick={() => setStep(idx)}
-                                            >
-                                                {done && !active ? <Check size={11} strokeWidth={2.5} aria-hidden="true" /> : <span>{idx + 1}</span>}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <span className="oyiso-agent-q-step-count">{safeStep + 1} / {questions.length}</span>
-                            </div>
-                        ) : null}
-
-                        <div className="oyiso-agent-q-prompt-row">
-                            <p className="oyiso-agent-q-prompt">{currentQ.question}</p>
-                            {currentQ.multi_select ? <span className="oyiso-agent-q-mode">多选</span> : null}
-                        </div>
-
                         <div
                             className="oyiso-agent-q-options"
                             role={currentQ.multi_select ? 'group' : 'radiogroup'}
                             aria-label={currentQ.question}
                         >
-                            {(currentQ.options || []).map((opt, oIdx) => {
+                            {(currentQ.options || []).map(opt => {
                                 const selected = currentDraft.selected.includes(opt.id);
                                 return (
                                     <button
@@ -595,7 +600,6 @@ function QuestionCard({ change: request, index, view, commands }) {
                                             </span>
                                             {opt.description ? <span className="oyiso-agent-q-option-desc">{opt.description}</span> : null}
                                         </span>
-                                        <span className="oyiso-agent-q-index" aria-hidden="true">{oIdx + 1}</span>
                                     </button>
                                 );
                             })}
@@ -619,7 +623,6 @@ function QuestionCard({ change: request, index, view, commands }) {
                                                 <span className="oyiso-agent-q-option-label">其他</span>
                                             </span>
                                         </span>
-                                        <span className="oyiso-agent-q-index" aria-hidden="true">{(currentQ.options?.length || 0) + 1}</span>
                                     </button>
                                     {currentDraft.useCustom ? (
                                         <div className="oyiso-agent-q-custom-box">
@@ -655,29 +658,31 @@ function QuestionCard({ change: request, index, view, commands }) {
                     </div>
 
                     <div className="oyiso-agent-change-footer oyiso-agent-q-footer">
-                        <div className="oyiso-agent-q-footer-left">
+                        <button
+                            type="button"
+                            className="oyiso-agent-q-skip"
+                            disabled={disabled}
+                            onClick={() => commands.answerQuestion(request.id, 'dismiss')}
+                        >
+                            跳过
+                        </button>
+                        <div className="oyiso-agent-q-footer-right">
                             {multiStep && safeStep > 0 ? (
                                 <ProposalButton disabled={disabled} onClick={() => setStep(safeStep - 1)}>
                                     <ChevronLeft size={13} strokeWidth={2} aria-hidden="true" />
                                     上一题
                                 </ProposalButton>
                             ) : null}
-                            <ProposalButton disabled={disabled} onClick={() => commands.answerQuestion(request.id, 'dismiss')}>
-                                跳过
-                            </ProposalButton>
-                        </div>
-                        <div className="oyiso-agent-q-footer-right">
                             {multiStep && safeStep < questions.length - 1 ? (
-                                <ProposalButton primary={!allComplete && currentDone} disabled={disabled} onClick={() => setStep(safeStep + 1)}>
+                                <ProposalButton primary={currentDone} disabled={disabled} onClick={() => setStep(safeStep + 1)}>
                                     下一题
                                     <ChevronRight size={13} strokeWidth={2} aria-hidden="true" />
                                 </ProposalButton>
-                            ) : null}
-                            {!multiStep || safeStep === questions.length - 1 || allComplete ? (
+                            ) : (
                                 <ProposalButton primary loading={working} disabled={disabled || !allComplete} onClick={handleSubmit}>
                                     {working ? '提交中…' : '提交回答'}
                                 </ProposalButton>
-                            ) : null}
+                            )}
                         </div>
                     </div>
                 </>
@@ -752,7 +757,7 @@ function groupCards(view, commands, messages) {
             if (!matches.length && (kind !== 'content' || !historical.length)) return null;
             return (
                 <Fragment key={kind}>
-                    <h3 data-agent-change-heading={kind}>{label}</h3>
+                    {kind !== 'question' ? <h3 data-agent-change-heading={kind}>{label}</h3> : null}
                     {matches.map(card => card.element)}
                     {kind === 'content' && historical.length ? (
                         <SmoothDetails

@@ -4831,7 +4831,7 @@ test('AI agent renders Codex-style single/multi-select question cards with custo
     const card = f.$(`[data-agent-proposal-id="${reqId}"]`);
     assert.ok(card, 'renders question card inline under assistant message');
     assert.equal(card.dataset.agentProposalKind, 'question');
-    assert.match(card.textContent, /确认优化方案/);
+    assert.equal(f.$('[data-agent-change-heading="question"]'), null, 'omits redundant outer group heading above question cards');
     assert.match(card.textContent, /目标写作风格？/);
     assert.match(card.textContent, /推荐/);
     assert.match(card.textContent, /1 \/ 2/);
