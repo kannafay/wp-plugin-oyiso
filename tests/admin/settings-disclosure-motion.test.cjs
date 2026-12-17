@@ -4346,3 +4346,76 @@ test('SettingsSegmentedTabs updates left/right fade masks, converts wheel scroll
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*1120px\)[\s\S]*?\.oyiso-setting\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
     assert.match(settingsCss, /@container oyiso-settings \(max-width:\s*1020px\)[\s\S]*?\.oyiso-settings-nav\s*\{[\s\S]*?display:\s*none;/);
 });
+
+test('ContentViewMetricsClearWidget confirms before clearing post type view data and updates count', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-view-clear-product',
+                id: 'oyiso_content_view_metrics_product_clear',
+                name: '',
+                type: 'widget',
+                widget: 'content-view-metrics-clear',
+                title: '清除数据',
+                widget_data: {
+                    postType: 'product',
+                    label: '商品',
+                    count: 18,
+                    ajaxUrl: '/wp-admin/admin-ajax.php',
+                    action: 'oyiso_content_view_metrics_clear_type',
+                    nonce: 'view-clear-nonce',
+                },
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="oyiso_content_view_metrics_product_clear">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-view-clear-product"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    const btn = f.document.querySelector('[data-view-metrics-clear="product"]');
+    assert.ok(btn, 'renders clear button for product view metrics');
+    assert.equal(btn.disabled, false);
+    assert.match(f.document.querySelector('.oyiso-view-clear-widget').textContent, /18 条商品/);
+
+    const confirmCalls = [];
+    let confirmResult = false;
+    f.window.oyisoSettingsConfirm = async opts => {
+        confirmCalls.push(opts);
+        return confirmResult;
+    };
+
+    const requests = [];
+    f.window.fetch = async (_url, init) => {
+        const params = new URLSearchParams(String(init?.body || ''));
+        requests.push(params);
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return { success: true, data: { cleared: 18, count: 0, message: '已清除 18 条商品浏览量数据。' } };
+            },
+        };
+    };
+
+    // Cancel confirmation -> no AJAX request sent
+    btn.click();
+    await settle(30);
+    assert.equal(confirmCalls.length, 1);
+    assert.equal(confirmCalls[0].danger, true);
+    assert.equal(requests.length, 0);
+
+    // Accept confirmation -> sends AJAX, resets count to 0, disables button, shows toast
+    confirmResult = true;
+    btn.click();
+    await settle(40);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].get('action'), 'oyiso_content_view_metrics_clear_type');
+    assert.equal(requests[0].get('nonce'), 'view-clear-nonce');
+    assert.equal(requests[0].get('post_type'), 'product');
+    assert.equal(btn.disabled, true);
+    assert.match(f.document.querySelector('.oyiso-view-clear-widget').textContent, /当前暂无商品浏览数据/);
+    assert.match(f.document.body.textContent, /已清除 18 条商品浏览量数据/);
+});

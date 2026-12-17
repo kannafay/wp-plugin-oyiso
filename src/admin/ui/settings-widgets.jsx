@@ -14,6 +14,7 @@ import {
     RefreshCw,
     Send,
     ShieldCheck,
+    Trash2,
     TriangleAlert,
     X,
 } from 'lucide-react';
@@ -405,6 +406,74 @@ function PluginCacheClearWidget() {
                 {busy ? '清理中…' : '清除插件缓存'}
             </SettingsButton>
             <p className="oyiso-setting-description">清除概览统计、商品目录及更新检查缓存，不影响任何已保存配置。</p>
+        </div>
+    );
+}
+
+function ContentViewMetricsClearWidget({ data }) {
+    const postType = String(data?.postType || 'post');
+    const label = String(data?.label || '内容');
+    const [count, setCount] = useState(() => Math.max(0, Number(data?.count) || 0));
+    const [busy, setBusy] = useState(false);
+    const notify = useNotifyToast();
+
+    useEffect(() => {
+        setCount(Math.max(0, Number(data?.count) || 0));
+    }, [data?.count, data?.postType]);
+
+    async function handleClear() {
+        if (busy || count <= 0 || !data?.ajaxUrl || !data?.action || !data?.nonce) return;
+        const message = `将清除全部 ${count} 条${label}的浏览量及趋势记录，清除后不可恢复。确定继续吗？`;
+        const confirmed = typeof window.oyisoSettingsConfirm === 'function'
+            ? await window.oyisoSettingsConfirm({
+                title: `清除${label}浏览数据？`,
+                description: message,
+                confirmLabel: '确认清除',
+                cancelLabel: '取消',
+                danger: true,
+            })
+            : window.confirm(message);
+        if (!confirmed) return;
+
+        setBusy(true);
+        try {
+            const { ok, json } = await postAjax(data.ajaxUrl, {
+                action: data.action,
+                nonce: data.nonce,
+                post_type: postType,
+            });
+            if (ok && json?.success) {
+                const nextCount = Number.isFinite(Number(json?.data?.count)) ? Math.max(0, Number(json.data.count)) : 0;
+                setCount(nextCount);
+                notify(responseMessage(json, `已清除${label}浏览量数据。`), 'success');
+                return;
+            }
+            notify(responseMessage(json, '清除浏览量数据失败，请稍后重试。'), 'error');
+        } catch {
+            notify('清除浏览量数据失败，请稍后重试。', 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <div className="oyiso-view-clear-widget">
+            <SettingsButton
+                variant="secondary"
+                data-view-metrics-clear={postType}
+                disabled={busy || count <= 0}
+                onClick={handleClear}
+            >
+                {busy
+                    ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" />
+                    : <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />}
+                {busy ? '清除中…' : `清除${label}浏览数据`}
+            </SettingsButton>
+            <p className="oyiso-setting-description">
+                {count > 0
+                    ? `当前有 ${count} 条${label}包含浏览数据，清除后不可恢复。`
+                    : `当前暂无${label}浏览数据。`}
+            </p>
         </div>
     );
 }
@@ -1155,6 +1224,7 @@ import { RegistrationCaptchaPreviewWidget } from './registration-captcha-preview
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
     if (field.widget === 'plugin-cache-clear') return <PluginCacheClearWidget />;
+    if (field.widget === 'content-view-metrics-clear') return <ContentViewMetricsClearWidget data={field.widget_data} />;
     if (field.widget === 'telegram-test') return <TelegramTestWidget />;
     if (field.widget === 'login-unlock') return <LoginUnlockWidget />;
     if (field.widget === 'product-table-routes') return <ProductTableRoutesWidget field={field} data={field.widget_data} revertEpoch={revertEpoch} />;

@@ -430,4 +430,148 @@ test('content-view-metrics PHP config wires tab icons, cascading switches, smoot
     assert.doesNotMatch(php, /\.oyiso-view-tooltip::after/);
     assert.match(php, /data-date="/);
     assert.match(php, /tabindex="0"/);
+
+    // Duplicate exclusion & clear data backend wiring
+    assert.match(php, /woocommerce_duplicate_product_exclude_meta/);
+    assert.match(php, /woocommerce_product_duplicate/);
+    assert.match(php, /duplicate_post_excludelist_filter/);
+    assert.match(php, /added_post_meta/);
+    assert.match(php, /'widget'\s*=>\s*'content-view-metrics-clear'/);
+    assert.match(php, /oyiso_content_view_metrics_clear_type/);
+    assert.match(php, /oyiso_content_view_metrics_clear_post/);
+    assert.match(php, /post_row_actions/);
+    assert.match(php, /page_row_actions/);
+});
+
+test('admin-sparkline clears single record via confirmation dialog and updates DOM in place', async t => {
+    const html = `
+        <table class="wp-list-table">
+            <tbody>
+                <tr id="post-55">
+                    <td class="title column-title">
+                        <div class="row-actions">
+                            <span class="edit"><a href="#">Edit</a> | </span>
+                            <span class="duplicate"><a href="#">Duplicate</a> | </span>
+                            <span class="oyiso_clear_views"><a href="#" class="oyiso-view-clear-link" data-oyiso-clear-views-post="55" data-oyiso-clear-views-title="Demo Product">清除浏览量</a></span>
+                        </div>
+                    </td>
+                    <td class="column-oyiso_view_count">
+                        <span class="oyiso-view-metrics" data-oyiso-view-metrics data-post-id="55" data-metrics-hash="h55">
+                            <span class="oyiso-view-chart">
+                                <span class="oyiso-view-tooltip-point" tabindex="0" data-date="2026-12-17" data-count="12" data-x="96" data-y="20"></span>
+                            </span>
+                            <span class="oyiso-view-footer">
+                                <span class="oyiso-view-total"><span>总</span><strong>12</strong></span>
+                                <button type="button" class="oyiso-view-clear-btn" data-oyiso-clear-views-post="55" data-oyiso-clear-views-title="Demo Product">x</button>
+                            </span>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    `;
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/wp-admin/edit.php?post_type=product',
+        runScripts: 'outside-only',
+        pretendToBeVisual: true,
+    });
+    const { window } = dom;
+    t.after(() => window.close());
+
+    const requests = [];
+    let nextResponse = {
+        ok: true,
+        json: async () => ({
+            success: true,
+            data: {
+                post_id: 55,
+                hash: 'h-zero',
+                html: '<span class="oyiso-view-metrics is-empty" data-oyiso-view-metrics data-post-id="55" data-metrics-hash="h-zero"><span class="oyiso-view-footer"><span class="oyiso-view-total"><span>总</span><strong>0</strong></span></span></span>',
+            },
+        }),
+    };
+    window.fetch = async (url, options) => {
+        requests.push({ url, body: options.body ? options.body.toString() : '' });
+        return nextResponse;
+    };
+    window.oyisoContentViewMetricsClear = {
+        ajaxUrl: '/wp-admin/admin-ajax.php',
+        action: 'oyiso_content_view_metrics_clear_post',
+        nonce: 'nonce-clear-55',
+    };
+
+    const code = fs.readFileSync(sparklineScriptPath, 'utf8');
+    vm.runInContext(code, dom.getInternalVMContext(), { filename: sparklineScriptPath });
+
+    // Click inline clear button -> opens dialog, Cancel does not post
+    const btn = window.document.querySelector('.oyiso-view-clear-btn');
+    btn.click();
+    const dialog = window.document.getElementById('oyiso-view-clear-dialog');
+    assert.ok(dialog, 'creates confirm dialog');
+    assert.equal(dialog.hasAttribute('open'), true);
+    assert.match(dialog.querySelector('[data-oyiso-clear-description]').textContent, /Demo Product/);
+
+    dialog.querySelector('[data-oyiso-clear-cancel]').click();
+    assert.equal(dialog.hasAttribute('open'), false);
+    assert.equal(requests.length, 0);
+
+    // Click row action link -> error response keeps dialog open and displays error
+    nextResponse = {
+        ok: false,
+        json: async () => ({ success: false, data: { message: '无权限清除此条记录的浏览量。' } }),
+    };
+    window.document.querySelector('.oyiso-view-clear-link').click();
+    assert.equal(dialog.hasAttribute('open'), true);
+    dialog.querySelector('[data-oyiso-clear-confirm]').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(requests.length, 1);
+    assert.equal(dialog.hasAttribute('open'), true);
+    const errorEl = dialog.querySelector('[data-oyiso-clear-error]');
+    assert.equal(errorEl.hidden, false);
+    assert.equal(errorEl.textContent, '无权限清除此条记录的浏览量。');
+
+    // Retry with success -> replaces cell in place, removes row action, trims trailing pipe
+    nextResponse = {
+        ok: true,
+        json: async () => ({
+            success: true,
+            data: {
+                post_id: 55,
+                hash: 'h-zero',
+                html: '<span class="oyiso-view-metrics is-empty" data-oyiso-view-metrics data-post-id="55" data-metrics-hash="h-zero"><span class="oyiso-view-footer"><span class="oyiso-view-total"><span>总</span><strong>0</strong></span></span></span>',
+            },
+        }),
+    };
+    dialog.querySelector('[data-oyiso-clear-confirm]').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.equal(requests.length, 2);
+    assert.match(requests[1].body, /action=oyiso_content_view_metrics_clear_post/);
+    assert.match(requests[1].body, /nonce=nonce-clear-55/);
+    assert.match(requests[1].body, /post_id=55/);
+    assert.equal(dialog.hasAttribute('open'), false);
+
+    const updated = window.document.querySelector('[data-oyiso-view-metrics][data-post-id="55"]');
+    assert.equal(updated.getAttribute('data-metrics-hash'), 'h-zero');
+    assert.equal(updated.querySelector('.oyiso-view-total strong').textContent, '0');
+    assert.equal(updated.classList.contains('is-updated'), true);
+    assert.equal(window.document.querySelector('.oyiso_clear_views'), null);
+    assert.equal(window.document.querySelector('.row-actions .duplicate').textContent, 'Duplicate');
+});
+
+test('settings.css gives tabbed panels generous top spacing and preserves inner 2-column label centering under 1120px', () => {
+    const css = fs.readFileSync(path.join(rootDir, 'src', 'admin', 'assets', 'settings.css'), 'utf8');
+    assert.match(
+        css,
+        /\.oyiso-setting-tabbed > \.oyiso-setting-body > \.oyiso-settings-tab-panels > \.oyiso-settings-tab-content:not\(:empty\)\s*\{\s*padding-block-start:\s*20px;\s*\}/
+    );
+    const block1120 = css.slice(
+        css.indexOf('@container oyiso-settings (max-width: 1120px)'),
+        css.indexOf('@container oyiso-settings (max-width: 1020px)')
+    );
+    assert.match(
+        block1120,
+        /:is\(\.oyiso-settings-block,\s*\.oyiso-settings-section,\s*\.oyiso-setting-group-body,\s*\.oyiso-dependent-disclosure-panel \[data-setting-collapsible-body\]\) > \.oyiso-setting > \.oyiso-setting-title/
+    );
+    assert.doesNotMatch(block1120, /^\s*\.oyiso-setting-title,/m);
 });

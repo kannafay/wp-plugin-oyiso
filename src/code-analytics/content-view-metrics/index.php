@@ -54,6 +54,13 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                     ['oyiso_content_view_metrics_post_show_column', '==', true],
                                 ],
                             ],
+                            [
+                                'id'          => 'oyiso_content_view_metrics_post_clear',
+                                'type'        => 'widget',
+                                'widget'      => 'content-view-metrics-clear',
+                                'title'       => '清除数据',
+                                'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('post'),
+                            ],
                         ],
                     ],
                     [
@@ -87,6 +94,13 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                     ['oyiso_content_view_metrics_product_enabled', '==', true],
                                     ['oyiso_content_view_metrics_product_show_column', '==', true],
                                 ],
+                            ],
+                            [
+                                'id'          => 'oyiso_content_view_metrics_product_clear',
+                                'type'        => 'widget',
+                                'widget'      => 'content-view-metrics-clear',
+                                'title'       => '清除数据',
+                                'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('product'),
                             ],
                         ],
                     ],
@@ -122,6 +136,13 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                     ['oyiso_content_view_metrics_page_show_column', '==', true],
                                 ],
                             ],
+                            [
+                                'id'          => 'oyiso_content_view_metrics_page_clear',
+                                'type'        => 'widget',
+                                'widget'      => 'content-view-metrics-clear',
+                                'title'       => '清除数据',
+                                'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('page'),
+                            ],
                         ],
                     ],
                 ],
@@ -137,12 +158,28 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         private const DAILY_META_KEY = '_oyiso_daily_view_counts';
         private const HOURLY_META_KEY = '_oyiso_hourly_view_counts';
         private const LEGACY_META_KEY = '_oyiso_click_count';
+        private const VIEW_META_KEYS = [
+            self::META_KEY,
+            self::DAILY_META_KEY,
+            self::HOURLY_META_KEY,
+            self::LEGACY_META_KEY,
+        ];
         private const LEGACY_OPTION_ENABLED = 'oyiso_content_view_metrics_enabled';
         private const LEGACY_OPTION_SHOW_COLUMN = 'oyiso_content_view_metrics_show_column';
         private const OPTION_GROUP = 'oyiso_content_view_metrics_options';
         private const POLLING_ACTION = 'oyiso_content_view_metrics_poll';
         private const POLLING_NONCE_ACTION = 'oyiso_content_view_metrics_poll';
+        private const CLEAR_TYPE_ACTION = 'oyiso_content_view_metrics_clear_type';
+        private const CLEAR_TYPE_NONCE_ACTION = 'oyiso_content_view_metrics_clear_type';
+        private const CLEAR_POST_ACTION = 'oyiso_content_view_metrics_clear_post';
+        private const CLEAR_POST_NONCE_ACTION = 'oyiso_content_view_metrics_clear_post';
         private const POLLING_MAX_POSTS = 100;
+        private const POST_TYPE_LABELS = [
+            'post' => '文章',
+            'product' => '商品',
+            'page' => '页面',
+        ];
+        private static bool $strippingMeta = false;
         private const POST_TYPE_OPTIONS = [
             'post' => [
                 'tracking' => 'oyiso_content_view_metrics_post_enabled',
@@ -162,6 +199,22 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
         ];
 
         public static function init(): void {
+            // 无论采集开关与列表开关状态如何，复制内容时都不应带走历史浏览量
+            add_filter('woocommerce_duplicate_product_exclude_meta', [self::class, 'excludeDuplicateMeta']);
+            add_action('woocommerce_product_duplicate', [self::class, 'stripDuplicateProductViews'], 10, 2);
+            add_filter('duplicate_post_excludelist_filter', [self::class, 'excludeDuplicateMeta']);
+            add_action('dp_duplicate_post', [self::class, 'stripDuplicatedPostViews'], 20, 2);
+            add_action('dp_duplicate_page', [self::class, 'stripDuplicatedPostViews'], 20, 2);
+            add_action('duplicate_post_post_copy', [self::class, 'stripDuplicatedPostViews'], 20, 2);
+            add_action('duplicate_post_page_copy', [self::class, 'stripDuplicatedPostViews'], 20, 2);
+            add_action('mtphr_post_duplicator_created', [self::class, 'stripDuplicatedPostViewsById'], 20, 2);
+            add_action('post_duplicator_created', [self::class, 'stripDuplicatedPostViewsById'], 20, 2);
+            add_action('added_post_meta', [self::class, 'guardDuplicateMetaCopy'], 10, 4);
+
+            // 清除浏览量 AJAX（设置页按类型/全部清除 + 列表单条清除）
+            add_action('wp_ajax_' . self::CLEAR_TYPE_ACTION, [self::class, 'ajaxClearPostType']);
+            add_action('wp_ajax_' . self::CLEAR_POST_ACTION, [self::class, 'ajaxClearPost']);
+
             $tracked_post_types = self::getEnabledPostTypes('tracking');
             if ($tracked_post_types !== []) {
                 add_action('template_redirect', [self::class, 'trackView']);
@@ -183,12 +236,267 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             add_action('admin_head-edit.php', [self::class, 'renderAdminStyles']);
             add_action('pre_get_posts', [self::class, 'applyColumnSorting']);
             add_filter('posts_clauses', [self::class, 'applyColumnSortingClauses'], 10, 2);
+            add_filter('post_row_actions', [self::class, 'addRowAction'], 20, 2);
+            add_filter('page_row_actions', [self::class, 'addRowAction'], 20, 2);
 
             foreach ($visible_post_types as $post_type) {
                 add_filter("manage_{$post_type}_posts_columns", [self::class, 'addColumn'], 99);
                 add_filter("manage_edit-{$post_type}_sortable_columns", [self::class, 'addSortableColumn']);
                 add_action("manage_{$post_type}_posts_custom_column", [self::class, 'renderColumn'], 10, 2);
             }
+        }
+
+        /** @param mixed $exclude_meta */
+        public static function excludeDuplicateMeta($exclude_meta): array {
+            $list = is_array($exclude_meta) ? $exclude_meta : [];
+            return array_values(array_unique(array_merge($list, self::VIEW_META_KEYS)));
+        }
+
+        public static function stripDuplicateProductViews($duplicate, $product = null): void {
+            if (!is_object($duplicate)) {
+                return;
+            }
+            if (method_exists($duplicate, 'delete_meta_data')) {
+                foreach (self::VIEW_META_KEYS as $key) {
+                    $duplicate->delete_meta_data($key);
+                }
+            }
+            $duplicate_id = method_exists($duplicate, 'get_id') ? (int) $duplicate->get_id() : 0;
+            if ($duplicate_id > 0) {
+                self::clearPostViews($duplicate_id);
+            }
+        }
+
+        public static function stripDuplicatedPostViews($new_post_id, $original_post = null): void {
+            $post_id = (int) $new_post_id;
+            if ($post_id > 0) {
+                self::clearPostViews($post_id);
+            }
+        }
+
+        public static function stripDuplicatedPostViewsById($original_id, $duplicate_id): void {
+            $post_id = (int) $duplicate_id;
+            if ($post_id > 0) {
+                self::clearPostViews($post_id);
+            }
+        }
+
+        private static function isDuplicateAdminAction(): bool {
+            if (!is_admin() || wp_doing_ajax()) {
+                return false;
+            }
+            $action = '';
+            if (isset($_REQUEST['action']) && is_string($_REQUEST['action'])) {
+                $action = trim((string) wp_unslash($_REQUEST['action']));
+            }
+            if ($action === '') {
+                return false;
+            }
+            return preg_match('/duplicate|clone|copy_post|copy_product/i', $action) === 1;
+        }
+
+        public static function guardDuplicateMetaCopy($meta_id, $object_id, $meta_key, $meta_value): void {
+            if (self::$strippingMeta || !in_array((string) $meta_key, self::VIEW_META_KEYS, true)) {
+                return;
+            }
+            if (!self::isDuplicateAdminAction()) {
+                return;
+            }
+            $post_id = (int) $object_id;
+            if ($post_id <= 0) {
+                return;
+            }
+            self::$strippingMeta = true;
+            try {
+                delete_post_meta($post_id, (string) $meta_key);
+                wp_cache_delete($post_id, 'post_meta');
+            } finally {
+                self::$strippingMeta = false;
+            }
+        }
+
+        private static function flushOverviewCaches(): void {
+            if (class_exists('Oyiso_Admin_Settings') && method_exists('Oyiso_Admin_Settings', 'flushOverviewCache')) {
+                Oyiso_Admin_Settings::flushOverviewCache();
+            }
+        }
+
+        public static function clearPostViews(int $post_id): bool {
+            if ($post_id <= 0) {
+                return false;
+            }
+            $deleted = false;
+            self::$strippingMeta = true;
+            try {
+                foreach (self::VIEW_META_KEYS as $key) {
+                    if (delete_post_meta($post_id, $key)) {
+                        $deleted = true;
+                    }
+                }
+                wp_cache_delete($post_id, 'post_meta');
+            } finally {
+                self::$strippingMeta = false;
+            }
+            if ($deleted) {
+                self::flushOverviewCaches();
+            }
+            return $deleted;
+        }
+
+        public static function clearPostTypeViews(string $post_type): int {
+            $targets = $post_type === 'all'
+                ? array_keys(self::POST_TYPE_OPTIONS)
+                : (isset(self::POST_TYPE_OPTIONS[$post_type]) ? [$post_type] : []);
+            if ($targets === []) {
+                return 0;
+            }
+
+            global $wpdb;
+            if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->postmeta) || empty($wpdb->posts)) {
+                return 0;
+            }
+
+            $type_placeholders = implode(', ', array_fill(0, count($targets), '%s'));
+            $key_placeholders = implode(', ', array_fill(0, count(self::VIEW_META_KEYS), '%s'));
+            $params = array_merge($targets, self::VIEW_META_KEYS);
+
+            $ids_sql = $wpdb->prepare(
+                "SELECT DISTINCT pm.post_id
+                 FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE p.post_type IN ({$type_placeholders})
+                   AND pm.meta_key IN ({$key_placeholders})",
+                $params
+            );
+            $affected_ids = is_string($ids_sql)
+                ? array_values(array_filter(array_map('intval', (array) $wpdb->get_col($ids_sql))))
+                : [];
+
+            $delete_sql = $wpdb->prepare(
+                "DELETE pm FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE p.post_type IN ({$type_placeholders})
+                   AND pm.meta_key IN ({$key_placeholders})",
+                $params
+            );
+            if (is_string($delete_sql)) {
+                $wpdb->query($delete_sql);
+            }
+
+            foreach ($affected_ids as $pid) {
+                wp_cache_delete($pid, 'post_meta');
+            }
+            self::flushOverviewCaches();
+
+            return count($affected_ids);
+        }
+
+        public static function countPostsWithViews(string $post_type): int {
+            if (!isset(self::POST_TYPE_OPTIONS[$post_type])) {
+                return 0;
+            }
+            global $wpdb;
+            if (!isset($wpdb) || !is_object($wpdb) || empty($wpdb->postmeta) || empty($wpdb->posts)) {
+                return 0;
+            }
+            $key_placeholders = implode(', ', array_fill(0, count(self::VIEW_META_KEYS), '%s'));
+            $sql = $wpdb->prepare(
+                "SELECT COUNT(DISTINCT pm.post_id)
+                 FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE p.post_type = %s
+                   AND pm.meta_key IN ({$key_placeholders})
+                   AND pm.meta_value <> ''
+                   AND pm.meta_value <> '0'",
+                array_merge([$post_type], self::VIEW_META_KEYS)
+            );
+            return is_string($sql) ? max(0, (int) $wpdb->get_var($sql)) : 0;
+        }
+
+        /** @return array<string, mixed> */
+        public static function clearWidgetData(string $post_type): array {
+            $type = isset(self::POST_TYPE_OPTIONS[$post_type]) ? $post_type : 'post';
+            return [
+                'postType' => $type,
+                'label' => self::POST_TYPE_LABELS[$type] ?? '内容',
+                'count' => self::countPostsWithViews($type),
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'action' => self::CLEAR_TYPE_ACTION,
+                'nonce' => wp_create_nonce(self::CLEAR_TYPE_NONCE_ACTION),
+            ];
+        }
+
+        public static function ajaxClearPostType(): void {
+            check_ajax_referer(self::CLEAR_TYPE_NONCE_ACTION, 'nonce');
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error(['message' => '无权限清除浏览量数据。'], 403);
+            }
+            $post_type = isset($_POST['post_type'])
+                ? sanitize_key((string) wp_unslash($_POST['post_type']))
+                : '';
+            if ($post_type !== 'all' && !isset(self::POST_TYPE_OPTIONS[$post_type])) {
+                wp_send_json_error(['message' => '无效的内容类型。'], 400);
+            }
+            $cleared = self::clearPostTypeViews($post_type);
+            $label = $post_type === 'all' ? '全部内容' : (self::POST_TYPE_LABELS[$post_type] ?? '内容');
+            $message = $cleared > 0
+                ? sprintf('已清除 %d 条%s浏览量数据。', $cleared, $label)
+                : sprintf('当前没有需要清除的%s浏览量数据。', $label);
+            wp_send_json_success([
+                'cleared' => $cleared,
+                'count' => $post_type === 'all' ? 0 : self::countPostsWithViews($post_type),
+                'message' => $message,
+            ]);
+        }
+
+        public static function ajaxClearPost(): void {
+            check_ajax_referer(self::CLEAR_POST_NONCE_ACTION, 'nonce');
+            $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+            if ($post_id <= 0) {
+                wp_send_json_error(['message' => '无效的内容 ID。'], 400);
+            }
+            $post = get_post($post_id);
+            if (!$post instanceof WP_Post || !isset(self::POST_TYPE_OPTIONS[$post->post_type])) {
+                wp_send_json_error(['message' => '不支持清除该内容的浏览量。'], 404);
+            }
+            if (!current_user_can('edit_post', $post_id)) {
+                wp_send_json_error(['message' => '无权限清除此条记录的浏览量。'], 403);
+            }
+            self::clearPostViews($post_id);
+            $empty = self::getEmptyViewMetrics();
+            wp_send_json_success([
+                'post_id' => $post_id,
+                'hash' => self::getMetricsHash($empty),
+                'html' => self::renderMetricsMarkup($post_id, $empty),
+                'message' => '已清除该条浏览量数据。',
+            ]);
+        }
+
+        /**
+         * @param array<string, string> $actions
+         * @param WP_Post $post
+         * @return array<string, string>
+         */
+        public static function addRowAction(array $actions, $post): array {
+            if (!$post instanceof WP_Post) {
+                return $actions;
+            }
+            if (!in_array($post->post_type, self::getVisibleColumnPostTypes(), true)) {
+                return $actions;
+            }
+            if (!current_user_can('edit_post', $post->ID)) {
+                return $actions;
+            }
+            if (self::getViewCount((int) $post->ID) <= 0) {
+                return $actions;
+            }
+            $title = wp_strip_all_tags(get_the_title($post->ID));
+            $actions['oyiso_clear_views'] = sprintf(
+                '<a href="#" class="oyiso-view-clear-link" data-oyiso-clear-views-post="%d" data-oyiso-clear-views-title="%s">清除浏览量</a>',
+                (int) $post->ID,
+                esc_attr($title)
+            );
+            return $actions;
         }
 
         private static function shouldSkipCurrentRequest(): bool {
@@ -385,6 +693,11 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                     (string) filemtime($sparkline_script),
                     true
                 );
+                wp_localize_script('oyiso-content-view-metrics-sparkline', 'oyisoContentViewMetricsClear', [
+                    'ajaxUrl' => admin_url('admin-ajax.php'),
+                    'action' => self::CLEAR_POST_ACTION,
+                    'nonce' => wp_create_nonce(self::CLEAR_POST_NONCE_ACTION),
+                ]);
             }
 
             if (in_array($screen->post_type, self::getActivePollingPostTypes(), true)) {
@@ -578,6 +891,60 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 font-weight: 500;
                 line-height: 1;
             }
+            .oyiso-view-footer {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 4px;
+                width: 100%;
+                max-width: 100%;
+            }
+            .oyiso-view-clear-btn {
+                flex: none;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 18px;
+                height: 18px;
+                padding: 0;
+                border: 0;
+                border-radius: 5px;
+                background: transparent;
+                color: #94a3b8;
+                cursor: pointer;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+            }
+            tr:hover .oyiso-view-clear-btn,
+            .oyiso-view-metrics:hover .oyiso-view-clear-btn,
+            .oyiso-view-metrics:focus-within .oyiso-view-clear-btn,
+            .oyiso-view-clear-btn:focus-visible {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            @media (hover: none) {
+                .oyiso-view-clear-btn {
+                    opacity: 0.72;
+                    pointer-events: auto;
+                }
+            }
+            .oyiso-view-clear-btn:hover:not(:disabled),
+            .oyiso-view-clear-btn:focus-visible:not(:disabled) {
+                background: rgba(220, 38, 38, 0.1);
+                color: #dc2626;
+                outline: none;
+            }
+            .oyiso-view-clear-btn:disabled {
+                opacity: 0.4;
+                cursor: default;
+            }
+            .oyiso-view-clear-link {
+                color: #b32d2e;
+            }
+            .oyiso-view-clear-link:hover {
+                color: #dc2626;
+            }
             .oyiso-view-tooltip-point {
                 position: absolute;
                 top: 0;
@@ -756,6 +1123,7 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
             }
             @media (prefers-reduced-motion: reduce) {
                 .oyiso-view-total,
+                .oyiso-view-clear-btn,
                 .oyiso-view-cursor,
                 .oyiso-view-dot,
                 .oyiso-view-tooltip-floating,
@@ -848,7 +1216,13 @@ if (!class_exists('Oyiso_Content_View_Metrics')) {
                 echo '<span class="oyiso-view-tooltip-point" tabindex="0" aria-label="' . esc_attr($point['date'] . ' · ' . $count_label) . '" data-date="' . esc_attr($point['date']) . '" data-count="' . esc_attr($count_label) . '" data-x="' . esc_attr((string) $point['x_percent']) . '" data-y="' . esc_attr((string) $point['y_percent']) . '" style="left:' . esc_attr((string) $point['x_percent']) . '%;"></span>';
             }
             echo '</span>';
+            echo '<span class="oyiso-view-footer">';
             echo '<span class="oyiso-view-total"><span>总</span><strong>' . esc_html($total_display) . '</strong></span>';
+            if ((int) $metrics['total'] > 0 && current_user_can('edit_post', $post_id)) {
+                $post_title = wp_strip_all_tags(get_the_title($post_id));
+                echo '<button type="button" class="oyiso-view-clear-btn" data-oyiso-clear-views-post="' . esc_attr((string) $post_id) . '" data-oyiso-clear-views-title="' . esc_attr($post_title) . '" aria-label="清除浏览量" title="清除浏览量"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>';
+            }
+            echo '</span>';
             echo '</span>';
 
             $markup = ob_get_clean();

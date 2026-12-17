@@ -379,4 +379,280 @@
     window.addEventListener('scroll', function () {
         hideTooltip(true);
     }, true);
+
+    var CLEAR_TRIGGER_SELECTOR = '[data-oyiso-clear-views-post]';
+    var clearPending = null;
+    var clearBusy = false;
+
+    function getClearConfig() {
+        var cfg = window.oyisoContentViewMetricsClear;
+        if (!cfg || !cfg.ajaxUrl || !cfg.action || !cfg.nonce) {
+            return null;
+        }
+        return cfg;
+    }
+
+    function setClearDialogBusy(dialog, busy) {
+        clearBusy = !!busy;
+        var confirmBtn = dialog.querySelector('[data-oyiso-clear-confirm]');
+        var cancelBtn = dialog.querySelector('[data-oyiso-clear-cancel]');
+        var closeBtn = dialog.querySelector('[data-oyiso-clear-close]');
+        if (confirmBtn) {
+            confirmBtn.disabled = clearBusy;
+            confirmBtn.textContent = clearBusy ? '清除中…' : '确认清除';
+        }
+        if (cancelBtn) {
+            cancelBtn.disabled = clearBusy;
+        }
+        if (closeBtn) {
+            closeBtn.disabled = clearBusy;
+        }
+    }
+
+    function setClearDialogError(dialog, message) {
+        var errorEl = dialog.querySelector('[data-oyiso-clear-error]');
+        if (!errorEl) {
+            return;
+        }
+        if (message) {
+            errorEl.textContent = message;
+            errorEl.hidden = false;
+        } else {
+            errorEl.textContent = '';
+            errorEl.hidden = true;
+        }
+    }
+
+    function closeClearDialog(dialog) {
+        if (!dialog || clearBusy) {
+            return;
+        }
+        clearPending = null;
+        if (window.oyisoModalMotion && typeof window.oyisoModalMotion.hide === 'function') {
+            window.oyisoModalMotion.hide(dialog);
+        } else if (typeof dialog.close === 'function') {
+            dialog.close();
+        } else {
+            dialog.removeAttribute('open');
+        }
+    }
+
+    function replaceMetricsAfterClear(postId, html) {
+        if (typeof html === 'string' && html.trim() !== '') {
+            var current = document.querySelector('[data-oyiso-view-metrics][data-post-id="' + postId + '"]');
+            if (current) {
+                var holder = document.createElement('div');
+                holder.innerHTML = html;
+                var nextEl = holder.firstElementChild;
+                if (nextEl) {
+                    nextEl.classList.add('is-updated');
+                    if (typeof current.replaceWith === 'function') {
+                        current.replaceWith(nextEl);
+                    } else if (current.parentNode) {
+                        current.parentNode.replaceChild(nextEl, current);
+                    }
+                    window.setTimeout(function () {
+                        nextEl.classList.remove('is-updated');
+                    }, 900);
+                }
+            }
+        }
+
+        document.querySelectorAll('.oyiso-view-clear-link[data-oyiso-clear-views-post="' + postId + '"]').forEach(function (link) {
+            var wrapper = link.closest('.oyiso_clear_views') || link.parentElement;
+            var actions = wrapper ? wrapper.closest('.row-actions') : null;
+            if (wrapper && wrapper.parentNode) {
+                wrapper.parentNode.removeChild(wrapper);
+            }
+            if (actions) {
+                var spans = Array.from(actions.children).filter(function (child) {
+                    return child.tagName === 'SPAN';
+                });
+                var lastSpan = spans.length ? spans[spans.length - 1] : null;
+                if (lastSpan && lastSpan.lastChild && lastSpan.lastChild.nodeType === 3) {
+                    lastSpan.lastChild.textContent = lastSpan.lastChild.textContent.replace(/\s*\|\s*$/, '');
+                }
+            }
+        });
+    }
+
+    function submitSingleClear(dialog) {
+        if (clearBusy || !clearPending) {
+            return;
+        }
+        var cfg = getClearConfig();
+        if (!cfg) {
+            return;
+        }
+        var postId = clearPending.postId;
+        setClearDialogError(dialog, '');
+        setClearDialogBusy(dialog, true);
+
+        var body = new URLSearchParams();
+        body.set('action', cfg.action);
+        body.set('nonce', cfg.nonce);
+        body.set('post_id', postId);
+
+        fetch(cfg.ajaxUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            body: body
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return null;
+            }).then(function (json) {
+                return { ok: response.ok, json: json };
+            });
+        }).then(function (result) {
+            if (result.ok && result.json && result.json.success === true) {
+                var data = result.json.data || {};
+                replaceMetricsAfterClear(postId, data.html);
+                setClearDialogBusy(dialog, false);
+                closeClearDialog(dialog);
+                return;
+            }
+            var msg = (result.json && result.json.data && result.json.data.message)
+                ? String(result.json.data.message)
+                : '清除浏览量失败，请稍后重试。';
+            setClearDialogBusy(dialog, false);
+            setClearDialogError(dialog, msg);
+        }).catch(function () {
+            setClearDialogBusy(dialog, false);
+            setClearDialogError(dialog, '网络异常，清除浏览量失败，请稍后重试。');
+        });
+    }
+
+    function getClearDialog() {
+        var dialog = document.getElementById('oyiso-view-clear-dialog');
+        if (dialog) {
+            return dialog;
+        }
+
+        dialog = document.createElement('dialog');
+        dialog.id = 'oyiso-view-clear-dialog';
+        dialog.className = 'oyiso-confirm-dialog';
+        dialog.setAttribute('aria-labelledby', 'oyiso-view-clear-dialog-title');
+        dialog.setAttribute('aria-describedby', 'oyiso-view-clear-dialog-desc');
+
+        var heading = document.createElement('div');
+        heading.className = 'oyiso-confirm-dialog__heading';
+
+        var title = document.createElement('h2');
+        title.id = 'oyiso-view-clear-dialog-title';
+        title.textContent = '清除浏览量';
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'oyiso-confirm-dialog__close';
+        closeBtn.setAttribute('data-oyiso-clear-close', '');
+        closeBtn.setAttribute('aria-label', '关闭');
+        closeBtn.textContent = '×';
+
+        heading.appendChild(title);
+        heading.appendChild(closeBtn);
+
+        var body = document.createElement('div');
+        body.className = 'oyiso-confirm-dialog__body';
+
+        var desc = document.createElement('p');
+        desc.id = 'oyiso-view-clear-dialog-desc';
+        desc.setAttribute('data-oyiso-clear-description', '');
+
+        var errorEl = document.createElement('p');
+        errorEl.className = 'oyiso-confirm-dialog__error';
+        errorEl.setAttribute('data-oyiso-clear-error', '');
+        errorEl.setAttribute('role', 'alert');
+        errorEl.hidden = true;
+
+        body.appendChild(desc);
+        body.appendChild(errorEl);
+
+        var footer = document.createElement('div');
+        footer.className = 'oyiso-confirm-dialog__footer';
+
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'button';
+        cancelBtn.setAttribute('data-oyiso-clear-cancel', '');
+        cancelBtn.textContent = '取消';
+
+        var confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'button oyiso-button-danger';
+        confirmBtn.setAttribute('data-oyiso-clear-confirm', '');
+        confirmBtn.textContent = '确认清除';
+
+        footer.appendChild(cancelBtn);
+        footer.appendChild(confirmBtn);
+
+        dialog.appendChild(heading);
+        dialog.appendChild(body);
+        dialog.appendChild(footer);
+        document.body.appendChild(dialog);
+
+        closeBtn.addEventListener('click', function () {
+            closeClearDialog(dialog);
+        });
+        cancelBtn.addEventListener('click', function () {
+            closeClearDialog(dialog);
+        });
+        confirmBtn.addEventListener('click', function () {
+            submitSingleClear(dialog);
+        });
+        dialog.addEventListener('cancel', function (e) {
+            e.preventDefault();
+            if (!clearBusy) {
+                closeClearDialog(dialog);
+            }
+        });
+        dialog.addEventListener('click', function (e) {
+            if (e.target === dialog && !clearBusy) {
+                closeClearDialog(dialog);
+            }
+        });
+
+        return dialog;
+    }
+
+    function openClearDialog(postId, postTitle) {
+        var dialog = getClearDialog();
+        clearPending = { postId: postId, postTitle: postTitle };
+        setClearDialogBusy(dialog, false);
+        setClearDialogError(dialog, '');
+
+        var desc = dialog.querySelector('[data-oyiso-clear-description]');
+        if (desc) {
+            desc.textContent = postTitle
+                ? '确定清除「' + postTitle + '」的浏览量与趋势数据吗？清除后不可恢复。'
+                : '确定清除该条记录的浏览量与趋势数据吗？清除后不可恢复。';
+        }
+
+        if (window.oyisoModalMotion && typeof window.oyisoModalMotion.show === 'function') {
+            window.oyisoModalMotion.show(dialog);
+        } else if (typeof dialog.showModal === 'function') {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        } else {
+            dialog.setAttribute('open', '');
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        var target = e.target;
+        var trigger = target && target.nodeType === 1 && target.closest
+            ? target.closest(CLEAR_TRIGGER_SELECTOR)
+            : null;
+        if (!trigger) {
+            return;
+        }
+        var postId = String(trigger.getAttribute('data-oyiso-clear-views-post') || '');
+        if (!/^\d+$/.test(postId) || !getClearConfig()) {
+            return;
+        }
+        e.preventDefault();
+        hideTooltip(true);
+        openClearDialog(postId, String(trigger.getAttribute('data-oyiso-clear-views-title') || '').trim());
+    });
 })();
