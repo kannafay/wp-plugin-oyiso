@@ -213,7 +213,9 @@ function TelegramScreenshotTestWidget({ scope }) {
             || item?.querySelector('input[name$="[__secret_ref_bot_token]"]');
         const chatInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_id]')}"]`))
             || item?.querySelector('input[name$="[chat_id]"]');
-        const globalTokenInput = document.querySelector('[name="oyiso[bot_token]"]');
+        const eventTokenInput = [...document.querySelectorAll('input[name^="oyiso[woo_notify_channels][telegram_channels]"][name$="[bot_token]"]')]
+            .find(el => String(el.value || '').trim() !== '');
+        const globalTokenInput = eventTokenInput || document.querySelector('[name="oyiso[bot_token]"]');
 
         const token = String(tokenInput?.value || globalTokenInput?.value || '').trim();
         const secretRef = String(refInput?.value || '').trim();
@@ -255,6 +257,111 @@ function TelegramScreenshotTestWidget({ scope }) {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? '发送中…' : '发送测试消息'}
             </SettingsButton>
+        </div>
+    );
+}
+
+function TelegramNotifyChannelTestWidget({ scope }) {
+    const wrapRef = useRef(null);
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
+    const notify = useNotifyToast();
+
+    async function handleSend() {
+        const config = window.oyisoTgTest || {};
+        const labels = config.labels || {};
+        if (!config.ajaxUrl || !config.nonce || busy) return;
+        const item = wrapRef.current?.closest('.oyiso-setting-group-item');
+        const tokenInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[bot_token]')}"]`))
+            || item?.querySelector('input[name$="[bot_token]"]');
+        const refInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[__secret_ref_bot_token]')}"]`))
+            || item?.querySelector('input[name$="[__secret_ref_bot_token]"]');
+        const chatIdsInput = (scope && document.querySelector(`[name="${CSS.escape(scope + '[chat_ids]')}"]`))
+            || item?.querySelector('textarea[name$="[chat_ids]"]');
+
+        const token = String(tokenInput?.value || '').trim();
+        const secretRef = String(refInput?.value || '').trim();
+        const hasSaved = tokenInput?.dataset?.hasSecret === '1' && secretRef !== '';
+        const chatIds = String(chatIdsInput?.value || '').trim();
+
+        if (!token && !hasSaved) {
+            notify('请先填写 Bot Token。', 'error');
+            return;
+        }
+        if (!chatIds) {
+            notify('请先填写至少一个 Chat ID。', 'error');
+            return;
+        }
+
+        setBusy(true);
+        setResult(null);
+        try {
+            const { ok, json } = await postAjax(config.ajaxUrl, {
+                action: 'oyiso_tg_test_message',
+                nonce: config.nonce,
+                token,
+                secret_ref: token ? '' : secretRef,
+                chat_ids: chatIds,
+            });
+            if (ok && json?.success && json?.data) {
+                const status = json.data.status || 'failed';
+                const message = json.data.message || labels.error || '发送失败';
+                const details = Array.isArray(json.data.results) ? json.data.results : [];
+                notify(message, status === 'success' ? 'success' : status === 'partial' ? 'warning' : 'error');
+                setResult(details.length > 1 || status !== 'success' ? { status, message, results: details } : null);
+                return;
+            }
+            notify(responseMessage(json, labels.error || '发送失败'), 'error');
+        } catch {
+            notify(labels.error || '发送失败', 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    const labels = (window.oyisoTgTest || {}).labels || {};
+    const toneClass = result?.status === 'success'
+        ? 'is-success'
+        : result?.status === 'partial'
+            ? 'is-warning'
+            : result?.status === 'failed'
+                ? 'is-error'
+                : '';
+
+    return (
+        <div ref={wrapRef} className="oyiso-tg-test-field">
+            <SettingsButton
+                variant="secondary"
+                className="oyiso-wecom-test-button"
+                disabled={busy}
+                onClick={handleSend}
+            >
+                {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
+                {busy ? (labels.sending || '发送中…') : '发送测试消息'}
+            </SettingsButton>
+            {result?.results?.length ? (
+                <div className={['oyiso-tg-test-status', toneClass].filter(Boolean).join(' ')} role="status" aria-live="polite">
+                    <div className="oyiso-tg-test-summary">
+                        <ul className="oyiso-tg-test-results">
+                            {result.results.map((item, idx) => {
+                                const ok = !!item?.success;
+                                const chatId = item?.chat_id || '-';
+                                const detail = ok
+                                    ? (labels.recipientSuccess || '发送成功')
+                                    : (item?.message || labels.error || '发送失败');
+                                return (
+                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
+                                        {ok
+                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
+                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
+                                        <span>{chatId}：{detail}</span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                </div>
+            ) : null}
         </div>
     );
 }
@@ -1053,5 +1160,6 @@ export function SettingAfterWidget({ name, scope }) {
     if (name === 'render-service-check') return <RenderServiceCheckWidget />;
     if (name === 'wecom-test') return <WeComTestWidget scope={scope} />;
     if (name === 'telegram-screenshot-test') return <TelegramScreenshotTestWidget scope={scope} />;
+    if (name === 'telegram-notify-channel-test') return <TelegramNotifyChannelTestWidget scope={scope} />;
     return null;
 }

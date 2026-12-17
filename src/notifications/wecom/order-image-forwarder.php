@@ -78,13 +78,19 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
                 if ('' !== $secretRef && class_exists('Oyiso_Secrets')) {
                     $options = get_option('oyiso', []);
                     if (is_array($options)) {
-                        $key = Oyiso_Secrets::resolveGroupSecretRef(
-                            $options,
-                            'woo_new_order_email_forward_options',
-                            'wecom_webhooks',
-                            'wecom_webhook_key',
-                            $secretRef
-                        );
+                        foreach (['woo_notify_channels', 'woo_new_order_email_forward_options'] as $parentKey) {
+                            $resolved = Oyiso_Secrets::resolveGroupSecretRef(
+                                $options,
+                                $parentKey,
+                                'wecom_webhooks',
+                                'wecom_webhook_key',
+                                $secretRef
+                            );
+                            if ('' !== $resolved) {
+                                $key = $resolved;
+                                break;
+                            }
+                        }
                     }
                 }
             }
@@ -435,6 +441,15 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
             self::sendPayload($payload, $key);
         }
 
+        public static function sendMarkdown(string $markdown, string $key): void {
+            self::sendPayload([
+                'msgtype'  => 'markdown',
+                'markdown' => [
+                    'content' => $markdown,
+                ],
+            ], $key);
+        }
+
         private static function sendText(string $message, string $key): void {
             self::sendPayload([
                 'msgtype' => 'text',
@@ -514,7 +529,10 @@ if (!class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
 
         /** @param list<string> $extraKeys */
         private static function redactMessage(string $message, array $extraKeys = []): string {
-            $secrets = array_merge($extraKeys, oyiso_get_enabled_wecom_webhook_keys());
+            $eventKeys = function_exists('oyiso_get_enabled_event_wecom_webhook_keys')
+                ? oyiso_get_enabled_event_wecom_webhook_keys()
+                : [];
+            $secrets = array_merge($extraKeys, oyiso_get_enabled_wecom_webhook_keys(), $eventKeys);
             if (class_exists('Oyiso_Secrets')) {
                 return Oyiso_Secrets::redactString($message, $secrets);
             }

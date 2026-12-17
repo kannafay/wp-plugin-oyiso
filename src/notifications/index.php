@@ -11,6 +11,8 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
     ]);
 }
 
+require_once __DIR__ . '/wecom/index.php';
+require_once __DIR__ . '/event-notifier.php';
 require_once __DIR__ . '/telegram/index.php';
 require_once __DIR__ . '/order-email-html/index.php';
 
@@ -27,7 +29,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
         'parent'   => 'notifications',
         'id'       => 'order-notifications',
         'tab_id'   => 'shop/order-notifications',
-        'title'    => '订单通知',
+        'title'    => '消息通知',
         'icon'     => 'fas fa-bell',
         'priority' => 10,
         'fields'   => $notification_fields,

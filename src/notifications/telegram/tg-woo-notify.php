@@ -7,11 +7,9 @@ const OYISO_TG_ORDER_FAILED_META_KEY = '_oyiso_tg_notify_failed_at';
 const OYISO_TG_ORDER_PENDING_LOCK_TTL = 300;
 
 $notify_options = $options['woo_notify_options'] ?? [];
-$_oyiso_tg_token = $options['bot_token'] ?? '';
-$_oyiso_tg_chatids_raw = $options['tg_chatids'] ?? '';
-$enableWooNotify = $options['woo_notify'] ?? false;
+$enableWooNotify = !empty($options['woo_notify']);
 
-if (empty($_oyiso_tg_token) || empty($_oyiso_tg_chatids_raw) || !$enableWooNotify) {
+if (!$enableWooNotify || !oyiso_has_enabled_event_notify_channel($options)) {
     return;
 }
 
@@ -32,13 +30,21 @@ if (!function_exists('oyiso_get_tg_bot')) {
         if (!array_key_exists($blogId, $bots)) {
             require_once __DIR__ . '/tg-bot-class.php';
             $options = get_option('oyiso', []);
-            $token   = $options['bot_token'] ?? '';
-            $chatIds = OyisoTGBot::parseChatIds($options['tg_chatids'] ?? '');
-            if (empty($token) || empty($chatIds)) {
-                $bots[$blogId] = null;
-                return null;
+            $options = is_array($options) ? $options : [];
+            $channels = function_exists('oyiso_get_enabled_event_telegram_channels')
+                ? oyiso_get_enabled_event_telegram_channels($options)
+                : [];
+            if (!empty($channels)) {
+                $bots[$blogId] = new OyisoTGBot($channels[0]['token'], $channels[0]['chat_ids']);
+            } else {
+                $token   = (string) ($options['bot_token'] ?? '');
+                $chatIds = OyisoTGBot::parseChatIds((string) ($options['tg_chatids'] ?? ''));
+                if ($token === '' || empty($chatIds)) {
+                    $bots[$blogId] = null;
+                    return null;
+                }
+                $bots[$blogId] = new OyisoTGBot($token, $chatIds);
             }
-            $bots[$blogId] = new OyisoTGBot($token, $chatIds);
         }
 
         return $bots[$blogId];
@@ -716,8 +722,7 @@ if (!function_exists('oyiso_should_skip_order_status_change_notification')) {
 
 if (!function_exists('oyiso_send_new_order_notification')) {
     function oyiso_send_new_order_notification(int $order_id): void {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) {
+        if (!oyiso_has_enabled_event_notify_channel()) {
             return;
         }
 
@@ -736,7 +741,7 @@ if (!function_exists('oyiso_send_new_order_notification')) {
         }
 
         $message = oyiso_build_order_message($order);
-        $sent = $bot->sendMessage($message, [
+        $sent = Oyiso_Event_Notifier::send($message, [
             'order_id'         => $order->get_id(),
             'blog_id'          => function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0,
             'success_meta_key' => OYISO_TG_ORDER_NOTIFIED_META_KEY,
@@ -757,8 +762,7 @@ if (!function_exists('oyiso_send_new_order_notification')) {
  */
 if ($notify_options['woo_add_to_cart'] ?? false) {
     add_action('woocommerce_add_to_cart', function ($cart_item_key, $product_id, $quantity, $variation_id, $variation, $cart_item_data) {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $product = wc_get_product($variation_id ?: $product_id);
         if (!$product) return;
@@ -773,7 +777,7 @@ if ($notify_options['woo_add_to_cart'] ?? false) {
             'source_page' => oyiso_get_cart_source_page(),
         ]);
 
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 6);
 }
 
@@ -782,8 +786,7 @@ if ($notify_options['woo_add_to_cart'] ?? false) {
  */
 if ($notify_options['woo_remove_from_cart'] ?? false) {
     add_action('woocommerce_remove_cart_item', function ($cart_item_key, $cart) {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -794,7 +797,7 @@ if ($notify_options['woo_remove_from_cart'] ?? false) {
         $variation = $cart_item['variation'] ?? [];
         $quantity  = (int) ($cart_item['quantity'] ?? 1);
         $message = oyiso_wc_cart('remove', $product, $variation, $quantity);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 2);
 }
 
@@ -807,8 +810,7 @@ if ($notify_options['woo_cart_quantity_increase'] ?? false) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -818,7 +820,7 @@ if ($notify_options['woo_cart_quantity_increase'] ?? false) {
         $message = oyiso_wc_cart('increase', $cart_item['data'], $cart_item['variation'] ?? [], (int) $quantity, [
             'old_quantity' => (int) $old_quantity,
         ]);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 4);
 }
 
@@ -831,8 +833,7 @@ if ($notify_options['woo_cart_quantity_decrease'] ?? false) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -843,7 +844,7 @@ if ($notify_options['woo_cart_quantity_decrease'] ?? false) {
             'old_quantity' => (int) $old_quantity,
             'new_quantity' => (int) $quantity,
         ]);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 4);
 }
 
@@ -964,8 +965,7 @@ add_action('woocommerce_order_status_changed', function ($order_id, $old_status,
             date_i18n('Y-m-d H:i:s')
         );
 
-        $bot = oyiso_get_tg_bot();
-        if ($bot) $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }
 }, 10, 4);
 
@@ -1189,8 +1189,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) {
+        if (!oyiso_has_enabled_event_notify_channel()) {
             return;
         }
 
@@ -1396,7 +1395,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
                 date_i18n('Y-m-d H:i:s')
             );
 
-            $bot->sendMessage($message);
+            Oyiso_Event_Notifier::send($message);
         }
 
         // 保存当前追踪号集合（删除后集合会更新，重新添加就能再次触发）

@@ -137,7 +137,7 @@ function oyiso_order_email_html_get_fields(): array
                                     'min'                    => 0,
                                     'max'                    => 20,
                                     'default'                => [],
-                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「Telegram 通知」的 Bot Token。',
+                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「事件通知」已配置的默认 Bot Token。',
                                     'fields'                 => [
                                         [
                                             'id'      => 'enabled',
@@ -160,7 +160,7 @@ function oyiso_order_email_html_get_fields(): array
                                             'type'        => 'text',
                                             'title'       => 'Bot Token',
                                             'class'       => 'oyiso-secret-field',
-                                            'placeholder' => '留空则复用上方 Telegram 通知的 Bot Token',
+                                            'placeholder' => '留空则复用上方事件通知的默认 Bot Token',
                                             'attributes'  => [
                                                 'type'         => 'password',
                                                 'autocomplete' => 'new-password',

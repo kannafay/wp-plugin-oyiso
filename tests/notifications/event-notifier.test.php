@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+define('WP_ADMIN', true);
+define('DISABLE_WP_CRON', true);
+$wpLoad = getenv('OYISO_WP_LOAD') ?: dirname(__DIR__, 5) . '/wp-load.php';
+require_once $wpLoad;
+require_once dirname(__DIR__, 2) . '/src/admin/settings-fields.php';
+require_once dirname(__DIR__, 2) . '/src/admin/settings.php';
+
+$checks = 0;
+$check = static function (bool $condition, string $message) use (&$checks): void {
+    $checks++;
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: {$message}\n");
+        exit(1);
+    }
+};
+
+$orig = get_option('oyiso', null);
+$origVault = get_option(Oyiso_Secrets::VAULT_OPTION, null);
+
+try {
+    // 1. Menu & settings page structure: renamed to 消息通知 / 事件通知 with 企业微信 + Telegram channels
+    [$menu, $pages] = Oyiso_Admin_Settings::layout();
+    $shopMenu = null;
+    foreach ($menu as $group) {
+        if (($group['id'] ?? '') === 'shop') {
+            $shopMenu = $group;
+            break;
+        }
+    }
+    $check(is_array($shopMenu), 'Shop menu group must exist.');
+    $notifyMenuItem = null;
+    foreach ($shopMenu['pages'] ?? [] as $item) {
+        if (($item['id'] ?? '') === 'shop/order-notifications') {
+            $notifyMenuItem = $item;
+            break;
+        }
+    }
+    $check(($notifyMenuItem['title'] ?? '') === '消息通知', 'Sidebar menu label must be 消息通知.');
+    $check(isset($pages['shop/order-notifications']), 'Notification settings page must be registered.');
+    $pageFields = $pages['shop/order-notifications']['fields'] ?? [];
+    $check(($pageFields[0]['id'] ?? '') === 'woo_notify' && ($pageFields[0]['title'] ?? '') === '事件通知', 'Primary switcher must be titled 事件通知.');
+    $channelsField = $pageFields[1]['fields'][0] ?? [];
+    $check(($channelsField['id'] ?? '') === 'woo_notify_channels' && ($channelsField['title'] ?? '') === '通知渠道', 'Event notify fieldset must expose 通知渠道 tabbed config.');
+    $channelTabTitles = array_map(static fn(array $tab): string => (string) ($tab['title'] ?? ''), $channelsField['tabs'] ?? []);
+    $check($channelTabTitles === ['企业微信', 'Telegram'], 'Event notification channels must include 企业微信 and Telegram tabs.');
+
+    // 2. HTML -> WeCom Markdown formatting
+    $sampleHtml = "<b>🎉您有一个新订单【Test &amp; Shop】：</b>\n<b>站点：</b>https://vape.local\n<b>邮箱：</b>u&#8203;s&#8203;e&#8203;r&#8203;@&#8203;example.com";
+    $md = oyiso_format_event_message_for_wecom($sampleHtml);
+    $check(str_contains($md, '**🎉您有一个新订单【Test & Shop】：**'), 'WeCom markdown decodes entities and bolds title.');
+    $check(str_contains($md, '**站点：** https://vape.local'), 'WeCom markdown puts space after closing ** for CommonMark compatibility.');
+    $check(str_contains($md, '**邮箱：** user@example.com') && !str_contains($md, '&#8203;'), 'WeCom markdown strips zero-width email spaces.');
+
+    $longHtml = '<b>长消息：</b>' . str_repeat('中文测试', 1500);
+    $longMd = oyiso_format_event_message_for_wecom($longHtml);
+    $check(strlen($longMd) <= 4096, 'WeCom markdown must stay within 4096 UTF-8 bytes.');
+
+    // 3. Legacy single-bot migration: pre-populates default row, works before save, and preserves secret on save
+    $legacyToken = '123456789:AABBCCDDEEFFGGHHIIJJKKLLMMNNOOPP';
+    update_option('oyiso', [
+        'woo_notify' => true,
+        'bot_token'  => $legacyToken,
+        'tg_chatids' => "7997698960\n-1001234567890",
+    ]);
+    $defaultRows = oyiso_get_event_notify_telegram_group_default();
+    $check(count($defaultRows) === 1 && $defaultRows[0]['enabled'] === true && $defaultRows[0]['bot_token'] === $legacyToken, 'Legacy bot_token + tg_chatids pre-populate default Telegram channel row.');
+    $legacyActiveTg = oyiso_get_enabled_event_telegram_channels();
+    $check(count($legacyActiveTg) === 1 && $legacyActiveTg[0]['chat_ids'] === ['7997698960', '-1001234567890'], 'Runtime event channels fall back to legacy Telegram settings before re-save.');
+    $check(oyiso_get_default_event_telegram_bot_token() === $legacyToken, 'Screenshot fallback resolves legacy token before re-save.');
+
+    $migratedRef = Oyiso_Secrets::slotIdFor('woo_notify_channels.telegram_channels.bot_token', $legacyToken);
+    $savedState = get_option('oyiso', []);
+    $merged = Oyiso_Secrets::mergeSubmittedSecrets([
+        'woo_notify_channels' => [
+            'wecom_webhooks' => [
+                ['name' => '运维群', 'enabled' => true, 'wecom_webhook_key' => 'wecom_event_key_alpha_01'],
+            ],
+            'telegram_channels' => [
+                ['name' => '默认 Telegram', 'enabled' => true, 'bot_token' => '', '__secret_ref_bot_token' => $migratedRef, 'chat_ids' => "7997698960\n-1001234567890"],
+            ],
+        ],
+    ], $savedState, true);
+    $check(
+        ($merged['woo_notify_channels']['telegram_channels'][0]['bot_token'] ?? '') === $legacyToken,
+        'First save after upgrade preserves legacy bot_token into migrated telegram_channels row via secret_ref.'
+    );
+
+    // Persist migrated multi-channel config and verify encryption at rest + redaction
+    update_option('oyiso', [
+        'woo_notify' => true,
+        'woo_notify_channels' => [
+            'wecom_webhooks' => [
+                ['name' => '主群', 'enabled' => true, 'wecom_webhook_key' => 'wecom_event_key_alpha_01'],
+                ['name' => '禁用群', 'enabled' => false, 'wecom_webhook_key' => 'wecom_event_key_disabled_02'],
+            ],
+            'telegram_channels' => [
+                ['name' => '主 TG', 'enabled' => true, 'bot_token' => $legacyToken, 'chat_ids' => "7997698960\n-1001234567890"],
+                ['name' => '禁用 TG', 'enabled' => false, 'bot_token' => '987654321:ZZYYXXWWVVUUTTSSRRQQPPOONNMMLLKK', 'chat_ids' => '-100999999'],
+            ],
+        ],
+    ]);
+
+    global $wpdb;
+    $rawDb = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'oyiso'));
+    $check(!str_contains($rawDb, 'wecom_event_key_alpha_01') && !str_contains($rawDb, 'AABBCCDDEEFF'), 'Event channel secrets must be encrypted at rest in oyiso_secrets.');
+    $check(oyiso_get_default_event_telegram_bot_token() === $legacyToken, 'Order screenshot fallback token resolves from migrated woo_notify_channels.');
+
+    // 4. Multi-channel delivery: delivers to enabled WeCom + Telegram channels, skips disabled ones
+    $requests = [];
+    $httpStub = static function ($preempt, array $args, string $url) use (&$requests) {
+        $requests[] = ['url' => $url, 'args' => $args];
+        if (str_contains($url, 'qyapi.weixin.qq.com')) {
+            return ['response' => ['code' => 200, 'message' => 'OK'], 'body' => '{"errcode":0,"errmsg":"ok"}'];
+        }
+        return ['response' => ['code' => 200, 'message' => 'OK'], 'body' => '{"ok":true}'];
+    };
+    add_filter('pre_http_request', $httpStub, 10, 3);
+    try {
+        $delivered = Oyiso_Event_Notifier::deliverPayload(['html' => $sampleHtml, 'context' => []]);
+        $check($delivered === true, 'Unified multi-channel delivery succeeds when enabled WeCom and Telegram succeed.');
+        $wecomReqs = array_values(array_filter($requests, static fn(array $r): bool => str_contains($r['url'], 'qyapi.weixin.qq.com')));
+        $tgReqs = array_values(array_filter($requests, static fn(array $r): bool => str_contains($r['url'], 'api.telegram.org')));
+        $check(count($wecomReqs) === 1 && str_contains($wecomReqs[0]['url'], 'key=wecom_event_key_alpha_01'), 'Exactly one enabled WeCom webhook receives the event.');
+        $wecomBody = json_decode((string) ($wecomReqs[0]['args']['body'] ?? ''), true);
+        $check(($wecomBody['msgtype'] ?? '') === 'markdown' && str_contains((string) ($wecomBody['markdown']['content'] ?? ''), '**站点：** https://vape.local'), 'WeCom receives formatted markdown message.');
+        $check(count($tgReqs) === 2, 'Enabled Telegram channel delivers to both configured chat IDs and skips disabled channel.');
+
+        // 5. WeCom-only mode works without any Telegram channel configured
+        $requests = [];
+        update_option('oyiso', [
+            'woo_notify' => true,
+            'woo_notify_channels' => [
+                'wecom_webhooks' => [
+                    ['name' => '仅微信群', 'enabled' => true, 'wecom_webhook_key' => 'wecom_only_key_999'],
+                ],
+                'telegram_channels' => [],
+            ],
+        ]);
+        $check(oyiso_has_enabled_event_notify_channel(), 'WeCom-only configuration enables event notifications.');
+        $wecomOnlyOk = Oyiso_Event_Notifier::deliverPayload(['html' => '<b>测试事件：</b>仅企业微信', 'context' => []]);
+        $check($wecomOnlyOk === true && count($requests) === 1 && str_contains($requests[0]['url'], 'key=wecom_only_key_999'), 'WeCom-only delivery sends exclusively to WeCom.');
+    } finally {
+        remove_filter('pre_http_request', $httpStub, 10);
+    }
+
+    // 6. Resetting shop/order-notifications clears woo_notify_channels and legacy bot_token/tg_chatids
+    wp_set_current_user(1);
+    update_option('oyiso', [
+        'woo_notify' => true,
+        'bot_token' => $legacyToken,
+        'tg_chatids' => '7997698960',
+    ]);
+    $resetRes = Oyiso_Admin_Settings::save('reset_page', 'shop/order-notifications', []);
+    $check(!is_wp_error($resetRes) && $resetRes['errors'] === [], 'Resetting notification page succeeds.');
+    $afterReset = get_option('oyiso', []);
+    $check(($afterReset['bot_token'] ?? '') === '' && ($afterReset['tg_chatids'] ?? '') === '', 'Resetting notification page clears legacy Telegram fields.');
+    $check(($afterReset['woo_notify_channels'] ?? null) === ['wecom_webhooks' => [], 'telegram_channels' => []], 'Resetting notification page clears multi-channel groups.');
+
+    echo "OK ({$checks} checks passed)\n";
+} finally {
+    if ($orig === null) {
+        delete_option('oyiso');
+    } else {
+        update_option('oyiso', $orig);
+    }
+    if ($origVault === null) {
+        delete_option(Oyiso_Secrets::VAULT_OPTION);
+    } else {
+        update_option(Oyiso_Secrets::VAULT_OPTION, $origVault, false);
+    }
+    Oyiso_Secrets::resetCache();
+}

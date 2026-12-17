@@ -68,9 +68,16 @@ final class SettingsTest extends TestCase
         ob_start();
         $renderer->renderList($pages['shop/order-notifications']['fields'], get_option('oyiso'), 'oyiso');
         ob_end_clean();
-        $groups = array_values(array_filter($renderer->controls(), static fn(array $control): bool => $control['type'] === 'group'));
-        self::assertSame('oyiso[' . $rules . '][wecom_webhooks]', $groups[0]['name']);
-        self::assertSame($legacy[$rules]['wecom_webhooks'], $groups[0]['value']);
+        $groupsByName = [];
+        foreach ($renderer->controls() as $control) {
+            if ($control['type'] === 'group') {
+                $groupsByName[$control['name']] = $control;
+            }
+        }
+        self::assertArrayHasKey('oyiso[woo_notify_channels][wecom_webhooks]', $groupsByName);
+        self::assertArrayHasKey('oyiso[woo_notify_channels][telegram_channels]', $groupsByName);
+        self::assertArrayHasKey('oyiso[' . $rules . '][wecom_webhooks]', $groupsByName);
+        self::assertSame($legacy[$rules]['wecom_webhooks'], $groupsByName['oyiso[' . $rules . '][wecom_webhooks]']['value']);
 
         $next = [
             $checkout => ['template' => 'dark', 'title' => '新标题', 'message' => '<p>更新 <strong>提示</strong></p>'],

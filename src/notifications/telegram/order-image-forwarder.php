@@ -60,7 +60,11 @@ if (!function_exists('oyiso_get_enabled_telegram_screenshot_channels')) {
             return [];
         }
 
-        $fallbackToken = oyiso_sanitize_telegram_bot_token($options['bot_token'] ?? '');
+        $fallbackToken = oyiso_sanitize_telegram_bot_token(
+            function_exists('oyiso_get_default_event_telegram_bot_token')
+                ? oyiso_get_default_event_telegram_bot_token($options)
+                : ($options['bot_token'] ?? '')
+        );
         $channels      = [];
 
         foreach ($rawChannels as $row) {
@@ -180,13 +184,17 @@ if (!class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
                         $secretRef
                     ));
                 }
-                if ('' === $token) {
-                    $token = is_array($options) ? oyiso_sanitize_telegram_bot_token($options['bot_token'] ?? '') : '';
+                if ('' === $token && is_array($options)) {
+                    $token = oyiso_sanitize_telegram_bot_token(
+                        function_exists('oyiso_get_default_event_telegram_bot_token')
+                            ? oyiso_get_default_event_telegram_bot_token($options)
+                            : ($options['bot_token'] ?? '')
+                    );
                 }
             }
 
             if ('' === $token) {
-                wp_send_json_error(['message' => '请先填写机器人 Token，或在上方「启用 Telegram 通知」中配置默认 Token。'], 400);
+                wp_send_json_error(['message' => '请先填写机器人 Token，或在上方「事件通知」的 Telegram 渠道中配置默认 Token。'], 400);
             }
 
             if (!oyiso_is_valid_telegram_bot_token($token)) {

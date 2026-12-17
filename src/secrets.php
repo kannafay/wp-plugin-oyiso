@@ -34,6 +34,8 @@ final class Oyiso_Secrets
     private const GROUP_KEYS = [
         ['woo_new_order_email_forward_options', 'wecom_webhooks', 'wecom_webhook_key'],
         ['woo_new_order_email_forward_options', 'telegram_channels', 'bot_token'],
+        ['woo_notify_channels', 'wecom_webhooks', 'wecom_webhook_key'],
+        ['woo_notify_channels', 'telegram_channels', 'bot_token'],
     ];
 
     /**
@@ -379,18 +381,24 @@ final class Oyiso_Secrets
         if (!preg_match('/^[a-f0-9]{24}$/', $ref)) {
             return '';
         }
-        $rows = $existing[$parent][$group] ?? null;
-        if (!is_array($rows)) {
-            return '';
-        }
         $path = $parent . '.' . $group . '.' . $field;
-        foreach ($rows as $row) {
-            if (!is_array($row) || !is_string($row[$field] ?? null)) {
-                continue;
+        $rows = $existing[$parent][$group] ?? null;
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                if (!is_array($row) || !is_string($row[$field] ?? null)) {
+                    continue;
+                }
+                $plain = trim($row[$field]);
+                if ($plain !== '' && hash_equals(self::slotIdFor($path, $plain), $ref)) {
+                    return $plain;
+                }
             }
-            $plain = trim($row[$field]);
-            if ($plain !== '' && hash_equals(self::slotIdFor($path, $plain), $ref)) {
-                return $plain;
+        }
+        // Seamless legacy migration: allow pre-populated Telegram event channel row to preserve legacy `bot_token`.
+        if ($parent === 'woo_notify_channels' && $group === 'telegram_channels' && $field === 'bot_token') {
+            $legacyToken = is_string($existing['bot_token'] ?? null) ? trim($existing['bot_token']) : '';
+            if ($legacyToken !== '' && !self::isReference($legacyToken) && hash_equals(self::slotIdFor($path, $legacyToken), $ref)) {
+                return $legacyToken;
             }
         }
         return '';

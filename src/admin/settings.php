@@ -20,7 +20,7 @@ final class Oyiso_Admin_Settings
             'plugin-extensions/woocommerce-product-table' => '后台工具',
             'shop/storefront-display' => '前台展示',
             'shop/checkout-shipping' => '结账与配送',
-            'shop/order-notifications' => '订单通知',
+            'shop/order-notifications' => '消息通知',
         ]],
         'content' => ['内容与扩展', [
             'wp-optimize/gutenberg-editor' => '编辑器与评论',
@@ -2688,8 +2688,16 @@ final class Oyiso_Admin_Settings
             [, $pages] = self::layout();
             if (!isset($pages[$page])) return new WP_Error('oyiso_settings_page', '找不到该设置页。', ['status' => 400]);
             $options = array_replace($options, self::defaults($pages[$page]['fields']));
+            if ($page === 'shop/order-notifications') {
+                $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+                $options['bot_token'] = '';
+                $options['tg_chatids'] = '';
+            }
         } elseif ($operation === 'reset_all') {
             $options = array_replace($options, self::defaults($fields));
+            $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+            $options['bot_token'] = '';
+            $options['tg_chatids'] = '';
         } elseif ($operation === 'reset_fields') {
             $ids = array_values(array_unique(array_filter(
                 $incoming,
@@ -2705,6 +2713,11 @@ final class Oyiso_Admin_Settings
                 return new WP_Error('oyiso_settings_reset_fields', '未找到可重置的配置项。', ['status' => 400]);
             }
             $options = array_replace($options, self::defaults($subset));
+            if (in_array('woo_notify', $ids, true) || in_array('woo_notify_channels', $ids, true)) {
+                $options['woo_notify_channels'] = ['wecom_webhooks' => [], 'telegram_channels' => []];
+                $options['bot_token'] = '';
+                $options['tg_chatids'] = '';
+            }
         } elseif ($operation === 'complete_onboarding') {
             $appliedCount = 0;
             foreach ($fields as $id => $field) {
@@ -2765,6 +2778,10 @@ final class Oyiso_Admin_Settings
                     }
                 }
                 $options[$id] = $value;
+            }
+            if (array_key_exists('woo_notify_channels', $incoming)) {
+                $options['bot_token'] = '';
+                $options['tg_chatids'] = '';
             }
         } else {
             return new WP_Error('oyiso_settings_operation', '设置操作无效。', ['status' => 400]);

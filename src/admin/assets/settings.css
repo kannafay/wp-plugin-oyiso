@@ -3020,6 +3020,7 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
 
 /* Inline Status Chips & Lightweight React Action Widgets */
 #oyiso-tg-test-status:empty,
+.oyiso-tg-test-status:empty,
 #oyiso-unlock-logins-status:empty {
     display: none;
 }
@@ -3031,7 +3032,12 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     gap: 10px;
 }
 
+.oyiso-setting-after .oyiso-tg-test-field {
+    margin-block-start: 10px;
+}
+
 #oyiso-tg-test-status,
+.oyiso-tg-test-status,
 #oyiso-unlock-logins-status {
     display: inline-flex;
     align-items: center;
@@ -3044,19 +3050,19 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     line-height: 1.45;
 }
 
-:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-success {
+:is(#oyiso-tg-test-status, .oyiso-tg-test-status, #oyiso-unlock-logins-status).is-success {
     background: #ecfdf5;
     color: #047857;
     box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.16);
 }
 
-:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-warning {
+:is(#oyiso-tg-test-status, .oyiso-tg-test-status, #oyiso-unlock-logins-status).is-warning {
     background: #fffbeb;
     color: #b45309;
     box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.16);
 }
 
-:is(#oyiso-tg-test-status, #oyiso-unlock-logins-status).is-error {
+:is(#oyiso-tg-test-status, .oyiso-tg-test-status, #oyiso-unlock-logins-status).is-error {
     background: #fff1f2;
     color: #be123c;
     box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.16);

@@ -3979,3 +3979,89 @@ test('overview manual refresh interrupts in-flight silent auto-refresh and keeps
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('8 888,00 zł'));
     assert.match(f.document.body.textContent, /已刷新商店与模块数据/);
 });
+
+test('TelegramNotifyChannelTestWidget sends per-channel token/secret_ref and chat_ids and renders recipient results', async t => {
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-tg-channels',
+                id: 'telegram_channels',
+                name: 'oyiso[woo_notify_channels][telegram_channels]',
+                type: 'group',
+                title: 'Telegram 渠道',
+                button_title: '添加渠道',
+                accordion_title_prefix: 'Telegram 渠道',
+                accordion_title_by: ['name'],
+                value: [
+                    {
+                        enabled: true,
+                        name: '默认 Telegram',
+                        bot_token: '',
+                        __has_secret_bot_token: true,
+                        __masked_bot_token: '••••NOPP',
+                        __secret_ref_bot_token: 'abcdef0123456789abcdef01',
+                        chat_ids: "7997698960\n-1001234567890",
+                    },
+                ],
+                fields: [
+                    { id: 'enabled', type: 'switcher', title: '启用', default: false },
+                    { id: 'name', type: 'text', title: '名称', default: 'Telegram 群组' },
+                    { id: 'bot_token', type: 'text', title: 'Bot Token', class: 'oyiso-secret-field' },
+                    { id: 'chat_ids', type: 'textarea', title: '接收者 Chat ID', after_widget: 'telegram-notify-channel-test' },
+                ],
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting" data-setting-id="telegram_channels">
+                <div class="oyiso-setting-body"><div data-setting-control="oyiso-setting-tg-channels"></div></div>
+            </div>
+        `,
+    });
+    await settle(40);
+
+    f.window.oyisoTgTest = {
+        ajaxUrl: '/wp-admin/admin-ajax.php',
+        nonce: 'tg-nonce-1',
+        labels: { sending: '发送中…', recipientSuccess: '发送成功' },
+    };
+
+    const itemHeader = f.document.querySelector('[data-setting-id="telegram_channels"] .oyiso-setting-group-trigger');
+    assert.ok(itemHeader, 'group item renders');
+    itemHeader.click();
+    await settle(40);
+
+    let captured = null;
+    f.window.fetch = async (_url, init) => {
+        captured = new URLSearchParams(String(init?.body || ''));
+        return {
+            ok: true,
+            status: 200,
+            async json() {
+                return {
+                    success: true,
+                    data: {
+                        status: 'partial',
+                        message: '测试部分成功：1/2 个接收者发送成功，1 个失败',
+                        results: [
+                            { success: true, chat_id: '7997698960', message: 'OK' },
+                            { success: false, chat_id: '-1001234567890', message: '找不到该 Chat ID' },
+                        ],
+                    },
+                };
+            },
+        };
+    };
+
+    const testBtn = f.document.querySelector('[data-setting-id="telegram_channels"] .oyiso-tg-test-field button');
+    assert.ok(testBtn, 'per-channel Telegram test button renders inside group item');
+    testBtn.click();
+    await settle(40);
+
+    assert.equal(captured.get('action'), 'oyiso_tg_test_message');
+    assert.equal(captured.get('token'), '');
+    assert.equal(captured.get('secret_ref'), 'abcdef0123456789abcdef01');
+    assert.equal(captured.get('chat_ids'), "7997698960\n-1001234567890");
+    const statusBox = f.document.querySelector('[data-setting-id="telegram_channels"] .oyiso-tg-test-status');
+    assert.ok(statusBox && statusBox.classList.contains('is-warning'), 'renders warning status box on partial result');
+    assert.ok(statusBox.textContent.includes('7997698960：发送成功') && statusBox.textContent.includes('-1001234567890：找不到该 Chat ID'));
+});

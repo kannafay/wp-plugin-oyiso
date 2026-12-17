@@ -338,8 +338,8 @@ final class Oyiso_Settings_REST
         $schema[self::SHIPPING_RULES] = ['type' => 'shipping_rules', 'group' => 'wc_checkout_shipping', 'label' => '运输方式维护规则', 'default' => []];
         $schema['oyiso_wc_checkout_form_countries'] = ['type' => 'string_list', 'group' => 'wc_checkout_shipping', 'label' => '结账表单定制国家', 'enum' => $checkoutCountries, 'default' => []];
 
-        // 订单通知非敏感开关与格式
-        $schema['woo_notify'] = ['type' => 'bool', 'group' => 'notifications', 'label' => 'Telegram 订单通知', 'default' => false];
+        // 消息通知非敏感开关与格式
+        $schema['woo_notify'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '事件消息通知', 'default' => false];
         $schema['woo_new_order_email_html_archive'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '订单截图转发', 'default' => false];
         $schema['woo_new_order_email_image_format'] = ['type' => 'enum', 'group' => 'notifications', 'label' => '订单截图图片格式', 'enum' => ['png', 'jpeg'], 'default' => 'png'];
 
@@ -366,7 +366,7 @@ final class Oyiso_Settings_REST
                 $groups['wc_swatches'] = '前台变体色块';
             }
             $groups['wc_checkout_shipping'] = '结账与配送';
-            $groups['notifications'] = '订单通知';
+            $groups['notifications'] = '消息通知';
         }
         return $groups;
     }
