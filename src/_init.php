@@ -217,18 +217,13 @@ if (!function_exists('oyiso_admin_bar_update_dot_css')) {
             justify-content: center !important;
             width: 18px !important;
             height: 18px !important;
-            color: rgba(240, 246, 252, 0.72) !important;
+            color: currentColor !important;
             flex-shrink: 0 !important;
         }
         #wpadminbar #wp-admin-bar-oyiso > a .oyiso-ab-icon svg {
             display: block !important;
             width: 18px !important;
             height: 18px !important;
-        }
-        #wpadminbar #wp-admin-bar-oyiso:hover > a .oyiso-ab-icon,
-        #wpadminbar #wp-admin-bar-oyiso.hover > a .oyiso-ab-icon,
-        #wpadminbar #wp-admin-bar-oyiso > a:focus .oyiso-ab-icon {
-            color: currentColor !important;
         }
         #wpadminbar .oyiso-admin-bar-update-dot {
             display: inline-block !important;
