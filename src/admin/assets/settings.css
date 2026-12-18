@@ -1391,6 +1391,14 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: none;
 }
 
+.oyiso-overview-topbar .oyiso-overview-action:not(.oyiso-overview-action-primary):focus:not(:focus-visible) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--oyiso-sidebar-fg);
+    outline: none;
+    box-shadow: none;
+}
+
 .oyiso-overview-topbar .oyiso-overview-action:not(.oyiso-overview-action-primary):hover {
     border-color: transparent;
     background: var(--oyiso-muted);
