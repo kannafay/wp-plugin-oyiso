@@ -265,6 +265,7 @@ final class Oyiso_Admin_Settings
             || trim((string) ($values['oyiso_custom_code_footer'] ?? '')) !== '';
         $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');
 
+        $wcActive = self::isWooCommerceActive();
         $maint_alerts = [];
         $checkoutOpts = is_array($values['oyiso_wc_checkout_maintenance_options'] ?? null) ? $values['oyiso_wc_checkout_maintenance_options'] : [];
         $checkoutMode = ($checkoutOpts['mode'] ?? 'block') === 'confirm' ? 'confirm' : 'block';
@@ -276,7 +277,9 @@ final class Oyiso_Admin_Settings
         if ($on('oyiso_wc_shipping_maintenance_enabled')) {
             $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => '运输方式维护已开启'];
         }
-        $alerts = array_merge($alerts, $maint_alerts);
+        if ($wcActive && $maint_alerts !== []) {
+            $alerts = array_merge($alerts, $maint_alerts);
+        }
         $checkoutFormActive = class_exists('Oyiso_WC_Checkout_Form')
             ? Oyiso_WC_Checkout_Form::hasActiveCustomization($values)
             : (is_array($values['oyiso_wc_checkout_form_countries'] ?? null) && array_filter($values['oyiso_wc_checkout_form_countries']) !== []);
@@ -324,7 +327,6 @@ final class Oyiso_Admin_Settings
         $setBadge('oyiso-update', $hasPluginUpdate ? '发现新版本' : ($ver !== '' ? 'v' . $ver : '已是最新'), $hasPluginUpdate ? 'warning' : 'neutral');
 
         $labels = array_map(static fn(array $item): string => $item['label'], $badges);
-        $wcActive = self::isWooCommerceActive();
         $product_enabled = $wcActive && $on('oyiso_wc_product_table_enabled') && class_exists(Oyiso_WC_Product_Table::class);
         $product_url = $product_enabled ? esc_url_raw(Oyiso_WC_Product_Table::getRouteUrl()) : '';
 

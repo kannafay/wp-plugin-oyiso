@@ -143,8 +143,8 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
             ],
         ]);
 
-        // 快捷项：商品目录（仅在启用时显示）
-        if (class_exists('Oyiso_WC_Product_Table')) {
+        // 快捷项：商品目录（仅在 WooCommerce 与商品目录同时启用时显示）
+        if (class_exists('WooCommerce') && class_exists('Oyiso_WC_Product_Table')) {
             $pt_settings = Oyiso_WC_Product_Table::getSettings();
             if (!empty($pt_settings['enabled'])) {
                 $admin_bar->add_node([
@@ -159,7 +159,9 @@ if (!function_exists('oyiso_register_admin_bar_menu')) {
             }
         }
 
-        $isStandaloneProductTable = class_exists('Oyiso_WC_Product_Table') && Oyiso_WC_Product_Table::isCurrentRequest();
+        $isStandaloneProductTable = class_exists('WooCommerce')
+            && class_exists('Oyiso_WC_Product_Table')
+            && Oyiso_WC_Product_Table::isCurrentRequest();
 
         // 快捷项：清除插件缓存
         $admin_bar->add_node([

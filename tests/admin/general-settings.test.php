@@ -237,6 +237,38 @@ try {
         $check($nodes['oyiso-clear-cache']->parent === 'oyiso-actions', 'Clear-cache node belongs to secondary actions group.');
         $check($nodes['oyiso-check-update']->parent === 'oyiso-actions', 'Check-update node belongs to secondary actions group.');
 
+        // Product table shortcut & overview maintenance alerts stay aligned with WooCommerce runtime availability
+        $wcActive = class_exists('WooCommerce') && function_exists('WC');
+        update_option('oyiso', [
+            'oyiso_show_admin_bar_menu' => true,
+            'oyiso_wc_product_table_enabled' => true,
+            'oyiso_wc_checkout_maintenance_enabled' => true,
+            'oyiso_wc_checkout_maintenance_options' => ['mode' => 'block'],
+            'oyiso_wc_shipping_maintenance_enabled' => true,
+        ]);
+        $ptBar = new WP_Admin_Bar();
+        oyiso_register_admin_bar_menu($ptBar);
+        $ptNodes = $ptBar->get_nodes();
+        $check(
+            isset($ptNodes['oyiso-product-table']) === $wcActive,
+            'Admin bar product-table shortcut only appears when WooCommerce is active.'
+        );
+        $ovMethod = new ReflectionMethod(Oyiso_Admin_Settings::class, 'overview');
+        $ovMethod->setAccessible(true);
+        $ovState = $ovMethod->invoke(null, get_option('oyiso', []), true);
+        $check(
+            ($ovState['adminBar']['productTable']['enabled'] ?? null) === $wcActive,
+            'Overview adminBar productTable state matches PHP admin bar registration.'
+        );
+        $check(
+            ($ovState['badges']['shop/checkout-shipping']['label'] ?? '') === '维护中',
+            'Overview shop/checkout-shipping badge reflects saved maintenance toggle even when WooCommerce is inactive.'
+        );
+        $check(
+            (count($ovState['alerts'] ?? []) > 0) === $wcActive,
+            'Overview active maintenance warning banner only fires when WooCommerce is active.'
+        );
+
         update_option('oyiso', ['oyiso_show_admin_bar_menu' => false]);
         $hiddenBar = new WP_Admin_Bar();
         oyiso_register_admin_bar_menu($hiddenBar);
