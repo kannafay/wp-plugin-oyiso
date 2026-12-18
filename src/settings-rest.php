@@ -12,6 +12,7 @@ final class Oyiso_Settings_REST
     private const VARIATION_OPTIONS = 'oyiso_wc_variation_quick_ops';
     private const CHECKOUT_OPTIONS = 'oyiso_wc_checkout_maintenance_options';
     private const SWATCHES_OPTIONS = 'oyiso_wc_variation_swatches_options';
+    private const POST_PRODUCT_CARDS_OPTIONS = 'oyiso_wc_post_product_cards_options';
     private const PRODUCT_TABLE_OPTIONS = 'oyiso_wc_product_table_options';
     private const VARIATION_SPLIT_OPTIONS = 'oyiso_wc_variation_split_options';
     private const VIEW_METRICS_OPTIONS = 'oyiso_content_view_metrics_options';
@@ -331,6 +332,30 @@ final class Oyiso_Settings_REST
             ];
         }
 
+        if (class_exists('Oyiso_WC_Post_Product_Cards')) {
+            $cardsDefaults = Oyiso_WC_Post_Product_Cards::getDefaults();
+            $schema['oyiso_wc_post_product_cards_enabled'] = ['type' => 'bool', 'group' => 'wc_post_cards', 'label' => '文章商品卡片', 'default' => false];
+            $schema[self::POST_PRODUCT_CARDS_OPTIONS] = [
+                'type' => 'object',
+                'group' => 'wc_post_cards',
+                'label' => '文章商品卡片配置',
+                'properties' => [
+                    'template' => ['type' => 'enum', 'label' => '卡片模板', 'enum' => Oyiso_WC_Post_Product_Cards::TEMPLATES, 'default' => (string) $cardsDefaults['template']],
+                    'theme' => ['type' => 'enum', 'label' => '明暗主题', 'enum' => ['light', 'dark'], 'default' => (string) $cardsDefaults['theme']],
+                    'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
+                    'accent' => ['type' => 'hex_color', 'label' => '强调色', 'allowEmpty' => false, 'default' => (string) $cardsDefaults['accent']],
+                    'placement' => ['type' => 'enum', 'label' => '默认插入规则', 'enum' => Oyiso_WC_Post_Product_Cards::PLACEMENTS, 'default' => (string) $cardsDefaults['placement']],
+                    'section_title' => ['type' => 'string', 'label' => '组合区标题', 'maxLength' => 60, 'default' => (string) $cardsDefaults['section_title']],
+                    'cta_text' => ['type' => 'string', 'label' => '按钮文案', 'maxLength' => 32, 'default' => (string) $cardsDefaults['cta_text']],
+                    'show_price' => ['type' => 'bool', 'label' => '显示商品价格', 'default' => (bool) $cardsDefaults['show_price']],
+                    'show_attributes' => ['type' => 'bool', 'label' => '显示规格与变体', 'default' => (bool) $cardsDefaults['show_attributes']],
+                    'show_excerpt' => ['type' => 'bool', 'label' => '显示商品简介', 'default' => (bool) $cardsDefaults['show_excerpt']],
+                    'open_new_tab' => ['type' => 'bool', 'label' => '新标签页打开', 'default' => (bool) $cardsDefaults['open_new_tab']],
+                    'nofollow' => ['type' => 'bool', 'label' => '添加 nofollow', 'default' => (bool) $cardsDefaults['nofollow']],
+                ],
+            ];
+        }
+
         $schema['oyiso_wc_checkout_maintenance_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '结账弹窗（维护拦截/下单确认）', 'default' => false];
         $schema[self::CHECKOUT_OPTIONS] = [
             'type' => 'object',
@@ -386,6 +411,9 @@ final class Oyiso_Settings_REST
             if (class_exists('Oyiso_WC_Variation_Swatches')) {
                 $groups['wc_swatches'] = '前台变体色块';
             }
+            if (class_exists('Oyiso_WC_Post_Product_Cards')) {
+                $groups['wc_post_cards'] = '文章商品卡片';
+            }
             $groups['wc_checkout_shipping'] = '结账与配送';
             $groups['notifications'] = '消息通知';
         }
@@ -430,6 +458,15 @@ final class Oyiso_Settings_REST
         }
         if ($key === self::SWATCHES_OPTIONS && class_exists('Oyiso_WC_Variation_Swatches')) {
             $current = Oyiso_WC_Variation_Swatches::getSettings();
+            return array_intersect_key($current, $spec['properties']);
+        }
+        if ($key === 'oyiso_wc_post_product_cards_enabled' && class_exists('Oyiso_WC_Post_Product_Cards')) {
+            return Oyiso_WC_Post_Product_Cards::isEnabled($options);
+        }
+        if ($key === self::POST_PRODUCT_CARDS_OPTIONS && class_exists('Oyiso_WC_Post_Product_Cards')) {
+            $current = Oyiso_WC_Post_Product_Cards::getSettings(
+                is_array($options[$key] ?? null) ? $options[$key] : []
+            );
             return array_intersect_key($current, $spec['properties']);
         }
         if ($key === 'oyiso_compliance_popup_enabled' && class_exists('Oyiso_Compliance_Popup')) {
@@ -627,6 +664,14 @@ final class Oyiso_Settings_REST
                 $copy['accent_mode'] = 'custom';
             }
             $sanitized[self::SWATCHES_OPTIONS] = array_intersect_key(Oyiso_WC_Variation_Swatches::sanitizeSettings($copy), $copy);
+        }
+
+        if (isset($sanitized[self::POST_PRODUCT_CARDS_OPTIONS]) && class_exists('Oyiso_WC_Post_Product_Cards')) {
+            $copy = $sanitized[self::POST_PRODUCT_CARDS_OPTIONS];
+            if (isset($copy['accent']) && $copy['accent'] !== '' && !array_key_exists('accent_mode', $copy)) {
+                $copy['accent_mode'] = 'custom';
+            }
+            $sanitized[self::POST_PRODUCT_CARDS_OPTIONS] = array_intersect_key(Oyiso_WC_Post_Product_Cards::sanitizeSettings($copy), $copy);
         }
 
         if (isset($sanitized[self::COMPLIANCE_OPTIONS]) && class_exists('Oyiso_Compliance_Popup')) {

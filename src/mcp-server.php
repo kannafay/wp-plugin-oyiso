@@ -457,7 +457,9 @@ final class Oyiso_MCP_Server
                     : '',
                 'variation_split_enabled' => !empty($settings['oyiso_wc_variation_split_enabled']),
                 'variation_swatches_enabled' => !empty($settings['oyiso_wc_variation_swatches_enabled']),
+                'post_product_cards_enabled' => !empty($settings['oyiso_wc_post_product_cards_enabled']),
                 'variation_quick_ops_enabled' => count(array_filter($quickOps)),
+                'checkout_form_enabled' => !empty($settings['oyiso_wc_checkout_form_enabled']),
                 'checkout_maintenance_enabled' => !empty($settings['oyiso_wc_checkout_maintenance_enabled']),
                 'checkout_dialog_mode' => $checkoutMode,
                 'shipping_maintenance_enabled' => !empty($settings['oyiso_wc_shipping_maintenance_enabled']),
@@ -641,6 +643,10 @@ final class Oyiso_MCP_Server
         if (class_exists('Oyiso_WC_Variation_Swatches')) {
             $data['product_attributes'] = Oyiso_WC_Variation_Swatches::getAttributeSelectOptions();
             $data['swatch_image_sizes'] = Oyiso_WC_Variation_Swatches::getImageSizeOptions();
+        }
+        if (class_exists('Oyiso_WC_Post_Product_Cards')) {
+            $data['post_product_cards_templates'] = Oyiso_WC_Post_Product_Cards::getTemplateDefinitions();
+            $data['post_product_cards_placements'] = Oyiso_WC_Post_Product_Cards::getPlacementLabels();
         }
         if (function_exists('oyiso_wc_checkout_form_get_country_options')) {
             $data['checkout_countries'] = oyiso_wc_checkout_form_get_country_options();

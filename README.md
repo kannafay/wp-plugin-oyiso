@@ -42,12 +42,14 @@
 | 变体拆分配置 | `oyiso_wc_variation_split_options` | 对象：`naming_rule`、`new_product_status`（`publish`/`draft`/`pending`）、`original_product_action`（`keep`/`draft`/`trash`）、`copy_fields`（数组） |
 | 变体快捷运维 | `oyiso_wc_variation_quick_ops` | 对象内布尔值：`oyiso_wc_quick_attributes_enabled`、`oyiso_wc_variation_inline_enabled`、`oyiso_wc_variation_image_match_enabled`、`oyiso_wc_variation_sku_batch_enabled`、`oyiso_wc_variation_inline_unlimited_pagination` |
 
-#### 前台变体色块
+#### 前台展示
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
 | 变体色块开关 | `oyiso_wc_variation_swatches_enabled` | 布尔值 |
 | 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_limit_mode`（`auto`/`fixed`）、`card_max_rows`（1–5）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`drawer`/`stay`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72，默认 42）、`card_swatch_size`（18–56，默认 32）、`accent_mode`（`follow`/`custom`）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
+| 文章商品卡片开关 | `oyiso_wc_post_product_cards_enabled` | 布尔值 |
+| 文章商品卡片配置 | `oyiso_wc_post_product_cards_options` | 对象：`template`（`editorial`/`showcase`/`minimal`/`spotlight`/`compact`/`glass`）、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`（HEX 色值）、`placement`（`smart_inline`/`after_content`/`before_content`/`after_first_p`/`manual_only`）、`section_title`（最多 60 字符）、`cta_text`（最多 32 字符）、`show_price`、`show_attributes`、`show_excerpt`、`open_new_tab`、`nofollow` |
 | 网站合规弹窗开关 | `oyiso_compliance_popup_enabled` | 布尔值 |
 | 网站合规弹窗配置 | `oyiso_compliance_popup_options` | 对象：`age_enabled`、`age_minimum`（13–25）、`age_title`、`age_message`、`age_confirm_button`、`age_deny_button`、`age_deny_url`、`age_remember_days`（0–365）、`cookie_enabled`、`cookie_layout`（`card`/`banner`/`modal`）、`cookie_title`、`cookie_message`、`cookie_accept_button`、`cookie_reject_button`、`cookie_privacy_url`、`cookie_privacy_label`、`cookie_remember_days`（1–365）、`template`、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`、`bypass_role`（`off`/`admin`/`logged_in`）、`excluded_pages`（页面 ID 字符串数组）、`seo_allow_bots` |
 

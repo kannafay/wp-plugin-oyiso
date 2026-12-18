@@ -160,6 +160,33 @@ try {
             && $maintStatus['result']['structuredContent']['checkout_maintenance']['enabled'] === true, 'oyiso-get-maintenance-status must reflect enabled maintenance.');
     }
 
+    if (class_exists('Oyiso_WC_Post_Product_Cards')) {
+        $cardsSchema = $rpc('tools/call', ['name' => 'oyiso-get-settings-schema', 'arguments' => ['group' => 'wc_post_cards']], 15)->get_data();
+        $check($cardsSchema['result']['isError'] === false
+            && isset($cardsSchema['result']['structuredContent']['fields']['oyiso_wc_post_product_cards_enabled'])
+            && isset($cardsSchema['result']['structuredContent']['fields']['oyiso_wc_post_product_cards_options']), 'MCP schema must expose wc_post_cards group.');
+
+        $cardsPatch = $rpc('tools/call', [
+            'name' => 'oyiso-update-settings',
+            'arguments' => [
+                'settings' => [
+                    'oyiso_wc_post_product_cards_enabled' => true,
+                    'oyiso_wc_post_product_cards_options' => ['template' => 'glass', 'placement' => 'after_content'],
+                ],
+            ],
+        ], 16)->get_data();
+        $check($cardsPatch['result']['isError'] === false
+            && $cardsPatch['result']['structuredContent']['settings']['oyiso_wc_post_product_cards_enabled'] === true
+            && $cardsPatch['result']['structuredContent']['settings']['oyiso_wc_post_product_cards_options']['template'] === 'glass', 'MCP update-settings must save post product cards settings.');
+
+        $cardsOverview = $rpc('tools/call', ['name' => 'oyiso-get-overview', 'arguments' => []], 17)->get_data();
+        $check(($cardsOverview['result']['structuredContent']['modules']['woocommerce']['post_product_cards_enabled'] ?? false) === true, 'MCP get-overview must report post_product_cards_enabled.');
+
+        $cardsDyn = $rpc('tools/call', ['name' => 'oyiso-list-dynamic-options', 'arguments' => []], 18)->get_data();
+        $check(!empty($cardsDyn['result']['structuredContent']['post_product_cards_templates'])
+            && !empty($cardsDyn['result']['structuredContent']['post_product_cards_placements']), 'MCP list-dynamic-options must expose post product cards templates and placements.');
+    }
+
     // Resources list & read
     $resList = $rpc('resources/list', [], 12)->get_data();
     $check(count($resList['result']['resources'] ?? []) === 3, 'resources/list must return 3 resources.');

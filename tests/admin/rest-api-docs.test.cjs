@@ -73,7 +73,7 @@ test('the README provides the endpoint, field groups and JSON example', async t 
     const groups = Array.from(document.querySelectorAll('.oyiso-rest-api-fields [data-rest-api-group]'));
     assert.deepEqual(
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').textContent),
-        ['店铺后台工具', '前台变体色块', '结账与配送', '编辑器、扩展与浏览量', '安全与自动更新', 'AI 助手与插件常规设置']
+        ['店铺后台工具', '前台展示', '结账与配送', '编辑器、扩展与浏览量', '安全与自动更新', 'AI 助手与插件常规设置']
     );
     assert.deepEqual(
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),

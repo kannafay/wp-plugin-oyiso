@@ -274,6 +274,37 @@ try {
     $check($shrunk->get_status() === 200
         && $shrunk->get_data()['opt-disable-comments-post-types'] === ['post']
         && $shrunk->get_data()['oyiso_wc_shipping_maintenance_rules'] === [], 'List fields must replace cleanly when shrunk or emptied.');
+
+    if (class_exists('Oyiso_WC_Post_Product_Cards')) {
+        $cardsRes = $patch([
+            'oyiso_wc_post_product_cards_enabled' => true,
+            'oyiso_wc_post_product_cards_options' => [
+                'template' => 'showcase',
+                'theme' => 'dark',
+                'accent' => '#ef4444',
+                'placement' => 'after_first_p',
+                'section_title' => 'Editor Picks',
+                'cta_text' => 'Buy Now',
+                'show_excerpt' => false,
+                'nofollow' => true,
+            ],
+        ]);
+        $cardsData = $cardsRes->get_data();
+        $check($cardsRes->get_status() === 200
+            && $cardsData['oyiso_wc_post_product_cards_enabled'] === true
+            && $cardsData['oyiso_wc_post_product_cards_options']['template'] === 'showcase'
+            && $cardsData['oyiso_wc_post_product_cards_options']['theme'] === 'dark'
+            && $cardsData['oyiso_wc_post_product_cards_options']['accent_mode'] === 'custom'
+            && $cardsData['oyiso_wc_post_product_cards_options']['accent'] === '#ef4444'
+            && $cardsData['oyiso_wc_post_product_cards_options']['placement'] === 'after_first_p'
+            && $cardsData['oyiso_wc_post_product_cards_options']['section_title'] === 'Editor Picks'
+            && $cardsData['oyiso_wc_post_product_cards_options']['cta_text'] === 'Buy Now'
+            && $cardsData['oyiso_wc_post_product_cards_options']['show_excerpt'] === false
+            && $cardsData['oyiso_wc_post_product_cards_options']['nofollow'] === true, 'Post product cards settings must round-trip cleanly via REST.');
+
+        $badCards = $patch(['oyiso_wc_post_product_cards_options' => ['template' => 'nonexistent']]);
+        $check($badCards->get_status() === 400, 'Invalid post product cards template must return 400.');
+    }
     remove_filter('map_meta_cap', $denyUnfilteredHtml, 10);
 } finally {
     $wpdb->options = $originalTable;
