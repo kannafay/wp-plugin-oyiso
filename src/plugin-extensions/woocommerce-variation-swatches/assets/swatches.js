@@ -1158,7 +1158,7 @@
             }
             const w = measurePixelWidth(btn);
             if (w > 0) btn._oyisoNaturalW = w;
-            return w || btn._oyisoNaturalW || 34;
+            return w || btn._oyisoNaturalW || 32;
         });
 
         if (moreBtn && needsMoreMeasure) {
@@ -1168,7 +1168,7 @@
             const maxDigits = Math.min(3, Math.max(2, String(totalTerms).length));
             for (let d = 1; d <= maxDigits; d++) {
                 moreBtn.textContent = '+' + '8'.repeat(d);
-                cache[d] = measurePixelWidth(moreBtn) || (34 + Math.max(0, d - 1) * 6);
+                cache[d] = measurePixelWidth(moreBtn) || (32 + Math.max(0, d - 1) * 6);
             }
             moreBtn.textContent = prevText;
             moreBtn._oyisoDigitWidths = cache;
@@ -1180,7 +1180,7 @@
             const cache = moreBtn._oyisoDigitWidths;
             if (cache && cache[digits] > 0) return cache[digits];
             if (cache && cache[2] > 0) return cache[2] + Math.max(0, digits - 2) * 7;
-            return 34 + Math.max(0, digits - 1) * 6;
+            return 32 + Math.max(0, digits - 1) * 6;
         };
 
         const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth);
