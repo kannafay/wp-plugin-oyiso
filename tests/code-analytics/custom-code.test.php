@@ -141,16 +141,16 @@ $check(
     && ($controlsById['oyiso_custom_code_head']['value'] ?? '') === '<meta name="head-test">'
     && ($controlsById['oyiso_custom_code_head']['files_name'] ?? '') === 'oyiso[oyiso_custom_code_head_files]'
     && count($controlsById['oyiso_custom_code_head']['files_value'] ?? []) === 1
-    && ($controlsById['oyiso_custom_code_head']['settings']['height'] ?? 0) === 460,
-    'Head tab preserves flat option key, saved value, virtual files, and spacious 460px height.'
+    && ($controlsById['oyiso_custom_code_head']['settings']['height'] ?? 0) === 560,
+    'Head tab preserves flat option key, saved value, virtual files, and spacious 560px height.'
 );
 $check(
     ($controlsById['oyiso_custom_code_footer']['name'] ?? '') === 'oyiso[oyiso_custom_code_footer]'
     && ($controlsById['oyiso_custom_code_footer']['value'] ?? '') === '<script>window.f=1;</script>'
     && ($controlsById['oyiso_custom_code_footer']['files_name'] ?? '') === 'oyiso[oyiso_custom_code_footer_files]'
     && count($controlsById['oyiso_custom_code_footer']['files_value'] ?? []) === 1
-    && ($controlsById['oyiso_custom_code_footer']['settings']['height'] ?? 0) === 460,
-    'Footer tab preserves flat option key, saved value, virtual files, and spacious 460px height.'
+    && ($controlsById['oyiso_custom_code_footer']['settings']['height'] ?? 0) === 560,
+    'Footer tab preserves flat option key, saved value, virtual files, and spacious 560px height.'
 );
 $check(
     str_contains($renderedHtml, 'data-tab-index="0"')

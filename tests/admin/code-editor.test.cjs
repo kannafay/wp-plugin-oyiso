@@ -222,7 +222,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'head.html',
-                    ...(tabbed ? { height: 460 } : {}),
+                    ...(tabbed ? { height: 560 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_head_files' } : {}),
                     placeholder: '<!-- head -->',
                 },
@@ -238,7 +238,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'footer.html',
-                    ...(tabbed ? { height: 460 } : {}),
+                    ...(tabbed ? { height: 560 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_footer_files' } : {}),
                     placeholder: '<!-- footer -->',
                 },
@@ -1376,7 +1376,8 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     assert.match(settingsCss, /@container oyiso-code-editor \(max-width:\s*640px\)[\s\S]*?\.oyiso-code-editor:not\(\.is-readonly\) \.oyiso-code-editor-bar\s*\{\s*flex-direction:\s*column;/);
     assert.doesNotMatch(settingsCss, /\.oyiso-code-editor-tree-item\.is-active::before/, 'no AI-style vertical accent bar on explorer rows');
     assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-main[\s\S]*?border-radius:\s*8px;/, 'uses VS Code 2026 floating Island card layout');
-    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\.is-active[\s\S]*?border-start-end-radius:\s*8px;[\s\S]*?box-shadow:\s*none;/, 'uses VS Code 2026 curved active tab without 2020 top blue stripe');
+    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\s*\{[\s\S]*?border-radius:\s*6px;/, 'uses self-contained 6px Island pill tabs without protruding concave flares');
+    assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab::before,\s*\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab::after\s*\{\s*display:\s*none;/, 'disables protruding concave flares on multifile tabs so hover/drag never clips neighbors');
 });
 
 test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves unsaved edits across tabs', async t => {
@@ -1391,7 +1392,7 @@ test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves
     assert.equal(tabButtons[1].querySelectorAll('svg').length, 1, 'Footer tab renders PanelBottom icon');
     assert.equal(headPanel.hidden, false);
     assert.equal(footerPanel.hidden, true);
-    assert.equal(headPanel.querySelector('.oyiso-code-editor').style.getPropertyValue('--oyiso-code-editor-height'), '460px');
+    assert.equal(headPanel.querySelector('.oyiso-code-editor').style.getPropertyValue('--oyiso-code-editor-height'), '560px');
 
     const headCm = fake.instances[0].codemirror;
     const footerCm = fake.instances[1].codemirror;

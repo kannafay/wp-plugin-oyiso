@@ -33,7 +33,7 @@ import { SettingsTooltip } from './form-controls';
 const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
 const THEME_EVENT = 'oyiso-code-editor-theme';
 const MIN_HEIGHT = 200;
-const MAX_HEIGHT = 760;
+const MAX_HEIGHT = 960;
 const DEFAULT_HEIGHT = 320;
 const MAX_VIRTUAL_FILES = 20;
 const LONG_PRESS_ARM_MS = 240;
