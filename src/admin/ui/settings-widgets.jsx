@@ -1224,6 +1224,11 @@ import {
     PostProductCardsTemplateWidget,
 } from './post-product-cards-widgets';
 import { RegistrationCaptchaPreviewWidget } from './registration-captcha-preview-widget';
+import {
+    CheckoutFormCoreFieldsWidget,
+    CheckoutFormCountriesWidget,
+    CheckoutFormCustomFieldsWidget,
+} from './checkout-form-widgets';
 
 export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefreshed, onNotify }) {
     if (field.widget === 'order-email-history') return <OrderEmailHistoryWidget data={field.widget_data} />;
@@ -1272,6 +1277,9 @@ export function SettingWidget({ field, config, revertEpoch = 0, onWidgetDataRefr
     if (field.widget === 'compliance-popup-preview') return <CompliancePopupPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'post-product-cards-preview') return <PostProductCardsPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
     if (field.widget === 'registration-captcha-preview') return <RegistrationCaptchaPreviewWidget data={field.widget_data} revertEpoch={revertEpoch} />;
+    if (field.widget === 'checkout-form-core-fields') return <CheckoutFormCoreFieldsWidget field={field} revertEpoch={revertEpoch} />;
+    if (field.widget === 'checkout-form-custom-fields') return <CheckoutFormCustomFieldsWidget field={field} revertEpoch={revertEpoch} />;
+    if (field.widget === 'checkout-form-countries') return <CheckoutFormCountriesWidget field={field} revertEpoch={revertEpoch} />;
     return null;
 }
 

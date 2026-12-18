@@ -11,67 +11,122 @@ if (!class_exists(Oyiso_Admin_Settings::class)) {
 function oyiso_wc_checkout_form_migrate_settings(): void
 {
     $options = get_option('oyiso', []);
+    if (!is_array($options)) {
+        return;
+    }
+
     $legacy = 'oyiso_wc_poland_checkout_enabled';
     $root = 'oyiso_wc_checkout_form_options';
-    $selection = 'oyiso_wc_checkout_form_countries';
+    $selection = Oyiso_WC_Checkout_Form::OPTION_COUNTRIES;
+    $enabledKey = Oyiso_WC_Checkout_Form::OPTION_ENABLED;
+    $dirty = false;
 
-    if (!is_array($options) || array_key_exists($selection, $options)) {
-        return;
+    if (!array_key_exists($selection, $options)) {
+        $countries = is_array($options[$root] ?? null) ? $options[$root] : [];
+        if (array_key_exists($legacy, $countries) || array_key_exists($legacy, $options)) {
+            $polandEnabled = array_key_exists($legacy, $countries)
+                ? !empty($countries[$legacy]) : !empty($options[$legacy]);
+            $options[$selection] = $polandEnabled ? ['PL'] : [];
+            $dirty = true;
+        }
     }
 
-    $countries = is_array($options[$root] ?? null) ? $options[$root] : [];
-    if (!array_key_exists($legacy, $countries) && !array_key_exists($legacy, $options)) {
-        return;
+    if (!array_key_exists($enabledKey, $options)) {
+        $hasCountries = Oyiso_WC_Checkout_Form::sanitizeCountries($options[$selection] ?? []) !== [];
+        $hasCore = Oyiso_WC_Checkout_Form::sanitizeCoreFields($options[Oyiso_WC_Checkout_Form::OPTION_CORE_FIELDS] ?? []) !== [];
+        $hasCustom = Oyiso_WC_Checkout_Form::sanitizeCustomFields($options[Oyiso_WC_Checkout_Form::OPTION_CUSTOM_FIELDS] ?? []) !== [];
+        if ($hasCountries || $hasCore || $hasCustom) {
+            $options[$enabledKey] = true;
+            $dirty = true;
+        }
     }
 
-    $polandEnabled = array_key_exists($legacy, $countries)
-        ? !empty($countries[$legacy]) : !empty($options[$legacy]);
-    $options[$selection] = $polandEnabled ? ['PL'] : [];
-    update_option('oyiso', $options);
+    if ($dirty) {
+        update_option('oyiso', $options);
+    }
 }
 
 /** @return array<string, string> */
 function oyiso_wc_checkout_form_get_country_options(): array
 {
-    return ['PL' => '波兰（PL）'];
+    return class_exists('Oyiso_WC_Checkout_Form')
+        ? Oyiso_WC_Checkout_Form::countryOptions()
+        : ['PL' => '波兰（PL）'];
 }
 
 /** @return list<string> */
 function oyiso_wc_checkout_form_sanitize_countries(mixed $value): array
 {
-    if (!is_array($value)) {
-        return [];
-    }
-
-    $supported = oyiso_wc_checkout_form_get_country_options();
-    $countries = [];
-    foreach ($value as $country) {
-        if (is_string($country) && isset($supported[$country]) && !in_array($country, $countries, true)) {
-            $countries[] = $country;
-        }
-    }
-    return $countries;
+    return class_exists('Oyiso_WC_Checkout_Form')
+        ? Oyiso_WC_Checkout_Form::sanitizeCountries($value)
+        : [];
 }
 
 /** @return list<array<string, mixed>> */
 function oyiso_wc_checkout_form_get_fields(): array
 {
-    return [[
-        'id' => 'oyiso_wc_checkout_form_countries',
-        'type' => 'select',
-        'title' => '结账表单定制',
-        'options' => oyiso_wc_checkout_form_get_country_options(),
-        'chosen' => true,
-        'multiple' => true,
-        'placeholder' => '搜索并选择国家（名称或代码）',
-        'settings' => [
-            'search_contains' => true,
-            'no_results_text' => '没有匹配的国家',
+    return [
+        [
+            'id' => Oyiso_WC_Checkout_Form::OPTION_ENABLED,
+            'type' => 'switcher',
+            'title' => '结账表单定制',
+            'label' => '自定义核心结账字段、追加额外字段，或按国家启用地址本地化规则（兼容经典与区块结账）。',
+            'default' => false,
         ],
-        'desc' => '按国家启用结账表单定制，结账页选择对应国家时生效；未选国家沿用 WooCommerce 默认字段（兼容经典与区块结账）。',
-        'default' => [],
-        'sanitize' => 'oyiso_wc_checkout_form_sanitize_countries',
-    ]];
+        [
+            'type' => 'tabbed',
+            'title' => '结账表单设置',
+            'dependency' => [Oyiso_WC_Checkout_Form::OPTION_ENABLED, '==', true],
+            'tabs' => [
+                [
+                    'title' => '核心字段',
+                    'icon' => 'fas fa-sliders-h',
+                    'fields' => [
+                        [
+                            'id' => Oyiso_WC_Checkout_Form::OPTION_CORE_FIELDS,
+                            'type' => 'widget',
+                            'widget' => 'checkout-form-core-fields',
+                            'title' => '',
+                            'default' => Oyiso_WC_Checkout_Form::defaultCoreFields(),
+                            'sanitize' => [Oyiso_WC_Checkout_Form::class, 'sanitizeCoreFields'],
+                            'widget_data' => [Oyiso_WC_Checkout_Form::class, 'coreFieldsWidgetData'],
+                        ],
+                    ],
+                ],
+                [
+                    'title' => '额外字段',
+                    'icon' => 'fas fa-list-ul',
+                    'fields' => [
+                        [
+                            'id' => Oyiso_WC_Checkout_Form::OPTION_CUSTOM_FIELDS,
+                            'type' => 'widget',
+                            'widget' => 'checkout-form-custom-fields',
+                            'title' => '',
+                            'default' => [],
+                            'sanitize' => [Oyiso_WC_Checkout_Form::class, 'sanitizeCustomFields'],
+                            'validate' => [Oyiso_WC_Checkout_Form::class, 'validateCustomFields'],
+                            'widget_data' => [Oyiso_WC_Checkout_Form::class, 'customFieldsWidgetData'],
+                        ],
+                    ],
+                ],
+                [
+                    'title' => '国家预设',
+                    'icon' => 'fas fa-globe',
+                    'fields' => [
+                        [
+                            'id' => Oyiso_WC_Checkout_Form::OPTION_COUNTRIES,
+                            'type' => 'widget',
+                            'widget' => 'checkout-form-countries',
+                            'title' => '',
+                            'default' => [],
+                            'sanitize' => 'oyiso_wc_checkout_form_sanitize_countries',
+                            'widget_data' => [Oyiso_WC_Checkout_Form::class, 'countriesWidgetData'],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
 }
 
 oyiso_wc_checkout_form_migrate_settings();

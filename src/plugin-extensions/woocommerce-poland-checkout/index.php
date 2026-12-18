@@ -32,6 +32,10 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
 
         public static function enabled(): bool
         {
+            if (class_exists('Oyiso_WC_Checkout_Form')) {
+                return Oyiso_WC_Checkout_Form::isCountryPresetEnabled('PL');
+            }
+
             $options = get_option('oyiso', []);
             if (!is_array($options)) {
                 return false;

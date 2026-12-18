@@ -693,6 +693,46 @@ function formatFieldChange(field, beforeValues, afterValues) {
     if (field.widget === 'agent-permissions') {
         return diffNote('工具与权限已调整');
     }
+    if (field.widget === 'checkout-form-core-fields') {
+        const countOf = raw => {
+            try {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw;
+                return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? Object.keys(parsed).length : 0;
+            } catch {
+                return 0;
+            }
+        };
+        const prevCount = countOf(before);
+        const nextCount = countOf(after);
+        return prevCount !== nextCount ? diffPair(`${prevCount} 项`, `${nextCount} 项`) : diffNote('核心字段规则已修改');
+    }
+    if (field.widget === 'checkout-form-custom-fields') {
+        const countOf = raw => {
+            try {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+                return Array.isArray(parsed) ? parsed.length : 0;
+            } catch {
+                return 0;
+            }
+        };
+        const prevCount = countOf(before);
+        const nextCount = countOf(after);
+        return prevCount !== nextCount ? diffPair(`${prevCount} 个`, `${nextCount} 个`) : diffNote('额外字段已修改');
+    }
+    if (field.widget === 'checkout-form-countries') {
+        const presets = Array.isArray(field.widget_data?.presets) ? field.widget_data.presets : [];
+        const labelMap = new Map(presets.map(p => [p.code, p.name]));
+        const parseList = raw => {
+            try {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        };
+        const fmt = list => (list.length ? list.map(c => labelMap.get(c) || c).join('、') : '无');
+        return diffPair(truncateText(fmt(parseList(before)), 16), truncateText(fmt(parseList(after)), 16));
+    }
     if (field.type === 'group') {
         const prevCount = Array.isArray(before) ? before.length : 0;
         const nextCount = Array.isArray(after) ? after.length : 0;
@@ -741,6 +781,9 @@ const WIDGET_FALLBACK_TITLES = {
     'checkout-maintenance-accent': '主题强调色',
     'compliance-popup-template': '合规弹窗样式与主题',
     'compliance-popup-accent': '合规弹窗强调色',
+    'checkout-form-core-fields': '结账核心字段',
+    'checkout-form-custom-fields': '结账额外字段',
+    'checkout-form-countries': '国家结账预设',
 };
 
 function resolveFieldTitle(field, host) {
@@ -2898,6 +2941,9 @@ function Settings({ schema, config, form }) {
             || field.widget === 'color-picker'
             || field.widget === 'product-table-routes'
             || field.widget === 'product-table-access-key'
+            || field.widget === 'checkout-form-core-fields'
+            || field.widget === 'checkout-form-custom-fields'
+            || field.widget === 'checkout-form-countries'
         );
         const fieldEpoch = revertEpoch + (fieldRevertEpochs[field.key] || 0);
         if (field.type === 'tabbed_select') {

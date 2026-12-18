@@ -277,12 +277,14 @@ final class Oyiso_Admin_Settings
             $maint_alerts[] = ['page' => 'shop/checkout-shipping', 'message' => '运输方式维护已开启'];
         }
         $alerts = array_merge($alerts, $maint_alerts);
-        $checkoutCountries = is_array($values['oyiso_wc_checkout_form_countries'] ?? null) ? array_filter($values['oyiso_wc_checkout_form_countries']) : [];
+        $checkoutFormActive = class_exists('Oyiso_WC_Checkout_Form')
+            ? Oyiso_WC_Checkout_Form::hasActiveCustomization($values)
+            : (is_array($values['oyiso_wc_checkout_form_countries'] ?? null) && array_filter($values['oyiso_wc_checkout_form_countries']) !== []);
         if ($maint_alerts) {
             $setBadge('shop/checkout-shipping', '维护中', 'warning');
         } elseif ($checkoutConfirm) {
             $setBadge('shop/checkout-shipping', '下单确认', 'default');
-        } elseif ($checkoutCountries !== []) {
+        } elseif ($checkoutFormActive) {
             $setBadge('shop/checkout-shipping', '表单定制', 'default');
         } else {
             $setBadge('shop/checkout-shipping', '正常', 'neutral');

@@ -645,6 +645,9 @@ final class Oyiso_MCP_Server
         if (function_exists('oyiso_wc_checkout_form_get_country_options')) {
             $data['checkout_countries'] = oyiso_wc_checkout_form_get_country_options();
         }
+        if (class_exists('Oyiso_WC_Checkout_Form')) {
+            $data['checkout_core_fields'] = array_values(Oyiso_WC_Checkout_Form::coreFieldDefinitions());
+        }
         if (class_exists('Oyiso_WC_Product_Table')) {
             $data['product_table_fields'] = Oyiso_WC_Product_Table::getOptionalFieldOptions();
         }

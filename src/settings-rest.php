@@ -18,6 +18,8 @@ final class Oyiso_Settings_REST
     private const COMPLIANCE_OPTIONS = 'oyiso_compliance_popup_options';
     private const REGISTRATION_CAPTCHA_OPTIONS = 'oyiso_registration_captcha_options';
     private const SHIPPING_RULES = 'oyiso_wc_shipping_maintenance_rules';
+    private const CHECKOUT_FORM_CORE_FIELDS = 'oyiso_wc_checkout_form_core_fields';
+    private const CHECKOUT_FORM_CUSTOM_FIELDS = 'oyiso_wc_checkout_form_custom_fields';
 
     private const SPLIT_COPY_FIELDS = [
         'image',
@@ -340,6 +342,9 @@ final class Oyiso_Settings_REST
         ];
         $schema['oyiso_wc_shipping_maintenance_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '运输方式维护', 'default' => false];
         $schema[self::SHIPPING_RULES] = ['type' => 'shipping_rules', 'group' => 'wc_checkout_shipping', 'label' => '运输方式维护规则', 'default' => []];
+        $schema['oyiso_wc_checkout_form_enabled'] = ['type' => 'bool', 'group' => 'wc_checkout_shipping', 'label' => '结账表单定制', 'default' => false];
+        $schema[self::CHECKOUT_FORM_CORE_FIELDS] = ['type' => 'checkout_core_fields', 'group' => 'wc_checkout_shipping', 'label' => '结账核心字段规则', 'default' => []];
+        $schema[self::CHECKOUT_FORM_CUSTOM_FIELDS] = ['type' => 'checkout_custom_fields', 'group' => 'wc_checkout_shipping', 'label' => '结账额外自定义字段', 'default' => []];
         $schema['oyiso_wc_checkout_form_countries'] = ['type' => 'string_list', 'group' => 'wc_checkout_shipping', 'label' => '结账表单定制国家', 'enum' => $checkoutCountries, 'default' => []];
 
         // 消息通知非敏感开关与格式
@@ -478,6 +483,15 @@ final class Oyiso_Settings_REST
         }
         if ($key === 'opt-disable-comments-post-types' && class_exists('Oyiso_Comments_Protection')) {
             return Oyiso_Comments_Protection::sanitizePostTypes($options[$key] ?? []);
+        }
+        if ($key === 'oyiso_wc_checkout_form_enabled' && class_exists('Oyiso_WC_Checkout_Form')) {
+            return Oyiso_WC_Checkout_Form::isEnabled($options);
+        }
+        if ($key === self::CHECKOUT_FORM_CORE_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
+            return Oyiso_WC_Checkout_Form::sanitizeCoreFields($options[$key] ?? []);
+        }
+        if ($key === self::CHECKOUT_FORM_CUSTOM_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
+            return Oyiso_WC_Checkout_Form::sanitizeCustomFields($options[$key] ?? []);
         }
         if ($key === 'oyiso_wc_checkout_form_countries' && function_exists('oyiso_wc_checkout_form_sanitize_countries')) {
             return oyiso_wc_checkout_form_sanitize_countries($options[$key] ?? []);
@@ -784,6 +798,149 @@ final class Oyiso_Settings_REST
                 }
             }
             return $trimmed;
+        }
+
+        if ($type === 'checkout_core_fields') {
+            if (!$value instanceof stdClass) {
+                return new WP_Error('oyiso_settings_invalid_value', '核心字段配置必须为对象。', ['status' => 400, 'param' => $path]);
+            }
+            $defs = class_exists('Oyiso_WC_Checkout_Form') ? Oyiso_WC_Checkout_Form::coreFieldDefinitions() : [];
+            $vars = get_object_vars($value);
+            $normalized = [];
+            foreach ($vars as $fieldKey => $entry) {
+                if (!isset($defs[$fieldKey])) {
+                    return new WP_Error('oyiso_settings_unknown_field', '不支持的核心字段：' . $fieldKey, ['status' => 400, 'param' => $path . '.' . $fieldKey]);
+                }
+                if (!$entry instanceof stdClass) {
+                    return new WP_Error('oyiso_settings_invalid_value', '字段配置必须为对象。', ['status' => 400, 'param' => $path . '.' . $fieldKey]);
+                }
+                $entryVars = get_object_vars($entry);
+                $allowedEntryKeys = ['mode' => true, 'label' => true, 'placeholder' => true];
+                foreach (array_keys($entryVars) as $k) {
+                    if (!isset($allowedEntryKeys[$k])) {
+                        return new WP_Error('oyiso_settings_unknown_field', '核心字段配置包含不支持的属性：' . $k, ['status' => 400, 'param' => $path . '.' . $fieldKey . '.' . $k]);
+                    }
+                }
+                $mode = $entryVars['mode'] ?? 'default';
+                if (!is_string($mode) || !in_array($mode, $defs[$fieldKey]['modes'], true)) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'mode 取值不在允许范围内。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.mode']);
+                }
+                $label = $entryVars['label'] ?? '';
+                if (!is_string($label)) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'label 必须为字符串。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.label']);
+                }
+                $placeholder = $entryVars['placeholder'] ?? '';
+                if (!is_string($placeholder)) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'placeholder 必须为字符串。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.placeholder']);
+                }
+                $normalized[$fieldKey] = [
+                    'mode' => $mode,
+                    'label' => $label,
+                    'placeholder' => $placeholder,
+                ];
+            }
+            return class_exists('Oyiso_WC_Checkout_Form')
+                ? Oyiso_WC_Checkout_Form::sanitizeCoreFields($normalized)
+                : $normalized;
+        }
+
+        if ($type === 'checkout_custom_fields') {
+            if (!is_array($value) || ($value !== [] && !array_is_list($value))) {
+                return new WP_Error('oyiso_settings_invalid_value', '额外字段必须为数组。', ['status' => 400, 'param' => $path]);
+            }
+            $rows = [];
+            $allowedKeys = [
+                'key' => true,
+                'label' => true,
+                'type' => true,
+                'location' => true,
+                'required' => true,
+                'enabled' => true,
+                'placeholder' => true,
+                'options' => true,
+                'show_in_order_confirmation' => true,
+            ];
+            foreach ($value as $index => $row) {
+                if (!$row instanceof stdClass) {
+                    return new WP_Error('oyiso_settings_invalid_value', '额外字段项必须为对象。', ['status' => 400, 'param' => $path . '[' . $index . ']']);
+                }
+                $vars = get_object_vars($row);
+                foreach (array_keys($vars) as $k) {
+                    if (!isset($allowedKeys[$k])) {
+                        return new WP_Error('oyiso_settings_unknown_field', '额外字段包含不支持的属性：' . $k, ['status' => 400, 'param' => $path . '[' . $index . '].' . $k]);
+                    }
+                }
+                if (!is_string($vars['label'] ?? null) || trim($vars['label']) === '') {
+                    return new WP_Error('oyiso_settings_invalid_value', 'label 必须为非空字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].label']);
+                }
+                if (isset($vars['key']) && !is_string($vars['key'])) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'key 必须为字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].key']);
+                }
+                $fieldType = $vars['type'] ?? 'text';
+                if (!is_string($fieldType) || !in_array($fieldType, ['text', 'select', 'checkbox'], true)) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'type 必须为 text、select 或 checkbox。', ['status' => 400, 'param' => $path . '[' . $index . '].type']);
+                }
+                $location = $vars['location'] ?? 'order';
+                if (!is_string($location) || !in_array($location, ['order', 'contact', 'address'], true)) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'location 必须为 order、contact 或 address。', ['status' => 400, 'param' => $path . '[' . $index . '].location']);
+                }
+                foreach (['required', 'enabled', 'show_in_order_confirmation'] as $boolKey) {
+                    if (array_key_exists($boolKey, $vars) && !is_bool($vars[$boolKey])) {
+                        return new WP_Error('oyiso_settings_invalid_value', $boolKey . ' 必须为布尔值。', ['status' => 400, 'param' => $path . '[' . $index . '].' . $boolKey]);
+                    }
+                }
+                if (isset($vars['placeholder']) && !is_string($vars['placeholder'])) {
+                    return new WP_Error('oyiso_settings_invalid_value', 'placeholder 必须为字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].placeholder']);
+                }
+                $optionsRaw = $vars['options'] ?? [];
+                $optionsList = [];
+                if (is_string($optionsRaw)) {
+                    $optionsList = $optionsRaw;
+                } elseif (is_array($optionsRaw) && ($optionsRaw === [] || array_is_list($optionsRaw))) {
+                    foreach ($optionsRaw as $optIdx => $opt) {
+                        if ($opt instanceof stdClass) {
+                            $optVars = get_object_vars($opt);
+                            if (isset($optVars['value']) && !is_string($optVars['value'])) {
+                                return new WP_Error('oyiso_settings_invalid_value', '选项 value 必须为字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].options[' . $optIdx . '].value']);
+                            }
+                            if (isset($optVars['label']) && !is_string($optVars['label'])) {
+                                return new WP_Error('oyiso_settings_invalid_value', '选项 label 必须为字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].options[' . $optIdx . '].label']);
+                            }
+                            $optionsList[] = [
+                                'value' => (string) ($optVars['value'] ?? ''),
+                                'label' => (string) ($optVars['label'] ?? ''),
+                            ];
+                        } elseif (is_string($opt)) {
+                            $optionsList[] = $opt;
+                        } else {
+                            return new WP_Error('oyiso_settings_invalid_value', '选项项必须为对象或字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].options[' . $optIdx . ']']);
+                        }
+                    }
+                } else {
+                    return new WP_Error('oyiso_settings_invalid_value', 'options 必须为数组或字符串。', ['status' => 400, 'param' => $path . '[' . $index . '].options']);
+                }
+
+                $rows[] = [
+                    'key' => (string) ($vars['key'] ?? ''),
+                    'label' => $vars['label'],
+                    'type' => $fieldType,
+                    'location' => $location,
+                    'required' => (bool) ($vars['required'] ?? false),
+                    'enabled' => array_key_exists('enabled', $vars) ? (bool) $vars['enabled'] : true,
+                    'placeholder' => (string) ($vars['placeholder'] ?? ''),
+                    'options' => $optionsList,
+                    'show_in_order_confirmation' => array_key_exists('show_in_order_confirmation', $vars) ? (bool) $vars['show_in_order_confirmation'] : true,
+                ];
+            }
+
+            if (class_exists('Oyiso_WC_Checkout_Form')) {
+                $error = Oyiso_WC_Checkout_Form::validateCustomFields($rows);
+                if ($error !== '') {
+                    return new WP_Error('oyiso_settings_invalid_value', $error, ['status' => 400, 'param' => $path]);
+                }
+                return Oyiso_WC_Checkout_Form::sanitizeCustomFields($rows);
+            }
+            return $rows;
         }
 
         if ($type === 'shipping_rules') {

@@ -20,7 +20,9 @@ import {
     File,
     FileText,
     Filter,
+    Globe,
     Link2,
+    List,
     Lock,
     MessageSquare,
     Minus,
@@ -66,6 +68,8 @@ const SETTINGS_TAB_ICONS = {
     'fas fa-lock': Lock,
     'fas fa-window-maximize': PanelTop,
     'fas fa-window-minimize': PanelBottom,
+    'fas fa-globe': Globe,
+    'fas fa-list-ul': List,
 };
 
 export function renderSettingsTabIcon(icon) {
