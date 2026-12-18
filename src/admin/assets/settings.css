@@ -1545,6 +1545,43 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     gap: 8px;
 }
 
+.oyiso-store-card-actions .oyiso-overview-status-link {
+    block-size: 28px;
+    padding: 0 9px;
+    gap: 4px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-sidebar-fg);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    box-sizing: border-box;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-store-card-actions .oyiso-overview-status-link:hover {
+    border-color: var(--oyiso-input);
+    background: var(--oyiso-sidebar);
+    color: var(--oyiso-fg);
+}
+
+.oyiso-store-card-actions .oyiso-overview-status-link:hover svg {
+    transform: translate(1.5px, -1.5px);
+}
+
+.oyiso-store-card-actions .oyiso-overview-status-link:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-store-card-actions .oyiso-overview-status-link:focus-visible {
+    outline: none;
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
 .oyiso-store-refresh {
     display: inline-grid;
     place-items: center;
