@@ -664,7 +664,8 @@ dialog.oyiso-compliance-dialog.is-closing::backdrop {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-inline-size: var(--oyiso-field-width, 840px);
+    inline-size: 100%;
+    max-inline-size: 660px;
 }
 
 .oyiso-compliance-preview-bar {

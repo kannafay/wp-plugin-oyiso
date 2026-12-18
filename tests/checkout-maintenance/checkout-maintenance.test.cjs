@@ -519,4 +519,12 @@ test('checkout-maintenance CSS removes #id template overrides, raises preview z-
     assert.match(css, /\.oyiso-checkout-maintenance-preview-popup\s*\{[\s\S]*?z-index:\s*170011;/);
     assert.doesNotMatch(css, /button:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/);
     assert.match(css, /\[data-template="banner"\]\s+\.oyiso-checkout-maintenance-dialog__close:focus-visible/);
+    assert.match(css, /\.oyiso-maintenance-template-widget\s*\{[^}]*max-inline-size:\s*660px;/);
+    assert.match(css, /\.oyiso-maintenance-preview-widget\s*\{[^}]*max-inline-size:\s*660px;/);
+
+    const complianceCss = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/compliance-popup/assets/compliance-popup.css'),
+        'utf8'
+    );
+    assert.match(complianceCss, /\.oyiso-compliance-preview-widget\s*\{[^}]*max-inline-size:\s*660px;/);
 });

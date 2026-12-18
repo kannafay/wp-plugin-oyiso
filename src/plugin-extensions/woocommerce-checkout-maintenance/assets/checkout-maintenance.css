@@ -813,7 +813,8 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-inline-size: var(--oyiso-field-width, 840px);
+    inline-size: 100%;
+    max-inline-size: 660px;
 }
 
 .oyiso-maintenance-theme-bar {
@@ -1061,7 +1062,8 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
    ========================================================================== */
 
 .oyiso-maintenance-preview-widget {
-    max-inline-size: var(--oyiso-field-width, 840px);
+    inline-size: 100%;
+    max-inline-size: 660px;
 }
 
 .oyiso-maintenance-live-stage {
