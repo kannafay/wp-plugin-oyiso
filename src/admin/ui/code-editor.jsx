@@ -2914,30 +2914,32 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
     const renderInlineRename = () => (
         <span className="oyiso-code-editor-rename-wrap">
-            <input
-                ref={renameInputRef}
-                type="text"
-                className="oyiso-code-editor-rename-input"
-                data-code-tab-rename=""
-                aria-label="重命名文件"
-                maxLength={55}
-                value={editingStem}
-                size={Math.max(4, Math.min(22, editingStem.length + 1))}
-                onChange={event => setEditingStem(event.target.value)}
-                onBlur={commitRenameFile}
-                onKeyDown={event => {
-                    if (event.key === 'Enter') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        commitRenameFile();
-                        requestAnimationFrame(() => editorRef.current?.focus?.());
-                    } else if (event.key === 'Escape') {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        cancelRenameFile();
-                    }
-                }}
-            />
+            <span className="oyiso-code-editor-rename-field" data-value={editingStem}>
+                <input
+                    ref={renameInputRef}
+                    type="text"
+                    size={1}
+                    className="oyiso-code-editor-rename-input"
+                    data-code-tab-rename=""
+                    aria-label="重命名文件"
+                    maxLength={55}
+                    value={editingStem}
+                    onChange={event => setEditingStem(event.target.value)}
+                    onBlur={commitRenameFile}
+                    onKeyDown={event => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            commitRenameFile();
+                            requestAnimationFrame(() => editorRef.current?.focus?.());
+                        } else if (event.key === 'Escape') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            cancelRenameFile();
+                        }
+                    }}
+                />
+            </span>
             <span className="oyiso-code-editor-rename-ext" data-code-tab-rename-ext="">.{editingExt}</span>
         </span>
     );
