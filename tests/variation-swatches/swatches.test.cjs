@@ -1214,3 +1214,180 @@ test('hybrid card image swap never overwrites a swatch thumbnail and OOS presele
     await new Promise(r => setTimeout(r, 40));
     assert.equal(modal.classList.contains('is-open'), false, 'stale rAF must not reopen closed modal');
 });
+
+test('auto-row card swatches fit 1 row, adapt to card resize, hide +N when all fit, and support 2 rows', async () => {
+    const makeSwatchHtml = count => Array.from({ length: count }, (_, idx) => (
+        `<button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="v${idx + 1}" data-label="V${idx + 1}"><span class="oyiso-swatch__media"></span></button>`
+    )).join('');
+
+    const html = `
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-1row" data-oyiso-card-swatches="101" data-oyiso-mode="hybrid" data-oyiso-auto-rows="1" data-oyiso-total-terms="14">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${makeSwatchHtml(14)}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="101" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-2row" data-oyiso-card-swatches="102" data-oyiso-mode="hybrid" data-oyiso-auto-rows="2" data-oyiso-total-terms="14">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                ${makeSwatchHtml(14)}
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="102" data-oyiso-swatch-mode="modal">+0</button>
+            </div>
+        </div>
+    `;
+
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+    const { window } = dom;
+    const { document } = window;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+
+    let resizeCallback = null;
+    window.ResizeObserver = class {
+        constructor(cb) { resizeCallback = cb; }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+
+    const widths = { 'card-1row': 260, 'card-2row': 260 };
+    ['card-1row', 'card-2row'].forEach(id => {
+        const host = document.getElementById(id);
+        host.getBoundingClientRect = () => ({ width: widths[id], height: 42, top: 0, left: 0, right: widths[id], bottom: 42 });
+        host.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+            btn.getBoundingClientRect = () => ({ width: 34, height: 34, top: 0, left: 0, right: 34, bottom: 34 });
+        });
+        const more = host.querySelector('[data-oyiso-auto-more]');
+        more.getBoundingClientRect = () => {
+            const digits = String(more.textContent || '').replace(/\D/g, '').length || 1;
+            const w = digits >= 2 ? 36 : 32;
+            return { width: w, height: 30, top: 0, left: 0, right: w, bottom: 30 };
+        };
+    });
+
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'n',
+        cartUrl: 'http://vape.local/cart/',
+        settings: { cardMode: 'hybrid', cardLimitMode: 'auto', cardMaxRows: 1, cardMaxSwatches: 5, showTooltip: false },
+        i18n: { more: 'More', less: 'Less' },
+    };
+
+    window.eval(scriptSource);
+
+    const visibleCount = id => document.querySelectorAll(`#${id} .oyiso-swatch[data-value]:not(.is-auto-hidden)`).length;
+    const moreEl = id => document.querySelector(`#${id} [data-oyiso-auto-more]`);
+
+    // 260px - 8px padding - 1px = 251px inner: 5*34 + 4*6 = 194, +6 +32 = 232 <= 251 (6 would need 234+6+32=272)
+    assert.equal(visibleCount('card-1row'), 5);
+    assert.equal(moreEl('card-1row').classList.contains('is-auto-hidden'), false);
+    assert.equal(moreEl('card-1row').textContent, '+9');
+    assert.equal(document.getElementById('card-1row').dataset.oyisoAutoReady, '1');
+
+    // 2 rows on 260px: row1 fits 6 (234px), row2 fits 5 + "+3" (232px) => 11 visible + "+3"
+    assert.equal(visibleCount('card-2row'), 11);
+    assert.equal(moreEl('card-2row').classList.contains('is-auto-hidden'), false);
+    assert.equal(moreEl('card-2row').textContent, '+3');
+
+    // Resize card-1row wider to 340px (inner 331px): 7*34 + 6*6 = 274, +6 +32 = 312 <= 331 => 7 visible + "+7"
+    widths['card-1row'] = 340;
+    resizeCallback([{ target: document.getElementById('card-1row') }]);
+    assert.equal(visibleCount('card-1row'), 7);
+    assert.equal(moreEl('card-1row').textContent, '+7');
+
+    // Resize card-1row wide enough for all 14 (14*34 + 13*6 = 554px -> 580px container): all visible, +N hidden
+    widths['card-1row'] = 580;
+    resizeCallback([{ target: document.getElementById('card-1row') }]);
+    assert.equal(visibleCount('card-1row'), 14);
+    assert.equal(moreEl('card-1row').classList.contains('is-auto-hidden'), true);
+
+    dom.window.close();
+});
+
+test('auto-row handles variable-width label pills, capped totalTerms, and inline expand/collapse', () => {
+    const html = `
+        <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-pills" data-oyiso-card-swatches="201" data-oyiso-mode="hybrid" data-oyiso-auto-rows="1" data-oyiso-total-terms="30">
+            <div class="oyiso-swatches oyiso-swatches--card" style="padding:4px;column-gap:6px;">
+                <button type="button" class="oyiso-swatch oyiso-swatch--label" data-value="a" data-label="Mint">Mint</button>
+                <button type="button" class="oyiso-swatch oyiso-swatch--label" data-value="b" data-label="Strawberry Ice">Strawberry Ice</button>
+                <button type="button" class="oyiso-swatch oyiso-swatch--label" data-value="c" data-label="Cola">Cola</button>
+                <button type="button" class="oyiso-swatch oyiso-swatch--label" data-value="d" data-label="Watermelon">Watermelon</button>
+                <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="201" data-oyiso-swatch-mode="modal">+26</button>
+            </div>
+        </div>
+        <div class="oyiso-card-swatches oyiso-card-swatches--inline" data-oyiso-card-swatches="202" data-oyiso-mode="inline" data-oyiso-variations="[]">
+            <div class="oyiso-card-swatches__row" id="inline-row" data-oyiso-inline-attr="attribute_pa_flavor" data-oyiso-auto-rows="1" data-oyiso-total-terms="5">
+                <div class="oyiso-swatches oyiso-swatches--card-inline" style="padding:4px;column-gap:6px;">
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="f1">1</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="f2">2</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="f3">3</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="f4">4</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="f5">5</button>
+                    <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-inline-expand data-oyiso-auto-more="1" aria-expanded="false">+0</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+    const { window } = dom;
+    const { document } = window;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+
+    const pillsHost = document.getElementById('card-pills');
+    // 220 - 8 - 1 = 211px inner
+    pillsHost.getBoundingClientRect = () => ({ width: 220, height: 42, top: 0, left: 0, right: 220, bottom: 42 });
+    const pillWidths = [56, 100, 52, 92];
+    pillsHost.querySelectorAll('.oyiso-swatch[data-value]').forEach((btn, idx) => {
+        btn.getBoundingClientRect = () => ({ width: pillWidths[idx], height: 34, top: 0, left: 0, right: pillWidths[idx], bottom: 34 });
+    });
+    const pillsMore = pillsHost.querySelector('[data-oyiso-auto-more]');
+    pillsMore.getBoundingClientRect = () => ({ width: 38, height: 30, top: 0, left: 0, right: 38, bottom: 30 });
+
+    const inlineRow = document.getElementById('inline-row');
+    // 160 - 8 - 1 = 151px inner: 2*34 + 6 = 74, +6 +32 = 112 <= 151; 3*34 + 12 = 114, +6 +32 = 152 > 151 -> 2 visible + "+3"
+    inlineRow.getBoundingClientRect = () => ({ width: 160, height: 42, top: 0, left: 0, right: 160, bottom: 42 });
+    inlineRow.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+        btn.getBoundingClientRect = () => ({ width: 34, height: 34, top: 0, left: 0, right: 34, bottom: 34 });
+    });
+    const inlineMore = inlineRow.querySelector('[data-oyiso-auto-more]');
+    inlineMore.getBoundingClientRect = () => ({ width: 32, height: 30, top: 0, left: 0, right: 32, bottom: 30 });
+
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'n',
+        cartUrl: 'http://vape.local/cart/',
+        settings: { cardMode: 'hybrid', cardLimitMode: 'auto', cardMaxRows: 1, cardMaxSwatches: 5, showTooltip: false },
+        i18n: { more: 'More', less: 'Less' },
+    };
+
+    window.eval(scriptSource);
+
+    // Variable widths: 56 + 6 + 100 = 162, +6 +38 = 206 <= 211 (adding 52 would be 220 > 211) -> 2 visible, overflow = 30 - 2 = +28
+    assert.equal(pillsHost.querySelectorAll('.oyiso-swatch[data-value]:not(.is-auto-hidden)').length, 2);
+    assert.equal(pillsMore.textContent, '+28');
+
+    // Inline row: 2 visible, 3 collapsed, "+3" shown
+    assert.equal(inlineRow.querySelectorAll('.oyiso-swatch[data-value]:not(.is-collapsed)').length, 2);
+    assert.equal(inlineMore.textContent, '+3');
+
+    // Clicking inline expand reveals all 5 swatches
+    inlineMore.click();
+    assert.equal(inlineRow.querySelectorAll('.oyiso-swatch[data-value]:not(.is-collapsed)').length, 5);
+    assert.equal(inlineMore.getAttribute('aria-expanded'), 'true');
+
+    // Clicking again collapses back cleanly
+    inlineMore.click();
+    assert.equal(inlineRow.querySelectorAll('.oyiso-swatch[data-value]:not(.is-collapsed)').length, 2);
+    assert.equal(inlineMore.textContent, '+3');
+
+    dom.window.close();
+});

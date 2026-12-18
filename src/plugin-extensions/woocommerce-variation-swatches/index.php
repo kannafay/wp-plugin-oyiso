@@ -87,6 +87,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
         {
             return [
                 'card_mode' => 'hybrid',
+                'card_limit_mode' => 'auto',
+                'card_max_rows' => 1,
                 'card_max_swatches' => 5,
                 'card_primary_attribute' => '',
                 'card_update_image' => true,
@@ -184,6 +186,15 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
             $cardMode = is_string($value['card_mode'] ?? null) ? trim($value['card_mode']) : '';
             if (in_array($cardMode, ['hybrid', 'modal', 'inline', 'off'], true)) {
                 $out['card_mode'] = $cardMode;
+            }
+
+            $limitMode = is_string($value['card_limit_mode'] ?? null) ? trim($value['card_limit_mode']) : '';
+            if (in_array($limitMode, ['auto', 'fixed'], true)) {
+                $out['card_limit_mode'] = $limitMode;
+            }
+
+            if (isset($value['card_max_rows']) && is_numeric($value['card_max_rows'])) {
+                $out['card_max_rows'] = max(1, min(5, (int) $value['card_max_rows']));
             }
 
             if (isset($value['card_max_swatches']) && is_numeric($value['card_max_swatches'])) {
@@ -610,6 +621,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 'cartUrl' => function_exists('wc_get_cart_url') ? wc_get_cart_url() : '',
                 'settings' => [
                     'cardMode' => $settings['card_mode'],
+                    'cardLimitMode' => $settings['card_limit_mode'],
+                    'cardMaxRows' => $settings['card_max_rows'],
                     'cardMaxSwatches' => $settings['card_max_swatches'],
                     'cardUpdateImage' => $settings['card_update_image'],
                     'modalShowSku' => $settings['modal_show_sku'],
@@ -872,6 +885,8 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
             $productId = (int) $product->get_id();
             $mode = (string) $cardData['mode'];
+            $limitMode = ($settings['card_limit_mode'] ?? 'auto') === 'fixed' ? 'fixed' : 'auto';
+            $maxRows = max(1, min(5, (int) ($settings['card_max_rows'] ?? 1)));
             $maxSwatches = (int) $settings['card_max_swatches'];
             $oosBehavior = (string) $settings['oos_behavior'];
             $showTooltip = (bool) $settings['show_tooltip'];
@@ -883,21 +898,47 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     return '';
                 }
 
-                $shown = $maxSwatches > 0 ? array_slice($terms, 0, $maxSwatches) : $terms;
-                $overflow = count($terms) - count($shown);
-                $descriptor = $primary;
-                $descriptor['terms'] = $shown;
-
+                $totalTerms = count($terms);
                 $moreLabel = oyiso_t('Select options');
-                $extraButton = $overflow > 0
-                    ? sprintf(
-                        '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s"%s>+%d</button>',
+                $autoAttrs = '';
+
+                if ($limitMode === 'auto') {
+                    $renderCap = max(16, $maxRows * 24);
+                    $shown = array_slice($terms, 0, $renderCap);
+                    $initialOverflow = $totalTerms - count($shown);
+                    $moreClasses = $initialOverflow > 0
+                        ? 'oyiso-swatch oyiso-swatch--more'
+                        : 'oyiso-swatch oyiso-swatch--more is-auto-hidden';
+                    $extraButton = sprintf(
+                        '<button type="button" class="%s" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s"%s>%s</button>',
+                        $moreClasses,
                         $productId,
                         esc_attr($moreLabel),
                         $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($moreLabel) . '"' : '',
-                        $overflow
-                    )
-                    : '';
+                        $initialOverflow > 0 ? '+' . $initialOverflow : '+0'
+                    );
+                    $autoAttrs = sprintf(
+                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;"',
+                        $maxRows,
+                        $totalTerms,
+                        $maxRows
+                    );
+                } else {
+                    $shown = $maxSwatches > 0 ? array_slice($terms, 0, $maxSwatches) : $terms;
+                    $overflow = $totalTerms - count($shown);
+                    $extraButton = $overflow > 0
+                        ? sprintf(
+                            '<button type="button" class="oyiso-swatch oyiso-swatch--more" data-oyiso-swatch-trigger="%d" data-oyiso-swatch-mode="modal" aria-label="%s"%s>+%d</button>',
+                            $productId,
+                            esc_attr($moreLabel),
+                            $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($moreLabel) . '"' : '',
+                            $overflow
+                        )
+                        : '';
+                }
+
+                $descriptor = $primary;
+                $descriptor['terms'] = $shown;
 
                 $groupHtml = self::renderSwatchGroupHtml($descriptor, [
                     'selected' => '',
@@ -910,10 +951,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
                 $singleAttr = (int) ($cardData['attribute_count'] ?? 0) === 1 ? '1' : '0';
                 return sprintf(
-                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oyiso-single-attr="%s" data-oos-behavior="%s">%s</div>',
+                    '<div class="oyiso-card-swatches oyiso-card-swatches--hybrid" data-oyiso-card-swatches="%d" data-oyiso-mode="hybrid" data-oyiso-single-attr="%s" data-oos-behavior="%s"%s>%s</div>',
                     $productId,
                     $singleAttr,
                     esc_attr($oosBehavior),
+                    $autoAttrs,
                     $groupHtml
                 );
             }
@@ -928,9 +970,27 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                 }
 
                 $isPrimary = $index === 0;
-                $overflow = ($isPrimary && $maxSwatches > 0) ? max(0, count($terms) - $maxSwatches) : 0;
+                $useAuto = $isPrimary && $limitMode === 'auto';
+                $overflow = ($isPrimary && !$useAuto && $maxSwatches > 0) ? max(0, count($terms) - $maxSwatches) : 0;
                 $attrCopy = $attr;
                 $attrCopy['terms'] = $terms;
+
+                $extraAutoExpand = '';
+                $rowAutoAttrs = '';
+                if ($useAuto) {
+                    $expandLabel = oyiso_t('More');
+                    $extraAutoExpand = sprintf(
+                        '<button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-inline-expand data-oyiso-auto-more="1" aria-expanded="false" aria-label="%s"%s>+0</button>',
+                        esc_attr($expandLabel),
+                        $showTooltip ? ' data-oyiso-tooltip="' . esc_attr($expandLabel) . '"' : ''
+                    );
+                    $rowAutoAttrs = sprintf(
+                        ' data-oyiso-auto-rows="%d" data-oyiso-total-terms="%d" style="--oyiso-auto-rows:%d;"',
+                        $maxRows,
+                        count($terms),
+                        $maxRows
+                    );
+                }
 
                 $groupHtml = self::renderSwatchGroupHtml($attrCopy, [
                     'selected' => $attr['default'],
@@ -939,10 +999,11 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
                     'show_tooltip' => $showTooltip,
                     'attr_name' => $attr['key'],
                     'collapse_after' => $overflow > 0 ? $maxSwatches : 0,
+                    'extra_html' => $extraAutoExpand,
                 ]);
 
                 $attrLabel = rtrim(trim((string) $attr['label']), ":：\t\n\r\0\x0B") . ':';
-                $rows .= '<div class="oyiso-card-swatches__row" data-oyiso-inline-attr="' . esc_attr($attr['key']) . '">'
+                $rows .= '<div class="oyiso-card-swatches__row" data-oyiso-inline-attr="' . esc_attr($attr['key']) . '"' . $rowAutoAttrs . '>'
                     . '<div class="oyiso-card-swatches__head"><span class="oyiso-card-swatches__label">' . esc_html($attrLabel) . '</span><span class="oyiso-card-swatches__selected" data-oyiso-selected-label></span></div>'
                     . $groupHtml
                     . '</div>';

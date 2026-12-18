@@ -878,6 +878,10 @@
             if (expandBtn.hasAttribute('data-oyiso-tooltip')) {
                 expandBtn.setAttribute('data-oyiso-tooltip', nextTip);
             }
+            if (!nextExpanded) {
+                const autoHost = expandBtn.closest('[data-oyiso-auto-rows]');
+                if (autoHost) layoutAutoRowHost(autoHost, true);
+            }
             return;
         }
 
@@ -990,9 +994,274 @@
         });
     }
 
+    // -------------------------------------------------------------------------
+    // 5b. Auto-row responsive card swatch fitting (fills N rows by card width)
+    // -------------------------------------------------------------------------
+    const autoRowPending = new Set();
+    let autoRowRaf = 0;
+    let autoRowResizeObserver = null;
+
+    function computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth) {
+        const count = widths.length;
+        if (count === 0) {
+            return { visibleCount: 0, overflow: Math.max(0, totalTerms) };
+        }
+
+        // Prefix states[k] = { row, rowWidth } after placing k swatches (1..maxFit)
+        const states = [{ row: 1, rowWidth: 0 }];
+        let row = 1;
+        let rowWidth = 0;
+        let maxFit = 0;
+
+        for (let i = 0; i < count; i++) {
+            const w = Math.max(1, widths[i]);
+            if (rowWidth === 0) {
+                rowWidth = w;
+            } else if (rowWidth + gap + w <= innerWidth) {
+                rowWidth += gap + w;
+            } else {
+                row += 1;
+                rowWidth = w;
+            }
+            if (row > maxRows) {
+                break;
+            }
+            maxFit = i + 1;
+            states[maxFit] = { row, rowWidth };
+        }
+
+        // Every term fits within maxRows without needing a "+N" chip
+        if (totalTerms <= count && maxFit === count) {
+            return { visibleCount: count, overflow: 0 };
+        }
+
+        const upper = Math.min(maxFit, Math.max(0, totalTerms - 1));
+        for (let k = upper; k >= 1; k--) {
+            const overflow = totalTerms - k;
+            const moreW = Math.max(1, getMoreWidth(overflow));
+            const st = states[k];
+            if (st.rowWidth + gap + moreW <= innerWidth || st.row < maxRows) {
+                return { visibleCount: k, overflow };
+            }
+        }
+
+        // Fallback when container is ultra-narrow: keep at least 1 swatch visible when available
+        const fallbackVisible = Math.min(1, count);
+        return { visibleCount: fallbackVisible, overflow: Math.max(0, totalTerms - fallbackVisible) };
+    }
+
+    function measurePixelWidth(el) {
+        if (!el) return 0;
+        const rectW = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width : 0;
+        const raw = rectW || el.offsetWidth || 0;
+        return raw > 0 ? Math.ceil(raw) : 0;
+    }
+
+    function layoutAutoRowHost(host, force = false) {
+        if (!host || !host.isConnected) return;
+        const maxRows = Math.max(1, Math.min(5, parseInt(host.getAttribute('data-oyiso-auto-rows') || '1', 10) || 1));
+        const group = host.querySelector(':scope > .oyiso-swatches') || host.querySelector('.oyiso-swatches');
+        if (!group) return;
+
+        const moreBtn = group.querySelector('[data-oyiso-auto-more]');
+        const isInline = Boolean(moreBtn && moreBtn.hasAttribute('data-oyiso-inline-expand'));
+        if (isInline && moreBtn.getAttribute('aria-expanded') === 'true') {
+            return;
+        }
+
+        const hostWidth = measurePixelWidth(host);
+        if (hostWidth <= 0) {
+            return;
+        }
+        if (!force && host.dataset.oyisoAutoReady === '1' && host._oyisoLastAutoW === hostWidth) {
+            return;
+        }
+
+        const swatches = Array.from(group.querySelectorAll('.oyiso-swatch[data-value]'));
+        const totalTerms = Math.max(
+            swatches.length,
+            parseInt(host.getAttribute('data-oyiso-total-terms') || String(swatches.length), 10) || swatches.length
+        );
+        if (swatches.length === 0) {
+            if (moreBtn) moreBtn.classList.add('is-auto-hidden');
+            host.dataset.oyisoAutoReady = '1';
+            host._oyisoLastAutoW = hostWidth;
+            return;
+        }
+
+        const hostStyle = window.getComputedStyle ? window.getComputedStyle(host) : null;
+        const hostInset = hostStyle
+            ? (parseFloat(hostStyle.paddingLeft) || 0)
+                + (parseFloat(hostStyle.paddingRight) || 0)
+                + (parseFloat(hostStyle.borderLeftWidth) || 0)
+                + (parseFloat(hostStyle.borderRightWidth) || 0)
+            : 0;
+        const groupStyle = window.getComputedStyle ? window.getComputedStyle(group) : null;
+        const padLeft = groupStyle ? (parseFloat(groupStyle.paddingLeft) || 0) : 4;
+        const padRight = groupStyle ? (parseFloat(groupStyle.paddingRight) || 0) : 4;
+        const rawGap = groupStyle ? (parseFloat(groupStyle.columnGap) || parseFloat(groupStyle.gap)) : NaN;
+        const gap = Number.isFinite(rawGap) && rawGap >= 0 ? rawGap : 6;
+        const innerWidth = Math.max(0, hostWidth - hostInset - padLeft - padRight - 1);
+
+        // Temporarily reveal hidden items inside this synchronous JS frame (pre-paint) to read exact natural widths
+        const previouslyHidden = [];
+        for (let i = 0; i < swatches.length; i++) {
+            const btn = swatches[i];
+            if (btn.classList.contains('is-auto-hidden') || btn.classList.contains('is-collapsed')) {
+                previouslyHidden.push(btn);
+                btn.classList.remove('is-auto-hidden', 'is-collapsed');
+            }
+        }
+        const moreWasHidden = Boolean(moreBtn && moreBtn.classList.contains('is-auto-hidden'));
+        if (moreBtn && moreWasHidden) {
+            moreBtn.classList.remove('is-auto-hidden');
+        }
+
+        const widths = swatches.map(btn => {
+            const w = measurePixelWidth(btn);
+            if (w > 0) btn._oyisoNaturalW = w;
+            return w || btn._oyisoNaturalW || 34;
+        });
+
+        const moreWidthCache = Object.create(null);
+        const getMoreWidth = overflow => {
+            if (!moreBtn) return 0;
+            const digits = String(Math.max(1, overflow)).length;
+            if (moreWidthCache[digits]) return moreWidthCache[digits];
+            const prevText = moreBtn.textContent;
+            moreBtn.textContent = `+${overflow}`;
+            const w = measurePixelWidth(moreBtn) || (30 + (digits - 1) * 7);
+            moreBtn.textContent = prevText;
+            moreWidthCache[digits] = w;
+            return w;
+        };
+
+        const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth);
+
+        for (let i = 0; i < swatches.length; i++) {
+            const hide = i >= visibleCount;
+            if (isInline) {
+                swatches[i].classList.toggle('is-collapsed', hide);
+                swatches[i].classList.remove('is-auto-hidden');
+                if (hide) {
+                    swatches[i].setAttribute('data-oyiso-collapsed', '1');
+                } else {
+                    swatches[i].removeAttribute('data-oyiso-collapsed');
+                }
+            } else {
+                swatches[i].classList.toggle('is-auto-hidden', hide);
+            }
+        }
+
+        if (moreBtn) {
+            if (overflow > 0) {
+                const countLabel = `+${overflow}`;
+                moreBtn.textContent = countLabel;
+                if (isInline) {
+                    moreBtn.dataset.oyisoCountLabel = countLabel;
+                }
+                moreBtn.classList.remove('is-auto-hidden');
+            } else {
+                moreBtn.classList.add('is-auto-hidden');
+            }
+        }
+
+        host.dataset.oyisoAutoReady = '1';
+        host._oyisoLastAutoW = hostWidth;
+    }
+
+    function flushAutoRowLayouts() {
+        autoRowRaf = 0;
+        const hosts = Array.from(autoRowPending);
+        autoRowPending.clear();
+        for (let i = 0; i < hosts.length; i++) {
+            layoutAutoRowHost(hosts[i], false);
+        }
+    }
+
+    function scheduleAutoRowLayout(host) {
+        if (!host) return;
+        autoRowPending.add(host);
+        if (!autoRowRaf) {
+            if (typeof window.requestAnimationFrame === 'function') {
+                let flushed = false;
+                const id = window.requestAnimationFrame(() => {
+                    flushed = true;
+                    flushAutoRowLayouts();
+                });
+                autoRowRaf = flushed ? 0 : (id || 1);
+            } else {
+                flushAutoRowLayouts();
+            }
+        }
+    }
+
+    function ensureAutoRowObserver() {
+        if (autoRowResizeObserver || typeof window.ResizeObserver !== 'function') {
+            return autoRowResizeObserver;
+        }
+        autoRowResizeObserver = new window.ResizeObserver(entries => {
+            for (let i = 0; i < entries.length; i++) {
+                const target = entries[i] && entries[i].target;
+                if (target) scheduleAutoRowLayout(target);
+            }
+        });
+        return autoRowResizeObserver;
+    }
+
+    function initAutoRowCards(force = false) {
+        const hosts = document.querySelectorAll('[data-oyiso-auto-rows]');
+        if (!hosts.length) return;
+        const observer = ensureAutoRowObserver();
+        hosts.forEach(host => {
+            if (observer && host.dataset.oyisoAutoObserved !== '1') {
+                host.dataset.oyisoAutoObserved = '1';
+                observer.observe(host);
+            }
+            layoutAutoRowHost(host, force);
+        });
+    }
+
+    let autoRowResizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(autoRowResizeTimer);
+        autoRowResizeTimer = setTimeout(() => initAutoRowCards(false), 60);
+    }, { passive: true });
+
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(() => initAutoRowCards(true)).catch(() => {});
+    }
+
+    if (typeof window.MutationObserver === 'function' && document.body && (settings.cardLimitMode || 'auto') === 'auto') {
+        const autoRowMutationObserver = new window.MutationObserver(mutations => {
+            const observer = ensureAutoRowObserver();
+            for (let i = 0; i < mutations.length; i++) {
+                const added = mutations[i].addedNodes;
+                if (!added || !added.length) continue;
+                for (let j = 0; j < added.length; j++) {
+                    const node = added[j];
+                    if (!node || node.nodeType !== 1) continue;
+                    const targets = node.matches && node.matches('[data-oyiso-auto-rows]')
+                        ? [node]
+                        : (typeof node.querySelectorAll === 'function' ? Array.from(node.querySelectorAll('[data-oyiso-auto-rows]')) : []);
+                    for (let k = 0; k < targets.length; k++) {
+                        const host = targets[k];
+                        if (observer && host.dataset.oyisoAutoObserved !== '1') {
+                            host.dataset.oyisoAutoObserved = '1';
+                            observer.observe(host);
+                        }
+                        scheduleAutoRowLayout(host);
+                    }
+                }
+            }
+        });
+        autoRowMutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
     function initDynamicElements() {
         initSingleProductForms();
         initInlineCards();
+        initAutoRowCards(false);
     }
 
     // -------------------------------------------------------------------------

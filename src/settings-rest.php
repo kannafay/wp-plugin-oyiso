@@ -299,6 +299,8 @@ final class Oyiso_Settings_REST
                     'single_enabled' => ['type' => 'bool', 'label' => '替换详情页选择器', 'default' => (bool) $swatchesDefaults['single_enabled']],
                     'single_show_selected' => ['type' => 'bool', 'label' => '显示当前已选名称', 'default' => (bool) $swatchesDefaults['single_show_selected']],
                     'card_mode' => ['type' => 'enum', 'label' => '卡片变体模式', 'enum' => ['hybrid', 'modal', 'off'], 'default' => (string) $swatchesDefaults['card_mode']],
+                    'card_limit_mode' => ['type' => 'enum', 'label' => '卡片显示数量模式', 'enum' => ['auto', 'fixed'], 'default' => (string) $swatchesDefaults['card_limit_mode']],
+                    'card_max_rows' => ['type' => 'int', 'label' => '卡片最多显示行数', 'min' => 1, 'max' => 5, 'default' => (int) $swatchesDefaults['card_max_rows']],
                     'card_max_swatches' => ['type' => 'int', 'label' => '卡片最多显示数量', 'min' => 0, 'max' => 99, 'default' => (int) $swatchesDefaults['card_max_swatches']],
                     'card_primary_attribute' => ['type' => 'attribute_slug', 'label' => '卡片主属性', 'default' => (string) $swatchesDefaults['card_primary_attribute']],
                     'card_update_image' => ['type' => 'bool', 'label' => '点选切换卡片封面', 'default' => (bool) $swatchesDefaults['card_update_image']],

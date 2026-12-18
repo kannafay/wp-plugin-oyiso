@@ -60,14 +60,37 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                         'desc' => '在卡片展示变体，单属性点选后直接把下方按钮切换为加购，点「+N」或多属性时弹窗选规格。',
                                         'fields' => [
                                             [
+                                                'id' => 'card_limit_mode',
+                                                'type' => 'button_set',
+                                                'title' => '卡片显示数量',
+                                                'options' => [
+                                                    'auto' => '按行数自动',
+                                                    'fixed' => '固定数量',
+                                                ],
+                                                'default' => $defaults['card_limit_mode'],
+                                            ],
+                                            [
+                                                'id' => 'card_max_rows',
+                                                'type' => 'number',
+                                                'title' => '最多显示行数',
+                                                'min' => 1,
+                                                'max' => 5,
+                                                'step' => 1,
+                                                'unit' => '行',
+                                                'default' => $defaults['card_max_rows'],
+                                                'dependency' => ['card_limit_mode', '==', 'auto'],
+                                                'desc' => '根据商品卡片宽度自动填满指定行数，超出部分显示「+N」按钮。',
+                                            ],
+                                            [
                                                 'id' => 'card_max_swatches',
                                                 'type' => 'number',
-                                                'title' => '卡片最多显示数量',
+                                                'title' => '最多显示数量',
                                                 'min' => 0,
                                                 'max' => 99,
                                                 'step' => 1,
                                                 'unit' => '个',
                                                 'default' => $defaults['card_max_swatches'],
+                                                'dependency' => ['card_limit_mode', '==', 'fixed'],
                                                 'desc' => '填 0 表示不限制（全部展示）；大于 0 时超出部分显示「+N」按钮，点击打开选规格弹窗。',
                                             ],
                                             [
