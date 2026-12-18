@@ -434,29 +434,29 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     white-space: nowrap;
 }
 
-/* Overflow +N chip: soft tinted surface, optically inset beside swatches, adapts to light/dark themes */
+/* Overflow +N tile: exact height parity with adjacent swatches, crisp neutral tile with accent hover */
 .oyiso-swatches .oyiso-swatch--more {
     width: auto !important;
-    min-width: calc(var(--oyiso-swatch-size) - 6px) !important;
-    height: calc(var(--oyiso-swatch-size) - 6px) !important;
+    min-width: var(--oyiso-swatch-size) !important;
+    height: var(--oyiso-swatch-size) !important;
     padding: 0 7px !important;
     white-space: nowrap !important;
-    font-size: 11.5px !important;
+    font-size: 12.5px !important;
     font-weight: 600 !important;
     line-height: 1 !important;
-    letter-spacing: -0.01em !important;
+    letter-spacing: -0.02em !important;
     font-variant-numeric: tabular-nums;
-    color: inherit !important;
-    background: rgba(15, 23, 42, 0.05) !important;
-    background: color-mix(in srgb, currentColor 6.5%, transparent) !important;
-    border-color: rgba(15, 23, 42, 0.1) !important;
-    border-color: color-mix(in srgb, currentColor 12%, transparent) !important;
+    color: var(--oyiso-swatch-text) !important;
+    background: var(--oyiso-swatch-surface) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
 }
 
 .oyiso-swatches--card .oyiso-swatch--more,
 .oyiso-swatches--card-inline .oyiso-swatch--more {
-    min-width: calc(var(--oyiso-card-swatch-size) - 4px) !important;
-    height: calc(var(--oyiso-card-swatch-size) - 4px) !important;
+    min-width: var(--oyiso-card-swatch-size) !important;
+    height: var(--oyiso-card-swatch-size) !important;
+    padding: 0 6px !important;
+    font-size: 12px !important;
 }
 
 .oyiso-swatches .oyiso-swatch--more[aria-expanded="true"] {
@@ -464,17 +464,18 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatches .oyiso-swatch--more:hover:not(:disabled) {
-    background: rgba(15, 23, 42, 0.1) !important;
-    background: color-mix(in srgb, currentColor 12%, transparent) !important;
-    border-color: rgba(15, 23, 42, 0.22) !important;
-    border-color: color-mix(in srgb, currentColor 24%, transparent) !important;
+    background: rgba(15, 23, 42, 0.06) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 7%, var(--oyiso-swatch-bg)) !important;
+    border-color: rgba(15, 23, 42, 0.32) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 48%, var(--oyiso-swatch-border)) !important;
+    color: var(--oyiso-swatch-accent) !important;
     box-shadow: none !important;
     transform: none !important;
 }
 
 .oyiso-swatches .oyiso-swatch--more:active:not(:disabled) {
-    background: rgba(15, 23, 42, 0.14) !important;
-    background: color-mix(in srgb, currentColor 16%, transparent) !important;
+    background: rgba(15, 23, 42, 0.1) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 12%, var(--oyiso-swatch-bg)) !important;
 }
 
 .oyiso-swatches .oyiso-swatch--more:focus-visible {
@@ -551,7 +552,13 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     display: none !important;
 }
 
-/* Prevent vertical CLS before JS measures exact per-row swatch fit */
+@keyframes oyiso-auto-swatch-fallback {
+    to {
+        opacity: 1;
+    }
+}
+
+/* Reserve exact N-row height and suppress unmeasured first paint (0 CLS, 0 initial flash) */
 [data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card,
 [data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card-inline {
     max-height: calc(
@@ -560,6 +567,14 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
         + 8px
     );
     overflow: hidden;
+    opacity: 0;
+    animation: oyiso-auto-swatch-fallback 0s linear 400ms forwards;
+}
+
+[data-oyiso-auto-rows][data-oyiso-auto-ready="1"] > .oyiso-swatches--card,
+[data-oyiso-auto-rows][data-oyiso-auto-ready="1"] > .oyiso-swatches--card-inline {
+    opacity: 1;
+    animation: none;
 }
 
 /* Product card wrapper - full-width block, inherits theme card alignment (never set flex-basis on base so column flex cards stay auto-height) */

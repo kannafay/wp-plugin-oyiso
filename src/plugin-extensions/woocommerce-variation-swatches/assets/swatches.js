@@ -1103,37 +1103,44 @@
         const gap = Number.isFinite(rawGap) && rawGap >= 0 ? rawGap : 6;
         const innerWidth = Math.max(0, hostWidth - hostInset - padLeft - padRight - 1);
 
-        // Temporarily reveal hidden items inside this synchronous JS frame (pre-paint) to read exact natural widths
-        const previouslyHidden = [];
-        for (let i = 0; i < swatches.length; i++) {
-            const btn = swatches[i];
-            if (btn.classList.contains('is-auto-hidden') || btn.classList.contains('is-collapsed')) {
-                previouslyHidden.push(btn);
-                btn.classList.remove('is-auto-hidden', 'is-collapsed');
+        // Reuse cached natural widths on resize so hidden swatches are never revealed/flashed mid-drag
+        const needsSwatchMeasure = force || swatches.some(btn => !(btn._oyisoNaturalW > 0));
+        const needsMoreMeasure = Boolean(moreBtn && (force || !moreBtn._oyisoDigitWidths));
+
+        if (needsSwatchMeasure) {
+            for (let i = 0; i < swatches.length; i++) {
+                swatches[i].classList.remove('is-auto-hidden', 'is-collapsed');
             }
         }
-        const moreWasHidden = Boolean(moreBtn && moreBtn.classList.contains('is-auto-hidden'));
-        if (moreBtn && moreWasHidden) {
-            moreBtn.classList.remove('is-auto-hidden');
-        }
-
         const widths = swatches.map(btn => {
+            if (!needsSwatchMeasure && btn._oyisoNaturalW > 0) {
+                return btn._oyisoNaturalW;
+            }
             const w = measurePixelWidth(btn);
             if (w > 0) btn._oyisoNaturalW = w;
             return w || btn._oyisoNaturalW || 34;
         });
 
-        const moreWidthCache = Object.create(null);
+        if (moreBtn && needsMoreMeasure) {
+            const cache = Object.create(null);
+            moreBtn.classList.remove('is-auto-hidden');
+            const prevText = moreBtn.textContent;
+            const maxDigits = Math.min(3, Math.max(2, String(totalTerms).length));
+            for (let d = 1; d <= maxDigits; d++) {
+                moreBtn.textContent = '+' + '8'.repeat(d);
+                cache[d] = measurePixelWidth(moreBtn) || (34 + Math.max(0, d - 1) * 6);
+            }
+            moreBtn.textContent = prevText;
+            moreBtn._oyisoDigitWidths = cache;
+        }
+
         const getMoreWidth = overflow => {
             if (!moreBtn) return 0;
             const digits = String(Math.max(1, overflow)).length;
-            if (moreWidthCache[digits]) return moreWidthCache[digits];
-            const prevText = moreBtn.textContent;
-            moreBtn.textContent = `+${overflow}`;
-            const w = measurePixelWidth(moreBtn) || (30 + (digits - 1) * 7);
-            moreBtn.textContent = prevText;
-            moreWidthCache[digits] = w;
-            return w;
+            const cache = moreBtn._oyisoDigitWidths;
+            if (cache && cache[digits] > 0) return cache[digits];
+            if (cache && cache[2] > 0) return cache[2] + Math.max(0, digits - 2) * 7;
+            return 34 + Math.max(0, digits - 1) * 6;
         };
 
         const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth);
@@ -1156,7 +1163,9 @@
         if (moreBtn) {
             if (overflow > 0) {
                 const countLabel = `+${overflow}`;
-                moreBtn.textContent = countLabel;
+                if (moreBtn.textContent !== countLabel) {
+                    moreBtn.textContent = countLabel;
+                }
                 if (isInline) {
                     moreBtn.dataset.oyisoCountLabel = countLabel;
                 }
@@ -1200,10 +1209,11 @@
         if (autoRowResizeObserver || typeof window.ResizeObserver !== 'function') {
             return autoRowResizeObserver;
         }
+        // Run synchronously inside ResizeObserver (fires before paint) so resizing never flashes a wrapped frame
         autoRowResizeObserver = new window.ResizeObserver(entries => {
             for (let i = 0; i < entries.length; i++) {
                 const target = entries[i] && entries[i].target;
-                if (target) scheduleAutoRowLayout(target);
+                if (target) layoutAutoRowHost(target, false);
             }
         });
         return autoRowResizeObserver;
@@ -1222,14 +1232,22 @@
         });
     }
 
-    let autoRowResizeTimer = null;
-    window.addEventListener('resize', () => {
-        clearTimeout(autoRowResizeTimer);
-        autoRowResizeTimer = setTimeout(() => initAutoRowCards(false), 60);
-    }, { passive: true });
+    if (typeof window.ResizeObserver !== 'function') {
+        let autoRowResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(autoRowResizeTimer);
+            autoRowResizeTimer = setTimeout(() => initAutoRowCards(false), 60);
+        }, { passive: true });
+    }
 
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
-        document.fonts.ready.then(() => initAutoRowCards(true)).catch(() => {});
+        document.fonts.ready.then(() => {
+            document.querySelectorAll('[data-oyiso-auto-rows]').forEach(host => {
+                if (host.querySelector('.oyiso-swatch--label, .oyiso-swatch--image-label')) {
+                    layoutAutoRowHost(host, true);
+                }
+            });
+        }).catch(() => {});
     }
 
     if (typeof window.MutationObserver === 'function' && document.body && (settings.cardLimitMode || 'auto') === 'auto') {

@@ -1292,17 +1292,33 @@ test('auto-row card swatches fit 1 row, adapt to card resize, hide +N when all f
     assert.equal(moreEl('card-2row').classList.contains('is-auto-hidden'), false);
     assert.equal(moreEl('card-2row').textContent, '+3');
 
-    // Resize card-1row wider to 340px (inner 331px): 7*34 + 6*6 = 274, +6 +32 = 312 <= 331 => 7 visible + "+7"
+    // Resize card-1row wider to 340px (inner 331px): 7*34 + 6*6 = 274, +6 +34 = 314 <= 331 => 7 visible + "+7"
+    let swatchMeasuresDuringResize = 0;
+    document.querySelectorAll('#card-1row .oyiso-swatch[data-value]').forEach(btn => {
+        const orig = btn.getBoundingClientRect;
+        btn.getBoundingClientRect = () => {
+            swatchMeasuresDuringResize++;
+            return orig.call(btn);
+        };
+    });
     widths['card-1row'] = 340;
     resizeCallback([{ target: document.getElementById('card-1row') }]);
     assert.equal(visibleCount('card-1row'), 7);
     assert.equal(moreEl('card-1row').textContent, '+7');
+    assert.equal(swatchMeasuresDuringResize, 0, 'resize must reuse cached swatch widths without unhiding/re-measuring');
 
     // Resize card-1row wide enough for all 14 (14*34 + 13*6 = 554px -> 580px container): all visible, +N hidden
     widths['card-1row'] = 580;
     resizeCallback([{ target: document.getElementById('card-1row') }]);
     assert.equal(visibleCount('card-1row'), 14);
     assert.equal(moreEl('card-1row').classList.contains('is-auto-hidden'), true);
+
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-variation-swatches/assets/swatches.css'),
+        'utf8'
+    );
+    assert.match(css, /\.oyiso-swatches--card \.oyiso-swatch--more[\s\S]*?height:\s*var\(--oyiso-card-swatch-size\)\s*!important;/);
+    assert.match(css, /\[data-oyiso-auto-rows\]:not\(\[data-oyiso-auto-ready="1"\]\)[\s\S]*?opacity:\s*0;/);
 
     dom.window.close();
 });
