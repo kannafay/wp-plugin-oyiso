@@ -142,16 +142,16 @@ Oyiso_Admin_Settings::register([
 ]);
 
 $checkout_fields = [];
+if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_maintenance_get_fields());
+}
+
 if (function_exists('oyiso_wc_checkout_form_get_fields')) {
     $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_form_get_fields());
 }
 
 if (function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
     $checkout_fields = array_merge($checkout_fields, oyiso_wc_shipping_maintenance_get_fields());
-}
-
-if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
-    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_maintenance_get_fields());
 }
 
 Oyiso_Admin_Settings::register([

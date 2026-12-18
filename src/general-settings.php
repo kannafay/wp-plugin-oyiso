@@ -714,6 +714,11 @@ final class Oyiso_General_Settings
                 'default' => true,
             ],
             [
+                'type'   => 'widget',
+                'widget' => 'plugin-cache-clear',
+                'title'  => '插件缓存',
+            ],
+            [
                 'id'      => 'oyiso_trust_proxy_headers',
                 'type'    => 'switcher',
                 'title'   => '信任反向代理 IP',
@@ -743,11 +748,6 @@ final class Oyiso_General_Settings
                 'title'   => '调试日志',
                 'label'   => '记录插件关键运行与排查日志到 WooCommerce 日志（source: oyiso-debug）或 PHP 错误日志。',
                 'default' => false,
-            ],
-            [
-                'type'   => 'widget',
-                'widget' => 'plugin-cache-clear',
-                'title'  => '插件缓存',
             ],
             [
                 'id'      => 'oyiso_delete_data_on_uninstall',

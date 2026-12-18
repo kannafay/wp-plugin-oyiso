@@ -23,47 +23,6 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'title' => '内容类型',
                 'tabs'  => [
                     [
-                        'title'  => '文章',
-                        'icon'   => 'fas fa-thumbtack',
-                        'fields' => [
-                            [
-                                'id'      => 'oyiso_content_view_metrics_post_enabled',
-                                'type'    => 'switcher',
-                                'title'   => '记录浏览量',
-                                'label'   => '开启后统计文章前台浏览量。',
-                                'default' => true,
-                            ],
-                            [
-                                'id'         => 'oyiso_content_view_metrics_post_show_column',
-                                'type'       => 'switcher',
-                                'title'      => '列表展示',
-                                'label'      => '在后台文章列表新增浏览量列，关闭不影响数据采集。',
-                                'default'    => false,
-                                'nest'       => false,
-                                'dependency' => ['oyiso_content_view_metrics_post_enabled', '==', true],
-                            ],
-                            [
-                                'id'         => 'oyiso_content_view_metrics_post_polling',
-                                'type'       => 'switcher',
-                                'title'      => '实时轮询刷新',
-                                'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
-                                'default'    => false,
-                                'nest'       => false,
-                                'dependency' => [
-                                    ['oyiso_content_view_metrics_post_enabled', '==', true],
-                                    ['oyiso_content_view_metrics_post_show_column', '==', true],
-                                ],
-                            ],
-                            [
-                                'id'          => 'oyiso_content_view_metrics_post_clear',
-                                'type'        => 'widget',
-                                'widget'      => 'content-view-metrics-clear',
-                                'title'       => '清除数据',
-                                'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('post'),
-                            ],
-                        ],
-                    ],
-                    [
                         'title'  => '商品',
                         'icon'   => 'fas fa-box',
                         'fields' => [
@@ -101,6 +60,47 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                 'widget'      => 'content-view-metrics-clear',
                                 'title'       => '清除数据',
                                 'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('product'),
+                            ],
+                        ],
+                    ],
+                    [
+                        'title'  => '文章',
+                        'icon'   => 'fas fa-thumbtack',
+                        'fields' => [
+                            [
+                                'id'      => 'oyiso_content_view_metrics_post_enabled',
+                                'type'    => 'switcher',
+                                'title'   => '记录浏览量',
+                                'label'   => '开启后统计文章前台浏览量。',
+                                'default' => true,
+                            ],
+                            [
+                                'id'         => 'oyiso_content_view_metrics_post_show_column',
+                                'type'       => 'switcher',
+                                'title'      => '列表展示',
+                                'label'      => '在后台文章列表新增浏览量列，关闭不影响数据采集。',
+                                'default'    => false,
+                                'nest'       => false,
+                                'dependency' => ['oyiso_content_view_metrics_post_enabled', '==', true],
+                            ],
+                            [
+                                'id'         => 'oyiso_content_view_metrics_post_polling',
+                                'type'       => 'switcher',
+                                'title'      => '实时轮询刷新',
+                                'label'      => '每次请求完成 5 秒后通过 AJAX 自动刷新后台列表中的浏览量。',
+                                'default'    => false,
+                                'nest'       => false,
+                                'dependency' => [
+                                    ['oyiso_content_view_metrics_post_enabled', '==', true],
+                                    ['oyiso_content_view_metrics_post_show_column', '==', true],
+                                ],
+                            ],
+                            [
+                                'id'          => 'oyiso_content_view_metrics_post_clear',
+                                'type'        => 'widget',
+                                'widget'      => 'content-view-metrics-clear',
+                                'title'       => '清除数据',
+                                'widget_data' => static fn(): array => Oyiso_Content_View_Metrics::clearWidgetData('post'),
                             ],
                         ],
                     ],

@@ -25,28 +25,6 @@ Oyiso_Admin_Settings::register([
             'content' => '安全防护',
         ],
         [
-            'id' => 'opt-disable-pingback',
-            'type' => 'switcher',
-            'title' => 'Pingback 防护',
-            'label' => '禁用全站 Pingback 与 Trackback 引用通知，防止垃圾引用与反射攻击。',
-            'default' => false,
-        ],
-        [
-            'id' => 'opt-disable-xmlrpc',
-            'type' => 'switcher',
-            'title' => 'XML-RPC 防护',
-            'label' => '禁用 XML-RPC 访问入口，阻止通过该协议进行暴力登录与远程调用。',
-            'desc' => '启用后会拦截所有 XML-RPC 请求，可能影响 Jetpack、WordPress 移动端及远程发布；REST API 不受影响。',
-            'default' => false,
-        ],
-        [
-            'id' => 'opt-disable-file-edit',
-            'type' => 'switcher',
-            'title' => '后台文件编辑防护',
-            'label' => '禁用后台主题与插件在线代码编辑器，不影响正常安装与更新。',
-            'default' => false,
-        ],
-        [
             'id' => 'opt-limit-login',
             'type' => 'switcher',
             'title' => '登录尝试限制',
@@ -100,6 +78,7 @@ Oyiso_Admin_Settings::register([
                 ],
             ],
         ],
+    ], Oyiso_Registration_Captcha::getSettingsFields(), [
         [
             'id' => 'opt-checkout-input-protection',
             'type' => 'switcher',
@@ -108,7 +87,29 @@ Oyiso_Admin_Settings::register([
             'desc' => '兼容 WooCommerce 经典与区块结账；姓名、地址及订单备注仅允许纯文本，拒绝 HTML 标签、事件属性与脚本协议。',
             'default' => false,
         ],
-    ], Oyiso_Registration_Captcha::getSettingsFields()),
+        [
+            'id' => 'opt-disable-file-edit',
+            'type' => 'switcher',
+            'title' => '后台文件编辑防护',
+            'label' => '禁用后台主题与插件在线代码编辑器，不影响正常安装与更新。',
+            'default' => false,
+        ],
+        [
+            'id' => 'opt-disable-xmlrpc',
+            'type' => 'switcher',
+            'title' => 'XML-RPC 防护',
+            'label' => '禁用 XML-RPC 访问入口，阻止通过该协议进行暴力登录与远程调用。',
+            'desc' => '启用后会拦截所有 XML-RPC 请求，可能影响 Jetpack、WordPress 移动端及远程发布；REST API 不受影响。',
+            'default' => false,
+        ],
+        [
+            'id' => 'opt-disable-pingback',
+            'type' => 'switcher',
+            'title' => 'Pingback 防护',
+            'label' => '禁用全站 Pingback 与 Trackback 引用通知，防止垃圾引用与反射攻击。',
+            'default' => false,
+        ],
+    ]),
 ]);
 }
 
