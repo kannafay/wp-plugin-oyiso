@@ -40,6 +40,39 @@ $descRef->setAccessible(true);
 $descHtml = (string) $descRef->invoke($updater, ['Description' => 'Test'], ['name' => '<script>alert(1)</script>', 'version' => '9.9.9']);
 $check(!str_contains($descHtml, '<script>') && str_contains($descHtml, '&lt;script&gt;'), 'GitHub updater description must escape release name.');
 
+// 1b. Update icon URL must use a static HTTP(S) SVG asset that survives WordPress esc_url() on update-core.php.
+$iconUrl = function_exists('oyiso_brand_icon_url') ? oyiso_brand_icon_url() : '';
+$check($iconUrl !== '' && esc_url($iconUrl) !== '' && str_contains($iconUrl, 'oyiso-icon.svg'), 'oyiso_brand_icon_url() must return a real SVG asset URL preserved by esc_url().');
+$mergeRef = new ReflectionMethod(Oyiso_GitHub_Updater::class, 'mergeReleaseIntoTransient');
+$mergeRef->setAccessible(true);
+$pluginBase = plugin_basename(oyiso_get_plugin_update_main_file());
+$mergedUpdate = $mergeRef->invoke($updater, (object) ['response' => [], 'no_update' => []], false, [
+    '_status' => 'success',
+    'version' => '99.0.0',
+    'download_url' => 'https://github.com/kannafay/wp-plugin-oyiso/releases/download/v99.0.0/wp-plugin-oyiso.zip',
+    'requires' => '6.8',
+    'requires_php' => '8.2',
+    'tested' => '',
+]);
+$respIcons = $mergedUpdate->response[$pluginBase]->icons ?? [];
+$check(
+    !empty($respIcons['svg']) && esc_url((string) $respIcons['svg']) !== '' && !str_starts_with((string) $respIcons['svg'], 'data:'),
+    'update_plugins response entry must expose an esc_url-safe SVG icon for wp-admin/update-core.php.'
+);
+$mergedCurrent = $mergeRef->invoke($updater, (object) ['response' => [], 'no_update' => []], false, [
+    '_status' => 'success',
+    'version' => '1.0.0',
+    'download_url' => 'https://github.com/kannafay/wp-plugin-oyiso/releases/download/v1.0.0/wp-plugin-oyiso.zip',
+    'requires' => '6.8',
+    'requires_php' => '8.2',
+    'tested' => '',
+]);
+$noUpdateIcons = $mergedCurrent->no_update[$pluginBase]->icons ?? [];
+$check(
+    !empty($noUpdateIcons['svg']) && esc_url((string) $noUpdateIcons['svg']) !== '',
+    'update_plugins no_update entry must also expose an esc_url-safe SVG icon.'
+);
+
 $prevUpdatePlugins = get_site_transient('update_plugins');
 $sentinel = (object) ['last_checked' => 12345, 'checked' => ['other/other.php' => '1.0'], 'response' => [], 'no_update' => []];
 set_site_transient('update_plugins', $sentinel);

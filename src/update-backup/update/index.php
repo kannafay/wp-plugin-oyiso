@@ -124,8 +124,6 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 ? $release['download_url']
                 : '';
 
-            $iconUri = function_exists('oyiso_brand_icon_data_uri') ? oyiso_brand_icon_data_uri() : '';
-
             return (object) [
                 'name'           => $pluginData['Name'] ?: '橘子猫头',
                 'slug'           => self::PLUGIN_SLUG,
@@ -138,7 +136,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 'requires_php'   => $release['requires_php'],
                 'last_updated'   => $release['last_updated'],
                 'download_link'  => $downloadLink,
-                'icons'          => $iconUri !== '' ? ['svg' => $iconUri, 'default' => $iconUri] : [],
+                'icons'          => $this->pluginIcons(),
                 'sections'       => [
                     'description' => $this->buildDescriptionSection($pluginData, $release),
                     'changelog'   => $this->buildChangelogSection($release),
@@ -298,6 +296,8 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 $transient->no_update = [];
             }
 
+            $icons = $this->pluginIcons();
+
             if (version_compare($release['version'], $pluginData['Version'], '>')) {
                 $packageUrl = isset($release['download_url']) && is_string($release['download_url']) && self::isAllowedReleaseUrl($release['download_url'])
                     ? $release['download_url']
@@ -311,6 +311,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                     'new_version'  => $release['version'],
                     'url'          => self::REPO_URL,
                     'package'      => $packageUrl,
+                    'icons'        => $icons,
                     'tested'       => $release['tested'],
                     'requires'     => $release['requires'],
                     'requires_php' => $release['requires_php'],
@@ -327,6 +328,7 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
                 'new_version'  => $pluginData['Version'],
                 'url'          => self::REPO_URL,
                 'package'      => '',
+                'icons'        => $icons,
                 'tested'       => $release['tested'],
                 'requires'     => $release['requires'],
                 'requires_php' => $release['requires_php'],
@@ -335,6 +337,19 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
             unset($transient->response[$pluginFile]);
 
             return $transient;
+        }
+
+        /** @return array<string, string> */
+        private function pluginIcons(): array {
+            $iconUrl = function_exists('oyiso_brand_icon_url') ? oyiso_brand_icon_url() : '';
+            if ($iconUrl === '') {
+                return [];
+            }
+
+            return [
+                'svg'     => $iconUrl,
+                'default' => $iconUrl,
+            ];
         }
 
         public function getHeaderBadgePayload(?array $releaseOverride = null): array {

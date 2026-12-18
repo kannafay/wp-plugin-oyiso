@@ -65,6 +65,18 @@ if (!function_exists('oyiso_brand_icon_data_uri')) {
     }
 }
 
+if (!function_exists('oyiso_brand_icon_url')) {
+    function oyiso_brand_icon_url(): string {
+        $file = __DIR__ . '/admin/assets/oyiso-icon.svg';
+        if (!is_readable($file)) {
+            return '';
+        }
+        $url = plugins_url('admin/assets/oyiso-icon.svg', __FILE__);
+        $ver = (string) filemtime($file);
+        return $ver !== '' ? add_query_arg('ver', $ver, $url) : $url;
+    }
+}
+
 if (!function_exists('oyiso_register_admin_bar_menu')) {
     function oyiso_register_admin_bar_menu(WP_Admin_Bar $admin_bar): void {
         if (!is_admin_bar_showing() || !oyiso_can_access_settings_page() || !Oyiso_General_Settings::showAdminBarMenu()) {
