@@ -24,6 +24,7 @@ const includes = [
   'vendor',
   'index.php',
   'oyiso.php',
+  'uninstall.php',
   'LICENSE.md',
   'README.md',
 ];
