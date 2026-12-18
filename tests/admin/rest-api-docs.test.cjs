@@ -73,7 +73,7 @@ test('the README provides the endpoint, field groups and JSON example', async t 
     const groups = Array.from(document.querySelectorAll('.oyiso-rest-api-fields [data-rest-api-group]'));
     assert.deepEqual(
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').textContent),
-        ['店铺后台工具', '前台变体色块', '结账与配送', '编辑器、扩展与浏览量', '安全与自动更新', 'AI 助手基础设置']
+        ['店铺后台工具', '前台变体色块', '结账与配送', '编辑器、扩展与浏览量', '安全与自动更新', 'AI 助手与插件常规设置']
     );
     assert.deepEqual(
         groups.map(group => group.querySelector('.oyiso-rest-api-group-trigger').getAttribute('aria-expanded')),
@@ -490,4 +490,22 @@ test('VsCodeBlock upgrades to read-only CodeMirror workbench when wp.codeEditor 
     shell.querySelector('button[aria-label="复制代码"]').click();
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(JSON.parse(copied).oyiso_wc_product_table_enabled, true);
+});
+
+test('oyiso-settings depends on oyiso-agent-markdown-it and RestApiDocsWidget upgrades if markdownit loads on window load', async t => {
+    const settingsPhp = read('src/admin/settings.php');
+    const regIdx = settingsPhp.indexOf("wp_register_script('oyiso-agent-markdown-it'");
+    const depIdx = settingsPhp.indexOf("$dependencies[] = 'oyiso-agent-markdown-it'");
+    const enqueueIdx = settingsPhp.indexOf("wp_enqueue_script('oyiso-settings'");
+    assert.ok(regIdx > 0 && depIdx > regIdx && enqueueIdx > depIdx, 'oyiso-settings must register and depend on oyiso-agent-markdown-it before enqueue');
+
+    // Also verify runtime recovery if markdown-it executes after settings-view.js and fires window load
+    const document = openDocs(t, { render: false });
+    assert.ok(document.querySelector('.oyiso-rest-api-source'), 'starts in raw fallback before markdownit exists');
+    const win = document.defaultView;
+    win.eval(renderer);
+    win.dispatchEvent(new win.Event('load'));
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(document.querySelector('.oyiso-rest-api-source'), null, 'fallback raw pre clears once markdownit loads');
+    assert.equal(document.querySelectorAll('.oyiso-rest-api-fields [data-rest-api-group]').length, 6);
 });

@@ -3082,6 +3082,13 @@ final class Oyiso_Admin_Settings
         $directory = __DIR__ . '/assets/';
         $manifest = require $directory . 'settings-view.asset.php';
         $dependencies = $manifest['dependencies'];
+        $pluginFile = dirname(__DIR__, 2) . '/oyiso.php';
+        if (!wp_script_is('oyiso-agent-markdown-it', 'registered')) {
+            wp_register_script('oyiso-agent-markdown-it', plugins_url('src/ai-agent/assets/lib/markdown-it.min.js', $pluginFile), [], '15.0.3', true);
+        }
+        if (!in_array('oyiso-agent-markdown-it', $dependencies, true)) {
+            $dependencies[] = 'oyiso-agent-markdown-it';
+        }
         $codeEditor = wp_enqueue_code_editor(['type' => 'text/html']);
         if ($codeEditor !== false) $dependencies[] = 'code-editor';
         wp_enqueue_style('oyiso-overlayscrollbars', plugins_url('assets/overlayscrollbars.min.css', __FILE__), [], (string) filemtime($directory . 'overlayscrollbars.min.css'));

@@ -196,6 +196,15 @@ final class Oyiso_Settings_REST
             'agent_reply_language' => ['type' => 'agent_reply_language', 'group' => 'ai_agent', 'label' => 'AI 回复语言', 'default' => ''],
             'agent_reply_detail' => ['type' => 'enum', 'group' => 'ai_agent', 'label' => 'AI 回复详略', 'enum' => ['brief', 'standard', 'detailed'], 'default' => 'standard'],
             'agent_instructions' => ['type' => 'string', 'group' => 'ai_agent', 'label' => 'AI 助手偏好', 'maxLength' => 12000, 'multiline' => true, 'default' => ''],
+
+            // 插件常规设置
+            'oyiso_admin_accent_color' => ['type' => 'hex_color', 'group' => 'general', 'label' => '后台强调色', 'default' => '#3858e9'],
+            'oyiso_storefront_accent_mode' => ['type' => 'enum', 'group' => 'general', 'label' => '前台默认品牌色模式', 'enum' => ['follow_admin', 'custom'], 'default' => 'follow_admin'],
+            'oyiso_storefront_accent_color' => ['type' => 'hex_color', 'group' => 'general', 'label' => '前台默认品牌色', 'default' => '#3858e9'],
+            'oyiso_show_admin_bar_menu' => ['type' => 'bool', 'group' => 'general', 'label' => '顶部工具栏入口', 'default' => true],
+            'oyiso_trust_proxy_headers' => ['type' => 'bool', 'group' => 'general', 'label' => '信任反向代理 IP', 'default' => false],
+            'oyiso_debug_logging' => ['type' => 'bool', 'group' => 'general', 'label' => '调试日志', 'default' => false],
+            'oyiso_delete_data_on_uninstall' => ['type' => 'bool', 'group' => 'general', 'label' => '卸载时清理数据', 'default' => false],
         ];
 
         if (class_exists('Oyiso_Compliance_Popup')) {
@@ -353,15 +362,6 @@ final class Oyiso_Settings_REST
         $schema['woo_notify'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '事件消息通知', 'default' => false];
         $schema['woo_new_order_email_html_archive'] = ['type' => 'bool', 'group' => 'notifications', 'label' => '订单截图转发', 'default' => false];
         $schema['woo_new_order_email_image_format'] = ['type' => 'enum', 'group' => 'notifications', 'label' => '订单截图图片格式', 'enum' => ['png', 'jpeg'], 'default' => 'png'];
-
-        // 插件常规设置
-        $schema['oyiso_admin_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '后台强调色', 'default' => '#3858e9'];
-        $schema['oyiso_storefront_accent_mode'] = ['type' => 'enum', 'group' => 'general', 'label' => '前台默认品牌色模式', 'enum' => ['follow_admin', 'custom'], 'default' => 'follow_admin'];
-        $schema['oyiso_storefront_accent_color'] = ['type' => 'hex_color', 'group' => 'general', 'label' => '前台默认品牌色', 'default' => '#3858e9'];
-        $schema['oyiso_show_admin_bar_menu'] = ['type' => 'bool', 'group' => 'general', 'label' => '顶部工具栏入口', 'default' => true];
-        $schema['oyiso_trust_proxy_headers'] = ['type' => 'bool', 'group' => 'general', 'label' => '信任反向代理 IP', 'default' => false];
-        $schema['oyiso_debug_logging'] = ['type' => 'bool', 'group' => 'general', 'label' => '调试日志', 'default' => false];
-        $schema['oyiso_delete_data_on_uninstall'] = ['type' => 'bool', 'group' => 'general', 'label' => '卸载时清理数据', 'default' => false];
 
         return $schema;
     }

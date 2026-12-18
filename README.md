@@ -47,19 +47,19 @@
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
 | 变体色块开关 | `oyiso_wc_variation_swatches_enabled` | 布尔值 |
-| 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`stay`/`drawer`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72）、`card_swatch_size`（18–56）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
+| 展示与外观配置 | `oyiso_wc_variation_swatches_options` | 对象：`single_enabled`、`single_show_selected`、`card_mode`（`hybrid`/`modal`/`off`）、`card_limit_mode`（`auto`/`fixed`）、`card_max_rows`（1–5）、`card_max_swatches`（0–99）、`card_primary_attribute`（空或 `pa_*`）、`card_update_image`、`modal_show_sku`、`after_add_to_cart`（`drawer`/`stay`/`redirect`）、`show_tooltip`、`tooltip_font_size`（10–20）、`default_style`（`auto_image`/`image_label`/`label`）、`swatch_image_size`、`oos_behavior`（`cross`/`blur`/`hide`）、`border_radius`（0–999）、`swatch_size`（20–72，默认 42）、`card_swatch_size`（18–56，默认 32）、`accent_mode`（`follow`/`custom`）、`accent_color`、`accent_text_mode`（`auto`/`custom`）、`accent_text_color` |
 | 网站合规弹窗开关 | `oyiso_compliance_popup_enabled` | 布尔值 |
-| 网站合规弹窗配置 | `oyiso_compliance_popup_options` | 对象：`age_enabled`、`age_minimum`（13–25）、`age_title`、`age_message`、`age_confirm_button`、`age_deny_button`、`age_deny_url`、`age_remember_days`（0–365）、`cookie_enabled`、`cookie_layout`（`card`/`banner`/`modal`）、`cookie_title`、`cookie_message`、`cookie_accept_button`、`cookie_reject_button`、`cookie_privacy_url`、`cookie_privacy_label`、`cookie_remember_days`（1–365）、`template`、`theme`（`light`/`dark`）、`accent`、`bypass_role`（`off`/`admin`/`logged_in`）、`excluded_pages`（页面 ID 字符串数组）、`seo_allow_bots` |
+| 网站合规弹窗配置 | `oyiso_compliance_popup_options` | 对象：`age_enabled`、`age_minimum`（13–25）、`age_title`、`age_message`、`age_confirm_button`、`age_deny_button`、`age_deny_url`、`age_remember_days`（0–365）、`cookie_enabled`、`cookie_layout`（`card`/`banner`/`modal`）、`cookie_title`、`cookie_message`、`cookie_accept_button`、`cookie_reject_button`、`cookie_privacy_url`、`cookie_privacy_label`、`cookie_remember_days`（1–365）、`template`、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`、`bypass_role`（`off`/`admin`/`logged_in`）、`excluded_pages`（页面 ID 字符串数组）、`seo_allow_bots` |
 
 #### 结账与配送
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
 | 结账弹窗开关 | `oyiso_wc_checkout_maintenance_enabled` | 布尔值 |
-| 结账弹窗配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`mode`（`block` 下单维护拦截 / `confirm` 下单前二次确认）、`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent`（HEX 色值）、`title`、`message`、`button`、`confirm_title`、`confirm_message`、`confirm_button`、`confirm_cancel_button` |
+| 结账弹窗配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`mode`（`block` 下单维护拦截 / `confirm` 下单前二次确认）、`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`（HEX 色值）、`title`、`message`、`button`、`confirm_title`、`confirm_message`、`confirm_button`、`confirm_cancel_button` |
 | 运输维护开关 | `oyiso_wc_shipping_maintenance_enabled` | 布尔值 |
 | 运输维护规则 | `oyiso_wc_shipping_maintenance_rules` | 对象数组：`{ method, enabled, mode: "hide"\|"disabled", message }` |
-| 结账表单国家定制 | `oyiso_wc_checkout_form_countries` | 国家代码数组（如 `["PL"]`） |
+| 结账表单定制 | `oyiso_wc_checkout_form_enabled`、`oyiso_wc_checkout_form_core_fields`、`oyiso_wc_checkout_form_custom_fields`、`oyiso_wc_checkout_form_countries` | 开关为布尔值；核心字段为字段规则对象、额外字段为自定义字段数组、国家预设为国家代码数组（如 `["PL"]`） |
 | 订单通知开关与格式 | `woo_notify`、`woo_new_order_email_html_archive`、`woo_new_order_email_image_format` | 前两项为布尔值，图片格式为 `png`/`jpeg`（密钥与接收端不通过 API 暴露） |
 
 #### 编辑器、扩展与浏览量
@@ -77,15 +77,17 @@
 | --- | --- | --- |
 | 基础安全防护 | `opt-disable-pingback`、`opt-disable-xmlrpc`、`opt-disable-file-edit`、`opt-checkout-input-protection` | 布尔值 |
 | 登录尝试限制 | `opt-limit-login`、`opt-login-max-attempts`（3–20）、`opt-login-window-minutes`（1–60）、`opt-login-lock-minutes`（1–1440） | 开关为布尔值，阈值为整数 |
-| 注册人机验证 | `opt-registration-captcha`、`oyiso_registration_captcha_options` | 开关为布尔值；配置对象含 `provider`（`builtin`/`turnstile`）、`builtin_mode`（`slider`/`math`）、`builtin_theme`、`builtin_accent`（十六进制强调色）、`language`（`site`/`auto`/语言代码）、`turnstile_site_key`（Secret Key 不通过 API 暴露）、`turnstile_theme`、`turnstile_size`、`turnstile_fail_open`、`wp_register`、`wc_register`、`wc_checkout_register`、`wp_login`、`lost_password`、`honeypot_enabled`、`min_submit_seconds`（0–15）、`rate_limit_enabled`、`rate_limit_max`（1–50）、`rate_limit_window_minutes`（5–1440） |
+| 注册人机验证 | `opt-registration-captcha`、`oyiso_registration_captcha_options` | 开关为布尔值；配置对象含 `provider`（`builtin`/`turnstile`）、`builtin_mode`（`click`/`slider`/`code`/`math`）、`builtin_theme`、`accent_mode`（`follow`/`custom`）、`builtin_accent`（十六进制强调色）、`language`（`site`/`auto`/语言代码）、`turnstile_site_key`（Secret Key 不通过 API 暴露）、`turnstile_theme`、`turnstile_size`、`turnstile_fail_open`、`wp_register`、`wc_register`、`wc_checkout_register`、`wp_login`、`lost_password`、`honeypot_enabled`、`min_submit_seconds`（0–15）、`rate_limit_enabled`、`rate_limit_max`（1–50）、`rate_limit_window_minutes`（5–1440） |
 | 屏蔽自动更新 | `opt-ban-wp-core-auto-update`、`opt-ban-wp-plugin-auto-update`、`opt-ban-wp-theme-auto-update` | 布尔值 |
 
-#### AI 助手基础设置
+#### AI 助手与插件常规设置
 
 | 功能 | 字段 | 类型 / 说明 |
 | --- | --- | --- |
-| 开关与入口 | `agent_enabled`、`agent_frontend` | 布尔值 |
-| 个性化偏好 | `agent_language`、`agent_reply_language`、`agent_reply_detail`、`agent_instructions` | 字符串（`reply_detail` 为 `concise`/`standard`/`detailed`；模型密钥与写入授权不通过 API 暴露） |
+| AI 助手开关与入口 | `agent_enabled`、`agent_frontend` | 布尔值 |
+| AI 个性化偏好 | `agent_language`、`agent_reply_language`、`agent_reply_detail`、`agent_instructions` | 字符串（`reply_detail` 为 `brief`/`standard`/`detailed`；模型密钥与写入授权不通过 API 暴露） |
+| 主题与品牌色 | `oyiso_admin_accent_color`、`oyiso_storefront_accent_mode`、`oyiso_storefront_accent_color` | 强调色为 HEX 色值，前台模式为 `follow_admin`/`custom` |
+| 工具栏与运维开关 | `oyiso_show_admin_bar_menu`、`oyiso_trust_proxy_headers`、`oyiso_debug_logging`、`oyiso_delete_data_on_uninstall` | 布尔值 |
 
 ### PATCH 示例
 

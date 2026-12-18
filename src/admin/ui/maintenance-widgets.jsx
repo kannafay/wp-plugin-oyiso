@@ -716,8 +716,24 @@ export function RestApiDocsWidget({ data }) {
     const [manualVisible, setManualVisible] = useState(false);
     const [statusText, setStatusText] = useState('');
     const [openGroups, setOpenGroups] = useState([]);
+    const [markdownReady, setMarkdownReady] = useState(() => typeof window.markdownit === 'function');
 
-    const parsed = useMemo(() => (missing ? null : parseMarkdownReference(markdown, endpoint)), [markdown, missing, endpoint]);
+    useEffect(() => {
+        if (markdownReady || missing) return undefined;
+        const check = () => {
+            if (typeof window.markdownit === 'function') {
+                setMarkdownReady(true);
+            }
+        };
+        check();
+        window.addEventListener('load', check);
+        return () => window.removeEventListener('load', check);
+    }, [markdownReady, missing]);
+
+    const parsed = useMemo(
+        () => (missing || !markdownReady ? null : parseMarkdownReference(markdown, endpoint)),
+        [markdown, missing, endpoint, markdownReady]
+    );
     const allGroupIds = useMemo(
         () => (parsed ? parsed.fieldSections.flatMap(section => section.groups.map(group => group.id)) : []),
         [parsed]
