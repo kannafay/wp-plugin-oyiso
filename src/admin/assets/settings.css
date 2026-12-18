@@ -1399,10 +1399,16 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     box-shadow: none;
 }
 
-.oyiso-overview-topbar .oyiso-overview-action:not(.oyiso-overview-action-primary):hover {
+.oyiso-overview-topbar .oyiso-overview-action:not(.oyiso-overview-action-primary):is(:hover, :focus:not(:focus-visible):hover) {
     border-color: transparent;
     background: var(--oyiso-muted);
     color: var(--oyiso-fg);
+}
+
+.oyiso-overview-topbar .oyiso-overview-action:not(.oyiso-overview-action-primary):focus-visible {
+    border-color: var(--oyiso-color-primary);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
 }
 
 .oyiso-overview-topbar .oyiso-overview-action-primary {
