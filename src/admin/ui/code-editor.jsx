@@ -694,6 +694,24 @@ function sanitizeVirtualStem(rawStem, lockedExt, fallbackStem = 'snippet') {
     return `${stem || safeFallback}.${ext}`;
 }
 
+function dedupeVirtualFilename(name, files, excludeId = null) {
+    const used = new Set(
+        files
+            .filter(item => item && item.id !== excludeId)
+            .map(item => String(item.name || '').toLowerCase())
+    );
+    if (!used.has(name.toLowerCase())) return name;
+    const { stem, ext } = splitVirtualFilename(name, 'snippet.html');
+    for (let n = 2; n <= 99; n += 1) {
+        const suffix = `-${n}`;
+        const maxBase = Math.max(1, 60 - ext.length - 1 - suffix.length);
+        const base = stem.slice(0, maxBase).trim() || 'snippet';
+        const candidate = `${base}${suffix}.${ext}`;
+        if (!used.has(candidate.toLowerCase())) return candidate;
+    }
+    return name;
+}
+
 function resolveFileModeMeta(filename, defaultMeta) {
     const name = String(filename || '').trim();
     const match = name.match(/\.([a-zA-Z0-9]+)$/);
@@ -988,6 +1006,11 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     const activeFileIdRef = useRef(activeFileId);
     const editingTabIdRef = useRef(editingTabId);
     const pendingDeleteRef = useRef(pendingDeleteFile);
+    const addMenuOpenRef = useRef(addMenuOpen);
+    const explorerAddMenuOpenRef = useRef(explorerAddMenuOpen);
+    const contextMenuStateRef = useRef(contextMenu);
+    const mobileExplorerOpenRef = useRef(mobileExplorerOpen);
+    const isNarrowWorkbenchRef = useRef(isNarrowWorkbench);
     const fieldRef = useRef(field);
     const metaRef = useRef(meta);
     const isMultiFileRef = useRef(isMultiFile);
@@ -1010,6 +1033,11 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     activeFileIdRef.current = activeFileId;
     editingTabIdRef.current = editingTabId;
     pendingDeleteRef.current = pendingDeleteFile;
+    addMenuOpenRef.current = addMenuOpen;
+    explorerAddMenuOpenRef.current = explorerAddMenuOpen;
+    contextMenuStateRef.current = contextMenu;
+    mobileExplorerOpenRef.current = mobileExplorerOpen;
+    isNarrowWorkbenchRef.current = isNarrowWorkbench;
     fieldRef.current = field;
     metaRef.current = meta;
     isMultiFileRef.current = isMultiFile;
@@ -1044,7 +1072,9 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
             hiddenRef.current.value = nextCombined;
             notifyChange(hiddenRef.current);
         }
-        const activeFile = nextFiles.find(item => item.id === activeFileIdRef.current) || nextFiles[0];
+        const activeFile = activeFileIdRef.current
+            ? nextFiles.find(item => item.id === activeFileIdRef.current) || null
+            : (multi ? null : (nextFiles[0] || null));
         syncStatsFromValue(activeContentOverride !== undefined ? activeContentOverride : (activeFile?.content ?? ''));
     }, [syncStatsFromValue]);
 
@@ -1160,22 +1190,25 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
             setSavedValue(currentCombined);
         }
         document.addEventListener('oyiso-settings-saved', onSettingsSaved);
-        document.addEventListener('oyiso-settings-restored', onSettingsSaved);
         return () => {
             document.removeEventListener('oyiso-settings-saved', onSettingsSaved);
-            document.removeEventListener('oyiso-settings-restored', onSettingsSaved);
         };
     }, [isReadOnly]);
 
     useEffect(() => {
         if (!revertEpoch || isReadOnly) return;
+        const isUndoOverride = Boolean(fieldRef.current?.__isUndoOverride);
         const restored = normalizeInitialFiles(fieldRef.current, metaRef.current, isMultiFileRef.current);
         docsMapRef.current.clear();
         filesRef.current = restored;
         setFiles(restored);
-        const savedSnap = cloneFiles(restored);
-        savedFilesRef.current = savedSnap;
-        setSavedFiles(savedSnap);
+        const combined = isMultiFileRef.current ? combineVirtualFiles(restored) : restored[0].content;
+        if (!isUndoOverride) {
+            const savedSnap = cloneFiles(restored);
+            savedFilesRef.current = savedSnap;
+            setSavedFiles(savedSnap);
+            setSavedValue(combined);
+        }
         const restoredTabIds = restored.map(item => item.id);
         openTabIdsRef.current = restoredTabIds;
         setOpenTabIds(restoredTabIds);
@@ -1186,9 +1219,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         setContextMenu(null);
         setContextMenuPos(null);
         setPendingDeleteFile(null);
-        const combined = isMultiFileRef.current ? combineVirtualFiles(restored) : restored[0].content;
         setCodeValue(combined);
-        setSavedValue(combined);
         if (hiddenRef.current) hiddenRef.current.value = combined;
         if (filesHiddenRef.current && isMultiFileRef.current) {
             filesHiddenRef.current.value = serializeFilesPayload(restored);
@@ -1359,7 +1390,21 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         document.body.style.overflow = 'hidden';
         function onKeyDown(event) {
             if (event.key === 'Escape') {
-                if (editingTabIdRef.current || pendingDeleteRef.current) return;
+                if (
+                    event.defaultPrevented
+                    || editingTabIdRef.current
+                    || pendingDeleteRef.current
+                    || addMenuOpenRef.current
+                    || explorerAddMenuOpenRef.current
+                    || contextMenuStateRef.current
+                ) {
+                    return;
+                }
+                if (isNarrowWorkbenchRef.current && mobileExplorerOpenRef.current) {
+                    event.preventDefault();
+                    setMobileExplorerOpen(false);
+                    return;
+                }
                 const cm = editorRef.current;
                 if (cm?.state?.completionActive) return;
                 if (cm?.getWrapperElement?.()?.querySelector('.CodeMirror-dialog')) return;
@@ -2052,6 +2097,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     }, []);
 
     const handleFormat = useCallback(() => {
+        if (isMultiFileRef.current && !activeFileIdRef.current) return;
         const cm = editorRef.current;
         if (!cm) return;
         cm.operation(() => {
@@ -2072,6 +2118,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     }, []);
 
     const handleSearch = useCallback(() => {
+        if (isMultiFileRef.current && !activeFileIdRef.current) return;
         const cm = editorRef.current;
         if (!cm) return;
         cm.focus();
@@ -2083,6 +2130,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
             externalOnCopy();
             return;
         }
+        if (isMultiFileRef.current && !activeFileIdRef.current) return;
         const value = readCurrentValue();
         if (!value) return;
         const ok = await copyTextToClipboard(value);
@@ -2093,6 +2141,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     }, [externalOnCopy, readCurrentValue]);
 
     const handleClear = useCallback(() => {
+        if (isMultiFileRef.current && !activeFileIdRef.current) return;
         const cm = editorRef.current;
         if (cm) {
             cm.setValue('');
@@ -2723,7 +2772,8 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         setEditingTabId(null);
         if (!current) return;
         const { stem: fallbackStem, ext: lockedExt } = splitVirtualFilename(current.name, metaRef.current.filename);
-        const nextName = sanitizeVirtualStem(editingStem, lockedExt, fallbackStem);
+        const rawNextName = sanitizeVirtualStem(editingStem, lockedExt, fallbackStem);
+        const nextName = dedupeVirtualFilename(rawNextName, filesRef.current, targetId);
         if (nextName === current.name) return;
         const nextFiles = filesRef.current.map(file => (
             file.id === targetId ? { ...file, name: nextName } : file
@@ -3636,17 +3686,18 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                         <div className="oyiso-code-editor-actions">
                             {hasCodeMirror ? (
                                 <>
-                                    <EditorToolButton label="查找 (Ctrl+F)" onClick={handleSearch}>
+                                    <EditorToolButton label="查找 (Ctrl+F)" disabled={!hasOpenEditor} onClick={handleSearch}>
                                         <Search size={13.5} strokeWidth={1.85} aria-hidden="true" />
                                     </EditorToolButton>
                                     {!isReadOnly ? (
-                                        <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={stats.empty || isLocked} onClick={handleFormat}>
+                                        <EditorToolButton label="自动缩进 (Shift+Alt+F)" disabled={!hasOpenEditor || stats.empty || isLocked} onClick={handleFormat}>
                                             <WandSparkles size={13.5} strokeWidth={1.85} aria-hidden="true" />
                                         </EditorToolButton>
                                     ) : null}
                                     <EditorToolButton
                                         label={wrap ? '关闭自动换行' : '开启自动换行'}
                                         active={wrap}
+                                        disabled={!hasOpenEditor}
                                         onClick={() => setWrap(prev => !prev)}
                                     >
                                         <WrapText size={13.5} strokeWidth={1.85} aria-hidden="true" />
@@ -3666,7 +3717,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
                             <EditorToolButton
                                 label={copied ? '已复制' : '复制代码'}
-                                disabled={stats.empty}
+                                disabled={!hasOpenEditor || stats.empty}
                                 copied={copied}
                                 extraProps={copyExtraProps}
                                 onClick={handleCopy}
@@ -3680,7 +3731,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                 <EditorToolButton
                                     label={isMultiFile && files.length > 1 ? '清空当前文件' : '清空代码'}
                                     danger
-                                    disabled={stats.empty || isLocked}
+                                    disabled={!hasOpenEditor || stats.empty || isLocked}
                                     onClick={handleClear}
                                 >
                                     <Trash2 size={13.5} strokeWidth={1.85} aria-hidden="true" />
@@ -3720,7 +3771,17 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                         {!hasOpenEditor ? (
                             <div className="oyiso-code-editor-empty-pane" data-code-empty-pane="">
                                 <FolderOpen size={22} strokeWidth={1.5} aria-hidden="true" />
-                                <span>从左侧目录选择文件开始编辑</span>
+                                <span>从目录中选择文件开始编辑</span>
+                                {!explorerOpen ? (
+                                    <button
+                                        type="button"
+                                        className="oyiso-code-editor-empty-btn"
+                                        data-code-empty-open-explorer=""
+                                        onClick={handleToggleExplorer}
+                                    >
+                                        打开目录
+                                    </button>
+                                ) : null}
                             </div>
                         ) : null}
                     </div>
@@ -3729,11 +3790,13 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
 
             <div className="oyiso-code-editor-status">
                 <div className="oyiso-code-editor-status-left">
-                    {isReadOnly ? (
+                    {isLocked ? (
                         <span className="oyiso-code-editor-readonly">
                             <Lock size={11.5} strokeWidth={2} aria-hidden="true" />
                             <span>只读</span>
                         </span>
+                    ) : !hasOpenEditor ? (
+                        <span className="oyiso-code-editor-stat">未打开文件</span>
                     ) : hasLintIssues ? (
                         <button
                             type="button"
@@ -3766,18 +3829,22 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                     {isMultiFile && files.length > 1 ? (
                         <span className="oyiso-code-editor-stat">{files.length} 个文件</span>
                     ) : null}
-                    <span className="oyiso-code-editor-stat">
-                        行 {cursor.line}, 列 {cursor.col}
-                        {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
-                    </span>
-                    <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
-                    {!isReadOnly ? (
+                    {hasOpenEditor ? (
                         <>
-                            <span className="oyiso-code-editor-stat">Spaces: 2</span>
-                            <span className="oyiso-code-editor-stat">UTF-8</span>
+                            <span className="oyiso-code-editor-stat">
+                                行 {cursor.line}, 列 {cursor.col}
+                                {cursor.selected > 0 ? ` (已选 ${cursor.selected})` : ''}
+                            </span>
+                            <span className="oyiso-code-editor-stat">共 {stats.lines} 行</span>
+                            {!isReadOnly ? (
+                                <>
+                                    <span className="oyiso-code-editor-stat">Spaces: 2</span>
+                                    <span className="oyiso-code-editor-stat">UTF-8</span>
+                                </>
+                            ) : null}
+                            <span className="oyiso-code-editor-stat">{activeMeta.lang}</span>
                         </>
                     ) : null}
-                    <span className="oyiso-code-editor-stat">{activeMeta.lang}</span>
                     {!fullscreen ? (
                         <span
                             className="oyiso-code-editor-resize"

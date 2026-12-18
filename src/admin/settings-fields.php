@@ -240,6 +240,16 @@ final class Oyiso_Admin_Settings_Fields
             printf('<h2 class="oyiso-settings-heading">%s</h2>', wp_kses_post($field['content'] ?? ''));
             return;
         }
+        if (
+            $type === 'code_editor'
+            && !empty($field['settings']['requireUnfilteredHtml'])
+            && function_exists('wp_get_current_user')
+            && !current_user_can('unfiltered_html')
+        ) {
+            $field['attributes'] = is_array($field['attributes'] ?? null) ? $field['attributes'] : [];
+            $field['attributes']['disabled'] = true;
+            $field['desc'] = trim((string) ($field['desc'] ?? '')) . ' 当前账号缺少 unfiltered_html 权限，已锁定为只读。';
+        }
         $key = 'oyiso-setting-' . ++$this->sequence;
         $name = self::name($field, $prefix);
         $id = $field['id'] ?? '';

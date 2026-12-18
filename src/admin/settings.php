@@ -261,7 +261,8 @@ final class Oyiso_Admin_Settings
         $security_on = (int) $on('opt-disable-pingback') + (int) $on('opt-disable-xmlrpc') + (int) $on('opt-disable-file-edit') + (int) $on('opt-limit-login') + (int) $on('opt-checkout-input-protection') + (int) $on('opt-registration-captcha');
         $setBadge('wp-optimize/security', $security_on . '/6 已开启', $security_on >= 3 ? 'success' : ($security_on > 0 ? 'warning' : 'neutral'));
 
-        $has_custom_code = $on('oyiso_custom_code_head') || $on('oyiso_custom_code_footer');
+        $has_custom_code = trim((string) ($values['oyiso_custom_code_head'] ?? '')) !== ''
+            || trim((string) ($values['oyiso_custom_code_footer'] ?? '')) !== '';
         $setBadge('code-analytics/custom-code', $has_custom_code ? '已注入' : '未配置', $has_custom_code ? 'default' : 'neutral');
 
         $maint_alerts = [];
@@ -2876,6 +2877,9 @@ final class Oyiso_Admin_Settings
             $options = Oyiso_General_Settings::syncStorefrontBrandTargets($options, $previousOptions);
         }
         $options = apply_filters('oyiso_settings_save', $options);
+        if (function_exists('oyiso_protect_custom_code_option')) {
+            $options = oyiso_protect_custom_code_option($options, $previousOptions);
+        }
         if (!update_option(self::OPTION, $options) && get_option(self::OPTION) !== $options) {
             return new WP_Error('oyiso_settings_write', '设置保存失败，请重试。', ['status' => 500]);
         }

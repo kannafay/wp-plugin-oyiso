@@ -4755,7 +4755,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 .oyiso-code-editor-explorer {
     position: relative;
     flex: none;
-    inline-size: var(--oyiso-code-explorer-width, 204px);
+    inline-size: min(var(--oyiso-code-explorer-width, 204px), max(148px, calc(100cqi - 360px)));
     border: 1px solid var(--cm-border);
     border-radius: 8px;
     background: var(--cm-sidebar);
@@ -4781,7 +4781,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 .oyiso-code-editor-explorer-inner {
     position: absolute;
     inset: 0;
-    inline-size: var(--oyiso-code-explorer-width, 204px);
+    inline-size: min(var(--oyiso-code-explorer-width, 204px), max(148px, calc(100cqi - 360px)));
     display: flex;
     flex-direction: column;
     min-block-size: 0;
@@ -5815,12 +5815,33 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 10px;
     background: var(--cm-bg);
     color: var(--cm-muted);
     font-family: var(--oyiso-font-sans);
     font-size: 13px;
     user-select: none;
+}
+
+.oyiso-code-editor-empty-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--cm-border);
+    border-radius: 6px;
+    background: var(--cm-bar);
+    color: var(--cm-tab-active-fg);
+    font-family: var(--oyiso-font-sans);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.oyiso-code-editor-empty-btn:hover {
+    border-color: var(--cm-tree-focus-border);
+    background: var(--cm-tree-hover);
 }
 
 .oyiso-code-editor-surface {

@@ -89,6 +89,9 @@ final class Oyiso_Plugin_Backup
                     $data = $filtered;
                 }
             }
+            if (function_exists('oyiso_protect_custom_code_option')) {
+                $data = oyiso_protect_custom_code_option($data, $previous);
+            }
             if (!update_option('oyiso', $data) && (!function_exists('get_option') || get_option('oyiso') !== $data)) {
                 return new WP_Error('oyiso_backup_save', '配置保存失败，请稍后重试。', ['status' => 500]);
             }

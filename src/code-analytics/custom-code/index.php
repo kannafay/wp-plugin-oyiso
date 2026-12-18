@@ -48,6 +48,42 @@ function oyiso_custom_code_sanitize_filename(string $name, string $fallback = 's
 }
 
 /**
+ * Ensure virtual filenames are unique (case-insensitive) within a single editor list.
+ *
+ * @param array<string, bool> $seenNames
+ */
+function oyiso_custom_code_dedupe_filename(string $name, array &$seenNames): string
+{
+    $lower = strtolower($name);
+    if (!isset($seenNames[$lower])) {
+        $seenNames[$lower] = true;
+        return $name;
+    }
+    $ext = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
+    if (!in_array($ext, OYISO_CUSTOM_CODE_ALLOWED_EXTS, true)) {
+        $ext = 'html';
+    }
+    $stem = (string) pathinfo($name, PATHINFO_FILENAME);
+    $stem = trim(str_replace('.', '', $stem));
+    if ($stem === '') {
+        $stem = 'snippet';
+    }
+    for ($n = 2; $n <= 99; $n++) {
+        $suffix = '-' . $n;
+        $maxBase = max(1, 60 - strlen($ext) - 1 - strlen($suffix));
+        $base = function_exists('mb_substr') ? mb_substr($stem, 0, $maxBase, 'UTF-8') : substr($stem, 0, $maxBase);
+        $candidate = (trim($base) !== '' ? trim($base) : 'snippet') . $suffix . '.' . $ext;
+        $candidateLower = strtolower($candidate);
+        if (!isset($seenNames[$candidateLower])) {
+            $seenNames[$candidateLower] = true;
+            return $candidate;
+        }
+    }
+    $seenNames[$lower] = true;
+    return $name;
+}
+
+/**
  * Normalize virtual files list from JSON string or PHP array.
  *
  * @return list<array{id: string, name: string, content: string}>
@@ -72,6 +108,7 @@ function oyiso_custom_code_sanitize_files(mixed $raw, string $defaultFilename = 
 
     $files = [];
     $seenIds = [];
+    $seenNames = [];
     $index = 0;
 
     foreach ($raw as $entry) {
@@ -98,6 +135,7 @@ function oyiso_custom_code_sanitize_files(mixed $raw, string $defaultFilename = 
             is_scalar($entry['name'] ?? null) ? (string) $entry['name'] : '',
             $fallbackName
         );
+        $name = oyiso_custom_code_dedupe_filename($name, $seenNames);
 
         $content = is_scalar($entry['content'] ?? null) ? (string) $entry['content'] : '';
         $content = str_replace(["\r\n", "\r"], "\n", $content);
@@ -236,6 +274,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                     'filename' => 'head.html',
                                     'multiFile' => true,
                                     'height' => 560,
+                                    'requireUnfilteredHtml' => true,
                                     'filesOption' => 'oyiso_custom_code_head_files',
                                     'placeholder' => '<!-- 在此输入注入到 <head> 的 Meta、CSS 或统计脚本 -->',
                                 ],
@@ -257,6 +296,7 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                                     'filename' => 'footer.html',
                                     'multiFile' => true,
                                     'height' => 560,
+                                    'requireUnfilteredHtml' => true,
                                     'filesOption' => 'oyiso_custom_code_footer_files',
                                     'placeholder' => '<!-- 在此输入注入到 </body> 前的延迟脚本或 HTML -->',
                                 ],
@@ -269,12 +309,12 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
     ]);
 }
 
-// 自定义代码仅在前端输出（多虚拟文件保存时已按页签顺序合并为单份输出）
+// 自定义代码仅在前端输出（多虚拟文件保存时已按目录顺序合并为单份输出）
 $custom_head = is_string($options['oyiso_custom_code_head'] ?? null) ? $options['oyiso_custom_code_head'] : '';
 if ($custom_head === '' && !empty($options['oyiso_custom_code_head_files']) && is_array($options['oyiso_custom_code_head_files'])) {
     $custom_head = oyiso_custom_code_combine_files($options['oyiso_custom_code_head_files']);
 }
-if (!is_admin() && $custom_head !== '') {
+if (!is_admin() && trim($custom_head) !== '') {
     add_action('wp_head', function () use ($custom_head) {
         echo $custom_head;
     }, 99);
@@ -284,7 +324,7 @@ $custom_footer = is_string($options['oyiso_custom_code_footer'] ?? null) ? $opti
 if ($custom_footer === '' && !empty($options['oyiso_custom_code_footer_files']) && is_array($options['oyiso_custom_code_footer_files'])) {
     $custom_footer = oyiso_custom_code_combine_files($options['oyiso_custom_code_footer_files']);
 }
-if (!is_admin() && $custom_footer !== '') {
+if (!is_admin() && trim($custom_footer) !== '') {
     add_action('wp_footer', function () use ($custom_footer) {
         echo $custom_footer;
     }, 99);

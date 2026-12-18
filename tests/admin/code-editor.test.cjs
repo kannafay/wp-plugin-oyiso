@@ -1460,4 +1460,55 @@ test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves
     await flush();
     assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '204px', 'double-clicking sash resets width to default 204px');
     assert.equal(footerShell.style.getPropertyValue('--oyiso-code-explorer-width'), '204px', 'double-click reset syncs to sibling Footer editor');
+
+    // Audit regressions: duplicate rename auto-deduplicates, closing all tabs disables editor actions & shows open-explorer CTA,
+    // and Escape in fullscreen does not exit while add-file menu is open
+    headShell.querySelector('[data-code-explorer-add]').click();
+    await flush();
+    document.querySelector('[data-code-explorer-add-type="html"]').click();
+    await flush();
+    const dupRenameInput = headShell.querySelector('[data-code-tab-rename]');
+    const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    nativeSetter.call(dupRenameInput, 'head');
+    dupRenameInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await flush();
+    dupRenameInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+    assert.deepEqual(
+        [...headShell.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),
+        ['head.html', 'head-2.html'],
+        'renaming to an existing filename deduplicates cleanly to head-2.html'
+    );
+
+    // Close all open tabs -> empty pane disables Clear/Search/Copy/Format and shows 未打开文件; collapsing explorer shows 打开目录 CTA
+    while (headShell.querySelector('[data-code-tab-close]')) {
+        headShell.querySelector('[data-code-tab-close]').click();
+        await flush();
+    }
+    assert.ok(headShell.querySelector('[data-code-empty-pane]'), 'closing all tabs reveals empty pane');
+    assert.equal(headShell.querySelector('[aria-label="查找 (Ctrl+F)"]').disabled, true, 'Search disabled when no tab open');
+    assert.equal(headShell.querySelector('[aria-label="复制代码"]').disabled, true, 'Copy disabled when no tab open');
+    assert.equal(headShell.querySelector('[aria-label="清空当前文件"]').disabled, true, 'Clear disabled when no tab open');
+    assert.match(headShell.querySelector('.oyiso-code-editor-status-left').textContent, /未打开文件/);
+
+    headShell.querySelector('[data-code-explorer-toggle]').click();
+    await flush();
+    const openExplorerBtn = headShell.querySelector('[data-code-empty-open-explorer]');
+    assert.ok(openExplorerBtn, 'empty pane offers 打开目录 button when Explorer is hidden');
+    openExplorerBtn.click();
+    await flush();
+    assert.equal(headShell.querySelector('[data-code-explorer]').getAttribute('data-open'), 'true', 'clicking 打开目录 reopens Explorer');
+
+    // Fullscreen Escape guard: opening + menu in fullscreen and pressing Escape keeps fullscreen active
+    headShell.querySelector('[aria-label="全屏编辑 (F11)"]').click();
+    await flush();
+    const portalShell = document.querySelector('.oyiso-code-editor-portal .oyiso-code-editor.is-fullscreen');
+    assert.ok(portalShell, 'enters fullscreen portal');
+    portalShell.querySelector('[data-code-tab-add]').click();
+    await flush();
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await flush();
+    assert.ok(document.querySelector('.oyiso-code-editor-portal .oyiso-code-editor.is-fullscreen'), 'Escape while add menu is open must not exit fullscreen');
+    portalShell.querySelector('[aria-label="退出全屏 (Esc)"]').click();
+    await flush();
 });

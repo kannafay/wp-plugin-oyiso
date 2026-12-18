@@ -158,4 +158,35 @@ $check(
     'Head panel is visible by default while Footer panel starts hidden until switched.'
 );
 
+// 7. Duplicate virtual filenames deduplicate cleanly (case-insensitive)
+$deduped = oyiso_custom_code_sanitize_files([
+    ['id' => 'f1', 'name' => 'head.html', 'content' => '<!-- 1 -->'],
+    ['id' => 'f2', 'name' => 'HEAD.html', 'content' => '<!-- 2 -->'],
+    ['id' => 'f3', 'name' => 'head.html', 'content' => '<!-- 3 -->'],
+], 'head.html');
+$check(
+    array_column($deduped, 'name') === ['head.html', 'HEAD-2.html', 'head-3.html'],
+    'Deduplicates duplicate virtual filenames case-insensitively on sanitize.'
+);
+
+// 8. Users lacking unfiltered_html receive disabled read-only editors at render time
+wp_set_current_user(0);
+$lockedRenderer = new Oyiso_Admin_Settings_Fields();
+ob_start();
+$lockedRenderer->renderPage($section['fields'], $savedSample, Oyiso_Admin_Settings::OPTION);
+$lockedHtml = (string) ob_get_clean();
+$lockedControls = [];
+foreach ($lockedRenderer->controls() as $ctrl) {
+    if (!empty($ctrl['id'])) {
+        $lockedControls[$ctrl['id']] = $ctrl;
+    }
+}
+$check(
+    !empty($lockedControls['oyiso_custom_code_head']['attributes']['disabled'])
+    && !empty($lockedControls['oyiso_custom_code_footer']['attributes']['disabled'])
+    && str_contains($lockedHtml, '已锁定为只读'),
+    'Locks Head and Footer code editors as read-only for users without unfiltered_html.'
+);
+wp_set_current_user(1);
+
 echo "OK: {$passed} custom code virtual-file checks passed.\n";

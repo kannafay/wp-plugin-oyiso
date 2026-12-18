@@ -2612,6 +2612,7 @@ function Settings({ schema, config, form }) {
                 : nextField.value;
             nextOverrides[field.key] = {
                 value,
+                __isUndoOverride: true,
                 ...(nextField.widget_data ? { widget_data: nextField.widget_data } : {}),
                 ...(Object.prototype.hasOwnProperty.call(nextField, 'files_value') ? { files_value: nextField.files_value } : {}),
             };
