@@ -19,7 +19,7 @@ const settle = async (ms = 20) => {
     for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
 
-function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraTabs = [], extraHtml = '', extraSections = '', extraSchema = {}, workspaceScroll = false } = {}) {
+function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extraMenu = [], extraFields = [], extraTabs = [], extraHtml = '', extraSections = '', extraSchema = {}, workspaceScroll = false, initialStorage = {} } = {}) {
     const schema = {
         version: '2.0.0',
         menu: [{
@@ -206,6 +206,10 @@ function createFixture(t, { initialContentHeight = 220, innerHeight = 860, extra
     Object.defineProperty(content, 'offsetHeight', { configurable: true, get: () => contentHeight });
 
     window.addEventListener('resize', () => resizeCalls.push(Date.now()));
+
+    for (const [k, v] of Object.entries(initialStorage)) {
+        window.localStorage.setItem(k, String(v));
+    }
 
     for (const source of reactScripts) window.eval(source);
     window.eval(settingsScript);
@@ -3000,10 +3004,11 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1,400.00 zł'));
     assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('14'));
 
-    // Switch unified range to 今日 and verify KPIs + hourly chart update together
+    // Switch unified range to 今日 and verify KPIs + hourly chart update together and persist in localStorage
     pickRange('今日').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'today');
+    assert.equal(f.window.localStorage.getItem('oyiso_overview_range'), 'today');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('350.00 zł'));
     assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('2'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('今日分时销售额'));
@@ -3015,6 +3020,7 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     await settle();
 
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'days30');
+    assert.equal(f.window.localStorage.getItem('oyiso_overview_range'), 'days30');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('1,860.00 zł'));
     assert.ok(storeCard.querySelector('[data-metric="orders"]').textContent.includes('37'));
     assert.ok(chartsWrap.querySelector('.oyiso-sales-charts-range').textContent.includes('11/11 – 12/10'));
@@ -3043,6 +3049,7 @@ test('overview sales charts render shadcn area, ranking, daily product sales, sk
     pickRange('全部').click();
     await settle();
     assert.equal(chartsWrap.getAttribute('data-chart-range'), 'all');
+    assert.equal(f.window.localStorage.getItem('oyiso_overview_range'), 'all');
     assert.ok(storeCard.querySelector('[data-metric="revenue"]').textContent.includes('100,000.00 zł'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="revenue"]').textContent.includes('累计销售额'));
     assert.ok(chartsWrap.querySelector('[data-sales-chart="products"]').textContent.includes('产品总销量排名'));
@@ -3506,6 +3513,62 @@ test('overview chart entrance animation does not restart when rapidly switching 
     pickTab('文章').click();
     await settle(50);
     assert.equal(getRevealProgress(postWrap), Infinity, 'completed post chart must not replay reveal animation on tab switch');
+});
+
+test('overview range restores saved localStorage choice and falls back to 7 days on invalid stored value', async t => {
+    const mkView = total => ({
+        rangeSpan: '12/12 – 12/18',
+        cumulative: false,
+        totalViews: total,
+        totalViewsFormatted: String(total),
+        points: [{ date: '2026-12-18', label: '12/18', views: total, viewsFormatted: String(total) }],
+        ranking: [],
+        rankingTotal: 0,
+        hasMore: false,
+    });
+    const overview = {
+        woocommerceActive: false,
+        posts: {
+            published: 5,
+            draft: 0,
+            viewsEnabled: true,
+            viewsAnalytics: {
+                today: mkView(12),
+                days7: mkView(70),
+                days30: mkView(300),
+                all: mkView(900),
+            },
+            links: { all: '#all' },
+        },
+        labels: {},
+        badges: {},
+        alerts: [],
+        environment: { items: [] },
+    };
+
+    const restored = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: { overview },
+        initialStorage: { oyiso_overview_range: 'days30' },
+    });
+    await settle();
+    assert.equal(
+        restored.document.querySelector('[data-oyiso-views-analytics="post"]').getAttribute('data-views-range'),
+        'days30',
+        'stored localStorage range should be restored on load'
+    );
+
+    const invalid = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: { overview },
+        initialStorage: { oyiso_overview_range: 'invalid_range' },
+    });
+    await settle();
+    assert.equal(
+        invalid.document.querySelector('[data-oyiso-views-analytics="post"]').getAttribute('data-views-range'),
+        'days7',
+        'invalid localStorage range should fall back to default 7 days'
+    );
 });
 
 test('VariablePreview renders live template preview, reacts to chip insert, cleans dashes, and uses fallback when empty', async t => {

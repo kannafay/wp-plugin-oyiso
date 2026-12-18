@@ -35,6 +35,19 @@ const SALES_RANGE_ORDER = ['today', 'days7', 'days30', 'weeks12', 'months12', 'a
 
 const LEGACY_PERIOD_ORDER = ['today', 'days7', 'days30', 'month'];
 
+const OVERVIEW_RANGE_STORAGE_KEY = 'oyiso_overview_range';
+const OVERVIEW_RANGE_ALLOWED = new Set([...SALES_RANGE_ORDER, ...LEGACY_PERIOD_ORDER]);
+
+function readStoredOverviewRange(fallback) {
+    try {
+        const raw = window.localStorage?.getItem(OVERVIEW_RANGE_STORAGE_KEY);
+        if (typeof raw === 'string' && OVERVIEW_RANGE_ALLOWED.has(raw)) {
+            return raw;
+        }
+    } catch { /* ignore storage errors */ }
+    return fallback;
+}
+
 const CHART_RANGE_META = {
     today: {
         label: '今日',
@@ -1496,12 +1509,20 @@ function SiteDataCard({
     }, [store, products, posts, pages, productsAlerts, postsAlerts]);
 
     const [selectedTab, setSelectedTab] = useState(() => tabs[0]?.value || '');
-    const [selectedRange, setSelectedRange] = useState(() => getDefaultSalesRange(store));
+    const [selectedRange, setSelectedRange] = useState(() => readStoredOverviewRange(getDefaultSalesRange(store)));
+
+    const handleRangeChange = useCallback(nextRange => {
+        if (typeof nextRange !== 'string' || !OVERVIEW_RANGE_ALLOWED.has(nextRange)) return;
+        setSelectedRange(nextRange);
+        try {
+            window.localStorage?.setItem(OVERVIEW_RANGE_STORAGE_KEY, nextRange);
+        } catch { /* ignore storage errors */ }
+    }, []);
 
     const salesRangeItems = useMemo(() => getAvailableSalesRangeItems(store), [store]);
     const activeSalesRange = salesRangeItems.some(item => item.value === selectedRange)
         ? selectedRange
-        : (salesRangeItems[0]?.value || 'days7');
+        : (salesRangeItems.find(item => item.value === 'days7')?.value || salesRangeItems[0]?.value || 'days7');
 
     if (!tabs.length) return null;
 
@@ -1548,7 +1569,7 @@ function SiteDataCard({
                     <SettingsSegmentedControl
                         items={activeRangeItems}
                         value={activeRangeValue}
-                        onValueChange={setSelectedRange}
+                        onValueChange={handleRangeChange}
                         ariaLabel={activeKey === 'sales' ? '销售统计周期' : '浏览量统计周期'}
                         size="sm"
                         className="oyiso-overview-range-control"
