@@ -3373,6 +3373,141 @@ test('overview hides Sales and Products tabs without WooCommerce and supports de
     assert.equal(f.document.querySelector('.oyiso-settings-tooltip'), null, 'self-explanatory AutoRefreshControl button does not pop a tooltip');
 });
 
+test('overview chart entrance animation does not restart when rapidly switching tabs mid-animation', async t => {
+    const mkPoints = scale => Array.from({ length: 7 }, (_, idx) => ({
+        date: `2026-12-1${idx + 2}`,
+        label: `12/1${idx + 2}`,
+        views: (idx + 1) * scale,
+        viewsFormatted: String((idx + 1) * scale),
+    }));
+    const mkEntity = scale => ({
+        published: 8,
+        draft: 2,
+        viewsEnabled: true,
+        viewsAnalytics: {
+            days7: {
+                rangeSpan: '12/12 – 12/18',
+                cumulative: false,
+                totalViews: 28 * scale,
+                totalViewsFormatted: String(28 * scale),
+                points: mkPoints(scale),
+                ranking: [],
+                rankingTotal: 0,
+                hasMore: false,
+            },
+        },
+        links: { all: '#all' },
+    });
+
+    const f = createFixture(t, {
+        extraSections: '<section class="oyiso-settings-section" data-section-id="overview" hidden></section>',
+        extraSchema: {
+            overview: {
+                woocommerceActive: false,
+                posts: mkEntity(10),
+                pages: mkEntity(5),
+                labels: {},
+                badges: {},
+                alerts: [],
+                environment: { items: [] },
+            },
+        },
+    });
+
+    f.window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientWidth', {
+        configurable: true,
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 520;
+        },
+    });
+    Object.defineProperty(f.window.HTMLElement.prototype, 'clientHeight', {
+        configurable: true,
+        get() {
+            if (!this.classList?.contains('oyiso-chart')) return 0;
+            return this.closest('[hidden]') ? 0 : 232;
+        },
+    });
+
+    f.window.location.hash = '#tab=overview';
+    f.window.dispatchEvent(new f.window.Event('hashchange'));
+    for (let i = 0; i < 20; i++) {
+        await settle(25);
+        f.triggerResizeAll();
+        if (f.document.querySelector('[data-oyiso-views-analytics="post"] svg.recharts-surface .recharts-area-curve')) {
+            break;
+        }
+    }
+
+    const storeCard = f.document.querySelector('[data-oyiso-store-overview]');
+    assert.ok(storeCard);
+    const pickTab = label => [...storeCard.querySelectorAll('.oyiso-store-card-title [role="tab"]')].find(btn => btn.textContent.trim() === label);
+
+    const postWrap = storeCard.querySelector('[data-oyiso-views-analytics="post"]');
+    const getRevealProgress = wrap => {
+        const rect = wrap?.querySelector('.recharts-area clipPath rect');
+        if (!rect) return Infinity;
+        return Number(rect.getAttribute('width') || 0);
+    };
+
+    // Let the first intro animation advance clearly past animationBegin (80ms) while still mid-flight (< 720ms)
+    await settle(240);
+    const midPostW = getRevealProgress(postWrap);
+    assert.ok(Number.isFinite(midPostW) && midPostW > 20, `post chart reveal clip should be mid-flight (got width=${midPostW})`);
+
+    // Switch to 页面 for the first time and let its animation enter mid-flight too
+    pickTab('页面').click();
+    await settle(40);
+    f.triggerResizeAll();
+    const pageWrap = storeCard.querySelector('[data-oyiso-views-analytics="page"]');
+    for (let i = 0; i < 10; i++) {
+        if (pageWrap?.querySelector('svg.recharts-surface .recharts-area-curve')) break;
+        await settle(20);
+        f.triggerResizeAll();
+    }
+    await settle(200);
+    const midPageW = getRevealProgress(pageWrap);
+    assert.ok(Number.isFinite(midPageW) && midPageW > 20, `page chart reveal clip should be mid-flight (got width=${midPageW})`);
+
+    // Rapidly toggle back and forth while animations are still in progress; reveal width must never reset toward 0
+    pickTab('文章').click();
+    await settle(40);
+    const afterPostReturnW = getRevealProgress(postWrap);
+    assert.ok(
+        afterPostReturnW >= midPostW - 1,
+        `rapidly switching tabs must not restart the in-flight post animation (before=${midPostW}, after=${afterPostReturnW})`
+    );
+
+    pickTab('页面').click();
+    await settle(40);
+    const afterPageReturnW = getRevealProgress(pageWrap);
+    assert.ok(
+        afterPageReturnW >= midPageW - 1,
+        `rapidly switching tabs must not restart the in-flight page animation (before=${midPageW}, after=${afterPageReturnW})`
+    );
+
+    pickTab('文章').click();
+    await settle(40);
+    const afterSecondPostW = getRevealProgress(postWrap);
+    assert.ok(
+        afterSecondPostW >= afterPostReturnW - 1,
+        `repeated rapid tab switches must keep advancing post animation without reset (prev=${afterPostReturnW}, next=${afterSecondPostW})`
+    );
+
+    // Wait for both animations to complete (clipPath removed) and verify switching tabs never replays them
+    await settle(750);
+    assert.equal(getRevealProgress(postWrap), Infinity, 'post chart entrance animation should complete and remove reveal clip');
+    assert.equal(getRevealProgress(pageWrap), Infinity, 'page chart entrance animation should complete and remove reveal clip');
+
+    pickTab('页面').click();
+    await settle(50);
+    assert.equal(getRevealProgress(pageWrap), Infinity, 'completed page chart must not replay reveal animation on tab switch');
+    pickTab('文章').click();
+    await settle(50);
+    assert.equal(getRevealProgress(postWrap), Infinity, 'completed post chart must not replay reveal animation on tab switch');
+});
+
 test('VariablePreview renders live template preview, reacts to chip insert, cleans dashes, and uses fallback when empty', async t => {
     const f = createFixture(t, {
         extraFields: [{

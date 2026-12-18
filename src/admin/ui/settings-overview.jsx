@@ -143,6 +143,14 @@ const AUTO_REFRESH_OPTIONS = [
     { value: 0, label: '关闭自动刷新', shortLabel: '关闭' },
 ];
 
+const CHART_MARGIN = { top: 10, right: 12, left: 0, bottom: 0 };
+const CHART_DOMAIN_AUTO = [0, 'auto'];
+const REVENUE_DOMAIN_EMPTY = [0, 100];
+const VIEWS_DOMAIN_EMPTY = [0, 10];
+const CHART_TOOLTIP_CURSOR = { stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' };
+const REVENUE_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' };
+const VIEWS_ACTIVE_DOT = { r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-views)' };
+
 const REVENUE_CHART_CONFIG = {
     revenue: {
         label: '销售额',
@@ -296,7 +304,20 @@ function SalesChartsPanel({ store, rangeKey }) {
     const reducedMotion = typeof window !== 'undefined'
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const [revenueAnimDone, setRevenueAnimDone] = useState(reducedMotion);
+    const revenueAnimStartedRef = useRef(reducedMotion);
     const [visibleLimitByRange, setVisibleLimitByRange] = useState({});
+
+    const handleRevenueAnimStart = useCallback(() => {
+        if (revenueAnimStartedRef.current) {
+            setRevenueAnimDone(true);
+            return;
+        }
+        revenueAnimStartedRef.current = true;
+    }, []);
+    const handleRevenueAnimEnd = useCallback(() => {
+        revenueAnimStartedRef.current = true;
+        setRevenueAnimDone(true);
+    }, []);
 
     const activeRangeKey = rangeKey || 'days7';
     const rangeMeta = CHART_RANGE_META[activeRangeKey] || CHART_RANGE_META.days7;
@@ -325,13 +346,18 @@ function SalesChartsPanel({ store, rangeKey }) {
 
     const totalQty = Number(activeView?.totalQty) || rankingData.reduce((sum, item) => sum + item.qty, 0);
 
+    const symbol = store.currencySymbol || '';
+    const position = store.currencyPosition || 'left';
+    const formatRevenueTick = useCallback(
+        value => formatCompactMoney(value, symbol, position),
+        [symbol, position]
+    );
+
     const hasAnyData = activePoints.length > 0 || rankingData.length > 0 || Boolean(store.topProducts) || Boolean(store.analytics);
     if (!hasAnyData) {
         return null;
     }
 
-    const symbol = store.currencySymbol || '';
-    const position = store.currencyPosition || 'left';
     const isCumulative = Boolean(activeView?.cumulative);
     const rangeSpan = activeView?.rangeSpan
         || (activePoints.length >= 2 ? `${activePoints[0].label} – ${activePoints[activePoints.length - 1].label}` : '');
@@ -379,7 +405,7 @@ function SalesChartsPanel({ store, rangeKey }) {
                         </span>
                     </div>
                     <ChartContainer id="sales-revenue" config={revenueChartConfig} height={232}>
-                        <AreaChart data={activePoints} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                        <AreaChart data={activePoints} margin={CHART_MARGIN}>
                             <defs>
                                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="0%" stopColor="var(--color-revenue)" stopOpacity={0.34} />
@@ -400,11 +426,11 @@ function SalesChartsPanel({ store, rangeKey }) {
                                 axisLine={false}
                                 tickMargin={6}
                                 width={54}
-                                domain={maxRevenue > 0 ? [0, 'auto'] : [0, 100]}
-                                tickFormatter={value => formatCompactMoney(value, symbol, position)}
+                                domain={maxRevenue > 0 ? CHART_DOMAIN_AUTO : REVENUE_DOMAIN_EMPTY}
+                                tickFormatter={formatRevenueTick}
                             />
                             <ChartTooltip
-                                cursor={{ stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                                cursor={CHART_TOOLTIP_CURSOR}
                                 content={
                                     <ChartTooltipContent
                                         indicator="dot"
@@ -437,12 +463,13 @@ function SalesChartsPanel({ store, rangeKey }) {
                                 fill={`url(#${gradientId})`}
                                 stroke="var(--color-revenue)"
                                 strokeWidth={2}
-                                activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-revenue)' }}
+                                activeDot={REVENUE_ACTIVE_DOT}
                                 isAnimationActive={!revenueAnimDone}
                                 animationBegin={80}
                                 animationDuration={640}
                                 animationEasing="ease-out"
-                                onAnimationEnd={() => setRevenueAnimDone(true)}
+                                onAnimationStart={handleRevenueAnimStart}
+                                onAnimationEnd={handleRevenueAnimEnd}
                             />
                         </AreaChart>
                     </ChartContainer>
@@ -563,9 +590,22 @@ function ContentViewsAnalyticsPanel({
     const reducedMotion = typeof window !== 'undefined'
         && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     const [animDone, setAnimDone] = useState(reducedMotion);
+    const animStartedRef = useRef(reducedMotion);
     const [extraByRange, setExtraByRange] = useState({});
     const [loadingRangeKeys, setLoadingRangeKeys] = useState(() => new Set());
     const loadingKeysRef = useRef(new Set());
+
+    const handleAnimStart = useCallback(() => {
+        if (animStartedRef.current) {
+            setAnimDone(true);
+            return;
+        }
+        animStartedRef.current = true;
+    }, []);
+    const handleAnimEnd = useCallback(() => {
+        animStartedRef.current = true;
+        setAnimDone(true);
+    }, []);
 
     const activeRangeKey = viewsAnalytics?.[rangeKey]
         ? rangeKey
@@ -705,7 +745,7 @@ function ContentViewsAnalyticsPanel({
                         </span>
                     </div>
                     <ChartContainer id={`${postType}-views-trend`} config={chartConfig} height={232}>
-                        <AreaChart data={points} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                        <AreaChart data={points} margin={CHART_MARGIN}>
                             <defs>
                                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="0%" stopColor="var(--color-views)" stopOpacity={0.34} />
@@ -727,11 +767,11 @@ function ContentViewsAnalyticsPanel({
                                 tickMargin={6}
                                 width={42}
                                 allowDecimals={false}
-                                domain={maxViews > 0 ? [0, 'auto'] : [0, 10]}
+                                domain={maxViews > 0 ? CHART_DOMAIN_AUTO : VIEWS_DOMAIN_EMPTY}
                                 tickFormatter={formatCompactCount}
                             />
                             <ChartTooltip
-                                cursor={{ stroke: 'rgba(56, 88, 233, 0.35)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                                cursor={CHART_TOOLTIP_CURSOR}
                                 content={
                                     <ChartTooltipContent
                                         indicator="dot"
@@ -753,12 +793,13 @@ function ContentViewsAnalyticsPanel({
                                 fill={`url(#${gradientId})`}
                                 stroke="var(--color-views)"
                                 strokeWidth={2}
-                                activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#ffffff', fill: 'var(--color-views)' }}
+                                activeDot={VIEWS_ACTIVE_DOT}
                                 isAnimationActive={!animDone}
                                 animationBegin={80}
                                 animationDuration={640}
                                 animationEasing="ease-out"
-                                onAnimationEnd={() => setAnimDone(true)}
+                                onAnimationStart={handleAnimStart}
+                                onAnimationEnd={handleAnimEnd}
                             />
                         </AreaChart>
                     </ChartContainer>
