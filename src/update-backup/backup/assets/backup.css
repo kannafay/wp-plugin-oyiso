@@ -70,6 +70,18 @@
     line-height: 1.55;
 }
 
+.oyiso-backup-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+    user-select: none;
+}
+
 .oyiso-backup-card-footer {
     margin-top: auto;
     padding-top: 16px;

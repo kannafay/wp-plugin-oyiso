@@ -114,14 +114,14 @@ try {
     $cleared = Oyiso_Secrets::mergeSubmittedSecrets(['bot_token' => Oyiso_Secrets::CLEAR_SENTINEL], $resolved, true);
     $check($cleared['bot_token'] === '', 'Explicit clear sentinel wipes secret.');
 
-    // 6. Backup export redacts all secrets & vault refs; restore preserves existing secrets & sanitizes invalid fields
+    // 6. Backup export redacts all secrets & vault refs by default; restore preserves existing secrets & sanitizes invalid fields
     $doc = Oyiso_Plugin_Backup::document();
     $check(is_string($doc), 'Backup document encodes cleanly.');
     foreach (['AABBCCDDEEFF', 'render_secret_xyz999', '11111111-2222', 'ZZYYXXWWVVUU', '0x4AAA_TOPSECRET', 'catalog_secret_key_1234', Oyiso_Secrets::REF_PREFIX] as $leak) {
-        $check(!str_contains($doc, $leak), "Backup JSON must never contain {$leak}.");
+        $check(!str_contains($doc, $leak), "Redacted backup JSON must never contain {$leak}.");
     }
     $decodedDoc = json_decode($doc, true);
-    $check(!empty($decodedDoc['secrets_redacted']), 'Backup JSON marks secrets_redacted=true.');
+    $check(!empty($decodedDoc['secrets_redacted']), 'Redacted backup JSON marks secrets_redacted=true.');
     // Inject invalid captcha accent to confirm restore runs field sanitizers
     $decodedDoc['data']['oyiso_registration_captcha_options']['builtin_accent'] = 'javascript:alert(1)';
     $restoreResult = Oyiso_Plugin_Backup::restore((string) wp_json_encode($decodedDoc));
@@ -130,6 +130,77 @@ try {
     $check(($afterRestore['bot_token'] ?? '') === $sample['bot_token'], 'Restoring redacted backup preserves existing bot_token.');
     $check(($afterRestore['oyiso_registration_captcha_options']['turnstile_secret_key'] ?? '') === '0x4AAA_TOPSECRET', 'Restoring redacted backup preserves existing turnstile_secret_key.');
     $check(($afterRestore['oyiso_registration_captcha_options']['builtin_accent'] ?? '') === '#3858e9', 'Backup restore sanitizes invalid builtin_accent through field sanitizer.');
+
+    // 6b. Full backup export includes decrypted secrets & AI connections for cross-site migration, re-encrypting cleanly on restore
+    $origConnections = get_option('oyiso_agent_connections', null);
+    $origAgentSecrets = get_option('oyiso_agent_secrets', null);
+    try {
+        if (class_exists('Oyiso_Agent_Connections') && class_exists('Oyiso_Agent_Config')) {
+            update_option('oyiso_agent_connections', [[
+                'id' => 'conn-demo-1',
+                'name' => 'DeepSeek Prod',
+                'preset' => 'deepseek',
+                'url' => 'https://api.deepseek.com/v1',
+                'protocol' => 'openai_chat',
+                'models' => ['deepseek-chat'],
+            ]], false);
+            Oyiso_Agent_Config::setSecret(Oyiso_Agent_Connections::secretName('conn-demo-1'), 'sk-agent-migration-secret-999');
+        }
+
+        $fullDoc = Oyiso_Plugin_Backup::document(true);
+        $check(is_string($fullDoc), 'Full backup document encodes cleanly.');
+        $decodedFull = json_decode($fullDoc, true);
+        $check($decodedFull['secrets_redacted'] === false, 'Full backup JSON marks secrets_redacted=false.');
+        $check(!str_contains($fullDoc, Oyiso_Secrets::REF_PREFIX), 'Full backup must never contain opaque vault pointers.');
+        $check(($decodedFull['data']['bot_token'] ?? '') === $sample['bot_token'], 'Full backup includes bot_token.');
+        $check(($decodedFull['data']['oyiso_registration_captcha_options']['turnstile_secret_key'] ?? '') === '0x4AAA_TOPSECRET', 'Full backup includes turnstile_secret_key.');
+        $check(($decodedFull['data']['oyiso_wc_product_table_options']['access_key'] ?? '') === 'catalog_secret_key_1234', 'Full backup includes catalog access_key.');
+        if (class_exists('Oyiso_Agent_Connections')) {
+            $check(count($decodedFull['agent_connections'] ?? []) === 1
+                && ($decodedFull['agent_connections'][0]['key'] ?? '') === 'sk-agent-migration-secret-999', 'Full backup includes AI agent connections and API keys.');
+        }
+
+        // Simulate migrating onto a blank target site (wipe existing options, vaults & connections)
+        delete_option('oyiso');
+        delete_option(Oyiso_Secrets::VAULT_OPTION);
+        Oyiso_Secrets::resetCache();
+        if (class_exists('Oyiso_Agent_Connections')) {
+            delete_option('oyiso_agent_connections');
+            delete_option('oyiso_agent_secrets');
+        }
+
+        $fullRestore = Oyiso_Plugin_Backup::restore($fullDoc);
+        $check($fullRestore === true, 'Full backup restores cleanly onto a blank target site.');
+        $migrated = get_option('oyiso');
+        $check(($migrated['bot_token'] ?? '') === $sample['bot_token'], 'Migrated bot_token decrypts cleanly.');
+        $check(($migrated['woo_new_order_email_render_api_key'] ?? '') === $sample['woo_new_order_email_render_api_key'], 'Migrated render API key decrypts cleanly.');
+        $check(($migrated['oyiso_registration_captcha_options']['turnstile_secret_key'] ?? '') === '0x4AAA_TOPSECRET', 'Migrated turnstile_secret_key decrypts cleanly.');
+        $check(($migrated['oyiso_wc_product_table_options']['access_key'] ?? '') === 'catalog_secret_key_1234', 'Migrated catalog access_key decrypts cleanly.');
+        $rawMigratedDb = (string) $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'oyiso'));
+        $check(!str_contains($rawMigratedDb, 'AABBCCDDEEFF') && !str_contains($rawMigratedDb, '0x4AAA_TOPSECRET'), 'Migrated secrets are re-encrypted in vault, never plaintext in wp_options[oyiso].');
+        if (class_exists('Oyiso_Agent_Connections')) {
+            $restoredConns = Oyiso_Agent_Connections::all();
+            $check(count($restoredConns) === 1 && ($restoredConns[0]['id'] ?? '') === 'conn-demo-1', 'Migrated AI agent connections are restored.');
+            $check(Oyiso_Agent_Config::secret(Oyiso_Agent_Connections::secretName('conn-demo-1')) === 'sk-agent-migration-secret-999', 'Migrated AI agent API key is re-encrypted and readable.');
+
+            // Invalid agent connection URL (SSRF / non-HTTPS) must be rejected atomically
+            $badConnDoc = $decodedFull;
+            $badConnDoc['agent_connections'][0]['url'] = 'http://127.0.0.1:8080/v1';
+            $badConnRes = Oyiso_Plugin_Backup::restore((string) wp_json_encode($badConnDoc));
+            $check(is_wp_error($badConnRes) && $badConnRes->get_error_code() === 'oyiso_backup_connections', 'Backup restore rejects invalid/internal AI connection URL.');
+        }
+    } finally {
+        if ($origConnections === null || $origConnections === false) {
+            delete_option('oyiso_agent_connections');
+        } else {
+            update_option('oyiso_agent_connections', $origConnections, false);
+        }
+        if ($origAgentSecrets === null || $origAgentSecrets === false) {
+            delete_option('oyiso_agent_secrets');
+        } else {
+            update_option('oyiso_agent_secrets', $origAgentSecrets, false);
+        }
+    }
 
     // 7. Log scrubbing strips bot tokens, webhook keys, and Authorization headers
     $scrubbed = Oyiso_Secrets::redactString('cURL error 28: https://api.telegram.org/bot123456:ABCDEFGH1234567890abcd/sendMessage?key=secret_wecom_key Authorization: Bearer tok_xyz');

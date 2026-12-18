@@ -11,7 +11,7 @@ import {
     RefreshCw,
     Upload,
 } from 'lucide-react';
-import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsTooltip } from './form-controls';
+import { SettingsAccordion, SettingsAccordionItem, SettingsButton, SettingsCheckbox, SettingsTooltip } from './form-controls';
 import { VsCodeBlock } from './code-editor';
 import { highlightCodeHtml } from './code-highlight';
 
@@ -49,14 +49,35 @@ function stopFormBubble(event) {
 export function PluginBackupWidget({ data }) {
     const config = window.oyisoPluginBackup;
     const exportUrl = data?.exportUrl || '';
+    const exportWithSecretsUrl = data?.exportWithSecretsUrl || exportUrl;
     const isMultisite = !!data?.isMultisite;
     const blogId = data?.blogId;
 
+    const panelRef = useRef(null);
     const inputRef = useRef(null);
     const busyRef = useRef(false);
+    const [includeSecrets, setIncludeSecrets] = useState(true);
     const [fileName, setFileName] = useState('');
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState({ message: '', state: '' });
+
+    useEffect(() => {
+        const panel = panelRef.current;
+        if (!panel) return undefined;
+        const stop = event => {
+            if (event.target !== inputRef.current) {
+                event.stopPropagation();
+            }
+        };
+        panel.addEventListener('change', stop);
+        panel.addEventListener('input', stop);
+        return () => {
+            panel.removeEventListener('change', stop);
+            panel.removeEventListener('input', stop);
+        };
+    }, []);
+
+    const activeExportUrl = includeSecrets ? exportWithSecretsUrl : exportUrl;
 
     const selectedFile = () => inputRef.current?.files?.[0] || null;
 
@@ -94,14 +115,18 @@ export function PluginBackupWidget({ data }) {
             if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
                 throw new Error('所选文件不是有效的 JSON 备份。');
             }
+            const hasSecretsInBackup = payload.secrets_redacted === false || Array.isArray(payload.agent_connections);
+            const confirmDesc = hasSecretsInBackup
+                ? '恢复配置将覆盖当前插件设置、密钥与 AI 模型连接，确定继续吗？'
+                : '恢复配置将覆盖当前插件设置（保留站点现有密钥），确定继续吗？';
             const confirmed = typeof window.oyisoSettingsConfirm === 'function'
                 ? await window.oyisoSettingsConfirm({
                     title: '恢复插件配置？',
-                    description: '恢复配置将覆盖当前插件设置，确定继续吗？',
+                    description: confirmDesc,
                     confirmLabel: '确认恢复',
                     danger: true,
                 })
-                : window.confirm('恢复配置将覆盖当前插件设置，确定继续吗？');
+                : window.confirm(confirmDesc);
             if (!confirmed) {
                 setStatus({ message: '', state: '' });
                 return;
@@ -133,6 +158,7 @@ export function PluginBackupWidget({ data }) {
 
     return (
         <div
+            ref={panelRef}
             className="oyiso-plugin-backup-panel"
             onChange={stopFormBubble}
             onInput={stopFormBubble}
@@ -147,11 +173,19 @@ export function PluginBackupWidget({ data }) {
                         </span>
                         <div>
                             <h3 id="oyiso-backup-export-title">下载备份</h3>
-                            <p className="description">将插件配置导出为 JSON 文件，恢复前可先下载一份备份。</p>
+                            <p className="description">导出配置为 JSON 文件并直接下载到本地，适合换站迁移。</p>
                         </div>
                     </div>
+                    <label className="oyiso-backup-option" htmlFor="oyiso-plugin-backup-include-secrets">
+                        <SettingsCheckbox
+                            id="oyiso-plugin-backup-include-secrets"
+                            checked={includeSecrets}
+                            onCheckedChange={next => setIncludeSecrets(Boolean(next))}
+                        />
+                        <span>包含密钥与 AI 模型连接</span>
+                    </label>
                     <div className="oyiso-backup-card-footer">
-                        <a className="button button-secondary" href={exportUrl} id="oyiso-plugin-backup-export">
+                        <a className="button button-secondary" href={activeExportUrl} id="oyiso-plugin-backup-export">
                             <Download size={14} strokeWidth={1.8} aria-hidden="true" />
                             下载配置备份
                         </a>

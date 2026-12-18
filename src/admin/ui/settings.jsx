@@ -2858,11 +2858,13 @@ function Settings({ schema, config, form }) {
     }, [form, active]);
 
     const [updateBadge, setUpdateBadge] = useState(() => window.oyisoPluginUpdate?.headerBadge || null);
-    const backupUrl = useMemo(() => (
-        baselineFields.find(field => field.widget === 'plugin-backup')?.widget_data?.exportUrl
-        || form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')
-        || ''
-    ), [baselineFields, form]);
+    const backupUrl = useMemo(() => {
+        const backupData = baselineFields.find(field => field.widget === 'plugin-backup')?.widget_data;
+        return backupData?.exportWithSecretsUrl
+            || backupData?.exportUrl
+            || form.querySelector('#oyiso-plugin-backup-export')?.getAttribute('href')
+            || '';
+    }, [baselineFields, form]);
 
     useEffect(() => {
         const onBadge = event => setUpdateBadge(event.detail || null);

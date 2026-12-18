@@ -338,6 +338,40 @@ final class Oyiso_Secrets
     }
 
     /**
+     * Keeps decrypted plaintext secrets for full local backup export while removing any broken
+     * opaque vault pointers that could never decrypt on another site.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    public static function stripUnresolvedReferences(array $options): array
+    {
+        foreach (self::TOP_LEVEL_KEYS as $key) {
+            if (array_key_exists($key, $options) && self::isReference($options[$key])) {
+                $options[$key] = '';
+            }
+        }
+
+        foreach (self::NESTED_KEYS as [$parent, $child]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && array_key_exists($child, $options[$parent]) && self::isReference($options[$parent][$child])) {
+                $options[$parent][$child] = '';
+            }
+        }
+
+        foreach (self::GROUP_KEYS as [$parent, $group, $field]) {
+            if (isset($options[$parent]) && is_array($options[$parent]) && isset($options[$parent][$group]) && is_array($options[$parent][$group])) {
+                foreach ($options[$parent][$group] as $idx => $row) {
+                    if (is_array($row) && array_key_exists($field, $row) && self::isReference($row[$field])) {
+                        $options[$parent][$group][$idx][$field] = '';
+                    }
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
      * Strips `oyiso-secret-field` secrets from admin AJAX payloads returned to the browser.
      *
      * @param array<string, mixed> $options

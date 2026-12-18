@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 const repo = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
 const phpPath = path.join(repo, 'src/update-backup/backup/index.php').replaceAll('\\', '/').replaceAll("'", "\\'");
-const widgetData = JSON.parse(execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_nonce_url($url,$action){return $url.'&_wpnonce=fixture';} function is_multisite(){return false;} function get_current_blog_id(){return 1;} require '${phpPath}'; echo json_encode(Oyiso_Plugin_Backup::widgetData());`], { encoding: 'utf8' }));
+const widgetData = JSON.parse(execFileSync('php', ['-r', `define('ABSPATH', '/'); function add_action(...$args){} function admin_url($path){return 'https://vape.local/wp-admin/'.$path;} function wp_nonce_url($url,$action){return $url.(str_contains($url,'?')?'&':'?').'_wpnonce=fixture-'.$action;} function is_multisite(){return false;} function get_current_blog_id(){return 1;} require '${phpPath}'; echo json_encode(Oyiso_Plugin_Backup::widgetData());`], { encoding: 'utf8' }));
 const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
     .map(file => {
@@ -75,13 +75,24 @@ async function until(check) {
     assert.ok(check(), 'Expected the asynchronous backup operation to finish.');
 }
 
-test('export uses the authenticated download link and choosing a file does not submit or dirty the settings form', t => {
+test('export uses the authenticated download link, toggles secret inclusion cleanly, and choosing a file does not dirty the settings form', t => {
     const f = fixture(t);
     const url = new URL(f.$('#oyiso-plugin-backup-export').href);
     assert.equal(url.pathname, '/wp-admin/admin-post.php');
     assert.equal(url.searchParams.get('action'), 'oyiso_plugin_backup_export');
-    assert.equal(f.$('#oyiso-plugin-backup-import').disabled, true);
+    assert.equal(url.searchParams.get('include_secrets'), '1');
+    assert.equal(url.searchParams.get('_wpnonce'), 'fixture-oyiso_plugin_backup_export_secrets');
+
     let changed = 0; f.$('form').addEventListener('change', () => changed++);
+    const toggle = f.$('#oyiso-plugin-backup-include-secrets');
+    assert.ok(toggle, 'include-secrets checkbox renders in download card');
+    f.flush(() => toggle.click());
+    const redactedUrl = new URL(f.$('#oyiso-plugin-backup-export').href);
+    assert.equal(redactedUrl.searchParams.get('include_secrets'), null);
+    assert.equal(redactedUrl.searchParams.get('_wpnonce'), 'fixture-oyiso_plugin_backup_export');
+    assert.equal(changed, 0, 'toggling include-secrets must not dirty the settings form');
+
+    assert.equal(f.$('#oyiso-plugin-backup-import').disabled, true);
     let picked = 0; f.$('#oyiso-plugin-backup-file').click = () => picked++;
     f.$('#oyiso-plugin-backup-choose').click(); assert.equal(picked, 1);
     f.select(undefined, '<img src=x onerror=alert(1)>.json');
