@@ -2665,14 +2665,25 @@ final class Oyiso_Admin_Settings
             ? Oyiso_Post_Editor::resolveModeForType('page', $values)
             : (self::isTruthyFlag($values['opt-gutenberg-page'] ?? false) ? 'classic' : 'block');
 
+        $hasElementor = function_exists('oyiso_is_elementor_enabled')
+            ? oyiso_is_elementor_enabled()
+            : (did_action('elementor/loaded') || class_exists('\Elementor\Plugin', false) || defined('ELEMENTOR_VERSION'));
+        $hasSeopress = defined('SEOPRESS_VERSION')
+            || function_exists('seopress_init')
+            || (function_exists('oyiso_is_plugin_enabled_for_current_site')
+                && oyiso_is_plugin_enabled_for_current_site('wp-seopress/seopress.php'));
+
         return [
             'completed' => $completed,
             'shouldShow' => !$completed,
             'hasWooCommerce' => class_exists('WooCommerce'),
+            'hasElementor' => $hasElementor,
+            'hasSeopress' => $hasSeopress,
             'hasAgentProviders' => is_array($providers) && $providers !== [],
             'current' => [
                 'oyiso_wc_variation_swatches_enabled' => self::isTruthyFlag($values['oyiso_wc_variation_swatches_enabled'] ?? false),
                 'oyiso_wc_post_product_cards_enabled' => self::isTruthyFlag($values['oyiso_wc_post_product_cards_enabled'] ?? false),
+                'oyiso_wc_variation_split_enabled' => self::isTruthyFlag($values['oyiso_wc_variation_split_enabled'] ?? false),
                 'oyiso_wc_product_table_enabled' => self::isTruthyFlag($values['oyiso_wc_product_table_enabled'] ?? false),
                 'oyiso_wc_variation_quick_ops' => [
                     'oyiso_wc_quick_attributes_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_quick_attributes_enabled'] ?? false),
@@ -2682,6 +2693,7 @@ final class Oyiso_Admin_Settings
                     'oyiso_wc_variation_inline_unlimited_pagination' => self::isTruthyFlag($quickOps['oyiso_wc_variation_inline_unlimited_pagination'] ?? false),
                 ],
                 'opt-checkout-input-protection' => self::isTruthyFlag($values['opt-checkout-input-protection'] ?? false),
+                'oyiso_compliance_popup_enabled' => self::isTruthyFlag($values['oyiso_compliance_popup_enabled'] ?? false),
                 'opt-disable-pingback' => self::isTruthyFlag($values['opt-disable-pingback'] ?? false),
                 'opt-disable-xmlrpc' => self::isTruthyFlag($values['opt-disable-xmlrpc'] ?? false),
                 'opt-disable-file-edit' => self::isTruthyFlag($values['opt-disable-file-edit'] ?? false),
@@ -2697,6 +2709,8 @@ final class Oyiso_Admin_Settings
                     'oyiso_content_view_metrics_product_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_product_show_column'] ?? false),
                     'oyiso_content_view_metrics_page_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_page_show_column'] ?? false),
                 ],
+                'opt-elementor-widgets' => self::isTruthyFlag($values['opt-elementor-widgets'] ?? false),
+                'oyiso_seopress_remove_archive_links' => self::isTruthyFlag($values['oyiso_seopress_remove_archive_links'] ?? false),
                 'agent_enabled' => self::isTruthyFlag($values['agent_enabled'] ?? false),
             ],
         ];

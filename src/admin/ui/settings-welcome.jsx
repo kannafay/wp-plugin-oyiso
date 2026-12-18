@@ -4,10 +4,13 @@ import { Switch } from '@base-ui/react/switch';
 import {
     ArrowLeft,
     ArrowRight,
+    BadgeCheck,
     BarChart3,
+    Blocks,
     Check,
     FileEdit,
     FileText,
+    Globe,
     KeyRound,
     Layers,
     Loader2,
@@ -19,6 +22,7 @@ import {
     SkipForward,
     SlidersHorizontal,
     Sparkles,
+    Split,
     Store,
     Table2,
     UserCheck,
@@ -35,7 +39,7 @@ const QUICK_OP_KEYS = [
     'oyiso_wc_variation_inline_unlimited_pagination',
 ];
 
-function buildCatalog(hasWooCommerce) {
+function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
     const viewColumnKeys = hasWooCommerce
         ? [
             'oyiso_content_view_metrics_post_show_column',
@@ -67,7 +71,7 @@ function buildCatalog(hasWooCommerce) {
                 {
                     key: 'wc_post_cards',
                     title: '文章商品卡片',
-                    desc: '在文章正文中插入高转化商品推荐卡片并支持直出加购',
+                    desc: '在文章正文中插入商品推荐卡片并支持直接加购',
                     icon: ShoppingBag,
                     read: cur => ({ on: Boolean(cur.oyiso_wc_post_product_cards_enabled), partial: false }),
                     write: (out, enabled) => {
@@ -77,7 +81,7 @@ function buildCatalog(hasWooCommerce) {
                 {
                     key: 'wc_variation_ops',
                     title: '变体快捷运维',
-                    desc: '快速属性、行内编辑、封面匹配、批量 SKU 与不分页加载',
+                    desc: '快速属性、行内编辑、封面匹配、批量工具与不分页加载',
                     icon: Layers,
                     read: cur => {
                         const map = cur.oyiso_wc_variation_quick_ops || {};
@@ -88,6 +92,16 @@ function buildCatalog(hasWooCommerce) {
                         out.oyiso_wc_variation_quick_ops = Object.fromEntries(
                             QUICK_OP_KEYS.map(key => [key, enabled ? '1' : '0'])
                         );
+                    },
+                },
+                {
+                    key: 'wc_variation_split',
+                    title: '变体拆分',
+                    desc: '在商品列表批量将可变商品拆分为独立简单商品',
+                    icon: Split,
+                    read: cur => ({ on: Boolean(cur.oyiso_wc_variation_split_enabled), partial: false }),
+                    write: (out, enabled) => {
+                        out.oyiso_wc_variation_split_enabled = enabled ? '1' : '0';
                     },
                 },
                 {
@@ -156,6 +170,16 @@ function buildCatalog(hasWooCommerce) {
                 },
             },
             {
+                key: 'compliance_popup',
+                title: '网站合规弹窗',
+                desc: '向首次访客展示年龄验证或 Cookie 隐私同意弹窗',
+                icon: BadgeCheck,
+                read: cur => ({ on: Boolean(cur.oyiso_compliance_popup_enabled), partial: false }),
+                write: (out, enabled) => {
+                    out.oyiso_compliance_popup_enabled = enabled ? '1' : '0';
+                },
+            },
+            {
                 key: 'wp_auto_updates',
                 title: '屏蔽自动更新',
                 desc: '关闭核心、插件与主题自动更新及后台提醒',
@@ -175,54 +199,83 @@ function buildCatalog(hasWooCommerce) {
         ],
     });
 
+    const contentItems = [
+        {
+            key: 'oyiso_editor',
+            title: '启用橘子编辑器',
+            desc: '文章与页面使用轻量富文本编辑器（支持随时切换区块或经典模式）',
+            icon: FileEdit,
+            read: cur => {
+                const postMode = cur['opt-editor-post'] || (cur['opt-gutenberg-post'] ? 'classic' : 'block');
+                const pageMode = cur['opt-editor-page'] || (cur['opt-gutenberg-page'] ? 'classic' : 'block');
+                const count = (postMode === 'oyiso' ? 1 : 0) + (pageMode === 'oyiso' ? 1 : 0);
+                return { on: count === 2, partial: count === 1 };
+            },
+            write: (out, enabled) => {
+                const mode = enabled ? 'oyiso' : 'block';
+                out['opt-editor-post'] = mode;
+                out['opt-editor-page'] = mode;
+            },
+        },
+        {
+            key: 'view_metrics_columns',
+            title: '后台浏览量列表列',
+            desc: hasWooCommerce ? '在文章、商品与页面列表直接展示访问量' : '在文章与页面列表直接展示访问量',
+            icon: BarChart3,
+            read: cur => {
+                const map = cur.oyiso_content_view_metrics_options || {};
+                const count = viewColumnKeys.filter(key => Boolean(map[key])).length;
+                return { on: count === viewColumnKeys.length, partial: count > 0 && count < viewColumnKeys.length };
+            },
+            write: (out, enabled) => {
+                out.oyiso_content_view_metrics_options = Object.fromEntries(
+                    viewColumnKeys.map(key => [key, enabled ? '1' : '0'])
+                );
+            },
+        },
+    ];
+
+    if (hasElementor) {
+        contentItems.push({
+            key: 'elementor_widgets',
+            title: 'Elementor 小部件',
+            desc: '在 Elementor 注册信息卡片、优惠券展示与抽奖等扩展组件',
+            icon: Blocks,
+            read: cur => ({ on: Boolean(cur['opt-elementor-widgets']), partial: false }),
+            write: (out, enabled) => {
+                out['opt-elementor-widgets'] = enabled ? '1' : '0';
+            },
+        });
+    }
+
+    if (hasSeopress) {
+        contentItems.push({
+            key: 'seopress_archive_dedup',
+            title: 'SEOPress 站点地图归档去重',
+            desc: '移除文章与商品 XML 站点地图中重复的 Blog、Shop 归档链接',
+            icon: Globe,
+            read: cur => ({ on: Boolean(cur.oyiso_seopress_remove_archive_links), partial: false }),
+            write: (out, enabled) => {
+                out.oyiso_seopress_remove_archive_links = enabled ? '1' : '0';
+            },
+        });
+    }
+
+    contentItems.push({
+        key: 'ai_agent',
+        title: 'AI 助手',
+        desc: '通过对话查询站内数据并辅助运营，默认只读权限',
+        icon: Sparkles,
+        read: cur => ({ on: Boolean(cur.agent_enabled), partial: false }),
+        write: (out, enabled) => {
+            out.agent_enabled = enabled ? '1' : '0';
+        },
+    });
+
     groups.push({
         id: 'content',
         title: '内容与助手',
-        items: [
-            {
-                key: 'oyiso_editor',
-                title: '启用橘子编辑器',
-                desc: '文章与页面使用轻量富文本编辑器（支持随时切换区块或经典模式）',
-                icon: FileEdit,
-                read: cur => {
-                    const postMode = cur['opt-editor-post'] || (cur['opt-gutenberg-post'] ? 'classic' : 'block');
-                    const pageMode = cur['opt-editor-page'] || (cur['opt-gutenberg-page'] ? 'classic' : 'block');
-                    const count = (postMode === 'oyiso' ? 1 : 0) + (pageMode === 'oyiso' ? 1 : 0);
-                    return { on: count === 2, partial: count === 1 };
-                },
-                write: (out, enabled) => {
-                    const mode = enabled ? 'oyiso' : 'block';
-                    out['opt-editor-post'] = mode;
-                    out['opt-editor-page'] = mode;
-                },
-            },
-            {
-                key: 'view_metrics_columns',
-                title: '后台浏览量列表列',
-                desc: hasWooCommerce ? '在文章、商品与页面列表直接展示访问量' : '在文章与页面列表直接展示访问量',
-                icon: BarChart3,
-                read: cur => {
-                    const map = cur.oyiso_content_view_metrics_options || {};
-                    const count = viewColumnKeys.filter(key => Boolean(map[key])).length;
-                    return { on: count === viewColumnKeys.length, partial: count > 0 && count < viewColumnKeys.length };
-                },
-                write: (out, enabled) => {
-                    out.oyiso_content_view_metrics_options = Object.fromEntries(
-                        viewColumnKeys.map(key => [key, enabled ? '1' : '0'])
-                    );
-                },
-            },
-            {
-                key: 'ai_agent',
-                title: 'AI 助手',
-                desc: '通过对话查询站内数据并辅助运营，默认只读权限',
-                icon: Sparkles,
-                read: cur => ({ on: Boolean(cur.agent_enabled), partial: false }),
-                write: (out, enabled) => {
-                    out.agent_enabled = enabled ? '1' : '0';
-                },
-            },
-        ],
+        items: contentItems,
     });
 
     return groups;
@@ -345,9 +398,14 @@ export function SettingsWelcome({
 }) {
     const completed = Boolean(onboarding?.completed);
     const hasWooCommerce = Boolean(onboarding?.hasWooCommerce);
+    const hasElementor = Boolean(onboarding?.hasElementor);
+    const hasSeopress = Boolean(onboarding?.hasSeopress);
     const hasAgentProviders = Boolean(onboarding?.hasAgentProviders);
 
-    const groups = useMemo(() => buildCatalog(hasWooCommerce), [hasWooCommerce]);
+    const groups = useMemo(
+        () => buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }),
+        [hasWooCommerce, hasElementor, hasSeopress]
+    );
     const allItems = useMemo(() => groups.flatMap(group => group.items), [groups]);
     const presets = useMemo(() => buildPresets(hasWooCommerce), [hasWooCommerce]);
     const capabilities = useMemo(() => buildCapabilities(hasWooCommerce, menu), [hasWooCommerce, menu]);

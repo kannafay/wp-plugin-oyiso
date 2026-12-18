@@ -2035,10 +2035,13 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
                 completed: false,
                 shouldShow: true,
                 hasWooCommerce: true,
+                hasElementor: true,
+                hasSeopress: true,
                 hasAgentProviders: false,
                 current: {
                     oyiso_wc_variation_swatches_enabled: false,
                     oyiso_wc_post_product_cards_enabled: false,
+                    oyiso_wc_variation_split_enabled: false,
                     oyiso_wc_product_table_enabled: false,
                     oyiso_wc_variation_quick_ops: {
                         oyiso_wc_quick_attributes_enabled: false,
@@ -2048,6 +2051,7 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
                         oyiso_wc_variation_inline_unlimited_pagination: false,
                     },
                     'opt-checkout-input-protection': false,
+                    oyiso_compliance_popup_enabled: false,
                     'opt-disable-pingback': false,
                     'opt-disable-xmlrpc': false,
                     'opt-disable-file-edit': false,
@@ -2063,6 +2067,8 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
                         oyiso_content_view_metrics_product_show_column: false,
                         oyiso_content_view_metrics_page_show_column: false,
                     },
+                    'opt-elementor-widgets': false,
+                    oyiso_seopress_remove_archive_links: false,
                     agent_enabled: false,
                 },
             },
@@ -2107,6 +2113,16 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
     await settle();
     assert.equal(editorRow.getAttribute('data-enabled'), 'true');
 
+    // Toggle newly added optional items (variation split, compliance popup, conditional Elementor & SEOPress)
+    for (const label of ['变体拆分', '网站合规弹窗', 'Elementor 小部件', 'SEOPress 站点地图归档去重']) {
+        const row = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(item => item.textContent.includes(label));
+        assert.ok(row, `${label} should render in onboarding setup`);
+        assert.equal(row.getAttribute('data-enabled'), null, `${label} should default off in preset`);
+        row.querySelector('.oyiso-welcome-item-title').click();
+        await settle();
+        assert.equal(row.getAttribute('data-enabled'), 'true');
+    }
+
     const requests = [];
     f.window.fetch = async (_url, init) => {
         const params = new URLSearchParams(String(init?.body || ''));
@@ -2144,9 +2160,13 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
     assert.equal(requests[0].operation, 'complete_onboarding');
     assert.equal(requests[0].settings.oyiso_wc_variation_swatches_enabled, '1');
     assert.equal(requests[0].settings.oyiso_wc_post_product_cards_enabled, '1');
+    assert.equal(requests[0].settings.oyiso_wc_variation_split_enabled, '1');
+    assert.equal(requests[0].settings.oyiso_compliance_popup_enabled, '1');
     assert.equal(requests[0].settings['opt-registration-captcha'], '1');
     assert.equal(requests[0].settings['opt-editor-post'], 'oyiso');
     assert.equal(requests[0].settings['opt-editor-page'], 'oyiso');
+    assert.equal(requests[0].settings['opt-elementor-widgets'], '1');
+    assert.equal(requests[0].settings.oyiso_seopress_remove_archive_links, '1');
     assert.equal(requests[0].settings.agent_enabled, '1');
     assert.equal(requests[0].settings['opt-disable-pingback'], '1');
     assert.equal(f.document.querySelector('.oyiso-welcome-root'), null, 'welcome overlay should unmount after saving');
@@ -2200,6 +2220,13 @@ test('welcome onboarding stays hidden on configured existing sites and can be re
 
     const securityRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('基础安全加固'));
     assert.ok(securityRow && securityRow.textContent.includes('部分开启'), 'partially enabled composite group should display 部分开启 badge');
+    const quickOpRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('变体快捷运维'));
+    assert.ok(quickOpRow && quickOpRow.textContent.includes('批量工具'), '变体快捷运维 description should reference 批量工具');
+    assert.equal(
+        [...dialog.querySelectorAll('.oyiso-welcome-item')].some(row => row.textContent.includes('Elementor 小部件') || row.textContent.includes('SEOPress')),
+        false,
+        'Elementor and SEOPress rows should stay hidden when those plugins are not detected'
+    );
 
     const returnBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('返回设置页'));
     assert.ok(returnBtn, 'unchanged reopened setup should show 返回设置页');
