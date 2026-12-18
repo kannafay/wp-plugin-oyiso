@@ -1409,3 +1409,99 @@ test('auto-row handles variable-width label pills, capped totalTerms, and inline
 
     dom.window.close();
 });
+
+test('auto-row deselects a selected swatch and restores card image, price, and CTA when resize hides it', () => {
+    const swatchesHtml = Array.from({ length: 10 }, (_, idx) => (
+        `<button type="button" class="oyiso-swatch oyiso-swatch--auto-image" data-value="v${idx + 1}" data-label="V${idx + 1}" data-variation-id="${500 + idx}" data-image="http://vape.local/v${idx + 1}.jpg" data-price-html="$${10 + idx}"><span class="oyiso-swatch__media"><img src="http://vape.local/t${idx + 1}.jpg" /></span></button>`
+    )).join('');
+
+    const html = `
+        <li class="product">
+            <img class="attachment-woocommerce_thumbnail" src="http://vape.local/default.jpg" />
+            <span class="price">$9</span>
+            <div class="oyiso-card-swatches oyiso-card-swatches--hybrid" id="card-deselect" data-oyiso-card-swatches="501" data-oyiso-mode="hybrid" data-oyiso-single-attr="1" data-oyiso-auto-rows="1" data-oyiso-total-terms="10">
+                <div class="oyiso-swatches oyiso-swatches--card" data-oyiso-attr="attribute_pa_flavor" style="padding:4px;column-gap:6px;">
+                    ${swatchesHtml}
+                    <button type="button" class="oyiso-swatch oyiso-swatch--more is-auto-hidden" data-oyiso-auto-more="1" data-oyiso-swatch-trigger="501" data-oyiso-swatch-mode="modal">+0</button>
+                </div>
+            </div>
+            <a href="#" class="button" data-oyiso-swatch-trigger="501" data-oyiso-swatch-mode="hybrid">Select options</a>
+        </li>
+    `;
+
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
+        url: 'http://vape.local/shop/',
+        runScripts: 'dangerously',
+    });
+    const { window } = dom;
+    const { document } = window;
+    window.requestAnimationFrame = cb => { cb(); return 1; };
+
+    let resizeCallback = null;
+    window.ResizeObserver = class {
+        constructor(cb) { resizeCallback = cb; }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    };
+
+    let cardWidth = 340;
+    const host = document.getElementById('card-deselect');
+    host.getBoundingClientRect = () => ({ width: cardWidth, height: 42, top: 0, left: 0, right: cardWidth, bottom: 42 });
+    host.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+        btn.getBoundingClientRect = () => ({ width: 34, height: 34, top: 0, left: 0, right: 34, bottom: 34 });
+    });
+    const moreBtn = host.querySelector('[data-oyiso-auto-more]');
+    moreBtn.getBoundingClientRect = () => ({ width: 34, height: 34, top: 0, left: 0, right: 34, bottom: 34 });
+
+    window.oyisoVariationSwatches = {
+        restUrl: 'http://vape.local/wp-json/oyiso/v1/variation-swatches/product/',
+        ajaxUrl: 'http://vape.local/wp-admin/admin-ajax.php',
+        ajaxAction: 'oyiso_swatch_add_to_cart',
+        nonce: 'n',
+        cartUrl: 'http://vape.local/cart/',
+        settings: { cardMode: 'hybrid', cardLimitMode: 'auto', cardMaxRows: 1, cardUpdateImage: true, showTooltip: false },
+        i18n: { addToCart: 'Add to cart', selectOptions: 'Select options' },
+    };
+
+    window.eval(scriptSource);
+
+    const img = document.querySelector('img.attachment-woocommerce_thumbnail');
+    const price = document.querySelector('.price');
+    const cta = document.querySelector('a.button');
+    const seventh = host.querySelector('[data-value="v7"]');
+    const second = host.querySelector('[data-value="v2"]');
+
+    // At 340px, 7 swatches fit -> select v7
+    assert.equal(seventh.classList.contains('is-auto-hidden'), false);
+    seventh.click();
+    assert.equal(seventh.classList.contains('is-selected'), true);
+    assert.equal(img.getAttribute('src'), 'http://vape.local/v7.jpg');
+    assert.equal(price.innerHTML, '$16');
+    assert.equal(cta.textContent, 'Add to cart');
+    assert.equal(cta.dataset.oyisoReady, '1');
+
+    // Narrow to 260px -> only 5 swatches fit, so v7 hides and must automatically deselect
+    cardWidth = 260;
+    resizeCallback([{ target: host }]);
+    assert.equal(seventh.classList.contains('is-auto-hidden'), true);
+    assert.equal(seventh.classList.contains('is-selected'), false);
+    assert.equal(seventh.getAttribute('aria-checked'), 'false');
+    assert.equal(host.dataset.oyisoPreselectVal, undefined);
+    assert.equal(host.dataset.oyisoReadyVariationId, undefined);
+    assert.equal(img.getAttribute('src'), 'http://vape.local/default.jpg');
+    assert.equal(price.innerHTML, '$9');
+    assert.equal(cta.textContent, 'Select options');
+    assert.equal(cta.dataset.oyisoReady, '0');
+
+    // Selecting v2 (which stays visible when narrowed further to 200px) must keep selection intact
+    second.click();
+    assert.equal(second.classList.contains('is-selected'), true);
+    cardWidth = 200;
+    resizeCallback([{ target: host }]);
+    assert.equal(second.classList.contains('is-auto-hidden'), false);
+    assert.equal(second.classList.contains('is-selected'), true);
+    assert.equal(cta.dataset.oyisoReady, '1');
+
+    dom.window.close();
+});

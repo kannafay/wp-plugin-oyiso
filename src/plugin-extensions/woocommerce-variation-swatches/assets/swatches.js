@@ -854,6 +854,47 @@
         }
     }
 
+    function clearHybridCardSelection(container, group) {
+        if (!container || !group) return;
+        const card = findCardRoot(container);
+        const productId = parseInt(container.getAttribute('data-oyiso-card-swatches') || '0', 10);
+        const cta = findCardButton(card, productId);
+        group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+            btn.classList.remove('is-selected');
+            btn.setAttribute('aria-checked', 'false');
+        });
+        delete container.dataset.oyisoPreselectAttr;
+        delete container.dataset.oyisoPreselectVal;
+        delete container.dataset.oyisoReadyVariationId;
+        swapCardImage(card, '', '', '');
+        swapCardPrice(card, '');
+        if (cta) {
+            restoreCardButtonLabel(cta);
+            cta.dataset.oyisoReady = '0';
+        }
+    }
+
+    function clearInlineAttrSelection(container, group) {
+        if (!container || !group) return;
+        const card = findCardRoot(container);
+        const st = getInlineCardState(container);
+        const attrKey = group.getAttribute('data-oyiso-attr') || '';
+        if (!attrKey || !st.selected[attrKey]) return;
+        st.selected[attrKey] = '';
+        const fallbackSelected = Array.from(container.querySelectorAll('.oyiso-swatch[data-value][data-image]')).find(btn => {
+            const g = btn.closest('.oyiso-swatches');
+            const k = g ? g.getAttribute('data-oyiso-attr') || '' : '';
+            return k && st.selected[k] && st.selected[k] === (btn.getAttribute('data-value') || '') && (btn.getAttribute('data-image') || '');
+        });
+        if (fallbackSelected) {
+            swapCardImage(card, fallbackSelected.getAttribute('data-image') || '', fallbackSelected.getAttribute('data-srcset') || '', fallbackSelected.getAttribute('data-sizes') || '');
+        } else {
+            swapCardImage(card, '', '', '');
+        }
+        swapCardPrice(card, '');
+        syncInlineCard(container);
+    }
+
     // Hybrid & Inline card swatch clicks
     document.addEventListener('click', e => {
         // Inline expand +N
@@ -865,8 +906,12 @@
             if (!group) return;
             const expanded = expandBtn.getAttribute('aria-expanded') === 'true';
             const nextExpanded = !expanded;
+            let hidSelected = false;
             group.querySelectorAll('[data-oyiso-collapsed]').forEach(el => {
                 el.classList.toggle('is-collapsed', !nextExpanded);
+                if (!nextExpanded && el.classList.contains('is-selected')) {
+                    hidSelected = true;
+                }
             });
             expandBtn.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
             if (!expandBtn.dataset.oyisoCountLabel) {
@@ -879,6 +924,10 @@
                 expandBtn.setAttribute('data-oyiso-tooltip', nextTip);
             }
             if (!nextExpanded) {
+                if (hidSelected) {
+                    const inlineContainer = group.closest('.oyiso-card-swatches--inline');
+                    if (inlineContainer) clearInlineAttrSelection(inlineContainer, group);
+                }
                 const autoHost = expandBtn.closest('[data-oyiso-auto-rows]');
                 if (autoHost) layoutAutoRowHost(autoHost, true);
             }
@@ -899,22 +948,13 @@
             const cta = findCardButton(card, productId);
             const isSingleAttr = container.getAttribute('data-oyiso-single-attr') === '1';
             const wasSelected = hybridSwatch.classList.contains('is-selected');
-            group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
-                btn.classList.remove('is-selected');
-                btn.setAttribute('aria-checked', 'false');
-            });
-
             if (wasSelected) {
-                delete container.dataset.oyisoPreselectAttr;
-                delete container.dataset.oyisoPreselectVal;
-                delete container.dataset.oyisoReadyVariationId;
-                swapCardImage(card, '', '', '');
-                swapCardPrice(card, '');
-                if (cta) {
-                    restoreCardButtonLabel(cta);
-                    cta.dataset.oyisoReady = '0';
-                }
+                clearHybridCardSelection(container, group);
             } else {
+                group.querySelectorAll('.oyiso-swatch[data-value]').forEach(btn => {
+                    btn.classList.remove('is-selected');
+                    btn.setAttribute('aria-checked', 'false');
+                });
                 hybridSwatch.classList.add('is-selected');
                 hybridSwatch.setAttribute('aria-checked', 'true');
                 container.dataset.oyisoPreselectAttr = group.getAttribute('data-oyiso-attr') || '';
@@ -1145,8 +1185,12 @@
 
         const { visibleCount, overflow } = computeAutoVisibleCount(widths, innerWidth, gap, maxRows, totalTerms, getMoreWidth);
 
+        let hidSelectedSwatch = false;
         for (let i = 0; i < swatches.length; i++) {
             const hide = i >= visibleCount;
+            if (hide && swatches[i].classList.contains('is-selected')) {
+                hidSelectedSwatch = true;
+            }
             if (isInline) {
                 swatches[i].classList.toggle('is-collapsed', hide);
                 swatches[i].classList.remove('is-auto-hidden');
@@ -1157,6 +1201,15 @@
                 }
             } else {
                 swatches[i].classList.toggle('is-auto-hidden', hide);
+            }
+        }
+
+        if (hidSelectedSwatch) {
+            if (isInline) {
+                const inlineContainer = host.closest('.oyiso-card-swatches--inline');
+                if (inlineContainer) clearInlineAttrSelection(inlineContainer, group);
+            } else {
+                clearHybridCardSelection(host, group);
             }
         }
 
