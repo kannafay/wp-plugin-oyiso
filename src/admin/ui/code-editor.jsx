@@ -32,6 +32,12 @@ import { SettingsTooltip } from './form-controls';
 
 const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
 const THEME_EVENT = 'oyiso-code-editor-theme';
+const EXPLORER_WIDTH_STORAGE_KEY = 'oyiso_code_editor_explorer_width';
+const EXPLORER_WIDTH_EVENT = 'oyiso-code-editor-explorer-width';
+const DEFAULT_EXPLORER_WIDTH = 204;
+const MIN_EXPLORER_WIDTH = 148;
+const MAX_EXPLORER_WIDTH = 420;
+const MIN_MAIN_EDITOR_WIDTH = 360;
 const MIN_HEIGHT = 200;
 const MAX_HEIGHT = 960;
 const DEFAULT_HEIGHT = 320;
@@ -560,6 +566,39 @@ function persistTheme(nextTheme) {
     document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: nextTheme }));
 }
 
+function clampExplorerWidth(value, maxWidth = MAX_EXPLORER_WIDTH) {
+    const ceiling = Math.max(MIN_EXPLORER_WIDTH, Math.min(MAX_EXPLORER_WIDTH, Math.round(maxWidth)));
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) return DEFAULT_EXPLORER_WIDTH;
+    return Math.max(MIN_EXPLORER_WIDTH, Math.min(ceiling, Math.round(parsed)));
+}
+
+function readStoredExplorerWidth() {
+    try {
+        const stored = window.localStorage?.getItem(EXPLORER_WIDTH_STORAGE_KEY);
+        if (stored !== null && stored !== '') {
+            return clampExplorerWidth(Number(stored));
+        }
+    } catch {
+        // Ignore storage errors in restricted environments.
+    }
+    return DEFAULT_EXPLORER_WIDTH;
+}
+
+function persistExplorerWidth(nextWidth) {
+    const clamped = clampExplorerWidth(nextWidth);
+    try {
+        if (clamped === DEFAULT_EXPLORER_WIDTH) {
+            window.localStorage?.removeItem(EXPLORER_WIDTH_STORAGE_KEY);
+        } else {
+            window.localStorage?.setItem(EXPLORER_WIDTH_STORAGE_KEY, String(clamped));
+        }
+    } catch {
+        // Ignore storage errors in restricted environments.
+    }
+    document.dispatchEvent(new CustomEvent(EXPLORER_WIDTH_EVENT, { detail: clamped }));
+}
+
 function syncBodyPopupTheme(theme) {
     if (typeof document === 'undefined' || !document.body) return;
     document.body.classList.add('oyiso-cm-popup-themed');
@@ -887,6 +926,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     const [explorerAddMenuOpen, setExplorerAddMenuOpen] = useState(false);
     const [desktopExplorerOpen, setDesktopExplorerOpen] = useState(true);
     const [mobileExplorerOpen, setMobileExplorerOpen] = useState(false);
+    const [explorerWidth, setExplorerWidth] = useState(readStoredExplorerWidth);
     const [isNarrowWorkbench, setIsNarrowWorkbench] = useState(() => (
         typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth <= 640 : false
     ));
@@ -930,6 +970,8 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     const suppressContextClickTimerRef = useRef(0);
     const copyTimerRef = useRef(0);
     const resizeCleanupRef = useRef(null);
+    const explorerResizeCleanupRef = useRef(null);
+    const explorerResetTimerRef = useRef(0);
     const dragCleanupRef = useRef(null);
     const explorerDragCleanupRef = useRef(null);
     const longPressCleanupRef = useRef(null);
@@ -937,6 +979,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     const inlineHeightRef = useRef(resolvedHeight + 68);
     const manualResizedRef = useRef(false);
     const heightRef = useRef(height);
+    const explorerWidthRef = useRef(explorerWidth);
     const themeRef = useRef(theme);
     const wrapStateRef = useRef(wrap);
     const filesRef = useRef(files);
@@ -958,6 +1001,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     });
 
     heightRef.current = height;
+    explorerWidthRef.current = explorerWidth;
     themeRef.current = theme;
     wrapStateRef.current = wrap;
     filesRef.current = files;
@@ -1097,6 +1141,16 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     }, []);
 
     useEffect(() => {
+        if (!isMultiFile) return undefined;
+        function onExplorerWidthSync(event) {
+            const next = clampExplorerWidth(event.detail);
+            setExplorerWidth(prev => (prev === next ? prev : next));
+        }
+        document.addEventListener(EXPLORER_WIDTH_EVENT, onExplorerWidthSync);
+        return () => document.removeEventListener(EXPLORER_WIDTH_EVENT, onExplorerWidthSync);
+    }, [isMultiFile]);
+
+    useEffect(() => {
         if (isReadOnly) return undefined;
         function onSettingsSaved() {
             const snap = cloneFiles(filesRef.current);
@@ -1149,7 +1203,9 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
     useEffect(() => () => {
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
         if (suppressContextClickTimerRef.current) window.clearTimeout(suppressContextClickTimerRef.current);
+        if (explorerResetTimerRef.current) window.clearTimeout(explorerResetTimerRef.current);
         resizeCleanupRef.current?.();
+        explorerResizeCleanupRef.current?.();
         dragCleanupRef.current?.();
         explorerDragCleanupRef.current?.();
         longPressCleanupRef.current?.();
@@ -2142,6 +2198,177 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         window.addEventListener('pointercancel', cleanup);
     }, [fullscreen, minHeight]);
 
+    const getMaxExplorerWidth = useCallback(() => {
+        const shellWidth = shellRef.current?.getBoundingClientRect?.().width || shellRef.current?.clientWidth || 0;
+        if (shellWidth > 0) {
+            return Math.max(MIN_EXPLORER_WIDTH, Math.min(MAX_EXPLORER_WIDTH, Math.floor(shellWidth - MIN_MAIN_EDITOR_WIDTH)));
+        }
+        return MAX_EXPLORER_WIDTH;
+    }, []);
+
+    const scheduleExplorerLayoutSync = useCallback((delayMs = 0) => {
+        requestAnimationFrame(() => {
+            editorRef.current?.refresh?.();
+            updateTabOverflow();
+        });
+        if (delayMs > 0) {
+            if (explorerResetTimerRef.current) window.clearTimeout(explorerResetTimerRef.current);
+            explorerResetTimerRef.current = window.setTimeout(() => {
+                explorerResetTimerRef.current = 0;
+                editorRef.current?.refresh?.();
+                updateTabOverflow();
+            }, delayMs);
+        }
+    }, [updateTabOverflow]);
+
+    const commitExplorerWidth = useCallback((nextWidth, { delaySyncMs = 0 } = {}) => {
+        const clamped = clampExplorerWidth(nextWidth, getMaxExplorerWidth());
+        explorerWidthRef.current = clamped;
+        if (shellRef.current) {
+            shellRef.current.style.setProperty('--oyiso-code-explorer-width', `${clamped}px`);
+        }
+        setExplorerWidth(clamped);
+        persistExplorerWidth(clamped);
+        scheduleExplorerLayoutSync(delaySyncMs);
+    }, [getMaxExplorerWidth, scheduleExplorerLayoutSync]);
+
+    const handleExplorerWidthReset = useCallback(() => {
+        if (!isMultiFile || isNarrowWorkbench || !explorerOpenRef.current) return;
+        explorerResizeCleanupRef.current?.();
+        commitExplorerWidth(DEFAULT_EXPLORER_WIDTH, { delaySyncMs: 200 });
+    }, [isMultiFile, isNarrowWorkbench, commitExplorerWidth]);
+
+    const handleExplorerResizePointerDown = useCallback(event => {
+        if (!isMultiFile || isNarrowWorkbench || !explorerOpenRef.current || event.button !== 0) return;
+        event.preventDefault();
+        explorerResizeCleanupRef.current?.();
+
+        const sash = event.currentTarget;
+        const pointerId = event.pointerId;
+        const startX = Number(event.clientX) || 0;
+        const maxWidth = getMaxExplorerWidth();
+        const startWidth = clampExplorerWidth(explorerWidthRef.current, maxWidth);
+        let currentWidth = startWidth;
+        let moved = false;
+        let rafId = 0;
+        let captured = false;
+        let closed = false;
+
+        if (typeof pointerId === 'number') {
+            try {
+                sash?.setPointerCapture?.(pointerId);
+                captured = true;
+            } catch { /* ignore */ }
+        }
+        shellRef.current?.classList.add('is-resizing-explorer');
+        sash?.classList.add('is-active');
+
+        function applyFrame() {
+            rafId = 0;
+            if (shellRef.current) {
+                shellRef.current.style.setProperty('--oyiso-code-explorer-width', `${currentWidth}px`);
+            }
+        }
+
+        function onMove(moveEvent) {
+            if (moveEvent.pointerType === 'mouse' && typeof moveEvent.buttons === 'number' && moveEvent.buttons === 0) {
+                finish(true);
+                return;
+            }
+            const next = clampExplorerWidth(startWidth + ((Number(moveEvent.clientX) || 0) - startX), maxWidth);
+            if (next === currentWidth) return;
+            currentWidth = next;
+            moved = true;
+            if (!rafId) {
+                rafId = requestAnimationFrame(applyFrame);
+            }
+        }
+
+        function onPointerUp() {
+            finish(true);
+        }
+
+        function onCancel() {
+            finish(false);
+        }
+
+        function onVisibilityChange() {
+            if (document.hidden) finish(false);
+        }
+
+        function onKeyDown(keyEvent) {
+            if (keyEvent.key === 'Escape') {
+                keyEvent.preventDefault();
+                finish(false);
+            }
+        }
+
+        function finish(shouldCommit) {
+            if (closed) return;
+            closed = true;
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+            if (captured && typeof pointerId === 'number') {
+                try {
+                    if (sash?.hasPointerCapture?.(pointerId)) {
+                        sash.releasePointerCapture(pointerId);
+                    }
+                } catch { /* ignore */ }
+            }
+            shellRef.current?.classList.remove('is-resizing-explorer');
+            sash?.classList.remove('is-active');
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onCancel);
+            window.removeEventListener('blur', onCancel);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('keydown', onKeyDown);
+            document.body.style.userSelect = '';
+            document.body.style.cursor = '';
+            explorerResizeCleanupRef.current = null;
+
+            const finalWidth = shouldCommit ? currentWidth : startWidth;
+            if (shellRef.current) {
+                shellRef.current.style.setProperty('--oyiso-code-explorer-width', `${finalWidth}px`);
+            }
+            if (moved || finalWidth !== explorerWidthRef.current) {
+                explorerWidthRef.current = finalWidth;
+                setExplorerWidth(finalWidth);
+                if (shouldCommit) {
+                    persistExplorerWidth(finalWidth);
+                }
+                scheduleExplorerLayoutSync(0);
+            }
+        }
+
+        explorerResizeCleanupRef.current = onCancel;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onCancel);
+        window.addEventListener('blur', onCancel);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('keydown', onKeyDown);
+    }, [isMultiFile, isNarrowWorkbench, getMaxExplorerWidth, scheduleExplorerLayoutSync]);
+
+    const handleExplorerResizeKeyDown = useCallback(event => {
+        if (!isMultiFile || isNarrowWorkbench || !explorerOpenRef.current) return;
+        const step = event.shiftKey ? 40 : 16;
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            commitExplorerWidth(explorerWidthRef.current - step);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            commitExplorerWidth(explorerWidthRef.current + step);
+        } else if (event.key === 'Home' || event.key === 'Enter' || event.key === '0') {
+            event.preventDefault();
+            handleExplorerWidthReset();
+        }
+    }, [isMultiFile, isNarrowWorkbench, commitExplorerWidth, handleExplorerWidthReset]);
+
     const isLocked = Boolean(inputProps?.disabled || isReadOnly);
 
     const selectFile = useCallback((targetId, { focusEditor = false } = {}) => {
@@ -2962,8 +3189,11 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                 ? {
                     '--oyiso-code-editor-height': `${height}px`,
                     '--oyiso-code-editor-min-height': `${minHeight}px`,
+                    '--oyiso-code-explorer-width': `${explorerWidth}px`,
                 }
-                : undefined}
+                : {
+                    '--oyiso-code-explorer-width': `${explorerWidth}px`,
+                }}
         >
             <div className="oyiso-code-editor-workbench">
                 {isMultiFile ? (
@@ -3178,6 +3408,21 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                 </div>
                             </div>
                         </aside>
+                        <div
+                            className="oyiso-code-editor-explorer-sash"
+                            role="separator"
+                            aria-orientation="vertical"
+                            aria-label="调整目录宽度（双击恢复默认）"
+                            aria-valuemin={MIN_EXPLORER_WIDTH}
+                            aria-valuemax={MAX_EXPLORER_WIDTH}
+                            aria-valuenow={explorerWidth}
+                            tabIndex={explorerOpen && !isNarrowWorkbench ? 0 : -1}
+                            data-code-explorer-sash=""
+                            data-open={explorerOpen && !isNarrowWorkbench ? 'true' : 'false'}
+                            onPointerDown={handleExplorerResizePointerDown}
+                            onDoubleClick={handleExplorerWidthReset}
+                            onKeyDown={handleExplorerResizeKeyDown}
+                        />
                     </>
                 ) : null}
 

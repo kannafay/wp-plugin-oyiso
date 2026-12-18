@@ -4732,13 +4732,9 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 }
 
 .oyiso-code-editor.is-multifile .oyiso-code-editor-workbench {
-    gap: 6px;
+    gap: 0;
     padding: 6px 6px 0;
     background: var(--cm-shell);
-}
-
-.oyiso-code-editor.is-multifile:not(.has-explorer-open) .oyiso-code-editor-workbench {
-    gap: 0;
 }
 
 .oyiso-code-editor-main {
@@ -4759,7 +4755,7 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 .oyiso-code-editor-explorer {
     position: relative;
     flex: none;
-    inline-size: 204px;
+    inline-size: var(--oyiso-code-explorer-width, 204px);
     border: 1px solid var(--cm-border);
     border-radius: 8px;
     background: var(--cm-sidebar);
@@ -4767,6 +4763,11 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     user-select: none;
     -webkit-user-select: none;
     transition: inline-size 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, opacity 160ms ease;
+}
+
+.oyiso-code-editor.is-resizing-explorer .oyiso-code-editor-explorer,
+.oyiso-code-editor.is-resizing-explorer .oyiso-code-editor-explorer-sash {
+    transition: none;
 }
 
 .oyiso-code-editor-explorer[data-open="false"]:not([data-overlay="true"]) {
@@ -4780,10 +4781,65 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
 .oyiso-code-editor-explorer-inner {
     position: absolute;
     inset: 0;
-    inline-size: 204px;
+    inline-size: var(--oyiso-code-explorer-width, 204px);
     display: flex;
     flex-direction: column;
     min-block-size: 0;
+}
+
+.oyiso-code-editor-explorer-sash {
+    position: relative;
+    flex: none;
+    inline-size: 6px;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    z-index: 4;
+    outline: none;
+    transition: inline-size 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+
+.oyiso-code-editor-explorer-sash[data-open="false"] {
+    inline-size: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.oyiso-code-editor-explorer-sash::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: -3px;
+}
+
+.oyiso-code-editor-explorer-sash::after {
+    content: "";
+    position: absolute;
+    inset-block: 10px;
+    inset-inline-start: 50%;
+    inline-size: 2px;
+    border-radius: 999px;
+    transform: translateX(-50%) scaleY(0.75);
+    background: var(--cm-tree-focus-border);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 140ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+}
+
+.oyiso-code-editor-explorer-sash:hover::after,
+.oyiso-code-editor-explorer-sash:focus-visible::after,
+.oyiso-code-editor-explorer-sash.is-active::after {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1);
+}
+
+.oyiso-code-editor-explorer-sash.is-active::after {
+    background: rgba(255, 255, 255, 0.42);
+}
+
+.oyiso-code-editor[data-theme="light"] .oyiso-code-editor-explorer-sash.is-active::after {
+    background: rgba(31, 35, 40, 0.42);
 }
 
 .oyiso-code-editor-explorer[data-overlay="true"] {

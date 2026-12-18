@@ -1408,4 +1408,56 @@ test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves
     const form = document.getElementById('oyiso-settings-form');
     assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '<meta name="edited-head">', 'switching tabs preserves Head unsaved edits');
     assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_footer]'), '<script>window.editedFooter=1;</script>', 'Footer edits sync to form cleanly');
+
+    // Explorer sash resize: drag updates --oyiso-code-explorer-width smoothly, clamps min/max, syncs across tabs, double-click resets to 204px
+    tabButtons[0].click();
+    await flush();
+    const headShell = headPanel.querySelector('.oyiso-code-editor');
+    const footerShell = footerPanel.querySelector('.oyiso-code-editor');
+    headShell.getBoundingClientRect = () => ({ left: 0, right: 960, width: 960, top: 0, bottom: 630, height: 630 });
+    const sash = headShell.querySelector('[data-code-explorer-sash]');
+    assert.ok(sash, 'renders vertical explorer resize sash');
+    assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '204px');
+
+    const refreshesBefore = headCm.refreshes;
+    const sashDown = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 204, clientY: 200 });
+    Object.assign(sashDown, { pointerType: 'mouse', pointerId: 31 });
+    sash.dispatchEvent(sashDown);
+    for (const x of [240, 290, 324]) {
+        const moveEv = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: x, clientY: 200 });
+        Object.assign(moveEv, { pointerType: 'mouse', pointerId: 31 });
+        window.dispatchEvent(moveEv);
+    }
+    assert.equal(headCm.refreshes - refreshesBefore, 0, 'horizontal sash drag must not spam cm.refresh() per move');
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 324, clientY: 200 }));
+    await flush();
+    assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '324px', 'sash drag commits updated width');
+    assert.equal(footerShell.style.getPropertyValue('--oyiso-code-explorer-width'), '324px', 'explorer width syncs across Head and Footer editors');
+
+    // Overshoot past min (148) and max (420) clamps cleanly
+    const clampDown = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 324, clientY: 200 });
+    Object.assign(clampDown, { pointerType: 'mouse', pointerId: 32 });
+    sash.dispatchEvent(clampDown);
+    const clampHigh = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 700, clientY: 200 });
+    Object.assign(clampHigh, { pointerType: 'mouse', pointerId: 32 });
+    window.dispatchEvent(clampHigh);
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 700, clientY: 200 }));
+    await flush();
+    assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '420px', 'clamps explorer width at MAX_EXPLORER_WIDTH');
+
+    const clampLowDown = new window.MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: 420, clientY: 200 });
+    Object.assign(clampLowDown, { pointerType: 'mouse', pointerId: 33 });
+    sash.dispatchEvent(clampLowDown);
+    const clampLow = new window.MouseEvent('pointermove', { bubbles: true, buttons: 1, clientX: 50, clientY: 200 });
+    Object.assign(clampLow, { pointerType: 'mouse', pointerId: 33 });
+    window.dispatchEvent(clampLow);
+    window.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 50, clientY: 200 }));
+    await flush();
+    assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '148px', 'clamps explorer width at MIN_EXPLORER_WIDTH');
+
+    // Double-click resets smoothly back to default 204px across both tabs
+    sash.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(headShell.style.getPropertyValue('--oyiso-code-explorer-width'), '204px', 'double-clicking sash resets width to default 204px');
+    assert.equal(footerShell.style.getPropertyValue('--oyiso-code-explorer-width'), '204px', 'double-click reset syncs to sibling Footer editor');
 });
