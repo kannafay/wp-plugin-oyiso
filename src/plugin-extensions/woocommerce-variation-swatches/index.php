@@ -27,6 +27,9 @@ if (!class_exists('Oyiso_WC_Variation_Swatches', false)) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_action('rest_api_init', [self::class, 'registerRestRoutes']);
             add_action('wp_ajax_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);
             add_action('wp_ajax_nopriv_' . self::AJAX_ACTION, [self::class, 'handleAjaxAddToCart']);

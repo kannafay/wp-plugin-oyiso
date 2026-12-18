@@ -14,6 +14,9 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_filter('woocommerce_get_country_locale', [__CLASS__, 'countryLocale'], 30);
             add_filter('woocommerce_checkout_fields', [__CLASS__, 'checkoutFields'], 30);
             add_filter('woocommerce_checkout_get_value', [__CLASS__, 'checkoutValue'], 30, 2);

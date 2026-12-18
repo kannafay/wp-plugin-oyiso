@@ -2227,9 +2227,14 @@ test('welcome onboarding stays hidden on configured existing sites and can be re
     const quickOpRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('变体快捷运维'));
     assert.ok(quickOpRow && quickOpRow.textContent.includes('批量工具'), '变体快捷运维 description should reference 批量工具');
     assert.equal(
-        [...dialog.querySelectorAll('.oyiso-welcome-item')].some(row => row.textContent.includes('Elementor 小部件') || row.textContent.includes('SEOPress')),
-        false,
-        'Elementor and SEOPress rows should stay hidden when those plugins are not detected'
+        [...dialog.querySelectorAll('.oyiso-welcome-item')].some(row => row.textContent.includes('Elementor 小部件')),
+        true,
+        'Elementor row should stay visible even when Elementor is not detected'
+    );
+    assert.equal(
+        [...dialog.querySelectorAll('.oyiso-welcome-item')].some(row => row.textContent.includes('SEOPress 站点地图归档去重')),
+        true,
+        'SEOPress row should stay visible even when SEOPress is not detected'
     );
 
     const returnBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('返回设置页'));
@@ -2280,6 +2285,20 @@ test('skipping fresh welcome onboarding persists completion with empty settings 
 
     const dialog = f.document.querySelector('.oyiso-welcome-root');
     assert.ok(dialog);
+    const startBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('开始快速配置'));
+    assert.ok(startBtn);
+    startBtn.click();
+    await settle();
+    assert.equal(
+        [...dialog.querySelectorAll('.oyiso-welcome-group-title')].some(el => el.textContent.includes('店铺效率')),
+        true,
+        '店铺效率 group should remain visible even when WooCommerce is inactive'
+    );
+    const swatchRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('变体色块与选规格'));
+    assert.ok(swatchRow && swatchRow.getAttribute('data-enabled') === null, 'non-WC preset should leave WC toggles visible yet unchecked by default');
+    const backBtn = [...dialog.querySelectorAll('button')].find(btn => btn.textContent.includes('上一步'));
+    backBtn.click();
+    await settle();
     const skipBtn = [...dialog.querySelectorAll('.oyiso-welcome-hero-actions button')].find(btn => btn.textContent.includes('跳过设置'));
     assert.ok(skipBtn);
     assert.ok(skipBtn.querySelector('svg'), 'content skip button should include icon');

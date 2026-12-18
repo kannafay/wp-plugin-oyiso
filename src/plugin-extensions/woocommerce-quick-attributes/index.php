@@ -13,7 +13,7 @@ if (!class_exists('Oyiso_WC_Quick_Attributes')) {
 
         public static function init(): void
         {
-            if (!self::isEnabled()) {
+            if (!class_exists('WooCommerce') || !self::isEnabled()) {
                 return;
             }
 

@@ -226,10 +226,9 @@ final class Oyiso_General_Settings
      */
     public static function adminBarMenuGroups(?bool $hasWooCommerce = null): array
     {
-        $wcActive = $hasWooCommerce ?? class_exists('WooCommerce');
-        $groups = [];
-        if ($wcActive) {
-            $groups[] = [
+        unset($hasWooCommerce);
+        $groups = [
+            [
                 'id' => 'shop',
                 'title' => '店铺管理',
                 'pages' => [
@@ -238,8 +237,8 @@ final class Oyiso_General_Settings
                     ['id' => 'shop/checkout-shipping', 'title' => '结账与配送'],
                     ['id' => 'shop/order-notifications', 'title' => '消息通知'],
                 ],
-            ];
-        }
+            ],
+        ];
         $groups[] = [
             'id' => 'content',
             'title' => '内容与扩展',

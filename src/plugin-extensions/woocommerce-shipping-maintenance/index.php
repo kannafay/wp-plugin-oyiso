@@ -13,6 +13,9 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_filter('woocommerce_cart_shipping_packages', [__CLASS__, 'addCacheSignature'], 100);
             add_filter('woocommerce_package_rates', [__CLASS__, 'filterRates'], PHP_INT_MAX);
             add_filter('woocommerce_shipping_packages', [__CLASS__, 'filterPackages'], PHP_INT_MAX);
@@ -35,6 +38,9 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
         /** @return array<string, string> */
         public static function getMethodOptions(): array
         {
+            if (!class_exists('WC_Shipping_Zones') || !class_exists('WC_Shipping_Zone')) {
+                return [];
+            }
             $options = [];
             $zones = WC_Shipping_Zones::get_zones();
             $other_zone = new WC_Shipping_Zone(0);
@@ -62,6 +68,9 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
          */
         public static function getMethodGroups(): array
         {
+            if (!class_exists('WC_Shipping_Zones') || !class_exists('WC_Shipping_Zone')) {
+                return [];
+            }
             $groups = [];
             $zones = WC_Shipping_Zones::get_zones();
             $other_zone = new WC_Shipping_Zone(0);

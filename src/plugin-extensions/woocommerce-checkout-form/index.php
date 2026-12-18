@@ -31,6 +31,9 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_filter('pre_option_woocommerce_checkout_company_field', [__CLASS__, 'filterCompanyOption']);
             add_filter('pre_option_woocommerce_checkout_address_2_field', [__CLASS__, 'filterAddress2Option']);
             add_filter('pre_option_woocommerce_checkout_phone_field', [__CLASS__, 'filterPhoneOption']);

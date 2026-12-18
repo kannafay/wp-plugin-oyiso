@@ -37,14 +37,13 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
     ]);
 }
 
-// WooCommerce 插件扩展
+// WooCommerce 插件扩展（设置页始终可见，运行时 Hook 在各模块内按 WooCommerce 启用状态按需挂载）
 add_action('plugins_loaded', function () {
-    if (!class_exists('WooCommerce')) {
-        return;
-    }
     require_once __DIR__ . '/woocommerce-checkout-form/checkout-protection.php';
-    $securityOptions = get_option('oyiso', []);
-    Oyiso_WC_Checkout_Protection::register(is_array($securityOptions) && !empty($securityOptions['opt-checkout-input-protection']));
+    if (class_exists('WooCommerce')) {
+        $securityOptions = get_option('oyiso', []);
+        Oyiso_WC_Checkout_Protection::register(is_array($securityOptions) && !empty($securityOptions['opt-checkout-input-protection']));
+    }
     require_once __DIR__ . '/wc-admin-modals/index.php';
     require_once __DIR__ . '/woocommerce-product-table/index.php';
     require_once __DIR__ . '/woocommerce-quick-attributes/settings.php';

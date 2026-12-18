@@ -105,6 +105,9 @@ if (!class_exists('Oyiso_WC_Product_Table')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_action('init', [self::class, 'registerRewrite'], 20);
             add_action('init', [self::class, 'maybeSyncRewriteState'], 99);
             add_filter('query_vars', [self::class, 'registerQueryVar']);

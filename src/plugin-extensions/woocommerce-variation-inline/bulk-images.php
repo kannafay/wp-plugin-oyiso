@@ -15,7 +15,7 @@ final class Oyiso_WC_Variation_Bulk_Images
 
     public static function init(): void
     {
-        if (Oyiso_WC_Variation_Inline::isSkuBatchEnabled()) {
+        if (class_exists('WooCommerce') && Oyiso_WC_Variation_Inline::isSkuBatchEnabled()) {
             add_action('wp_ajax_' . self::AJAX_ACTION, [self::class, 'ajaxClearCovers']);
         }
     }

@@ -633,7 +633,9 @@ final class Oyiso_Post_Editor
         wp_enqueue_style(self::ASSET_HANDLE, $baseUrl . 'post-editor.css', $styleDeps, $cssVer);
         wp_enqueue_script(self::ASSET_HANDLE, $baseUrl . 'post-editor.js', $deps, $ver, true);
 
-        $productCardsEnabled = class_exists('Oyiso_WC_Post_Product_Cards') && Oyiso_WC_Post_Product_Cards::isEnabled();
+        $productCardsEnabled = class_exists('WooCommerce')
+            && class_exists('Oyiso_WC_Post_Product_Cards')
+            && Oyiso_WC_Post_Product_Cards::isEnabled();
         $ppcPayload = ['enabled' => false];
         if ($productCardsEnabled) {
             Oyiso_WC_Post_Product_Cards::enqueuePreviewStylesheet();

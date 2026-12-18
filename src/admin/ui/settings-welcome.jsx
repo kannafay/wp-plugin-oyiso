@@ -39,22 +39,15 @@ const QUICK_OP_KEYS = [
     'oyiso_wc_variation_inline_unlimited_pagination',
 ];
 
-function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
-    const viewColumnKeys = hasWooCommerce
-        ? [
-            'oyiso_content_view_metrics_post_show_column',
-            'oyiso_content_view_metrics_product_show_column',
-            'oyiso_content_view_metrics_page_show_column',
-        ]
-        : [
-            'oyiso_content_view_metrics_post_show_column',
-            'oyiso_content_view_metrics_page_show_column',
-        ];
+function buildCatalog() {
+    const viewColumnKeys = [
+        'oyiso_content_view_metrics_post_show_column',
+        'oyiso_content_view_metrics_product_show_column',
+        'oyiso_content_view_metrics_page_show_column',
+    ];
 
-    const groups = [];
-
-    if (hasWooCommerce) {
-        groups.push({
+    const groups = [
+        {
             id: 'shop',
             title: '店铺效率',
             items: [
@@ -125,8 +118,8 @@ function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
                     },
                 },
             ],
-        });
-    }
+        },
+    ];
 
     groups.push({
         id: 'site',
@@ -220,7 +213,7 @@ function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
         {
             key: 'view_metrics_columns',
             title: '后台浏览量列表列',
-            desc: hasWooCommerce ? '在文章、商品与页面列表直接展示访问量' : '在文章与页面列表直接展示访问量',
+            desc: '在文章、商品与页面列表直接展示访问量',
             icon: BarChart3,
             read: cur => {
                 const map = cur.oyiso_content_view_metrics_options || {};
@@ -233,10 +226,7 @@ function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
                 );
             },
         },
-    ];
-
-    if (hasElementor) {
-        contentItems.push({
+        {
             key: 'elementor_widgets',
             title: 'Elementor 小部件',
             desc: '在 Elementor 注册信息卡片、优惠券展示与抽奖等扩展组件',
@@ -245,11 +235,8 @@ function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
             write: (out, enabled) => {
                 out['opt-elementor-widgets'] = enabled ? '1' : '0';
             },
-        });
-    }
-
-    if (hasSeopress) {
-        contentItems.push({
+        },
+        {
             key: 'seopress_archive_dedup',
             title: 'SEOPress 站点地图归档去重',
             desc: '移除文章与商品 XML 站点地图中重复的 Blog、Shop 归档链接',
@@ -258,19 +245,18 @@ function buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }) {
             write: (out, enabled) => {
                 out.oyiso_seopress_remove_archive_links = enabled ? '1' : '0';
             },
-        });
-    }
-
-    contentItems.push({
-        key: 'ai_agent',
-        title: 'AI 助手',
-        desc: '通过对话查询站内数据并辅助运营，默认只读权限',
-        icon: Sparkles,
-        read: cur => ({ on: Boolean(cur.agent_enabled), partial: false }),
-        write: (out, enabled) => {
-            out.agent_enabled = enabled ? '1' : '0';
         },
-    });
+        {
+            key: 'ai_agent',
+            title: 'AI 助手',
+            desc: '通过对话查询站内数据并辅助运营，默认只读权限',
+            icon: Sparkles,
+            read: cur => ({ on: Boolean(cur.agent_enabled), partial: false }),
+            write: (out, enabled) => {
+                out.agent_enabled = enabled ? '1' : '0';
+            },
+        },
+    ];
 
     groups.push({
         id: 'content',
@@ -319,10 +305,10 @@ function buildPresets(hasWooCommerce) {
     ];
 }
 
-function buildCapabilities(hasWooCommerce, menu) {
+function buildCapabilities(menu) {
     const ids = new Set((menu || []).map(group => group.id));
     const list = [];
-    if (hasWooCommerce || ids.has('shop')) {
+    if (ids.size === 0 || ids.has('shop')) {
         list.push({
             id: 'shop',
             icon: Store,
@@ -398,17 +384,12 @@ export function SettingsWelcome({
 }) {
     const completed = Boolean(onboarding?.completed);
     const hasWooCommerce = Boolean(onboarding?.hasWooCommerce);
-    const hasElementor = Boolean(onboarding?.hasElementor);
-    const hasSeopress = Boolean(onboarding?.hasSeopress);
     const hasAgentProviders = Boolean(onboarding?.hasAgentProviders);
 
-    const groups = useMemo(
-        () => buildCatalog({ hasWooCommerce, hasElementor, hasSeopress }),
-        [hasWooCommerce, hasElementor, hasSeopress]
-    );
+    const groups = useMemo(() => buildCatalog(), []);
     const allItems = useMemo(() => groups.flatMap(group => group.items), [groups]);
     const presets = useMemo(() => buildPresets(hasWooCommerce), [hasWooCommerce]);
-    const capabilities = useMemo(() => buildCapabilities(hasWooCommerce, menu), [hasWooCommerce, menu]);
+    const capabilities = useMemo(() => buildCapabilities(menu), [menu]);
 
     const [mounted, setMounted] = useState(open);
     const [visible, setVisible] = useState(open);

@@ -23,7 +23,7 @@ final class Oyiso_WC_Variation_Image_Match
 
     public static function init(): void
     {
-        if (!self::isEnabled()) {
+        if (!class_exists('WooCommerce') || !self::isEnabled()) {
             return;
         }
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAssets']);

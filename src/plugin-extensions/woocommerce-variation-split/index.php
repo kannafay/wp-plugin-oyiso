@@ -16,7 +16,7 @@ if (!class_exists('Oyiso_WC_Variation_Split')) {
 
         public static function init(): void
         {
-            if (!self::isEnabled()) {
+            if (!class_exists('WooCommerce') || !self::isEnabled()) {
                 return;
             }
 

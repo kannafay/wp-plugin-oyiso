@@ -199,7 +199,7 @@ try {
     $adminBarGroupsWithWc = Oyiso_General_Settings::adminBarMenuGroups(true);
     $adminBarGroupsNoWc = Oyiso_General_Settings::adminBarMenuGroups(false);
     $check(count($adminBarGroupsWithWc) === 5 && $adminBarGroupsWithWc[0]['id'] === 'shop', 'Admin bar menu includes all 5 groups when WooCommerce is active.');
-    $check(count($adminBarGroupsNoWc) === 4 && $adminBarGroupsNoWc[0]['id'] === 'content', 'Admin bar menu omits shop group when WooCommerce is inactive.');
+    $check(count($adminBarGroupsNoWc) === 5 && $adminBarGroupsNoWc[0]['id'] === 'shop' && $adminBarGroupsNoWc === $adminBarGroupsWithWc, 'Admin bar menu always exposes all 5 groups even when WooCommerce is inactive.');
     $layoutPageIds = [];
     foreach ($menu as $menuGroup) {
         foreach ($menuGroup['pages'] ?? [] as $p) {

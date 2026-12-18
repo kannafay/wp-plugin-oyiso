@@ -394,7 +394,8 @@ final class Oyiso_MCP_Server
     private static function buildOverview(): array
     {
         $settings = Oyiso_Settings_REST::getSettings();
-        $wcActive = class_exists('WooCommerce') && class_exists('Oyiso_WC_Checkout_Maintenance');
+        $wcActive = class_exists('WooCommerce');
+        $hasWcModules = class_exists('Oyiso_WC_Checkout_Maintenance');
 
         $securityCount = (int) !empty($settings['opt-disable-pingback'])
             + (int) !empty($settings['opt-disable-xmlrpc'])
@@ -446,13 +447,13 @@ final class Oyiso_MCP_Server
         ];
 
         $alerts = [];
-        if ($wcActive) {
+        if ($hasWcModules) {
             $quickOps = is_array($settings['oyiso_wc_variation_quick_ops'] ?? null) ? $settings['oyiso_wc_variation_quick_ops'] : [];
             $checkoutOpts = is_array($settings['oyiso_wc_checkout_maintenance_options'] ?? null) ? $settings['oyiso_wc_checkout_maintenance_options'] : [];
             $checkoutMode = ($checkoutOpts['mode'] ?? 'block') === 'confirm' ? 'confirm' : 'block';
             $modules['woocommerce'] = [
                 'product_table_enabled' => !empty($settings['oyiso_wc_product_table_enabled']),
-                'product_table_url' => (!empty($settings['oyiso_wc_product_table_enabled']) && class_exists('Oyiso_WC_Product_Table'))
+                'product_table_url' => ($wcActive && !empty($settings['oyiso_wc_product_table_enabled']) && class_exists('Oyiso_WC_Product_Table'))
                     ? Oyiso_WC_Product_Table::getRouteUrl()
                     : '',
                 'variation_split_enabled' => !empty($settings['oyiso_wc_variation_split_enabled']),
@@ -467,10 +468,10 @@ final class Oyiso_MCP_Server
                 'telegram_notify_enabled' => !empty($settings['woo_notify']),
                 'order_screenshot_archive_enabled' => !empty($settings['woo_new_order_email_html_archive']),
             ];
-            if (!empty($settings['oyiso_wc_checkout_maintenance_enabled']) && $checkoutMode === 'block') {
+            if ($wcActive && !empty($settings['oyiso_wc_checkout_maintenance_enabled']) && $checkoutMode === 'block') {
                 $alerts[] = ['module' => 'checkout_maintenance', 'message' => '下单维护已开启'];
             }
-            if (!empty($settings['oyiso_wc_shipping_maintenance_enabled'])) {
+            if ($wcActive && !empty($settings['oyiso_wc_shipping_maintenance_enabled'])) {
                 $alerts[] = ['module' => 'shipping_maintenance', 'message' => '运输方式维护已开启'];
             }
         }

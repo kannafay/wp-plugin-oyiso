@@ -15,6 +15,9 @@ if (!class_exists('Oyiso_WC_Variation_Inline')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             if (self::isUnlimitedPagination()) {
                 add_filter('woocommerce_admin_meta_boxes_variations_per_page', fn() => 9999);
             }

@@ -311,7 +311,7 @@ final class Oyiso_WC_Post_Product_Cards
     {
         add_action('admin_enqueue_scripts', [self::class, 'enqueueSettingsPreviewStyle'], 25);
 
-        if (!self::isEnabled()) {
+        if (!class_exists('WooCommerce') || !self::isEnabled()) {
             return;
         }
 

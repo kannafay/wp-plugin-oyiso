@@ -13,12 +13,17 @@ final class Oyiso_WC_Checkout_Maintenance
 
     public static function init(): void
     {
+        add_action('rest_api_init', [self::class, 'registerStatusRoute']);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
+
+        if (!class_exists('WooCommerce')) {
+            return;
+        }
+
         add_action('woocommerce_before_checkout_process', [self::class, 'validateClassic'], 0);
         add_action('woocommerce_checkout_create_order', [self::class, 'validateClassic'], 0, 0);
         add_filter('rest_pre_dispatch', [self::class, 'validateStoreApi'], 0, 3);
-        add_action('rest_api_init', [self::class, 'registerStatusRoute']);
         add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontendAssets']);
-        add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
         add_action('wp_footer', [self::class, 'renderFrontendDialog']);
     }
 
