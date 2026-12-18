@@ -13,12 +13,15 @@ import {
     Loader2,
     Palette,
     RefreshCw,
-    ShieldCheck,
     ShieldAlert,
+    ShieldCheck,
+    ShoppingBag,
     SkipForward,
+    SlidersHorizontal,
     Sparkles,
     Store,
     Table2,
+    UserCheck,
     Wrench,
 } from 'lucide-react';
 import { OverlayScrollBox } from './scrollbar';
@@ -54,11 +57,21 @@ function buildCatalog(hasWooCommerce) {
                 {
                     key: 'wc_swatches',
                     title: '变体色块与选规格',
-                    desc: '商品页与商品卡片色块选规格及快捷加购',
+                    desc: '详情页与商品卡片自适应色块选规格及快捷加购',
                     icon: Palette,
                     read: cur => ({ on: Boolean(cur.oyiso_wc_variation_swatches_enabled), partial: false }),
                     write: (out, enabled) => {
                         out.oyiso_wc_variation_swatches_enabled = enabled ? '1' : '0';
+                    },
+                },
+                {
+                    key: 'wc_post_cards',
+                    title: '文章商品卡片',
+                    desc: '在文章正文中插入高转化商品推荐卡片并支持直出加购',
+                    icon: ShoppingBag,
+                    read: cur => ({ on: Boolean(cur.oyiso_wc_post_product_cards_enabled), partial: false }),
+                    write: (out, enabled) => {
+                        out.oyiso_wc_post_product_cards_enabled = enabled ? '1' : '0';
                     },
                 },
                 {
@@ -133,6 +146,16 @@ function buildCatalog(hasWooCommerce) {
                 },
             },
             {
+                key: 'security_reg_captcha',
+                title: '注册人机验证',
+                desc: '拦截批量垃圾注册，内置点击/滑块/验证码与 Turnstile',
+                icon: UserCheck,
+                read: cur => ({ on: Boolean(cur['opt-registration-captcha']), partial: false }),
+                write: (out, enabled) => {
+                    out['opt-registration-captcha'] = enabled ? '1' : '0';
+                },
+            },
+            {
                 key: 'wp_auto_updates',
                 title: '屏蔽自动更新',
                 desc: '关闭核心、插件与主题自动更新及后台提醒',
@@ -157,19 +180,20 @@ function buildCatalog(hasWooCommerce) {
         title: '内容与助手',
         items: [
             {
-                key: 'classic_editor',
-                title: '切换经典编辑器',
-                desc: '文章与页面停用区块编辑器，使用经典编辑界面',
+                key: 'oyiso_editor',
+                title: '启用橘子编辑器',
+                desc: '文章与页面使用轻量富文本编辑器（支持随时切换区块或经典模式）',
                 icon: FileEdit,
                 read: cur => {
-                    const keys = ['opt-gutenberg-post', 'opt-gutenberg-page'];
-                    const count = keys.filter(key => Boolean(cur[key])).length;
-                    return { on: count === keys.length, partial: count > 0 && count < keys.length };
+                    const postMode = cur['opt-editor-post'] || (cur['opt-gutenberg-post'] ? 'classic' : 'block');
+                    const pageMode = cur['opt-editor-page'] || (cur['opt-gutenberg-page'] ? 'classic' : 'block');
+                    const count = (postMode === 'oyiso' ? 1 : 0) + (pageMode === 'oyiso' ? 1 : 0);
+                    return { on: count === 2, partial: count === 1 };
                 },
                 write: (out, enabled) => {
-                    const flag = enabled ? '1' : '0';
-                    out['opt-gutenberg-post'] = flag;
-                    out['opt-gutenberg-page'] = flag;
+                    const mode = enabled ? 'oyiso' : 'block';
+                    out['opt-editor-post'] = mode;
+                    out['opt-editor-page'] = mode;
                 },
             },
             {
@@ -212,17 +236,19 @@ function buildPresets(hasWooCommerce) {
                 label: '电商推荐',
                 keys: [
                     'wc_swatches',
+                    'wc_post_cards',
                     'wc_variation_ops',
                     'wc_product_table',
                     'wc_checkout_guard',
                     'security_baseline',
                     'security_login_limit',
+                    'security_reg_captcha',
                 ],
             },
             {
                 id: 'security',
                 label: '安全精简',
-                keys: ['security_baseline', 'security_login_limit', 'wp_auto_updates'],
+                keys: ['security_baseline', 'security_login_limit', 'security_reg_captcha', 'wp_auto_updates'],
             },
         ];
     }
@@ -230,12 +256,12 @@ function buildPresets(hasWooCommerce) {
         {
             id: 'security',
             label: '推荐安全',
-            keys: ['security_baseline', 'security_login_limit', 'wp_auto_updates'],
+            keys: ['security_baseline', 'security_login_limit', 'security_reg_captcha', 'wp_auto_updates'],
         },
         {
             id: 'content',
             label: '精简内容',
-            keys: ['security_baseline', 'classic_editor', 'view_metrics_columns'],
+            keys: ['security_baseline', 'oyiso_editor', 'view_metrics_columns'],
         },
     ];
 }
@@ -248,7 +274,7 @@ function buildCapabilities(hasWooCommerce, menu) {
             id: 'shop',
             icon: Store,
             title: '店铺管理',
-            summary: '变体色块、行内编辑、商品目录与结账维护',
+            summary: '变体色块、文章商品卡片、商品目录、结账表单定制与消息通知',
         });
     }
     if (ids.size === 0 || ids.has('content')) {
@@ -256,7 +282,7 @@ function buildCapabilities(hasWooCommerce, menu) {
             id: 'content',
             icon: FileText,
             title: '内容与扩展',
-            summary: '编辑器与评论控制、浏览量统计及插件扩展',
+            summary: '橘子/经典编辑器、评论防护、浏览量统计与第三方扩展',
         });
     }
     if (ids.size === 0 || ids.has('ai-agent')) {
@@ -272,7 +298,15 @@ function buildCapabilities(hasWooCommerce, menu) {
             id: 'site',
             icon: Wrench,
             title: '站点维护',
-            summary: '安全防护、登录限流、自动更新控制与代码注入',
+            summary: '安全防护、注册人机验证、自动更新控制与多文件代码注入',
+        });
+    }
+    if (ids.size === 0 || ids.has('plugin')) {
+        list.push({
+            id: 'plugin',
+            icon: SlidersHorizontal,
+            title: '插件管理',
+            summary: '全局配色跟随、REST API、MCP 服务与配置备份更新',
         });
     }
     return list;

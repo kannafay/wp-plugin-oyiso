@@ -2038,6 +2038,7 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
                 hasAgentProviders: false,
                 current: {
                     oyiso_wc_variation_swatches_enabled: false,
+                    oyiso_wc_post_product_cards_enabled: false,
                     oyiso_wc_product_table_enabled: false,
                     oyiso_wc_variation_quick_ops: {
                         oyiso_wc_quick_attributes_enabled: false,
@@ -2051,11 +2052,12 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
                     'opt-disable-xmlrpc': false,
                     'opt-disable-file-edit': false,
                     'opt-limit-login': false,
+                    'opt-registration-captcha': false,
                     'opt-ban-wp-core-auto-update': false,
                     'opt-ban-wp-plugin-auto-update': false,
                     'opt-ban-wp-theme-auto-update': false,
-                    'opt-gutenberg-post': false,
-                    'opt-gutenberg-page': false,
+                    'opt-editor-post': 'block',
+                    'opt-editor-page': 'block',
                     oyiso_content_view_metrics_options: {
                         oyiso_content_view_metrics_post_show_column: false,
                         oyiso_content_view_metrics_product_show_column: false,
@@ -2090,7 +2092,7 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
     const commercePreset = [...dialog.querySelectorAll('.oyiso-welcome-preset')].find(btn => btn.textContent.trim() === '电商推荐');
     assert.equal(commercePreset?.getAttribute('data-active'), 'true', 'fresh WC site should default to 电商推荐 preset');
 
-    // Toggle AI 助手 row once by clicking the row title (verifies no double-toggle bug)
+    // Toggle AI 助手 and 启用橘子编辑器 rows once by clicking the row title
     const aiRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('AI 助手'));
     assert.ok(aiRow);
     assert.equal(aiRow.getAttribute('data-enabled'), null);
@@ -2098,6 +2100,12 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
     await settle();
     assert.equal(aiRow.getAttribute('data-enabled'), 'true', 'clicking row title should cleanly toggle AI 助手 on once');
     assert.ok(aiRow.textContent.includes('后续配置模型'), 'enabling AI 助手 without providers should hint model configuration');
+
+    const editorRow = [...dialog.querySelectorAll('.oyiso-welcome-item')].find(row => row.textContent.includes('启用橘子编辑器'));
+    assert.ok(editorRow);
+    editorRow.querySelector('.oyiso-welcome-item-title').click();
+    await settle();
+    assert.equal(editorRow.getAttribute('data-enabled'), 'true');
 
     const requests = [];
     f.window.fetch = async (_url, init) => {
@@ -2135,6 +2143,10 @@ test('welcome onboarding opens automatically on fresh sites, applies presets/tog
     assert.equal(requests.length, 1);
     assert.equal(requests[0].operation, 'complete_onboarding');
     assert.equal(requests[0].settings.oyiso_wc_variation_swatches_enabled, '1');
+    assert.equal(requests[0].settings.oyiso_wc_post_product_cards_enabled, '1');
+    assert.equal(requests[0].settings['opt-registration-captcha'], '1');
+    assert.equal(requests[0].settings['opt-editor-post'], 'oyiso');
+    assert.equal(requests[0].settings['opt-editor-page'], 'oyiso');
     assert.equal(requests[0].settings.agent_enabled, '1');
     assert.equal(requests[0].settings['opt-disable-pingback'], '1');
     assert.equal(f.document.querySelector('.oyiso-welcome-root'), null, 'welcome overlay should unmount after saving');

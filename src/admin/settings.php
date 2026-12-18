@@ -2658,6 +2658,13 @@ final class Oyiso_Admin_Settings
             : [];
         $providers = get_option('oyiso_agent_providers', []);
 
+        $postEditorMode = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('post', $values)
+            : (self::isTruthyFlag($values['opt-gutenberg-post'] ?? false) ? 'classic' : 'block');
+        $pageEditorMode = class_exists('Oyiso_Post_Editor')
+            ? Oyiso_Post_Editor::resolveModeForType('page', $values)
+            : (self::isTruthyFlag($values['opt-gutenberg-page'] ?? false) ? 'classic' : 'block');
+
         return [
             'completed' => $completed,
             'shouldShow' => !$completed,
@@ -2665,6 +2672,7 @@ final class Oyiso_Admin_Settings
             'hasAgentProviders' => is_array($providers) && $providers !== [],
             'current' => [
                 'oyiso_wc_variation_swatches_enabled' => self::isTruthyFlag($values['oyiso_wc_variation_swatches_enabled'] ?? false),
+                'oyiso_wc_post_product_cards_enabled' => self::isTruthyFlag($values['oyiso_wc_post_product_cards_enabled'] ?? false),
                 'oyiso_wc_product_table_enabled' => self::isTruthyFlag($values['oyiso_wc_product_table_enabled'] ?? false),
                 'oyiso_wc_variation_quick_ops' => [
                     'oyiso_wc_quick_attributes_enabled' => self::isTruthyFlag($quickOps['oyiso_wc_quick_attributes_enabled'] ?? false),
@@ -2678,11 +2686,12 @@ final class Oyiso_Admin_Settings
                 'opt-disable-xmlrpc' => self::isTruthyFlag($values['opt-disable-xmlrpc'] ?? false),
                 'opt-disable-file-edit' => self::isTruthyFlag($values['opt-disable-file-edit'] ?? false),
                 'opt-limit-login' => self::isTruthyFlag($values['opt-limit-login'] ?? false),
+                'opt-registration-captcha' => self::isTruthyFlag($values['opt-registration-captcha'] ?? false),
                 'opt-ban-wp-core-auto-update' => self::isTruthyFlag($values['opt-ban-wp-core-auto-update'] ?? false),
                 'opt-ban-wp-plugin-auto-update' => self::isTruthyFlag($values['opt-ban-wp-plugin-auto-update'] ?? false),
                 'opt-ban-wp-theme-auto-update' => self::isTruthyFlag($values['opt-ban-wp-theme-auto-update'] ?? false),
-                'opt-gutenberg-post' => self::isTruthyFlag($values['opt-gutenberg-post'] ?? false),
-                'opt-gutenberg-page' => self::isTruthyFlag($values['opt-gutenberg-page'] ?? false),
+                'opt-editor-post' => $postEditorMode,
+                'opt-editor-page' => $pageEditorMode,
                 'oyiso_content_view_metrics_options' => [
                     'oyiso_content_view_metrics_post_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_post_show_column'] ?? false),
                     'oyiso_content_view_metrics_product_show_column' => self::isTruthyFlag($viewOpts['oyiso_content_view_metrics_product_show_column'] ?? false),
