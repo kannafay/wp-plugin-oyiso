@@ -841,6 +841,7 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
 }
 
 .oyiso-swatch-modal__thumb {
+    display: block;
     width: 84px;
     height: 84px;
     flex-shrink: 0;
@@ -848,6 +849,18 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     border: 1px solid rgba(15, 23, 42, 0.08);
     background: var(--oyiso-swatch-surface);
     overflow: hidden;
+    text-decoration: none !important;
+    outline: none;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+a.oyiso-swatch-modal__thumb:hover {
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 45%, rgba(15, 23, 42, 0.14));
+}
+
+a.oyiso-swatch-modal__thumb:focus-visible {
+    border-color: var(--oyiso-swatch-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
 }
 
 .oyiso-swatch-modal__thumb img {
@@ -899,10 +912,30 @@ form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(>
     box-shadow: none !important;
     border-radius: 4px;
     outline: none;
+    transition: color 160ms ease;
+}
+
+.oyiso-swatch-modal__title-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: -0.16em;
+    margin-inline-start: 4px;
+    color: var(--oyiso-swatch-muted);
+    opacity: 0.78;
+    transition: color 180ms ease, opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .oyiso-swatch-modal__title a:hover {
-    text-decoration: underline !important;
+    color: var(--oyiso-swatch-accent) !important;
+    text-decoration: none !important;
+}
+
+.oyiso-swatch-modal__title a:hover .oyiso-swatch-modal__title-arrow,
+.oyiso-swatch-modal__title a:focus-visible .oyiso-swatch-modal__title-arrow {
+    color: var(--oyiso-swatch-accent);
+    opacity: 1;
+    transform: translate(1.5px, -1.5px);
 }
 
 .oyiso-swatch-modal__title a:focus-visible {
@@ -1548,6 +1581,8 @@ html.oyiso-swatch-scroll-lock-no-bar {
     .oyiso-swatch-modal__header,
     .oyiso-swatch-modal__group-head,
     .oyiso-swatch-modal__thumb img,
+    .oyiso-swatch-modal__title a,
+    .oyiso-swatch-modal__title-arrow,
     .oyiso-swatch-modal__close,
     .oyiso-swatch-qty,
     .oyiso-swatch-qty__btn,

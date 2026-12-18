@@ -1487,6 +1487,7 @@
     const PLUS_ICON_SVG = '<svg class="oyiso-swatch-qty__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
     const CART_ICON_SVG = '<svg class="oyiso-swatch-btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>';
     const SPINNER_ICON_SVG = '<svg class="oyiso-swatch-btn-icon oyiso-swatch-spinner" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+    const LINK_ARROW_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
 
     let modalScrollbar = null;
     let nativeBodyObserver = null;
@@ -1568,12 +1569,22 @@
         }).join('');
 
         const initImg = p.image || p.thumb || '';
+        const hasPermalink = Boolean(p.permalink);
+        const viewLabel = i18n.viewProduct || 'View details';
+        const thumbHtml = initImg
+            ? (hasPermalink
+                ? `<a class="oyiso-swatch-modal__thumb" href="${escHtml(p.permalink)}" aria-label="${escHtml(p.title)}"><img src="${escHtml(initImg)}" alt="${escHtml(p.title)}" data-oyiso-modal-img /></a>`
+                : `<div class="oyiso-swatch-modal__thumb"><img src="${escHtml(initImg)}" alt="${escHtml(p.title)}" data-oyiso-modal-img /></div>`)
+            : '';
+        const titleHtml = hasPermalink
+            ? `<a href="${escHtml(p.permalink)}" title="${escHtml(viewLabel)}">${escHtml(p.title)}<span class="oyiso-swatch-modal__title-arrow" aria-hidden="true">${LINK_ARROW_ICON_SVG}</span></a>`
+            : escHtml(p.title);
         dialog.dataset.oyisoMountedProduct = String(p.product_id);
         dialog.innerHTML = `<span class="oyiso-swatch-modal__handle" aria-hidden="true"></span>
             <div class="oyiso-swatch-modal__header">
-                ${initImg ? `<div class="oyiso-swatch-modal__thumb"><img src="${escHtml(initImg)}" alt="${escHtml(p.title)}" data-oyiso-modal-img /></div>` : ''}
+                ${thumbHtml}
                 <div class="oyiso-swatch-modal__meta">
-                    <h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title"><a href="${escHtml(p.permalink)}">${escHtml(p.title)}</a></h3>
+                    <h3 id="oyiso-swatch-modal-title" class="oyiso-swatch-modal__title">${titleHtml}</h3>
                     <div class="oyiso-swatch-modal__price-row">
                         <span class="oyiso-swatch-modal__price" data-oyiso-modal-price>${p.price_html || ''}</span>
                         <span class="oyiso-swatch-modal__stock" data-oyiso-modal-stock></span>

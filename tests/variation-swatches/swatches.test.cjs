@@ -1197,6 +1197,8 @@ test('hybrid card image swap never overwrites a swatch thumbnail and OOS presele
 
     const modal = document.getElementById('oyiso-swatch-modal');
     assert.ok(modal.classList.contains('is-open'));
+    assert.ok(modal.querySelector('.oyiso-swatch-modal__title a .oyiso-swatch-modal__title-arrow svg'), 'modal title link must display an inline product-link arrow indicator');
+    assert.equal(modal.querySelector('.oyiso-swatch-modal__title a').textContent, 'Test Pod');
     assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_flavor"][data-value="mint"]').classList.contains('is-selected'), false, 'OOS preselect must be ignored');
     assert.equal(modal.querySelector('[data-oyiso-modal-swatch="attribute_pa_nic"][data-value="2"]').disabled, false, 'sibling attribute stays selectable');
 
