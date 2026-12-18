@@ -26,6 +26,8 @@ import {
     Minus,
     Package,
     Palette,
+    PanelBottom,
+    PanelTop,
     Plus,
     RefreshCw,
     Send,
@@ -62,6 +64,8 @@ const SETTINGS_TAB_ICONS = {
     'fas fa-cookie-bite': Cookie,
     'fas fa-filter': Filter,
     'fas fa-lock': Lock,
+    'fas fa-window-maximize': PanelTop,
+    'fas fa-window-minimize': PanelBottom,
 };
 
 export function renderSettingsTabIcon(icon) {

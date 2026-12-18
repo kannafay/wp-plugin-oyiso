@@ -207,7 +207,7 @@ function createFakeCodeEditor(window) {
     };
 }
 
-function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFile = false, headFiles = undefined } = {}) {
+function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFile = false, headFiles = undefined, tabbed = false } = {}) {
     const schema = {
         menu: [{ id: 'custom-code', title: '自定义代码', pages: [{ id: 'custom-code', title: '自定义代码' }] }],
         fields: [
@@ -222,6 +222,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'head.html',
+                    ...(tabbed ? { height: 460 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_head_files' } : {}),
                     placeholder: '<!-- head -->',
                 },
@@ -237,23 +238,48 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'footer.html',
+                    ...(tabbed ? { height: 460 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_footer_files' } : {}),
                     placeholder: '<!-- footer -->',
                 },
             },
         ],
-        tabs: [],
+        tabs: tabbed ? [
+            {
+                key: 'oyiso-setting-code-tabs',
+                titles: ['头部代码（Head）', '底部代码（Footer）'],
+                icons: ['fas fa-window-maximize', 'fas fa-window-minimize'],
+            },
+        ] : [],
         version: '2.0.0',
         overview: {},
     };
 
-    const dom = new JSDOM(`
-        <div class="oyiso-settings" data-unique="oyiso">
-            <form id="oyiso-settings-form">
-                <nav id="oyiso-settings-nav"></nav>
-                <div id="oyiso-settings-app"></div>
-                <main class="oyiso-settings-content">
-                    <section class="oyiso-settings-section" data-section-id="custom-code">
+    const sectionHtml = tabbed ? `
+                        <div class="oyiso-setting oyiso-setting-tabbed" data-setting-id="">
+                            <div class="oyiso-setting-body">
+                                <div id="oyiso-setting-code-tabs" class="oyiso-settings-tabbar"></div>
+                                <div class="oyiso-settings-tab-panels" data-settings-tab-panels="oyiso-setting-code-tabs">
+                                    <div class="oyiso-settings-tab-content" id="oyiso-setting-code-tabs-panel-0" role="tabpanel" data-settings-tab="oyiso-setting-code-tabs" data-tab-index="0">
+                                        <div class="oyiso-setting oyiso-setting-code_editor" data-setting-id="oyiso_custom_code_head">
+                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">头部代码（Head）</span></div>
+                                            <div class="oyiso-setting-body">
+                                                <div data-setting-control="oyiso-code-head"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="oyiso-settings-tab-content" id="oyiso-setting-code-tabs-panel-1" role="tabpanel" data-settings-tab="oyiso-setting-code-tabs" data-tab-index="1" hidden>
+                                        <div class="oyiso-setting oyiso-setting-code_editor" data-setting-id="oyiso_custom_code_footer">
+                                            <div class="oyiso-setting-title"><span class="oyiso-setting-label">底部代码（Footer）</span></div>
+                                            <div class="oyiso-setting-body">
+                                                <div data-setting-control="oyiso-code-footer"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+    ` : `
                         <div class="oyiso-setting" data-setting-id="oyiso_custom_code_head">
                             <div class="oyiso-setting-body">
                                 <div data-setting-control="oyiso-code-head"></div>
@@ -264,6 +290,16 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                                 <div data-setting-control="oyiso-code-footer"></div>
                             </div>
                         </div>
+    `;
+
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="custom-code">
+                        ${sectionHtml}
                     </section>
                 </main>
             </form>
@@ -1333,11 +1369,42 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     const serialized = JSON.parse(new window.FormData(form).get('oyiso[oyiso_custom_code_head_files]'));
     assert.deepEqual(serialized.map(item => item.name), ['head.html', 'theme-copy.css', 'theme.css', 'script-1.js']);
 
-    // Verify VS Code 2026 Modern UI CSS contracts (Island cards, neutral selection, curved active tab without 2020 top blue bar)
+    // Verify VS Code 2026 Modern UI CSS contracts (Island cards, neutral selection, curved active tab without 2020 top blue bar, tabbed Head/Footer)
     const settingsCss = read('src/admin/assets/settings.css');
     assert.match(settingsCss, /\.oyiso-settings-section\[data-section-id="code-analytics\/custom-code"\] \.oyiso-setting\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+    assert.match(settingsCss, /\.oyiso-settings \.oyiso-settings-section\[data-section-id="code-analytics\/custom-code"\] \.oyiso-setting\.oyiso-setting-tabbed > \.oyiso-setting-body > \.oyiso-settings-tab-panels > \.oyiso-settings-tab-content > \.oyiso-setting\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\);/);
     assert.match(settingsCss, /@container oyiso-code-editor \(max-width:\s*640px\)[\s\S]*?\.oyiso-code-editor:not\(\.is-readonly\) \.oyiso-code-editor-bar\s*\{\s*flex-direction:\s*column;/);
     assert.doesNotMatch(settingsCss, /\.oyiso-code-editor-tree-item\.is-active::before/, 'no AI-style vertical accent bar on explorer rows');
     assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-main[\s\S]*?border-radius:\s*8px;/, 'uses VS Code 2026 floating Island card layout');
     assert.match(settingsCss, /\.oyiso-code-editor\.is-multifile \.oyiso-code-editor-tab\.is-active[\s\S]*?border-start-end-radius:\s*8px;[\s\S]*?box-shadow:\s*none;/, 'uses VS Code 2026 curved active tab without 2020 top blue stripe');
+});
+
+test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves unsaved edits across tabs', async t => {
+    const { window, document, fake } = mountEditors(t, { multiFile: true, tabbed: true });
+    await flush();
+
+    const headPanel = document.getElementById('oyiso-setting-code-tabs-panel-0');
+    const footerPanel = document.getElementById('oyiso-setting-code-tabs-panel-1');
+    const tabButtons = [...document.querySelectorAll('#oyiso-setting-code-tabs [role="tab"]')];
+    assert.equal(tabButtons.length, 2, 'renders Head and Footer segmented tabs');
+    assert.equal(tabButtons[0].querySelectorAll('svg').length, 1, 'Head tab renders PanelTop icon');
+    assert.equal(tabButtons[1].querySelectorAll('svg').length, 1, 'Footer tab renders PanelBottom icon');
+    assert.equal(headPanel.hidden, false);
+    assert.equal(footerPanel.hidden, true);
+    assert.equal(headPanel.querySelector('.oyiso-code-editor').style.getPropertyValue('--oyiso-code-editor-height'), '460px');
+
+    const headCm = fake.instances[0].codemirror;
+    const footerCm = fake.instances[1].codemirror;
+    headCm.setValue('<meta name="edited-head">');
+    await flush();
+    tabButtons[1].click();
+    await flush();
+    assert.equal(headPanel.hidden, true, 'Head panel hides on switching to Footer tab');
+    assert.equal(footerPanel.hidden, false, 'Footer panel reveals on switching to Footer tab');
+    footerCm.setValue('<script>window.editedFooter=1;</script>');
+    await flush();
+
+    const form = document.getElementById('oyiso-settings-form');
+    assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_head]'), '<meta name="edited-head">', 'switching tabs preserves Head unsaved edits');
+    assert.equal(new window.FormData(form).get('oyiso[oyiso_custom_code_footer]'), '<script>window.editedFooter=1;</script>', 'Footer edits sync to form cleanly');
 });

@@ -243,7 +243,7 @@ final class Oyiso_Admin_Settings_Fields
         $key = 'oyiso-setting-' . ++$this->sequence;
         $name = self::name($field, $prefix);
         $id = $field['id'] ?? '';
-        $value = $field['value'] ?? $values[$id] ?? $field['default'] ?? '';
+        $value = $id !== '' ? ($field['value'] ?? $values[$id] ?? $field['default'] ?? '') : $values;
         $conditions = self::conditions($field, $prefix);
         $class = 'oyiso-setting oyiso-setting-' . $type . ' ' . ($field['class'] ?? '');
         if ($attached !== null) $class .= ' oyiso-setting-has-config';
@@ -379,7 +379,7 @@ final class Oyiso_Admin_Settings_Fields
             if (is_callable($field['function'] ?? null)) ($field['function'])($field['args'] ?? null);
         } elseif ($type === 'fieldset') {
             $childPrefix = $name !== '' ? $name : $prefix;
-            $childValues = is_array($value) ? $value : [];
+            $childValues = $name !== '' ? (is_array($value) ? $value : []) : $parentValues;
             if ($adv) echo '<div id="oyiso-agent-advanced"></div><div id="oyiso-agent-advanced-fields">';
             $this->renderList($field['fields'], $childValues, $childPrefix);
             if ($adv) echo '</div>';
@@ -429,7 +429,7 @@ final class Oyiso_Admin_Settings_Fields
                 return;
             }
             $childPrefix = $name !== '' ? $name : $prefix;
-            $childValues = is_array($value) ? $value : [];
+            $childValues = $name !== '' ? (is_array($value) ? $value : []) : $parentValues;
             $this->tabs[] = [
                 'key' => $key,
                 'titles' => array_column($field['tabs'], 'title'),

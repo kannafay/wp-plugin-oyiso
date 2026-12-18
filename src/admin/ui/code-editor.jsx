@@ -1832,6 +1832,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         }
 
         let wasHidden = true;
+        let revealRefreshTimer = 0;
         const resizeObserver = typeof ResizeObserver === 'function'
             ? new ResizeObserver(entries => {
                 const rect = entries[0]?.contentRect;
@@ -1839,6 +1840,11 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                 if (visible && wasHidden) {
                     wasHidden = false;
                     requestAnimationFrame(() => editor.refresh());
+                    if (revealRefreshTimer) window.clearTimeout(revealRefreshTimer);
+                    revealRefreshTimer = window.setTimeout(() => {
+                        revealRefreshTimer = 0;
+                        editor.refresh();
+                    }, 280);
                 } else if (!visible) {
                     wasHidden = true;
                 }
@@ -1862,6 +1868,10 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
         refresh();
 
             return () => {
+                if (revealRefreshTimer) {
+                    window.clearTimeout(revealRefreshTimer);
+                    revealRefreshTimer = 0;
+                }
                 clearSymbolOccurrences();
                 cmWrapper?.removeEventListener('dblclick', onWrapperDblClick, true);
                 cmWrapper?.removeEventListener('selectstart', onWrapperSelectStart, true);

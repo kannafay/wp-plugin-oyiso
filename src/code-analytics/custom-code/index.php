@@ -219,31 +219,50 @@ if (class_exists(Oyiso_Admin_Settings::class)) {
                 'content' => '自定义代码',
             ],
             [
-                'id' => 'oyiso_custom_code_head',
-                'type' => 'code_editor',
-                'title' => '头部代码（Head）',
-                'desc' => '注入至 &lt;head&gt; 标签内，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
-                'sanitize' => false,
-                'settings' => [
-                    'mode' => 'htmlmixed',
-                    'filename' => 'head.html',
-                    'multiFile' => true,
-                    'filesOption' => 'oyiso_custom_code_head_files',
-                    'placeholder' => '<!-- 在此输入注入到 <head> 的 Meta、CSS 或统计脚本 -->',
-                ],
-            ],
-            [
-                'id' => 'oyiso_custom_code_footer',
-                'type' => 'code_editor',
-                'title' => '底部代码（Footer）',
-                'desc' => '注入至 &lt;/body&gt; 标签前，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
-                'sanitize' => false,
-                'settings' => [
-                    'mode' => 'htmlmixed',
-                    'filename' => 'footer.html',
-                    'multiFile' => true,
-                    'filesOption' => 'oyiso_custom_code_footer_files',
-                    'placeholder' => '<!-- 在此输入注入到 </body> 前的延迟脚本或 HTML -->',
+                'type' => 'tabbed',
+                'tabs' => [
+                    [
+                        'title' => '头部代码（Head）',
+                        'icon' => 'fas fa-window-maximize',
+                        'fields' => [
+                            [
+                                'id' => 'oyiso_custom_code_head',
+                                'type' => 'code_editor',
+                                'title' => '头部代码（Head）',
+                                'desc' => '注入至 &lt;head&gt; 标签内，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
+                                'sanitize' => false,
+                                'settings' => [
+                                    'mode' => 'htmlmixed',
+                                    'filename' => 'head.html',
+                                    'multiFile' => true,
+                                    'height' => 460,
+                                    'filesOption' => 'oyiso_custom_code_head_files',
+                                    'placeholder' => '<!-- 在此输入注入到 <head> 的 Meta、CSS 或统计脚本 -->',
+                                ],
+                            ],
+                        ],
+                    ],
+                    [
+                        'title' => '底部代码（Footer）',
+                        'icon' => 'fas fa-window-minimize',
+                        'fields' => [
+                            [
+                                'id' => 'oyiso_custom_code_footer',
+                                'type' => 'code_editor',
+                                'title' => '底部代码（Footer）',
+                                'desc' => '注入至 &lt;/body&gt; 标签前，支持多文件分组与目录排序，前台按左侧目录顺序合并输出（需具备 unfiltered_html 权限）。',
+                                'sanitize' => false,
+                                'settings' => [
+                                    'mode' => 'htmlmixed',
+                                    'filename' => 'footer.html',
+                                    'multiFile' => true,
+                                    'height' => 460,
+                                    'filesOption' => 'oyiso_custom_code_footer_files',
+                                    'placeholder' => '<!-- 在此输入注入到 </body> 前的延迟脚本或 HTML -->',
+                                ],
+                            ],
+                        ],
+                    ],
                 ],
             ],
         ]

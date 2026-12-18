@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+if (!defined('WP_ADMIN')) {
+    define('WP_ADMIN', true);
+}
 require_once 'd:/phpstudy_pro/WWW/vape.local/wp-load.php';
 
 $passed = 0;
@@ -101,6 +104,58 @@ $check(
     $legacySave['oyiso_custom_code_head'] === '<meta name="legacy-only">'
     && !array_key_exists('oyiso_custom_code_head_files', $legacySave),
     'Direct legacy string update without changing virtual files drops stale files list.'
+);
+
+// 6. Anonymous tabbed layout for Head / Footer preserves top-level option names, saved values, and files_value
+[, $pages] = Oyiso_Admin_Settings::layout();
+$section = $pages['code-analytics/custom-code'] ?? null;
+$check(is_array($section), 'Registers code-analytics/custom-code settings page.');
+
+$renderer = new Oyiso_Admin_Settings_Fields();
+$savedSample = [
+    'oyiso_custom_code_head' => '<meta name="head-test">',
+    'oyiso_custom_code_head_files' => [['id' => 'f1', 'name' => 'head.html', 'content' => '<meta name="head-test">']],
+    'oyiso_custom_code_footer' => '<script>window.f=1;</script>',
+    'oyiso_custom_code_footer_files' => [['id' => 'f2', 'name' => 'footer.html', 'content' => '<script>window.f=1;</script>']],
+];
+ob_start();
+$renderer->renderPage($section['fields'], $savedSample, Oyiso_Admin_Settings::OPTION);
+$renderedHtml = (string) ob_get_clean();
+$tabs = $renderer->tabs();
+$controls = $renderer->controls();
+
+$check(
+    count($tabs) === 1
+    && ($tabs[0]['titles'] ?? []) === ['头部代码（Head）', '底部代码（Footer）']
+    && ($tabs[0]['icons'] ?? []) === ['fas fa-window-maximize', 'fas fa-window-minimize'],
+    'Renders Head and Footer inside a single segmented tab bar with PanelTop/PanelBottom icons.'
+);
+$controlsById = [];
+foreach ($controls as $ctrl) {
+    if (!empty($ctrl['id'])) {
+        $controlsById[$ctrl['id']] = $ctrl;
+    }
+}
+$check(
+    ($controlsById['oyiso_custom_code_head']['name'] ?? '') === 'oyiso[oyiso_custom_code_head]'
+    && ($controlsById['oyiso_custom_code_head']['value'] ?? '') === '<meta name="head-test">'
+    && ($controlsById['oyiso_custom_code_head']['files_name'] ?? '') === 'oyiso[oyiso_custom_code_head_files]'
+    && count($controlsById['oyiso_custom_code_head']['files_value'] ?? []) === 1
+    && ($controlsById['oyiso_custom_code_head']['settings']['height'] ?? 0) === 460,
+    'Head tab preserves flat option key, saved value, virtual files, and spacious 460px height.'
+);
+$check(
+    ($controlsById['oyiso_custom_code_footer']['name'] ?? '') === 'oyiso[oyiso_custom_code_footer]'
+    && ($controlsById['oyiso_custom_code_footer']['value'] ?? '') === '<script>window.f=1;</script>'
+    && ($controlsById['oyiso_custom_code_footer']['files_name'] ?? '') === 'oyiso[oyiso_custom_code_footer_files]'
+    && count($controlsById['oyiso_custom_code_footer']['files_value'] ?? []) === 1
+    && ($controlsById['oyiso_custom_code_footer']['settings']['height'] ?? 0) === 460,
+    'Footer tab preserves flat option key, saved value, virtual files, and spacious 460px height.'
+);
+$check(
+    str_contains($renderedHtml, 'data-tab-index="0"')
+    && str_contains($renderedHtml, 'data-tab-index="1" hidden'),
+    'Head panel is visible by default while Footer panel starts hidden until switched.'
 );
 
 echo "OK: {$passed} custom code virtual-file checks passed.\n";
