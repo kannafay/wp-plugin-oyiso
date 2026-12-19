@@ -848,7 +848,7 @@ export function RestApiDocsWidget({ data }) {
     }, [copyPrompt, missing]);
 
     if (missing) {
-        return <p>找不到 REST API 说明，请检查插件目录中的 README.md。</p>;
+        return <p>找不到 REST API 说明，请检查插件目录中的 src/admin/rest-api-docs.md。</p>;
     }
 
     return (

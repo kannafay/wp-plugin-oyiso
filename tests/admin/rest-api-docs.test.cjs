@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '../..');
 const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(root, '../../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const markdown = read('README.md').split('## 设置 REST API')[1].split(/^##[ \t]/m)[0].trim();
+const markdown = read('src/admin/rest-api-docs.md').split('## 设置 REST API')[1].split(/^##[ \t]/m)[0].trim();
 const renderer = read('src/ai-agent/assets/lib/markdown-it.min.js');
 const settingsScript = read('src/admin/assets/settings-view.js');
 const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']

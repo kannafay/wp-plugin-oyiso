@@ -7,9 +7,9 @@ defined('ABSPATH') || exit;
 /** @return array{markdown: string, endpoint: string, missing: bool} */
 function oyiso_rest_api_docs_widget_data(): array
 {
-    $path = dirname(__DIR__, 2) . '/README.md';
-    $readme = is_readable($path) ? file_get_contents($path) : false;
-    if (!is_string($readme) || !preg_match('/^## 设置 REST API[ \t]*\R(.*?)(?=^##[ \t]|\z)/msu', $readme, $matches)) {
+    $path = __DIR__ . '/rest-api-docs.md';
+    $docs = is_readable($path) ? file_get_contents($path) : false;
+    if (!is_string($docs) || !preg_match('/^## 设置 REST API[ \t]*\R(.*?)(?=^##[ \t]|\z)/msu', $docs, $matches)) {
         return [
             'markdown' => '',
             'endpoint' => rest_url('oyiso/v1/settings'),
