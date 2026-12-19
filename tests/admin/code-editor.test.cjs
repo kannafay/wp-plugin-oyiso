@@ -222,7 +222,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'head.html',
-                    ...(tabbed ? { height: 560 } : {}),
+                    ...(tabbed ? { height: 680 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_head_files' } : {}),
                     placeholder: '<!-- head -->',
                 },
@@ -238,7 +238,7 @@ function mountEditors(t, { withCodeMirror = true, clipboard, readyState, multiFi
                 settings: {
                     mode: 'htmlmixed',
                     filename: 'footer.html',
-                    ...(tabbed ? { height: 560 } : {}),
+                    ...(tabbed ? { height: 680 } : {}),
                     ...(multiFile ? { multiFile: true, filesOption: 'oyiso_custom_code_footer_files' } : {}),
                     placeholder: '<!-- footer -->',
                 },
@@ -1392,7 +1392,7 @@ test('CodeEditor Head/Footer tabbed layout switches panels cleanly and preserves
     assert.equal(tabButtons[1].querySelectorAll('svg').length, 1, 'Footer tab renders PanelBottom icon');
     assert.equal(headPanel.hidden, false);
     assert.equal(footerPanel.hidden, true);
-    assert.equal(headPanel.querySelector('.oyiso-code-editor').style.getPropertyValue('--oyiso-code-editor-height'), '560px');
+    assert.equal(headPanel.querySelector('.oyiso-code-editor').style.getPropertyValue('--oyiso-code-editor-height'), '680px');
 
     const headCm = fake.instances[0].codemirror;
     const footerCm = fake.instances[1].codemirror;
