@@ -3,6 +3,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { RefreshCw, Wrench, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState } from './form-controls';
 import { OverlayScrollBox } from './scrollbar';
+import { SettingsSegmentedTabs } from './segmented-tabs';
 
 function toolKindTone(kind) {
     if (kind === '写入') return 'write';
@@ -31,6 +32,27 @@ function groupPermissionTools(row) {
         { id: 'builtin', label: '橘子猫头内置', tools: builtin },
         { id: 'external', label: externalLabel, tools: external },
     ];
+}
+
+function renderToolGroups(groups) {
+    return groups.map(group => (
+        <div key={group.id} className="oyiso-agent-permission-group" data-agent-tool-group={group.id}>
+            {group.label ? (
+                <div className="oyiso-agent-permission-group-head">
+                    <span>{group.label}</span>
+                    <span className="oyiso-agent-permission-group-count">{group.tools.length}</span>
+                </div>
+            ) : null}
+            <ul className="oyiso-agent-permission-tools">
+                {group.tools.map(tool => (
+                    <li key={tool.name}>
+                        <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
+                        <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    ));
 }
 
 function notifyFormChange(element) {
@@ -102,12 +124,44 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
     const [refreshing, setRefreshing] = useState(false);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [viewingNamespace, setViewingNamespace] = useState(null);
+    const [toolTab, setToolTab] = useState('all');
     const markerRef = useRef(null);
     const mountedRef = useRef(true);
     const localEditsRef = useRef(new Map());
     const lastDataRef = useRef(data);
     const lastRefreshedDataRef = useRef(null);
     const viewingRow = viewingNamespace ? rows.find(row => row.namespace === viewingNamespace) || null : null;
+    const viewingGroups = viewingRow ? groupPermissionTools(viewingRow) : [];
+    const hasMultipleGroups = viewingGroups.length > 1;
+    const activeToolTab = hasMultipleGroups && (toolTab === 'all' || viewingGroups.some(group => group.id === toolTab))
+        ? toolTab
+        : 'all';
+    const viewingTabs = hasMultipleGroups ? [
+        {
+            value: 'all',
+            title: '全部',
+            label: (
+                <>
+                    <span>全部</span>
+                    <span className="oyiso-agent-tools-tab-count">({viewingRow.tools.length})</span>
+                </>
+            ),
+            groups: viewingGroups,
+            itemProps: { 'data-agent-tool-tab': 'all' },
+        },
+        ...viewingGroups.map(group => ({
+            value: group.id,
+            title: group.label,
+            label: (
+                <>
+                    <span>{group.label}</span>
+                    <span className="oyiso-agent-tools-tab-count">({group.tools.length})</span>
+                </>
+            ),
+            groups: [{ ...group, label: '' }],
+            itemProps: { 'data-agent-tool-tab': group.id },
+        })),
+    ] : [];
     const canRefresh = Boolean(
         supported
         && field?.refreshable !== false
@@ -312,6 +366,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                             data-agent-permission-trigger=""
                                                             onClick={() => {
                                                                 setViewingNamespace(row.namespace);
+                                                                setToolTab('all');
                                                                 setDialogOpen(true);
                                                             }}
                                                         >
@@ -404,41 +459,66 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                                     <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-tools-dialog" data-agent-tools-dialog="">
                                         {viewingRow ? (
-                                            <>
-                                                <div className="oyiso-agent-tools-dialog-header">
-                                                    <div className="oyiso-agent-tools-dialog-heading">
-                                                        <Dialog.Title>{viewingRow.label}</Dialog.Title>
-                                                        <span className="oyiso-agent-tools-dialog-count">共 {viewingRow.tools.length} 个工具</span>
-                                                    </div>
-                                                    <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
-                                                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
-                                                    </Dialog.Close>
-                                                </div>
-                                                <OverlayScrollBox
-                                                    className="oyiso-agent-tools-dialog-body"
-                                                    viewportClassName="oyiso-agent-tools-dialog-viewport"
-                                                    contentClassName="oyiso-agent-tools-dialog-content"
-                                                >
-                                                    {groupPermissionTools(viewingRow).map(group => (
-                                                        <div key={group.id} className="oyiso-agent-permission-group" data-agent-tool-group={group.id}>
-                                                            {group.label ? (
-                                                                <div className="oyiso-agent-permission-group-head">
-                                                                    <span>{group.label}</span>
-                                                                    <span className="oyiso-agent-permission-group-count">{group.tools.length}</span>
+                                            hasMultipleGroups ? (
+                                                <SettingsSegmentedTabs
+                                                    key={viewingRow.namespace}
+                                                    keyId={`oyiso-agent-tools-${viewingRow.namespace}`}
+                                                    tabs={viewingTabs}
+                                                    activeValue={activeToolTab}
+                                                    onValueChange={next => setToolTab(next)}
+                                                    resetKey={viewingRow.namespace}
+                                                    ariaLabel="按工具来源筛选"
+                                                    size="sm"
+                                                    panelsClassName="oyiso-agent-tools-dialog-panels"
+                                                    panelClassName="oyiso-agent-tools-dialog-panel"
+                                                    renderBar={tabBar => (
+                                                        <div className="oyiso-agent-tools-dialog-header">
+                                                            <div className="oyiso-agent-tools-dialog-header-top">
+                                                                <div className="oyiso-agent-tools-dialog-heading">
+                                                                    <Dialog.Title>{viewingRow.label}</Dialog.Title>
+                                                                    <span className="oyiso-agent-tools-dialog-count">共 {viewingRow.tools.length} 个工具</span>
                                                                 </div>
-                                                            ) : null}
-                                                            <ul className="oyiso-agent-permission-tools">
-                                                                {group.tools.map(tool => (
-                                                                    <li key={tool.name}>
-                                                                        <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
-                                                                        <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
+                                                                <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                                    <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                                </Dialog.Close>
+                                                            </div>
+                                                            <div className="oyiso-agent-tools-dialog-tabs" data-agent-tools-tabs="">
+                                                                {tabBar}
+                                                            </div>
                                                         </div>
-                                                    ))}
-                                                </OverlayScrollBox>
-                                            </>
+                                                    )}
+                                                    renderPanel={tab => (
+                                                        <OverlayScrollBox
+                                                            className="oyiso-agent-tools-dialog-body"
+                                                            viewportClassName="oyiso-agent-tools-dialog-viewport"
+                                                            contentClassName="oyiso-agent-tools-dialog-content"
+                                                        >
+                                                            {renderToolGroups(tab.groups)}
+                                                        </OverlayScrollBox>
+                                                    )}
+                                                />
+                                            ) : (
+                                                <>
+                                                    <div className="oyiso-agent-tools-dialog-header">
+                                                        <div className="oyiso-agent-tools-dialog-header-top">
+                                                            <div className="oyiso-agent-tools-dialog-heading">
+                                                                <Dialog.Title>{viewingRow.label}</Dialog.Title>
+                                                                <span className="oyiso-agent-tools-dialog-count">共 {viewingRow.tools.length} 个工具</span>
+                                                            </div>
+                                                            <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                            </Dialog.Close>
+                                                        </div>
+                                                    </div>
+                                                    <OverlayScrollBox
+                                                        className="oyiso-agent-tools-dialog-body"
+                                                        viewportClassName="oyiso-agent-tools-dialog-viewport"
+                                                        contentClassName="oyiso-agent-tools-dialog-content"
+                                                    >
+                                                        {renderToolGroups(viewingGroups)}
+                                                    </OverlayScrollBox>
+                                                </>
+                                            )
                                         ) : null}
                                     </Dialog.Popup>
                                 </Dialog.Portal>

@@ -286,25 +286,58 @@ test('refresh button fetches latest tool sources while preserving unsaved local 
     );
 });
 
-test('tools dialog groups built-in and official tools separately when both exist and stays flat for single-source plugins', async t => {
+test('tools dialog renders All/Built-in/Official segmented tabs in header with animated panels for mixed sources and stays flat for single-source plugins', async t => {
     const f = fixture(t);
 
     // Mixed source (woocommerce has both oyiso/* and woocommerce/*)
     f.click(f.window.document.querySelector('[data-agent-write-group="woocommerce"] [data-agent-permission-trigger]'));
     const wooDialog = f.window.document.querySelector('[data-agent-tools-dialog]');
     assert.ok(wooDialog);
-    const wooGroups = Array.from(wooDialog.querySelectorAll('[data-agent-tool-group]'));
-    assert.deepEqual(wooGroups.map(el => el.getAttribute('data-agent-tool-group')), ['builtin', 'external']);
-    assert.match(wooGroups[0].querySelector('.oyiso-agent-permission-group-head').textContent, /橘子猫头内置/);
-    assert.match(wooGroups[1].querySelector('.oyiso-agent-permission-group-head').textContent, /woocommerce 官方/);
+    const header = wooDialog.querySelector('.oyiso-agent-tools-dialog-header');
+    assert.ok(header.querySelector('[data-agent-tools-tabs]'), 'tabs should live inside the dialog header');
+    const tabs = Array.from(header.querySelectorAll('[data-agent-tool-tab]'));
+    assert.deepEqual(tabs.map(el => el.getAttribute('data-agent-tool-tab')), ['all', 'builtin', 'external']);
+    assert.deepEqual(
+        tabs.map(el => el.querySelector('.oyiso-agent-tools-tab-count')?.textContent),
+        ['(7)', '(5)', '(2)']
+    );
+    assert.equal(tabs[0].getAttribute('aria-selected'), 'true');
+    const activePanel = () => wooDialog.querySelector('[role="tabpanel"]:not([hidden])');
+    assert.deepEqual(
+        Array.from(activePanel().querySelectorAll('[data-agent-tool-group]')).map(el => el.getAttribute('data-agent-tool-group')),
+        ['builtin', 'external']
+    );
+
+    // Switch to Built-in tab -> active panel shows only oyiso/* tools without redundant group header
+    f.click(tabs[1]);
+    assert.equal(tabs[1].getAttribute('aria-selected'), 'true');
+    assert.deepEqual(
+        Array.from(activePanel().querySelectorAll('[data-agent-tool-group]')).map(el => el.getAttribute('data-agent-tool-group')),
+        ['builtin']
+    );
+    assert.equal(activePanel().querySelector('.oyiso-agent-permission-group-head'), null);
+    assert.equal(activePanel().querySelectorAll('.oyiso-agent-permission-tools li').length, 5);
+
+    // Switch to Official tab -> active panel shows only woocommerce/* tools
+    f.click(tabs[2]);
+    assert.equal(tabs[2].getAttribute('aria-selected'), 'true');
+    assert.deepEqual(
+        Array.from(activePanel().querySelectorAll('[data-agent-tool-group]')).map(el => el.getAttribute('data-agent-tool-group')),
+        ['external']
+    );
+    assert.equal(activePanel().querySelectorAll('.oyiso-agent-permission-tools li').length, 2);
+
     f.click(wooDialog.querySelector('button[aria-label="关闭"]'));
     await new Promise(resolve => setTimeout(resolve, 25));
 
-    // Single source (fixture-a has only fixture-a/*)
+    // Single source (fixture-a has only fixture-a/*) -> no tab bar
     f.click(f.window.document.querySelector('[data-agent-write-group="fixture-a"] [data-agent-permission-trigger]'));
     const singleDialog = f.window.document.querySelector('[data-agent-tools-dialog]');
     assert.ok(singleDialog);
-    const singleGroups = Array.from(singleDialog.querySelectorAll('[data-agent-tool-group]'));
-    assert.deepEqual(singleGroups.map(el => el.getAttribute('data-agent-tool-group')), ['all']);
+    assert.equal(singleDialog.querySelector('[data-agent-tools-tabs]'), null);
+    assert.deepEqual(
+        Array.from(singleDialog.querySelectorAll('[data-agent-tool-group]')).map(el => el.getAttribute('data-agent-tool-group')),
+        ['all']
+    );
     assert.equal(singleDialog.querySelector('.oyiso-agent-permission-group-head'), null);
 });

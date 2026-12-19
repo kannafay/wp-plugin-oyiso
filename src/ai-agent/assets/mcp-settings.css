@@ -91,11 +91,17 @@
 
 .oyiso-agent-tools-dialog-header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 12px;
     padding: 16px 20px;
     border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+}
+
+.oyiso-agent-tools-dialog-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .oyiso-agent-tools-dialog-heading {
@@ -138,6 +144,27 @@
 
 .oyiso-agent-tools-dialog-close:focus-visible {
     box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
+}
+
+.oyiso-agent-tools-dialog-tabs {
+    min-inline-size: 0;
+}
+
+.oyiso-agent-tools-tab-count {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--oyiso-muted-fg, #76829a);
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-segmented-item[aria-selected="true"] .oyiso-agent-tools-tab-count {
+    color: var(--oyiso-sidebar-fg, #4c576e);
+}
+
+.oyiso-agent-tools-dialog-panels {
+    margin: 0;
+    padding: 0;
+    min-block-size: 0;
 }
 
 .oyiso-agent-tools-dialog-body {
@@ -263,6 +290,7 @@
     }
 
     .oyiso-agent-tools-dialog-header {
+        gap: 10px;
         padding: 14px 16px;
     }
 
