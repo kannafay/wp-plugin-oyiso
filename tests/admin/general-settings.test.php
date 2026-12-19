@@ -200,19 +200,18 @@ try {
     $adminBarGroupsNoWc = Oyiso_General_Settings::adminBarMenuGroups(false);
     $check(count($adminBarGroupsWithWc) === 5 && $adminBarGroupsWithWc[0]['id'] === 'shop', 'Admin bar menu includes all 5 groups when WooCommerce is active.');
     $check(count($adminBarGroupsNoWc) === 5 && $adminBarGroupsNoWc[0]['id'] === 'shop' && $adminBarGroupsNoWc === $adminBarGroupsWithWc, 'Admin bar menu always exposes all 5 groups even when WooCommerce is inactive.');
-    $layoutPageIds = [];
+    $layoutSnapshot = [];
     foreach ($menu as $menuGroup) {
-        foreach ($menuGroup['pages'] ?? [] as $p) {
-            $layoutPageIds[] = (string) ($p['id'] ?? '');
-        }
+        $layoutSnapshot[] = [
+            'id' => (string) ($menuGroup['id'] ?? ''),
+            'title' => (string) ($menuGroup['title'] ?? ''),
+            'pages' => array_map(
+                static fn(array $p): array => ['id' => (string) ($p['id'] ?? ''), 'title' => (string) ($p['title'] ?? '')],
+                $menuGroup['pages'] ?? []
+            ),
+        ];
     }
-    $barPageIds = [];
-    foreach ($adminBarGroupsWithWc as $barGroup) {
-        foreach ($barGroup['pages'] as $p) {
-            $barPageIds[] = $p['id'];
-        }
-    }
-    $check($barPageIds === $layoutPageIds, 'Admin bar menu subpages stay 1:1 synced with Oyiso_Admin_Settings layout.');
+    $check($adminBarGroupsWithWc === $layoutSnapshot, 'Admin bar menu groups, titles, and subpages stay 1:1 synced with Oyiso_Admin_Settings layout.');
 
     require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
     wp_set_current_user(1);

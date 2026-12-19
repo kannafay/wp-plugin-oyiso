@@ -250,7 +250,7 @@ final class Oyiso_General_Settings
         ];
         $groups[] = [
             'id' => 'ai-agent',
-            'title' => 'AI 助手设置',
+            'title' => 'AI 助手',
             'pages' => [
                 ['id' => 'ai-agent/agent-model', 'title' => '模型配置'],
                 ['id' => 'ai-agent/agent-personalization', 'title' => '个性化'],
