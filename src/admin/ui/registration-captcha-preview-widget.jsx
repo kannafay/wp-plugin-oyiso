@@ -136,7 +136,7 @@ function computeCaptchaAccentVars(rawColor) {
 
 function resolveBrowserLocale(bundles, siteLocale) {
     const nav = typeof navigator !== 'undefined' ? String(navigator.language || '').toLowerCase() : '';
-    const map = { zh: 'zh_CN', pl: 'pl_PL', cs: 'cs_CZ', hu: 'hu_HU', ro: 'ro_RO', en: 'en_AU' };
+    const map = { zh: 'zh_CN', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', it: 'it_IT', nl: 'nl_NL', pl: 'pl_PL', cs: 'cs_CZ', sk: 'sk_SK', hu: 'hu_HU', ro: 'ro_RO', en: 'en_AU' };
     const primary = nav.replace('_', '-').split('-')[0];
     if (map[primary] && bundles[map[primary]]) return map[primary];
     return siteLocale;

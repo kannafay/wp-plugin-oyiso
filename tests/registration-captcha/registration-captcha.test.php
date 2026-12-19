@@ -69,13 +69,22 @@ $check(
 
 // 1b. Language resolution, Accept-Language q-weights, Turnstile language mapping, and preview widget data
 $check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'zh_CN']) === 'zh_CN', 'Explicit zh_CN locale resolves directly.');
-$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'fr-FR;q=0.9, pl-PL;q=0.7, en-US;q=0.5') === 'pl_PL', 'Auto mode picks highest-q supported language.');
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'ja-JP;q=0.9, pl-PL;q=0.7, en-US;q=0.5') === 'pl_PL', 'Auto mode picks highest-q supported language.');
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'de-DE;q=0.9, pl-PL;q=0.7') === 'de_DE', 'Auto mode resolves newly added European locales such as de_DE.');
+$check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'fr-FR;q=0.8, nl-NL;q=0.9') === 'nl_NL', 'Auto mode picks highest-q among newly added European locales.');
 $check(Oyiso_Registration_Captcha::resolveLocale(['language' => 'auto'], 'en-US;q=0.6, zh-CN;q=0.9') === 'zh_CN', 'Auto mode respects q-weight over header order.');
 $check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'auto']) === 'auto', 'Turnstile auto language maps to auto.');
 $check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'zh_CN']) === 'zh-cn', 'Turnstile zh_CN maps to zh-cn.');
+$check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'de_DE']) === 'de', 'Turnstile de_DE maps to de.');
 $check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'pl_PL']) === 'pl', 'Turnstile pl_PL maps to pl.');
 $check(Oyiso_Registration_Captcha::resolveTurnstileLanguage(['language' => 'en_AU']) === 'en', 'Turnstile en_AU maps to en.');
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'zh_CN']) === '向右拖动滑块完成验证', 'Built-in translate loads zh_CN catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'de_DE']) === 'Zum Bestätigen nach rechts ziehen', 'Built-in translate loads de_DE catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'fr_FR']) === 'Glissez vers la droite pour vérifier', 'Built-in translate loads fr_FR catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'es_ES']) === 'Desliza a la derecha para verificar', 'Built-in translate loads es_ES catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'it_IT']) === 'Scorri verso destra per verificare', 'Built-in translate loads it_IT catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'sk_SK']) === 'Posunutím doprava overte', 'Built-in translate loads sk_SK catalog.');
+$check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'nl_NL']) === 'Sleep naar rechts om te verifiëren', 'Built-in translate loads nl_NL catalog.');
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'pl_PL']) === 'Przesuń w prawo, aby zweryfikować', 'Built-in translate loads pl_PL catalog.');
 $check(Oyiso_Registration_Captcha::translate('Slide right to verify', ['language' => 'en_AU']) === 'Slide right to verify', 'Built-in translate loads en_AU catalog.');
 $check(Oyiso_Registration_Captcha::translate('Click to verify', ['language' => 'zh_CN']) === '点击完成验证', 'Built-in translate loads zh_CN click prompt.');

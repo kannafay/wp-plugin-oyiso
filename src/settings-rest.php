@@ -135,7 +135,7 @@ final class Oyiso_Settings_REST
                     'builtin_theme' => ['type' => 'enum', 'label' => '内置组件主题', 'enum' => ['light', 'dark', 'auto'], 'default' => 'light'],
                     'accent_mode' => ['type' => 'enum', 'label' => '强调色模式', 'enum' => ['follow', 'custom'], 'default' => 'follow'],
                     'builtin_accent' => ['type' => 'string', 'label' => '内置组件强调色', 'pattern' => '^#[0-9a-fA-F]{6}$', 'default' => '#3858e9'],
-                    'language' => ['type' => 'enum', 'label' => '显示语言', 'enum' => ['site', 'auto', 'en_AU', 'pl_PL', 'cs_CZ', 'hu_HU', 'ro_RO', 'zh_CN'], 'default' => 'site'],
+                    'language' => ['type' => 'enum', 'label' => '显示语言', 'enum' => ['site', 'auto', 'en_AU', 'de_DE', 'fr_FR', 'es_ES', 'it_IT', 'nl_NL', 'pl_PL', 'cs_CZ', 'sk_SK', 'hu_HU', 'ro_RO', 'zh_CN'], 'default' => 'site'],
                     'turnstile_site_key' => ['type' => 'string', 'label' => 'Turnstile Site Key', 'maxLength' => 128, 'default' => ''],
                     'turnstile_theme' => ['type' => 'enum', 'label' => 'Turnstile 外观主题', 'enum' => ['auto', 'light', 'dark'], 'default' => 'auto'],
                     'turnstile_size' => ['type' => 'enum', 'label' => 'Turnstile 展示尺寸', 'enum' => ['normal', 'flexible', 'compact'], 'default' => 'normal'],
