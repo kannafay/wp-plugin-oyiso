@@ -141,10 +141,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
             value: 'all',
             title: '全部',
             label: (
-                <>
-                    <span>全部</span>
-                    <span className="oyiso-agent-tools-tab-count">({viewingRow.tools.length})</span>
-                </>
+                <span className="oyiso-agent-tools-tab-label">
+                    全部<span className="oyiso-agent-tools-tab-count">({viewingRow.tools.length})</span>
+                </span>
             ),
             groups: viewingGroups,
             itemProps: { 'data-agent-tool-tab': 'all' },
@@ -153,10 +152,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
             value: group.id,
             title: group.label,
             label: (
-                <>
-                    <span>{group.label}</span>
-                    <span className="oyiso-agent-tools-tab-count">({group.tools.length})</span>
-                </>
+                <span className="oyiso-agent-tools-tab-label">
+                    {group.label}<span className="oyiso-agent-tools-tab-count">({group.tools.length})</span>
+                </span>
             ),
             groups: [{ ...group, label: '' }],
             itemProps: { 'data-agent-tool-tab': group.id },
