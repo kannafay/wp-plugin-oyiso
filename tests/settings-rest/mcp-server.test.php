@@ -90,7 +90,12 @@ try {
     $unknownMethod = $rpc('unknown/method', [], 99);
     $check($unknownMethod->get_status() === 200 && ($unknownMethod->get_data()['error']['code'] ?? 0) === -32601, 'Unknown method must return -32601.');
 
-    // Initialize + protocol negotiation
+    // Initialize + protocol negotiation (2025-11-25 & 2025-06-18)
+    $initLatest = $rpc('initialize', ['protocolVersion' => '2025-11-25', 'capabilities' => [], 'clientInfo' => ['name' => 'test', 'version' => '1.0']], 100);
+    $check($initLatest->get_status() === 200, 'initialize with 2025-11-25 must succeed.');
+    $check(($initLatest->get_data()['result']['protocolVersion'] ?? '') === '2025-11-25', 'initialize must echo 2025-11-25.');
+    $check(($initLatest->get_headers()['MCP-Protocol-Version'] ?? '') === '2025-11-25', 'MCP-Protocol-Version header must match 2025-11-25.');
+
     $init = $rpc('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => [], 'clientInfo' => ['name' => 'test', 'version' => '1.0']], 1);
     $check($init->get_status() === 200, 'initialize must succeed.');
     $initData = $init->get_data();

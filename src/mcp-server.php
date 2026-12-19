@@ -12,8 +12,8 @@ final class Oyiso_MCP_Server
     public const OPTION_ENABLED = 'oyiso_mcp_enabled';
     public const ROUTE_NAMESPACE = 'oyiso/v1';
     public const ROUTE_PATH = '/mcp';
-    public const DEFAULT_PROTOCOL = '2025-03-26';
-    private const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+    public const DEFAULT_PROTOCOL = '2025-11-25';
+    private const SUPPORTED_PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
     public static function isEnabled(): bool
     {

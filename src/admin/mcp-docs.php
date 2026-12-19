@@ -309,7 +309,7 @@ function oyiso_mcp_docs_widget_data(): array
     $resources = class_exists('Oyiso_MCP_Server') ? Oyiso_MCP_Server::mcpResourceList() : [];
     $endpoint = class_exists('Oyiso_MCP_Server') ? Oyiso_MCP_Server::endpointUrl() : rest_url('oyiso/v1/mcp');
     $adapter = oyiso_mcp_adapter_status();
-    $protocol = class_exists('Oyiso_MCP_Server') ? Oyiso_MCP_Server::DEFAULT_PROTOCOL : '2025-03-26';
+    $protocol = class_exists('Oyiso_MCP_Server') ? Oyiso_MCP_Server::DEFAULT_PROTOCOL : '2025-11-25';
 
     return [
         'endpoint' => $endpoint,

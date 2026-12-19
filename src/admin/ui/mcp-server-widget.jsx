@@ -125,7 +125,7 @@ function normalizeAdapterState(data) {
 
 export function McpServerDocsWidget({ data, config, onNotify }) {
     const endpoint = String(data?.endpoint || '');
-    const protocol = String(data?.protocol || '2025-03-26');
+    const protocol = String(data?.protocol || '2025-11-25');
     const mcpAdapterEndpoint = String(data?.mcpAdapterEndpoint || '');
     const profileUrl = String(data?.profileUrl || '');
     const tools = Array.isArray(data?.tools) ? data.tools : [];
