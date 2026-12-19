@@ -362,10 +362,10 @@ test('tools dialog renders mobile sheet handle and supports swipe-down-to-close 
     // Small drag below dismiss threshold should snap back without closing
     handle.dispatchEvent(new PointerEventCtor('pointerdown', { bubbles: true, cancelable: true, clientX: 180, clientY: 100, pointerId: 1 }));
     handle.dispatchEvent(new PointerEventCtor('pointermove', { bubbles: true, cancelable: true, clientX: 180, clientY: 120, pointerId: 1 }));
-    assert.equal(dialog.classList.contains('is-dragging'), true);
+    assert.equal(dialog.classList.contains('is-sheet-dragging'), true);
     assert.equal(dialog.style.transform, 'translate3d(0, 20px, 0)');
     handle.dispatchEvent(new PointerEventCtor('pointerup', { bubbles: true, cancelable: true, clientX: 180, clientY: 120, pointerId: 1 }));
-    assert.equal(dialog.classList.contains('is-dragging'), false);
+    assert.equal(dialog.classList.contains('is-sheet-dragging'), false);
     assert.equal(dialog.style.transform, '');
     assert.ok(f.window.document.querySelector('[data-agent-tools-dialog]'), 'dialog should remain open after small drag');
 

@@ -9320,10 +9320,6 @@ body:not(.oyiso-agent-open):has(.oyiso-settings-dialog-backdrop) #oyiso-agent-la
     z-index: 100004;
 }
 
-.oyiso-mobile-sheet-handle {
-    display: none;
-}
-
 .oyiso-settings-dialog-backdrop {
     inset: 0;
     background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
@@ -10709,45 +10705,6 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])) .oyiso-settings-content {
         border-radius: 12px 12px 0 0;
         box-shadow: none;
         transition: transform 300ms var(--oyiso-settings-easing, cubic-bezier(0.32, 0.72, 0, 1));
-    }
-
-    .oyiso-settings-dialog.is-dragging,
-    .oyiso-settings-dialog-backdrop.is-dragging {
-        transition: none !important;
-    }
-
-    .oyiso-mobile-sheet-handle {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex: none;
-        inline-size: 100%;
-        padding: 10px 0 2px;
-        margin: 0;
-        background: var(--oyiso-bg, #ffffff);
-        cursor: grab;
-        touch-action: none;
-        user-select: none;
-    }
-
-    .oyiso-mobile-sheet-handle::before {
-        content: "";
-        display: block;
-        inline-size: 36px;
-        block-size: 4px;
-        border-radius: 999px;
-        background: #cbd5e1;
-        transition: background-color 150ms ease, inline-size 150ms ease;
-    }
-
-    .oyiso-mobile-sheet-handle:active {
-        cursor: grabbing;
-    }
-
-    .oyiso-mobile-sheet-handle:active::before,
-    .is-dragging > .oyiso-mobile-sheet-handle::before {
-        inline-size: 44px;
-        background: #94a3b8;
     }
 
     .oyiso-settings-dialog:not(.oyiso-command-dialog):is([data-starting-style], [data-ending-style]) {

@@ -387,3 +387,62 @@ body {
     border-color: var(--oyiso-color-primary);
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
+
+/* Shared admin mobile bottom-sheet grab handle & drag state (<= 782px) */
+.oyiso-mobile-sheet-handle {
+    display: none;
+}
+
+@media (max-width: 782px) {
+    .oyiso-mobile-sheet-handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        inline-size: 100%;
+        padding: 10px 0 2px;
+        margin: 0;
+        background: var(--oyiso-bg, #ffffff);
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .oyiso-mobile-sheet-handle::before {
+        content: "";
+        display: block;
+        inline-size: 36px;
+        block-size: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        transition: background-color 150ms ease, inline-size 150ms ease;
+    }
+
+    .oyiso-mobile-sheet-handle:active,
+    .is-sheet-dragging > .oyiso-mobile-sheet-handle {
+        cursor: grabbing;
+    }
+
+    .oyiso-mobile-sheet-handle:active::before,
+    .is-sheet-dragging > .oyiso-mobile-sheet-handle::before {
+        inline-size: 44px;
+        background: #94a3b8;
+    }
+
+    :is(
+        .oyiso-settings-dialog,
+        .oyiso-settings-dialog-backdrop,
+        .oyiso-agent-provider-dialog,
+        .oyiso-agent-provider-popup,
+        .oyiso-agent-model-popup,
+        .oyiso-wc-modal-popup,
+        .oyiso-wc-modal-backdrop,
+        .oyiso-wc-alert-backdrop,
+        .oyiso-confirm-popup,
+        .oyiso-confirm-dialog,
+        .oyiso-confirm-backdrop
+    ).is-sheet-dragging {
+        transition: none !important;
+    }
+}

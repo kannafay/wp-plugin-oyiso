@@ -2,6 +2,7 @@ import { flushSync, useEffect, useLayoutEffect, useRef, useSyncExternalStore } f
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
 import { LoaderCircle, X } from 'lucide-react';
+import { MobileSheetHandle } from '../../admin/ui/mobile-sheet';
 import { AgentTooltip } from './panel-layout';
 
 const SUPPORTED_MIME = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm))$/;
@@ -366,6 +367,7 @@ function ConfirmModal({
                     onKeyDown={event => handleDialogKeyDown(event, onClose, busy)}
                     {...popupProps}
                 >
+                    <MobileSheetHandle onClose={onClose} disabled={busy} />
                     <div className="oyiso-confirm-dialog__heading">
                         <AlertDialog.Title id={titleId}>{title}</AlertDialog.Title>
                         <button
@@ -528,6 +530,7 @@ export function createAgentDialogs() {
                             finalFocus={false}
                             onKeyDown={event => handleDialogKeyDown(event, store.closePreview)}
                         >
+                            <MobileSheetHandle onClose={store.closePreview} />
                             <div className="oyiso-agent-file-preview-header oyiso-confirm-dialog__heading">
                                 <div>
                                     <AgentTooltip content={view.preview.title} side="bottom" disabled={!view.preview.title} onlyWhenTruncated>
