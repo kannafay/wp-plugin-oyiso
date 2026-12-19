@@ -25,6 +25,7 @@ function clearExitingStyles(panel) {
     panel.style.bottom = '';
     panel.style.left = '';
     panel.style.width = '';
+    panel.style.height = '';
     panel.style.pointerEvents = '';
 }
 
@@ -195,7 +196,9 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         const fromBox = canAnimate ? measureLayoutBox(panelsWrap) : null;
         const fromHeight = fromBox ? fromBox.height : 0;
         const fromWidth = fromBox ? fromBox.width : 0;
-        const shownWidth = canAnimate ? measureLayoutBox(shownPanel).width : 0;
+        const shownBox = canAnimate ? measureLayoutBox(shownPanel) : null;
+        const shownWidth = shownBox ? shownBox.width : 0;
+        const shownHeight = shownBox ? shownBox.height : 0;
         const wrapStyle = canAnimate && typeof window.getComputedStyle === 'function'
             ? window.getComputedStyle(panelsWrap)
             : null;
@@ -251,6 +254,9 @@ export function useAnimatedTabPanels({ keyId, active, panelsWrapRef = null, pane
         shownPanel.style.right = 'auto';
         shownPanel.style.bottom = 'auto';
         shownPanel.style.width = shownWidth > 0 ? `${shownWidth}px` : (fromWidth > 0 ? `${fromWidth}px` : '100%');
+        if (shownHeight > 0) {
+            shownPanel.style.height = `${shownHeight}px`;
+        }
         shownPanel.style.pointerEvents = 'none';
         state.exitingPanel = shownPanel;
         displayedTab.current = active;

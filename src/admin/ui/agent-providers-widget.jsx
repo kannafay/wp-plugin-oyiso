@@ -3,6 +3,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Ellipsis, Eye, EyeOff, FlaskConical, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
 
 const PRESET_OPTIONS = [
@@ -746,6 +747,7 @@ export function AgentProvidersWidget({ data }) {
                             }
                         }}
                     >
+                        <MobileSheetHandle onClose={closeProviderDialog} disabled={busy} />
                         <div className="oyiso-agent-provider-dialog-heading">
                             <Dialog.Title id="oyiso-provider-dialog-title">
                                 {editingId ? '编辑提供商' : '添加提供商'}
@@ -978,6 +980,7 @@ export function AgentProvidersWidget({ data }) {
                             }
                         }}
                     >
+                        <MobileSheetHandle onClose={closeModelDialog} />
                         <div className="oyiso-agent-provider-dialog-heading">
                             <Dialog.Title id="oyiso-model-dialog-title">
                                 {modelMode === 'catalog' ? '获取模型列表' : '手动添加模型'}

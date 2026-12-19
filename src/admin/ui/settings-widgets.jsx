@@ -20,6 +20,7 @@ import {
     X,
 } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsDisclosure, SettingsEmptyState, SettingsInput, SettingsTooltip } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
 
 function useNotifyToast() {
@@ -762,6 +763,7 @@ function LoginUnlockWidget() {
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <Dialog.Popup className="oyiso-settings-dialog oyiso-login-details-dialog">
+                        <MobileSheetHandle onClose={() => setDialogOpen(false)} />
                         <div className="oyiso-settings-dialog-head">
                             <Dialog.Title>登录拦截详情</Dialog.Title>
                             <Dialog.Close className="oyiso-dialog-close" aria-label="关闭">

@@ -5,6 +5,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
 import { Camera, Copy, Download, FileCode, Image as ImageIcon, LoaderCircle, Maximize2, Minimize2, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { SettingsEmptyState, SettingsSegmentedControl, SettingsTooltip } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
 
 const KNOWN_STATUSES = new Set(['sent', 'partial', 'failed', 'queued', 'sending', 'retrying', 'not_sent', 'disabled']);
@@ -724,6 +725,7 @@ export function ArchiveManagerModal({ form }) {
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <AlertDialog.Popup className="oyiso-settings-dialog">
+                        <MobileSheetHandle onClose={() => setConfirmState(null)} />
                         <div className="oyiso-settings-dialog-head">
                             <AlertDialog.Title>{displayConfirm?.title}</AlertDialog.Title>
                             <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">

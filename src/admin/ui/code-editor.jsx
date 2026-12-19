@@ -29,6 +29,7 @@ import { CodeLangIcon, VsCodeBlock as StaticVsCodeBlock } from './code-highlight
 import { ensureVsCodeOverlayMode, OVERLAY_MODE_NAME } from './code-highlight-overlay';
 import { oyisoCodeHint, shouldTriggerIntelliSense } from './code-intellisense';
 import { SettingsTooltip } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 
 const THEME_STORAGE_KEY = 'oyiso_code_editor_theme';
 const THEME_EVENT = 'oyiso-code-editor-theme';
@@ -3911,6 +3912,7 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                     <AlertDialog.Portal>
                         <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop oyiso-code-editor-confirm-backdrop" />
                         <AlertDialog.Popup className="oyiso-settings-dialog oyiso-code-editor-confirm-dialog">
+                            <MobileSheetHandle onClose={() => setPendingDeleteFile(null)} />
                             <div className="oyiso-settings-dialog-head">
                                 <AlertDialog.Title>删除文件</AlertDialog.Title>
                                 <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { RefreshCw, Wrench, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
 import { SettingsSegmentedTabs } from './segmented-tabs';
 
@@ -457,8 +458,10 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                                     <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-tools-dialog" data-agent-tools-dialog="">
                                         {viewingRow ? (
-                                            hasMultipleGroups ? (
-                                                <SettingsSegmentedTabs
+                                            <>
+                                                <MobileSheetHandle onClose={() => setDialogOpen(false)} />
+                                                {hasMultipleGroups ? (
+                                                    <SettingsSegmentedTabs
                                                     key={viewingRow.namespace}
                                                     keyId={`oyiso-agent-tools-${viewingRow.namespace}`}
                                                     tabs={viewingTabs}
@@ -516,7 +519,8 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                         {renderToolGroups(viewingGroups)}
                                                     </OverlayScrollBox>
                                                 </>
-                                            )
+                                                )}
+                                            </>
                                         ) : null}
                                     </Dialog.Popup>
                                 </Dialog.Portal>

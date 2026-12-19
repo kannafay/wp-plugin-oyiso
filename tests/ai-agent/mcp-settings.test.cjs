@@ -341,3 +341,38 @@ test('tools dialog renders All/Built-in/Official segmented tabs in header with a
     );
     assert.equal(singleDialog.querySelector('.oyiso-agent-permission-group-head'), null);
 });
+
+test('tools dialog renders mobile sheet handle and supports swipe-down-to-close on mobile viewports', async t => {
+    const f = fixture(t);
+    f.window.matchMedia = query => ({
+        matches: query.includes('782px'),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+    });
+
+    f.click(f.window.document.querySelector('[data-agent-write-group="woocommerce"] [data-agent-permission-trigger]'));
+    const dialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(dialog);
+    const handle = dialog.querySelector('[data-mobile-sheet-handle]');
+    assert.ok(handle, 'mobile sheet grab handle should render inside the dialog');
+
+    const PointerEventCtor = f.window.PointerEvent || f.window.MouseEvent;
+
+    // Small drag below dismiss threshold should snap back without closing
+    handle.dispatchEvent(new PointerEventCtor('pointerdown', { bubbles: true, cancelable: true, clientX: 180, clientY: 100, pointerId: 1 }));
+    handle.dispatchEvent(new PointerEventCtor('pointermove', { bubbles: true, cancelable: true, clientX: 180, clientY: 120, pointerId: 1 }));
+    assert.equal(dialog.classList.contains('is-dragging'), true);
+    assert.equal(dialog.style.transform, 'translate3d(0, 20px, 0)');
+    handle.dispatchEvent(new PointerEventCtor('pointerup', { bubbles: true, cancelable: true, clientX: 180, clientY: 120, pointerId: 1 }));
+    assert.equal(dialog.classList.contains('is-dragging'), false);
+    assert.equal(dialog.style.transform, '');
+    assert.ok(f.window.document.querySelector('[data-agent-tools-dialog]'), 'dialog should remain open after small drag');
+
+    // Drag past dismiss threshold should close the dialog
+    handle.dispatchEvent(new PointerEventCtor('pointerdown', { bubbles: true, cancelable: true, clientX: 180, clientY: 100, pointerId: 2 }));
+    handle.dispatchEvent(new PointerEventCtor('pointermove', { bubbles: true, cancelable: true, clientX: 180, clientY: 260, pointerId: 2 }));
+    handle.dispatchEvent(new PointerEventCtor('pointerup', { bubbles: true, cancelable: true, clientX: 180, clientY: 260, pointerId: 2 }));
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null, 'dialog should close after dragging down past threshold');
+});

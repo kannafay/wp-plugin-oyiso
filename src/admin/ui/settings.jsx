@@ -13,6 +13,7 @@ import { SettingsCommandPalette, buildSearchIndex } from './settings-search';
 import { SettingsOverview } from './settings-overview';
 import { SettingsWelcome } from './settings-welcome';
 import { ArchiveManagerModal } from './archive-manager-modal';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox, useWorkspaceScrollbar } from './scrollbar';
 
 const OVERVIEW_AUTO_REFRESH_KEY = 'oyiso_overview_auto_refresh_sec';
@@ -418,6 +419,7 @@ function ConfirmDialogHost() {
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog">
+                    <MobileSheetHandle onClose={() => settle(false)} />
                     <div className="oyiso-settings-dialog-head">
                         <AlertDialog.Title>{display?.title}</AlertDialog.Title>
                         <AlertDialog.Close className="oyiso-dialog-close" aria-label="关闭">
@@ -457,6 +459,7 @@ function ResetDialog({ mode, pageTitle, close, apply, menuTrigger }) {
             <AlertDialog.Portal>
                 <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                 <AlertDialog.Popup className="oyiso-settings-dialog" finalFocus={isFields ? undefined : menuTrigger}>
+                    <MobileSheetHandle onClose={close} />
                     <div className="oyiso-settings-dialog-head">
                         <AlertDialog.Title>
                             {isAll

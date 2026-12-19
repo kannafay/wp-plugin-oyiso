@@ -15,6 +15,7 @@ import {
     X,
 } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState, SettingsInput, SettingsSelect, SettingsTooltip } from './form-controls';
+import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
 
 const IMAGE_MIME = /^image\/(png|jpeg|webp|gif)$/;
@@ -736,6 +737,7 @@ export function AgentFilesWidget() {
                 <AlertDialog.Portal>
                     <AlertDialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <AlertDialog.Popup className="oyiso-settings-dialog oyiso-agent-files-confirm">
+                        <MobileSheetHandle onClose={closeDeleteConfirm} disabled={deleteDialog.busy} />
                         <div className="oyiso-settings-dialog-head oyiso-agent-dialog-head">
                             <AlertDialog.Title>删除附件</AlertDialog.Title>
                             <button
@@ -788,6 +790,7 @@ export function AgentFilesWidget() {
                 <Dialog.Portal>
                     <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
                     <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-file-preview-popup">
+                        <MobileSheetHandle onClose={closePreview} />
                         <div className="oyiso-settings-dialog-head oyiso-agent-dialog-head">
                             <div className="oyiso-agent-file-preview-head-meta">
                                 <Dialog.Title id="oyiso-agent-file-preview-title">{preview.name || preview.file?.name || '附件预览'}</Dialog.Title>

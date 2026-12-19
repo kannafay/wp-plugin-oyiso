@@ -288,16 +288,14 @@
     .oyiso-agent-permissions-table :is(th, td) {
         padding: 12px 10px;
     }
-}
-
-@media (max-width: 600px) {
-    .oyiso-agent-permission-settings .oyiso-agent-permissions-table:not(:has(.oyiso-table-empty-cell)) {
-        min-inline-size: 540px;
-    }
 
     .oyiso-agent-tools-dialog-header {
         gap: 10px;
-        padding: 14px 16px;
+        padding: 10px 16px 12px;
+    }
+
+    .oyiso-agent-tools-dialog-header-top {
+        touch-action: none;
     }
 
     .oyiso-agent-tools-dialog-heading {
@@ -305,12 +303,41 @@
         gap: 4px 8px;
     }
 
-    .oyiso-agent-tools-dialog-body,
+    .oyiso-agent-tools-dialog-panels {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-block-size: 0;
+    }
+
+    .oyiso-agent-tools-dialog-panel:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-block-size: 0;
+    }
+
+    .oyiso-agent-tools-dialog-body {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-block-size: 0;
+        max-block-size: none;
+    }
+
     .oyiso-agent-tools-dialog-viewport {
-        max-block-size: min(65dvh, 460px);
+        flex: 1 1 auto;
+        min-block-size: 0;
+        max-block-size: none;
     }
 
     .oyiso-agent-tools-dialog-content {
-        padding: 4px 16px 12px;
+        padding: 4px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+@media (max-width: 600px) {
+    .oyiso-agent-permission-settings .oyiso-agent-permissions-table:not(:has(.oyiso-table-empty-cell)) {
+        min-inline-size: 540px;
     }
 }
