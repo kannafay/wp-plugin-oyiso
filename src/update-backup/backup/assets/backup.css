@@ -17,6 +17,7 @@
 .oyiso-backup-card {
     display: flex;
     flex-direction: column;
+    gap: 16px;
     min-width: 0;
     padding: 20px 22px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
@@ -74,7 +75,6 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin-top: 14px;
     color: var(--oyiso-sidebar-fg, #4c576e);
     font-size: 13px;
     line-height: 1.4;
@@ -83,10 +83,9 @@
 }
 
 .oyiso-backup-card-footer {
-    margin-top: auto;
+    margin-block-start: auto;
     padding-top: 16px;
     border-top: 1px solid var(--oyiso-row-border, #eef2f8);
-    margin-block-start: 18px;
 }
 
 .oyiso-backup-import-actions,
@@ -98,7 +97,6 @@
 }
 
 .oyiso-backup-selected {
-    margin-top: 14px;
     padding: 8px 11px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: var(--oyiso-radius-md, 8px);
@@ -145,11 +143,11 @@
 
 @media (max-width: 600px) {
     .oyiso-backup-card {
+        gap: 14px;
         padding: 16px;
     }
 
     .oyiso-backup-card-footer {
         padding-top: 14px;
-        margin-block-start: 14px;
     }
 }
