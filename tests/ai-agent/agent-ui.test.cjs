@@ -1158,7 +1158,7 @@ test('progress events preserve the existing conversation and streaming bubble', 
     assert.match(f.$('[data-agent-events]').textContent, /模型已响应/);
 });
 
-test('execution records stay before their own replies, survive refresh and retain separate statuses and usage', async t => {
+test('execution records stay at the bottom of their own replies, survive refresh and retain separate statuses and usage', async t => {
     const firstEvents = [{ type: 'info', label: 'First turn tool', detail: 'First detail' }];
     const secondEvents = [{ type: 'info', label: 'Second turn tool', detail: 'Second detail' }];
     const conversation = [{ role: 'user', text: 'First request' }, { role: 'assistant', text: 'First answer' }, { role: 'user', text: 'Second request' }];
@@ -1171,10 +1171,10 @@ test('execution records stay before their own replies, survive refresh and retai
     assert.ok(first.closest('.oyiso-agent-message') === f.$('[data-agent-message-index="1"]'));
     assert.ok(current.closest('.oyiso-agent-message') === f.$('[data-agent-partial]'));
     assert.ok(f.$('[data-agent-message-index="0"]').nextElementSibling === first.closest('.oyiso-agent-message'));
-    assert.equal(first.parentElement.previousElementSibling.className, 'oyiso-agent-message-role');
+    assert.ok(first.closest('.oyiso-agent-message').querySelector('.oyiso-agent-message-content').compareDocumentPosition(first) & f.window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.ok(f.$('[data-agent-message-index="2"]').nextElementSibling === current.closest('.oyiso-agent-message'));
     assert.ok(current.querySelector('summary').contains(f.$('[data-agent-response-status]')));
-    assert.equal(current.parentElement.nextElementSibling.className, 'oyiso-agent-message-content');
+    assert.ok(current.closest('.oyiso-agent-message').querySelector('.oyiso-agent-message-content').compareDocumentPosition(current) & f.window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.match(first.textContent, /First turn tool/); assert.doesNotMatch(first.textContent, /Second turn tool/);
     assert.match(current.textContent, /Second turn tool/); assert.doesNotMatch(current.textContent, /First turn tool/);
     assert.match(first.textContent, /80 Token/); assert.equal(f.window.document.querySelectorAll('[data-agent-status]').length, 1);
@@ -2152,9 +2152,12 @@ test('recorded provider names stay above each execution when connections disappe
     await settle();
     for (const [index, label] of [[1, 'DeepSeek / shared-model'], [3, 'Other provider / shared-model']]) {
         const reply = f.$(`[data-agent-message-index="${index}"]`);
+        const content = reply.querySelector('.oyiso-agent-message-content');
+        const progress = reply.querySelector('.oyiso-agent-progress');
         assert.equal(reply.firstElementChild.textContent, label);
-        assert.ok(reply.children[1].querySelector('.oyiso-agent-progress'));
-        assert.equal(reply.querySelector('.oyiso-agent-message-content').textContent, index === 1 ? 'First answer' : 'Second answer');
+        assert.ok(progress, 'renders execution progress pill inside reply');
+        assert.ok(content.compareDocumentPosition(progress) & f.window.Node.DOCUMENT_POSITION_FOLLOWING, 'execution progress pill stays below message content');
+        assert.equal(content.textContent, index === 1 ? 'First answer' : 'Second answer');
     }
     f.flush(() => f.window.document.dispatchEvent(new f.window.CustomEvent('oyiso-agent-models-updated', { detail: { 'new|shared-model': 'Renamed group / shared-model' } })));
     f.$('[data-agent-refresh]').click(); await settle();
@@ -4882,4 +4885,113 @@ test('AI agent renders Codex-style single/multi-select question cards with custo
     assert.match(updated.textContent, /已回答/);
     assert.match(updated.textContent, /专业评测风/);
     assert.match(updated.textContent, /保留 FAQ 小节/);
+});
+
+test('execution progress pill stays below reply content & question cards and moves to the bottom when resuming', async t => {
+    const reqId = '33333333-4444-4555-8666-777777777777';
+    let current = task({
+        status: 'awaiting_input',
+        conversation: [
+            { role: 'user', text: '帮我创建一个 Elementor 组件' },
+            { role: 'assistant', text: '请先确认以下选项，提交后我将继续处理。', model: 'model-a' },
+        ],
+        executions: [{ index: 0, status: 'awaiting_input', step: 1, tokens: 300, events: [] }],
+        question_requests: [{
+            id: reqId,
+            title: '确认组件类型',
+            message_index: 1,
+            status: 'pending',
+            questions: [{
+                id: 'q1',
+                question: '需要哪一种？',
+                multi_select: false,
+                allow_custom: false,
+                options: [{ id: 'o1', label: '页面区块', description: '', recommended: true }, { id: 'o2', label: '短代码', description: '', recommended: false }],
+            }],
+        }],
+    });
+    const f = fixture(t, route => route === 'runs/12' ? current : undefined, {}, window => {
+        window.localStorage.setItem('oyiso-agent:1:/wp-json/oyiso-agent/v1/', '12');
+    });
+    await settle();
+
+    // Waiting state: progress pill sits AFTER both text content and question card
+    const firstReply = f.$('[data-agent-message-index="1"]');
+    const card = firstReply.querySelector(`[data-agent-proposal-id="${reqId}"]`);
+    const waitingPill = firstReply.querySelector('.oyiso-agent-progress');
+    assert.ok(card && waitingPill);
+    assert.ok(card.compareDocumentPosition(waitingPill) & f.window.Node.DOCUMENT_POSITION_FOLLOWING, 'progress pill renders below question card');
+
+    // Resuming after answering: live status pill moves to a fresh bottom row below the answered card
+    current = {
+        ...current,
+        status: 'running',
+        question_requests: [{ ...current.question_requests[0], status: 'answered', answers: [{ question_id: 'q1', question: '需要哪一种？', selected: ['o1'], custom_text: '' }] }],
+    };
+    f.$('[data-agent-refresh]').click(); await settle();
+    assert.equal(f.$('[data-agent-message-index="1"] .oyiso-agent-progress'), null, 'old message no longer holds the active status pill');
+    const resumeRow = f.$('[data-agent-execution-view="0"]');
+    assert.ok(resumeRow, 'renders a bottom status row while resuming after answered card');
+    assert.ok(f.$('[data-agent-message-index="1"]').nextElementSibling === resumeRow);
+    assert.equal(resumeRow.querySelector('[data-agent-response-status]').hidden, false);
+
+    // Streaming follow-up reuses the exact same bottom row node
+    current = { ...current, partial: { text: '好的，正在生成页面区块方案…', model: 'model-a' } };
+    f.$('[data-agent-refresh]').click(); await settle();
+    const partialRow = f.$('[data-agent-partial]');
+    assert.equal(partialRow, resumeRow, 'streaming follow-up reuses the bottom status article node');
+    const partialContent = partialRow.querySelector('.oyiso-agent-message-content');
+    const partialPill = partialRow.querySelector('.oyiso-agent-progress');
+    assert.ok(partialContent.compareDocumentPosition(partialPill) & f.window.Node.DOCUMENT_POSITION_FOLLOWING, 'streaming status pill stays below streaming text');
+    assert.ok(partialRow.querySelector('.oyiso-agent-message-actions.is-placeholder'), 'streaming reply reserves action bar height');
+
+    // Completed follow-up moves final progress pill onto the bottom-most assistant reply
+    current = {
+        ...current,
+        status: 'completed',
+        partial: undefined,
+        conversation: [...current.conversation, { role: 'assistant', text: '已生成页面区块方案。', model: 'model-a' }],
+    };
+    f.$('[data-agent-refresh]').click(); await settle();
+    const finalReply = f.$('[data-agent-message-index="2"]');
+    assert.equal(finalReply, partialRow, 'final reply reuses the same article node');
+    assert.equal(f.$('[data-agent-message-index="1"] .oyiso-agent-progress'), null);
+    assert.ok(finalReply.querySelector('.oyiso-agent-progress'), 'completed execution pill stays on the bottom-most assistant reply');
+});
+
+test('sending a message preserves user/response nodes and reserves action bar space without jitter', async t => {
+    let releaseSend;
+    const f = fixture(t, (route, init) => {
+        if (route === 'runs' && init.method === 'POST') {
+            return new Promise(resolve => {
+                releaseSend = () => resolve(task({
+                    status: 'running',
+                    conversation: [{ role: 'user', text: '测试无抖动发送' }],
+                    executions: [{ index: 0, status: 'running', step: 1, tokens: 0, events: [] }],
+                }));
+            });
+        }
+        return undefined;
+    });
+    await settle();
+
+    f.$('#oyiso-agent-prompt').value = '测试无抖动发送';
+    f.$('[data-agent-send]').click();
+    await settle();
+
+    const pendingUser = f.$('[data-agent-pending]');
+    const pendingResponse = pendingUser.nextElementSibling;
+    assert.ok(pendingUser && pendingResponse);
+    assert.ok(pendingUser.querySelector('.oyiso-agent-message-actions.is-placeholder'), 'pending user message reserves action bar height');
+    assert.equal(pendingUser.querySelector('[data-agent-message-action]'), null, 'pending user message does not expose interactive buttons early');
+
+    releaseSend();
+    await settle();
+
+    const savedUser = f.$('[data-agent-message-index="0"]');
+    const savedResponse = savedUser.nextElementSibling;
+    assert.equal(savedUser, pendingUser, 'persisted user message reuses pending article node without remount');
+    assert.equal(savedResponse, pendingResponse, 'persisted assistant status row reuses pending response node without remount');
+    assert.equal(savedUser.querySelector('.oyiso-agent-message-actions.is-placeholder'), null);
+    assert.equal(savedUser.querySelectorAll('[data-agent-message-action]').length, 2, 'copy & edit actions appear in place');
 });

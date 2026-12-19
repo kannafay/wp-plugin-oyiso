@@ -36,22 +36,16 @@ function LinkedText({ text }) {
     return parts;
 }
 
-function handleProgressToggle(event, isLatest) {
+function handleProgressToggle(event) {
     const details = event.currentTarget;
     if (!details.open) return;
     const scroll = details.closest('.oyiso-agent-scroll');
     if (!scroll) return;
     const adjust = () => {
         if (!details.isConnected || !details.open) return;
-        const message = details.closest('.oyiso-agent-message');
-        const content = message?.querySelector('.oyiso-agent-message-content');
-        const hasBodyBelow = !!(content && content.textContent.trim()) || !!message?.querySelector('[data-agent-proposal-mount] > *');
-        if (isLatest && !hasBodyBelow) {
-            scroll.scrollTop = scroll.scrollHeight;
-            return;
-        }
         const scrollRect = scroll.getBoundingClientRect();
         const detailsRect = details.getBoundingClientRect();
+        if (detailsRect.height <= 0 && scrollRect.height <= 0) return;
         const composer = details.closest('#oyiso-agent-chat')?.querySelector('.oyiso-agent-composer');
         const composerHeight = composer ? Math.ceil(composer.getBoundingClientRect().height || composer.offsetHeight || 0) : 0;
         const overflow = detailsRect.bottom - (scrollRect.bottom - composerHeight) + 16;
@@ -61,7 +55,11 @@ function handleProgressToggle(event, isLatest) {
         }
     };
     adjust();
-    requestAnimationFrame(adjust);
+    const afterSyncTop = scroll.scrollTop;
+    requestAnimationFrame(() => {
+        if (scroll.scrollTop !== afterSyncTop) return;
+        adjust();
+    });
 }
 
 const PROGRESS_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)';
@@ -70,6 +68,7 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
     const detailsRef = useRef(null);
     const clipRef = useRef(null);
     const animRef = useRef(null);
+    const wasOpenRef = useRef(false);
 
     useEffect(() => () => {
         if (animRef.current) {
@@ -170,7 +169,12 @@ function ExecutionProgress({ record, isLatest, liveStatus }) {
             data-status={statusCode}
             data-waiting={waiting ? '' : undefined}
             hidden={!!record.hidden}
-            onToggle={event => handleProgressToggle(event, isLatest)}
+            onToggle={event => {
+                const isOpen = !!event.currentTarget.open;
+                const justOpened = isOpen && !wasOpenRef.current;
+                wasOpenRef.current = isOpen;
+                if (justOpened) handleProgressToggle(event, isLatest);
+            }}
         >
             <summary
                 tabIndex={waiting ? -1 : undefined}
@@ -350,6 +354,24 @@ function Message({ row, isLatestReply, canRevise, editor, sending, execution, is
             data-agent-message-index={row.index} data-agent-partial={partial ? '' : undefined}
             data-agent-pending={row.pending ? '' : undefined} data-agent-execution-view={row.executionView}>
             <strong className="oyiso-agent-message-role">{user ? '我' : row.label}</strong>
+            {row.executionView === undefined ? <div className="oyiso-agent-message-content" ref={content} /> : null}
+            {row.fileNames ? <span className="description">{row.fileNames}</span> : null}
+            <div data-agent-message-files="">
+                {row.index !== undefined ? <MessageAttachments attachments={attachments} composer={getComposer?.()} /> : null}
+            </div>
+            <div data-agent-message-editor-mount="">
+                {row.index !== undefined && isEditing ? (
+                    <MessageEditor
+                        key={`${editor.id}:${editor.index}:${editor.epoch}`}
+                        initialText={editor.text}
+                        canRevise={canRevise}
+                        sending={sending}
+                        onSave={value => onSaveEdit(editor, value)}
+                        onCancel={onCancelEdit}
+                    />
+                ) : null}
+            </div>
+            {!user ? <div data-agent-proposal-mount="" /> : null}
             {!user ? (
                 <div data-agent-execution-mount="">
                     <ExecutionProgress
@@ -359,29 +381,11 @@ function Message({ row, isLatestReply, canRevise, editor, sending, execution, is
                     />
                 </div>
             ) : null}
-            {row.executionView === undefined ? <div className="oyiso-agent-message-content" ref={content} /> : null}
-            {row.fileNames ? <span className="description">{row.fileNames}</span> : null}
             {row.index !== undefined ? (
-                <>
-                    <div data-agent-message-files="">
-                        <MessageAttachments attachments={attachments} composer={getComposer?.()} />
-                    </div>
-                    <MessageActions row={row} isLatestReply={isLatestReply} canRevise={canRevise && !editor} onAction={onAction} />
-                    <div data-agent-message-editor-mount="">
-                        {isEditing ? (
-                            <MessageEditor
-                                key={`${editor.id}:${editor.index}:${editor.epoch}`}
-                                initialText={editor.text}
-                                canRevise={canRevise}
-                                sending={sending}
-                                onSave={value => onSaveEdit(editor, value)}
-                                onCancel={onCancelEdit}
-                            />
-                        ) : null}
-                    </div>
-                    {!user ? <div data-agent-proposal-mount="" /> : null}
-                </>
-            ) : null}
+                <MessageActions row={row} isLatestReply={isLatestReply} canRevise={canRevise && !editor} onAction={onAction} />
+            ) : (row.pending || partial ? (
+                <div className="oyiso-agent-message-actions is-placeholder" data-role={row.role} aria-hidden="true" />
+            ) : null)}
         </article>
     );
 }
@@ -500,7 +504,12 @@ export function mountMessages(container, callbacks) {
             render();
         },
         submit(message, response, pendingExecution) {
-            rows = rows.filter(row => !row.pending && row.executionView !== 'pending').concat(message, response);
+            const kept = rows.filter(row => !row.pending && row.executionView !== 'pending').map(row => (
+                row.executionView !== undefined && row.key === message.key
+                    ? { ...row, key: 'execution:' + row.executionView }
+                    : row
+            ));
+            rows = kept.concat(message, response);
             mode = 'messages';
             executions = new Map(executions);
             executions.set('pending', pendingExecution);

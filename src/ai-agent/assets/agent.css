@@ -966,6 +966,11 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
     pointer-events: none;
     transition: opacity 150ms ease;
 }
+.oyiso-agent-message-actions.is-placeholder {
+    height: 28px;
+    min-height: 28px;
+    visibility: hidden;
+}
 .oyiso-agent-message-actions[data-latest-reply] {
     opacity: 0.72;
     pointer-events: auto;
@@ -1578,7 +1583,8 @@ body.oyiso-agent-dragging #oyiso-agent-panel[data-agent-window] .oyiso-agent-pan
 }
 .oyiso-agent-progress[data-waiting] > summary::before { display: none; }
 .oyiso-agent-message > .oyiso-agent-progress,
-.oyiso-agent-message [data-agent-execution-mount] > .oyiso-agent-progress { width: 100%; margin: 0; box-sizing: border-box; }
+.oyiso-agent-message [data-agent-execution-mount] > .oyiso-agent-progress { width: 100%; margin: 2px 0 0; box-sizing: border-box; }
+.oyiso-agent-message[data-agent-execution-view] [data-agent-execution-mount] > .oyiso-agent-progress { margin-top: 0; }
 .oyiso-agent-progress summary::-webkit-details-marker { display: none; }
 .oyiso-agent-progress summary::before {
     content: '';

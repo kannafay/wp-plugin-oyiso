@@ -640,16 +640,32 @@
         const current = executionData.latestIndex;
         for (const index of executionData.map.keys()) {
             const boundary = next.conversation.findIndex((entry, position) => position > index && entry.role === 'user');
-            const reply = next.conversation.findIndex((entry, position) => position > index && (boundary < 0 || position < boundary) && entry.role === 'assistant');
-            if (reply >= 0) {
-                const target = rows.find(item => item.index === reply);
-                if (target) target.executionKey = index;
-            } else if (index === current && next.partial?.text) {
+            const end = boundary < 0 ? next.conversation.length : boundary;
+            let lastReply = -1;
+            for (let position = end - 1; position > index; position -= 1) {
+                if (next.conversation[position].role === 'assistant') {
+                    lastReply = position;
+                    break;
+                }
+            }
+            if (index === current && next.partial?.text) {
                 rows[rows.length - 1].executionKey = index;
+            } else if (index === current && active && lastReply >= 0) {
+                const record = next.executions?.find(item => item.index === index);
+                rows.push({
+                    key: 'message:' + next.conversation.length,
+                    role: 'assistant',
+                    executionView: index,
+                    executionKey: index,
+                    label: displayModel('', record?.model_label, next.selection),
+                });
+            } else if (lastReply >= 0) {
+                const target = rows.find(item => item.index === lastReply);
+                if (target) target.executionKey = index;
             } else {
                 const record = next.executions?.find(item => item.index === index);
                 const row = {
-                    key: index >= 0 && boundary < 0 ? 'message:' + (index + 1) : 'execution:' + index,
+                    key: index >= 0 && boundary < 0 && index === current ? 'message:' + next.conversation.length : 'execution:' + index,
                     role: 'assistant',
                     executionView: index,
                     executionKey: index,
@@ -1205,10 +1221,11 @@
         if (!message || $('[data-agent-send]').disabled) return;
         const source = runId, sequence = ++sendSequence;
         clearTimeout(timer); pollController?.abort(); ++pollRevision;
+        const pendingIndex = run?.conversation?.length || 0;
         pendingExecution = true;
         messageView.submit(
-            { key: 'pending', role: 'user', pending: true, text: message, fileNames: files.map(file => file.name).join('、') },
-            { key: 'response', role: 'assistant', executionView: 'pending', executionKey: 'pending', label: config.models?.[selectedModel] || 'AI' },
+            { key: 'message:' + pendingIndex, role: 'user', pending: true, text: message, fileNames: files.map(file => file.name).join('、') },
+            { key: 'message:' + (pendingIndex + 1), role: 'assistant', executionView: 'pending', executionKey: 'pending', label: config.models?.[selectedModel] || 'AI' },
             { index: 'pending', status: 'queued', stateLabel: '发送中', usage: '', events: [], hideEmpty: true }
         );
         let accepted = false, sentId = 0;
