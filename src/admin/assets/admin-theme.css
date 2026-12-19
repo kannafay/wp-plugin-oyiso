@@ -388,6 +388,11 @@ body {
     box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
+/* Keep closed AI launcher behind open admin modal backdrops (settings & WC modals) */
+body:not(.oyiso-agent-open):has(:is(.oyiso-settings-dialog-backdrop, .oyiso-wc-modal-backdrop:not(.is-inert), .oyiso-wc-alert-backdrop)) #oyiso-agent-launcher-wrap {
+    z-index: 100004;
+}
+
 /* Shared admin mobile bottom-sheet grab handle & drag state (<= 782px) */
 .oyiso-mobile-sheet-handle {
     display: none;

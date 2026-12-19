@@ -9316,10 +9316,6 @@ body:has(#oyiso-agent-launcher-wrap:not([hidden])[data-agent-corner="bottom-righ
     transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-body:not(.oyiso-agent-open):has(.oyiso-settings-dialog-backdrop) #oyiso-agent-launcher-wrap {
-    z-index: 100004;
-}
-
 .oyiso-settings-dialog-backdrop {
     inset: 0;
     background: var(--oyiso-modal-backdrop, rgba(0, 0, 0, 0.36));
