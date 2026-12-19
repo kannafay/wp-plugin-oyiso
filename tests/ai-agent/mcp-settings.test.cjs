@@ -285,3 +285,26 @@ test('refresh button fetches latest tool sources while preserving unsaved local 
         'refreshing tool permissions should show a summary toast'
     );
 });
+
+test('tools dialog groups built-in and official tools separately when both exist and stays flat for single-source plugins', async t => {
+    const f = fixture(t);
+
+    // Mixed source (woocommerce has both oyiso/* and woocommerce/*)
+    f.click(f.window.document.querySelector('[data-agent-write-group="woocommerce"] [data-agent-permission-trigger]'));
+    const wooDialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(wooDialog);
+    const wooGroups = Array.from(wooDialog.querySelectorAll('[data-agent-tool-group]'));
+    assert.deepEqual(wooGroups.map(el => el.getAttribute('data-agent-tool-group')), ['builtin', 'external']);
+    assert.match(wooGroups[0].querySelector('.oyiso-agent-permission-group-head').textContent, /橘子猫头内置/);
+    assert.match(wooGroups[1].querySelector('.oyiso-agent-permission-group-head').textContent, /woocommerce 官方/);
+    f.click(wooDialog.querySelector('button[aria-label="关闭"]'));
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    // Single source (fixture-a has only fixture-a/*)
+    f.click(f.window.document.querySelector('[data-agent-write-group="fixture-a"] [data-agent-permission-trigger]'));
+    const singleDialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(singleDialog);
+    const singleGroups = Array.from(singleDialog.querySelectorAll('[data-agent-tool-group]'));
+    assert.deepEqual(singleGroups.map(el => el.getAttribute('data-agent-tool-group')), ['all']);
+    assert.equal(singleDialog.querySelector('.oyiso-agent-permission-group-head'), null);
+});

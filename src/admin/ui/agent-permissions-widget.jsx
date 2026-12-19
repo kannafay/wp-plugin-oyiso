@@ -10,6 +10,29 @@ function toolKindTone(kind) {
     return 'read';
 }
 
+function groupPermissionTools(row) {
+    const tools = Array.isArray(row?.tools) ? row.tools : [];
+    const builtin = [];
+    const external = [];
+    for (const tool of tools) {
+        if (typeof tool?.name === 'string' && tool.name.startsWith('oyiso/')) {
+            builtin.push(tool);
+        } else {
+            external.push(tool);
+        }
+    }
+    if (!builtin.length || !external.length) {
+        return [{ id: 'all', label: '', tools }];
+    }
+    const externalLabel = row.namespace === 'wordpress'
+        ? 'WordPress 核心'
+        : `${row.label} 官方`;
+    return [
+        { id: 'builtin', label: '橘子猫头内置', tools: builtin },
+        { id: 'external', label: externalLabel, tools: external },
+    ];
+}
+
 function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
 }
@@ -396,14 +419,24 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                     viewportClassName="oyiso-agent-tools-dialog-viewport"
                                                     contentClassName="oyiso-agent-tools-dialog-content"
                                                 >
-                                                    <ul className="oyiso-agent-permission-tools">
-                                                        {viewingRow.tools.map(tool => (
-                                                            <li key={tool.name}>
-                                                                <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
-                                                                <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
+                                                    {groupPermissionTools(viewingRow).map(group => (
+                                                        <div key={group.id} className="oyiso-agent-permission-group" data-agent-tool-group={group.id}>
+                                                            {group.label ? (
+                                                                <div className="oyiso-agent-permission-group-head">
+                                                                    <span>{group.label}</span>
+                                                                    <span className="oyiso-agent-permission-group-count">{group.tools.length}</span>
+                                                                </div>
+                                                            ) : null}
+                                                            <ul className="oyiso-agent-permission-tools">
+                                                                {group.tools.map(tool => (
+                                                                    <li key={tool.name}>
+                                                                        <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
+                                                                        <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </div>
+                                                    ))}
                                                 </OverlayScrollBox>
                                             </>
                                         ) : null}
