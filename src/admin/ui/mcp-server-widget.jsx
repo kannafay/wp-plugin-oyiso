@@ -436,7 +436,7 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                                         )}
                                     >
                                         <div className="oyiso-rest-api-group-body">
-                                            <table>
+                                            <table className="oyiso-mcp-resources-table">
                                                 <thead>
                                                     <tr>
                                                         <th>资源 URI</th>

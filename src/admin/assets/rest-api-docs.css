@@ -694,12 +694,20 @@
     inline-size: 36%;
 }
 
-.oyiso-mcp-docs .oyiso-rest-api-group-body th:nth-child(1) {
+.oyiso-mcp-docs .oyiso-rest-api-group-body table:not(.oyiso-mcp-resources-table) th:nth-child(1) {
     inline-size: 31%;
 }
 
-.oyiso-mcp-docs .oyiso-rest-api-group-body th:nth-child(2) {
+.oyiso-mcp-docs .oyiso-rest-api-group-body table:not(.oyiso-mcp-resources-table) th:nth-child(2) {
     inline-size: 9%;
+}
+
+.oyiso-mcp-docs .oyiso-rest-api-group-body table.oyiso-mcp-resources-table th:nth-child(1) {
+    inline-size: 32%;
+}
+
+.oyiso-mcp-docs .oyiso-rest-api-group-body table.oyiso-mcp-resources-table th:nth-child(2) {
+    inline-size: 24%;
 }
 
 .oyiso-rest-api-group-body td code {
