@@ -71,6 +71,10 @@
 }
 
 .oyiso-api-endpoint-line > code {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 32px;
+    box-sizing: border-box;
     padding: 5px 10px;
     border: 1px solid var(--rest-api-border);
     border-radius: var(--oyiso-radius-md, 8px);
