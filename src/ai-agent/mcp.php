@@ -54,7 +54,7 @@ final class Oyiso_Agent_MCP
         wp_enqueue_style('oyiso-mcp-settings', plugins_url('assets/mcp-settings.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/mcp-settings.css'));
     }
 
-    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>, pendingPlugins:list<array{id:string, label:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>, enableUrl:string, restNonce:string} */
+    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>, pendingPlugins:list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>, enableUrl:string, restNonce:string} */
     public static function widgetData(): array
     {
         if (!Oyiso_Agent_Config::supported()) {
@@ -160,7 +160,7 @@ final class Oyiso_Agent_MCP
      * Scan active plugins whose MCP/Abilities exposure is currently turned off.
      *
      * @param array<string, array<string, WP_Ability>>|null $activePlugins
-     * @return list<array{id:string, label:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>
+     * @return list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>
      */
     public static function pendingPlugins(?array $activePlugins = null): array
     {
@@ -178,6 +178,7 @@ final class Oyiso_Agent_MCP
                 $pending['elementor'] = [
                     'id' => 'elementor',
                     'label' => 'Elementor',
+                    'typeLabel' => '插件',
                     'status' => 'MCP 功能未开启',
                     'toolCount' => 0,
                     'canEnable' => self::elementorMcpCanEnable(),
@@ -197,6 +198,7 @@ final class Oyiso_Agent_MCP
                 $pending['seopress'] = [
                     'id' => 'seopress',
                     'label' => 'SEOPress',
+                    'typeLabel' => '插件',
                     'status' => $status,
                     'toolCount' => $count,
                     'canEnable' => $canEnable,
@@ -212,6 +214,7 @@ final class Oyiso_Agent_MCP
             $pending[$namespace] = [
                 'id' => $namespace,
                 'label' => self::namespaceLabel($namespace),
+                'typeLabel' => '插件',
                 'status' => "已检测到 {$count} 个工具，未开启公开",
                 'toolCount' => $count,
                 'canEnable' => false,

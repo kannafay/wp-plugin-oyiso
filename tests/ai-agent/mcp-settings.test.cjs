@@ -380,7 +380,7 @@ test('tools dialog renders mobile sheet handle and supports swipe-down-to-close 
     assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null, 'dialog should close after dragging down past threshold');
 });
 
-test('pending plugins section supports one-click enable followed by fresh list reload while preserving local toggles', async t => {
+test('pending plugins render at the end of the main table and support one-click enable with fresh reload', async t => {
     const f = fixture(t, [], [productWrites[0]], ['oyiso-woocommerce', 'fixture-b'], {
         enableUrl: 'https://vape.local/wp-json/oyiso-agent/v1/mcp/enable',
         restNonce: 'rest-nonce-123',
@@ -388,6 +388,7 @@ test('pending plugins section supports one-click enable followed by fresh list r
             {
                 id: 'elementor',
                 label: 'Elementor',
+                typeLabel: '插件',
                 status: 'MCP 功能未开启',
                 toolCount: 0,
                 canEnable: true,
@@ -396,6 +397,7 @@ test('pending plugins section supports one-click enable followed by fresh list r
             {
                 id: 'custom-hidden',
                 label: 'custom-hidden',
+                typeLabel: '插件',
                 status: '已检测到 3 个工具，未开启公开',
                 toolCount: 3,
                 canEnable: false,
@@ -404,11 +406,17 @@ test('pending plugins section supports one-click enable followed by fresh list r
         ],
     });
 
-    const pendingWrap = f.window.document.querySelector('[data-agent-pending-plugins]');
-    assert.ok(pendingWrap, 'pending plugins section should render when pending items exist');
-    assert.ok(pendingWrap.querySelector('[data-agent-pending-settings="elementor"]'), 'known adapter should render settings link');
-    assert.ok(pendingWrap.querySelector('[data-agent-pending-enable="elementor"]'), 'enableable adapter should render enable button');
-    assert.equal(pendingWrap.querySelector('[data-agent-pending-enable="custom-hidden"]'), null, 'unknown hidden plugin should not render enable button');
+    const tbody = f.window.document.querySelector('.oyiso-agent-permissions-table tbody');
+    const allRows = Array.from(tbody.querySelectorAll('tr'));
+    assert.equal(allRows.length, 7, '5 active rows + 2 pending rows inside the same table');
+    assert.equal(allRows[5].getAttribute('data-agent-pending-plugin'), 'elementor', 'pending rows must appear after active rows');
+    assert.equal(allRows[6].getAttribute('data-agent-pending-plugin'), 'custom-hidden');
+    assert.equal(allRows[5].querySelectorAll('th, td').length, 5, 'pending rows reuse all 5 table columns');
+    assert.equal(allRows[5].querySelector('td')?.textContent, '插件');
+    assert.ok(allRows[5].querySelector('[data-agent-pending-settings="elementor"]'), 'known adapter should render settings link in tools column');
+    assert.ok(allRows[5].querySelector('[data-agent-pending-enable="elementor"]'), 'enableable adapter should render enable button');
+    assert.equal(allRows[6].querySelector('[data-agent-pending-enable="custom-hidden"]'), null, 'unknown hidden plugin should not render enable button');
+    assert.match(allRows[6].textContent, /需手动开启/);
 
     // Make an unsaved local toggle before clicking enable
     f.click(f.toggle('fixture-a'));
@@ -474,6 +482,7 @@ test('pending plugins section supports one-click enable followed by fresh list r
                             {
                                 id: 'custom-hidden',
                                 label: 'custom-hidden',
+                                typeLabel: '插件',
                                 status: '已检测到 3 个工具，未开启公开',
                                 toolCount: 3,
                                 canEnable: false,
@@ -486,15 +495,15 @@ test('pending plugins section supports one-click enable followed by fresh list r
         };
     };
 
-    pendingWrap.querySelector('[data-agent-pending-enable="elementor"]').click();
+    allRows[5].querySelector('[data-agent-pending-enable="elementor"]').click();
     for (let i = 0; i < 8; i++) await new Promise(resolve => setTimeout(resolve, 10));
 
     assert.equal(calls.length, 2, 'enable should POST REST enable then fetch fresh widget_data');
     assert.ok(calls[0].url.includes('/mcp/enable'));
     assert.ok(calls[1].url.includes('admin-ajax.php'));
     assert.ok(f.window.document.querySelector('[data-agent-mcp-plugin="elementor"]'), 'Elementor should move into the main tools table');
-    assert.equal(f.window.document.querySelector('[data-agent-pending-plugin="elementor"]'), null, 'Elementor should disappear from pending plugins');
-    assert.ok(f.window.document.querySelector('[data-agent-pending-plugin="custom-hidden"]'), 'other pending plugins should remain');
+    assert.equal(f.window.document.querySelector('[data-agent-pending-plugin="elementor"]'), null, 'Elementor should disappear from pending rows');
+    assert.ok(f.window.document.querySelector('[data-agent-pending-plugin="custom-hidden"]'), 'other pending plugins should remain at bottom of table');
     assert.equal(f.isChecked(f.toggle('fixture-a')), true, 'unsaved local toggles must survive enable + refresh');
     assert.ok(
         f.window.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已开启 Elementor（共 2 个工具）'),
