@@ -108,7 +108,6 @@ final class Oyiso_Agent_MCP
                     'woocommerce' => '商品管理、订单统计等，',
                     default => '',
                 },
-                'woodmartUrl' => $namespace === 'woodmart' ? admin_url('admin.php?page=xts_mcp') : '',
                 'tools' => $toolList,
                 'members' => $members,
                 'enabledMembers' => array_values(array_intersect($members, $namespaces)),
@@ -579,7 +578,6 @@ final class Oyiso_Agent_MCP
             printf('<li><span>%s</span><span class="description">%s</span></li>', esc_html($ability->get_label()), $kind);
         }
         echo '</ul></details>';
-        if ($namespace === 'woodmart') echo '<p class="description"><a href="' . esc_url(admin_url('admin.php?page=xts_mcp')) . '">WoodMart MCP 设置</a> · <a href="https://woodmarttheme.com/docs/woodmart-mcp/" target="_blank" rel="noopener noreferrer">接入说明</a></p>';
         echo '</td><td>';
         printf('<label><input type="checkbox" data-oyiso-checkbox data-agent-plugin-toggle data-partial="%s" aria-label="%s"%s> 启用</label>', $partial ? 'true' : 'false', esc_attr('启用 ' . $label . ' 工具'), checked($enabled === count($members), true, false));
         if ($partial) echo '<span class="description oyiso-agent-plugin-partial" data-agent-plugin-partial>部分工具已启用</span>';

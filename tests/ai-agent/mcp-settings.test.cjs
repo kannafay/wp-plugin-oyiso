@@ -27,7 +27,6 @@ function fixture(t, grants = [], productGrants = [productWrites[0]], enabled = [
             label: namespace,
             typeLabel: namespace === 'wordpress' ? '系统' : '插件',
             description: '',
-            woodmartUrl: '',
             tools: (writes.length ? writes : [`${namespace}/read`]).map(name => ({ name, label: name, kind: writes.includes(name) ? '写入' : '只读' })),
             members,
             enabledMembers: members.filter(member => enabled.includes(member)),
@@ -237,7 +236,6 @@ test('refresh button fetches latest tool sources while preserving unsaved local 
                                 label: 'Fixture A',
                                 typeLabel: '插件',
                                 description: '',
-                                woodmartUrl: '',
                                 tools: [
                                     { name: 'fixture-a/create', label: 'fixture-a/create', kind: '写入' },
                                     { name: 'fixture-a/delete', label: 'fixture-a/delete', kind: '写入' },
@@ -252,7 +250,6 @@ test('refresh button fetches latest tool sources while preserving unsaved local 
                                 label: 'New Plugin',
                                 typeLabel: '插件',
                                 description: '',
-                                woodmartUrl: '',
                                 tools: [{ name: 'new-plugin/list', label: 'new-plugin/list', kind: '只读' }],
                                 members: ['new-plugin'],
                                 enabledMembers: [],
@@ -470,7 +467,6 @@ test('pending plugins render at the end of the main table, preview tools in dial
                                 label: 'fixture-a',
                                 typeLabel: '插件',
                                 description: '',
-                                woodmartUrl: '',
                                 tools: [
                                     { name: 'fixture-a/create', label: 'fixture-a/create', kind: '写入' },
                                     { name: 'fixture-a/delete', label: 'fixture-a/delete', kind: '写入' },
@@ -485,7 +481,6 @@ test('pending plugins render at the end of the main table, preview tools in dial
                                 label: 'Elementor',
                                 typeLabel: '插件',
                                 description: '',
-                                woodmartUrl: '',
                                 tools: [
                                     { name: 'elementor/get-structure', label: 'Get Structure', kind: '只读' },
                                     { name: 'elementor/create-page', label: 'Create Page', kind: '写入' },

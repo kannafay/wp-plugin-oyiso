@@ -439,13 +439,6 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                             查看工具
                                                         </SettingsButton>
                                                     </div>
-                                                    {row.woodmartUrl ? (
-                                                        <p className="description oyiso-agent-permission-links">
-                                                            <a href={row.woodmartUrl}>WoodMart MCP 设置</a>
-                                                            {' · '}
-                                                            <a href="https://woodmarttheme.com/docs/woodmart-mcp/" target="_blank" rel="noopener noreferrer">接入说明</a>
-                                                        </p>
-                                                    ) : null}
                                                 </td>
                                                 <td>
                                                     <label>
