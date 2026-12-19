@@ -42,7 +42,9 @@ function renderToolList(group) {
                 {group.tools.map(tool => (
                     <li key={tool.name}>
                         <span className="oyiso-agent-permission-tool-name">{tool.label}</span>
-                        <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
+                        {tool.kind ? (
+                            <span className="oyiso-agent-permission-tool-kind" data-kind={toolKindTone(tool.kind)}>{tool.kind}</span>
+                        ) : null}
                     </li>
                 ))}
             </ul>
@@ -129,7 +131,12 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
     const localEditsRef = useRef(new Map());
     const lastDataRef = useRef(data);
     const lastRefreshedDataRef = useRef(null);
-    const viewingRow = viewingNamespace ? rows.find(row => row.namespace === viewingNamespace) || null : null;
+    const viewingRow = viewingNamespace
+        ? rows.find(row => row.namespace === viewingNamespace)
+            || pendingPlugins.find(item => item.id === viewingNamespace)
+            || null
+        : null;
+    const viewingKey = viewingRow?.namespace || viewingRow?.id || '';
     const viewingGroups = viewingRow ? groupPermissionTools(viewingRow) : [];
     const hasMultipleGroups = viewingGroups.length > 1;
     const activeToolTab = hasMultipleGroups && (toolTab === 'all' || viewingGroups.some(group => group.id === toolTab))
@@ -501,13 +508,51 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                         {pendingPlugins.map(item => {
                                             const isEnabling = enablingId === item.id;
                                             const showEnable = Boolean(item.canEnable && enableUrl && restNonce);
+                                            const pendingTools = Array.isArray(item.tools) ? item.tools : [];
                                             return (
                                                 <tr key={`pending-${item.id}`} className="oyiso-agent-pending-row" data-agent-pending-plugin={item.id}>
                                                     <th scope="row">{item.label}</th>
                                                     <td>{item.typeLabel || '插件'}</td>
                                                     <td>
                                                         <div className="oyiso-agent-permission-summary">
-                                                            <span className="oyiso-agent-pending-status">{item.status}</span>
+                                                            <span>{pendingTools.length ? `共 ${pendingTools.length} 个工具` : item.status}</span>
+                                                            {pendingTools.length ? (
+                                                                <SettingsButton
+                                                                    size="sm"
+                                                                    className="oyiso-agent-permission-trigger"
+                                                                    data-agent-permission-trigger=""
+                                                                    data-agent-pending-preview={item.id}
+                                                                    onClick={() => {
+                                                                        setViewingNamespace(item.id);
+                                                                        setToolTab('all');
+                                                                        setDialogOpen(true);
+                                                                    }}
+                                                                >
+                                                                    <Wrench size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                                    查看工具
+                                                                </SettingsButton>
+                                                            ) : null}
+                                                        </div>
+                                                    </td>
+                                                    <td colSpan={2}>
+                                                        <div className="oyiso-agent-pending-actions">
+                                                            {showEnable ? (
+                                                                <SettingsButton
+                                                                    size="sm"
+                                                                    variant="primary"
+                                                                    data-agent-pending-enable={item.id}
+                                                                    aria-busy={isEnabling ? 'true' : 'false'}
+                                                                    disabled={enablingId !== null || refreshing}
+                                                                    onClick={() => handleEnablePending(item)}
+                                                                >
+                                                                    {isEnabling ? (
+                                                                        <RefreshCw size={12.5} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                                    ) : null}
+                                                                    {isEnabling ? '开启中…' : '开启'}
+                                                                </SettingsButton>
+                                                            ) : (
+                                                                <span className="oyiso-agent-pending-muted">{item.status || '需手动开启'}</span>
+                                                            )}
                                                             {item.settingsUrl ? (
                                                                 <a
                                                                     className="button button-small oyiso-agent-pending-settings-link"
@@ -519,28 +564,6 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                                 </a>
                                                             ) : null}
                                                         </div>
-                                                    </td>
-                                                    <td>
-                                                        {showEnable ? (
-                                                            <SettingsButton
-                                                                size="sm"
-                                                                variant="primary"
-                                                                data-agent-pending-enable={item.id}
-                                                                aria-busy={isEnabling ? 'true' : 'false'}
-                                                                disabled={enablingId !== null || refreshing}
-                                                                onClick={() => handleEnablePending(item)}
-                                                            >
-                                                                {isEnabling ? (
-                                                                    <RefreshCw size={12.5} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
-                                                                ) : null}
-                                                                {isEnabling ? '开启中…' : '开启'}
-                                                            </SettingsButton>
-                                                        ) : (
-                                                            <span className="oyiso-agent-pending-muted">需手动开启</span>
-                                                        )}
-                                                    </td>
-                                                    <td>
-                                                        <span className="oyiso-agent-pending-dash" aria-label="未开启">—</span>
                                                     </td>
                                                 </tr>
                                             );
@@ -568,12 +591,12 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                 <MobileSheetHandle onClose={() => setDialogOpen(false)} />
                                                 {hasMultipleGroups ? (
                                                     <SettingsSegmentedTabs
-                                                    key={viewingRow.namespace}
-                                                    keyId={`oyiso-agent-tools-${viewingRow.namespace}`}
+                                                    key={viewingKey}
+                                                    keyId={`oyiso-agent-tools-${viewingKey}`}
                                                     tabs={viewingTabs}
                                                     activeValue={activeToolTab}
                                                     onValueChange={next => setToolTab(next)}
-                                                    resetKey={viewingRow.namespace}
+                                                    resetKey={viewingKey}
                                                     ariaLabel="按工具来源筛选"
                                                     size="sm"
                                                     panelsClassName="oyiso-agent-tools-dialog-panels"

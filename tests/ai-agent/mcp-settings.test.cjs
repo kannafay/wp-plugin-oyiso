@@ -380,7 +380,7 @@ test('tools dialog renders mobile sheet handle and supports swipe-down-to-close 
     assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null, 'dialog should close after dragging down past threshold');
 });
 
-test('pending plugins render at the end of the main table and support one-click enable with fresh reload', async t => {
+test('pending plugins render at the end of the main table, preview tools in dialog, and place settings beside enable', async t => {
     const f = fixture(t, [], [productWrites[0]], ['oyiso-woocommerce', 'fixture-b'], {
         enableUrl: 'https://vape.local/wp-json/oyiso-agent/v1/mcp/enable',
         restNonce: 'rest-nonce-123',
@@ -390,7 +390,11 @@ test('pending plugins render at the end of the main table and support one-click 
                 label: 'Elementor',
                 typeLabel: '插件',
                 status: 'MCP 功能未开启',
-                toolCount: 0,
+                toolCount: 2,
+                tools: [
+                    { name: 'elementor/get-structure', label: 'Get Structure', kind: '只读' },
+                    { name: 'elementor/create-page', label: 'Create Page', kind: '写入' },
+                ],
                 canEnable: true,
                 settingsUrl: 'https://vape.local/wp-admin/admin.php?page=elementor-mcp',
             },
@@ -398,8 +402,9 @@ test('pending plugins render at the end of the main table and support one-click 
                 id: 'custom-hidden',
                 label: 'custom-hidden',
                 typeLabel: '插件',
-                status: '已检测到 3 个工具，未开启公开',
-                toolCount: 3,
+                status: '需手动开启',
+                toolCount: 1,
+                tools: [{ name: 'custom-hidden/read', label: 'Hidden Read', kind: '只读' }],
                 canEnable: false,
                 settingsUrl: '',
             },
@@ -411,12 +416,25 @@ test('pending plugins render at the end of the main table and support one-click 
     assert.equal(allRows.length, 7, '5 active rows + 2 pending rows inside the same table');
     assert.equal(allRows[5].getAttribute('data-agent-pending-plugin'), 'elementor', 'pending rows must appear after active rows');
     assert.equal(allRows[6].getAttribute('data-agent-pending-plugin'), 'custom-hidden');
-    assert.equal(allRows[5].querySelectorAll('th, td').length, 5, 'pending rows reuse all 5 table columns');
     assert.equal(allRows[5].querySelector('td')?.textContent, '插件');
-    assert.ok(allRows[5].querySelector('[data-agent-pending-settings="elementor"]'), 'known adapter should render settings link in tools column');
-    assert.ok(allRows[5].querySelector('[data-agent-pending-enable="elementor"]'), 'enableable adapter should render enable button');
+    assert.match(allRows[5].textContent, /共 2 个工具/);
+
+    const actions = Array.from(allRows[5].querySelector('.oyiso-agent-pending-actions').children);
+    assert.equal(actions.length, 2, 'enable and settings should sit side by side');
+    assert.equal(actions[0].getAttribute('data-agent-pending-enable'), 'elementor', 'enable button should come first');
+    assert.equal(actions[1].getAttribute('data-agent-pending-settings'), 'elementor', 'settings link should sit to the right of enable');
     assert.equal(allRows[6].querySelector('[data-agent-pending-enable="custom-hidden"]'), null, 'unknown hidden plugin should not render enable button');
     assert.match(allRows[6].textContent, /需手动开启/);
+
+    // Preview tools in the shared dialog even before enabling
+    f.click(allRows[5].querySelector('[data-agent-pending-preview="elementor"]'));
+    const previewDialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(previewDialog, 'pending plugin should open the tools preview dialog');
+    assert.match(previewDialog.textContent, /Get Structure/);
+    assert.match(previewDialog.textContent, /Create Page/);
+    f.click(previewDialog.querySelector('button[aria-label="关闭"]'));
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null);
 
     // Make an unsaved local toggle before clicking enable
     f.click(f.toggle('fixture-a'));

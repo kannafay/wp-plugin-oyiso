@@ -600,6 +600,8 @@ final class MCPTest extends TestCase
 
         self::assertArrayHasKey('fixture-hidden', $byId);
         self::assertSame(2, $byId['fixture-hidden']['toolCount']);
+        self::assertCount(2, $byId['fixture-hidden']['tools']);
+        self::assertSame(['fixture-hidden/one', 'fixture-hidden/two'], array_column($byId['fixture-hidden']['tools'], 'name'));
         self::assertFalse($byId['fixture-hidden']['canEnable']);
         self::assertSame('', $byId['fixture-hidden']['settingsUrl']);
         self::assertArrayNotHasKey('fixture-internal', $byId, 'non-MCP internal abilities must not trigger pending entries');

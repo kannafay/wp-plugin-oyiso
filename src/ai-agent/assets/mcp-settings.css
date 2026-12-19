@@ -252,19 +252,17 @@
     margin: 10px 0 0;
 }
 
-.oyiso-agent-pending-status {
-    color: var(--oyiso-muted-fg, #5c677d);
+.oyiso-agent-pending-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .oyiso-agent-pending-muted {
     color: var(--oyiso-muted-fg, #5c677d);
     font-size: 12.5px;
     white-space: nowrap;
-}
-
-.oyiso-agent-pending-dash {
-    color: var(--oyiso-muted-fg, #5c677d);
-    opacity: 0.65;
 }
 
 .oyiso-settings .oyiso-agent-pending-settings-link,

@@ -54,7 +54,7 @@ final class Oyiso_Agent_MCP
         wp_enqueue_style('oyiso-mcp-settings', plugins_url('assets/mcp-settings.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/mcp-settings.css'));
     }
 
-    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>, pendingPlugins:list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>, enableUrl:string, restNonce:string} */
+    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>, pendingPlugins:list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, tools:list<array{name:string, label:string, kind:string}>, canEnable:bool, settingsUrl:string}>, enableUrl:string, restNonce:string} */
     public static function widgetData(): array
     {
         if (!Oyiso_Agent_Config::supported()) {
@@ -160,7 +160,7 @@ final class Oyiso_Agent_MCP
      * Scan active plugins whose MCP/Abilities exposure is currently turned off.
      *
      * @param array<string, array<string, WP_Ability>>|null $activePlugins
-     * @return list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>
+     * @return list<array{id:string, label:string, typeLabel:string, status:string, toolCount:int, tools:list<array{name:string, label:string, kind:string}>, canEnable:bool, settingsUrl:string}>
      */
     public static function pendingPlugins(?array $activePlugins = null): array
     {
@@ -168,19 +168,21 @@ final class Oyiso_Agent_MCP
             return [];
         }
         $active = $activePlugins ?? self::plugins();
-        $hiddenCounts = self::hiddenMcpToolCounts($active);
+        $hiddenTools = self::hiddenMcpTools($active);
         $pending = [];
         $handled = [];
 
         if (self::elementorMcpAvailable()) {
             $handled['elementor'] = true;
             if (!isset($active['elementor']) && !self::elementorMcpEnabled()) {
+                $tools = self::elementorPreviewTools();
                 $pending['elementor'] = [
                     'id' => 'elementor',
                     'label' => 'Elementor',
                     'typeLabel' => '插件',
                     'status' => 'MCP 功能未开启',
-                    'toolCount' => 0,
+                    'toolCount' => count($tools),
+                    'tools' => $tools,
                     'canEnable' => self::elementorMcpCanEnable(),
                     'settingsUrl' => admin_url('admin.php?page=elementor-mcp'),
                 ];
@@ -190,33 +192,37 @@ final class Oyiso_Agent_MCP
         if (self::seopressAbilitiesAvailable()) {
             $handled['seopress'] = true;
             if (!isset($active['seopress']) && !self::seopressAbilitiesEnabled()) {
-                $count = $hiddenCounts['seopress'] ?? 0;
+                $tools = self::abilityPreviewTools($hiddenTools['seopress'] ?? []);
+                $count = count($tools);
                 $canEnable = self::seopressAbilitiesCanEnable();
                 $status = !$canEnable
-                    ? '已被代码筛选器禁用'
-                    : ($count > 0 ? "已检测到 {$count} 个工具，未开启公开" : 'MCP 功能未开启');
+                    ? '已被筛选器禁用'
+                    : ($count > 0 ? "共 {$count} 个工具" : 'MCP 功能未开启');
                 $pending['seopress'] = [
                     'id' => 'seopress',
                     'label' => 'SEOPress',
                     'typeLabel' => '插件',
                     'status' => $status,
                     'toolCount' => $count,
+                    'tools' => $tools,
                     'canEnable' => $canEnable,
                     'settingsUrl' => admin_url('admin.php?page=seopress-advanced#tab=tab_seopress_advanced_advanced'),
                 ];
             }
         }
 
-        foreach ($hiddenCounts as $namespace => $count) {
-            if ($count <= 0 || isset($pending[$namespace]) || isset($active[$namespace]) || isset($handled[$namespace])) {
+        foreach ($hiddenTools as $namespace => $abilities) {
+            if ($abilities === [] || isset($pending[$namespace]) || isset($active[$namespace]) || isset($handled[$namespace])) {
                 continue;
             }
+            $tools = self::abilityPreviewTools($abilities);
             $pending[$namespace] = [
                 'id' => $namespace,
                 'label' => self::namespaceLabel($namespace),
                 'typeLabel' => '插件',
-                'status' => "已检测到 {$count} 个工具，未开启公开",
-                'toolCount' => $count,
+                'status' => '需手动开启',
+                'toolCount' => count($tools),
+                'tools' => $tools,
                 'canEnable' => false,
                 'settingsUrl' => '',
             ];
@@ -274,16 +280,16 @@ final class Oyiso_Agent_MCP
     }
 
     /**
-     * Count abilities explicitly marked as non-public MCP tools grouped by namespace.
+     * Collect abilities explicitly marked as non-public MCP tools grouped by namespace.
      *
      * @param array<string, array<string, WP_Ability>> $active
-     * @return array<string, int>
+     * @return array<string, array<string, WP_Ability>>
      */
-    private static function hiddenMcpToolCounts(array $active): array
+    private static function hiddenMcpTools(array $active): array
     {
-        $counts = [];
+        $grouped = [];
         if (!function_exists('wp_get_abilities')) {
-            return $counts;
+            return $grouped;
         }
         $ignoredNamespaces = ['oyiso', self::BUILTIN_NAMESPACE, 'oyiso-wordpress', 'mcp-adapter', 'core'];
         foreach (wp_get_abilities() as $ability) {
@@ -300,10 +306,96 @@ final class Oyiso_Agent_MCP
                 continue;
             }
             if (is_array($mcp) && ($mcp['type'] ?? 'tool') === 'tool' && ($mcp['public'] ?? null) === false) {
-                $counts[$namespace] = ($counts[$namespace] ?? 0) + 1;
+                $grouped[$namespace][$name] = $ability;
             }
         }
-        return $counts;
+        foreach ($grouped as &$abilities) {
+            ksort($abilities);
+        }
+        unset($abilities);
+        return $grouped;
+    }
+
+    /**
+     * Format registered WP abilities for read-only preview before MCP exposure is enabled.
+     *
+     * @param array<string, WP_Ability> $abilities
+     * @return list<array{name:string, label:string, kind:string}>
+     */
+    private static function abilityPreviewTools(array $abilities): array
+    {
+        $tools = [];
+        foreach ($abilities as $ability) {
+            $tools[] = [
+                'name' => $ability->get_name(),
+                'label' => $ability->get_label(),
+                'kind' => self::readonly($ability) ? '只读' : '写入',
+            ];
+        }
+        return $tools;
+    }
+
+    /**
+     * Read Elementor's in-memory MCP registry so tools can be previewed before enabling.
+     *
+     * @return list<array{name:string, label:string, kind:string}>
+     */
+    private static function elementorPreviewTools(): array
+    {
+        $module = self::callStatic('Elementor\\Modules\\Mcp\\Module', 'instance');
+        if (!is_object($module) || !method_exists($module, 'registry')) {
+            return [];
+        }
+        try {
+            $registry = $module->registry();
+            if (!is_object($registry) || !method_exists($registry, 'tools')) {
+                return [];
+            }
+            $rawTools = $registry->tools();
+            if (!is_array($rawTools)) {
+                return [];
+            }
+        } catch (Throwable) {
+            return [];
+        }
+
+        $byName = [];
+        foreach ($rawTools as $tool) {
+            if (!is_object($tool) || !method_exists($tool, 'get_id')) {
+                continue;
+            }
+            $name = (string) $tool->get_id();
+            if ($name === '') {
+                continue;
+            }
+            $label = method_exists($tool, 'get_display_name') ? (string) $tool->get_display_name() : $name;
+            $kind = '';
+            try {
+                if (method_exists($tool, 'definition')) {
+                    $ref = new ReflectionMethod($tool, 'definition');
+                    $def = $ref->invoke($tool);
+                    if (is_object($def)) {
+                        if (isset($def->label) && is_string($def->label) && $def->label !== '') {
+                            $label = $def->label;
+                        }
+                        if (isset($def->meta) && is_array($def->meta)) {
+                            $annotations = $def->meta['annotations'] ?? null;
+                            $readonly = is_array($annotations) && ($annotations['destructive'] ?? false) !== true && ($annotations['readonly'] ?? false) === true;
+                            $kind = $readonly ? '只读' : '写入';
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                $kind = '';
+            }
+            $byName[$name] = [
+                'name' => $name,
+                'label' => $label,
+                'kind' => $kind,
+            ];
+        }
+        ksort($byName);
+        return array_values($byName);
     }
 
     private static function elementorMcpAvailable(): bool
