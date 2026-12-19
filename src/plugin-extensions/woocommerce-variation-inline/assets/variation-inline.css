@@ -1117,6 +1117,31 @@ button.oyiso-vi-thumb-x svg {
     flex: none;
 }
 
+.oyiso-vi-stock-btn {
+    padding-inline-end: 6px;
+}
+
+.oyiso-vi-btn-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin-inline-start: -1px;
+    opacity: 0.72;
+    transition: transform 160ms ease, opacity 140ms ease;
+}
+
+.oyiso-vi-btn-chevron svg {
+    inline-size: 12px;
+    block-size: 12px;
+    display: block;
+}
+
+.oyiso-vi-stock-btn[aria-expanded="true"] .oyiso-vi-btn-chevron {
+    transform: rotate(180deg);
+    opacity: 1;
+}
+
 .oyiso-vi-green {
     background: #ecfdf5;
     color: #047857;
@@ -1127,7 +1152,8 @@ button.oyiso-vi-thumb-x svg {
     background: #10b981;
 }
 
-.oyiso-vi-green:hover:not(:disabled, :focus-visible) {
+.oyiso-vi-green:hover:not(:disabled, :focus-visible),
+.oyiso-vi-green[aria-expanded="true"] {
     background: #d1fae5;
 }
 
@@ -1141,7 +1167,8 @@ button.oyiso-vi-thumb-x svg {
     background: #f43f5e;
 }
 
-.oyiso-vi-red:hover:not(:disabled, :focus-visible) {
+.oyiso-vi-red:hover:not(:disabled, :focus-visible),
+.oyiso-vi-red[aria-expanded="true"] {
     background: #ffe4e6;
 }
 
@@ -1155,7 +1182,8 @@ button.oyiso-vi-thumb-x svg {
     background: #f59e0b;
 }
 
-.oyiso-vi-orange:hover:not(:disabled, :focus-visible) {
+.oyiso-vi-orange:hover:not(:disabled, :focus-visible),
+.oyiso-vi-orange[aria-expanded="true"] {
     background: #fef3c7;
 }
 
@@ -1915,6 +1943,15 @@ button.oyiso-vi-thumb-x svg {
         box-shadow: none;
     }
 
+    .oyiso-vi-stock-btn {
+        padding-inline-end: 6px;
+    }
+
+    .oyiso-vi-btn-chevron svg {
+        inline-size: 11px;
+        block-size: 11px;
+    }
+
     .oyiso-vi-dot {
         inline-size: 4px;
         block-size: 4px;
@@ -1956,6 +1993,7 @@ button.oyiso-vi-thumb-x svg {
     #variable_product_options button.oyiso-vi-checkbox svg,
     .oyiso-vi-select-trigger,
     .oyiso-vi-select-chevron,
+    .oyiso-vi-btn-chevron,
     .oyiso-vi-popover,
     .oyiso-vi-thumb,
     .oyiso-vi-thumb-x,

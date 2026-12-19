@@ -10,6 +10,11 @@
     var enableBulkActions = !!config.enable_sku_batch;
     var STOCK_LABELS = { instock: '有货', outofstock: '无货', onbackorder: '预售' };
     var STOCK_CLASSES = { instock: 'oyiso-vi-green', outofstock: 'oyiso-vi-red', onbackorder: 'oyiso-vi-orange' };
+    var STOCK_OPTIONS = [
+        { value: 'instock', label: '有货', dotColor: '#10b981' },
+        { value: 'outofstock', label: '无货', dotColor: '#f43f5e' },
+        { value: 'onbackorder', label: '预售', dotColor: '#f59e0b' },
+    ];
 
     // 全表共享的媒体库 frame：只创建一次，列表只加载一次。
     // 点击不同变体封面或批量设封面时复用，不再重新加载媒体库。
@@ -314,7 +319,11 @@
         if (current.$trigger && current.$trigger.length) {
             current.$trigger.attr('aria-expanded', 'false');
             if (restoreFocus && current.$trigger[0]) {
-                current.$trigger[0].focus();
+                try {
+                    current.$trigger[0].focus({ preventScroll: true });
+                } catch (e) {
+                    current.$trigger[0].focus();
+                }
             }
         }
         if (current.$el) {
@@ -787,9 +796,10 @@
     function buildStockBtn(status) {
         var label = STOCK_LABELS[status] || status;
         var cls = STOCK_CLASSES[status] || '';
-        return '<button type="button" class="oyiso-vi-btn oyiso-vi-stock-btn ' + cls + '" data-field="stock_status" data-status="' + status + '">' +
+        return '<button type="button" class="oyiso-vi-btn oyiso-vi-stock-btn ' + cls + '" data-field="stock_status" data-status="' + status + '" aria-haspopup="listbox" aria-expanded="false" aria-label="库存状态：' + escAttr(label) + '">' +
             '<span class="oyiso-vi-dot" aria-hidden="true"></span>' +
             '<span class="oyiso-vi-btn-text">' + escAttr(label) + '</span>' +
+            '<span class="oyiso-vi-btn-chevron" aria-hidden="true">' + ICON_CHEVRON + '</span>' +
             '</button>';
     }
 
@@ -1084,23 +1094,33 @@
             clearCoverOnVariation($variation);
         });
 
-        // 库存状态：点击循环 + AJAX 保存（保存成功后再更新外观）
-        $variation.find('.oyiso-vi-stock-btn').on('click', function () {
+        // 库存状态：点击打开三态下拉，选中目标状态后直接 AJAX 保存（跳过中间态）
+        $variation.find('.oyiso-vi-stock-btn').on('click', function (e) {
+            e.stopPropagation();
             var $btn = $(this);
             if ($btn.hasClass('oyiso-vi-saving')) return;
             $btn.removeClass('oyiso-vi-save-error');
-            var current = $btn.data('status');
-            var next = current === 'instock' ? 'outofstock'
-                : current === 'outofstock' ? 'onbackorder'
-                : 'instock';
+            var current = String($btn.data('status') || 'instock');
 
-            // 立即转圈锁定，保存成功后再切换按钮状态
-            $btn.addClass('oyiso-vi-saving');
-            saveVariation($variation, 'stock_status', next, $btn, function () {
-                if ($panel.find('select[name^="variable_stock_status"]').val() !== next) return;
-                $btn.data('status', next).attr('data-status', next);
-                $btn.find('.oyiso-vi-btn-text').text(STOCK_LABELS[next] || next);
-                $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[next] || '');
+            openPopoverMenu({
+                $trigger: $btn,
+                searchable: false,
+                minWidth: 112,
+                value: current,
+                items: STOCK_OPTIONS,
+                onSelect: function (item) {
+                    var next = item.value;
+                    if (next === current || $btn.hasClass('oyiso-vi-saving')) return;
+                    // 立即转圈锁定，保存成功后再切换按钮状态
+                    $btn.removeClass('oyiso-vi-save-error').addClass('oyiso-vi-saving');
+                    saveVariation($variation, 'stock_status', next, $btn, function () {
+                        if ($panel.find('select[name^="variable_stock_status"]').val() !== next) return;
+                        var nextLabel = STOCK_LABELS[next] || next;
+                        $btn.data('status', next).attr('data-status', next).attr('aria-label', '库存状态：' + nextLabel);
+                        $btn.find('.oyiso-vi-btn-text').text(nextLabel);
+                        $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[next] || '');
+                    });
+                },
             });
         });
 
@@ -1189,9 +1209,10 @@
         });
         $panel.find('select[name^="variable_stock_status"]').on('change', function () {
             var val = $(this).val();
+            var label = STOCK_LABELS[val] || val;
             var $btn = $variation.find('.oyiso-vi-stock-btn');
-            $btn.data('status', val).attr('data-status', val);
-            $btn.find('.oyiso-vi-btn-text').text(STOCK_LABELS[val] || val);
+            $btn.data('status', val).attr('data-status', val).attr('aria-label', '库存状态：' + label);
+            $btn.find('.oyiso-vi-btn-text').text(label);
             $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[val] || '');
         });
         $panel.find('input[name^="variable_enabled"]').on('change', function () {
@@ -1829,8 +1850,9 @@
         runBulkWork($rows, function ($row, done) {
             var $btn = $row.find('.oyiso-vi-stock-btn');
             saveVariation($row, 'stock_status', nextStatus, $btn, function () {
-                $btn.data('status', nextStatus).attr('data-status', nextStatus);
-                $btn.find('.oyiso-vi-btn-text').text(STOCK_LABELS[nextStatus] || nextStatus);
+                var nextLabel = STOCK_LABELS[nextStatus] || nextStatus;
+                $btn.data('status', nextStatus).attr('data-status', nextStatus).attr('aria-label', '库存状态：' + nextLabel);
+                $btn.find('.oyiso-vi-btn-text').text(nextLabel);
                 $btn.removeClass('oyiso-vi-green oyiso-vi-red oyiso-vi-orange').addClass(STOCK_CLASSES[nextStatus] || '');
             }, true, done);
         });

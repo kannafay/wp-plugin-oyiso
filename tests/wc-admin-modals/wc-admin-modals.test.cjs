@@ -1485,16 +1485,35 @@ test('variation-inline renders accessible controls, stages inline price edits wi
     assert.equal(dirtyBar.hidden, false);
     assert.match(env.$('.oyiso-vi-price-error-tip').text(), /保存失败/);
 
-    // Official WC save path: toggling stock on a variation with unsaved price must NOT leak the unsaved price
+    // Official WC save path: changing stock via dropdown on a variation with unsaved price must NOT leak the unsaved price
     env.window.oyisoVIConfig.variation_save_action = 'woocommerce_save_variations';
     env.window.oyisoVIConfig.variation_save_nonce = 'save-nonce';
-    rows[1].querySelector('.oyiso-vi-stock-btn').click();
+    const stockBtn = rows[1].querySelector('.oyiso-vi-stock-btn');
+    assert.equal(stockBtn.getAttribute('aria-haspopup'), 'listbox');
+    assert.equal(stockBtn.getAttribute('aria-expanded'), 'false');
+    stockBtn.click();
+    assert.equal(stockBtn.getAttribute('aria-expanded'), 'true');
+    const stockOptions = doc.querySelectorAll('.oyiso-vi-popover-option');
+    assert.equal(stockOptions.length, 3, 'stock dropdown renders 3 states (有货 / 无货 / 预售)');
+    assert.equal(stockOptions[0].getAttribute('aria-selected'), 'true');
+    // Re-selecting current status closes popover without sending a redundant request
+    stockOptions[0].click();
+    await flush();
+    assert.equal(env.requests.length, 2, 're-selecting current stock state sends no AJAX request');
+    assert.equal(doc.querySelector('.oyiso-vi-popover'), null);
+    // Directly jumping to 预售 (index 2) skips intermediate 无货 state in a single request
+    stockBtn.click();
+    doc.querySelectorAll('.oyiso-vi-popover-option')[2].click();
     await flush();
     assert.equal(env.requests.length, 3);
     const stockParams = new URLSearchParams(env.requests[2].options.data);
+    assert.equal(stockParams.get('variable_stock_status[302]'), 'onbackorder', 'stock dropdown saves chosen state directly');
     assert.equal(stockParams.get('variable_regular_price[302]'), '19.9', 'non-price save substitutes last saved price instead of leaking unsaved draft');
     env.requests[2].reply('');
     await flush();
+    assert.equal(stockBtn.getAttribute('data-status'), 'onbackorder');
+    assert.equal(stockBtn.querySelector('.oyiso-vi-btn-text').textContent, '预售');
+    assert.equal(stockBtn.classList.contains('oyiso-vi-orange'), true);
     assert.equal(reg2.classList.contains('oyiso-vi-price-dirty'), true, 'non-price save preserves unsaved price dirty state');
     assert.equal(rows[1].classList.contains('variation-needs-update'), true);
 
