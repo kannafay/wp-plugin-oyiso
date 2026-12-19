@@ -252,6 +252,95 @@
     margin: 10px 0 0;
 }
 
+.oyiso-agent-pending-wrap {
+    margin-top: 16px;
+    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border-radius: var(--oyiso-radius-lg, 10px);
+    background: var(--oyiso-bg, #fff);
+    overflow: hidden;
+}
+
+.oyiso-agent-pending-header {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+    background: var(--oyiso-sidebar, #f7f9fc);
+}
+
+.oyiso-agent-pending-title {
+    color: var(--oyiso-fg, #141926);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.oyiso-agent-pending-count {
+    color: var(--oyiso-muted-fg, #5c677d);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-agent-pending-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oyiso-agent-pending-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    margin: 0;
+    padding: 12px 16px;
+    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+}
+
+.oyiso-agent-pending-item:first-child {
+    border-top: 0;
+}
+
+.oyiso-agent-pending-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-inline-size: 0;
+}
+
+.oyiso-agent-pending-name {
+    color: var(--oyiso-fg, #141926);
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.oyiso-agent-pending-status {
+    color: var(--oyiso-muted-fg, #5c677d);
+    font-size: 12.5px;
+}
+
+.oyiso-agent-pending-actions {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 8px;
+}
+
+.oyiso-settings .oyiso-agent-pending-settings-link,
+.oyiso-agent-pending-settings-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.oyiso-agent-pending-actions .button {
+    white-space: nowrap;
+}
+
 @media (max-width: 782px) {
     .oyiso-agent-permission-heading {
         flex-wrap: wrap;
@@ -311,6 +400,19 @@
 
     .oyiso-agent-tools-dialog-content {
         padding: 4px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .oyiso-agent-pending-header {
+        padding: 10px 12px;
+    }
+
+    .oyiso-agent-pending-item {
+        flex-wrap: wrap;
+        padding: 12px;
+    }
+
+    .oyiso-agent-pending-actions {
+        margin-inline-start: auto;
     }
 }
 

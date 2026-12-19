@@ -54,7 +54,7 @@ final class Oyiso_Agent_MCP
         wp_enqueue_style('oyiso-mcp-settings', plugins_url('assets/mcp-settings.css', __FILE__), ['oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/mcp-settings.css'));
     }
 
-    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>} */
+    /** @return array{supported:bool, settingsVersionName:string, writeOptionName:string, hasWoodmart:bool, plugins:list<array<string, mixed>>, pendingPlugins:list<array{id:string, label:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>, enableUrl:string, restNonce:string} */
     public static function widgetData(): array
     {
         if (!Oyiso_Agent_Config::supported()) {
@@ -64,6 +64,9 @@ final class Oyiso_Agent_MCP
                 'writeOptionName' => Oyiso_Agent_Permissions::OPTION,
                 'hasWoodmart' => false,
                 'plugins' => [],
+                'pendingPlugins' => [],
+                'enableUrl' => '',
+                'restNonce' => '',
             ];
         }
         $plugins = self::plugins();
@@ -119,7 +122,246 @@ final class Oyiso_Agent_MCP
             'writeOptionName' => Oyiso_Agent_Permissions::OPTION,
             'hasWoodmart' => isset($plugins['woodmart']),
             'plugins' => $rows,
+            'pendingPlugins' => self::pendingPlugins($plugins),
+            'enableUrl' => rest_url('oyiso-agent/v1/mcp/enable'),
+            'restNonce' => wp_create_nonce('wp_rest'),
         ];
+    }
+
+    public static function routes(): void
+    {
+        register_rest_route('oyiso-agent/v1', '/mcp/enable', [
+            'methods' => 'POST',
+            'permission_callback' => static fn(): bool => current_user_can('manage_options'),
+            'callback' => [self::class, 'enablePluginRoute'],
+            'args' => [
+                'plugin' => [
+                    'type' => 'string',
+                    'required' => true,
+                    'minLength' => 1,
+                    'maxLength' => 64,
+                ],
+            ],
+        ]);
+    }
+
+    /** @param WP_REST_Request<array{plugin?:string}> $request */
+    public static function enablePluginRoute(WP_REST_Request $request): WP_REST_Response|WP_Error
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return new WP_Error('agent_not_ready', 'AI Agent 需要 WordPress 7.0 或以上版本，当前环境暂不可用。', ['status' => 400]);
+        }
+        $plugin = $request->get_param('plugin');
+        $result = self::enablePendingPlugin(is_string($plugin) ? $plugin : '');
+        return is_wp_error($result) ? $result : new WP_REST_Response($result, 200, ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * Scan active plugins whose MCP/Abilities exposure is currently turned off.
+     *
+     * @param array<string, array<string, WP_Ability>>|null $activePlugins
+     * @return list<array{id:string, label:string, status:string, toolCount:int, canEnable:bool, settingsUrl:string}>
+     */
+    public static function pendingPlugins(?array $activePlugins = null): array
+    {
+        if (!Oyiso_Agent_Config::supported()) {
+            return [];
+        }
+        $active = $activePlugins ?? self::plugins();
+        $hiddenCounts = self::hiddenMcpToolCounts($active);
+        $pending = [];
+        $handled = [];
+
+        if (self::elementorMcpAvailable()) {
+            $handled['elementor'] = true;
+            if (!isset($active['elementor']) && !self::elementorMcpEnabled()) {
+                $pending['elementor'] = [
+                    'id' => 'elementor',
+                    'label' => 'Elementor',
+                    'status' => 'MCP 功能未开启',
+                    'toolCount' => 0,
+                    'canEnable' => self::elementorMcpCanEnable(),
+                    'settingsUrl' => admin_url('admin.php?page=elementor-mcp'),
+                ];
+            }
+        }
+
+        if (self::seopressAbilitiesAvailable()) {
+            $handled['seopress'] = true;
+            if (!isset($active['seopress']) && !self::seopressAbilitiesEnabled()) {
+                $count = $hiddenCounts['seopress'] ?? 0;
+                $canEnable = self::seopressAbilitiesCanEnable();
+                $status = !$canEnable
+                    ? '已被代码筛选器禁用'
+                    : ($count > 0 ? "已检测到 {$count} 个工具，未开启公开" : 'MCP 功能未开启');
+                $pending['seopress'] = [
+                    'id' => 'seopress',
+                    'label' => 'SEOPress',
+                    'status' => $status,
+                    'toolCount' => $count,
+                    'canEnable' => $canEnable,
+                    'settingsUrl' => admin_url('admin.php?page=seopress-advanced#tab=tab_seopress_advanced_advanced'),
+                ];
+            }
+        }
+
+        foreach ($hiddenCounts as $namespace => $count) {
+            if ($count <= 0 || isset($pending[$namespace]) || isset($active[$namespace]) || isset($handled[$namespace])) {
+                continue;
+            }
+            $pending[$namespace] = [
+                'id' => $namespace,
+                'label' => self::namespaceLabel($namespace),
+                'status' => "已检测到 {$count} 个工具，未开启公开",
+                'toolCount' => $count,
+                'canEnable' => false,
+                'settingsUrl' => '',
+            ];
+        }
+
+        ksort($pending);
+        return array_values($pending);
+    }
+
+    /** @return array{plugin:string, label:string, enabled:bool}|WP_Error */
+    public static function enablePendingPlugin(string $plugin): array|WP_Error
+    {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('agent_mcp_forbidden', '当前账号没有管理插件工具的权限。', ['status' => 403]);
+        }
+        $id = sanitize_key($plugin);
+        if ($id === 'elementor') {
+            if (!self::elementorMcpAvailable() || !self::elementorMcpCanEnable()) {
+                return new WP_Error('agent_mcp_plugin_unavailable', 'Elementor MCP 模块当前不可用。', ['status' => 400]);
+            }
+            if (self::elementorMcpEnabled()) {
+                return ['plugin' => 'elementor', 'label' => 'Elementor', 'enabled' => true];
+            }
+            $saved = self::callStatic('Elementor\\MCP\\Composer\\Admin\\McpSettingsController', 'set_enabled', [true]);
+            if (is_wp_error($saved)) {
+                return $saved;
+            }
+            if (!self::elementorMcpEnabled()) {
+                return new WP_Error('agent_mcp_enable_failed', '未能开启 Elementor MCP 功能，请前往 Elementor 设置页手动开启。', ['status' => 500]);
+            }
+            return ['plugin' => 'elementor', 'label' => 'Elementor', 'enabled' => true];
+        }
+        if ($id === 'seopress') {
+            if (!self::seopressAbilitiesAvailable()) {
+                return new WP_Error('agent_mcp_plugin_unavailable', 'SEOPress Abilities API 当前不可用。', ['status' => 400]);
+            }
+            if (self::seopressAbilitiesEnabled()) {
+                return ['plugin' => 'seopress', 'label' => 'SEOPress', 'enabled' => true];
+            }
+            if (!self::seopressAbilitiesCanEnable()) {
+                return new WP_Error('agent_mcp_enable_blocked', 'SEOPress Abilities API 已被站点筛选器禁用，无法直接开启。', ['status' => 400]);
+            }
+            $options = get_option('seopress_advanced_option_name', []);
+            if (!is_array($options)) {
+                $options = [];
+            }
+            $options['seopress_advanced_abilities_api_rest'] = '1';
+            update_option('seopress_advanced_option_name', $options);
+            if (!self::seopressAbilitiesEnabled()) {
+                return new WP_Error('agent_mcp_enable_failed', '未能开启 SEOPress Abilities API，请前往 SEOPress 高级设置页手动开启。', ['status' => 500]);
+            }
+            return ['plugin' => 'seopress', 'label' => 'SEOPress', 'enabled' => true];
+        }
+        return new WP_Error('agent_mcp_enable_unsupported', '该插件暂不支持一键开启，请前往对应插件设置页开启。', ['status' => 400]);
+    }
+
+    /**
+     * Count abilities explicitly marked as non-public MCP tools grouped by namespace.
+     *
+     * @param array<string, array<string, WP_Ability>> $active
+     * @return array<string, int>
+     */
+    private static function hiddenMcpToolCounts(array $active): array
+    {
+        $counts = [];
+        if (!function_exists('wp_get_abilities')) {
+            return $counts;
+        }
+        $ignoredNamespaces = ['oyiso', self::BUILTIN_NAMESPACE, 'oyiso-wordpress', 'mcp-adapter', 'core'];
+        foreach (wp_get_abilities() as $ability) {
+            $name = $ability->get_name();
+            if ($name === 'elementor/enable-elementor-abilities') {
+                continue;
+            }
+            $namespace = explode('/', $name, 2)[0];
+            if ($namespace === '' || in_array($namespace, $ignoredNamespaces, true) || isset($active[$namespace])) {
+                continue;
+            }
+            $mcp = $ability->get_meta_item('mcp');
+            if (self::publicTool($ability, $mcp)) {
+                continue;
+            }
+            if (is_array($mcp) && ($mcp['type'] ?? 'tool') === 'tool' && ($mcp['public'] ?? null) === false) {
+                $counts[$namespace] = ($counts[$namespace] ?? 0) + 1;
+            }
+        }
+        return $counts;
+    }
+
+    private static function elementorMcpAvailable(): bool
+    {
+        return self::callStaticBool('Elementor\\Modules\\Mcp\\Module', 'is_active')
+            && self::hasStaticMethod('Elementor\\MCP\\Composer\\Admin\\McpSettingsController', 'is_enabled');
+    }
+
+    private static function elementorMcpEnabled(): bool
+    {
+        return self::callStaticBool('Elementor\\MCP\\Composer\\Admin\\McpSettingsController', 'is_enabled');
+    }
+
+    private static function elementorMcpCanEnable(): bool
+    {
+        return self::hasStaticMethod('Elementor\\MCP\\Composer\\Admin\\McpSettingsController', 'set_enabled');
+    }
+
+    private static function seopressAbilitiesAvailable(): bool
+    {
+        return function_exists('seopress_abilities_api_rest_enabled')
+            && self::callFunctionBool('seopress_abilities_api_available');
+    }
+
+    private static function seopressAbilitiesEnabled(): bool
+    {
+        return self::callFunctionBool('seopress_abilities_api_rest_enabled');
+    }
+
+    private static function seopressAbilitiesCanEnable(): bool
+    {
+        $options = get_option('seopress_advanced_option_name', []);
+        return !is_array($options) || empty($options['seopress_advanced_abilities_api_rest']);
+    }
+
+    private static function hasStaticMethod(string $class, string $method): bool
+    {
+        return class_exists($class) && method_exists($class, $method) && is_callable([$class, $method]);
+    }
+
+    /** @param list<mixed> $args */
+    private static function callStatic(string $class, string $method, array $args = []): mixed
+    {
+        if (!self::hasStaticMethod($class, $method)) {
+            return null;
+        }
+        $callable = [$class, $method];
+        if (!is_callable($callable)) {
+            return null;
+        }
+        return call_user_func_array($callable, $args);
+    }
+
+    private static function callStaticBool(string $class, string $method): bool
+    {
+        return (bool) self::callStatic($class, $method);
+    }
+
+    private static function callFunctionBool(string $function): bool
+    {
+        return function_exists($function) && is_callable($function) && (bool) call_user_func($function);
     }
 
     /** @return array<string, WP_Ability> */
@@ -175,6 +417,8 @@ final class Oyiso_Agent_MCP
             'woocommerce' => 'WooCommerce',
             'wordpress' => 'WordPress',
             'ast-pro' => 'AST PRO',
+            'elementor' => 'Elementor',
+            'seopress' => 'SEOPress',
             default => $namespace,
         };
     }

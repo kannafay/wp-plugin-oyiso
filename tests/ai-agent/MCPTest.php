@@ -570,4 +570,118 @@ final class MCPTest extends TestCase
         self::assertTrue(Oyiso_Agent_MCP::approve($run, $pending['action_id'], 'execute'));
         self::assertSame(1, $this->writes);
     }
+
+    public function testPendingPluginsScansHiddenMcpToolsAndIgnoresInternalOrActiveNamespaces(): void
+    {
+        foreach ([
+            'fixture-hidden/one' => ['mcp' => ['public' => false, 'type' => 'tool']],
+            'fixture-hidden/two' => ['mcp' => ['public' => false]],
+            'fixture-hidden/resource' => ['mcp' => ['public' => false, 'type' => 'resource']],
+            'fixture-internal/only' => ['webmcp' => true],
+        ] as $name => $meta) {
+            self::assertInstanceOf(WP_Ability::class, WP_Abilities_Registry::get_instance()->register($name, [
+                'label' => $name,
+                'description' => 'Pending discovery fixture.',
+                'category' => 'oyiso-agent',
+                'input_schema' => ['type' => 'object'],
+                'output_schema' => ['type' => 'object'],
+                'permission_callback' => static fn(): bool => true,
+                'execute_callback' => static fn(): array => [],
+                'meta' => $meta,
+            ]));
+            $this->registered[] = $name;
+        }
+
+        $pending = Oyiso_Agent_MCP::pendingPlugins();
+        $byId = [];
+        foreach ($pending as $item) {
+            $byId[$item['id']] = $item;
+        }
+
+        self::assertArrayHasKey('fixture-hidden', $byId);
+        self::assertSame(2, $byId['fixture-hidden']['toolCount']);
+        self::assertFalse($byId['fixture-hidden']['canEnable']);
+        self::assertSame('', $byId['fixture-hidden']['settingsUrl']);
+        self::assertArrayNotHasKey('fixture-internal', $byId, 'non-MCP internal abilities must not trigger pending entries');
+        self::assertArrayNotHasKey('fixture-mcp', $byId, 'namespaces with active public tools must not appear in pending');
+        self::assertArrayNotHasKey('oyiso', $byId);
+        self::assertArrayNotHasKey('mcp-adapter', $byId);
+
+        $widget = Oyiso_Agent_MCP::widgetData();
+        self::assertArrayHasKey('pendingPlugins', $widget);
+        self::assertStringContainsString('/oyiso-agent/v1/mcp/enable', $widget['enableUrl']);
+        self::assertNotSame('', $widget['restNonce']);
+    }
+
+    public function testEnablePendingPluginRouteEnforcesPermissionsAndEnablesKnownAdapters(): void
+    {
+        $unsupported = new WP_REST_Request('POST', '/oyiso-agent/v1/mcp/enable');
+        $unsupported->set_param('plugin', 'unknown-plugin');
+        $unsupportedResponse = rest_do_request($unsupported);
+        self::assertSame(400, $unsupportedResponse->get_status());
+
+        $subscriber = wp_insert_user(['user_login' => 'oyiso_mcp_sub_' . wp_generate_password(6, false), 'user_pass' => wp_generate_password(16), 'role' => 'subscriber']);
+        self::assertIsInt($subscriber);
+        try {
+            wp_set_current_user($subscriber);
+            $forbidden = new WP_REST_Request('POST', '/oyiso-agent/v1/mcp/enable');
+            $forbidden->set_param('plugin', 'elementor');
+            self::assertSame(403, rest_do_request($forbidden)->get_status());
+        } finally {
+            wp_set_current_user(OYISO_AGENT_TEST_ADMIN);
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            wp_delete_user($subscriber);
+        }
+
+        if (class_exists('Elementor\\Modules\\Mcp\\Module') && class_exists('Elementor\\MCP\\Composer\\Admin\\McpSettingsController')) {
+            $missing = '__missing__';
+            $originalElementor = get_option('elementor_mcp_enabled', $missing);
+            try {
+                update_option('elementor_mcp_enabled', false);
+                $pendingIds = array_column(Oyiso_Agent_MCP::pendingPlugins(), 'id');
+                self::assertContains('elementor', $pendingIds);
+
+                $req = new WP_REST_Request('POST', '/oyiso-agent/v1/mcp/enable');
+                $req->set_param('plugin', 'elementor');
+                $res = rest_do_request($req);
+                self::assertSame(200, $res->get_status());
+                self::assertTrue($res->get_data()['enabled']);
+                self::assertTrue((bool) get_option('elementor_mcp_enabled'));
+                self::assertNotContains('elementor', array_column(Oyiso_Agent_MCP::pendingPlugins(), 'id'));
+            } finally {
+                if ($originalElementor === $missing) {
+                    delete_option('elementor_mcp_enabled');
+                } else {
+                    update_option('elementor_mcp_enabled', $originalElementor);
+                }
+            }
+        }
+
+        if (function_exists('seopress_abilities_api_available') && seopress_abilities_api_available()) {
+            $missing = '__missing__';
+            $originalSeopress = get_option('seopress_advanced_option_name', $missing);
+            try {
+                $opts = is_array($originalSeopress) ? $originalSeopress : [];
+                unset($opts['seopress_advanced_abilities_api_rest']);
+                update_option('seopress_advanced_option_name', $opts);
+                $pendingById = array_column(Oyiso_Agent_MCP::pendingPlugins(), null, 'id');
+                self::assertArrayHasKey('seopress', $pendingById);
+                self::assertTrue($pendingById['seopress']['canEnable']);
+
+                $req = new WP_REST_Request('POST', '/oyiso-agent/v1/mcp/enable');
+                $req->set_param('plugin', 'seopress');
+                $res = rest_do_request($req);
+                self::assertSame(200, $res->get_status());
+                self::assertTrue($res->get_data()['enabled']);
+                self::assertTrue(seopress_abilities_api_rest_enabled());
+                self::assertNotContains('seopress', array_column(Oyiso_Agent_MCP::pendingPlugins(), 'id'));
+            } finally {
+                if ($originalSeopress === $missing) {
+                    delete_option('seopress_advanced_option_name');
+                } else {
+                    update_option('seopress_advanced_option_name', $originalSeopress);
+                }
+            }
+        }
+    }
 }

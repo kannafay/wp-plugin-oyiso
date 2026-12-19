@@ -17,7 +17,7 @@ const productWrites = ['oyiso/apply-product-update', 'oyiso/revert-product-updat
 const wooWrites = [...productWrites, 'oyiso/prepare-order-update', 'woocommerce/product-update', 'woocommerce/product-delete'];
 const wordpressWrites = ['oyiso/apply-post-update', 'oyiso/revert-post-update', 'oyiso/create-post-draft', 'oyiso/activate-plugin', 'oyiso/deactivate-plugin'];
 
-function fixture(t, grants = [], productGrants = [productWrites[0]], enabled = ['oyiso-woocommerce', 'fixture-b']) {
+function fixture(t, grants = [], productGrants = [productWrites[0]], enabled = ['oyiso-woocommerce', 'fixture-b'], extraWidgetData = {}) {
     const selected = [...productGrants, ...grants];
     const names = ['fixture-a/create', 'fixture-a/delete', 'fixture-b/update'];
     const buildPlugin = (namespace, writes) => {
@@ -55,6 +55,7 @@ function fixture(t, grants = [], productGrants = [productWrites[0]], enabled = [
                     buildPlugin('fixture-b', names.slice(2)),
                     buildPlugin('fixture-readonly', []),
                 ],
+                ...extraWidgetData,
             },
         }],
         tabs: [],
@@ -377,4 +378,126 @@ test('tools dialog renders mobile sheet handle and supports swipe-down-to-close 
     handle.dispatchEvent(new PointerEventCtor('pointerup', { bubbles: true, cancelable: true, clientX: 180, clientY: 260, pointerId: 2 }));
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null, 'dialog should close after dragging down past threshold');
+});
+
+test('pending plugins section supports one-click enable followed by fresh list reload while preserving local toggles', async t => {
+    const f = fixture(t, [], [productWrites[0]], ['oyiso-woocommerce', 'fixture-b'], {
+        enableUrl: 'https://vape.local/wp-json/oyiso-agent/v1/mcp/enable',
+        restNonce: 'rest-nonce-123',
+        pendingPlugins: [
+            {
+                id: 'elementor',
+                label: 'Elementor',
+                status: 'MCP 功能未开启',
+                toolCount: 0,
+                canEnable: true,
+                settingsUrl: 'https://vape.local/wp-admin/admin.php?page=elementor-mcp',
+            },
+            {
+                id: 'custom-hidden',
+                label: 'custom-hidden',
+                status: '已检测到 3 个工具，未开启公开',
+                toolCount: 3,
+                canEnable: false,
+                settingsUrl: '',
+            },
+        ],
+    });
+
+    const pendingWrap = f.window.document.querySelector('[data-agent-pending-plugins]');
+    assert.ok(pendingWrap, 'pending plugins section should render when pending items exist');
+    assert.ok(pendingWrap.querySelector('[data-agent-pending-settings="elementor"]'), 'known adapter should render settings link');
+    assert.ok(pendingWrap.querySelector('[data-agent-pending-enable="elementor"]'), 'enableable adapter should render enable button');
+    assert.equal(pendingWrap.querySelector('[data-agent-pending-enable="custom-hidden"]'), null, 'unknown hidden plugin should not render enable button');
+
+    // Make an unsaved local toggle before clicking enable
+    f.click(f.toggle('fixture-a'));
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true);
+
+    const calls = [];
+    f.window.fetch = async (url, opts) => {
+        const target = String(url);
+        calls.push({ url: target, headers: opts?.headers || {}, body: opts?.body });
+        if (target.includes('/mcp/enable')) {
+            assert.equal(opts.headers['X-WP-Nonce'], 'rest-nonce-123');
+            assert.deepEqual(JSON.parse(opts.body), { plugin: 'elementor' });
+            return {
+                ok: true,
+                json: async () => ({ plugin: 'elementor', label: 'Elementor', enabled: true }),
+            };
+        }
+        return {
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    widget_data: {
+                        supported: true,
+                        settingsVersionName: 'agent_plugin_tools_version',
+                        writeOptionName: 'agent_write_tools',
+                        hasWoodmart: false,
+                        enableUrl: 'https://vape.local/wp-json/oyiso-agent/v1/mcp/enable',
+                        restNonce: 'rest-nonce-456',
+                        plugins: [
+                            {
+                                namespace: 'fixture-a',
+                                label: 'fixture-a',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [
+                                    { name: 'fixture-a/create', label: 'fixture-a/create', kind: '写入' },
+                                    { name: 'fixture-a/delete', label: 'fixture-a/delete', kind: '写入' },
+                                ],
+                                members: ['fixture-a'],
+                                enabledMembers: [],
+                                writes: ['fixture-a/create', 'fixture-a/delete'],
+                                grantedWrites: [],
+                            },
+                            {
+                                namespace: 'elementor',
+                                label: 'Elementor',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [
+                                    { name: 'elementor/get-structure', label: 'Get Structure', kind: '只读' },
+                                    { name: 'elementor/create-page', label: 'Create Page', kind: '写入' },
+                                ],
+                                members: ['elementor'],
+                                enabledMembers: [],
+                                writes: ['elementor/create-page'],
+                                grantedWrites: [],
+                            },
+                        ],
+                        pendingPlugins: [
+                            {
+                                id: 'custom-hidden',
+                                label: 'custom-hidden',
+                                status: '已检测到 3 个工具，未开启公开',
+                                toolCount: 3,
+                                canEnable: false,
+                                settingsUrl: '',
+                            },
+                        ],
+                    },
+                },
+            }),
+        };
+    };
+
+    pendingWrap.querySelector('[data-agent-pending-enable="elementor"]').click();
+    for (let i = 0; i < 8; i++) await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.equal(calls.length, 2, 'enable should POST REST enable then fetch fresh widget_data');
+    assert.ok(calls[0].url.includes('/mcp/enable'));
+    assert.ok(calls[1].url.includes('admin-ajax.php'));
+    assert.ok(f.window.document.querySelector('[data-agent-mcp-plugin="elementor"]'), 'Elementor should move into the main tools table');
+    assert.equal(f.window.document.querySelector('[data-agent-pending-plugin="elementor"]'), null, 'Elementor should disappear from pending plugins');
+    assert.ok(f.window.document.querySelector('[data-agent-pending-plugin="custom-hidden"]'), 'other pending plugins should remain');
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true, 'unsaved local toggles must survive enable + refresh');
+    assert.ok(
+        f.window.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已开启 Elementor（共 2 个工具）'),
+        'toast should report newly enabled tool count'
+    );
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
-import { RefreshCw, Wrench, X } from 'lucide-react';
+import { ArrowUpRight, RefreshCw, Wrench, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState } from './form-controls';
 import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
@@ -116,7 +116,11 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
     const [hasWoodmart, setHasWoodmart] = useState(() => !!data?.hasWoodmart);
 
     const [rows, setRows] = useState(() => buildInitialRows(data?.plugins));
+    const [pendingPlugins, setPendingPlugins] = useState(() => Array.isArray(data?.pendingPlugins) ? data.pendingPlugins : []);
+    const [enableUrl, setEnableUrl] = useState(() => typeof data?.enableUrl === 'string' ? data.enableUrl : '');
+    const [restNonce, setRestNonce] = useState(() => typeof data?.restNonce === 'string' ? data.restNonce : '');
     const [refreshing, setRefreshing] = useState(false);
+    const [enablingId, setEnablingId] = useState(null);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [viewingNamespace, setViewingNamespace] = useState(null);
     const [toolTab, setToolTab] = useState('all');
@@ -246,34 +250,48 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
         queueMicrotask(() => notifyFormChange(markerRef.current));
     }
 
-    async function handleRefresh() {
-        if (!canRefresh || refreshing) return;
-        setRefreshing(true);
+    async function fetchFreshWidgetData() {
         const body = new URLSearchParams();
         body.set('action', config.refreshOptionsAction || 'oyiso_refresh_field_options');
         body.set('nonce', config.nonce);
         body.set('field_id', field?.id || 'agent_mcp_namespaces');
+        const response = await fetch(config.endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body,
+        });
+        const payload = await response.json().catch(() => null);
+        const freshData = payload?.data?.widget_data;
+        if (!response.ok || !payload?.success || !freshData || typeof freshData !== 'object') {
+            throw new Error(payload?.data?.error || '刷新工具权限失败，请稍后重试。');
+        }
+        return freshData;
+    }
+
+    function applyFreshWidgetData(freshData) {
+        const freshPlugins = Array.isArray(freshData.plugins) ? freshData.plugins : [];
+        const nextRows = mergeRefreshedRows(freshPlugins, localEditsRef.current);
+        const nextPending = Array.isArray(freshData.pendingPlugins) ? freshData.pendingPlugins : [];
+        setSupported(freshData.supported !== false);
+        if (freshData.settingsVersionName) setSettingsVersionName(freshData.settingsVersionName);
+        if (freshData.writeOptionName) setWriteOptionName(freshData.writeOptionName);
+        setHasWoodmart(!!freshData.hasWoodmart);
+        if (typeof freshData.enableUrl === 'string') setEnableUrl(freshData.enableUrl);
+        if (typeof freshData.restNonce === 'string') setRestNonce(freshData.restNonce);
+        setRows(nextRows);
+        setPendingPlugins(nextPending);
+        lastRefreshedDataRef.current = freshData;
+        if (field?.key) onWidgetDataRefreshed?.(field.key, freshData);
+        return { nextRows, nextPending };
+    }
+
+    async function handleRefresh() {
+        if (!canRefresh || refreshing || enablingId !== null) return;
+        setRefreshing(true);
         try {
-            const response = await fetch(config.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-            });
-            const payload = await response.json().catch(() => null);
-            const freshData = payload?.data?.widget_data;
-            if (!response.ok || !payload?.success || !freshData || typeof freshData !== 'object') {
-                throw new Error(payload?.data?.error || '刷新工具权限失败，请稍后重试。');
-            }
+            const freshData = await fetchFreshWidgetData();
             if (!mountedRef.current) return;
-            const freshPlugins = Array.isArray(freshData.plugins) ? freshData.plugins : [];
-            const nextRows = mergeRefreshedRows(freshPlugins, localEditsRef.current);
-            setSupported(freshData.supported !== false);
-            if (freshData.settingsVersionName) setSettingsVersionName(freshData.settingsVersionName);
-            if (freshData.writeOptionName) setWriteOptionName(freshData.writeOptionName);
-            setHasWoodmart(!!freshData.hasWoodmart);
-            setRows(nextRows);
-            lastRefreshedDataRef.current = freshData;
-            if (field?.key) onWidgetDataRefreshed?.(field.key, freshData);
+            const { nextRows } = applyFreshWidgetData(freshData);
             const totalTools = nextRows.reduce((sum, row) => sum + (Array.isArray(row.tools) ? row.tools.length : 0), 0);
             onNotify?.(`已刷新工具列表（${nextRows.length} 个来源，共 ${totalTools} 个工具）`, 'success');
         } catch (error) {
@@ -281,6 +299,52 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
             onNotify?.(error instanceof Error ? error.message : '刷新工具权限失败，请稍后重试。', 'error');
         } finally {
             if (mountedRef.current) setRefreshing(false);
+        }
+    }
+
+    async function handleEnablePending(item) {
+        if (!item?.canEnable || !enableUrl || !restNonce || enablingId !== null || refreshing) return;
+        setEnablingId(item.id);
+        try {
+            const response = await fetch(enableUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': restNonce,
+                },
+                body: JSON.stringify({ plugin: item.id }),
+            });
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload?.enabled) {
+                throw new Error(payload?.message || payload?.data?.error || `开启 ${item.label} 失败，请前往插件设置页重试。`);
+            }
+            if (!mountedRef.current) return;
+            if (!canRefresh) {
+                setPendingPlugins(prev => prev.filter(entry => entry.id !== item.id));
+                onNotify?.(`已开启 ${item.label} 的 MCP 功能`, 'success');
+                return;
+            }
+            try {
+                const freshData = await fetchFreshWidgetData();
+                if (!mountedRef.current) return;
+                const { nextRows } = applyFreshWidgetData(freshData);
+                const added = nextRows.find(row => row.namespace === item.id);
+                if (added) {
+                    onNotify?.(`已开启 ${item.label}（共 ${added.tools.length} 个工具），勾选启用并保存后即可使用`, 'success');
+                } else {
+                    onNotify?.(`已开启 ${item.label} 的 MCP 功能`, 'success');
+                }
+            } catch {
+                if (!mountedRef.current) return;
+                setPendingPlugins(prev => prev.filter(entry => entry.id !== item.id));
+                onNotify?.(`已开启 ${item.label}，但刷新列表失败，请点击「刷新」重试`, 'error');
+            }
+        } catch (error) {
+            if (!mountedRef.current) return;
+            onNotify?.(error instanceof Error ? error.message : `开启 ${item.label} 失败，请稍后重试。`, 'error');
+        } finally {
+            if (mountedRef.current) setEnablingId(null);
         }
     }
 
@@ -292,7 +356,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                     <SettingsButton
                         data-agent-permissions-refresh=""
                         aria-busy={refreshing ? 'true' : 'false'}
-                        disabled={refreshing}
+                        disabled={refreshing || enablingId !== null}
                         onClick={handleRefresh}
                     >
                         <RefreshCw size={13} strokeWidth={1.8} className={refreshing ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
@@ -521,6 +585,57 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                             </Dialog.Root>
                         </>
                     )}
+                    {pendingPlugins.length > 0 ? (
+                        <div className="oyiso-agent-pending-wrap" data-agent-pending-plugins="">
+                            <div className="oyiso-agent-pending-header">
+                                <span className="oyiso-agent-pending-title">待开启的插件工具</span>
+                                <span className="oyiso-agent-pending-count">({pendingPlugins.length})</span>
+                            </div>
+                            <ul className="oyiso-agent-pending-list">
+                                {pendingPlugins.map(item => {
+                                    const isEnabling = enablingId === item.id;
+                                    const showEnable = Boolean(item.canEnable && enableUrl && restNonce);
+                                    return (
+                                        <li key={item.id} className="oyiso-agent-pending-item" data-agent-pending-plugin={item.id}>
+                                            <div className="oyiso-agent-pending-info">
+                                                <span className="oyiso-agent-pending-name">{item.label}</span>
+                                                <span className="oyiso-agent-pending-status">{item.status}</span>
+                                            </div>
+                                            {(item.settingsUrl || showEnable) ? (
+                                                <div className="oyiso-agent-pending-actions">
+                                                    {item.settingsUrl ? (
+                                                        <a
+                                                            className="button button-small oyiso-agent-pending-settings-link"
+                                                            href={item.settingsUrl}
+                                                            data-agent-pending-settings={item.id}
+                                                        >
+                                                            <span>设置</span>
+                                                            <ArrowUpRight size={12.5} strokeWidth={1.8} aria-hidden="true" />
+                                                        </a>
+                                                    ) : null}
+                                                    {showEnable ? (
+                                                        <SettingsButton
+                                                            size="sm"
+                                                            variant="primary"
+                                                            data-agent-pending-enable={item.id}
+                                                            aria-busy={isEnabling ? 'true' : 'false'}
+                                                            disabled={enablingId !== null || refreshing}
+                                                            onClick={() => handleEnablePending(item)}
+                                                        >
+                                                            {isEnabling ? (
+                                                                <RefreshCw size={12.5} strokeWidth={1.8} className="oyiso-settings-spinner" aria-hidden="true" />
+                                                            ) : null}
+                                                            {isEnabling ? '开启中…' : '开启'}
+                                                        </SettingsButton>
+                                                    ) : null}
+                                                </div>
+                                            ) : null}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    ) : null}
                 </>
             )}
         </div>

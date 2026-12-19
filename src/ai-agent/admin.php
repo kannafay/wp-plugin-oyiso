@@ -12,6 +12,7 @@ final class Oyiso_Agent_Admin
         Oyiso_Agent_Model_Settings::routes();
         Oyiso_Agent_File_Manager::routes();
         Oyiso_Agent_Messages::routes();
+        Oyiso_Agent_MCP::routes();
         $permission = static fn(): bool => current_user_can('manage_options');
         $root = 'oyiso-agent/v1';
         register_rest_route($root, '/status', ['methods' => 'GET', 'permission_callback' => $permission, 'callback' => static fn(): WP_REST_Response => new WP_REST_Response(['enabled' => Oyiso_Agent_Config::enabled(), 'supported' => Oyiso_Agent_Config::supported(), 'writeTools' => Oyiso_Agent_Permissions::granted(), 'secrets' => Oyiso_Agent_Config::secretStatus(), 'models' => Oyiso_Agent_Connections::choices()])]);
