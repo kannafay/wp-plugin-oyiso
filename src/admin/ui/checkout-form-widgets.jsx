@@ -405,6 +405,10 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         () => (Array.isArray(field.widget_data?.countryOptions) ? field.widget_data.countryOptions : []),
         [field.widget_data]
     );
+    const phoneExamples = useMemo(() => ({
+        international: field.widget_data?.phoneExamples?.international || '+48512345678',
+        local: field.widget_data?.phoneExamples?.local || '512345678',
+    }), [field.widget_data]);
     const [rules, setRules] = useState(() => normalizeCoreRules(field.value, definitions));
     const [splitScopeModes, setSplitScopeModes] = useState(() => {
         const initial = normalizeCoreRules(field.value, definitions);
@@ -711,6 +715,9 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                                             { value: 'local', label: '本地格式' },
                                                         ]}
                                                     />
+                                                    <code className="oyiso-cf-key-chip oyiso-cf-phone-example" data-phone-example="">
+                                                        如 {phoneExamples[phoneFormat]}
+                                                    </code>
                                                 </div>
                                             </div>
                                         </div>

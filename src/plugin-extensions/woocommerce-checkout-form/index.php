@@ -165,9 +165,19 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
         /** @return array<string, mixed> */
         public static function coreFieldsWidgetData(): array
         {
+            $baseCountry = (function_exists('WC') && WC() && WC()->countries && method_exists(WC()->countries, 'get_base_country'))
+                ? (string) WC()->countries->get_base_country()
+                : 'US';
+            $intlExample = self::normalizePhone(self::phoneExampleForCountry($baseCountry, 'international'), $baseCountry, 'international');
+            $localExample = self::normalizePhone(self::phoneExampleForCountry($baseCountry, 'local'), $baseCountry, 'local');
+
             return [
                 'fields' => array_values(self::coreFieldDefinitions()),
                 'countryOptions' => self::splitCountryOptions(),
+                'phoneExamples' => [
+                    'international' => $intlExample !== '' ? $intlExample : '+15552345678',
+                    'local' => $localExample !== '' ? $localExample : '5552345678',
+                ],
             ];
         }
 

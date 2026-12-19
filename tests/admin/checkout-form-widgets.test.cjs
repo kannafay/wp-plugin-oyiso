@@ -66,6 +66,10 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [] } = {})
                         { value: 'CZ', label: '捷克 (CZ)' },
                         { value: 'AU', label: '澳大利亚 (AU)' },
                     ],
+                    phoneExamples: {
+                        international: '+48512345678',
+                        local: '512345678',
+                    },
                 },
             },
             {
@@ -202,11 +206,14 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(JSON.parse(coreInput.value).phone.phone_format, undefined, 'default international format omits phone_format');
 
     const phoneFormatGroup = document.querySelector('[aria-label="手机号校验与输出格式"]');
+    const phoneExampleChip = document.querySelector('[data-phone-example]');
+    assert.equal(phoneExampleChip?.textContent.trim(), '如 +48512345678');
     const localFormatBtn = [...phoneFormatGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '本地格式');
     assert.ok(localFormatBtn);
     localFormatBtn.click();
     await flush();
     assert.equal(JSON.parse(coreInput.value).phone.phone_format, 'local');
+    assert.equal(phoneExampleChip?.textContent.trim(), '如 512345678');
 
     // Turning validation off & back on preserves 本地格式
     validateBtn.click();
