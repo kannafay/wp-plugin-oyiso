@@ -305,6 +305,21 @@ try {
         $badCards = $patch(['oyiso_wc_post_product_cards_options' => ['template' => 'nonexistent']]);
         $check($badCards->get_status() === 400, 'Invalid post product cards template must return 400.');
     }
+
+    // Verify 1.x legacy options (opt-gutenberg-post, oyiso_wc_poland_checkout_enabled) read accurately via REST
+    update_option('oyiso', [
+        'oyiso_rest_api_enabled' => true,
+        'opt-gutenberg-post' => '1',
+        'oyiso_wc_poland_checkout_enabled' => '1',
+    ]);
+    $legacyRest = $request('GET');
+    $legacyData = $legacyRest->get_data();
+    $check($legacyRest->get_status() === 200
+        && $legacyData['opt-editor-post'] === 'classic'
+        && $legacyData['opt-editor-page'] === 'block'
+        && $legacyData['oyiso_wc_checkout_form_enabled'] === true
+        && $legacyData['oyiso_wc_checkout_form_countries'] === ['PL'], 'REST GET must resolve legacy 1.x Gutenberg and Poland checkout options cleanly.');
+
     remove_filter('map_meta_cap', $denyUnfilteredHtml, 10);
 } finally {
     $wpdb->options = $originalTable;

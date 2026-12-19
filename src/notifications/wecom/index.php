@@ -50,8 +50,9 @@ if (!function_exists('oyiso_sanitize_order_image_forward_options')) {
         }
 
         $sanitized = wp_kses_post_deep($value);
-        $webhooks  = $value['wecom_webhooks'] ?? [];
-        $rows      = [];
+        $hasWecomGroup = array_key_exists('wecom_webhooks', $value);
+        $webhooks      = $hasWecomGroup ? $value['wecom_webhooks'] : [];
+        $rows          = [];
 
         if (is_array($webhooks)) {
             foreach (array_slice($webhooks, 0, 20) as $webhook) {
@@ -74,6 +75,17 @@ if (!function_exists('oyiso_sanitize_order_image_forward_options')) {
                     'wecom_webhook_key'  => oyiso_sanitize_wecom_webhook_key(
                         $webhook['wecom_webhook_key'] ?? ''
                     ),
+                ];
+            }
+        }
+
+        if (!$hasWecomGroup && array_key_exists('wecom_webhook_key', $value)) {
+            $legacyKey = oyiso_sanitize_wecom_webhook_key($value['wecom_webhook_key']);
+            if ('' !== $legacyKey) {
+                $rows[] = [
+                    'name'              => '企业微信群',
+                    'enabled'           => !empty($value['wecom_order_image_forward']),
+                    'wecom_webhook_key' => $legacyKey,
                 ];
             }
         }
@@ -151,7 +163,11 @@ if (!function_exists('oyiso_get_wecom_webhook_group_default')) {
      */
     function oyiso_get_wecom_webhook_group_default(): array {
         $options = oyiso_get_wecom_forward_options();
-        $key     = oyiso_get_legacy_wecom_webhook_key();
+        if (array_key_exists('wecom_webhooks', $options)) {
+            return [];
+        }
+
+        $key = oyiso_get_legacy_wecom_webhook_key();
 
         if ('' !== $key) {
             return [[

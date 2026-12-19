@@ -2629,6 +2629,29 @@ final class Oyiso_Admin_Settings
                 return true;
             }
         }
+        // Recognize legacy 1.x option keys so upgraded sites do not trigger first-run onboarding.
+        foreach (['opt-gutenberg-post', 'opt-gutenberg-page', 'oyiso_wc_poland_checkout_enabled', 'oyiso_content_view_metrics_show_column'] as $legacyFlag) {
+            if (array_key_exists($legacyFlag, $values) && self::isTruthyFlag($values[$legacyFlag])) {
+                return true;
+            }
+        }
+        if (
+            array_key_exists('oyiso_content_view_metrics_enabled', $values)
+            && !self::isTruthyFlag($values['oyiso_content_view_metrics_enabled'])
+        ) {
+            return true;
+        }
+        foreach (['bot_token', 'tg_chatids', 'oyiso_wc_product_table_slug'] as $legacyText) {
+            if (is_scalar($values[$legacyText] ?? null) && trim((string) $values[$legacyText]) !== '') {
+                return true;
+            }
+        }
+        if (
+            is_array($values['oyiso_wc_checkout_form_options'] ?? null)
+            && self::isTruthyFlag($values['oyiso_wc_checkout_form_options']['oyiso_wc_poland_checkout_enabled'] ?? false)
+        ) {
+            return true;
+        }
         return false;
     }
 

@@ -24,6 +24,7 @@ $check = static function (bool $condition, string $message) use (&$checks): void
 
 $orig = get_option('oyiso', null);
 $origVault = get_option(Oyiso_Secrets::VAULT_OPTION, null);
+$origOnboarding = get_option(Oyiso_Admin_Settings::ONBOARDING_OPTION, null);
 $failed = null;
 
 try {
@@ -165,10 +166,62 @@ try {
     $check(($afterReset['bot_token'] ?? '') === '' && ($afterReset['tg_chatids'] ?? '') === '', 'Resetting notification page clears legacy Telegram fields.');
     $check(($afterReset['woo_notify_channels'] ?? null) === ['wecom_webhooks' => [], 'telegram_channels' => []], 'Resetting notification page clears multi-channel groups.');
 
+    // 7. Legacy single WeCom key migrates seamlessly on save, backup sanitize, and never resurrects once wecom_webhooks exists
+    $legacyWecomKey = 'legacy_single_wecom_key_180';
+    update_option('oyiso', [
+        'woo_new_order_email_html_archive' => '1',
+        'woo_new_order_email_forward_options' => [
+            'wecom_order_image_forward' => '1',
+            'wecom_webhook_key' => $legacyWecomKey,
+        ],
+    ]);
+    $sanitizedLegacy = oyiso_sanitize_order_image_forward_options([
+        'wecom_order_image_forward' => '1',
+        'wecom_webhook_key' => $legacyWecomKey,
+    ]);
+    $check(
+        count($sanitizedLegacy['wecom_webhooks'] ?? []) === 1
+        && ($sanitizedLegacy['wecom_webhooks'][0]['wecom_webhook_key'] ?? '') === $legacyWecomKey
+        && !empty($sanitizedLegacy['wecom_webhooks'][0]['enabled']),
+        'Sanitizing legacy single-key WeCom forward options migrates into wecom_webhooks.'
+    );
+    $legacyWecomRef = Oyiso_Secrets::slotIdFor('woo_new_order_email_forward_options.wecom_webhooks.wecom_webhook_key', $legacyWecomKey);
+    $wecomSaveRes = Oyiso_Admin_Settings::save('save', 'shop/order-notifications', [
+        'woo_new_order_email_html_archive' => '1',
+        'woo_new_order_email_forward_options' => [
+            'wecom_webhooks' => [[
+                'enabled' => '1',
+                'name' => '企业微信群',
+                'wecom_webhook_key' => '',
+                '__secret_ref_wecom_webhook_key' => $legacyWecomRef,
+            ]],
+        ],
+    ]);
+    $check(!is_wp_error($wecomSaveRes) && $wecomSaveRes['errors'] === [], 'Saving settings preserves legacy single WeCom key via secret_ref.');
+    $check(oyiso_get_enabled_wecom_webhook_keys() === [$legacyWecomKey], 'Legacy single WeCom key remains active after settings save.');
+    $check(oyiso_get_wecom_webhook_group_default() === [], 'WeCom group default stays empty once wecom_webhooks key exists.');
+
+    // 8. Legacy 1.x option keys suppress first-run Welcome Onboarding after upgrading to 2.x
+    delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
+    foreach ([
+        ['opt-gutenberg-post' => '1'],
+        ['oyiso_wc_poland_checkout_enabled' => '1'],
+        ['oyiso_content_view_metrics_enabled' => false],
+    ] as $legacyOptions) {
+        update_option('oyiso', $legacyOptions);
+        $state = Oyiso_Admin_Settings::onboardingState(Oyiso_Admin_Settings::options());
+        $check($state['shouldShow'] === false && $state['completed'] === true, 'Legacy 1.x options must suppress first-run onboarding.');
+    }
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;
 } finally {
+    if ($origOnboarding === null || $origOnboarding === false) {
+        delete_option(Oyiso_Admin_Settings::ONBOARDING_OPTION);
+    } else {
+        update_option(Oyiso_Admin_Settings::ONBOARDING_OPTION, $origOnboarding, false);
+    }
     if ($origVault === null || $origVault === false) {
         delete_option(Oyiso_Secrets::VAULT_OPTION);
     } else {

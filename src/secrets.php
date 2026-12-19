@@ -435,6 +435,15 @@ final class Oyiso_Secrets
                 return $legacyToken;
             }
         }
+        // Seamless legacy migration: allow pre-populated WeCom screenshot row to preserve legacy single `wecom_webhook_key`.
+        if ($parent === 'woo_new_order_email_forward_options' && $group === 'wecom_webhooks' && $field === 'wecom_webhook_key') {
+            $legacyWecomKey = is_array($existing[$parent] ?? null) && is_string($existing[$parent]['wecom_webhook_key'] ?? null)
+                ? trim($existing[$parent]['wecom_webhook_key'])
+                : '';
+            if ($legacyWecomKey !== '' && !self::isReference($legacyWecomKey) && hash_equals(self::slotIdFor($path, $legacyWecomKey), $ref)) {
+                return $legacyWecomKey;
+            }
+        }
         return '';
     }
 

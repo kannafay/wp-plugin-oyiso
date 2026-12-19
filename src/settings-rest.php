@@ -520,6 +520,12 @@ final class Oyiso_Settings_REST
                 'copy_fields' => $copyFields,
             ];
         }
+        if ($key === 'opt-editor-post' && class_exists('Oyiso_Post_Editor')) {
+            return Oyiso_Post_Editor::resolveModeForType('post', $options);
+        }
+        if ($key === 'opt-editor-page' && class_exists('Oyiso_Post_Editor')) {
+            return Oyiso_Post_Editor::resolveModeForType('page', $options);
+        }
         if ($key === 'opt-disable-comments-post-types' && class_exists('Oyiso_Comments_Protection')) {
             return Oyiso_Comments_Protection::sanitizePostTypes($options[$key] ?? []);
         }
@@ -532,8 +538,8 @@ final class Oyiso_Settings_REST
         if ($key === self::CHECKOUT_FORM_CUSTOM_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
             return Oyiso_WC_Checkout_Form::sanitizeCustomFields($options[$key] ?? []);
         }
-        if ($key === 'oyiso_wc_checkout_form_countries' && function_exists('oyiso_wc_checkout_form_sanitize_countries')) {
-            return oyiso_wc_checkout_form_sanitize_countries($options[$key] ?? []);
+        if ($key === 'oyiso_wc_checkout_form_countries' && class_exists('Oyiso_WC_Checkout_Form')) {
+            return Oyiso_WC_Checkout_Form::getEnabledCountries($options);
         }
 
         $type = $spec['type'];
