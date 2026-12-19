@@ -110,6 +110,8 @@ function normalizeAdapterState(data) {
         status,
         active,
         installed,
+        source: raw?.source === 'bundled' || raw?.source === 'plugin' ? raw.source : (active ? 'plugin' : ''),
+        provider: String(raw?.provider || ''),
         version: String(raw?.version || ''),
         pluginFile: String(raw?.pluginFile || ''),
         canInstall: Boolean(raw?.canInstall),
@@ -254,7 +256,12 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                                 >
                                     <span className="oyiso-mcp-status-dot" aria-hidden="true" />
                                     {adapter.active
-                                        ? `WP 适配器已启用${adapter.version ? ` · v${adapter.version}` : ''}`
+                                        ? (adapter.source === 'bundled'
+                                            ? (() => {
+                                                const detail = [adapter.provider, adapter.version ? `v${adapter.version}` : ''].filter(Boolean).join(' · ');
+                                                return detail ? `WP 适配器已内置（${detail}）` : 'WP 适配器已由其他插件提供';
+                                            })()
+                                            : `WP 适配器已启用${adapter.version ? ` · v${adapter.version}` : ''}`)
                                         : (adapter.installed
                                             ? `WP 适配器已安装 · 未启用${adapter.version ? `（v${adapter.version}）` : ''}`
                                             : '未安装 WP 适配器 · 独立端点运行')}
@@ -275,7 +282,7 @@ export function McpServerDocsWidget({ data, config, onNotify }) {
                 </div>
                 <div className="oyiso-rest-api-overview-actions">
                     {adapter.active ? (
-                        adapter.pluginsUrl ? (
+                        adapter.source !== 'bundled' && adapter.pluginsUrl ? (
                             <a
                                 className="button button-secondary oyiso-mcp-adapter-btn is-active"
                                 href={adapter.pluginsUrl}

@@ -376,6 +376,63 @@ test('MCP adapter button shows install/activate states and updates status in pla
     assert.ok(document.querySelector('[data-mcp-adapter-action="manage"]'));
 });
 
+test('bundled MCP adapter shows provider badge and hides standalone manage button', t => {
+    const schema = {
+        menu: [{ id: 'mcp-server', title: 'MCP 服务', pages: [{ id: 'mcp-server', title: 'MCP 服务' }] }],
+        fields: [{
+            key: 'oyiso-setting-mcp',
+            type: 'widget',
+            widget: 'mcp-server-docs',
+            widget_data: {
+                endpoint: 'http://vape.local/wp-json/oyiso/v1/mcp',
+                protocol: '2025-03-26',
+                mcpAdapterActive: true,
+                mcpAdapter: {
+                    status: 'active',
+                    active: true,
+                    installed: true,
+                    source: 'bundled',
+                    provider: 'Elementor',
+                    version: '0.7.1',
+                    pluginsUrl: 'http://vape.local/wp-admin/plugins.php?s=mcp-adapter',
+                },
+                mcpAdapterEndpoint: 'http://vape.local/wp-json/mcp/mcp-adapter-default-server',
+                tools: [],
+                resources: [],
+            },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+    const dom = new JSDOM(`
+        <div class="oyiso-settings" data-unique="oyiso">
+            <form id="oyiso-settings-form">
+                <nav id="oyiso-settings-nav"></nav>
+                <div id="oyiso-settings-app"></div>
+                <main class="oyiso-settings-content">
+                    <section class="oyiso-settings-section" data-section-id="mcp-server">
+                        <div data-setting-control="oyiso-setting-mcp"></div>
+                    </section>
+                </main>
+            </form>
+            <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+        </div>
+    `, { runScripts: 'outside-only', url: 'http://vape.local/#tab=mcp-server', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document } = window;
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'http://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+
+    const badge = document.querySelector('[data-mcp-adapter-status]');
+    assert.equal(badge.getAttribute('data-mcp-adapter-status'), 'active');
+    assert.equal(badge.textContent.trim(), 'WP 适配器已内置（Elementor · v0.7.1）');
+    assert.equal(document.querySelector('[data-mcp-adapter-action="manage"]'), null);
+});
+
 test('VsCodeBlock upgrades to read-only CodeMirror workbench when wp.codeEditor is available', async t => {
     const schema = {
         menu: [{ id: 'rest-api', title: 'REST API', pages: [{ id: 'rest-api', title: 'REST API' }] }],

@@ -28,9 +28,10 @@ final class Oyiso_MCP_Server
 
     public static function isMcpAdapterActive(): bool
     {
-        return class_exists('WP\\MCP\\Core\\McpAdapter')
+        return class_exists('WP\\MCP\\Core\\McpAdapter', false)
             || defined('WP_MCP_DIR')
             || did_action('mcp_adapter_init') > 0
+            || has_action('mcp_adapter_init') !== false
             || has_action('rest_api_init', 'mcp_adapter_init') !== false;
     }
 

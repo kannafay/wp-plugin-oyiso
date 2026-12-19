@@ -55,13 +55,92 @@ function oyiso_find_mcp_adapter_plugin(): ?array
     return null;
 }
 
+/**
+ * Detect host plugin name & runtime version when WP MCP Adapter is bundled by another active plugin.
+ *
+ * @return array{provider: string, version: string}
+ */
+function oyiso_detect_bundled_mcp_adapter(): array
+{
+    $version = '';
+    $filePath = '';
+
+    if (class_exists('WP\\MCP\\Core\\McpAdapter', false)) {
+        if (defined('WP\\MCP\\Core\\McpAdapter::VERSION')) {
+            $constVersion = constant('WP\\MCP\\Core\\McpAdapter::VERSION');
+            if (is_string($constVersion)) {
+                $version = trim($constVersion);
+            }
+        }
+        try {
+            $ref = new ReflectionClass('WP\\MCP\\Core\\McpAdapter');
+            $refFile = $ref->getFileName();
+            if (is_string($refFile)) {
+                $filePath = $refFile;
+            }
+        } catch (Throwable) {
+            $filePath = '';
+        }
+    }
+
+    if ($filePath === '' && defined('WP_MCP_DIR') && is_string(constant('WP_MCP_DIR'))) {
+        $filePath = constant('WP_MCP_DIR');
+    }
+
+    $provider = '';
+    if ($filePath !== '' && defined('WP_PLUGIN_DIR')) {
+        $normFile = str_replace('\\', '/', $filePath);
+        $normPluginDir = rtrim(str_replace('\\', '/', (string) WP_PLUGIN_DIR), '/') . '/';
+        if (stripos($normFile, $normPluginDir) === 0) {
+            $relative = substr($normFile, strlen($normPluginDir));
+            $slug = explode('/', $relative, 2)[0] ?? '';
+            if ($slug !== '' && function_exists('get_plugins')) {
+                foreach (get_plugins() as $pluginFile => $meta) {
+                    if (!is_array($meta)) {
+                        continue;
+                    }
+                    $prefix = $slug . '/';
+                    if (str_starts_with((string) $pluginFile, $prefix)) {
+                        $name = trim((string) ($meta['Name'] ?? ''));
+                        if ($name !== '') {
+                            $provider = $name;
+                            break;
+                        }
+                    }
+                }
+            }
+            if ($provider === '' && $slug !== '') {
+                $provider = $slug;
+            }
+        }
+    }
+
+    return [
+        'provider' => $provider,
+        'version' => $version,
+    ];
+}
+
 /** @return array<string, mixed> */
 function oyiso_mcp_adapter_status(): array
 {
     $found = oyiso_find_mcp_adapter_plugin();
     $installed = $found !== null;
-    $active = (class_exists('Oyiso_MCP_Server') && Oyiso_MCP_Server::isMcpAdapterActive())
-        || ($found !== null && function_exists('is_plugin_active') && is_plugin_active($found['file']));
+    $pluginActive = $found !== null && function_exists('is_plugin_active') && is_plugin_active($found['file']);
+    $runtimeActive = class_exists('Oyiso_MCP_Server') && Oyiso_MCP_Server::isMcpAdapterActive();
+    $active = $pluginActive || $runtimeActive;
+
+    $source = '';
+    $provider = '';
+    $version = $found['version'] ?? '';
+    if ($pluginActive) {
+        $source = 'plugin';
+    } elseif ($runtimeActive) {
+        $source = 'bundled';
+        $bundled = oyiso_detect_bundled_mcp_adapter();
+        $provider = $bundled['provider'];
+        $version = $bundled['version'];
+    }
 
     $status = $active ? 'active' : ($installed ? 'installed' : 'not_installed');
     $fileModsAllowed = !function_exists('wp_is_file_mod_allowed') || wp_is_file_mod_allowed('oyiso_mcp_adapter');
@@ -70,7 +149,9 @@ function oyiso_mcp_adapter_status(): array
         'status' => $status,
         'active' => $active,
         'installed' => $installed || $active,
-        'version' => $found['version'] ?? '',
+        'source' => $source,
+        'provider' => $provider,
+        'version' => $version,
         'pluginFile' => $found['file'] ?? '',
         'canInstall' => current_user_can('install_plugins') && $fileModsAllowed,
         'canActivate' => current_user_can('activate_plugins'),
