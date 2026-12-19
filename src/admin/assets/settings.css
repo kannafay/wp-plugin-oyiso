@@ -2693,7 +2693,9 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     [data-section-id="ai-agent/agent-records"],
     [data-section-id="ai-agent/agent-files"],
     [data-section-id="rest-api"],
-    [data-section-id="mcp-server"]
+    [data-section-id="mcp-server"],
+    [data-section-id="oyiso-backup"],
+    [data-section-id="oyiso-update"]
 ) {
     max-inline-size: none;
 }
