@@ -1890,6 +1890,135 @@ test('refreshable MultiSelect places refresh button to the right, fetches latest
     );
 });
 
+test('refreshable SingleSelect and GroupField CascaderField refresh dynamic options via AJAX and sync across rows', async t => {
+    const fetchCalls = [];
+    const f = createFixture(t, {
+        extraFields: [
+            {
+                key: 'oyiso-setting-refresh-single',
+                id: 'card_primary_attribute',
+                name: 'oyiso[oyiso_wc_variation_swatches_options][card_primary_attribute]',
+                type: 'select',
+                refreshable: true,
+                title: '卡片主属性',
+                value: '',
+                default: '',
+                options: { '': '自动', pa_color: '颜色' },
+            },
+            {
+                key: 'oyiso-setting-shipping-group',
+                id: 'oyiso_wc_shipping_maintenance_rules',
+                name: 'oyiso[oyiso_wc_shipping_maintenance_rules]',
+                type: 'group',
+                title: '运输方式维护',
+                button_title: '新增维护规则',
+                accordion_title_prefix: '维护规则',
+                value: [
+                    { method: '', enabled: '1' },
+                    { method: '', enabled: '1' },
+                ],
+                default: [],
+                fields: [
+                    {
+                        id: 'method',
+                        type: 'cascader',
+                        title: '运输方式',
+                        refreshable: true,
+                        placeholder: '选择配送区域 / 运输方式',
+                        options: [],
+                        settings: { no_results_text: '暂无已启用的运输方式' },
+                    },
+                    {
+                        id: 'enabled',
+                        type: 'switcher',
+                        title: '进入维护',
+                        default: true,
+                    },
+                ],
+            },
+        ],
+        extraHtml: `
+            <div class="oyiso-setting oyiso-setting-select" data-setting-id="card_primary_attribute">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-refresh-single"></div>
+                </div>
+            </div>
+            <div class="oyiso-setting oyiso-setting-group" data-setting-id="oyiso_wc_shipping_maintenance_rules">
+                <div class="oyiso-setting-body">
+                    <div data-setting-control="oyiso-setting-shipping-group"></div>
+                </div>
+            </div>
+        `,
+    });
+
+    f.window.fetch = async (url, opts) => {
+        const body = opts?.body instanceof f.window.URLSearchParams
+            ? Object.fromEntries(opts.body.entries())
+            : {};
+        fetchCalls.push({ url: String(url), body });
+        if (body.field_id === 'card_primary_attribute') {
+            return {
+                ok: true,
+                json: async () => ({
+                    success: true,
+                    data: { options: { '': '自动', pa_color: '颜色', pa_flavor: '口味' } },
+                }),
+            };
+        }
+        return {
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    options: [
+                        {
+                            value: 'zone:1',
+                            label: '波兰',
+                            children: [
+                                { value: 'flat_rate:1', label: 'InPost 快递', meta: 'flat_rate:1' },
+                            ],
+                        },
+                    ],
+                },
+            }),
+        };
+    };
+
+    await settle();
+
+    // 1. SingleSelect renders refresh button right beside trigger and loads fresh options
+    const singleRow = f.document.querySelector('[data-setting-id="card_primary_attribute"] .oyiso-select-refresh-row');
+    assert.ok(singleRow, 'refreshable SingleSelect must render inside .oyiso-select-refresh-row');
+    const singleRefresh = singleRow.querySelector('.oyiso-combobox-refresh');
+    assert.ok(singleRefresh && !singleRefresh.disabled);
+    singleRefresh.click();
+    await settle();
+    assert.equal(fetchCalls[0]?.body.field_id, 'card_primary_attribute');
+    singleRow.querySelector('.oyiso-settings-select').click();
+    await settle();
+    assert.ok(
+        [...f.document.querySelectorAll('.oyiso-combobox-option')].some(el => el.textContent.includes('口味')),
+        'refreshed SingleSelect option should appear in select popup'
+    );
+
+    // 2. GroupField CascaderField stays refreshable even when initially empty, and syncs across sibling rows
+    const groupTriggers = [...f.document.querySelectorAll('[data-setting-group="oyiso_wc_shipping_maintenance_rules"] .oyiso-setting-group-trigger')];
+    groupTriggers.forEach(btn => btn.click());
+    await settle();
+
+    const cascaderRows = [...f.document.querySelectorAll('[data-setting-id="method"] .oyiso-select-refresh-row')];
+    assert.equal(cascaderRows.length, 2, 'each shipping rule row should render a refreshable cascader');
+    assert.equal(cascaderRows[0].querySelector('.oyiso-cascader-trigger').disabled, true, 'empty cascader trigger starts disabled');
+    const firstRefresh = cascaderRows[0].querySelector('.oyiso-combobox-refresh');
+    assert.equal(firstRefresh.disabled, false, 'refresh button must remain enabled even when cascader has no initial options');
+
+    firstRefresh.click();
+    await settle();
+    assert.equal(fetchCalls[1]?.body.field_id, 'method');
+    assert.equal(cascaderRows[0].querySelector('.oyiso-cascader-trigger').disabled, false, 'first cascader enables after refresh');
+    assert.equal(cascaderRows[1].querySelector('.oyiso-cascader-trigger').disabled, false, 'sibling cascader syncs refreshed options automatically');
+});
+
 test('searchable select and compact inputs override WordPress forms.css 40px min-height and padding', async t => {
     const langOptions = Object.fromEntries(
         Array.from({ length: 14 }, (_, i) => [`lang_${i}`, `Language ${i}`])

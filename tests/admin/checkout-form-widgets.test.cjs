@@ -181,9 +181,11 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.ok(coreInput, 'core fields hidden input should exist');
     assert.equal(coreInput.value, '{}');
 
-    // Click "隐藏" on company
+    // Mode switcher must use SettingsSegmentedControl (role="tablist", .oyiso-segmented--sm)
     const companyGroup = document.querySelector('[aria-label="公司名称显示状态"]');
     assert.ok(companyGroup);
+    assert.equal(companyGroup.getAttribute('role'), 'tablist', 'core field mode switcher must use SettingsSegmentedControl tablist');
+    assert.ok(companyGroup.classList.contains('oyiso-segmented--sm'), 'core field mode switcher must use compact segmented style');
     const hideBtn = [...companyGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '隐藏');
     assert.ok(hideBtn);
     hideBtn.click();
@@ -205,12 +207,16 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(validateBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(JSON.parse(coreInput.value).phone.validate_format, true);
 
-    // Edit phone copy
+    // Edit phone copy inside animated Collapsible.Panel
     const phoneCopyBtn = document.querySelector('[aria-label="编辑联系电话文案"]');
+    const phoneRow = phoneCopyBtn.closest('.oyiso-cf-core-row');
+    const phonePanel = phoneRow.querySelector('.oyiso-settings-collapsible');
+    assert.ok(phonePanel, 'core field copy drawer must use animated .oyiso-settings-collapsible panel');
+    assert.equal(phonePanel.hidden, true, 'collapsed copy drawer should remain mounted yet hidden');
     phoneCopyBtn.click();
     await flush();
+    assert.equal(phonePanel.hidden, false, 'clicking 文案 should open collapsible copy drawer');
 
-    const phoneRow = phoneCopyBtn.closest('.oyiso-cf-core-row');
     const [labelInput, placeholderInput] = phoneRow.querySelectorAll('input.oyiso-settings-input');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
     setter.call(labelInput, 'Mobile Phone');
@@ -253,6 +259,14 @@ test('CheckoutFormCustomFieldsWidget adds quick templates, reorders, deletes, an
     assert.ok(vatChip);
     vatChip.click();
     await flush();
+
+    const firstCard = document.querySelector('.oyiso-cf-custom-card');
+    const customPanel = firstCard?.querySelector('.oyiso-settings-collapsible');
+    assert.ok(customPanel, 'custom field card body must use animated .oyiso-settings-collapsible panel');
+    assert.equal(customPanel.hidden, false, 'newly added custom field card opens immediately');
+    firstCard.querySelector('.oyiso-cf-custom-trigger').click();
+    await flush();
+    assert.equal(firstCard.getAttribute('data-open'), null, 'clicking custom field header collapses card');
 
     const ageChip = [...document.querySelectorAll('.oyiso-cf-preset-chip')].find(el => el.textContent.includes('年龄确认'));
     ageChip.click();

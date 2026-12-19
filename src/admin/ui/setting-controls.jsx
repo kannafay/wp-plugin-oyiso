@@ -749,46 +749,133 @@ function choicesFor(field) {
     return choicesFromOptions(field.options);
 }
 
-function SingleSelect({ field, revertEpoch = 0 }) {
-    const items = choicesFor(field);
+async function fetchFreshFieldOptions(fieldId, config) {
+    const body = new URLSearchParams();
+    body.set('action', config.refreshOptionsAction || 'oyiso_refresh_field_options');
+    body.set('nonce', config.nonce);
+    body.set('field_id', fieldId);
+    const response = await fetch(config.endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        body,
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload?.success || !payload.data || typeof payload.data.options !== 'object') {
+        throw new Error(payload?.data?.error || '刷新可选项失败，请稍后重试。');
+    }
+    return payload.data.options;
+}
+
+function RefreshOptionsButton({ fieldId, refreshing, disabled, onClick }) {
+    return (
+        <SettingsTooltip content={refreshing ? '正在获取最新选项…' : '刷新可选项'} allowWhenDisabled>
+            <button
+                type="button"
+                className="oyiso-combobox-refresh"
+                data-setting-refresh-options={fieldId}
+                aria-label="刷新可选项"
+                aria-busy={refreshing ? 'true' : undefined}
+                disabled={disabled || refreshing}
+                onClick={onClick}
+            >
+                <RefreshCw size={14} strokeWidth={1.9} className={refreshing ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
+            </button>
+        </SettingsTooltip>
+    );
+}
+
+function buildSingleSelectItems(rawOptions, initialValue, placeholder) {
+    const items = choicesFromOptions(rawOptions);
+    if (initialValue && !items.some(item => item.value === initialValue)) {
+        items.unshift({ value: initialValue, label: initialValue });
+    }
+    if (placeholder && !items.some(item => item.value === '')) {
+        items.unshift({ value: '', label: placeholder });
+    }
+    return items;
+}
+
+function SingleSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
     const initial = text(field.value);
-    if (initial && !items.some(item => item.value === initial)) {
-        items.unshift({ value: initial, label: initial });
-    }
-    if (field.placeholder && !items.some(item => item.value === '')) {
-        items.unshift({ value: '', label: field.placeholder });
-    }
+    const [rawOptions, setRawOptions] = useState(() => field.options);
+    const [refreshing, setRefreshing] = useState(false);
+    const mountedRef = useRef(true);
+
+    useEffect(() => () => {
+        mountedRef.current = false;
+    }, []);
+
+    useEffect(() => {
+        setRawOptions(field.options);
+    }, [field.options]);
 
     const props = propsFor(field);
-    const resolvedInitial = items.some(item => item.value === initial) ? initial : items[0]?.value;
+    const baseItems = buildSingleSelectItems(rawOptions, initial, field.placeholder);
+    const resolvedInitial = baseItems.some(item => item.value === initial) ? initial : baseItems[0]?.value;
     const [value, setValue] = useState(() => resolvedInitial);
+    const items = value && !baseItems.some(item => item.value === value)
+        ? [{ value, label: value }, ...baseItems]
+        : baseItems;
     const input = useRef(null);
     const lastRevert = useRef(revertEpoch);
     const disabled = props.disabled || !items.length;
+    const canRefresh = Boolean(field.refreshable && field.id && config?.endpoint && config?.nonce);
 
     if (lastRevert.current !== revertEpoch) {
         lastRevert.current = revertEpoch;
         if (value !== resolvedInitial) setValue(resolvedInitial);
     }
 
+    async function handleRefresh() {
+        if (!canRefresh || refreshing || props.disabled) return;
+        setRefreshing(true);
+        try {
+            const freshOptions = await fetchFreshFieldOptions(field.id, config);
+            if (!mountedRef.current) return;
+            setRawOptions(freshOptions);
+            onOptionsRefreshed?.(field.key, freshOptions);
+            const count = choicesFromOptions(freshOptions).length;
+            onNotify?.(count > 0 ? `已刷新可选项（共 ${count} 项）` : '已刷新可选项（暂无可选项）', 'success');
+        } catch (error) {
+            if (!mountedRef.current) return;
+            onNotify?.(error instanceof Error ? error.message : '刷新可选项失败，请稍后重试。', 'error');
+        } finally {
+            if (mountedRef.current) setRefreshing(false);
+        }
+    }
+
+    const selectEl = (
+        <SettingsSelect
+            id={props.id}
+            items={items}
+            value={value ?? null}
+            disabled={disabled}
+            searchable={items.length > 10}
+            searchPlaceholder={field.settings?.search_placeholder || '搜索选项…'}
+            emptyLabel={field.settings?.no_results_text || '没有匹配的选项'}
+            aria-labelledby={props['aria-labelledby']}
+            aria-describedby={props['aria-describedby']}
+            onValueChange={next => {
+                setValue(next);
+                input.current.value = next ?? '';
+                notifyChange(input.current);
+            }}
+        />
+    );
+
     return (
         <>
-            <SettingsSelect
-                id={props.id}
-                items={items}
-                value={value ?? null}
-                disabled={disabled}
-                searchable={items.length > 10}
-                searchPlaceholder={field.settings?.search_placeholder || '搜索选项…'}
-                emptyLabel={field.settings?.no_results_text || '没有匹配的选项'}
-                aria-labelledby={props['aria-labelledby']}
-                aria-describedby={props['aria-describedby']}
-                onValueChange={next => {
-                    setValue(next);
-                    input.current.value = next ?? '';
-                    notifyChange(input.current);
-                }}
-            />
+            {canRefresh ? (
+                <div className="oyiso-select-refresh-row">
+                    {selectEl}
+                    <RefreshOptionsButton
+                        fieldId={field.id}
+                        refreshing={refreshing}
+                        disabled={props.disabled}
+                        onClick={handleRefresh}
+                    />
+                </div>
+            ) : selectEl}
             <input ref={input} type="hidden" name={field.name} value={value ?? ''} disabled={disabled} readOnly />
         </>
     );
@@ -826,37 +913,83 @@ function normalizeCascaderGroups(options) {
         .filter(group => group.children.length > 0);
 }
 
-function CascaderField({ field, revertEpoch = 0 }) {
-    const groups = normalizeCascaderGroups(field.options);
+function CascaderField({ field, config, revertEpoch = 0, onOptionsRefreshed, onNotify }) {
+    const [rawOptions, setRawOptions] = useState(() => field.options);
+    const [refreshing, setRefreshing] = useState(false);
+    const mountedRef = useRef(true);
+
+    useEffect(() => () => {
+        mountedRef.current = false;
+    }, []);
+
+    useEffect(() => {
+        setRawOptions(field.options);
+    }, [field.options]);
+
+    const groups = normalizeCascaderGroups(rawOptions);
     const props = propsFor(field);
     const initial = text(field.value);
     const [value, setValue] = useState(() => initial);
     const input = useRef(null);
     const lastRevert = useRef(revertEpoch);
+    const canRefresh = Boolean(field.refreshable && field.id && config?.endpoint && config?.nonce);
 
     if (lastRevert.current !== revertEpoch) {
         lastRevert.current = revertEpoch;
         if (value !== initial) setValue(initial);
     }
 
+    async function handleRefresh() {
+        if (!canRefresh || refreshing || props.disabled) return;
+        setRefreshing(true);
+        try {
+            const freshOptions = await fetchFreshFieldOptions(field.id, config);
+            if (!mountedRef.current) return;
+            setRawOptions(freshOptions);
+            onOptionsRefreshed?.(field.key, freshOptions);
+            const freshGroups = normalizeCascaderGroups(freshOptions);
+            const count = freshGroups.reduce((sum, group) => sum + group.children.length, 0);
+            onNotify?.(count > 0 ? `已刷新可选项（共 ${count} 项）` : '已刷新可选项（暂无可选项）', 'success');
+        } catch (error) {
+            if (!mountedRef.current) return;
+            onNotify?.(error instanceof Error ? error.message : '刷新可选项失败，请稍后重试。', 'error');
+        } finally {
+            if (mountedRef.current) setRefreshing(false);
+        }
+    }
+
+    const cascaderEl = (
+        <SettingsCascader
+            id={props.id}
+            groups={groups}
+            value={value}
+            placeholder={field.placeholder || '请选择'}
+            emptyLabel={field.settings?.no_results_text || '暂无可选项'}
+            disabled={props.disabled}
+            aria-labelledby={props['aria-labelledby']}
+            aria-describedby={props['aria-describedby']}
+            onValueChange={next => {
+                const resolved = next ?? '';
+                setValue(resolved);
+                input.current.value = resolved;
+                notifyChange(input.current);
+            }}
+        />
+    );
+
     return (
         <>
-            <SettingsCascader
-                id={props.id}
-                groups={groups}
-                value={value}
-                placeholder={field.placeholder || '请选择'}
-                emptyLabel={field.settings?.no_results_text || '暂无可选项'}
-                disabled={props.disabled}
-                aria-labelledby={props['aria-labelledby']}
-                aria-describedby={props['aria-describedby']}
-                onValueChange={next => {
-                    const resolved = next ?? '';
-                    setValue(resolved);
-                    input.current.value = resolved;
-                    notifyChange(input.current);
-                }}
-            />
+            {canRefresh ? (
+                <div className="oyiso-select-refresh-row">
+                    {cascaderEl}
+                    <RefreshOptionsButton
+                        fieldId={field.id}
+                        refreshing={refreshing}
+                        disabled={props.disabled}
+                        onClick={handleRefresh}
+                    />
+                </div>
+            ) : cascaderEl}
             <input ref={input} type="hidden" name={field.name} value={value} disabled={props.disabled} readOnly />
         </>
     );
@@ -1043,6 +1176,12 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
         mountedRef.current = false;
     }, []);
 
+    useEffect(() => {
+        const nextState = groupedChoicesFromOptions(field.options);
+        setOptionState(nextState);
+        setSelected(prev => prev.map(item => nextState.flat.find(opt => opt.value === item.value) || item));
+    }, [field.options]);
+
     if (lastRevert.current !== revertEpoch) {
         lastRevert.current = revertEpoch;
         setSelected(resolveMultiSelected(field.value, optionState.flat));
@@ -1057,27 +1196,14 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
     async function handleRefresh() {
         if (!canRefresh || refreshing || disabled) return;
         setRefreshing(true);
-        const body = new URLSearchParams();
-        body.set('action', config.refreshOptionsAction || 'oyiso_refresh_field_options');
-        body.set('nonce', config.nonce);
-        body.set('field_id', field.id);
         try {
-            const response = await fetch(config.endpoint, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body,
-            });
-            const payload = await response.json().catch(() => null);
-            if (!response.ok || !payload?.success || !payload.data || typeof payload.data.options !== 'object') {
-                throw new Error(payload?.data?.error || '刷新可选项失败，请稍后重试。');
-            }
+            const freshOptions = await fetchFreshFieldOptions(field.id, config);
             if (!mountedRef.current) return;
-            const freshOptions = payload.data.options;
             const freshState = groupedChoicesFromOptions(freshOptions);
             setOptionState(freshState);
             setSelected(prev => prev.map(item => freshState.flat.find(opt => opt.value === item.value) || item));
             onOptionsRefreshed?.(field.key, freshOptions);
-            onNotify?.(`已刷新可选项（共 ${freshState.flat.length} 项）`, 'success');
+            onNotify?.(freshState.flat.length > 0 ? `已刷新可选项（共 ${freshState.flat.length} 项）` : '已刷新可选项（暂无可选项）', 'success');
         } catch (error) {
             if (!mountedRef.current) return;
             onNotify?.(error instanceof Error ? error.message : '刷新可选项失败，请稍后重试。', 'error');
@@ -1158,19 +1284,12 @@ function MultiSelect({ field, config, revertEpoch = 0, onOptionsRefreshed, onNot
     return (
         <div className="oyiso-combobox-row">
             {combobox}
-            <SettingsTooltip content={refreshing ? '正在获取最新选项…' : '刷新可选项'} allowWhenDisabled>
-                <button
-                    type="button"
-                    className="oyiso-combobox-refresh"
-                    data-setting-refresh-options={field.id}
-                    aria-label="刷新可选项"
-                    aria-busy={refreshing ? 'true' : undefined}
-                    disabled={disabled || refreshing}
-                    onClick={handleRefresh}
-                >
-                    <RefreshCw size={14} strokeWidth={1.9} className={refreshing ? 'oyiso-settings-spinner' : undefined} aria-hidden="true" />
-                </button>
-            </SettingsTooltip>
+            <RefreshOptionsButton
+                fieldId={field.id}
+                refreshing={refreshing}
+                disabled={disabled}
+                onClick={handleRefresh}
+            />
         </div>
     );
 }
@@ -1303,7 +1422,7 @@ function SecretInput({ field, props }) {
     );
 }
 
-function GroupField({ field, config }) {
+function GroupField({ field, config, onNotify }) {
     const rows = field.value && typeof field.value === 'object' ? Object.values(field.value).filter(value => value && typeof value === 'object') : [];
     const sequence = useRef(rows.length);
     const marker = useRef(null);
@@ -1317,6 +1436,7 @@ function GroupField({ field, config }) {
     const [items, setItems] = useState(() => rows.map((value, index) => ({ key: index, value })));
     const [titles, setTitles] = useState({});
     const [enabledMap, setEnabledMap] = useState({});
+    const [refreshedOptionsMap, setRefreshedOptionsMap] = useState({});
     const minimum = Number(field.min) || 0;
     const maximum = Number(field.max) || Infinity;
     const sectionTitle = field.accordion_title_prefix || field.title || '规则';
@@ -1540,6 +1660,7 @@ function GroupField({ field, config }) {
                                                             key,
                                                             name: scope + '[' + source.id + ']',
                                                             value: item.value[source.id] ?? source.default,
+                                                            options: Object.hasOwn(refreshedOptionsMap, source.id) ? refreshedOptionsMap[source.id] : source.options,
                                                             has_secret: Boolean(item.value['__has_secret_' + source.id]),
                                                             masked_hint: item.value['__masked_' + source.id] || '',
                                                             secret_ref: item.value['__secret_ref_' + source.id] || '',
@@ -1581,6 +1702,10 @@ function GroupField({ field, config }) {
                                                                             field={child}
                                                                             config={config}
                                                                             scope={scope}
+                                                                            onOptionsRefreshed={(_childKey, freshOptions) => {
+                                                                                setRefreshedOptionsMap(previous => ({ ...previous, [source.id]: freshOptions }));
+                                                                            }}
+                                                                            onNotify={onNotify}
                                                                             onToggleChange={source.id === 'enabled'
                                                                                 ? next => setEnabledMap(previous => ({ ...previous, [item.key]: next }))
                                                                                 : undefined}
@@ -1749,7 +1874,7 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (['checkbox', 'radio', 'button_set'].includes(field.type)) {
         control = <ChoiceField field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'group') {
-        control = <GroupField field={field} config={config} />;
+        control = <GroupField field={field} config={config} onNotify={onNotify} />;
     } else if (field.type === 'wp_editor' || field.type === 'rich_editor') {
         control = <RichEditor field={field} revertEpoch={revertEpoch} />;
     } else if (field.type === 'code_editor') {
@@ -1757,7 +1882,15 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
     } else if (field.type === 'textarea') {
         control = <textarea {...props} defaultValue={text(field.value)} rows={props.rows ?? 4} />;
     } else if (field.type === 'cascader') {
-        control = <CascaderField field={field} revertEpoch={revertEpoch} />;
+        control = (
+            <CascaderField
+                field={field}
+                config={config}
+                revertEpoch={revertEpoch}
+                onOptionsRefreshed={onOptionsRefreshed}
+                onNotify={onNotify}
+            />
+        );
     } else if (field.type === 'select') {
         control = field.multiple
             ? (
@@ -1769,7 +1902,15 @@ export function SettingControl({ field, config, scope, onToggleChange, revertEpo
                     onNotify={onNotify}
                 />
             )
-            : <SingleSelect field={field} revertEpoch={revertEpoch} />;
+            : (
+                <SingleSelect
+                    field={field}
+                    config={config}
+                    revertEpoch={revertEpoch}
+                    onOptionsRefreshed={onOptionsRefreshed}
+                    onNotify={onNotify}
+                />
+            );
     } else if (field.type === 'number') {
         control = <NumericField field={field} props={props} />;
     } else if (field.attributes?.type === 'password' || (field.class || '').includes('oyiso-secret-field')) {

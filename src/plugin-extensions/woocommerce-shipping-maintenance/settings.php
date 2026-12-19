@@ -36,6 +36,7 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                         'id' => 'method',
                         'type' => 'cascader',
                         'title' => '运输方式',
+                        'refreshable' => true,
                         'placeholder' => '选择配送区域 / 运输方式',
                         'options' => 'Oyiso_WC_Shipping_Maintenance::getMethodGroups',
                         'settings' => [

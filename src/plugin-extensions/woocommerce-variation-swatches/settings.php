@@ -104,6 +104,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                                             [
                                                 'id' => 'card_primary_attribute',
                                                 'type' => 'select',
+                                                'refreshable' => true,
                                                 'title' => '卡片主属性',
                                                 'options' => [Oyiso_WC_Variation_Swatches::class, 'getAttributeSelectOptions'],
                                                 'default' => $defaults['card_primary_attribute'],
@@ -191,6 +192,7 @@ if (!function_exists('oyiso_wc_variation_swatches_get_fields')) {
                             [
                                 'id' => 'swatch_image_size',
                                 'type' => 'select',
+                                'refreshable' => true,
                                 'title' => '变体图片尺寸',
                                 'options' => [Oyiso_WC_Variation_Swatches::class, 'getImageSizeOptions'],
                                 'default' => $defaults['swatch_image_size'],

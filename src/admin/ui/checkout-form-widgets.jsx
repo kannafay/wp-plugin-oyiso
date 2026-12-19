@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Switch } from '@base-ui/react/switch';
 import {
     ArrowDown,
@@ -17,6 +18,7 @@ import {
     SettingsCheckbox,
     SettingsEmptyState,
     SettingsInput,
+    SettingsSegmentedControl,
     SettingsSelect,
     SettingsTooltip,
 } from './form-controls';
@@ -346,6 +348,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
 
     function toggleCopyEditor(key) {
         setExpandedKeys(prev => ({ ...prev, [key]: !prev[key] }));
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
     }
 
     function resetAll() {
@@ -380,8 +383,9 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
 
                     return (
-                        <div
+                        <Collapsible.Root
                             key={def.key}
+                            open={copyOpen}
                             role="listitem"
                             className="oyiso-cf-core-row"
                             data-customized={isCustomized ? 'true' : undefined}
@@ -410,29 +414,18 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                             </button>
                                         </SettingsTooltip>
                                     ) : null}
-                                    <div
-                                        className="oyiso-cf-mode-group"
-                                        role="radiogroup"
-                                        aria-label={`${def.label}显示状态`}
-                                    >
-                                        {def.modes.map(mode => {
-                                            const active = entry.mode === mode;
-                                            return (
-                                                <button
-                                                    key={mode}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={active}
-                                                    className="oyiso-cf-mode-btn"
-                                                    data-mode={mode}
-                                                    data-active={active ? 'true' : undefined}
-                                                    onClick={() => updateField(def.key, { mode })}
-                                                >
-                                                    {modeLabels[mode] || mode}
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
+                                    <SettingsSegmentedControl
+                                        size="sm"
+                                        className="oyiso-cf-mode-segmented"
+                                        ariaLabel={`${def.label}显示状态`}
+                                        value={entry.mode}
+                                        onValueChange={nextMode => updateField(def.key, { mode: nextMode })}
+                                        items={def.modes.map(mode => ({
+                                            value: mode,
+                                            label: modeLabels[mode] || mode,
+                                            itemProps: { 'data-mode': mode },
+                                        }))}
+                                    />
                                     <SettingsTooltip content={isHidden ? '隐藏状态无需设置文案' : '自定义标签与占位提示'}>
                                         <button
                                             type="button"
@@ -451,31 +444,35 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     </SettingsTooltip>
                                 </div>
                             </div>
-                            {copyOpen ? (
-                                <div className="oyiso-cf-core-copy">
-                                    <label className="oyiso-cf-inline-field">
-                                        <span>自定义标签</span>
-                                        <SettingsInput
-                                            type="text"
-                                            value={entry.label}
-                                            maxLength={120}
-                                            placeholder="留空使用默认标签"
-                                            onChange={event => updateField(def.key, { label: event.target.value })}
-                                        />
-                                    </label>
-                                    <label className="oyiso-cf-inline-field">
-                                        <span>占位提示</span>
-                                        <SettingsInput
-                                            type="text"
-                                            value={entry.placeholder}
-                                            maxLength={160}
-                                            placeholder="留空使用默认提示"
-                                            onChange={event => updateField(def.key, { placeholder: event.target.value })}
-                                        />
-                                    </label>
+                            <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                <div className="oyiso-settings-collapsible-clip">
+                                    <div className="oyiso-cf-core-copy">
+                                        <label className="oyiso-cf-inline-field">
+                                            <span>自定义标签</span>
+                                            <SettingsInput
+                                                type="text"
+                                                value={entry.label}
+                                                maxLength={120}
+                                                placeholder="留空使用默认标签"
+                                                disabled={isHidden}
+                                                onChange={event => updateField(def.key, { label: event.target.value })}
+                                            />
+                                        </label>
+                                        <label className="oyiso-cf-inline-field">
+                                            <span>占位提示</span>
+                                            <SettingsInput
+                                                type="text"
+                                                value={entry.placeholder}
+                                                maxLength={160}
+                                                placeholder="留空使用默认提示"
+                                                disabled={isHidden}
+                                                onChange={event => updateField(def.key, { placeholder: event.target.value })}
+                                            />
+                                        </label>
+                                    </div>
                                 </div>
-                            ) : null}
-                        </div>
+                            </Collapsible.Panel>
+                        </Collapsible.Root>
                     );
                 })}
             </div>
@@ -620,8 +617,13 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                         const hasSelectError = item.type === 'select' && textToOptions(item.optionsText).length === 0;
 
                         return (
-                            <div
+                            <Collapsible.Root
                                 key={item._uid}
+                                open={isOpen}
+                                onOpenChange={nextOpen => {
+                                    setOpenIds(prev => ({ ...prev, [item._uid]: nextOpen }));
+                                    inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                }}
                                 className="oyiso-cf-custom-card"
                                 data-open={isOpen ? 'true' : undefined}
                                 data-disabled={!item.enabled ? 'true' : undefined}
@@ -636,11 +638,9 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                                         <Switch.Thumb className="oyiso-switch-thumb" />
                                     </Switch.Root>
 
-                                    <button
+                                    <Collapsible.Trigger
                                         type="button"
                                         className="oyiso-cf-custom-trigger"
-                                        aria-expanded={isOpen}
-                                        onClick={() => setOpenIds(prev => ({ ...prev, [item._uid]: !prev[item._uid] }))}
                                     >
                                         <span className="oyiso-cf-custom-title">{titleText}</span>
                                         <span className="oyiso-cf-custom-tags">
@@ -650,7 +650,7 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                                             {hasSelectError ? <span className="oyiso-cf-tag is-warn">待填选项</span> : null}
                                         </span>
                                         <ChevronDown size={14} strokeWidth={2} className="oyiso-cf-chevron" aria-hidden="true" />
-                                    </button>
+                                    </Collapsible.Trigger>
 
                                     <div className="oyiso-cf-custom-actions">
                                         <SettingsTooltip content="上移">
@@ -691,109 +691,111 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                                     </div>
                                 </div>
 
-                                {isOpen ? (
-                                    <div className="oyiso-cf-custom-body">
-                                        <div className="oyiso-cf-grid-2">
-                                            <label className="oyiso-cf-inline-field">
-                                                <span>显示标签</span>
-                                                <SettingsInput
-                                                    type="text"
-                                                    value={item.label}
-                                                    maxLength={120}
-                                                    placeholder="如：VAT / Tax ID"
-                                                    onChange={event => updateItem(item._uid, { label: event.target.value })}
-                                                />
-                                            </label>
-                                            <label className="oyiso-cf-inline-field">
-                                                <span>字段标识</span>
-                                                <div className="oyiso-cf-slug-input">
-                                                    <span className="oyiso-cf-slug-prefix">{namespace}/</span>
+                                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                    <div className="oyiso-settings-collapsible-clip">
+                                        <div className="oyiso-cf-custom-body">
+                                            <div className="oyiso-cf-grid-2">
+                                                <label className="oyiso-cf-inline-field">
+                                                    <span>显示标签</span>
                                                     <SettingsInput
                                                         type="text"
-                                                        value={item.key}
-                                                        maxLength={32}
-                                                        spellCheck={false}
-                                                        placeholder="vat_id"
-                                                        onChange={event => {
-                                                            const clean = event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
-                                                            updateItem(item._uid, { key: clean, _keyTouched: true });
-                                                        }}
+                                                        value={item.label}
+                                                        maxLength={120}
+                                                        placeholder="如：VAT / Tax ID"
+                                                        onChange={event => updateItem(item._uid, { label: event.target.value })}
+                                                    />
+                                                </label>
+                                                <label className="oyiso-cf-inline-field">
+                                                    <span>字段标识</span>
+                                                    <div className="oyiso-cf-slug-input">
+                                                        <span className="oyiso-cf-slug-prefix">{namespace}/</span>
+                                                        <SettingsInput
+                                                            type="text"
+                                                            value={item.key}
+                                                            maxLength={32}
+                                                            spellCheck={false}
+                                                            placeholder="vat_id"
+                                                            onChange={event => {
+                                                                const clean = event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                                                                updateItem(item._uid, { key: clean, _keyTouched: true });
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </label>
+                                            </div>
+
+                                            <div className="oyiso-cf-grid-2">
+                                                <div className="oyiso-cf-inline-field">
+                                                    <span>字段类型</span>
+                                                    <SettingsSelect
+                                                        items={CUSTOM_TYPE_ITEMS}
+                                                        value={item.type}
+                                                        aria-label="字段类型"
+                                                        onValueChange={nextType => updateItem(item._uid, { type: nextType })}
                                                     />
                                                 </div>
-                                            </label>
-                                        </div>
-
-                                        <div className="oyiso-cf-grid-2">
-                                            <div className="oyiso-cf-inline-field">
-                                                <span>字段类型</span>
-                                                <SettingsSelect
-                                                    items={CUSTOM_TYPE_ITEMS}
-                                                    value={item.type}
-                                                    aria-label="字段类型"
-                                                    onValueChange={nextType => updateItem(item._uid, { type: nextType })}
-                                                />
-                                            </div>
-                                            <div className="oyiso-cf-inline-field">
-                                                <span>显示位置</span>
-                                                <SettingsSelect
-                                                    items={CUSTOM_LOCATION_ITEMS}
-                                                    value={item.location}
-                                                    aria-label="显示位置"
-                                                    onValueChange={nextLoc => updateItem(item._uid, { location: nextLoc })}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {item.type !== 'checkbox' ? (
-                                            <label className="oyiso-cf-inline-field">
-                                                <span>占位提示</span>
-                                                <SettingsInput
-                                                    type="text"
-                                                    value={item.placeholder}
-                                                    maxLength={160}
-                                                    placeholder={item.type === 'select' ? '如：请选择…' : '输入提示文案（选填）'}
-                                                    onChange={event => updateItem(item._uid, { placeholder: event.target.value })}
-                                                />
-                                            </label>
-                                        ) : null}
-
-                                        {item.type === 'select' ? (
-                                            <label className="oyiso-cf-inline-field">
-                                                <span>下拉选项（每行一项，支持 值|显示文案）</span>
-                                                <textarea
-                                                    className="oyiso-cf-textarea"
-                                                    rows={3}
-                                                    value={item.optionsText}
-                                                    placeholder={'standard|标准包装\ngift|礼品包装'}
-                                                    onChange={event => updateItem(item._uid, { optionsText: event.target.value })}
-                                                />
-                                            </label>
-                                        ) : null}
-
-                                        <div className="oyiso-cf-custom-footer">
-                                            <div className="oyiso-cf-checkbox-row">
-                                                <label className="oyiso-cf-check-label">
-                                                    <SettingsCheckbox
-                                                        checked={item.required}
-                                                        onCheckedChange={next => updateItem(item._uid, { required: Boolean(next) })}
+                                                <div className="oyiso-cf-inline-field">
+                                                    <span>显示位置</span>
+                                                    <SettingsSelect
+                                                        items={CUSTOM_LOCATION_ITEMS}
+                                                        value={item.location}
+                                                        aria-label="显示位置"
+                                                        onValueChange={nextLoc => updateItem(item._uid, { location: nextLoc })}
                                                     />
-                                                    <span>设为必填</span>
-                                                </label>
-                                                <label className="oyiso-cf-check-label">
-                                                    <SettingsCheckbox
-                                                        checked={item.show_in_order_confirmation}
-                                                        onCheckedChange={next => updateItem(item._uid, { show_in_order_confirmation: Boolean(next) })}
-                                                    />
-                                                    <span>订单确认与邮件中展示</span>
-                                                </label>
+                                                </div>
                                             </div>
-                                            <code className="oyiso-cf-meta-hint">
-                                                {metaPrefix}/{namespace}/{item.key || '…'}
-                                            </code>
+
+                                            {item.type !== 'checkbox' ? (
+                                                <label className="oyiso-cf-inline-field">
+                                                    <span>占位提示</span>
+                                                    <SettingsInput
+                                                        type="text"
+                                                        value={item.placeholder}
+                                                        maxLength={160}
+                                                        placeholder={item.type === 'select' ? '如：请选择…' : '输入提示文案（选填）'}
+                                                        onChange={event => updateItem(item._uid, { placeholder: event.target.value })}
+                                                    />
+                                                </label>
+                                            ) : null}
+
+                                            {item.type === 'select' ? (
+                                                <label className="oyiso-cf-inline-field">
+                                                    <span>下拉选项（每行一项，支持 值|显示文案）</span>
+                                                    <textarea
+                                                        className="oyiso-cf-textarea"
+                                                        rows={3}
+                                                        value={item.optionsText}
+                                                        placeholder={'standard|标准包装\ngift|礼品包装'}
+                                                        onChange={event => updateItem(item._uid, { optionsText: event.target.value })}
+                                                    />
+                                                </label>
+                                            ) : null}
+
+                                            <div className="oyiso-cf-custom-footer">
+                                                <div className="oyiso-cf-checkbox-row">
+                                                    <label className="oyiso-cf-check-label">
+                                                        <SettingsCheckbox
+                                                            checked={item.required}
+                                                            onCheckedChange={next => updateItem(item._uid, { required: Boolean(next) })}
+                                                        />
+                                                        <span>设为必填</span>
+                                                    </label>
+                                                    <label className="oyiso-cf-check-label">
+                                                        <SettingsCheckbox
+                                                            checked={item.show_in_order_confirmation}
+                                                            onCheckedChange={next => updateItem(item._uid, { show_in_order_confirmation: Boolean(next) })}
+                                                        />
+                                                        <span>订单确认与邮件中展示</span>
+                                                    </label>
+                                                </div>
+                                                <code className="oyiso-cf-meta-hint">
+                                                    {metaPrefix}/{namespace}/{item.key || '…'}
+                                                </code>
+                                            </div>
                                         </div>
                                     </div>
-                                ) : null}
-                            </div>
+                                </Collapsible.Panel>
+                            </Collapsible.Root>
                         );
                     })}
                 </div>

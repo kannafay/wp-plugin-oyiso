@@ -231,6 +231,15 @@ try {
         'Legacy view metrics show_column flag must echo into onboarding current state.'
     );
 
+    // 9. Dynamic dropdown fields register refreshable=true with callable options for AJAX refresh
+    foreach (['method', 'excluded_pages', 'card_primary_attribute', 'swatch_image_size', 'woo_order_shipped_status', 'opt-disable-comments-post-types'] as $refreshId) {
+        $foundField = Oyiso_Admin_Settings::findFieldById($refreshId);
+        $check(
+            is_array($foundField) && !empty($foundField['refreshable']) && is_callable($foundField['options'] ?? null),
+            "Dynamic dropdown '{$refreshId}' must be findable, refreshable, and expose callable options."
+        );
+    }
+
     echo "OK ({$checks} checks passed)\n";
 } catch (Throwable $e) {
     $failed = $e;

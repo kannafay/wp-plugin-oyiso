@@ -264,6 +264,7 @@ if (!function_exists('oyiso_compliance_popup_get_fields')) {
                                 'id' => 'excluded_pages',
                                 'type' => 'select',
                                 'multiple' => true,
+                                'refreshable' => true,
                                 'title' => '排除页面',
                                 'placeholder' => '选择不触发合规弹窗的页面（如隐私政策、服务条款）',
                                 'options' => [Oyiso_Compliance_Popup::class, 'getPageOptions'],

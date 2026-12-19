@@ -41,6 +41,25 @@ if (!function_exists('oyiso_summarize_tg_test_results')) {
     }
 }
 
+if (!function_exists('oyiso_get_order_shipped_status_options')) {
+    /** @return array<string, string> */
+    function oyiso_get_order_shipped_status_options(): array
+    {
+        if (!function_exists('wc_get_order_statuses')) {
+            return ['completed' => 'completed'];
+        }
+        $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
+        $statuses = [];
+        foreach (wc_get_order_statuses() as $key => $label) {
+            $slug = str_replace('wc-', '', (string) $key);
+            if (!in_array($slug, $exclude, true)) {
+                $statuses[$slug] = $slug;
+            }
+        }
+        return $statuses !== [] ? $statuses : ['completed' => 'completed'];
+    }
+}
+
 /**
  * 多渠道事件通知配置字段（企业微信 / Telegram）
  *
@@ -218,19 +237,10 @@ function oyiso_telegram_notify_get_fields(): array
                                                     'type' => 'select',
                                                     'title' => '发货状态',
                                                     'multiple' => true,
+                                                    'refreshable' => true,
                                                     'chosen' => true,
                                                     'desc' => '选择触发发货通知的订单状态，支持多选（如已完成、部分发货等）。',
-                                                    'options' => function_exists('wc_get_order_statuses') ? (function () {
-                                                        $exclude = ['pending', 'processing', 'cancelled', 'refunded', 'failed', 'checkout-draft'];
-                                                        $statuses = [];
-                                                        foreach (wc_get_order_statuses() as $key => $label) {
-                                                            $slug = str_replace('wc-', '', $key);
-                                                            if (!in_array($slug, $exclude, true)) {
-                                                                $statuses[$slug] = $slug;
-                                                            }
-                                                        }
-                                                        return $statuses;
-                                                    })() : ['completed' => 'completed'],
+                                                    'options' => 'oyiso_get_order_shipped_status_options',
                                                     'default' => ['completed'],
                                                 ],
                                             ],
