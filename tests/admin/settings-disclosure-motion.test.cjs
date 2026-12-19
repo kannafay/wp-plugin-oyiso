@@ -4817,7 +4817,7 @@ test('Settings audit CSS and PHP contracts stay intact across stylesheets', () =
     const restApiPhp = fs.readFileSync(path.join(repo, 'src/admin/rest-api-docs.php'), 'utf8');
     const restApiCss = fs.readFileSync(path.join(repo, 'src/admin/assets/rest-api-docs.css'), 'utf8');
 
-    assert.match(settingsCss, /--oyiso-form-content-max:\s*1052px;/);
+    assert.match(settingsCss, /--oyiso-form-content-max:\s*1200px;/);
     assert.match(settingsCss, /\.oyiso-settings-section\s*\{[^}]*max-inline-size:\s*var\(--oyiso-form-content-max\);/);
     assert.match(settingsCss, /\.oyiso-settings-section:is\([\s\S]*?\[data-section-id="overview"\][\s\S]*?\[data-section-id="code-analytics\/custom-code"\][\s\S]*?\[data-section-id="ai-agent\/agent-model"\][\s\S]*?\[data-section-id="rest-api"\][\s\S]*?\[data-section-id="mcp-server"\][\s\S]*?\)\s*\{\s*max-inline-size:\s*none;\s*\}/);
     assert.match(settingsCss, /\.button\.oyiso-button-danger:not\(:disabled,\s*\.disabled\)/);
