@@ -420,6 +420,8 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         }
         return modes;
     });
+    const [splitPanelOpen, setSplitPanelOpen] = useState({});
+    const [phoneFormatPanelOpen, setPhoneFormatPanelOpen] = useState({});
     const rememberedCountriesRef = useRef({});
     const [expandedKeys, setExpandedKeys] = useState(() => {
         const initial = normalizeCoreRules(field.value, definitions);
@@ -458,6 +460,8 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             rememberedCountriesRef.current = remembered;
             setExpandedKeys(open);
             setSplitScopeModes(modes);
+            setSplitPanelOpen({});
+            setPhoneFormatPanelOpen({});
         }
     }, [revertEpoch, field.value, definitions]);
 
@@ -568,8 +572,20 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         rememberedCountriesRef.current = {};
         setExpandedKeys({});
         setSplitScopeModes({});
+        setSplitPanelOpen({});
+        setPhoneFormatPanelOpen({});
         inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
         commit({});
+    }
+
+    function toggleSplitPanel(key) {
+        setSplitPanelOpen(prev => ({ ...prev, [key]: !prev[key] }));
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+    }
+
+    function togglePhoneFormatPanel(key) {
+        setPhoneFormatPanelOpen(prev => ({ ...prev, [key]: !prev[key] }));
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
     }
 
     return (
@@ -608,6 +624,8 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                     const splitScopeMode = splitScopeModes[def.key] || (splitCountries.length > 0 ? 'selected' : 'all');
                     const isCustomized = entry.mode !== 'default' || hasCopy || hasFormatValidation || hasSplitHouseNumber;
                     const copyOpen = !isHidden && Boolean(expandedKeys[def.key]);
+                    const splitOpen = hasSplitHouseNumber && Boolean(splitPanelOpen[def.key]);
+                    const phoneFmtOpen = hasFormatValidation && Boolean(phoneFormatPanelOpen[def.key]);
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
                     const formatTooltip = def.key === 'postcode'
                         ? '按所选国家自动格式化并校验邮编（补齐澳洲 AU、罗马尼亚 RO 等 WC 未覆盖国家）'
@@ -628,45 +646,97 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                 </div>
                                 <div className="oyiso-cf-core-controls">
                                     {def.supportsSplitHouseNumber ? (
-                                        <SettingsTooltip content="拆分为「街道」与「门牌号」两个输入框，提交时自动合并回标准街道地址">
-                                            <button
-                                                type="button"
-                                                className="oyiso-cf-copy-toggle oyiso-cf-split-toggle"
-                                                data-active={hasSplitHouseNumber ? 'true' : undefined}
-                                                aria-pressed={hasSplitHouseNumber}
-                                                aria-label={`切换${def.label}拆分门牌号`}
-                                                onClick={() => {
-                                                    updateField(def.key, { split_house_number: !hasSplitHouseNumber });
-                                                    inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-                                                }}
-                                            >
-                                                <Split size={13.5} strokeWidth={1.95} aria-hidden="true" />
-                                                <span>拆分门牌号</span>
-                                                {hasSplitHouseNumber ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
-                                            </button>
-                                        </SettingsTooltip>
+                                        <span className="oyiso-cf-feature-pill" data-active={hasSplitHouseNumber ? 'true' : undefined}>
+                                            <SettingsTooltip content="拆分为「街道」与「门牌号」两个输入框，提交时自动合并回标准街道地址">
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-cf-copy-toggle oyiso-cf-split-toggle"
+                                                    data-active={hasSplitHouseNumber ? 'true' : undefined}
+                                                    aria-pressed={hasSplitHouseNumber}
+                                                    aria-label={`切换${def.label}拆分门牌号`}
+                                                    onClick={() => {
+                                                        const nextEnabled = !hasSplitHouseNumber;
+                                                        updateField(def.key, { split_house_number: nextEnabled });
+                                                        setSplitPanelOpen(prev => ({ ...prev, [def.key]: nextEnabled }));
+                                                        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                                    }}
+                                                >
+                                                    <Split size={13.5} strokeWidth={1.95} aria-hidden="true" />
+                                                    <span>拆分门牌号</span>
+                                                    {hasSplitHouseNumber ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
+                                                </button>
+                                            </SettingsTooltip>
+                                            {hasSplitHouseNumber ? (
+                                                <SettingsTooltip content={splitOpen ? '收起拆分范围' : '展开拆分范围'}>
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-cf-feature-expand"
+                                                        data-open={splitOpen ? 'true' : undefined}
+                                                        aria-expanded={splitOpen}
+                                                        aria-label={`展开或收起${def.label}拆分范围`}
+                                                        onClick={() => toggleSplitPanel(def.key)}
+                                                    >
+                                                        <ChevronDown size={13} strokeWidth={2.1} className="oyiso-cf-feature-chevron" aria-hidden="true" />
+                                                    </button>
+                                                </SettingsTooltip>
+                                            ) : null}
+                                        </span>
                                     ) : null}
                                     {def.supportsFormatValidation ? (
-                                        <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : formatTooltip}>
-                                            <button
-                                                type="button"
-                                                className="oyiso-cf-copy-toggle oyiso-cf-validate-toggle"
-                                                disabled={isHidden}
-                                                data-active={hasFormatValidation ? 'true' : undefined}
-                                                aria-pressed={hasFormatValidation}
-                                                aria-label={`切换${def.label}格式校验`}
-                                                onClick={() => {
-                                                    updateField(def.key, { validate_format: !hasFormatValidation });
-                                                    if (def.supportsPhoneFormat) {
-                                                        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
-                                                    }
-                                                }}
-                                            >
-                                                <ShieldCheck size={13.5} strokeWidth={1.95} aria-hidden="true" />
-                                                <span>格式校验</span>
-                                                {hasFormatValidation ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
-                                            </button>
-                                        </SettingsTooltip>
+                                        def.supportsPhoneFormat ? (
+                                            <span className="oyiso-cf-feature-pill" data-active={hasFormatValidation ? 'true' : undefined}>
+                                                <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : formatTooltip}>
+                                                    <button
+                                                        type="button"
+                                                        className="oyiso-cf-copy-toggle oyiso-cf-validate-toggle"
+                                                        disabled={isHidden}
+                                                        data-active={hasFormatValidation ? 'true' : undefined}
+                                                        aria-pressed={hasFormatValidation}
+                                                        aria-label={`切换${def.label}格式校验`}
+                                                        onClick={() => {
+                                                            const nextEnabled = !hasFormatValidation;
+                                                            updateField(def.key, { validate_format: nextEnabled });
+                                                            setPhoneFormatPanelOpen(prev => ({ ...prev, [def.key]: nextEnabled }));
+                                                            inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                                        }}
+                                                    >
+                                                        <ShieldCheck size={13.5} strokeWidth={1.95} aria-hidden="true" />
+                                                        <span>格式校验</span>
+                                                        {hasFormatValidation ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
+                                                    </button>
+                                                </SettingsTooltip>
+                                                {hasFormatValidation ? (
+                                                    <SettingsTooltip content={phoneFmtOpen ? '收起号码格式' : '展开号码格式'}>
+                                                        <button
+                                                            type="button"
+                                                            className="oyiso-cf-feature-expand"
+                                                            data-open={phoneFmtOpen ? 'true' : undefined}
+                                                            aria-expanded={phoneFmtOpen}
+                                                            aria-label={`展开或收起${def.label}号码格式`}
+                                                            onClick={() => togglePhoneFormatPanel(def.key)}
+                                                        >
+                                                            <ChevronDown size={13} strokeWidth={2.1} className="oyiso-cf-feature-chevron" aria-hidden="true" />
+                                                        </button>
+                                                    </SettingsTooltip>
+                                                ) : null}
+                                            </span>
+                                        ) : (
+                                            <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : formatTooltip}>
+                                                <button
+                                                    type="button"
+                                                    className="oyiso-cf-copy-toggle oyiso-cf-validate-toggle"
+                                                    disabled={isHidden}
+                                                    data-active={hasFormatValidation ? 'true' : undefined}
+                                                    aria-pressed={hasFormatValidation}
+                                                    aria-label={`切换${def.label}格式校验`}
+                                                    onClick={() => updateField(def.key, { validate_format: !hasFormatValidation })}
+                                                >
+                                                    <ShieldCheck size={13.5} strokeWidth={1.95} aria-hidden="true" />
+                                                    <span>格式校验</span>
+                                                    {hasFormatValidation ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
+                                                </button>
+                                            </SettingsTooltip>
+                                        )
                                     ) : null}
                                     <SettingsSegmentedControl
                                         size="sm"
@@ -699,7 +769,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                 </div>
                             </div>
                             {def.supportsPhoneFormat ? (
-                                <Collapsible.Root open={hasFormatValidation}>
+                                <Collapsible.Root open={phoneFmtOpen}>
                                     <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-phone-format-panel" keepMounted>
                                         <div className="oyiso-settings-collapsible-clip">
                                             <div className="oyiso-cf-split-scope">
@@ -725,8 +795,8 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                 </Collapsible.Root>
                             ) : null}
                             {def.supportsSplitHouseNumber ? (
-                                <Collapsible.Root open={hasSplitHouseNumber}>
-                                    <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                <Collapsible.Root open={splitOpen}>
+                                    <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-split-scope-panel" keepMounted>
                                         <div className="oyiso-settings-collapsible-clip">
                                             <div className="oyiso-cf-split-scope">
                                                 <div className="oyiso-cf-split-scope-head">

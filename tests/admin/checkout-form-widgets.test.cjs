@@ -190,7 +190,7 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     const companyCopyBtn = document.querySelector('[aria-label="编辑公司名称文案"]');
     assert.equal(companyCopyBtn.disabled, true);
 
-    // Toggle phone format validation on, verify animated 号码格式 panel, switch to 本地格式, and verify serialization
+    // Toggle phone format validation on -> opens 号码格式 panel, chevron collapses/expands independently
     const validateBtn = document.querySelector('[aria-label="切换联系电话格式校验"]');
     assert.ok(validateBtn, 'phone row should render 格式校验 button');
     assert.equal(validateBtn.getAttribute('aria-pressed'), 'false');
@@ -204,6 +204,16 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(phoneFormatPanel.hidden, false, 'turning on phone validation opens 号码格式 panel');
     assert.equal(JSON.parse(coreInput.value).phone.validate_format, true);
     assert.equal(JSON.parse(coreInput.value).phone.phone_format, undefined, 'default international format omits phone_format');
+
+    const phoneExpandBtn = document.querySelector('[aria-label="展开或收起联系电话号码格式"]');
+    assert.ok(phoneExpandBtn, 'active phone validation should render fold chevron');
+    phoneExpandBtn.click();
+    await flush();
+    assert.equal(phoneFormatPanel.hidden, true, 'clicking chevron collapses 号码格式 panel without disabling validation');
+    assert.equal(validateBtn.getAttribute('aria-pressed'), 'true');
+    phoneExpandBtn.click();
+    await flush();
+    assert.equal(phoneFormatPanel.hidden, false, 'clicking chevron again re-expands 号码格式 panel');
 
     const phoneFormatGroup = document.querySelector('[aria-label="手机号校验与输出格式"]');
     const phoneExampleChip = document.querySelector('[data-phone-example]');
@@ -341,23 +351,32 @@ test('CheckoutFormCoreFieldsWidget preserves split_countries across split toggle
 
     const coreInput = document.querySelector('input[name="oyiso[oyiso_wc_checkout_form_core_fields]"]');
     const splitBtn = document.querySelector('[aria-label="切换街道地址拆分门牌号"]');
+    const splitScopePanel = document.querySelector('.oyiso-cf-split-scope-panel');
+    const splitExpandBtn = document.querySelector('[aria-label="展开或收起街道地址拆分范围"]');
     const summaryBadge = document.querySelector('.oyiso-cf-summary-badge');
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(splitScopePanel.hidden, true, 'pre-enabled split scope starts folded cleanly on initial load');
+    assert.ok(splitExpandBtn, 'pre-enabled split renders fold chevron');
+    splitExpandBtn.click();
+    await flush();
+    assert.equal(splitScopePanel.hidden, false, 'clicking chevron unfolds split scope panel');
     assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
     assert.match(summaryBadge.textContent, /已自定义 1 项/);
 
-    // Turn off 拆分门牌号 -> retains split_countries, shows default summary badge
+    // Turn off 拆分门牌号 -> collapses panel, retains split_countries, shows default summary badge
     splitBtn.click();
     await flush();
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(splitScopePanel.hidden, true);
     assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
     assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, undefined);
     assert.match(summaryBadge.textContent, /全部沿用 WooCommerce 默认/);
 
-    // Turn back on -> PL & DE and 仅指定国家 are still selected
+    // Turn back on -> auto-expands panel and PL & DE / 仅指定国家 are still selected
     splitBtn.click();
     await flush();
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(splitScopePanel.hidden, false);
     assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
     assert.equal(document.querySelector('.oyiso-cf-split-countries-panel').hidden, false);
 

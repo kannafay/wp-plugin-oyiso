@@ -12351,6 +12351,46 @@ body.oyiso-welcome-open {
     cursor: not-allowed;
 }
 
+.oyiso-cf-feature-pill {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+}
+
+.oyiso-cf-feature-pill[data-active="true"] > .oyiso-cf-copy-toggle {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-right: 8px;
+}
+
+.oyiso-cf-feature-expand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 28px;
+    margin-left: -1px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--oyiso-color-primary) 32%, var(--oyiso-border));
+    border-radius: 0 var(--oyiso-radius-md) var(--oyiso-radius-md) 0;
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-cf-feature-expand:hover {
+    background: color-mix(in srgb, var(--oyiso-color-primary) 16%, var(--oyiso-bg));
+}
+
+.oyiso-cf-feature-chevron {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-cf-feature-expand[data-open="true"] .oyiso-cf-feature-chevron {
+    transform: rotate(180deg);
+}
+
 .oyiso-cf-dot {
     width: 6px;
     height: 6px;
