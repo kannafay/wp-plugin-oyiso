@@ -189,6 +189,36 @@ try {
         ],
     ]);
     $check(Oyiso_WC_Checkout_Form::getPhoneFormat() === 'local', 'getPhoneFormat must return local when configured.');
+    $_POST['billing_country'] = 'PL';
+    $classicLocalPhone = Oyiso_WC_Checkout_Form::checkoutFields([
+        'billing' => ['billing_phone' => ['label' => 'Phone', 'placeholder' => '']],
+        'shipping' => [],
+        'order' => [],
+    ]);
+    unset($_POST['billing_country']);
+    $check(($classicLocalPhone['billing']['billing_phone']['placeholder'] ?? '') === '512 345 678', 'Phone validation must auto-fill local country placeholder when custom placeholder is empty.');
+
+    update_option('oyiso', [
+        'oyiso_wc_checkout_form_enabled' => true,
+        'oyiso_wc_checkout_form_core_fields' => [
+            'phone' => ['mode' => 'required', 'label' => '', 'placeholder' => 'Custom phone hint', 'validate_format' => true, 'phone_format' => 'local'],
+        ],
+    ]);
+    $_POST['billing_country'] = 'PL';
+    $classicCustomPhone = Oyiso_WC_Checkout_Form::checkoutFields([
+        'billing' => ['billing_phone' => ['label' => 'Phone', 'placeholder' => '']],
+        'shipping' => [],
+        'order' => [],
+    ]);
+    unset($_POST['billing_country']);
+    $check(($classicCustomPhone['billing']['billing_phone']['placeholder'] ?? '') === 'Custom phone hint', 'Custom phone placeholder must override auto-placeholder.');
+
+    update_option('oyiso', [
+        'oyiso_wc_checkout_form_enabled' => true,
+        'oyiso_wc_checkout_form_core_fields' => [
+            'phone' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true, 'phone_format' => 'local'],
+        ],
+    ]);
     $postedLocal = Oyiso_WC_Checkout_Form::normalizeClassicPostedData(['billing_country' => 'PL', 'billing_phone' => '+48 512 345 678']);
     $check($postedLocal['billing_phone'] === '512345678', 'Classic checkout local mode must normalize +48 phone to 9 local digits.');
     $localForeignErr = new WP_Error();

@@ -654,6 +654,7 @@ test('checkout-form.js local phoneFormat strips country code and validates local
             length: els.length,
             0: els[0],
             val(v) { if (v === undefined) return els[0]?.value ?? ''; els.forEach(e => { e.value = v; }); return api; },
+            attr(k, v) { if (v === undefined) return els[0]?.getAttribute(k); els.forEach(e => e.setAttribute(k, v)); return api; },
             on(ev, matchSel, fn) {
                 const handler = typeof matchSel === 'function' ? matchSel : fn;
                 const selector = typeof matchSel === 'string' ? matchSel : null;
@@ -672,6 +673,7 @@ test('checkout-form.js local phoneFormat strips country code and validates local
     window.oyisoCheckoutForm = {
         phoneValidation: true,
         phoneFormat: 'local',
+        phoneAutoPlaceholder: true,
         phoneRules: {
             PL: { d: '48', t: '', lt: '', min: 9, max: 9, ex: '512 345 678' },
             AU: { d: '61', t: '0', lt: '0', min: 9, max: 9, ex: '0412 345 678' },
@@ -686,16 +688,21 @@ test('checkout-form.js local phoneFormat strips country code and validates local
     const phone = document.getElementById('billing_phone');
     const country = document.getElementById('billing_country');
 
+    assert.equal(phone.getAttribute('placeholder'), '512 345 678', 'PL local mode must auto-fill PL local placeholder');
     phone.value = '+48 512 345 678';
     phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
     assert.equal(phone.value, '512345678', 'PL local mode must strip +48 to 9 digits');
 
     country.value = 'AU';
+    country.dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.equal(phone.getAttribute('placeholder'), '0412 345 678', 'switching to AU must update phone placeholder to AU local example');
     phone.value = '+61 412 345 678';
     phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
     assert.equal(phone.value, '0412345678', 'AU local mode must convert +61 to leading 0');
 
     country.value = 'HU';
+    country.dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.equal(phone.getAttribute('placeholder'), '06 20 123 4567', 'switching to HU must update phone placeholder to HU local example');
     phone.value = '+36 20 123 4567';
     phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
     assert.equal(phone.value, '06201234567', 'HU local mode must convert +36 to leading 06');

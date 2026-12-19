@@ -19,6 +19,7 @@
 
     var phoneEnabled = Boolean(cfg.phoneValidation);
     var phoneFormat = cfg.phoneFormat === 'local' ? 'local' : 'international';
+    var phoneAutoPlaceholder = Boolean(cfg.phoneAutoPlaceholder);
     var phoneRules = (cfg.phoneRules && typeof cfg.phoneRules === 'object') ? cfg.phoneRules : {};
     var phoneErrorTemplate = typeof cfg.phoneErrorTemplate === 'string' && cfg.phoneErrorTemplate
         ? cfg.phoneErrorTemplate
@@ -30,6 +31,7 @@
         : (phoneFormat === 'local' ? '555 234 5678' : '+1 555 234 5678');
 
     var postcodeEnabled = Boolean(cfg.postcodeValidation);
+    var postcodeAutoPlaceholder = Boolean(cfg.postcodeAutoPlaceholder);
     var postcodeRules = (cfg.postcodeRules && typeof cfg.postcodeRules === 'object') ? cfg.postcodeRules : {};
     var postcodeErrorTemplate = typeof cfg.postcodeErrorTemplate === 'string' && cfg.postcodeErrorTemplate
         ? cfg.postcodeErrorTemplate
@@ -161,10 +163,13 @@
         return /^\d{7,15}$/.test(normalized);
     }
 
-    function getPhoneError(country) {
+    function getPhoneExample(country) {
         var rule = getPhoneRule(country);
-        var example = (rule && rule.ex) ? rule.ex : defaultPhoneExample;
-        return phoneErrorTemplate.replace('%s', example);
+        return (rule && rule.ex) ? rule.ex : defaultPhoneExample;
+    }
+
+    function getPhoneError(country) {
+        return phoneErrorTemplate.replace('%s', getPhoneExample(country));
     }
 
     function getPostcodeRule(country) {
@@ -232,10 +237,32 @@
         return /^[A-Z0-9][A-Z0-9\s-]{1,10}[A-Z0-9]$/.test(normalized);
     }
 
-    function getPostcodeError(country) {
+    function getPostcodeExample(country) {
         var rule = getPostcodeRule(country);
-        var example = (rule && rule.ex) ? rule.ex : defaultPostcodeExample;
-        return postcodeErrorTemplate.replace('%s', example);
+        return (rule && rule.ex) ? rule.ex : defaultPostcodeExample;
+    }
+
+    function getPostcodeError(country) {
+        return postcodeErrorTemplate.replace('%s', getPostcodeExample(country));
+    }
+
+    function updateClassicPlaceholders() {
+        if ((!phoneAutoPlaceholder && !postcodeAutoPlaceholder) || !$) return;
+        ['billing', 'shipping'].forEach(function (group) {
+            var country = $('#' + group + '_country').val() || '';
+            if (phoneAutoPlaceholder) {
+                var $phone = $('#' + group + '_phone');
+                if ($phone.length) {
+                    $phone.attr('placeholder', getPhoneExample(country));
+                }
+            }
+            if (postcodeAutoPlaceholder) {
+                var $postcode = $('#' + group + '_postcode');
+                if ($postcode.length) {
+                    $postcode.attr('placeholder', getPostcodeExample(country));
+                }
+            }
+        });
     }
 
     function applyOrderNoteCopy() {
@@ -382,6 +409,7 @@
     function boot() {
         applyOrderNoteCopy();
         updateClassicSplitLayout();
+        updateClassicPlaceholders();
 
         var checkoutRoot = document.querySelector('.wp-block-woocommerce-checkout') || document.body;
         if ((cfg.orderNoteLabel || cfg.orderNotePlaceholder) && checkoutRoot && typeof MutationObserver === 'function') {
@@ -392,9 +420,13 @@
 
         if (!$) return;
 
-        if (addressSplit) {
-            $(document.body).on('country_to_state_changed updated_checkout', updateClassicSplitLayout);
-            $(document).on('change', '#billing_country, #shipping_country', updateClassicSplitLayout);
+        if (addressSplit || phoneAutoPlaceholder || postcodeAutoPlaceholder) {
+            var syncClassic = function () {
+                updateClassicSplitLayout();
+                updateClassicPlaceholders();
+            };
+            $(document.body).on('country_to_state_changed updated_checkout', syncClassic);
+            $(document).on('change', '#billing_country, #shipping_country', syncClassic);
         }
 
         if (phoneEnabled) {

@@ -1095,13 +1095,19 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             $splitEnabled = self::isAddressSplitEnabled();
             $splitCountries = $splitEnabled ? self::getAddressSplitCountries() : [];
             $splitPatches = $splitEnabled ? self::buildSplitLocalePatches($rules) : [];
-            if ($patches === [] && $splitPatches === []) {
+            $postcodeAutoPlaceholder = self::isPostcodeValidationEnabled()
+                && trim((string) ($rules['postcode']['placeholder'] ?? '')) === '';
+            $postcodeRules = $postcodeAutoPlaceholder ? self::postcodeCountryRules() : [];
+            if ($patches === [] && $splitPatches === [] && !$postcodeAutoPlaceholder) {
                 return $locales;
             }
 
             $countryCodes = array_keys($locales);
             if ($splitCountries !== []) {
                 $countryCodes = array_merge($countryCodes, $splitCountries);
+            }
+            if ($postcodeRules !== []) {
+                $countryCodes = array_merge($countryCodes, array_keys($postcodeRules));
             }
             if (function_exists('WC') && WC() && WC()->countries) {
                 $countryCodes = array_merge(
@@ -1118,7 +1124,8 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 }
                 $upper = strtoupper(trim($code));
                 $applySplit = $splitEnabled && ($splitCountries === [] || in_array($upper, $splitCountries, true));
-                if ($patches === [] && !$applySplit) {
+                $applyPostcodePlaceholder = $postcodeAutoPlaceholder && isset($postcodeRules[$upper]);
+                if ($patches === [] && !$applySplit && !$applyPostcodePlaceholder) {
                     continue;
                 }
                 $entry = is_array($locales[$code] ?? null) ? $locales[$code] : [];
@@ -1131,6 +1138,10 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                         $existing = is_array($entry[$fieldKey] ?? null) ? $entry[$fieldKey] : [];
                         $entry[$fieldKey] = array_replace($existing, $patch);
                     }
+                }
+                if ($applyPostcodePlaceholder) {
+                    $existingPostcode = is_array($entry['postcode'] ?? null) ? $entry['postcode'] : [];
+                    $entry['postcode'] = array_replace($existingPostcode, ['placeholder' => $postcodeRules[$upper]['example']]);
                 }
                 $locales[$code] = $entry;
             }
@@ -1196,6 +1207,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
             $rules = self::getCoreFieldRules();
             $splitAddress = self::isAddressSplitEnabled();
+            $phoneAutoPlaceholder = self::isPhoneValidationEnabled()
+                && trim((string) ($rules['phone']['placeholder'] ?? '')) === '';
+            $phoneFormat = $phoneAutoPlaceholder ? self::getPhoneFormat() : 'international';
+            $postcodeAutoPlaceholder = self::isPostcodeValidationEnabled()
+                && trim((string) ($rules['postcode']['placeholder'] ?? '')) === '';
             $address1Rule = $rules['address_1'] ?? [];
             $address1Required = ($address1Rule['mode'] ?? 'default') !== 'optional';
             $customStreetLabel = is_string($address1Rule['label'] ?? null) ? trim($address1Rule['label']) : '';
@@ -1227,8 +1243,8 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     }
                 }
 
-                if ($splitAddress) {
-                    $country = '';
+                $country = '';
+                if ($splitAddress || $phoneAutoPlaceholder || $postcodeAutoPlaceholder) {
                     if (isset($_POST[$group . '_country']) && is_scalar($_POST[$group . '_country'])) {
                         $country = trim(sanitize_text_field((string) $_POST[$group . '_country']));
                     } elseif (function_exists('WC') && WC() && WC()->customer && method_exists(WC()->customer, 'get_' . $group . '_country')) {
@@ -1236,6 +1252,17 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     } elseif (function_exists('WC') && WC() && WC()->countries && method_exists(WC()->countries, 'get_base_country')) {
                         $country = (string) WC()->countries->get_base_country();
                     }
+                }
+
+                if ($phoneAutoPlaceholder && isset($fields[$group][$group . '_phone']) && is_array($fields[$group][$group . '_phone'])) {
+                    $fields[$group][$group . '_phone']['placeholder'] = self::phoneExampleForCountry($country, $phoneFormat);
+                }
+
+                if ($postcodeAutoPlaceholder && isset($fields[$group][$group . '_postcode']) && is_array($fields[$group][$group . '_postcode'])) {
+                    $fields[$group][$group . '_postcode']['placeholder'] = self::postcodeExampleForCountry($country);
+                }
+
+                if ($splitAddress) {
                     $splitForGroup = self::isAddressSplitForCountry($country);
 
                     $addrKey = $group . '_address_1';
@@ -2473,6 +2500,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 'houseFieldKey' => self::HOUSE_FIELD,
                 'phoneValidation' => $phoneValidation,
                 'phoneFormat' => $phoneFormat,
+                'phoneAutoPlaceholder' => $phoneValidation && trim((string) ($rules['phone']['placeholder'] ?? '')) === '',
                 'phoneRules' => $compactPhoneRules,
                 'phoneErrorTemplate' => $phoneFormat === 'local'
                     ? (function_exists('oyiso_t')
@@ -2483,6 +2511,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                         : 'Please enter a valid phone number with country code, e.g. %s.'),
                 'defaultPhoneExample' => $phoneFormat === 'local' ? '555 234 5678' : '+1 555 234 5678',
                 'postcodeValidation' => $postcodeValidation,
+                'postcodeAutoPlaceholder' => $postcodeValidation && trim((string) ($rules['postcode']['placeholder'] ?? '')) === '',
                 'postcodeRules' => $compactPostcodeRules,
                 'postcodeErrorTemplate' => function_exists('oyiso_t')
                     ? oyiso_t('Please enter a valid postcode, e.g. %s.')
