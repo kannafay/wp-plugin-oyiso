@@ -894,3 +894,7 @@ msgstr "Az ellenőrzés sikertelen. Kérjük, kattintson újra az ellenőrzéshe
 msgid "Incorrect verification code. Please try again."
 msgstr "Hibás ellenőrző kód. Kérjük, próbálja újra."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1429 src/plugin-extensions/woocommerce-checkout-form/index.php:1609
+msgid "Please enter a valid phone number with country code, e.g. %s."
+msgstr "Kérjük, adjon meg érvényes telefonszámot országkóddal, pl. %s."
+

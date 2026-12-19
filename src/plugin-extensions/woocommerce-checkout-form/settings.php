@@ -27,6 +27,16 @@ function oyiso_wc_checkout_form_migrate_settings(): void
             $polandEnabled = array_key_exists($legacy, $countries)
                 ? !empty($countries[$legacy]) : !empty($options[$legacy]);
             $options[$selection] = $polandEnabled ? ['PL'] : [];
+            if ($polandEnabled && !array_key_exists(Oyiso_WC_Checkout_Form::OPTION_CORE_FIELDS, $options)) {
+                $options[Oyiso_WC_Checkout_Form::OPTION_CORE_FIELDS] = [
+                    'phone' => [
+                        'mode' => 'required',
+                        'label' => '',
+                        'placeholder' => '',
+                        'validate_format' => true,
+                    ],
+                ];
+            }
             $dirty = true;
         }
     }

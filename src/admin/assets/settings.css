@@ -12346,7 +12346,8 @@ body.oyiso-welcome-open {
 }
 
 .oyiso-cf-copy-toggle[data-open="true"],
-.oyiso-cf-copy-toggle[data-has-copy="true"] {
+.oyiso-cf-copy-toggle[data-has-copy="true"],
+.oyiso-cf-copy-toggle[data-active="true"] {
     border-color: color-mix(in srgb, var(--oyiso-color-primary) 32%, var(--oyiso-border));
     background: var(--oyiso-color-primary-soft);
     color: var(--oyiso-color-primary);

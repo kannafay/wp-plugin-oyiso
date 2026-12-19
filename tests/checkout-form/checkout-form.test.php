@@ -44,6 +44,11 @@ try {
     $migratedV1 = get_option('oyiso', []);
     $check(($migratedV1['oyiso_wc_checkout_form_countries'] ?? null) === ['PL'], 'v1 migration must convert poland switch to countries=[PL].');
     $check(($migratedV1['oyiso_wc_checkout_form_enabled'] ?? null) === true, 'v1 migration must auto-enable checkout form master switch.');
+    $check(
+        ($migratedV1['oyiso_wc_checkout_form_core_fields']['phone']['mode'] ?? '') === 'required'
+        && ($migratedV1['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true,
+        'v1 migration must migrate Poland phone requirement & format validation into core phone rules.'
+    );
 
     update_option('oyiso', ['oyiso_wc_checkout_form_countries' => ['PL']]);
     oyiso_wc_checkout_form_migrate_settings();
@@ -92,12 +97,13 @@ try {
     $check(($defaultAddr['company']['hidden'] ?? false) === true && ($defaultAddr['company']['required'] ?? true) === false, 'defaultAddressFields must hide company.');
     $check(($defaultAddr['address_2']['label'] ?? '') === 'Apt / Suite' && ($defaultAddr['address_2']['label_class'] ?? null) === [], 'defaultAddressFields must apply custom label and strip screen-reader-text.');
 
-    // Locale priority: general core rules run at 20, Poland runs at 30
+    // Locale priority: general core rules run at 20, Poland runs at 30 (address-only, does not override phone)
     $locales = apply_filters('woocommerce_get_country_locale', ['US' => [], 'PL' => []]);
     $check(($locales['US']['company']['hidden'] ?? false) === true, 'US locale must inherit hidden company.');
     $check(($locales['US']['phone']['label'] ?? '') === 'Mobile' && ($locales['US']['phone']['required'] ?? false) === true, 'US locale must inherit custom phone label & required.');
     $check(($locales['PL']['company']['hidden'] ?? false) === true, 'PL locale must still inherit hidden company.');
-    $check(($locales['PL']['phone']['label'] ?? '') === 'Telefon komórkowy', 'Poland preset (priority 30) must preserve Polish phone label over general core rule.');
+    $check(($locales['PL']['phone']['label'] ?? '') === 'Mobile', 'Poland preset must not hijack general phone field label.');
+    $check(($locales['PL']['postcode']['placeholder'] ?? '') === '00-000', 'Poland preset (priority 30) must apply Polish postcode formatting.');
 
     // Order notes hidden in Classic + Blocks
     $check(apply_filters('woocommerce_enable_order_notes_field', true) === false, 'Order notes filter must disable Classic notes when hidden.');
@@ -120,6 +126,53 @@ try {
     ]);
     $check(($classicNotes['order']['order_comments']['label'] ?? '') === 'Delivery instructions', 'Classic order_comments must use custom label.');
     $check(($classicNotes['order']['order_comments']['placeholder'] ?? '') === 'Gate code', 'Classic order_comments must use custom placeholder.');
+
+    // 3b. Universal international phone normalization & validation (all countries)
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('512 345 678', 'PL') === '+48512345678', 'PL local 9-digit phone must normalize to +48.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('481 234 567', 'PL') === '+48481234567', 'PL local 9-digit number starting with 48 must still prepend +48.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('48 512 345 678', 'PL') === '+48512345678', 'PL 11-digit phone with 48 prefix must normalize to +48.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('0412 345 678', 'AU') === '+61412345678', 'AU local 04xx phone must strip trunk 0 and prepend +61.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+61 (0)412 345 678', 'AU') === '+61412345678', 'AU +61 (0) phone must strip redundant trunk 0.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('601 123 456', 'CZ') === '+420601123456', 'CZ local phone must normalize to +420.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('06 20 123 4567', 'HU') === '+36201234567', 'HU local 06 phone must strip trunk 06 and prepend +36.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('0712 345 678', 'RO') === '+40712345678', 'RO local 07xx phone must strip trunk 0 and prepend +40.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('(555) 234-5678', 'US') === '+15552345678', 'US 10-digit phone must normalize to +1.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('1-555-234-5678', 'US') === '+15552345678', 'US 11-digit phone with leading 1 must normalize to +1.');
+    $check(Oyiso_WC_Checkout_Form::isValidPhone('0412 345 678', 'AU'), 'Valid AU mobile must pass.');
+    $check(!Oyiso_WC_Checkout_Form::isValidPhone('0412 345 67', 'AU'), 'Too-short AU mobile must fail.');
+    $check(Oyiso_WC_Checkout_Form::isValidPhone('+49 170 1234567', 'PL'), 'Cross-border E.164 phone must pass when shipping to PL.');
+    $check(!Oyiso_WC_Checkout_Form::isValidPhone('51234', 'PL'), 'Too-short PL number must fail.');
+    $check(!Oyiso_WC_Checkout_Form::isValidPhone('abc123456', 'PL'), 'Alphabetic phone must fail.');
+    $check(Oyiso_WC_Checkout_Form::isValidPhone('+679 9123456', 'FJ') && Oyiso_WC_Checkout_Form::isValidPhone('9123456', 'FJ') && !Oyiso_WC_Checkout_Form::isValidPhone('123', 'FJ'), 'Unlisted country must validate via E.164 or 7-15 digits.');
+
+    // Classic phone normalization & validation gated by phone.validate_format
+    update_option('oyiso', [
+        'oyiso_wc_checkout_form_enabled' => true,
+        'oyiso_wc_checkout_form_core_fields' => [
+            'phone' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true],
+        ],
+    ]);
+    $check(Oyiso_WC_Checkout_Form::isPhoneValidationEnabled(), 'Phone format validation must be active when phone.validate_format=true.');
+    $postedPhone = Oyiso_WC_Checkout_Form::normalizeClassicPostedPhone([
+        'billing_country' => 'AU',
+        'billing_phone' => '0412 345 678',
+    ]);
+    $check($postedPhone['billing_phone'] === '+61412345678', 'Classic posted phone must normalize for AU.');
+    $phoneErr = new WP_Error();
+    Oyiso_WC_Checkout_Form::validateClassicPhone(['billing_country' => 'CZ', 'billing_phone' => '12345'], $phoneErr);
+    $check(in_array('billing_phone_validation', $phoneErr->get_error_codes(), true), 'Classic phone validation must reject invalid CZ phone.');
+    $phoneOk = new WP_Error();
+    Oyiso_WC_Checkout_Form::validateClassicPhone(['billing_country' => 'CZ', 'billing_phone' => '601 123 456'], $phoneOk);
+    $check(!$phoneOk->has_errors(), 'Classic phone validation must accept valid CZ phone.');
+
+    // Hidden phone must suppress format validation
+    update_option('oyiso', [
+        'oyiso_wc_checkout_form_enabled' => true,
+        'oyiso_wc_checkout_form_core_fields' => [
+            'phone' => ['mode' => 'hidden', 'label' => '', 'placeholder' => '', 'validate_format' => true],
+        ],
+    ]);
+    $check(!Oyiso_WC_Checkout_Form::isPhoneValidationEnabled(), 'Hidden phone must disable phone format validation.');
 
     // 4. Custom fields validation, sanitization, Classic Checkout & Blocks API
     $check(Oyiso_WC_Checkout_Form::validateCustomFields([['label' => '', 'key' => 'x', 'type' => 'text']]) !== '', 'Empty label must fail validation.');
@@ -277,6 +330,12 @@ try {
     $badMode = $patch(['oyiso_wc_checkout_form_core_fields' => ['first_name' => ['mode' => 'hidden']]]);
     $check($badMode->get_status() === 400, 'REST PATCH must reject hiding non-hideable first_name.');
 
+    $badValidateField = $patch(['oyiso_wc_checkout_form_core_fields' => ['company' => ['mode' => 'optional', 'validate_format' => true]]]);
+    $check($badValidateField->get_status() === 400, 'REST PATCH must reject validate_format on non-phone core fields.');
+
+    $badValidateType = $patch(['oyiso_wc_checkout_form_core_fields' => ['phone' => ['mode' => 'required', 'validate_format' => 'yes']]]);
+    $check($badValidateType->get_status() === 400, 'REST PATCH must reject non-boolean validate_format on phone.');
+
     $badCustom = $patch(['oyiso_wc_checkout_form_custom_fields' => [['label' => 'Bad', 'key' => 'street', 'type' => 'text']]]);
     $check($badCustom->get_status() === 400, 'REST PATCH must reject reserved custom field key.');
 
@@ -287,7 +346,7 @@ try {
         'oyiso_wc_checkout_form_enabled' => true,
         'oyiso_wc_checkout_form_core_fields' => [
             'company' => ['mode' => 'hidden', 'label' => '', 'placeholder' => ''],
-            'phone' => ['mode' => 'required', 'label' => 'Phone Number', 'placeholder' => '+48...'],
+            'phone' => ['mode' => 'required', 'label' => 'Phone Number', 'placeholder' => '+48...', 'validate_format' => true],
         ],
         'oyiso_wc_checkout_form_custom_fields' => [
             [
@@ -307,6 +366,7 @@ try {
     $savedData = $goodPatch->get_data();
     $check($savedData['oyiso_wc_checkout_form_enabled'] === true, 'REST response must return enabled=true.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['company']['mode'] ?? '') === 'hidden', 'REST response must return saved core field rule.');
+    $check(($savedData['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true, 'REST response must return saved phone.validate_format.');
     $check(($savedData['oyiso_wc_checkout_form_custom_fields'][0]['key'] ?? '') === 'vat_no', 'REST response must return saved custom field.');
     $check($savedData['oyiso_wc_checkout_form_countries'] === ['PL'], 'REST response must return saved countries.');
 

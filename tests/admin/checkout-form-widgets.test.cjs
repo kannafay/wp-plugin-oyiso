@@ -55,7 +55,7 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
                     fields: [
                         { key: 'first_name', label: '名字', group: 'address', modes: ['default', 'optional', 'required'], supportsPlaceholder: true },
                         { key: 'company', label: '公司名称', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true },
-                        { key: 'phone', label: '联系电话', group: 'contact', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true },
+                        { key: 'phone', label: '联系电话', group: 'contact', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
                         { key: 'order_comments', label: '订单备注', group: 'order', modes: ['default', 'optional', 'hidden'], supportsPlaceholder: true },
                     ],
                 },
@@ -86,7 +86,7 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [], countr
                 default: [],
                 widget_data: {
                     presets: [
-                        { code: 'PL', name: '波兰（PL）', summary: '波兰预设', tags: ['街道/门牌号拆分', 'XX-XXX 邮编', '+48 手机校验'] },
+                        { code: 'PL', name: '波兰（PL）', summary: '波兰预设', tags: ['街道/门牌号拆分', 'XX-XXX 邮编'] },
                     ],
                 },
             },
@@ -196,6 +196,15 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     const companyCopyBtn = document.querySelector('[aria-label="编辑公司名称文案"]');
     assert.equal(companyCopyBtn.disabled, true);
 
+    // Toggle phone format validation on and verify serialization
+    const validateBtn = document.querySelector('[aria-label="切换联系电话格式校验"]');
+    assert.ok(validateBtn, 'phone row should render 格式校验 button');
+    assert.equal(validateBtn.getAttribute('aria-pressed'), 'false');
+    validateBtn.click();
+    await flush();
+    assert.equal(validateBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(JSON.parse(coreInput.value).phone.validate_format, true);
+
     // Edit phone copy
     const phoneCopyBtn = document.querySelector('[aria-label="编辑联系电话文案"]');
     phoneCopyBtn.click();
@@ -213,6 +222,15 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     const parsed2 = JSON.parse(coreInput.value);
     assert.equal(parsed2.phone.label, 'Mobile Phone');
     assert.equal(parsed2.phone.placeholder, '+48 512 345 678');
+    assert.equal(parsed2.phone.validate_format, true);
+
+    // Hiding phone disables and clears format validation
+    const phoneGroup = document.querySelector('[aria-label="联系电话显示状态"]');
+    const phoneHideBtn = [...phoneGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '隐藏');
+    phoneHideBtn.click();
+    await flush();
+    assert.equal(validateBtn.disabled, true);
+    assert.equal(JSON.parse(coreInput.value).phone.validate_format, undefined);
 
     // Revert button should appear and restore empty rules
     const revertBtn = document.querySelector('.oyiso-settings-revert');
@@ -284,4 +302,119 @@ test('CheckoutFormCountriesWidget toggles Poland preset and serializes array cle
     plSwitch.click();
     await flush();
     assert.equal(countriesInput.value, '["PL"]');
+});
+
+test('checkout-form.js formats international phones on Classic blur and validates Blocks checkout across countries', async t => {
+    const checkoutFormJs = read('src/plugin-extensions/woocommerce-checkout-form/assets/checkout-form.js');
+    const dom = new JSDOM(`<!doctype html><html><body>
+        <form class="checkout">
+            <select id="billing_country"><option value="AU" selected>AU</option><option value="HU">HU</option><option value="PL">PL</option></select>
+            <input id="billing_phone" value="" />
+        </form>
+        <div class="wp-block-woocommerce-checkout">
+            <div class="wc-block-components-address-form" id="billing">
+                <input id="billing-phone" value="" />
+            </div>
+        </div>
+    </body></html>`, { url: 'http://vape.local/checkout/', runScripts: 'outside-only', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document } = window;
+
+    const $ = sel => {
+        const els = typeof sel === 'string'
+            ? Array.from(document.querySelectorAll(sel))
+            : sel ? (Array.isArray(sel) ? sel : [sel]) : [];
+        const api = {
+            length: els.length,
+            0: els[0],
+            val(v) { if (v === undefined) return els[0]?.value ?? ''; els.forEach(e => { e.value = v; }); return api; },
+            on(ev, matchSel, fn) {
+                const handler = typeof matchSel === 'function' ? matchSel : fn;
+                const selector = typeof matchSel === 'string' ? matchSel : null;
+                ev.split(/\s+/).forEach(name => {
+                    els.forEach(e => e.addEventListener(name, evt => {
+                        if (!selector || evt.target?.matches?.(selector)) handler.call(evt.target, evt);
+                    }, true));
+                });
+                return api;
+            },
+            trigger(ev) { els.forEach(e => e.dispatchEvent(new window.Event(ev, { bubbles: true }))); return api; },
+        };
+        return api;
+    };
+
+    const customerData = { billingAddress: { country: 'AU', phone: '' }, shippingAddress: { country: 'AU', phone: '' } };
+    const validationErrors = {};
+    let checkoutValidator = null;
+    const listeners = [];
+
+    window.jQuery = $;
+    window.wp = {
+        data: {
+            select(store) {
+                if (store === 'cart') return { getCustomerData: () => customerData };
+                if (store === 'validation') return { getValidationError: id => validationErrors[id] };
+                return {};
+            },
+            dispatch(store) {
+                if (store === 'cart') {
+                    return {
+                        setBillingAddress(patch) { Object.assign(customerData.billingAddress, patch); listeners.forEach(fn => fn()); },
+                        setShippingAddress(patch) { Object.assign(customerData.shippingAddress, patch); listeners.forEach(fn => fn()); },
+                    };
+                }
+                if (store === 'validation') {
+                    return {
+                        setValidationErrors(map) { Object.assign(validationErrors, map); },
+                        clearValidationError(id) { delete validationErrors[id]; },
+                    };
+                }
+                return {};
+            },
+            subscribe(fn) { listeners.push(fn); return () => {}; },
+        },
+    };
+    window.wc = {
+        wcBlocksData: { cartStore: 'cart', validationStore: 'validation' },
+        blocksCheckoutEvents: { checkoutEvents: { onCheckoutValidation(fn) { checkoutValidator = fn; } } },
+    };
+    window.oyisoCheckoutForm = {
+        phoneValidation: true,
+        phoneRules: {
+            AU: { d: '61', t: '0', min: 9, max: 9, ex: '+61 412 345 678' },
+            HU: { d: '36', t: '06', min: 8, max: 9, ex: '+36 20 123 4567' },
+            PL: { d: '48', t: '', min: 9, max: 9, ex: '+48 512 345 678' },
+        },
+        phoneErrorTemplate: 'Please enter a valid phone number with country code, e.g. %s.',
+        defaultPhoneExample: '+1 555 234 5678',
+    };
+
+    window.eval(checkoutFormJs);
+    await flush();
+
+    // Classic blur normalization for AU and HU
+    const phoneInput = document.getElementById('billing_phone');
+    const countrySelect = document.getElementById('billing_country');
+    phoneInput.value = '0412 345 678';
+    phoneInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phoneInput.value, '+61412345678', 'Classic AU blur should normalize to +61412345678');
+
+    countrySelect.value = 'HU';
+    phoneInput.value = '06 20 123 4567';
+    phoneInput.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phoneInput.value, '+36201234567', 'Classic HU blur should strip 06 trunk and normalize to +36201234567');
+
+    // Blocks checkout validation rejects bad AU phone with AU example, then clears when fixed
+    const blockPhone = document.getElementById('billing-phone');
+    blockPhone.value = '12345';
+    customerData.billingAddress.phone = '12345';
+    const invalidRes = checkoutValidator();
+    assert.equal(invalidRes?.type, 'error');
+    assert.match(invalidRes.validationErrors.billing_phone.message, /\+61 412 345 678/);
+
+    blockPhone.value = '0412 345 678';
+    blockPhone.dispatchEvent(new window.Event('focusout', { bubbles: true }));
+    assert.equal(customerData.billingAddress.phone, '+61412345678');
+    assert.equal(validationErrors.billing_phone, undefined, 'valid formatted phone must clear validation error');
 });

@@ -10,7 +10,6 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
         public const STREET = 'oyiso-checkout/street';
         public const HOUSE = 'oyiso-checkout/house-number';
         private const OPTION = 'oyiso_wc_poland_checkout_enabled';
-        private const PHONE_ERROR = 'Podaj prawidłowy numer telefonu z numerem kierunkowym, np. +48 512 345 678.';
 
         public static function init(): void
         {
@@ -72,7 +71,6 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                 'address_2' => ['label' => 'Numer mieszkania / lokalu', 'placeholder' => 'np. 5', 'required' => false, 'hidden' => false],
                 'postcode' => ['label' => 'Kod pocztowy', 'placeholder' => '00-000', 'priority' => 65],
                 'city' => ['label' => 'Miasto', 'priority' => 70],
-                'phone' => ['label' => 'Telefon komórkowy', 'placeholder' => '+48 512 345 678', 'required' => true, 'hidden' => false, 'priority' => 25],
                 self::STREET => ['priority' => 40],
                 self::HOUSE => ['priority' => 45],
             ]);
@@ -108,8 +106,6 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                     'address_2' => ['label' => 'Numer mieszkania / lokalu', 'label_class' => [], 'placeholder' => 'np. 5', 'required' => false, 'class' => ['form-row-last', 'address-field'], 'priority' => 56],
                     'postcode' => ['placeholder' => '00-000', 'class' => ['form-row-first', 'address-field'], 'priority' => 65],
                     'city' => ['class' => ['form-row-last', 'address-field'], 'priority' => 70],
-                    'phone' => ['label' => 'Telefon komórkowy', 'placeholder' => '+48 512 345 678', 'required' => $group === 'billing', 'priority' => 25],
-                    'email' => ['priority' => 30],
                     'country' => ['priority' => 40],
                 ];
                 foreach ($changes as $key => $change) {
@@ -163,7 +159,6 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                 // WooCommerce formats an empty PL postcode as "-" during validation.
                 $data[$group . '_oyiso_postcode'] = self::postcode(self::text($data[$group . '_postcode'] ?? ''));
                 $data[$group . '_postcode'] = $data[$group . '_oyiso_postcode'];
-                $data[$group . '_phone'] = self::phone(self::text($data[$group . '_phone'] ?? ''));
             }
             return $data;
         }
@@ -186,9 +181,8 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                     self::STREET => $data[$group . '_oyiso_street'] ?? '',
                     self::HOUSE => $data[$group . '_oyiso_house_number'] ?? '',
                     'postcode' => $data[$group . '_oyiso_postcode'] ?? $data[$group . '_postcode'] ?? '',
-                    'phone' => $data[$group . '_phone'] ?? '',
                 ];
-                self::validateAddress($address, $group, $errors, $group === 'billing');
+                self::validateAddress($address, $group, $errors);
             }
         }
 
@@ -285,7 +279,7 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                 foreach ($groups as $group) {
                     $address = $request->get_param($group . '_address');
                     if (is_array($address) && ($address['country'] ?? '') === 'PL') {
-                        self::validateAddress($address, $group, $errors, $group === 'billing');
+                        self::validateAddress($address, $group, $errors);
                     }
                 }
                 if ($errors->has_errors()) {
@@ -309,15 +303,11 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                     $setter = 'set_' . $group . '_postcode';
                     $object->$setter(self::postcode(self::text($address['postcode'])));
                 }
-                if (isset($address['phone'])) {
-                    $setter = 'set_' . $group . '_phone';
-                    $object->$setter(self::phone(self::text($address['phone'])));
-                }
             }
         }
 
         /** @param array<string, mixed> $address */
-        private static function validateAddress(array $address, string $group, WP_Error $errors, bool $requirePhone): void
+        private static function validateAddress(array $address, string $group, WP_Error $errors): void
         {
             $street = self::text($address[self::STREET] ?? '');
             $house = self::text($address[self::HOUSE] ?? '');
@@ -334,12 +324,6 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
                 self::addFieldError($errors, $group . '_postcode', 'Kod pocztowy jest wymaganym polem.', true);
             } elseif (!preg_match('/^\d{2}-\d{3}$/D', $postcode)) {
                 self::addFieldError($errors, $group . '_postcode', 'Podaj kod pocztowy w formacie XX-XXX.');
-            }
-            $phone = self::phone(self::text($address['phone'] ?? ''));
-            if ($requirePhone && $phone === '') {
-                self::addFieldError($errors, $group . '_phone', 'Telefon komórkowy jest wymaganym polem.', true);
-            } elseif ($phone !== '' && !self::validPhone($phone)) {
-                self::addFieldError($errors, $group . '_phone', self::PHONE_ERROR);
             }
         }
 
@@ -376,6 +360,9 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
 
         public static function phone(string $value): string
         {
+            if (class_exists('Oyiso_WC_Checkout_Form')) {
+                return Oyiso_WC_Checkout_Form::normalizePhone($value, 'PL');
+            }
             $compact = preg_replace('/[\s().-]+/u', '', $value) ?? $value;
             if (str_starts_with($compact, '00')) {
                 $compact = '+' . substr($compact, 2);
@@ -391,6 +378,9 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
 
         public static function validPhone(string $value): bool
         {
+            if (class_exists('Oyiso_WC_Checkout_Form')) {
+                return Oyiso_WC_Checkout_Form::isValidPhone($value, 'PL');
+            }
             return str_starts_with($value, '+48')
                 ? (bool) preg_match('/^\+48\d{9}$/D', $value)
                 : (bool) preg_match('/^\+[1-9]\d{6,14}$/D', $value);
@@ -410,13 +400,9 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
             wp_enqueue_style('oyiso-poland-checkout', plugins_url('assets/checkout.css', __FILE__), [], (string) filemtime(__DIR__ . '/assets/checkout.css'));
             $deps = ['jquery'];
             if (has_block('woocommerce/checkout')) {
-                $deps = array_merge($deps, ['wp-data', 'wc-blocks-data-store', 'wc-blocks-checkout-events']);
+                $deps = array_merge($deps, ['wp-data', 'wc-blocks-data-store']);
             }
             wp_enqueue_script('oyiso-poland-checkout', plugins_url('assets/checkout.js', __FILE__), $deps, (string) filemtime(__DIR__ . '/assets/checkout.js'), true);
-            wp_localize_script('oyiso-poland-checkout', 'oyisoPolandCheckout', [
-                'otherPhoneRequired' => get_option('woocommerce_checkout_phone_field') === 'required',
-                'phoneError' => self::PHONE_ERROR,
-            ]);
         }
     }
 

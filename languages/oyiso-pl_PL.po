@@ -894,3 +894,7 @@ msgstr "Weryfikacja nie powiodła się. Kliknij ponownie, aby zweryfikować."
 msgid "Incorrect verification code. Please try again."
 msgstr "Nieprawidłowy kod weryfikacyjny. Spróbuj ponownie."
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1429 src/plugin-extensions/woocommerce-checkout-form/index.php:1609
+msgid "Please enter a valid phone number with country code, e.g. %s."
+msgstr "Podaj prawidłowy numer telefonu z numerem kierunkowym, np. %s."
+

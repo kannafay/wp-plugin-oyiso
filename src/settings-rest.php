@@ -533,7 +533,7 @@ final class Oyiso_Settings_REST
             return Oyiso_WC_Checkout_Form::isEnabled($options);
         }
         if ($key === self::CHECKOUT_FORM_CORE_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
-            return Oyiso_WC_Checkout_Form::sanitizeCoreFields($options[$key] ?? []);
+            return Oyiso_WC_Checkout_Form::getCoreFieldRules($options);
         }
         if ($key === self::CHECKOUT_FORM_CUSTOM_FIELDS && class_exists('Oyiso_WC_Checkout_Form')) {
             return Oyiso_WC_Checkout_Form::sanitizeCustomFields($options[$key] ?? []);
@@ -868,7 +868,11 @@ final class Oyiso_Settings_REST
                     return new WP_Error('oyiso_settings_invalid_value', '字段配置必须为对象。', ['status' => 400, 'param' => $path . '.' . $fieldKey]);
                 }
                 $entryVars = get_object_vars($entry);
+                $supportsValidation = !empty($defs[$fieldKey]['supportsFormatValidation']);
                 $allowedEntryKeys = ['mode' => true, 'label' => true, 'placeholder' => true];
+                if ($supportsValidation) {
+                    $allowedEntryKeys['validate_format'] = true;
+                }
                 foreach (array_keys($entryVars) as $k) {
                     if (!isset($allowedEntryKeys[$k])) {
                         return new WP_Error('oyiso_settings_unknown_field', '核心字段配置包含不支持的属性：' . $k, ['status' => 400, 'param' => $path . '.' . $fieldKey . '.' . $k]);
@@ -886,11 +890,18 @@ final class Oyiso_Settings_REST
                 if (!is_string($placeholder)) {
                     return new WP_Error('oyiso_settings_invalid_value', 'placeholder 必须为字符串。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.placeholder']);
                 }
-                $normalized[$fieldKey] = [
+                $entryNormalized = [
                     'mode' => $mode,
                     'label' => $label,
                     'placeholder' => $placeholder,
                 ];
+                if ($supportsValidation && array_key_exists('validate_format', $entryVars)) {
+                    if (!is_bool($entryVars['validate_format'])) {
+                        return new WP_Error('oyiso_settings_invalid_value', 'validate_format 必须为布尔值。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.validate_format']);
+                    }
+                    $entryNormalized['validate_format'] = $entryVars['validate_format'];
+                }
+                $normalized[$fieldKey] = $entryNormalized;
             }
             return class_exists('Oyiso_WC_Checkout_Form')
                 ? Oyiso_WC_Checkout_Form::sanitizeCoreFields($normalized)

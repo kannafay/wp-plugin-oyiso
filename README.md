@@ -61,7 +61,7 @@
 | 结账弹窗配置 | `oyiso_wc_checkout_maintenance_options` | 对象：`mode`（`block` 下单维护拦截 / `confirm` 下单前二次确认）、`template`（`default`/`minimal`/`soft`/`sheet`/`editorial`/`banner`/`outline`/`compact`）、`theme`（`light`/`dark`）、`accent_mode`（`follow`/`custom`）、`accent`（HEX 色值）、`title`、`message`、`button`、`confirm_title`、`confirm_message`、`confirm_button`、`confirm_cancel_button` |
 | 运输维护开关 | `oyiso_wc_shipping_maintenance_enabled` | 布尔值 |
 | 运输维护规则 | `oyiso_wc_shipping_maintenance_rules` | 对象数组：`{ method, enabled, mode: "hide"\|"disabled", message }` |
-| 结账表单定制 | `oyiso_wc_checkout_form_enabled`、`oyiso_wc_checkout_form_core_fields`、`oyiso_wc_checkout_form_custom_fields`、`oyiso_wc_checkout_form_countries` | 开关为布尔值；核心字段为字段规则对象、额外字段为自定义字段数组、国家预设为国家代码数组（如 `["PL"]`） |
+| 结账表单定制 | `oyiso_wc_checkout_form_enabled`、`oyiso_wc_checkout_form_core_fields`、`oyiso_wc_checkout_form_custom_fields`、`oyiso_wc_checkout_form_countries` | 开关为布尔值；核心字段为字段规则对象（`phone` 支持 `validate_format` 国际格式校验）、额外字段为自定义字段数组、国家预设为国家代码数组（如 `["PL"]`） |
 | 订单通知开关与格式 | `woo_notify`、`woo_new_order_email_html_archive`、`woo_new_order_email_image_format` | 前两项为布尔值，图片格式为 `png`/`jpeg`（密钥与接收端不通过 API 暴露） |
 
 #### 编辑器、扩展与浏览量

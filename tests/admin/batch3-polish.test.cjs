@@ -70,7 +70,7 @@ test('editor-switcher supports ArrowDown/ArrowUp/Escape keyboard navigation and 
     assert.equal(document.activeElement, caret, 'Escape closes menu and restores focus to trigger');
 });
 
-test('poland-checkout restores original non-Polish phone label without injecting Polish (opcjonalnie)', t => {
+test('poland-checkout leaves phone untouched and restores original non-Polish address labels cleanly', t => {
     const script = fs.readFileSync(path.join(root, 'src/plugin-extensions/woocommerce-poland-checkout/assets/checkout.js'), 'utf8');
     const dom = new JSDOM(`<!doctype html><html><body>
         <div class="woocommerce-billing-fields__field-wrapper">
@@ -132,24 +132,25 @@ test('poland-checkout restores original non-Polish phone label without injecting
         return api;
     };
     window.jQuery = $;
-    window.oyisoPolandCheckout = { otherPhoneRequired: false, phoneError: 'err' };
     vm.runInContext(script, dom.getInternalVMContext(), { filename: 'checkout.js' });
 
     const phoneLabel = () => document.querySelector('#billing_phone_field label').innerHTML;
-    assert.match(phoneLabel(), /\(optional\)/, 'non-Polish country preserves English (optional) label on load');
-    assert.doesNotMatch(phoneLabel(), /opcjonalnie/, 'must never inject Polish (opcjonalnie) for US');
+    const addrLabel = () => document.querySelector('#billing_address_1_field label').innerHTML;
+    assert.match(phoneLabel(), /\(optional\)/, 'non-Polish country preserves English (optional) phone label');
 
-    // Switch to PL -> required Polish asterisk
+    // Switch to PL -> street switches to Ulica while phone label remains untouched
     const country = document.getElementById('billing_country');
     country.value = 'PL';
     country.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.match(phoneLabel(), /wymagane/);
+    assert.match(addrLabel(), /Ulica/);
+    assert.match(phoneLabel(), /\(optional\)/, 'Poland preset must leave phone field label untouched');
+    assert.doesNotMatch(phoneLabel(), /opcjonalnie/);
 
-    // Switch back to US -> original English label restored verbatim
+    // Switch back to US -> original English address label & placeholder restored verbatim
     country.value = 'US';
     country.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.match(phoneLabel(), /\(optional\)/);
-    assert.doesNotMatch(phoneLabel(), /opcjonalnie/);
+    assert.match(addrLabel(), /Street address/);
+    assert.equal(document.getElementById('billing_address_1').getAttribute('placeholder'), 'House number and street name');
 });
 
 test('Batch 3 CSS & PHP contracts: mobile sticky top, live-card exclusion, z-index & admin-default product table', () => {

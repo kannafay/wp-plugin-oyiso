@@ -7,6 +7,7 @@ import {
     Globe,
     Plus,
     RotateCcw,
+    ShieldCheck,
     SlidersHorizontal,
     Trash2,
     Type,
@@ -136,8 +137,12 @@ function normalizeCoreRules(raw, definitions) {
         const mode = typeof entry.mode === 'string' && allowedModes.includes(entry.mode) ? entry.mode : 'default';
         const label = typeof entry.label === 'string' ? entry.label.slice(0, 120) : '';
         const placeholder = typeof entry.placeholder === 'string' ? entry.placeholder.slice(0, 160) : '';
-        if (mode === 'default' && !label.trim() && !placeholder.trim()) continue;
-        map[def.key] = { mode, label, placeholder };
+        const supportsValidation = Boolean(def.supportsFormatValidation);
+        const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
+        if (mode === 'default' && !label.trim() && !placeholder.trim() && !validateFormat) continue;
+        map[def.key] = supportsValidation
+            ? { mode, label, placeholder, validate_format: validateFormat }
+            : { mode, label, placeholder };
     }
     return map;
 }
@@ -150,8 +155,14 @@ function serializeCoreRules(rules, definitions) {
         const mode = entry.mode || 'default';
         const label = (entry.label || '').trim();
         const placeholder = (entry.placeholder || '').trim();
-        if (mode === 'default' && !label && !placeholder) continue;
-        out[def.key] = { mode, label, placeholder };
+        const supportsValidation = Boolean(def.supportsFormatValidation);
+        const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
+        if (mode === 'default' && !label && !placeholder && !validateFormat) continue;
+        const item = { mode, label, placeholder };
+        if (supportsValidation && validateFormat) {
+            item.validate_format = true;
+        }
+        out[def.key] = item;
     }
     return JSON.stringify(out);
 }
@@ -314,10 +325,15 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     }
 
     function updateField(key, patch) {
-        const current = rules[key] || { mode: 'default', label: '', placeholder: '' };
+        const def = definitions.find(item => item.key === key);
+        const supportsValidation = Boolean(def?.supportsFormatValidation);
+        const current = rules[key] || { mode: 'default', label: '', placeholder: '', validate_format: false };
         const updated = { ...current, ...patch };
+        if (!supportsValidation || updated.mode === 'hidden') {
+            updated.validate_format = false;
+        }
         const next = { ...rules };
-        if (updated.mode === 'default' && !updated.label.trim() && !updated.placeholder.trim()) {
+        if (updated.mode === 'default' && !updated.label.trim() && !updated.placeholder.trim() && !updated.validate_format) {
             delete next[key];
         } else {
             next[key] = updated;
@@ -355,10 +371,11 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
 
             <div className="oyiso-cf-core-list" role="list">
                 {definitions.map(def => {
-                    const entry = rules[def.key] || { mode: 'default', label: '', placeholder: '' };
+                    const entry = rules[def.key] || { mode: 'default', label: '', placeholder: '', validate_format: false };
                     const isHidden = entry.mode === 'hidden';
                     const hasCopy = Boolean(entry.label.trim() || entry.placeholder.trim());
-                    const isCustomized = entry.mode !== 'default' || hasCopy;
+                    const hasFormatValidation = Boolean(def.supportsFormatValidation && !isHidden && entry.validate_format);
+                    const isCustomized = entry.mode !== 'default' || hasCopy || hasFormatValidation;
                     const copyOpen = !isHidden && Boolean(expandedKeys[def.key]);
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
 
@@ -376,6 +393,23 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     <code className="oyiso-cf-key-chip">{def.key}</code>
                                 </div>
                                 <div className="oyiso-cf-core-controls">
+                                    {def.supportsFormatValidation ? (
+                                        <SettingsTooltip content={isHidden ? '隐藏状态无需校验格式' : '按所选国家自动补区号并校验国际手机号格式'}>
+                                            <button
+                                                type="button"
+                                                className="oyiso-cf-copy-toggle oyiso-cf-validate-toggle"
+                                                disabled={isHidden}
+                                                data-active={hasFormatValidation ? 'true' : undefined}
+                                                aria-pressed={hasFormatValidation}
+                                                aria-label={`切换${def.label}格式校验`}
+                                                onClick={() => updateField(def.key, { validate_format: !hasFormatValidation })}
+                                            >
+                                                <ShieldCheck size={13.5} strokeWidth={1.95} aria-hidden="true" />
+                                                <span>格式校验</span>
+                                                {hasFormatValidation ? <span className="oyiso-cf-dot" aria-hidden="true" /> : null}
+                                            </button>
+                                        </SettingsTooltip>
+                                    ) : null}
                                     <div
                                         className="oyiso-cf-mode-group"
                                         role="radiogroup"

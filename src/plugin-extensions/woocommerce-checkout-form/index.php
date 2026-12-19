@@ -49,10 +49,15 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
             add_action('woocommerce_init', [__CLASS__, 'registerBlockCustomFields'], 20);
             add_filter('woocommerce_checkout_get_value', [__CLASS__, 'checkoutValue'], 25, 2);
+            add_filter('woocommerce_checkout_posted_data', [__CLASS__, 'normalizeClassicPostedPhone'], 20);
+            add_action('woocommerce_after_checkout_validation', [__CLASS__, 'validateClassicPhone'], 20, 2);
             add_action('woocommerce_after_checkout_validation', [__CLASS__, 'validateClassicCustomFields'], 25, 2);
             add_action('woocommerce_checkout_create_order', [__CLASS__, 'saveClassicCustomFields'], 10, 2);
             add_action('woocommerce_checkout_update_customer', [__CLASS__, 'saveClassicCustomFields'], 10, 2);
-            add_action('wp_enqueue_scripts', [__CLASS__, 'enqueueBlocksCopyScript'], 30);
+            add_action('woocommerce_store_api_cart_update_customer_from_request', [__CLASS__, 'handleStoreCustomerPhone'], 10, 2);
+            add_action('woocommerce_store_api_checkout_update_customer_from_request', [__CLASS__, 'handleStoreCustomerPhone'], 10, 2);
+            add_action('woocommerce_store_api_checkout_update_order_from_request', [__CLASS__, 'handleStoreOrderPhone'], 10, 2);
+            add_action('wp_enqueue_scripts', [__CLASS__, 'enqueueFrontendAssets'], 30);
         }
 
         /**
@@ -96,6 +101,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     'group' => 'contact',
                     'modes' => ['default', 'optional', 'required', 'hidden'],
                     'supportsPlaceholder' => true,
+                    'supportsFormatValidation' => true,
                 ],
                 'address_1' => [
                     'key' => 'address_1',
@@ -153,8 +159,8 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 'PL' => [
                     'code' => 'PL',
                     'name' => '波兰（PL）',
-                    'summary' => '拆分街道与门牌号、格式化并校验 XX-XXX 邮编与 +48 手机号。',
-                    'tags' => ['街道/门牌号拆分', 'XX-XXX 邮编', '+48 手机校验'],
+                    'summary' => '拆分街道与门牌号，并自动格式化及校验波兰 XX-XXX 邮政编码。',
+                    'tags' => ['街道/门牌号拆分', 'XX-XXX 邮编'],
                 ],
             ];
         }
@@ -268,12 +274,51 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
         /**
          * @param array<string, mixed>|null $options
-         * @return array<string, array{mode: string, label: string, placeholder: string}>
+         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool}>
          */
         public static function getCoreFieldRules(?array $options = null): array
         {
             $opts = self::readOptions($options);
-            return self::sanitizeCoreFields($opts[self::OPTION_CORE_FIELDS] ?? []);
+            if (array_key_exists(self::OPTION_CORE_FIELDS, $opts)) {
+                return self::sanitizeCoreFields($opts[self::OPTION_CORE_FIELDS]);
+            }
+
+            // Backward compatibility before migration runs for 1.x Poland checkout installs.
+            if (!array_key_exists(self::OPTION_COUNTRIES, $opts) && self::hasLegacyPolandEnabled($opts)) {
+                return [
+                    'phone' => [
+                        'mode' => 'required',
+                        'label' => '',
+                        'placeholder' => '',
+                        'validate_format' => true,
+                    ],
+                ];
+            }
+
+            return [];
+        }
+
+        /** @param array<string, mixed> $opts */
+        private static function hasLegacyPolandEnabled(array $opts): bool
+        {
+            $legacyGroup = $opts['oyiso_wc_checkout_form_options'] ?? [];
+            if (is_array($legacyGroup) && array_key_exists('oyiso_wc_poland_checkout_enabled', $legacyGroup)) {
+                return self::isTruthy($legacyGroup['oyiso_wc_poland_checkout_enabled']);
+            }
+            return !empty($opts['oyiso_wc_poland_checkout_enabled']);
+        }
+
+        /** @param array<string, mixed>|null $options */
+        public static function isPhoneValidationEnabled(?array $options = null): bool
+        {
+            if (!self::isEnabled($options)) {
+                return false;
+            }
+            $rules = self::getCoreFieldRules($options);
+            $phone = $rules['phone'] ?? null;
+            return is_array($phone)
+                && ($phone['mode'] ?? 'default') !== 'hidden'
+                && !empty($phone['validate_format']);
         }
 
         /**
@@ -372,7 +417,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
 
         /**
          * @param mixed $value
-         * @return array<string, array{mode: string, label: string, placeholder: string}>
+         * @return array<string, array{mode: string, label: string, placeholder: string, validate_format?: bool}>
          */
         public static function sanitizeCoreFields(mixed $value): array
         {
@@ -399,15 +444,23 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 $placeholder = $def['supportsPlaceholder']
                     ? self::cleanShortText($raw['placeholder'] ?? '', 160)
                     : '';
+                $supportsValidation = !empty($def['supportsFormatValidation']);
+                $validateFormat = $supportsValidation
+                    && $mode !== 'hidden'
+                    && self::isTruthy($raw['validate_format'] ?? false);
 
-                if ($mode === 'default' && $label === '' && $placeholder === '') {
+                if ($mode === 'default' && $label === '' && $placeholder === '' && !$validateFormat) {
                     continue;
                 }
-                $result[$key] = [
+                $entry = [
                     'mode' => $mode,
                     'label' => $label,
                     'placeholder' => $placeholder,
                 ];
+                if ($supportsValidation && $validateFormat) {
+                    $entry['validate_format'] = true;
+                }
+                $result[$key] = $entry;
             }
 
             return $result;
@@ -1191,65 +1244,374 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             return $value;
         }
 
-        public static function enqueueBlocksCopyScript(): void
+        // ------------------------------------------------------------------
+        // Universal International Phone Normalization & Validation
+        // ------------------------------------------------------------------
+
+        /**
+         * Calling code & national length rules for major e-commerce countries.
+         * Unlisted countries still validate cleanly via ITU-T E.164 or 7-15 local digits.
+         *
+         * @return array<string, array{dial: string, trunk: string, min: int, max: int, example: string}>
+         */
+        public static function phoneCountryRules(): array
+        {
+            return [
+                'PL' => ['dial' => '48', 'trunk' => '', 'min' => 9, 'max' => 9, 'example' => '+48 512 345 678'],
+                'AU' => ['dial' => '61', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+61 412 345 678'],
+                'CZ' => ['dial' => '420', 'trunk' => '', 'min' => 9, 'max' => 9, 'example' => '+420 601 123 456'],
+                'HU' => ['dial' => '36', 'trunk' => '06', 'min' => 8, 'max' => 9, 'example' => '+36 20 123 4567'],
+                'RO' => ['dial' => '40', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+40 712 345 678'],
+                'SK' => ['dial' => '421', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+421 912 345 678'],
+                'DE' => ['dial' => '49', 'trunk' => '0', 'min' => 7, 'max' => 12, 'example' => '+49 170 1234567'],
+                'AT' => ['dial' => '43', 'trunk' => '0', 'min' => 7, 'max' => 13, 'example' => '+43 660 1234567'],
+                'CH' => ['dial' => '41', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+41 79 123 45 67'],
+                'FR' => ['dial' => '33', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+33 6 12 34 56 78'],
+                'GB' => ['dial' => '44', 'trunk' => '0', 'min' => 9, 'max' => 10, 'example' => '+44 7700 900077'],
+                'IE' => ['dial' => '353', 'trunk' => '0', 'min' => 7, 'max' => 9, 'example' => '+353 85 123 4567'],
+                'IT' => ['dial' => '39', 'trunk' => '', 'min' => 8, 'max' => 11, 'example' => '+39 312 345 6789'],
+                'ES' => ['dial' => '34', 'trunk' => '', 'min' => 9, 'max' => 9, 'example' => '+34 612 345 678'],
+                'PT' => ['dial' => '351', 'trunk' => '', 'min' => 9, 'max' => 9, 'example' => '+351 912 345 678'],
+                'NL' => ['dial' => '31', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+31 6 12345678'],
+                'BE' => ['dial' => '32', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+32 470 12 34 56'],
+                'LU' => ['dial' => '352', 'trunk' => '', 'min' => 6, 'max' => 11, 'example' => '+352 621 123 456'],
+                'SE' => ['dial' => '46', 'trunk' => '0', 'min' => 7, 'max' => 10, 'example' => '+46 70 123 45 67'],
+                'NO' => ['dial' => '47', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+47 412 34 567'],
+                'DK' => ['dial' => '45', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+45 20 12 34 56'],
+                'FI' => ['dial' => '358', 'trunk' => '0', 'min' => 6, 'max' => 11, 'example' => '+358 40 1234567'],
+                'GR' => ['dial' => '30', 'trunk' => '', 'min' => 10, 'max' => 10, 'example' => '+30 691 234 5678'],
+                'BG' => ['dial' => '359', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+359 88 123 4567'],
+                'HR' => ['dial' => '385', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+385 91 234 5678'],
+                'SI' => ['dial' => '386', 'trunk' => '0', 'min' => 8, 'max' => 8, 'example' => '+386 31 234 567'],
+                'LT' => ['dial' => '370', 'trunk' => '0', 'min' => 8, 'max' => 8, 'example' => '+370 612 34567'],
+                'LV' => ['dial' => '371', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+371 21 234 567'],
+                'EE' => ['dial' => '372', 'trunk' => '', 'min' => 7, 'max' => 8, 'example' => '+372 5123 4567'],
+                'UA' => ['dial' => '380', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+380 50 123 4567'],
+                'CY' => ['dial' => '357', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+357 96 123456'],
+                'MT' => ['dial' => '356', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+356 7912 3456'],
+                'IS' => ['dial' => '354', 'trunk' => '', 'min' => 7, 'max' => 7, 'example' => '+354 612 3456'],
+                'US' => ['dial' => '1', 'trunk' => '1', 'min' => 10, 'max' => 10, 'example' => '+1 555 234 5678'],
+                'CA' => ['dial' => '1', 'trunk' => '1', 'min' => 10, 'max' => 10, 'example' => '+1 416 555 0123'],
+                'NZ' => ['dial' => '64', 'trunk' => '0', 'min' => 8, 'max' => 10, 'example' => '+64 21 123 4567'],
+                'SG' => ['dial' => '65', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+65 8123 4567'],
+                'MY' => ['dial' => '60', 'trunk' => '0', 'min' => 8, 'max' => 10, 'example' => '+60 12 345 6789'],
+                'JP' => ['dial' => '81', 'trunk' => '0', 'min' => 9, 'max' => 10, 'example' => '+81 90 1234 5678'],
+                'KR' => ['dial' => '82', 'trunk' => '0', 'min' => 8, 'max' => 10, 'example' => '+82 10 1234 5678'],
+                'CN' => ['dial' => '86', 'trunk' => '0', 'min' => 10, 'max' => 11, 'example' => '+86 138 0013 8000'],
+                'HK' => ['dial' => '852', 'trunk' => '', 'min' => 8, 'max' => 8, 'example' => '+852 5123 4567'],
+                'TW' => ['dial' => '886', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+886 912 345 678'],
+                'AE' => ['dial' => '971', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+971 50 123 4567'],
+                'SA' => ['dial' => '966', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+966 50 123 4567'],
+                'IL' => ['dial' => '972', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+972 50 123 4567'],
+                'TR' => ['dial' => '90', 'trunk' => '0', 'min' => 10, 'max' => 10, 'example' => '+90 532 123 4567'],
+                'ZA' => ['dial' => '27', 'trunk' => '0', 'min' => 9, 'max' => 9, 'example' => '+27 82 123 4567'],
+                'BR' => ['dial' => '55', 'trunk' => '0', 'min' => 10, 'max' => 11, 'example' => '+55 11 91234 5678'],
+                'MX' => ['dial' => '52', 'trunk' => '', 'min' => 10, 'max' => 10, 'example' => '+52 55 1234 5678'],
+                'IN' => ['dial' => '91', 'trunk' => '0', 'min' => 10, 'max' => 10, 'example' => '+91 98765 43210'],
+                'TH' => ['dial' => '66', 'trunk' => '0', 'min' => 8, 'max' => 9, 'example' => '+66 81 234 5678'],
+                'VN' => ['dial' => '84', 'trunk' => '0', 'min' => 9, 'max' => 10, 'example' => '+84 91 234 5678'],
+                'PH' => ['dial' => '63', 'trunk' => '0', 'min' => 9, 'max' => 10, 'example' => '+63 917 123 4567'],
+                'ID' => ['dial' => '62', 'trunk' => '0', 'min' => 8, 'max' => 12, 'example' => '+62 812 3456 7890'],
+            ];
+        }
+
+        public static function normalizePhone(string $value, string $country = ''): string
+        {
+            $compact = preg_replace('/[\s().\/-]+/u', '', trim($value)) ?? trim($value);
+            if ($compact === '') {
+                return '';
+            }
+            if (str_starts_with($compact, '00')) {
+                $compact = '+' . substr($compact, 2);
+            }
+
+            $code = strtoupper(trim($country));
+            $rules = self::phoneCountryRules();
+            $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+
+            if (str_starts_with($compact, '+')) {
+                if ($rule !== null && $rule['trunk'] !== '' && str_starts_with($compact, '+' . $rule['dial'])) {
+                    $rest = substr($compact, 1 + strlen($rule['dial']));
+                    if (str_starts_with($rest, $rule['trunk'])) {
+                        $stripped = substr($rest, strlen($rule['trunk']));
+                        if (preg_match('/^\d+$/D', $stripped) && strlen($stripped) >= $rule['min'] && strlen($stripped) <= $rule['max']) {
+                            return '+' . $rule['dial'] . $stripped;
+                        }
+                    }
+                }
+                return $compact;
+            }
+
+            if ($rule === null || !preg_match('/^\d+$/D', $compact)) {
+                return $compact;
+            }
+
+            $dial = $rule['dial'];
+            $trunk = $rule['trunk'];
+            $min = $rule['min'];
+            $max = $rule['max'];
+
+            if (str_starts_with($compact, $dial)) {
+                $afterDial = substr($compact, strlen($dial));
+                if ($trunk !== '' && str_starts_with($afterDial, $trunk)) {
+                    $stripped = substr($afterDial, strlen($trunk));
+                    if (strlen($stripped) >= $min && strlen($stripped) <= $max) {
+                        return '+' . $dial . $stripped;
+                    }
+                }
+                if (
+                    strlen($afterDial) >= $min
+                    && strlen($afterDial) <= $max
+                    && ($trunk === '' || !str_starts_with($afterDial, $trunk))
+                ) {
+                    return '+' . $dial . $afterDial;
+                }
+            }
+
+            if ($trunk !== '' && str_starts_with($compact, $trunk)) {
+                $stripped = substr($compact, strlen($trunk));
+                if (strlen($stripped) >= $min && strlen($stripped) <= $max) {
+                    return '+' . $dial . $stripped;
+                }
+                return $compact;
+            }
+
+            if (strlen($compact) >= $min && strlen($compact) <= $max) {
+                return '+' . $dial . $compact;
+            }
+
+            return $compact;
+        }
+
+        public static function isValidPhone(string $value, string $country = ''): bool
+        {
+            $normalized = self::normalizePhone($value, $country);
+            if ($normalized === '') {
+                return false;
+            }
+
+            $code = strtoupper(trim($country));
+            $rules = self::phoneCountryRules();
+            $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+
+            if (str_starts_with($normalized, '+')) {
+                if (!preg_match('/^\+[1-9]\d{6,14}$/D', $normalized)) {
+                    return false;
+                }
+                if ($rule !== null && str_starts_with($normalized, '+' . $rule['dial'])) {
+                    $nsnLen = strlen($normalized) - 1 - strlen($rule['dial']);
+                    return $nsnLen >= $rule['min'] && $nsnLen <= $rule['max'];
+                }
+                return true;
+            }
+
+            if ($rule !== null) {
+                return false;
+            }
+
+            return (bool) preg_match('/^\d{7,15}$/D', $normalized);
+        }
+
+        public static function phoneExampleForCountry(string $country = ''): string
+        {
+            $code = strtoupper(trim($country));
+            $rules = self::phoneCountryRules();
+            if ($code !== '' && isset($rules[$code])) {
+                return $rules[$code]['example'];
+            }
+            return '+1 555 234 5678';
+        }
+
+        public static function phoneErrorMessage(string $country = ''): string
+        {
+            $example = self::phoneExampleForCountry($country);
+            if (function_exists('oyiso_t_sprintf')) {
+                return oyiso_t_sprintf('Please enter a valid phone number with country code, e.g. %s.', $example);
+            }
+            return sprintf('Please enter a valid phone number with country code, e.g. %s.', $example);
+        }
+
+        /**
+         * @param array<string, mixed> $data
+         * @return array<string, mixed>
+         */
+        public static function normalizeClassicPostedPhone(array $data): array
+        {
+            if (!self::isPhoneValidationEnabled()) {
+                return $data;
+            }
+            foreach (['billing', 'shipping'] as $group) {
+                $raw = $data[$group . '_phone'] ?? '';
+                if (!is_scalar($raw)) {
+                    continue;
+                }
+                $trimmed = trim(sanitize_text_field((string) $raw));
+                if ($trimmed === '') {
+                    continue;
+                }
+                $country = is_scalar($data[$group . '_country'] ?? null) ? trim((string) $data[$group . '_country']) : '';
+                $data[$group . '_phone'] = self::normalizePhone($trimmed, $country);
+            }
+            return $data;
+        }
+
+        /** @param array<string, mixed> $data */
+        public static function validateClassicPhone(array $data, WP_Error $errors): void
+        {
+            if (!self::isPhoneValidationEnabled()) {
+                return;
+            }
+            $needsShipping = !empty($data['ship_to_different_address'])
+                && (!function_exists('WC') || !WC() || !WC()->cart || WC()->cart->needs_shipping_address());
+
+            foreach (['billing', 'shipping'] as $group) {
+                if ($group === 'shipping' && !$needsShipping) {
+                    continue;
+                }
+                $raw = $data[$group . '_phone'] ?? '';
+                $phone = is_scalar($raw) ? trim(sanitize_text_field((string) $raw)) : '';
+                if ($phone === '') {
+                    continue;
+                }
+                $country = is_scalar($data[$group . '_country'] ?? null) ? trim((string) $data[$group . '_country']) : '';
+                if (!self::isValidPhone($phone, $country)) {
+                    $field = $group . '_phone';
+                    $code = $field . '_validation';
+                    $errors->remove($code);
+                    $errors->add($code, self::phoneErrorMessage($country), ['id' => $field]);
+                }
+            }
+        }
+
+        /** @param WP_REST_Request<array<string, mixed>> $request */
+        public static function handleStoreCustomerPhone(WC_Customer $customer, WP_REST_Request $request): void
+        {
+            self::handleStorePhone($customer, $request, false);
+        }
+
+        /** @param WP_REST_Request<array<string, mixed>> $request */
+        public static function handleStoreOrderPhone(WC_Order $order, WP_REST_Request $request): void
+        {
+            self::handleStorePhone($order, $request, true);
+        }
+
+        /** @param WP_REST_Request<array<string, mixed>> $request */
+        private static function handleStorePhone(WC_Order|WC_Customer $object, WP_REST_Request $request, bool $validateOnCheckout): void
+        {
+            if (!self::isPhoneValidationEnabled()) {
+                return;
+            }
+            $groups = ['billing', 'shipping'];
+            $isCheckoutPost = $request->get_method() === 'POST' && str_ends_with($request->get_route(), '/checkout');
+            if ($isCheckoutPost && function_exists('WC') && WC() && WC()->cart && !WC()->cart->needs_shipping()) {
+                $groups = ['billing'];
+            }
+
+            if ($validateOnCheckout && $isCheckoutPost) {
+                $messages = [];
+                foreach ($groups as $group) {
+                    $address = $request->get_param($group . '_address');
+                    if (!is_array($address)) {
+                        continue;
+                    }
+                    $phone = is_scalar($address['phone'] ?? null) ? trim(sanitize_text_field((string) $address['phone'])) : '';
+                    if ($phone === '') {
+                        continue;
+                    }
+                    $country = is_scalar($address['country'] ?? null) ? trim((string) $address['country']) : '';
+                    if (!self::isValidPhone($phone, $country)) {
+                        $messages[] = self::phoneErrorMessage($country);
+                    }
+                }
+                if ($messages !== []) {
+                    throw new Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+                        'oyiso_invalid_phone',
+                        implode(' ', array_unique($messages)),
+                        400
+                    );
+                }
+            }
+
+            foreach ($groups as $group) {
+                $address = $request->get_param($group . '_address');
+                if (!is_array($address) || !isset($address['phone']) || !is_scalar($address['phone'])) {
+                    continue;
+                }
+                $phone = trim(sanitize_text_field((string) $address['phone']));
+                if ($phone === '') {
+                    continue;
+                }
+                $country = is_scalar($address['country'] ?? null) ? trim((string) $address['country']) : '';
+                $setter = 'set_' . $group . '_phone';
+                if (method_exists($object, $setter)) {
+                    $object->$setter(self::normalizePhone($phone, $country));
+                }
+            }
+        }
+
+        public static function enqueueFrontendAssets(): void
         {
             if (!self::isEnabled() || !function_exists('is_checkout') || !is_checkout() || is_order_received_page() || is_wc_endpoint_url('order-pay')) {
                 return;
             }
-            if (!function_exists('has_block') || !has_block('woocommerce/checkout')) {
-                return;
-            }
 
+            $isBlocks = function_exists('has_block') && has_block('woocommerce/checkout');
+            $phoneValidation = self::isPhoneValidationEnabled();
             $rules = self::getCoreFieldRules();
             $noteRule = $rules['order_comments'] ?? null;
-            if (!is_array($noteRule) || ($noteRule['mode'] ?? 'default') === 'hidden') {
-                return;
-            }
-            $label = (string) ($noteRule['label'] ?? '');
-            $placeholder = (string) ($noteRule['placeholder'] ?? '');
-            if ($label === '' && $placeholder === '') {
+            $noteLabel = ($isBlocks && is_array($noteRule) && ($noteRule['mode'] ?? 'default') !== 'hidden')
+                ? (string) ($noteRule['label'] ?? '')
+                : '';
+            $notePlaceholder = ($isBlocks && is_array($noteRule) && ($noteRule['mode'] ?? 'default') !== 'hidden')
+                ? (string) ($noteRule['placeholder'] ?? '')
+                : '';
+
+            if (!$phoneValidation && $noteLabel === '' && $notePlaceholder === '') {
                 return;
             }
 
-            $handle = 'oyiso-checkout-form-blocks';
-            wp_register_script($handle, false, [], '1.0.0', true);
-            wp_enqueue_script($handle);
-            $payload = wp_json_encode([
-                'orderNoteLabel' => $label,
-                'orderNotePlaceholder' => $placeholder,
+            $scriptPath = __DIR__ . '/assets/checkout-form.js';
+            if (!is_readable($scriptPath)) {
+                return;
+            }
+
+            $deps = ['jquery'];
+            if ($isBlocks) {
+                $deps = array_merge($deps, ['wp-data', 'wc-blocks-data-store', 'wc-blocks-checkout-events']);
+            }
+
+            $handle = 'oyiso-checkout-form';
+            wp_enqueue_script(
+                $handle,
+                plugins_url('assets/checkout-form.js', __FILE__),
+                $deps,
+                (string) filemtime($scriptPath),
+                true
+            );
+
+            $compactRules = [];
+            if ($phoneValidation) {
+                foreach (self::phoneCountryRules() as $code => $entry) {
+                    $compactRules[$code] = [
+                        'd' => $entry['dial'],
+                        't' => $entry['trunk'],
+                        'min' => $entry['min'],
+                        'max' => $entry['max'],
+                        'ex' => $entry['example'],
+                    ];
+                }
+            }
+
+            wp_localize_script($handle, 'oyisoCheckoutForm', [
+                'phoneValidation' => $phoneValidation,
+                'phoneRules' => $compactRules,
+                'phoneErrorTemplate' => function_exists('oyiso_t')
+                    ? oyiso_t('Please enter a valid phone number with country code, e.g. %s.')
+                    : 'Please enter a valid phone number with country code, e.g. %s.',
+                'defaultPhoneExample' => '+1 555 234 5678',
+                'orderNoteLabel' => $noteLabel,
+                'orderNotePlaceholder' => $notePlaceholder,
             ]);
-            $script = <<<JS
-(function () {
-    var cfg = {$payload};
-    if (!cfg) return;
-    function applyOrderNoteCopy() {
-        var block = document.querySelector('.wc-block-checkout__add-note');
-        if (!block) return;
-        if (cfg.orderNoteLabel) {
-            var span = block.querySelector('.wc-block-components-checkbox__label');
-            if (span && span.textContent !== cfg.orderNoteLabel) {
-                span.textContent = cfg.orderNoteLabel;
-            }
-        }
-        if (cfg.orderNotePlaceholder) {
-            var area = block.querySelector('textarea');
-            if (area && area.getAttribute('placeholder') !== cfg.orderNotePlaceholder) {
-                area.setAttribute('placeholder', cfg.orderNotePlaceholder);
-            }
-        }
-    }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyOrderNoteCopy);
-    } else {
-        applyOrderNoteCopy();
-    }
-    var checkout = document.querySelector('.wp-block-woocommerce-checkout') || document.body;
-    if (checkout && typeof MutationObserver === 'function') {
-        new MutationObserver(applyOrderNoteCopy).observe(checkout, { childList: true, subtree: true });
-    }
-})();
-JS;
-            wp_add_inline_script($handle, $script);
         }
     }
 
