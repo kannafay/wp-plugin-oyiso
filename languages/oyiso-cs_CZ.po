@@ -930,3 +930,7 @@ msgstr "např. 11A"
 msgid "Street name"
 msgstr "Název ulice"
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1937 src/plugin-extensions/woocommerce-checkout-form/index.php:2469
+msgid "Please enter a valid local phone number, e.g. %s."
+msgstr "Zadejte prosím platné místní telefonní číslo, např. %s."
+

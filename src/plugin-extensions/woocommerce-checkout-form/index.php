@@ -107,6 +107,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     'modes' => ['default', 'optional', 'required', 'hidden'],
                     'supportsPlaceholder' => true,
                     'supportsFormatValidation' => true,
+                    'supportsPhoneFormat' => true,
                 ],
                 'address_1' => [
                     'key' => 'address_1',
@@ -353,6 +354,16 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
         }
 
         /** @param array<string, mixed>|null $options */
+        public static function getPhoneFormat(?array $options = null): string
+        {
+            $rules = self::getCoreFieldRules($options);
+            $phone = $rules['phone'] ?? null;
+            return is_array($phone) && ($phone['phone_format'] ?? '') === 'local'
+                ? 'local'
+                : 'international';
+        }
+
+        /** @param array<string, mixed>|null $options */
         public static function isPostcodeValidationEnabled(?array $options = null): bool
         {
             if (!self::isEnabled($options)) {
@@ -576,6 +587,10 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 $supportsValidation = !empty($def['supportsFormatValidation']);
                 $validateFormat = $supportsValidation
                     && self::isTruthy($raw['validate_format'] ?? false);
+                $supportsPhoneFormat = !empty($def['supportsPhoneFormat']);
+                $phoneFormat = ($supportsPhoneFormat && is_string($raw['phone_format'] ?? null) && trim($raw['phone_format']) === 'local')
+                    ? 'local'
+                    : 'international';
                 $supportsSplit = !empty($def['supportsSplitHouseNumber']);
                 $splitHouseNumber = $supportsSplit
                     && self::isTruthy($raw['split_house_number'] ?? false);
@@ -588,6 +603,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     && $label === ''
                     && $placeholder === ''
                     && !$validateFormat
+                    && $phoneFormat === 'international'
                     && !$splitHouseNumber
                     && $splitCountries === []
                 ) {
@@ -600,6 +616,9 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 ];
                 if ($supportsValidation && $validateFormat) {
                     $entry['validate_format'] = true;
+                }
+                if ($supportsPhoneFormat && $phoneFormat === 'local') {
+                    $entry['phone_format'] = 'local';
                 }
                 if ($supportsSplit) {
                     if ($splitHouseNumber) {
@@ -1740,7 +1759,16 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             ];
         }
 
-        public static function normalizePhone(string $value, string $country = ''): string
+        /** @param array{dial: string, trunk: string, min: int, max: int, example: string} $rule */
+        private static function localTrunkForCountry(string $countryCode, array $rule): string
+        {
+            if (in_array($countryCode, ['US', 'CA', 'CN', 'BR', 'IN'], true)) {
+                return '';
+            }
+            return $rule['trunk'];
+        }
+
+        private static function normalizePhoneInternational(string $value, string $country = ''): string
         {
             $compact = preg_replace('/[\s().\/-]+/u', '', trim($value)) ?? trim($value);
             if ($compact === '') {
@@ -1808,9 +1836,32 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             return $compact;
         }
 
-        public static function isValidPhone(string $value, string $country = ''): bool
+        public static function normalizePhone(string $value, string $country = '', string $format = 'international'): string
         {
-            $normalized = self::normalizePhone($value, $country);
+            $e164 = self::normalizePhoneInternational($value, $country);
+            if ($e164 === '' || $format !== 'local') {
+                return $e164;
+            }
+
+            $code = strtoupper(trim($country));
+            $rules = self::phoneCountryRules();
+            $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+            if ($rule !== null) {
+                $prefix = '+' . $rule['dial'];
+                if (str_starts_with($e164, $prefix)) {
+                    $nsn = substr($e164, strlen($prefix));
+                    if (preg_match('/^\d+$/D', $nsn) && strlen($nsn) >= $rule['min'] && strlen($nsn) <= $rule['max']) {
+                        return self::localTrunkForCountry($code, $rule) . $nsn;
+                    }
+                }
+            }
+
+            return $e164;
+        }
+
+        public static function isValidPhone(string $value, string $country = '', string $format = 'international'): bool
+        {
+            $normalized = self::normalizePhone($value, $country, $format);
             if ($normalized === '') {
                 return false;
             }
@@ -1818,6 +1869,25 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             $code = strtoupper(trim($country));
             $rules = self::phoneCountryRules();
             $rule = $code !== '' && isset($rules[$code]) ? $rules[$code] : null;
+
+            if ($format === 'local') {
+                if ($rule !== null) {
+                    $localTrunk = self::localTrunkForCountry($code, $rule);
+                    if ($localTrunk !== '') {
+                        if (!str_starts_with($normalized, $localTrunk)) {
+                            return false;
+                        }
+                        $nsn = substr($normalized, strlen($localTrunk));
+                    } else {
+                        $nsn = $normalized;
+                    }
+                    return preg_match('/^\d+$/D', $nsn)
+                        && strlen($nsn) >= $rule['min']
+                        && strlen($nsn) <= $rule['max'];
+                }
+
+                return (bool) preg_match('/^(?:\+[1-9]\d{6,14}|\d{7,15})$/D', $normalized);
+            }
 
             if (str_starts_with($normalized, '+')) {
                 if (!preg_match('/^\+[1-9]\d{6,14}$/D', $normalized)) {
@@ -1837,19 +1907,37 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
             return (bool) preg_match('/^\d{7,15}$/D', $normalized);
         }
 
-        public static function phoneExampleForCountry(string $country = ''): string
+        public static function phoneExampleForCountry(string $country = '', string $format = 'international'): string
         {
             $code = strtoupper(trim($country));
             $rules = self::phoneCountryRules();
             if ($code !== '' && isset($rules[$code])) {
-                return $rules[$code]['example'];
+                $rule = $rules[$code];
+                if ($format !== 'local') {
+                    return $rule['example'];
+                }
+                $prefix = '+' . $rule['dial'] . ' ';
+                $body = str_starts_with($rule['example'], $prefix)
+                    ? substr($rule['example'], strlen($prefix))
+                    : $rule['example'];
+                $localTrunk = self::localTrunkForCountry($code, $rule);
+                if ($localTrunk === '') {
+                    return $body;
+                }
+                return strlen($localTrunk) > 1 ? ($localTrunk . ' ' . $body) : ($localTrunk . $body);
             }
-            return '+1 555 234 5678';
+            return $format === 'local' ? '555 234 5678' : '+1 555 234 5678';
         }
 
-        public static function phoneErrorMessage(string $country = ''): string
+        public static function phoneErrorMessage(string $country = '', string $format = 'international'): string
         {
-            $example = self::phoneExampleForCountry($country);
+            $example = self::phoneExampleForCountry($country, $format);
+            if ($format === 'local') {
+                if (function_exists('oyiso_t_sprintf')) {
+                    return oyiso_t_sprintf('Please enter a valid local phone number, e.g. %s.', $example);
+                }
+                return sprintf('Please enter a valid local phone number, e.g. %s.', $example);
+            }
             if (function_exists('oyiso_t_sprintf')) {
                 return oyiso_t_sprintf('Please enter a valid phone number with country code, e.g. %s.', $example);
             }
@@ -2072,7 +2160,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 if ($validatePhone) {
                     $rawPhone = is_scalar($data[$group . '_phone'] ?? null) ? trim(sanitize_text_field((string) $data[$group . '_phone'])) : '';
                     if ($rawPhone !== '') {
-                        $data[$group . '_phone'] = self::normalizePhone($rawPhone, $country);
+                        $data[$group . '_phone'] = self::normalizePhone($rawPhone, $country, self::getPhoneFormat());
                     }
                 }
             }
@@ -2145,10 +2233,11 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 }
 
                 if ($validatePhone) {
+                    $phoneFormat = self::getPhoneFormat();
                     $rawPhone = $data[$group . '_phone'] ?? '';
                     $phone = is_scalar($rawPhone) ? trim(sanitize_text_field((string) $rawPhone)) : '';
-                    if ($phone !== '' && !self::isValidPhone($phone, $country)) {
-                        self::addFieldError($errors, $group . '_phone', self::phoneErrorMessage($country));
+                    if ($phone !== '' && !self::isValidPhone($phone, $country, $phoneFormat)) {
+                        self::addFieldError($errors, $group . '_phone', self::phoneErrorMessage($country, $phoneFormat));
                     }
                 }
             }
@@ -2230,9 +2319,10 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     }
 
                     if ($validatePhone) {
+                        $phoneFormat = self::getPhoneFormat();
                         $phone = is_scalar($address['phone'] ?? null) ? trim(sanitize_text_field((string) $address['phone'])) : '';
-                        if ($phone !== '' && !self::isValidPhone($phone, $country)) {
-                            $messages[] = self::phoneErrorMessage($country);
+                        if ($phone !== '' && !self::isValidPhone($phone, $country, $phoneFormat)) {
+                            $messages[] = self::phoneErrorMessage($country, $phoneFormat);
                         }
                     }
                 }
@@ -2278,7 +2368,7 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     if ($phone !== '') {
                         $setter = 'set_' . $group . '_phone';
                         if (method_exists($object, $setter)) {
-                            $object->$setter(self::normalizePhone($phone, $country));
+                            $object->$setter(self::normalizePhone($phone, $country, self::getPhoneFormat()));
                         }
                     }
                 }
@@ -2339,15 +2429,17 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 true
             );
 
+            $phoneFormat = $phoneValidation ? self::getPhoneFormat() : 'international';
             $compactPhoneRules = [];
             if ($phoneValidation) {
                 foreach (self::phoneCountryRules() as $code => $entry) {
                     $compactPhoneRules[$code] = [
                         'd' => $entry['dial'],
                         't' => $entry['trunk'],
+                        'lt' => self::localTrunkForCountry($code, $entry),
                         'min' => $entry['min'],
                         'max' => $entry['max'],
-                        'ex' => $entry['example'],
+                        'ex' => self::phoneExampleForCountry($code, $phoneFormat),
                     ];
                 }
             }
@@ -2370,11 +2462,16 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                 'streetFieldKey' => self::STREET_FIELD,
                 'houseFieldKey' => self::HOUSE_FIELD,
                 'phoneValidation' => $phoneValidation,
+                'phoneFormat' => $phoneFormat,
                 'phoneRules' => $compactPhoneRules,
-                'phoneErrorTemplate' => function_exists('oyiso_t')
-                    ? oyiso_t('Please enter a valid phone number with country code, e.g. %s.')
-                    : 'Please enter a valid phone number with country code, e.g. %s.',
-                'defaultPhoneExample' => '+1 555 234 5678',
+                'phoneErrorTemplate' => $phoneFormat === 'local'
+                    ? (function_exists('oyiso_t')
+                        ? oyiso_t('Please enter a valid local phone number, e.g. %s.')
+                        : 'Please enter a valid local phone number, e.g. %s.')
+                    : (function_exists('oyiso_t')
+                        ? oyiso_t('Please enter a valid phone number with country code, e.g. %s.')
+                        : 'Please enter a valid phone number with country code, e.g. %s.'),
+                'defaultPhoneExample' => $phoneFormat === 'local' ? '555 234 5678' : '+1 555 234 5678',
                 'postcodeValidation' => $postcodeValidation,
                 'postcodeRules' => $compactPostcodeRules,
                 'postcodeErrorTemplate' => function_exists('oyiso_t')

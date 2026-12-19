@@ -930,3 +930,7 @@ msgstr "de ex. 11A"
 msgid "Street name"
 msgstr "Nume stradă"
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1937 src/plugin-extensions/woocommerce-checkout-form/index.php:2469
+msgid "Please enter a valid local phone number, e.g. %s."
+msgstr "Vă rugăm să introduceți un număr de telefon local valid, de ex. %s."
+

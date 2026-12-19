@@ -165,6 +165,36 @@ try {
     $check(!Oyiso_WC_Checkout_Form::isValidPhone('abc123456', 'PL'), 'Alphabetic phone must fail.');
     $check(Oyiso_WC_Checkout_Form::isValidPhone('+679 9123456', 'FJ') && Oyiso_WC_Checkout_Form::isValidPhone('9123456', 'FJ') && !Oyiso_WC_Checkout_Form::isValidPhone('123', 'FJ'), 'Unlisted country must validate via E.164 or 7-15 digits.');
 
+    // Local phone format normalization, examples, and validation
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+48 512 345 678', 'PL', 'local') === '512345678', 'PL local format must strip +48.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('481 234 567', 'PL', 'local') === '481234567', 'PL 9-digit number starting with 48 must stay 9 digits in local format.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+61 412 345 678', 'AU', 'local') === '0412345678', 'AU local format must convert +61 to 04xx.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+36 20 123 4567', 'HU', 'local') === '06201234567', 'HU local format must convert +36 to 06xx.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+40 712 345 678', 'RO', 'local') === '0712345678', 'RO local format must convert +40 to 07xx.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+420 601 123 456', 'CZ', 'local') === '601123456', 'CZ local format must strip +420.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+1 (555) 234-5678', 'US', 'local') === '5552345678', 'US local format must output 10 digits without leading 1.');
+    $check(Oyiso_WC_Checkout_Form::normalizePhone('+86 138 0013 8000', 'CN', 'local') === '13800138000', 'CN local format must output 11 digits without leading 0.');
+    $check(Oyiso_WC_Checkout_Form::isValidPhone('+48 512 345 678', 'PL', 'local') && Oyiso_WC_Checkout_Form::isValidPhone('512 345 678', 'PL', 'local'), 'PL local validation must accept both local and +48 input.');
+    $check(!Oyiso_WC_Checkout_Form::isValidPhone('+49 170 1234567', 'PL', 'local'), 'PL local validation must reject foreign country code.');
+    $check(Oyiso_WC_Checkout_Form::isValidPhone('+61 412 345 678', 'AU', 'local') && !Oyiso_WC_Checkout_Form::isValidPhone('0412 345 67', 'AU', 'local'), 'AU local validation must enforce 9 national digits.');
+    $check(Oyiso_WC_Checkout_Form::phoneExampleForCountry('PL', 'local') === '512 345 678', 'PL local example must be 512 345 678.');
+    $check(Oyiso_WC_Checkout_Form::phoneExampleForCountry('AU', 'local') === '0412 345 678', 'AU local example must be 0412 345 678.');
+    $check(Oyiso_WC_Checkout_Form::phoneExampleForCountry('HU', 'local') === '06 20 123 4567', 'HU local example must be 06 20 123 4567.');
+
+    // Classic checkout local phone mode
+    update_option('oyiso', [
+        'oyiso_wc_checkout_form_enabled' => true,
+        'oyiso_wc_checkout_form_core_fields' => [
+            'phone' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true, 'phone_format' => 'local'],
+        ],
+    ]);
+    $check(Oyiso_WC_Checkout_Form::getPhoneFormat() === 'local', 'getPhoneFormat must return local when configured.');
+    $postedLocal = Oyiso_WC_Checkout_Form::normalizeClassicPostedData(['billing_country' => 'PL', 'billing_phone' => '+48 512 345 678']);
+    $check($postedLocal['billing_phone'] === '512345678', 'Classic checkout local mode must normalize +48 phone to 9 local digits.');
+    $localForeignErr = new WP_Error();
+    Oyiso_WC_Checkout_Form::validateClassicRules(['billing_country' => 'PL', 'billing_phone' => '+49 170 1234567'], $localForeignErr);
+    $check(in_array('billing_phone_validation', $localForeignErr->get_error_codes(), true), 'Classic checkout local mode must reject foreign phone.');
+
     // Classic phone normalization & validation gated by phone.validate_format
     update_option('oyiso', [
         'oyiso_wc_checkout_form_enabled' => true,
@@ -471,6 +501,12 @@ try {
     $badValidateType = $patch(['oyiso_wc_checkout_form_core_fields' => ['phone' => ['mode' => 'required', 'validate_format' => 'yes']]]);
     $check($badValidateType->get_status() === 400, 'REST PATCH must reject non-boolean validate_format on phone.');
 
+    $badPhoneFormatField = $patch(['oyiso_wc_checkout_form_core_fields' => ['postcode' => ['mode' => 'required', 'phone_format' => 'local']]]);
+    $check($badPhoneFormatField->get_status() === 400, 'REST PATCH must reject phone_format on non-phone core fields.');
+
+    $badPhoneFormatVal = $patch(['oyiso_wc_checkout_form_core_fields' => ['phone' => ['mode' => 'required', 'phone_format' => 'e164']]]);
+    $check($badPhoneFormatVal->get_status() === 400, 'REST PATCH must reject invalid phone_format value.');
+
     $badSplitField = $patch(['oyiso_wc_checkout_form_core_fields' => ['company' => ['mode' => 'optional', 'split_house_number' => true]]]);
     $check($badSplitField->get_status() === 400, 'REST PATCH must reject split_house_number on non-address_1 core fields.');
 
@@ -498,7 +534,7 @@ try {
             'company' => ['mode' => 'hidden', 'label' => '', 'placeholder' => ''],
             'address_1' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'split_house_number' => true, 'split_countries' => ['pl', 'de']],
             'postcode' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true],
-            'phone' => ['mode' => 'required', 'label' => 'Phone Number', 'placeholder' => '+48...', 'validate_format' => true],
+            'phone' => ['mode' => 'required', 'label' => 'Phone Number', 'placeholder' => '+48...', 'validate_format' => true, 'phone_format' => 'local'],
         ],
         'oyiso_wc_checkout_form_custom_fields' => [
             [
@@ -521,6 +557,7 @@ try {
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['address_1']['split_countries'] ?? []) === ['PL', 'DE'], 'REST response must normalize and return address_1.split_countries.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['postcode']['validate_format'] ?? false) === true, 'REST response must return saved postcode.validate_format.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true, 'REST response must return saved phone.validate_format.');
+    $check(($savedData['oyiso_wc_checkout_form_core_fields']['phone']['phone_format'] ?? '') === 'local', 'REST response must return saved phone.phone_format.');
     $check(($savedData['oyiso_wc_checkout_form_custom_fields'][0]['key'] ?? '') === 'vat_no', 'REST response must return saved custom field.');
     $check(!array_key_exists('oyiso_wc_checkout_form_countries', $savedData), 'REST response must not expose removed countries field.');
 

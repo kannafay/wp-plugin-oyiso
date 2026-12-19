@@ -160,6 +160,8 @@ function normalizeCoreRules(raw, definitions) {
         const placeholder = typeof entry.placeholder === 'string' ? entry.placeholder.slice(0, 160) : '';
         const supportsValidation = Boolean(def.supportsFormatValidation);
         const validateFormat = supportsValidation && Boolean(entry.validate_format);
+        const supportsPhoneFormat = Boolean(def.supportsPhoneFormat);
+        const phoneFormat = supportsPhoneFormat && entry.phone_format === 'local' ? 'local' : 'international';
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
         const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
@@ -168,11 +170,13 @@ function normalizeCoreRules(raw, definitions) {
             && !label.trim()
             && !placeholder.trim()
             && !validateFormat
+            && phoneFormat === 'international'
             && !splitHouseNumber
             && splitCountries.length === 0
         ) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation) item.validate_format = validateFormat;
+        if (supportsPhoneFormat) item.phone_format = phoneFormat;
         if (supportsSplit) {
             item.split_house_number = splitHouseNumber;
             item.split_countries = splitCountries;
@@ -192,6 +196,8 @@ function serializeCoreRules(rules, definitions) {
         const placeholder = (entry.placeholder || '').trim();
         const supportsValidation = Boolean(def.supportsFormatValidation);
         const validateFormat = supportsValidation && Boolean(entry.validate_format);
+        const supportsPhoneFormat = Boolean(def.supportsPhoneFormat);
+        const phoneFormat = supportsPhoneFormat && entry.phone_format === 'local' ? 'local' : 'international';
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
         const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
@@ -200,12 +206,16 @@ function serializeCoreRules(rules, definitions) {
             && !label
             && !placeholder
             && !validateFormat
+            && phoneFormat === 'international'
             && !splitHouseNumber
             && splitCountries.length === 0
         ) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation && validateFormat) {
             item.validate_format = true;
+        }
+        if (supportsPhoneFormat && phoneFormat === 'local') {
+            item.phone_format = 'local';
         }
         if (supportsSplit) {
             if (splitHouseNumber) {
@@ -469,12 +479,14 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     function updateField(key, patch) {
         const def = definitions.find(item => item.key === key);
         const supportsValidation = Boolean(def?.supportsFormatValidation);
+        const supportsPhoneFormat = Boolean(def?.supportsPhoneFormat);
         const supportsSplit = Boolean(def?.supportsSplitHouseNumber);
         const current = rules[key] || {
             mode: 'default',
             label: '',
             placeholder: '',
             validate_format: false,
+            phone_format: 'international',
             split_house_number: false,
             split_countries: [],
         };
@@ -483,6 +495,11 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             updated.validate_format = false;
         } else {
             updated.validate_format = Boolean(updated.validate_format);
+        }
+        if (!supportsPhoneFormat) {
+            updated.phone_format = 'international';
+        } else {
+            updated.phone_format = updated.phone_format === 'local' ? 'local' : 'international';
         }
         if (!supportsSplit) {
             updated.split_house_number = false;
@@ -500,6 +517,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             && !updated.label.trim()
             && !updated.placeholder.trim()
             && !updated.validate_format
+            && updated.phone_format === 'international'
             && !updated.split_house_number
             && updated.split_countries.length === 0
         ) {
@@ -508,6 +526,9 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             next[key] = updated;
         }
         if (updated.mode === 'hidden') {
+            if (supportsPhoneFormat && updated.validate_format) {
+                inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+            }
             setExpandedKeys(prev => {
                 if (!prev[key]) return prev;
                 inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
@@ -570,12 +591,14 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                         label: '',
                         placeholder: '',
                         validate_format: false,
+                        phone_format: 'international',
                         split_house_number: false,
                         split_countries: [],
                     };
                     const isHidden = entry.mode === 'hidden';
                     const hasCopy = Boolean(entry.label.trim() || entry.placeholder.trim());
                     const hasFormatValidation = Boolean(def.supportsFormatValidation && !isHidden && entry.validate_format);
+                    const phoneFormat = entry.phone_format === 'local' ? 'local' : 'international';
                     const hasSplitHouseNumber = Boolean(def.supportsSplitHouseNumber && entry.split_house_number);
                     const splitCountries = Array.isArray(entry.split_countries) ? entry.split_countries : [];
                     const splitScopeMode = splitScopeModes[def.key] || (splitCountries.length > 0 ? 'selected' : 'all');
@@ -584,7 +607,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
                     const formatTooltip = def.key === 'postcode'
                         ? '按所选国家自动格式化并校验邮编（补齐澳洲 AU、罗马尼亚 RO 等 WC 未覆盖国家）'
-                        : '按所选国家自动补区号并校验国际手机号格式';
+                        : '按所选国家校验手机号，并自动整理为国际区号或本地号码格式';
 
                     return (
                         <div
@@ -600,7 +623,30 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     <code className="oyiso-cf-key-chip">{def.key}</code>
                                 </div>
                                 <div className="oyiso-cf-core-controls">
-                                    {def.supportsSplitHouseNumber ? (
+                                    {def.supportsPhoneFormat ? (
+                                <Collapsible.Root open={hasFormatValidation}>
+                                    <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-phone-format-panel" keepMounted>
+                                        <div className="oyiso-settings-collapsible-clip">
+                                            <div className="oyiso-cf-split-scope">
+                                                <div className="oyiso-cf-split-scope-head">
+                                                    <span className="oyiso-cf-split-scope-label">号码格式</span>
+                                                    <SettingsSegmentedControl
+                                                        size="sm"
+                                                        ariaLabel="手机号校验与输出格式"
+                                                        value={phoneFormat}
+                                                        onValueChange={nextFormat => updateField(def.key, { phone_format: nextFormat })}
+                                                        items={[
+                                                            { value: 'international', label: '国际格式' },
+                                                            { value: 'local', label: '本地格式' },
+                                                        ]}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </Collapsible.Panel>
+                                </Collapsible.Root>
+                            ) : null}
+                            {def.supportsSplitHouseNumber ? (
                                         <SettingsTooltip content="拆分为「街道」与「门牌号」两个输入框，提交时自动合并回标准街道地址">
                                             <button
                                                 type="button"
@@ -628,7 +674,12 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                                 data-active={hasFormatValidation ? 'true' : undefined}
                                                 aria-pressed={hasFormatValidation}
                                                 aria-label={`切换${def.label}格式校验`}
-                                                onClick={() => updateField(def.key, { validate_format: !hasFormatValidation })}
+                                                onClick={() => {
+                                                    updateField(def.key, { validate_format: !hasFormatValidation });
+                                                    if (def.supportsPhoneFormat) {
+                                                        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                                    }
+                                                }}
                                             >
                                                 <ShieldCheck size={13.5} strokeWidth={1.95} aria-hidden="true" />
                                                 <span>格式校验</span>
@@ -666,6 +717,29 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     </SettingsTooltip>
                                 </div>
                             </div>
+                            {def.supportsPhoneFormat ? (
+                                <Collapsible.Root open={hasFormatValidation}>
+                                    <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-phone-format-panel" keepMounted>
+                                        <div className="oyiso-settings-collapsible-clip">
+                                            <div className="oyiso-cf-split-scope">
+                                                <div className="oyiso-cf-split-scope-head">
+                                                    <span className="oyiso-cf-split-scope-label">号码格式</span>
+                                                    <SettingsSegmentedControl
+                                                        size="sm"
+                                                        ariaLabel="手机号校验与输出格式"
+                                                        value={phoneFormat}
+                                                        onValueChange={nextFormat => updateField(def.key, { phone_format: nextFormat })}
+                                                        items={[
+                                                            { value: 'international', label: '国际格式' },
+                                                            { value: 'local', label: '本地格式' },
+                                                        ]}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </Collapsible.Panel>
+                                </Collapsible.Root>
+                            ) : null}
                             {def.supportsSplitHouseNumber ? (
                                 <Collapsible.Root open={hasSplitHouseNumber}>
                                     <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
@@ -705,7 +779,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                 </Collapsible.Root>
                             ) : null}
                             <Collapsible.Root open={copyOpen}>
-                                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-copy-panel" keepMounted>
                                     <div className="oyiso-settings-collapsible-clip">
                                         <div className="oyiso-cf-core-copy">
                                             <label className="oyiso-cf-inline-field">

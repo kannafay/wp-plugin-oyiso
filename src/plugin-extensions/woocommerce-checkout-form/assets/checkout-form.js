@@ -18,13 +18,16 @@
     }
 
     var phoneEnabled = Boolean(cfg.phoneValidation);
+    var phoneFormat = cfg.phoneFormat === 'local' ? 'local' : 'international';
     var phoneRules = (cfg.phoneRules && typeof cfg.phoneRules === 'object') ? cfg.phoneRules : {};
     var phoneErrorTemplate = typeof cfg.phoneErrorTemplate === 'string' && cfg.phoneErrorTemplate
         ? cfg.phoneErrorTemplate
-        : 'Please enter a valid phone number with country code, e.g. %s.';
+        : (phoneFormat === 'local'
+            ? 'Please enter a valid local phone number, e.g. %s.'
+            : 'Please enter a valid phone number with country code, e.g. %s.');
     var defaultPhoneExample = typeof cfg.defaultPhoneExample === 'string' && cfg.defaultPhoneExample
         ? cfg.defaultPhoneExample
-        : '+1 555 234 5678';
+        : (phoneFormat === 'local' ? '555 234 5678' : '+1 555 234 5678');
 
     var postcodeEnabled = Boolean(cfg.postcodeValidation);
     var postcodeRules = (cfg.postcodeRules && typeof cfg.postcodeRules === 'object') ? cfg.postcodeRules : {};
@@ -46,7 +49,7 @@
         return code && Object.prototype.hasOwnProperty.call(phoneRules, code) ? phoneRules[code] : null;
     }
 
-    function normalizePhone(value, country) {
+    function normalizePhoneInternational(value, country) {
         var compact = String(value || '').trim().replace(/[\s().\/-]+/g, '');
         if (!compact) return '';
         if (compact.indexOf('00') === 0) {
@@ -104,10 +107,41 @@
         return compact;
     }
 
+    function normalizePhone(value, country) {
+        var e164 = normalizePhoneInternational(value, country);
+        if (!e164 || phoneFormat !== 'local') return e164;
+
+        var rule = getPhoneRule(country);
+        if (rule) {
+            var prefix = '+' + rule.d;
+            if (e164.indexOf(prefix) === 0) {
+                var nsn = e164.slice(prefix.length);
+                if (/^\d+$/.test(nsn) && nsn.length >= rule.min && nsn.length <= rule.max) {
+                    var localTrunk = typeof rule.lt === 'string' ? rule.lt : (rule.t || '');
+                    return localTrunk + nsn;
+                }
+            }
+        }
+        return e164;
+    }
+
     function isValidPhone(value, country) {
         var normalized = normalizePhone(value, country);
         if (!normalized) return false;
         var rule = getPhoneRule(country);
+
+        if (phoneFormat === 'local') {
+            if (rule) {
+                var localTrunk = typeof rule.lt === 'string' ? rule.lt : (rule.t || '');
+                var nsn = normalized;
+                if (localTrunk) {
+                    if (normalized.indexOf(localTrunk) !== 0) return false;
+                    nsn = normalized.slice(localTrunk.length);
+                }
+                return /^\d+$/.test(nsn) && nsn.length >= rule.min && nsn.length <= rule.max;
+            }
+            return /^(?:\+[1-9]\d{6,14}|\d{7,15})$/.test(normalized);
+        }
 
         if (normalized.charAt(0) === '+') {
             if (!/^\+[1-9]\d{6,14}$/.test(normalized)) {

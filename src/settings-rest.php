@@ -862,10 +862,14 @@ final class Oyiso_Settings_REST
                 }
                 $entryVars = get_object_vars($entry);
                 $supportsValidation = !empty($defs[$fieldKey]['supportsFormatValidation']);
+                $supportsPhoneFormat = !empty($defs[$fieldKey]['supportsPhoneFormat']);
                 $supportsSplit = !empty($defs[$fieldKey]['supportsSplitHouseNumber']);
                 $allowedEntryKeys = ['mode' => true, 'label' => true, 'placeholder' => true];
                 if ($supportsValidation) {
                     $allowedEntryKeys['validate_format'] = true;
+                }
+                if ($supportsPhoneFormat) {
+                    $allowedEntryKeys['phone_format'] = true;
                 }
                 if ($supportsSplit) {
                     $allowedEntryKeys['split_house_number'] = true;
@@ -898,6 +902,13 @@ final class Oyiso_Settings_REST
                         return new WP_Error('oyiso_settings_invalid_value', 'validate_format 必须为布尔值。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.validate_format']);
                     }
                     $entryNormalized['validate_format'] = $entryVars['validate_format'];
+                }
+                if ($supportsPhoneFormat && array_key_exists('phone_format', $entryVars)) {
+                    $rawPhoneFormat = $entryVars['phone_format'];
+                    if (!is_string($rawPhoneFormat) || !in_array($rawPhoneFormat, ['international', 'local'], true)) {
+                        return new WP_Error('oyiso_settings_invalid_value', 'phone_format 仅支持 international 或 local。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.phone_format']);
+                    }
+                    $entryNormalized['phone_format'] = $rawPhoneFormat;
                 }
                 if ($supportsSplit && array_key_exists('split_house_number', $entryVars)) {
                     if (!is_bool($entryVars['split_house_number'])) {

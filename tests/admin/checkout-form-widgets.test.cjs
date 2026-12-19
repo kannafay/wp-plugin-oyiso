@@ -55,7 +55,7 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [] } = {})
                     fields: [
                         { key: 'first_name', label: '名字', group: 'address', modes: ['default', 'optional', 'required'], supportsPlaceholder: true },
                         { key: 'company', label: '公司名称', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true },
-                        { key: 'phone', label: '联系电话', group: 'contact', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
+                        { key: 'phone', label: '联系电话', group: 'contact', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true, supportsPhoneFormat: true },
                         { key: 'address_1', label: '街道地址', group: 'address', modes: ['default', 'optional', 'required'], supportsPlaceholder: true, supportsSplitHouseNumber: true },
                         { key: 'postcode', label: '邮政编码', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
                         { key: 'order_comments', label: '订单备注', group: 'order', modes: ['default', 'optional', 'hidden'], supportsPlaceholder: true },
@@ -186,19 +186,41 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     const companyCopyBtn = document.querySelector('[aria-label="编辑公司名称文案"]');
     assert.equal(companyCopyBtn.disabled, true);
 
-    // Toggle phone format validation on and verify serialization
+    // Toggle phone format validation on, verify animated 号码格式 panel, switch to 本地格式, and verify serialization
     const validateBtn = document.querySelector('[aria-label="切换联系电话格式校验"]');
     assert.ok(validateBtn, 'phone row should render 格式校验 button');
     assert.equal(validateBtn.getAttribute('aria-pressed'), 'false');
+    const phoneFormatPanel = document.querySelector('.oyiso-cf-phone-format-panel');
+    assert.ok(phoneFormatPanel, 'phone row should mount animated 号码格式 Collapsible panel');
+    assert.equal(phoneFormatPanel.hidden, true, 'phone format panel starts hidden when validation is off');
     validateBtn.click();
     await flush();
     assert.equal(validateBtn.getAttribute('aria-pressed'), 'true');
+    assert.equal(phoneFormatPanel.hidden, false, 'turning on phone validation opens 号码格式 panel');
     assert.equal(JSON.parse(coreInput.value).phone.validate_format, true);
+    assert.equal(JSON.parse(coreInput.value).phone.phone_format, undefined, 'default international format omits phone_format');
+
+    const phoneFormatGroup = document.querySelector('[aria-label="手机号校验与输出格式"]');
+    const localFormatBtn = [...phoneFormatGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '本地格式');
+    assert.ok(localFormatBtn);
+    localFormatBtn.click();
+    await flush();
+    assert.equal(JSON.parse(coreInput.value).phone.phone_format, 'local');
+
+    // Turning validation off & back on preserves 本地格式
+    validateBtn.click();
+    await flush();
+    assert.equal(phoneFormatPanel.hidden, true);
+    assert.equal(JSON.parse(coreInput.value).phone.phone_format, 'local');
+    validateBtn.click();
+    await flush();
+    assert.equal(phoneFormatPanel.hidden, false);
+    assert.equal(JSON.parse(coreInput.value).phone.phone_format, 'local');
 
     // Edit phone copy inside animated Collapsible.Panel
     const phoneCopyBtn = document.querySelector('[aria-label="编辑联系电话文案"]');
     const phoneRow = phoneCopyBtn.closest('.oyiso-cf-core-row');
-    const phonePanel = phoneRow.querySelector('.oyiso-settings-collapsible');
+    const phonePanel = phoneRow.querySelector('.oyiso-cf-copy-panel');
     assert.ok(phonePanel, 'core field copy drawer must use animated .oyiso-settings-collapsible panel');
     assert.equal(phonePanel.hidden, true, 'collapsed copy drawer should remain mounted yet hidden');
     phoneCopyBtn.click();
@@ -584,4 +606,70 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
     blockPostcode.dispatchEvent(new window.Event('focusout', { bubbles: true }));
     assert.equal(customerData.billingAddress.postcode, '2000');
     assert.equal(validationErrors.billing_postcode, undefined, 'valid AU postcode must clear validation error');
+});
+
+test('checkout-form.js local phoneFormat strips country code and validates local format across countries', async t => {
+    const checkoutFormJs = read('src/plugin-extensions/woocommerce-checkout-form/assets/checkout-form.js');
+    const dom = new JSDOM(`<!doctype html><html><body>
+        <form class="checkout">
+            <select id="billing_country"><option value="PL" selected>PL</option><option value="AU">AU</option><option value="HU">HU</option></select>
+            <input id="billing_phone" value="" />
+        </form>
+    </body></html>`, { url: 'http://vape.local/checkout/', runScripts: 'outside-only', pretendToBeVisual: true });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document } = window;
+    const $ = sel => {
+        const els = typeof sel === 'string'
+            ? Array.from(document.querySelectorAll(sel))
+            : sel ? (Array.isArray(sel) ? sel : [sel]) : [];
+        const api = {
+            length: els.length,
+            0: els[0],
+            val(v) { if (v === undefined) return els[0]?.value ?? ''; els.forEach(e => { e.value = v; }); return api; },
+            on(ev, matchSel, fn) {
+                const handler = typeof matchSel === 'function' ? matchSel : fn;
+                const selector = typeof matchSel === 'string' ? matchSel : null;
+                ev.split(/\s+/).forEach(name => {
+                    els.forEach(e => e.addEventListener(name, evt => {
+                        if (!selector || evt.target?.matches?.(selector)) handler.call(evt.target, evt);
+                    }, true));
+                });
+                return api;
+            },
+            trigger(ev) { els.forEach(e => e.dispatchEvent(new window.Event(ev, { bubbles: true }))); return api; },
+        };
+        return api;
+    };
+    window.jQuery = $;
+    window.oyisoCheckoutForm = {
+        phoneValidation: true,
+        phoneFormat: 'local',
+        phoneRules: {
+            PL: { d: '48', t: '', lt: '', min: 9, max: 9, ex: '512 345 678' },
+            AU: { d: '61', t: '0', lt: '0', min: 9, max: 9, ex: '0412 345 678' },
+            HU: { d: '36', t: '06', lt: '06', min: 8, max: 9, ex: '06 20 123 4567' },
+        },
+        phoneErrorTemplate: 'Please enter a valid local phone number, e.g. %s.',
+        defaultPhoneExample: '555 234 5678',
+    };
+    window.eval(checkoutFormJs);
+    await flush();
+
+    const phone = document.getElementById('billing_phone');
+    const country = document.getElementById('billing_country');
+
+    phone.value = '+48 512 345 678';
+    phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phone.value, '512345678', 'PL local mode must strip +48 to 9 digits');
+
+    country.value = 'AU';
+    phone.value = '+61 412 345 678';
+    phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phone.value, '0412345678', 'AU local mode must convert +61 to leading 0');
+
+    country.value = 'HU';
+    phone.value = '+36 20 123 4567';
+    phone.dispatchEvent(new window.Event('blur', { bubbles: true }));
+    assert.equal(phone.value, '06201234567', 'HU local mode must convert +36 to leading 06');
 });
