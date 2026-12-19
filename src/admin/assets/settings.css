@@ -228,6 +228,7 @@ body > .os-scrollbar-vertical.os-theme-oyiso {
     --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Oyiso Sans", "Oyiso YaHei", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
     --oyiso-content-max: none;
+    --oyiso-form-content-max: 1052px;
     --oyiso-field-width: 840px;
 
     color: var(--oyiso-fg);
@@ -2678,7 +2679,22 @@ a.oyiso-store-metric-latest:hover .oyiso-store-metric-latest-title {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
+    inline-size: 100%;
+    max-inline-size: var(--oyiso-form-content-max);
     min-inline-size: 0;
+}
+
+.oyiso-settings-section:is(
+    [data-section-id="overview"],
+    [data-section-id="code-analytics/custom-code"],
+    [data-section-id="ai-agent/agent-model"],
+    [data-section-id="ai-agent/agent-tools"],
+    [data-section-id="ai-agent/agent-records"],
+    [data-section-id="ai-agent/agent-files"],
+    [data-section-id="rest-api"],
+    [data-section-id="mcp-server"]
+) {
+    max-inline-size: none;
 }
 
 .oyiso-settings-section[data-section-id="plugin-extensions/woocommerce-product-table"] {
