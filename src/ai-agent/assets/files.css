@@ -11,13 +11,14 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .oyiso-agent-files .description {
     margin: 0;
     color: var(--oyiso-muted-fg, #76829a);
-    font-size: 13px;
+    font-size: 12.5px;
+    line-height: 1.55;
 }
 
 .oyiso-agent-files-filters {

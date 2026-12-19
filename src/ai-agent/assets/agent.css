@@ -38,7 +38,6 @@ body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-men
     --oyiso-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 }
 
-.oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 24px; }
 .oyiso-agent {
     color: var(--oyiso-fg);
     min-width: 0;
@@ -58,7 +57,7 @@ body.is-fullscreen-mode { --oyiso-agent-bar-height: 0px; --oyiso-agent-admin-men
 .oyiso-agent h4 { margin: 0; font-size: 13px; color: var(--oyiso-fg); }
 .oyiso-agent p { margin-top: 0; }
 .oyiso-agent .description { color: var(--oyiso-muted-fg); font-size: 12.5px; }
-.oyiso-agent-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.oyiso-agent-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .oyiso-agent-heading > .description { margin: 0; }
 .oyiso-agent-heading > div { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .oyiso-agent-heading .button { flex-shrink: 0; }
@@ -2985,7 +2984,6 @@ body.oyiso-agent-fullscreen-open {
 
 @media (max-width: 600px) {
     #oyiso-agent-panel { --oyiso-agent-gutter: 16px; }
-    .oyiso-settings .oyiso-setting.oyiso-agent-panel { padding: 16px; }
     .oyiso-agent-heading { flex-wrap: wrap; }
     .oyiso-agent-panel-heading { padding: 6px 8px; gap: 5px; }
     #oyiso-agent-panel[data-agent-sheet] .oyiso-agent-panel-heading { padding: 2px 10px 8px 14px; gap: 5px; }
