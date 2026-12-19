@@ -128,25 +128,29 @@ test('turning a plugin off removes all of its submitted grants while preserving 
     assert.equal(f.isChecked(f.toggle('fixture-b')), true);
 });
 
-test('partial grants show an enabled switch, survive unrelated saves, and are revoked by one click', t => {
+test('partial grants show a mixed switch and count picker, survive unrelated saves, and select/clear cleanly', t => {
     const f = fixture(t, ['fixture-a/create']);
     const toggle = f.toggle('fixture-a');
-    assert.equal(f.isChecked(toggle), true);
-    assert.equal(f.isMixed(toggle), false);
+    const picker = f.window.document.querySelector('[data-agent-write-picker="fixture-a"]');
+    assert.equal(f.isMixed(toggle), true);
+    assert.equal(picker.textContent.trim(), '1 / 2');
     assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create']);
     f.click(toggle);
     assert.equal(f.isMixed(toggle), false);
-    assert.equal(toggle.closest('tr').querySelector('[data-agent-write-partial]'), null);
-    assert.equal(f.isChecked(toggle), false);
-    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
-    f.click(toggle);
+    assert.equal(f.isChecked(toggle), true);
+    assert.equal(picker.textContent.trim(), '2 / 2');
     assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create', 'fixture-a/delete']);
+    f.click(toggle);
+    assert.equal(f.isChecked(toggle), false);
+    assert.equal(picker.textContent.trim(), '0 / 2');
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
 });
 
 test('a plugin with only read tools cannot add write grants', t => {
     const f = fixture(t);
     const toggle = f.toggle('fixture-readonly');
     assert.equal(f.isDisabled(toggle), true);
+    assert.equal(f.window.document.querySelector('[data-agent-write-picker="fixture-readonly"]'), null);
     f.click(toggle);
     assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
 });
@@ -154,15 +158,14 @@ test('a plugin with only read tools cannot add write grants', t => {
 test('one WooCommerce write switch controls built-in and native writes together while preserving other plugins', t => {
     const f = fixture(t, ['fixture-b/update']);
     const toggle = f.toggle('woocommerce');
-    assert.equal(f.isChecked(toggle), true);
-    assert.equal(f.isMixed(toggle), false);
+    assert.equal(f.isMixed(toggle), true);
     assert.deepEqual(f.submitted(), [productWrites[0], 'fixture-b/update']);
     f.click(toggle);
     assert.equal(f.isMixed(toggle), false);
-    assert.deepEqual(f.submitted(), ['fixture-b/update']);
-    f.click(toggle);
+    assert.equal(f.isChecked(toggle), true);
     assert.deepEqual(f.submitted(), [...wooWrites, 'fixture-b/update']);
     f.click(toggle);
+    assert.equal(f.isChecked(toggle), false);
     assert.deepEqual(f.submitted(), ['fixture-b/update']);
     assert.equal(f.isChecked(f.toggle('fixture-b')), true);
 });
@@ -184,29 +187,30 @@ test('the WooCommerce enable switch preserves legacy partial state until changed
 
 test('one WordPress switch controls content and plugin management while preserving existing partial grants', t => {
     const f = fixture(t, [wordpressWrites[0]]);
-    assert.equal(f.isChecked(f.toggle('wordpress')), true);
-    assert.equal(f.isMixed(f.toggle('wordpress')), false);
+    assert.equal(f.isMixed(f.toggle('wordpress')), true);
     assert.deepEqual(f.submitted(), [wordpressWrites[0], productWrites[0]]);
     f.click(f.enabled('wordpress'));
     assert.deepEqual(f.plugins(), ['oyiso-wordpress', 'oyiso-woocommerce', 'fixture-b']);
     assert.deepEqual(f.submitted(), [wordpressWrites[0], productWrites[0]], 'enabling WordPress does not grant new writes');
-    f.click(f.toggle('wordpress'));
-    assert.deepEqual(f.submitted(), [productWrites[0]]);
     f.click(f.toggle('wordpress'));
     assert.deepEqual(f.submitted(), [...wordpressWrites, productWrites[0]]);
     f.click(f.toggle('wordpress'));
     assert.deepEqual(f.submitted(), [productWrites[0]]);
 });
 
-test('an individual order write grant cannot remain hidden behind an unchecked WooCommerce switch', t => {
+test('an individual order write grant is visible in mixed state and picker dialog and can be cleared', t => {
     const f = fixture(t, ['oyiso/prepare-order-update', 'fixture-b/update'], []);
     const toggle = f.toggle('woocommerce');
-    assert.equal(f.isChecked(toggle), true);
-    assert.equal(f.isMixed(toggle), false);
+    const picker = f.window.document.querySelector('[data-agent-write-picker="woocommerce"]');
+    assert.equal(f.isMixed(toggle), true);
     assert.deepEqual(f.submitted(), ['oyiso/prepare-order-update', 'fixture-b/update']);
-    assert.equal(toggle.closest('tr').querySelector('[data-agent-write-partial]').textContent, '已授权 1 / 7 个写入工具');
-    f.click(toggle);
+    assert.equal(picker.textContent.trim(), '1 / 7');
+    f.click(picker);
+    const dialog = f.window.document.querySelector('[data-agent-write-dialog]');
+    assert.ok(dialog);
+    f.click(dialog.querySelector('[data-agent-write-dialog-clear]'));
     assert.equal(f.isChecked(toggle), false);
+    assert.equal(f.isMixed(toggle), false);
     assert.deepEqual(f.submitted(), ['fixture-b/update']);
     f.click(f.enabled('woocommerce'));
     assert.deepEqual(f.submitted(), ['fixture-b/update'], 'enabling sources cannot restore a revoked order grant');
@@ -522,4 +526,66 @@ test('pending plugins render at the end of the main table, preview tools in dial
         f.window.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已开启 Elementor（共 2 个工具）'),
         'toast should report newly enabled tool count'
     );
+});
+
+test('write permissions picker dialog shows exact granted tools, supports per-tool toggles, one-click select all, tabs, and survives refresh', async t => {
+    const f = fixture(t, [wordpressWrites[2]], [productWrites[0]]);
+
+    // Open WordPress write picker (single-source: 1 / 5 initially granted)
+    const wpPicker = f.window.document.querySelector('[data-agent-write-picker="wordpress"]');
+    assert.equal(wpPicker.textContent.trim(), '1 / 5');
+    f.click(wpPicker);
+    const wpDialog = f.window.document.querySelector('[data-agent-write-dialog]');
+    assert.ok(wpDialog);
+    assert.equal(wpDialog.querySelector('[data-agent-write-tabs]'), null, 'single-source write dialog should not render tabs');
+    assert.equal(wpDialog.querySelector('[data-agent-write-dialog-count]').textContent.trim(), '已选 1 / 5');
+
+    // Exact granted tool is checked, others unchecked
+    const draftOption = wpDialog.querySelector(`[data-agent-write-option="${wordpressWrites[2]}"] [role="checkbox"]`);
+    const pluginOption = wpDialog.querySelector(`[data-agent-write-option="${wordpressWrites[3]}"] [role="checkbox"]`);
+    assert.equal(f.isChecked(draftOption), true);
+    assert.equal(f.isChecked(pluginOption), false);
+
+    // Toggle a second individual write tool -> 2 / 5
+    f.click(pluginOption);
+    assert.equal(f.isChecked(pluginOption), true);
+    assert.equal(wpPicker.textContent.trim(), '2 / 5');
+    assert.equal(f.isMixed(f.toggle('wordpress')), true);
+    assert.deepEqual(f.submitted(), [wordpressWrites[2], wordpressWrites[3], productWrites[0]]);
+
+    // One-click Select All in dialog -> 5 / 5
+    const selectAll = wpDialog.querySelector('[data-agent-write-dialog-select-all]');
+    assert.equal(f.isMixed(selectAll), true);
+    f.click(selectAll);
+    assert.equal(f.isChecked(selectAll), true);
+    assert.equal(f.isChecked(f.toggle('wordpress')), true);
+    assert.equal(wpPicker.textContent.trim(), '5 / 5');
+    assert.deepEqual(f.submitted(), [...wordpressWrites, productWrites[0]]);
+
+    // One-click Clear in dialog -> 0 / 5
+    f.click(wpDialog.querySelector('[data-agent-write-dialog-clear]'));
+    assert.equal(f.isChecked(f.toggle('wordpress')), false);
+    assert.equal(wpPicker.textContent.trim(), '0 / 5');
+    assert.deepEqual(f.submitted(), [productWrites[0]]);
+
+    // Re-check just one tool and close
+    f.click(draftOption);
+    assert.equal(wpPicker.textContent.trim(), '1 / 5');
+    f.click(wpDialog.querySelector('button[aria-label="关闭"]'));
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    // Open WooCommerce write picker (mixed built-in + official writes -> segmented tabs)
+    const wooPicker = f.window.document.querySelector('[data-agent-write-picker="woocommerce"]');
+    assert.equal(wooPicker.textContent.trim(), '1 / 7');
+    f.click(wooPicker);
+    const wooDialog = f.window.document.querySelector('[data-agent-write-dialog]');
+    assert.ok(wooDialog);
+    const wooTabs = Array.from(wooDialog.querySelectorAll('[data-agent-write-tab]'));
+    assert.deepEqual(wooTabs.map(el => el.getAttribute('data-agent-write-tab')), ['all', 'builtin', 'external']);
+
+    // Switch to Official tab and select all official writes only -> 1 built-in + 2 official = 3 / 7
+    f.click(wooTabs[2]);
+    f.click(wooDialog.querySelector('[data-agent-write-dialog-select-all]'));
+    assert.equal(wooPicker.textContent.trim(), '3 / 7');
+    assert.deepEqual(f.submitted(), [wordpressWrites[2], productWrites[0], 'woocommerce/product-update', 'woocommerce/product-delete']);
 });

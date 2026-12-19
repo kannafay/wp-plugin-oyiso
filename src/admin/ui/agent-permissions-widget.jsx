@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
-import { ArrowUpRight, RefreshCw, Wrench, X } from 'lucide-react';
+import { ArrowUpRight, RefreshCw, SlidersHorizontal, Wrench, X } from 'lucide-react';
 import { SettingsButton, SettingsCheckbox, SettingsEmptyState } from './form-controls';
 import { MobileSheetHandle } from './mobile-sheet';
 import { OverlayScrollBox } from './scrollbar';
@@ -56,6 +56,32 @@ function notifyFormChange(element) {
     element?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+function getRowWriteTools(row) {
+    if (!row || !Array.isArray(row.writes) || !row.writes.length) return [];
+    const byName = new Map((Array.isArray(row.tools) ? row.tools : []).map(tool => [tool.name, tool]));
+    return row.writes.map(name => {
+        const found = byName.get(name);
+        return found ? { name, label: found.label || name } : { name, label: name };
+    });
+}
+
+function applyWriteSet(row, nextGrantedSet) {
+    const valid = new Set(row.writes);
+    const grantedSet = new Set();
+    for (const name of nextGrantedSet) {
+        if (valid.has(name)) grantedSet.add(name);
+    }
+    const allWrites = row.writes.length > 0 && grantedSet.size === row.writes.length;
+    const partialWrites = grantedSet.size > 0 && grantedSet.size < row.writes.length;
+    return {
+        ...row,
+        writeChecked: allWrites,
+        writeIndeterminate: partialWrites,
+        writePartialVisible: partialWrites,
+        grantedSet,
+    };
+}
+
 function buildInitialRows(plugins) {
     return (Array.isArray(plugins) ? plugins : []).map(plugin => {
         const members = Array.isArray(plugin.members) ? plugin.members : [];
@@ -64,13 +90,10 @@ function buildInitialRows(plugins) {
         const grantedWrites = Array.isArray(plugin.grantedWrites) ? plugin.grantedWrites : [];
 
         const enabledSet = new Set(enabledMembers);
-        const grantedSet = new Set(grantedWrites);
         const allEnabled = members.length > 0 && enabledSet.size === members.length;
         const partialEnabled = enabledSet.size > 0 && enabledSet.size < members.length;
-        const hasWriteGrant = grantedSet.size > 0;
-        const partialWrite = hasWriteGrant && grantedSet.size < writes.length;
 
-        return {
+        return applyWriteSet({
             ...plugin,
             members,
             writes,
@@ -78,10 +101,7 @@ function buildInitialRows(plugins) {
             pluginIndeterminate: partialEnabled,
             pluginPartialVisible: partialEnabled,
             enabledSet,
-            writeChecked: hasWriteGrant,
-            writePartialVisible: partialWrite,
-            grantedSet,
-        };
+        }, grantedWrites);
     });
 }
 
@@ -99,13 +119,14 @@ function mergeRefreshedRows(freshPlugins, localEdits) {
                 enabledSet: edits.pluginChecked ? new Set(next.members) : new Set(),
             };
         }
-        if (typeof edits.writeChecked === 'boolean' && next.writes.length) {
-            next = {
-                ...next,
-                writeChecked: edits.writeChecked,
-                writePartialVisible: false,
-                grantedSet: edits.writeChecked ? new Set(next.writes) : new Set(),
-            };
+        if (next.writes.length) {
+            if (edits.writeSelection === 'all') {
+                next = applyWriteSet(next, next.writes);
+            } else if (edits.writeSelection === 'none') {
+                next = applyWriteSet(next, []);
+            } else if (edits.writeSelection instanceof Set) {
+                next = applyWriteSet(next, edits.writeSelection);
+            }
         }
         return next;
     });
@@ -126,6 +147,9 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
     const [dialogOpen, setDialogOpen] = useState(false);
     const [viewingNamespace, setViewingNamespace] = useState(null);
     const [toolTab, setToolTab] = useState('all');
+    const [writeDialogOpen, setWriteDialogOpen] = useState(false);
+    const [writeDialogNamespace, setWriteDialogNamespace] = useState(null);
+    const [writeDialogTab, setWriteDialogTab] = useState('all');
     const markerRef = useRef(null);
     const mountedRef = useRef(true);
     const localEditsRef = useRef(new Map());
@@ -166,6 +190,49 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
             itemProps: { 'data-agent-tool-tab': group.id },
         })),
     ] : [];
+    const writeDialogRow = writeDialogNamespace
+        ? rows.find(row => row.namespace === writeDialogNamespace && row.writes.length > 0) || null
+        : null;
+    const writeDialogTools = writeDialogRow ? getRowWriteTools(writeDialogRow) : [];
+    const writeDialogGroups = writeDialogRow
+        ? groupPermissionTools({ ...writeDialogRow, tools: writeDialogTools })
+        : [];
+    const hasMultipleWriteGroups = writeDialogGroups.length > 1;
+    const activeWriteTab = hasMultipleWriteGroups && (writeDialogTab === 'all' || writeDialogGroups.some(group => group.id === writeDialogTab))
+        ? writeDialogTab
+        : 'all';
+    const writeDialogTabs = hasMultipleWriteGroups ? [
+        {
+            value: 'all',
+            title: '全部',
+            label: (
+                <span className="oyiso-agent-tools-tab-label">
+                    全部<span className="oyiso-agent-tools-tab-count">({writeDialogTools.length})</span>
+                </span>
+            ),
+            group: { id: 'all', tools: writeDialogGroups.flatMap(group => group.tools) },
+            itemProps: { 'data-agent-write-tab': 'all' },
+        },
+        ...writeDialogGroups.map(group => ({
+            value: group.id,
+            title: group.label,
+            label: (
+                <span className="oyiso-agent-tools-tab-label">
+                    {group.label}<span className="oyiso-agent-tools-tab-count">({group.tools.length})</span>
+                </span>
+            ),
+            group,
+            itemProps: { 'data-agent-write-tab': group.id },
+        })),
+    ] : [];
+    const activeWriteTools = hasMultipleWriteGroups
+        ? (writeDialogTabs.find(tab => tab.value === activeWriteTab)?.group.tools || writeDialogTools)
+        : writeDialogTools;
+    const activeWriteGrantedCount = writeDialogRow
+        ? activeWriteTools.filter(tool => writeDialogRow.grantedSet.has(tool.name)).length
+        : 0;
+    const activeWriteAllChecked = activeWriteTools.length > 0 && activeWriteGrantedCount === activeWriteTools.length;
+    const activeWriteSomeChecked = activeWriteGrantedCount > 0 && activeWriteGrantedCount < activeWriteTools.length;
     const canRefresh = Boolean(
         supported
         && field?.refreshable !== false
@@ -226,13 +293,8 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
         setRows(prev => prev.map(row => {
             if (!row.writes.length) return row;
             const current = localEditsRef.current.get(row.namespace) || {};
-            localEditsRef.current.set(row.namespace, { ...current, writeChecked: nextChecked });
-            return {
-                ...row,
-                writeChecked: nextChecked,
-                writePartialVisible: false,
-                grantedSet: nextChecked ? new Set(row.writes) : new Set(),
-            };
+            localEditsRef.current.set(row.namespace, { ...current, writeSelection: nextChecked ? 'all' : 'none' });
+            return applyWriteSet(row, nextChecked ? row.writes : []);
         }));
         queueMicrotask(() => notifyFormChange(markerRef.current));
     }
@@ -240,19 +302,48 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
     const allPluginsChecked = rows.length > 0 && rows.every(row => row.pluginChecked && !row.pluginIndeterminate);
     const somePluginsChecked = rows.some(row => row.pluginChecked || row.pluginIndeterminate) && !allPluginsChecked;
     const writableRows = rows.filter(row => row.writes.length > 0);
-    const allWritesChecked = writableRows.length > 0 && writableRows.every(row => row.writeChecked && !row.writePartialVisible);
-    const someWritesChecked = writableRows.some(row => row.writeChecked || row.writePartialVisible) && !allWritesChecked;
+    const allWritesChecked = writableRows.length > 0 && writableRows.every(row => row.writeChecked && !row.writeIndeterminate);
+    const someWritesChecked = writableRows.some(row => row.writeChecked || row.writeIndeterminate) && !allWritesChecked;
+
     function toggleWrites(namespace, nextChecked) {
         const current = localEditsRef.current.get(namespace) || {};
-        localEditsRef.current.set(namespace, { ...current, writeChecked: nextChecked });
+        localEditsRef.current.set(namespace, { ...current, writeSelection: nextChecked ? 'all' : 'none' });
         setRows(prev => prev.map(row => {
             if (row.namespace !== namespace || !row.writes.length) return row;
-            return {
-                ...row,
-                writeChecked: nextChecked,
-                writePartialVisible: false,
-                grantedSet: nextChecked ? new Set(row.writes) : new Set(),
-            };
+            return applyWriteSet(row, nextChecked ? row.writes : []);
+        }));
+        queueMicrotask(() => notifyFormChange(markerRef.current));
+    }
+
+    function toggleSingleWrite(namespace, toolName, nextChecked) {
+        setRows(prev => prev.map(row => {
+            if (row.namespace !== namespace || !row.writes.includes(toolName)) return row;
+            const nextSet = new Set(row.grantedSet);
+            if (nextChecked) nextSet.add(toolName);
+            else nextSet.delete(toolName);
+            const current = localEditsRef.current.get(namespace) || {};
+            localEditsRef.current.set(namespace, { ...current, writeSelection: nextSet });
+            return applyWriteSet(row, nextSet);
+        }));
+        queueMicrotask(() => notifyFormChange(markerRef.current));
+    }
+
+    function toggleWriteBatch(namespace, toolNames, nextChecked) {
+        if (!toolNames.length) return;
+        setRows(prev => prev.map(row => {
+            if (row.namespace !== namespace || !row.writes.length) return row;
+            const nextSet = new Set(row.grantedSet);
+            for (const name of toolNames) {
+                if (!row.writes.includes(name)) continue;
+                if (nextChecked) nextSet.add(name);
+                else nextSet.delete(name);
+            }
+            const current = localEditsRef.current.get(namespace) || {};
+            const writeSelection = nextSet.size === row.writes.length
+                ? 'all'
+                : (nextSet.size === 0 ? 'none' : nextSet);
+            localEditsRef.current.set(namespace, { ...current, writeSelection });
+            return applyWriteSet(row, nextSet);
         }));
         queueMicrotask(() => notifyFormChange(markerRef.current));
     }
@@ -469,22 +560,43 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                     ))}
                                                 </td>
                                                 <td>
-                                                    <label>
-                                                        <SettingsCheckbox
-                                                            checked={row.writeChecked}
-                                                            disabled={!row.writes.length}
-                                                            data-agent-write-toggle=""
-                                                            data-partial={row.writePartialVisible ? 'true' : 'false'}
-                                                            aria-label={'允许 ' + row.label + ' 写入'}
-                                                            onCheckedChange={checked => toggleWrites(row.namespace, checked)}
-                                                        />
-                                                        <span>{row.writes.length ? '允许写入' : '仅查询'}</span>
-                                                    </label>
-                                                    {row.writePartialVisible ? (
-                                                        <span className="description oyiso-agent-write-partial" data-agent-write-partial="">
-                                                            已授权 {row.grantedSet.size} / {row.writes.length} 个写入工具
-                                                        </span>
-                                                    ) : null}
+                                                    {row.writes.length ? (
+                                                        <div className="oyiso-agent-write-cell">
+                                                            <SettingsCheckbox
+                                                                checked={row.writeChecked}
+                                                                indeterminate={row.writeIndeterminate}
+                                                                data-agent-write-toggle=""
+                                                                data-partial={row.writePartialVisible ? 'true' : 'false'}
+                                                                aria-label={'允许 ' + row.label + ' 写入'}
+                                                                onCheckedChange={checked => toggleWrites(row.namespace, checked)}
+                                                            />
+                                                            <SettingsButton
+                                                                size="sm"
+                                                                className={`oyiso-agent-write-picker${row.grantedSet.size > 0 ? ' has-grants' : ''}`}
+                                                                data-agent-write-picker={row.namespace}
+                                                                aria-label={`选择 ${row.label} 写入权限（已授权 ${row.grantedSet.size} / ${row.writes.length}）`}
+                                                                onClick={() => {
+                                                                    setWriteDialogNamespace(row.namespace);
+                                                                    setWriteDialogTab('all');
+                                                                    setWriteDialogOpen(true);
+                                                                }}
+                                                            >
+                                                                <span className="oyiso-agent-write-picker-count">{row.grantedSet.size} / {row.writes.length}</span>
+                                                                <SlidersHorizontal size={12} strokeWidth={1.9} aria-hidden="true" />
+                                                            </SettingsButton>
+                                                        </div>
+                                                    ) : (
+                                                        <label>
+                                                            <SettingsCheckbox
+                                                                checked={false}
+                                                                disabled
+                                                                data-agent-write-toggle=""
+                                                                data-partial="false"
+                                                                aria-label={'允许 ' + row.label + ' 写入'}
+                                                            />
+                                                            <span>仅查询</span>
+                                                        </label>
+                                                    )}
                                                     {row.writes.map(name => (
                                                         <input
                                                             key={name}
@@ -642,6 +754,151 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                     </OverlayScrollBox>
                                                 </>
                                                 )}
+                                            </>
+                                        ) : null}
+                                    </Dialog.Popup>
+                                </Dialog.Portal>
+                            </Dialog.Root>
+                            <Dialog.Root
+                                open={writeDialogOpen && !!writeDialogRow}
+                                onOpenChange={nextOpen => {
+                                    setWriteDialogOpen(nextOpen);
+                                }}
+                                onOpenChangeComplete={nextOpen => {
+                                    if (!nextOpen) setWriteDialogNamespace(null);
+                                }}
+                            >
+                                <Dialog.Portal>
+                                    <Dialog.Backdrop className="oyiso-settings-dialog-backdrop" />
+                                    <Dialog.Popup className="oyiso-settings-dialog oyiso-agent-tools-dialog oyiso-agent-write-dialog" data-agent-write-dialog="">
+                                        {writeDialogRow ? (
+                                            <>
+                                                <MobileSheetHandle onClose={() => setWriteDialogOpen(false)} />
+                                                {(() => {
+                                                    const renderWriteChecklist = tools => (
+                                                        <ul className="oyiso-agent-write-list">
+                                                            {tools.map(tool => {
+                                                                const checked = writeDialogRow.grantedSet.has(tool.name);
+                                                                return (
+                                                                    <li key={tool.name}>
+                                                                        <label className="oyiso-agent-write-item" data-agent-write-option={tool.name}>
+                                                                            <SettingsCheckbox
+                                                                                checked={checked}
+                                                                                onCheckedChange={next => toggleSingleWrite(writeDialogRow.namespace, tool.name, next)}
+                                                                            />
+                                                                            <span className="oyiso-agent-write-item-info">
+                                                                                <span className="oyiso-agent-write-item-label">{tool.label}</span>
+                                                                                {tool.label !== tool.name ? (
+                                                                                    <code className="oyiso-agent-write-item-name">{tool.name}</code>
+                                                                                ) : null}
+                                                                            </span>
+                                                                        </label>
+                                                                    </li>
+                                                                );
+                                                            })}
+                                                        </ul>
+                                                    );
+                                                    const selectAllBar = (
+                                                        <div className="oyiso-agent-write-dialog-bar">
+                                                            <label className="oyiso-agent-write-select-all">
+                                                                <SettingsCheckbox
+                                                                    checked={activeWriteAllChecked}
+                                                                    indeterminate={activeWriteSomeChecked}
+                                                                    data-agent-write-dialog-select-all=""
+                                                                    onCheckedChange={next => toggleWriteBatch(
+                                                                        writeDialogRow.namespace,
+                                                                        activeWriteTools.map(tool => tool.name),
+                                                                        next
+                                                                    )}
+                                                                />
+                                                                <span>{activeWriteTab === 'all' ? '全选' : '全选当前分组'}</span>
+                                                            </label>
+                                                            {activeWriteGrantedCount > 0 ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="button-link oyiso-agent-write-clear"
+                                                                    data-agent-write-dialog-clear=""
+                                                                    onClick={() => toggleWriteBatch(
+                                                                        writeDialogRow.namespace,
+                                                                        activeWriteTools.map(tool => tool.name),
+                                                                        false
+                                                                    )}
+                                                                >
+                                                                    清空
+                                                                </button>
+                                                            ) : null}
+                                                        </div>
+                                                    );
+                                                    if (hasMultipleWriteGroups) {
+                                                        return (
+                                                            <SettingsSegmentedTabs
+                                                                key={`write-${writeDialogRow.namespace}`}
+                                                                keyId={`oyiso-agent-writes-${writeDialogRow.namespace}`}
+                                                                tabs={writeDialogTabs}
+                                                                activeValue={activeWriteTab}
+                                                                onValueChange={next => setWriteDialogTab(next)}
+                                                                resetKey={writeDialogRow.namespace}
+                                                                ariaLabel="按写入工具来源筛选"
+                                                                size="sm"
+                                                                panelsClassName="oyiso-agent-tools-dialog-panels"
+                                                                panelClassName="oyiso-agent-tools-dialog-panel"
+                                                                renderBar={tabBar => (
+                                                                    <div className="oyiso-agent-tools-dialog-header">
+                                                                        <div className="oyiso-agent-tools-dialog-header-top">
+                                                                            <div className="oyiso-agent-tools-dialog-heading">
+                                                                                <Dialog.Title>{writeDialogRow.label} 写入权限</Dialog.Title>
+                                                                                <span className="oyiso-agent-tools-dialog-count" data-agent-write-dialog-count="">
+                                                                                    已选 {writeDialogRow.grantedSet.size} / {writeDialogRow.writes.length}
+                                                                                </span>
+                                                                            </div>
+                                                                            <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                                                <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                                            </Dialog.Close>
+                                                                        </div>
+                                                                        <div className="oyiso-agent-tools-dialog-tabs" data-agent-write-tabs="">
+                                                                            {tabBar}
+                                                                        </div>
+                                                                        {selectAllBar}
+                                                                    </div>
+                                                                )}
+                                                                renderPanel={tab => (
+                                                                    <OverlayScrollBox
+                                                                        className="oyiso-agent-tools-dialog-body"
+                                                                        viewportClassName="oyiso-agent-tools-dialog-viewport"
+                                                                        contentClassName="oyiso-agent-write-dialog-content"
+                                                                    >
+                                                                        {renderWriteChecklist(tab.group.tools)}
+                                                                    </OverlayScrollBox>
+                                                                )}
+                                                            />
+                                                        );
+                                                    }
+                                                    return (
+                                                        <>
+                                                            <div className="oyiso-agent-tools-dialog-header">
+                                                                <div className="oyiso-agent-tools-dialog-header-top">
+                                                                    <div className="oyiso-agent-tools-dialog-heading">
+                                                                        <Dialog.Title>{writeDialogRow.label} 写入权限</Dialog.Title>
+                                                                        <span className="oyiso-agent-tools-dialog-count" data-agent-write-dialog-count="">
+                                                                            已选 {writeDialogRow.grantedSet.size} / {writeDialogRow.writes.length}
+                                                                        </span>
+                                                                    </div>
+                                                                    <Dialog.Close className="oyiso-agent-tools-dialog-close" aria-label="关闭">
+                                                                        <X size={16} strokeWidth={1.8} aria-hidden="true" />
+                                                                    </Dialog.Close>
+                                                                </div>
+                                                                {selectAllBar}
+                                                            </div>
+                                                            <OverlayScrollBox
+                                                                className="oyiso-agent-tools-dialog-body"
+                                                                viewportClassName="oyiso-agent-tools-dialog-viewport"
+                                                                contentClassName="oyiso-agent-write-dialog-content"
+                                                            >
+                                                                {renderWriteChecklist(writeDialogTools)}
+                                                            </OverlayScrollBox>
+                                                        </>
+                                                    );
+                                                })()}
                                             </>
                                         ) : null}
                                     </Dialog.Popup>
