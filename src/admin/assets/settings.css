@@ -5011,6 +5011,11 @@ button.oyiso-copy-code[data-copied="true"]:hover .oyiso-copy-code-icon {
     color: var(--cm-tab-active-fg);
 }
 
+.oyiso-code-editor-sep.oyiso-code-editor-explorer-sep {
+    margin: 0 2px;
+    flex: none;
+}
+
 .oyiso-code-editor-explorer-list {
     flex: 1 1 0;
     min-block-size: 0;
@@ -6863,11 +6868,6 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         box-sizing: border-box;
     }
 
-    .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions > .oyiso-code-editor-explorer-toggle {
-        order: -1;
-        margin-inline-end: 4px;
-    }
-
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions > .oyiso-code-editor-tool:last-child {
         margin-inline-start: auto;
     }
@@ -6938,11 +6938,6 @@ body.wp-core-ui.oyiso-cm-popup-themed .CodeMirror-lint-message-warning::before {
         padding: 3px 8px;
         background: var(--cm-status);
         box-sizing: border-box;
-    }
-
-    .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions > .oyiso-code-editor-explorer-toggle {
-        order: -1;
-        margin-inline-end: 4px;
     }
 
     .oyiso-code-editor:not(.is-readonly) .oyiso-code-editor-actions > .oyiso-code-editor-tool:last-child {

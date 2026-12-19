@@ -1130,7 +1130,14 @@ test('CodeEditor explorer sidebar supports toggle, right-click context menu, mob
     const headCm = fake.instances[0].codemirror;
     const explorer = headShell.querySelector('[data-code-explorer]');
     const toggleBtn = headShell.querySelector('[data-code-explorer-toggle]');
+    const tabsWrap = headShell.querySelector('.oyiso-code-editor-tabs-wrap');
+    const tabsList = headShell.querySelector('.oyiso-code-editor-tabs');
     assert.ok(explorer, 'multi-file editor mounts left explorer sidebar');
+    assert.ok(tabsWrap?.contains(toggleBtn), 'explorer toggle lives on the left side inside tabs-wrap');
+    assert.ok(
+        toggleBtn && tabsList && (toggleBtn.compareDocumentPosition(tabsList) & 4) !== 0,
+        'explorer toggle appears before editor tabs rather than on the far-right toolbar'
+    );
     assert.equal(explorer.getAttribute('data-open'), 'true', 'explorer starts open on desktop');
     assert.deepEqual(
         [...explorer.querySelectorAll('[data-code-explorer-id]')].map(el => el.querySelector('.oyiso-code-editor-tree-name').textContent),

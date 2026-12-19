@@ -3486,6 +3486,18 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                                     + (tabOverflow.right ? ' has-right-fade' : '')
                                 }
                             >
+                                <EditorToolButton
+                                    label={explorerOpen ? '收起目录' : '展开目录'}
+                                    extraProps={{
+                                        className: 'oyiso-code-editor-tool oyiso-code-editor-explorer-toggle' + (explorerOpen ? ' is-explorer-open' : ''),
+                                        'data-code-explorer-toggle': '',
+                                        'aria-expanded': explorerOpen,
+                                    }}
+                                    onClick={handleToggleExplorer}
+                                >
+                                    <PanelLeft size={13.5} strokeWidth={1.85} aria-hidden="true" />
+                                </EditorToolButton>
+                                <span className="oyiso-code-editor-sep oyiso-code-editor-explorer-sep" aria-hidden="true" />
                                 <div
                                     ref={tabsListRef}
                                     className={'oyiso-code-editor-tabs' + (draggingTabId ? ' is-dragging-tabs' : '')}
@@ -3739,20 +3751,6 @@ export function CodeEditor({ field, config, inputProps, revertEpoch = 0, onCopy:
                             ) : null}
 
                             <span className="oyiso-code-editor-sep" aria-hidden="true" />
-
-                            {isMultiFile ? (
-                                <EditorToolButton
-                                    label={explorerOpen ? '收起目录' : '展开目录'}
-                                    extraProps={{
-                                        className: 'oyiso-code-editor-tool oyiso-code-editor-explorer-toggle' + (explorerOpen ? ' is-explorer-open' : ''),
-                                        'data-code-explorer-toggle': '',
-                                        'aria-expanded': explorerOpen,
-                                    }}
-                                    onClick={handleToggleExplorer}
-                                >
-                                    <PanelLeft size={13.5} strokeWidth={1.85} aria-hidden="true" />
-                                </EditorToolButton>
-                            ) : null}
 
                             <EditorToolButton
                                 label={fullscreen ? '退出全屏 (Esc)' : (isReadOnly ? '全屏查看 (F11)' : '全屏编辑 (F11)')}
