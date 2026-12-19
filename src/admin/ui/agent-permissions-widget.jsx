@@ -35,15 +35,9 @@ function groupPermissionTools(row) {
     ];
 }
 
-function renderToolGroups(groups) {
-    return groups.map(group => (
+function renderToolList(group) {
+    return (
         <div key={group.id} className="oyiso-agent-permission-group" data-agent-tool-group={group.id}>
-            {group.label ? (
-                <div className="oyiso-agent-permission-group-head">
-                    <span>{group.label}</span>
-                    <span className="oyiso-agent-permission-group-count">{group.tools.length}</span>
-                </div>
-            ) : null}
             <ul className="oyiso-agent-permission-tools">
                 {group.tools.map(tool => (
                     <li key={tool.name}>
@@ -53,7 +47,7 @@ function renderToolGroups(groups) {
                 ))}
             </ul>
         </div>
-    ));
+    );
 }
 
 function notifyFormChange(element) {
@@ -146,7 +140,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                     全部<span className="oyiso-agent-tools-tab-count">({viewingRow.tools.length})</span>
                 </span>
             ),
-            groups: viewingGroups,
+            group: { id: 'all', tools: viewingGroups.flatMap(group => group.tools) },
             itemProps: { 'data-agent-tool-tab': 'all' },
         },
         ...viewingGroups.map(group => ({
@@ -157,7 +151,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                     {group.label}<span className="oyiso-agent-tools-tab-count">({group.tools.length})</span>
                 </span>
             ),
-            groups: [{ ...group, label: '' }],
+            group,
             itemProps: { 'data-agent-tool-tab': group.id },
         })),
     ] : [];
@@ -494,7 +488,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                             viewportClassName="oyiso-agent-tools-dialog-viewport"
                                                             contentClassName="oyiso-agent-tools-dialog-content"
                                                         >
-                                                            {renderToolGroups(tab.groups)}
+                                                            {renderToolList(tab.group)}
                                                         </OverlayScrollBox>
                                                     )}
                                                 />
@@ -516,7 +510,7 @@ export function AgentPermissionsWidget({ data, field, config, onWidgetDataRefres
                                                         viewportClassName="oyiso-agent-tools-dialog-viewport"
                                                         contentClassName="oyiso-agent-tools-dialog-content"
                                                     >
-                                                        {renderToolGroups(viewingGroups)}
+                                                        {viewingGroups[0] ? renderToolList(viewingGroups[0]) : null}
                                                     </OverlayScrollBox>
                                                 </>
                                                 )}

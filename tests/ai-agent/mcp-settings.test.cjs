@@ -305,8 +305,10 @@ test('tools dialog renders All/Built-in/Official segmented tabs in header with a
     const activePanel = () => wooDialog.querySelector('[role="tabpanel"]:not([hidden])');
     assert.deepEqual(
         Array.from(activePanel().querySelectorAll('[data-agent-tool-group]')).map(el => el.getAttribute('data-agent-tool-group')),
-        ['builtin', 'external']
+        ['all']
     );
+    assert.equal(activePanel().querySelector('.oyiso-agent-permission-group-head'), null);
+    assert.equal(activePanel().querySelectorAll('.oyiso-agent-permission-tools li').length, 7);
 
     // Switch to Built-in tab -> active panel shows only oyiso/* tools without redundant group header
     f.click(tabs[1]);
