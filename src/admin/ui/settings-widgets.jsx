@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Dialog } from '@base-ui/react/dialog';
 import { Toast } from '@base-ui/react/toast';
 import {
@@ -340,29 +341,37 @@ function TelegramNotifyChannelTestWidget({ scope }) {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? (labels.sending || '发送中…') : '发送测试消息'}
             </SettingsButton>
-            {result?.results?.length ? (
-                <div className={['oyiso-tg-test-status', toneClass].filter(Boolean).join(' ')} role="status" aria-live="polite">
-                    <div className="oyiso-tg-test-summary">
-                        <ul className="oyiso-tg-test-results">
-                            {result.results.map((item, idx) => {
-                                const ok = !!item?.success;
-                                const chatId = item?.chat_id || '-';
-                                const detail = ok
-                                    ? (labels.recipientSuccess || '发送成功')
-                                    : (item?.message || labels.error || '发送失败');
-                                return (
-                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
-                                        {ok
-                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
-                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
-                                        <span>{chatId}：{detail}</span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+            <Collapsible.Root open={Boolean(result?.results?.length)}>
+                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                    <div className="oyiso-settings-collapsible-clip">
+                        <div className="oyiso-tg-test-status-wrap">
+                            <div className={['oyiso-tg-test-status', toneClass].filter(Boolean).join(' ')} role="status" aria-live="polite">
+                                {result?.results?.length ? (
+                                    <div className="oyiso-tg-test-summary">
+                                        <ul className="oyiso-tg-test-results">
+                                            {result.results.map((item, idx) => {
+                                                const ok = !!item?.success;
+                                                const chatId = item?.chat_id || '-';
+                                                const detail = ok
+                                                    ? (labels.recipientSuccess || '发送成功')
+                                                    : (item?.message || labels.error || '发送失败');
+                                                return (
+                                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
+                                                        {ok
+                                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
+                                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
+                                                        <span>{chatId}：{detail}</span>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </div>
+                                ) : null}
+                            </div>
+                        </div>
                     </div>
-                </div>
-            ) : null}
+                </Collapsible.Panel>
+            </Collapsible.Root>
         </div>
     );
 }
@@ -577,29 +586,37 @@ function TelegramTestWidget() {
                 {busy ? <LoaderCircle size={13} className="oyiso-settings-spinner" aria-hidden="true" /> : <Send size={13} strokeWidth={1.8} aria-hidden="true" />}
                 {busy ? (labels.sending || '发送中…') : '发送测试消息'}
             </SettingsButton>
-            {result?.results?.length ? (
-                <div id="oyiso-tg-test-status" className={toneClass || undefined} role="status" aria-live="polite">
-                    <div className="oyiso-tg-test-summary">
-                        <ul className="oyiso-tg-test-results">
-                            {result.results.map((item, idx) => {
-                                const ok = !!item?.success;
-                                const chatId = item?.chat_id || '-';
-                                const detail = ok
-                                    ? (labels.recipientSuccess || '发送成功')
-                                    : (item?.message || labels.error || '发送失败');
-                                return (
-                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
-                                        {ok
-                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
-                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
-                                        <span>{chatId}：{detail}</span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+            <Collapsible.Root open={Boolean(result?.results?.length)}>
+                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                    <div className="oyiso-settings-collapsible-clip">
+                        <div className="oyiso-tg-test-status-wrap">
+                            <div id="oyiso-tg-test-status" className={toneClass || undefined} role="status" aria-live="polite">
+                                {result?.results?.length ? (
+                                    <div className="oyiso-tg-test-summary">
+                                        <ul className="oyiso-tg-test-results">
+                                            {result.results.map((item, idx) => {
+                                                const ok = !!item?.success;
+                                                const chatId = item?.chat_id || '-';
+                                                const detail = ok
+                                                    ? (labels.recipientSuccess || '发送成功')
+                                                    : (item?.message || labels.error || '发送失败');
+                                                return (
+                                                    <li key={chatId + '-' + idx} className={ok ? 'is-success' : 'is-error'}>
+                                                        {ok
+                                                            ? <CircleCheck size={13} strokeWidth={2} aria-hidden="true" />
+                                                            : <CircleX size={13} strokeWidth={2} aria-hidden="true" />}
+                                                        <span>{chatId}：{detail}</span>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    </div>
+                                ) : null}
+                            </div>
+                        </div>
                     </div>
-                </div>
-            ) : null}
+                </Collapsible.Panel>
+            </Collapsible.Root>
         </div>
     );
 }
@@ -1047,9 +1064,15 @@ function ProductTableRoutesWidget({ field, data, revertEpoch = 0 }) {
                 </div>
             </div>
 
-            {isSlugUnsaved ? (
-                <p className="oyiso-route-unsaved-hint">保存更改后自动刷新固定链接，新路径即刻生效。</p>
-            ) : null}
+            <Collapsible.Root open={isSlugUnsaved}>
+                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                    <div className="oyiso-settings-collapsible-clip">
+                        <div className="oyiso-route-unsaved-wrap">
+                            <p className="oyiso-route-unsaved-hint">保存更改后自动刷新固定链接，新路径即刻生效。</p>
+                        </div>
+                    </div>
+                </Collapsible.Panel>
+            </Collapsible.Root>
 
             <SettingsDisclosure
                 trigger="备用链接"

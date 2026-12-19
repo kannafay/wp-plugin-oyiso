@@ -365,6 +365,7 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
         if (modeInputRef.current) modeInputRef.current.value = resolved;
         if (colorInputRef.current) colorInputRef.current.dataset.oyisoEffectiveAccent = nextEffective;
         if (broadcast) broadcastAccent(nextEffective, channel);
+        (modeInputRef.current || colorInputRef.current)?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
         queueMicrotask(() => notifyFormChange(modeInputRef.current || colorInputRef.current));
     }, [accent, brandColor, broadcast, channel]);
 
@@ -705,12 +706,15 @@ export function CheckoutMaintenanceAccentWidget({ field, revertEpoch = 0, broadc
                             { value: 'custom', label: '自定义' },
                         ]}
                     />
-                    {mode === 'follow' ? (
-                        <span className="oyiso-accent-follow-chip" data-oyiso-follow-color={brandColor}>
-                            <span className="oyiso-accent-follow-dot" style={{ backgroundColor: brandColor }} aria-hidden="true" />
-                            <span>{brandColor}</span>
-                        </span>
-                    ) : null}
+                    <span
+                        className="oyiso-accent-follow-chip"
+                        data-visible={mode === 'follow' ? 'true' : 'false'}
+                        data-oyiso-follow-color={brandColor}
+                        aria-hidden={mode !== 'follow' ? 'true' : undefined}
+                    >
+                        <span className="oyiso-accent-follow-dot" style={{ backgroundColor: brandColor }} aria-hidden="true" />
+                        <span>{brandColor}</span>
+                    </span>
                 </div>
             ) : null}
             {followable ? (

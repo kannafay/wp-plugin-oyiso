@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { ArrowRight, Check, Moon, Sun } from 'lucide-react';
-import { SettingsSegmentedControl } from './form-controls';
+import { SettingsSegmentedControl, SmoothHeightStage } from './form-controls';
 import {
     computeSurfaceColorVars,
     normalizeMaintenanceColor,
@@ -367,7 +367,10 @@ export function PostProductCardsPreviewWidget({ data, revertEpoch = 0 }) {
                     ]}
                 />
             </div>
-            <div className={`oyiso-ppc-preview-stage ${live.theme === 'dark' ? 'is-dark' : 'is-light'}`}>
+            <SmoothHeightStage
+                triggerKey={`${mode}:${live.template}:${live.show_attributes ? 1 : 0}:${live.show_excerpt ? 1 : 0}:${live.show_price ? 1 : 0}:${live.section_title ? 1 : 0}`}
+            >
+                <div className={`oyiso-ppc-preview-stage ${live.theme === 'dark' ? 'is-dark' : 'is-light'}`}>
                 <aside
                     className="oyiso-pc-group"
                     data-template={live.template}
@@ -439,7 +442,8 @@ export function PostProductCardsPreviewWidget({ data, revertEpoch = 0 }) {
                         ))}
                     </div>
                 </aside>
-            </div>
+                </div>
+            </SmoothHeightStage>
         </div>
     );
 }

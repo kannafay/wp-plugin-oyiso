@@ -1137,6 +1137,7 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     align-items: center;
     gap: 7px;
     block-size: 30px;
+    max-inline-size: 160px;
     padding: 0 10px 0 8px;
     border: 1px solid var(--oyiso-border, #e5ebf4);
     border-radius: 999px;
@@ -1145,6 +1146,25 @@ dialog.oyiso-checkout-maintenance-dialog::backdrop {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 12px;
     line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    opacity: 1;
+    transform: translateX(0);
+    transition:
+        opacity 180ms ease,
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        max-inline-size 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        padding 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms ease;
+}
+
+.oyiso-accent-follow-chip[data-visible="false"] {
+    max-inline-size: 0;
+    padding-inline: 0;
+    border-color: transparent;
+    opacity: 0;
+    transform: translateX(-4px);
+    pointer-events: none;
 }
 
 .oyiso-accent-follow-dot {

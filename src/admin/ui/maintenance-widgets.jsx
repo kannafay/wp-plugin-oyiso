@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Collapsible } from '@base-ui/react/collapsible';
 import {
     Check,
     ChevronDown,
@@ -210,20 +211,28 @@ export function PluginBackupWidget({ data }) {
                         hidden
                         onChange={handleFileChange}
                     />
-                    <div className="oyiso-backup-selected" id="oyiso-plugin-backup-file-meta" hidden={!fileName}>
-                        <FileJson size={14} strokeWidth={1.8} aria-hidden="true" />
-                        <span id="oyiso-plugin-backup-file-name">{fileName}</span>
-                        <button
-                            type="button"
-                            className="button-link"
-                            id="oyiso-plugin-backup-file-remove"
-                            aria-label="取消选择文件"
-                            disabled={busy}
-                            onClick={handleRemove}
-                        >
-                            取消选择
-                        </button>
-                    </div>
+                    <Collapsible.Root open={Boolean(fileName)}>
+                        <Collapsible.Panel className="oyiso-settings-collapsible" id="oyiso-plugin-backup-file-meta" keepMounted>
+                            <div className="oyiso-settings-collapsible-clip">
+                                <div className="oyiso-backup-selected-wrap">
+                                    <div className="oyiso-backup-selected">
+                                        <FileJson size={14} strokeWidth={1.8} aria-hidden="true" />
+                                        <span id="oyiso-plugin-backup-file-name">{fileName}</span>
+                                        <button
+                                            type="button"
+                                            className="button-link"
+                                            id="oyiso-plugin-backup-file-remove"
+                                            aria-label="取消选择文件"
+                                            disabled={busy}
+                                            onClick={handleRemove}
+                                        >
+                                            取消选择
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </Collapsible.Panel>
+                    </Collapsible.Root>
                     <div className="oyiso-backup-card-footer oyiso-backup-import-actions">
                         <SettingsButton
                             id="oyiso-plugin-backup-choose"

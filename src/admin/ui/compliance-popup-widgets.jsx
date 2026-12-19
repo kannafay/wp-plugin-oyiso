@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Dialog } from '@base-ui/react/dialog';
 import { Cookie, Eye, LoaderCircle, ShieldCheck } from 'lucide-react';
-import { SettingsButton, SettingsSegmentedControl } from './form-controls';
+import { SettingsButton, SettingsSegmentedControl, SmoothHeightStage } from './form-controls';
 import {
     computeSurfaceColorVars,
     normalizeMaintenanceColor,
@@ -272,12 +272,13 @@ export function CompliancePopupPreviewWidget({ data, revertEpoch = 0 }) {
                 </SettingsButton>
             </div>
 
-            <div
-                className="oyiso-maintenance-live-stage"
-                data-template={live.template}
-                data-theme={live.theme}
-                data-oyiso-compliance-live-preview={previewTab}
-            >
+            <SmoothHeightStage triggerKey={`${previewTab}:${live.template}:${liveCookieLayout}`}>
+                <div
+                    className="oyiso-maintenance-live-stage"
+                    data-template={live.template}
+                    data-theme={live.theme}
+                    data-oyiso-compliance-live-preview={previewTab}
+                >
                 <div
                     className={cardSurfaceClass}
                     data-template={live.template}
@@ -334,7 +335,8 @@ export function CompliancePopupPreviewWidget({ data, revertEpoch = 0 }) {
                         </div>
                     </div>
                 </div>
-            </div>
+                </div>
+            </SmoothHeightStage>
 
             <p className="oyiso-setting-error" role="alert" hidden={!failed}>
                 预览失败，请刷新页面后重试。

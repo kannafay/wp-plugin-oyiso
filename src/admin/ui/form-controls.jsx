@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Accordion } from '@base-ui/react/accordion';
 import { Button } from '@base-ui/react/button';
 import { Checkbox } from '@base-ui/react/checkbox';
@@ -483,11 +483,22 @@ export function SettingsDisclosure({
     panelClassName,
     chevron = true,
     keepMounted = true,
+    onOpenChange,
     children,
     ...props
 }) {
+    const rootRef = useRef(null);
     return (
-        <Collapsible.Root defaultOpen={defaultOpen} className={joinClasses('oyiso-settings-disclosure', className)} {...props}>
+        <Collapsible.Root
+            ref={rootRef}
+            defaultOpen={defaultOpen}
+            className={joinClasses('oyiso-settings-disclosure', className)}
+            onOpenChange={(open, details) => {
+                rootRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                onOpenChange?.(open, details);
+            }}
+            {...props}
+        >
             <Collapsible.Trigger className={joinClasses('oyiso-settings-disclosure-trigger', triggerClassName)}>
                 {chevron ? <ChevronRight size={14} strokeWidth={2} className="oyiso-settings-disclosure-chevron-right" aria-hidden="true" /> : null}
                 {trigger}
@@ -499,12 +510,18 @@ export function SettingsDisclosure({
     );
 }
 
-export function SettingsAccordion({ className, multiple = true, defaultValue, children, ...props }) {
+export function SettingsAccordion({ className, multiple = true, defaultValue, onValueChange, children, ...props }) {
+    const rootRef = useRef(null);
     return (
         <Accordion.Root
+            ref={rootRef}
             multiple={multiple}
             defaultValue={defaultValue}
             className={joinClasses('oyiso-ui-accordion', className)}
+            onValueChange={(value, details) => {
+                rootRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                onValueChange?.(value, details);
+            }}
             {...props}
         >
             {children}
@@ -534,6 +551,104 @@ export function SettingsAccordionItem({
                 <div className="oyiso-settings-collapsible-clip">{children}</div>
             </Accordion.Panel>
         </Accordion.Item>
+    );
+}
+
+export function SmoothHeightStage({ triggerKey, className, children, ...props }) {
+    const outerRef = useRef(null);
+    const innerRef = useRef(null);
+    const lastKeyRef = useRef(triggerKey);
+    const lastHeightRef = useRef(0);
+    const animRef = useRef(null);
+    const fadeRef = useRef(null);
+
+    useEffect(() => {
+        const inner = innerRef.current;
+        if (!inner) return undefined;
+        const measure = () => {
+            if (!animRef.current) {
+                const h = inner.getBoundingClientRect().height;
+                if (h > 0) lastHeightRef.current = h;
+            }
+        };
+        measure();
+        if (typeof ResizeObserver !== 'function') return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(inner);
+        return () => observer.disconnect();
+    }, []);
+
+    useLayoutEffect(() => {
+        const outer = outerRef.current;
+        const inner = innerRef.current;
+        if (!outer || !inner) return;
+        const prevKey = lastKeyRef.current;
+        lastKeyRef.current = triggerKey;
+
+        const running = animRef.current;
+        const fromHeight = running ? outer.getBoundingClientRect().height : lastHeightRef.current;
+        if (running) {
+            running.cancel();
+            animRef.current = null;
+            outer.style.overflow = '';
+        }
+        if (fadeRef.current) {
+            fadeRef.current.cancel();
+            fadeRef.current = null;
+        }
+
+        const toHeight = inner.getBoundingClientRect().height;
+        if (toHeight > 0) lastHeightRef.current = toHeight;
+        if (prevKey === triggerKey) return;
+
+        const reduced = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || typeof outer.animate !== 'function') return;
+
+        if (fromHeight > 0 && toHeight > 0 && Math.abs(toHeight - fromHeight) > 1) {
+            outer.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+            outer.style.overflow = 'hidden';
+            const anim = outer.animate(
+                [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
+                { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+            animRef.current = anim;
+            const cleanup = () => {
+                if (animRef.current === anim) {
+                    animRef.current = null;
+                    outer.style.overflow = '';
+                }
+            };
+            anim.addEventListener?.('finish', cleanup, { once: true });
+            anim.addEventListener?.('cancel', cleanup, { once: true });
+        }
+
+        if (typeof inner.animate === 'function' && toHeight > 0) {
+            const fade = inner.animate(
+                [{ opacity: 0.72 }, { opacity: 1 }],
+                { duration: 170, easing: 'ease-out' }
+            );
+            fadeRef.current = fade;
+            const clearFade = () => {
+                if (fadeRef.current === fade) fadeRef.current = null;
+            };
+            fade.addEventListener?.('finish', clearFade, { once: true });
+            fade.addEventListener?.('cancel', clearFade, { once: true });
+        }
+    }, [triggerKey]);
+
+    useEffect(() => () => {
+        animRef.current?.cancel?.();
+        fadeRef.current?.cancel?.();
+    }, []);
+
+    return (
+        <div ref={outerRef} className={joinClasses('oyiso-smooth-height-stage', className)} {...props}>
+            <div ref={innerRef} className="oyiso-smooth-height-inner">
+                {children}
+            </div>
+        </div>
     );
 }
 

@@ -218,13 +218,20 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(parsed2.phone.placeholder, '+48 512 345 678');
     assert.equal(parsed2.phone.validate_format, true);
 
-    // Hiding phone disables and clears format validation
+    // Hiding phone disables the format validation button while retaining validate_format for unhiding
     const phoneGroup = document.querySelector('[aria-label="联系电话显示状态"]');
     const phoneHideBtn = [...phoneGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '隐藏');
     phoneHideBtn.click();
     await flush();
     assert.equal(validateBtn.disabled, true);
-    assert.equal(JSON.parse(coreInput.value).phone.validate_format, undefined);
+    assert.equal(validateBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(JSON.parse(coreInput.value).phone.validate_format, true, 'hiding phone must retain validate_format so unhiding restores it');
+
+    const phoneReqBtn = [...phoneGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '必填');
+    phoneReqBtn.click();
+    await flush();
+    assert.equal(validateBtn.disabled, false);
+    assert.equal(validateBtn.getAttribute('aria-pressed'), 'true', 'unhiding phone must immediately restore validate_format');
 
     // Toggle address_1 split_house_number, configure country scope, and toggle postcode validate_format
     const splitBtn = document.querySelector('[aria-label="切换街道地址拆分门牌号"]');
@@ -236,13 +243,18 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, true);
     assert.equal(JSON.parse(coreInput.value).address_1.split_countries, undefined, 'default scope (全部国家) omits split_countries');
 
-    // Switch scope to 仅指定国家, verify persistence across toggling 拆分门牌号 off & back on
+    // Switch scope to 仅指定国家, verify animated Collapsible panel + persistence across toggling 拆分门牌号 off & back on
     const scopeGroup = document.querySelector('[aria-label="门牌号拆分生效国家范围"]');
     assert.ok(scopeGroup, 'split scope segmented control should render inside address_1 row');
+    const countriesPanel = document.querySelector('.oyiso-cf-split-countries-panel');
+    assert.ok(countriesPanel, 'country picker must be wrapped in animated Collapsible panel');
+    assert.equal(countriesPanel.hidden, true, 'country picker panel starts hidden in 全部国家 mode');
+
     const selectedScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '仅指定国家');
     assert.ok(selectedScopeBtn);
     selectedScopeBtn.click();
     await flush();
+    assert.equal(countriesPanel.hidden, false, 'selecting 仅指定国家 should open animated country picker panel');
     assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), 'selecting 仅指定国家 should render searchable country combobox');
 
     // Toggle 拆分门牌号 OFF then ON -> scope mode ("仅指定国家") must be preserved!
@@ -252,12 +264,12 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     splitBtn.click();
     await flush();
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
-    assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), 're-enabling 拆分门牌号 must retain 仅指定国家 mode');
+    assert.equal(countriesPanel.hidden, false, 're-enabling 拆分门牌号 must retain 仅指定国家 mode');
 
     const allScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '全部国家');
     allScopeBtn.click();
     await flush();
-    assert.equal(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), null, 'switching back to 全部国家 should hide country combobox');
+    assert.equal(countriesPanel.hidden, true, 'switching back to 全部国家 should collapse country picker panel');
 
     const postcodeValidateBtn = document.querySelector('[aria-label="切换邮政编码格式校验"]');
     assert.ok(postcodeValidateBtn, 'postcode row should render 格式校验 button');
@@ -266,13 +278,14 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(postcodeValidateBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(JSON.parse(coreInput.value).postcode.validate_format, true);
 
-    // Hiding postcode disables and clears postcode format validation
+    // Hiding postcode disables the button while retaining postcode.validate_format
     const postcodeGroup = document.querySelector('[aria-label="邮政编码显示状态"]');
     const postcodeHideBtn = [...postcodeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '隐藏');
     postcodeHideBtn.click();
     await flush();
     assert.equal(postcodeValidateBtn.disabled, true);
-    assert.equal(JSON.parse(coreInput.value).postcode.validate_format, undefined);
+    assert.equal(postcodeValidateBtn.getAttribute('aria-pressed'), 'false');
+    assert.equal(JSON.parse(coreInput.value).postcode.validate_format, true, 'hiding postcode must retain validate_format');
 
     // Revert button should appear and restore empty rules
     const revertBtn = document.querySelector('.oyiso-settings-revert');
@@ -316,7 +329,7 @@ test('CheckoutFormCoreFieldsWidget preserves split_countries across split toggle
     await flush();
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
     assert.deepEqual(JSON.parse(coreInput.value).address_1.split_countries, ['PL', 'DE']);
-    assert.ok(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'));
+    assert.equal(document.querySelector('.oyiso-cf-split-countries-panel').hidden, false);
 
     // Switch 仅指定国家 -> 全部国家 -> 仅指定国家 restores remembered countries
     const scopeGroup = document.querySelector('[aria-label="门牌号拆分生效国家范围"]');
@@ -348,6 +361,10 @@ test('CheckoutFormCustomFieldsWidget adds quick templates, reorders, deletes, an
     const customPanel = firstCard?.querySelector('.oyiso-settings-collapsible');
     assert.ok(customPanel, 'custom field card body must use animated .oyiso-settings-collapsible panel');
     assert.equal(customPanel.hidden, false, 'newly added custom field card opens immediately');
+    const condPanels = firstCard.querySelectorAll('.oyiso-cf-custom-cond-panel');
+    assert.equal(condPanels.length, 2, 'placeholder and select options must both use animated Collapsible panels');
+    assert.equal(condPanels[0].hidden, false, 'text field shows placeholder Collapsible panel');
+    assert.equal(condPanels[1].hidden, true, 'text field hides select options Collapsible panel');
     firstCard.querySelector('.oyiso-cf-custom-trigger').click();
     await flush();
     assert.equal(firstCard.getAttribute('data-open'), null, 'clicking custom field header collapses card');

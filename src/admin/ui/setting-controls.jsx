@@ -1343,6 +1343,7 @@ function SecretInput({ field, props }) {
     const [visible, setVisible] = useState(false);
     const [clearing, setClearing] = useState(false);
     const inputRef = useRef(null);
+    const savedDraftRef = useRef('');
     const hasSecret = Boolean(field.has_secret);
     const maskedHint = typeof field.masked_hint === 'string' ? field.masked_hint : '';
     const secretRef = typeof field.secret_ref === 'string' ? field.secret_ref : '';
@@ -1363,7 +1364,12 @@ function SecretInput({ field, props }) {
             window.requestAnimationFrame(() => {
                 const target = inputRef.current;
                 if (target) {
-                    if (next) target.value = '';
+                    if (next) {
+                        savedDraftRef.current = target.value;
+                        target.value = '';
+                    } else if (!target.value && savedDraftRef.current) {
+                        target.value = savedDraftRef.current;
+                    }
                     target.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             });

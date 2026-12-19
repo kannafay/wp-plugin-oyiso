@@ -159,7 +159,7 @@ function normalizeCoreRules(raw, definitions) {
         const label = typeof entry.label === 'string' ? entry.label.slice(0, 120) : '';
         const placeholder = typeof entry.placeholder === 'string' ? entry.placeholder.slice(0, 160) : '';
         const supportsValidation = Boolean(def.supportsFormatValidation);
-        const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
+        const validateFormat = supportsValidation && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
         const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
@@ -191,7 +191,7 @@ function serializeCoreRules(rules, definitions) {
         const label = (entry.label || '').trim();
         const placeholder = (entry.placeholder || '').trim();
         const supportsValidation = Boolean(def.supportsFormatValidation);
-        const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
+        const validateFormat = supportsValidation && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
         const splitCountries = supportsSplit ? normalizeSplitCountries(entry.split_countries) : [];
@@ -416,24 +416,35 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         return open;
     });
     const inputRef = useRef(null);
+    const lastRevertRef = useRef(revertEpoch);
     const serialized = useMemo(() => serializeCoreRules(rules, definitions), [rules, definitions]);
+    const lastSerializedRef = useRef(serialized);
+    lastSerializedRef.current = serialized;
 
     useEffect(() => {
+        const isRevert = revertEpoch !== lastRevertRef.current;
+        lastRevertRef.current = revertEpoch;
         const next = normalizeCoreRules(field.value, definitions);
-        setRules(next);
-        const open = {};
-        const modes = {};
-        const remembered = {};
-        for (const [k, v] of Object.entries(next)) {
-            if (v.label || v.placeholder) open[k] = true;
-            if (Array.isArray(v.split_countries) && v.split_countries.length > 0) {
-                modes[k] = 'selected';
-                remembered[k] = v.split_countries;
-            }
+        const nextSerialized = serializeCoreRules(next, definitions);
+        if (!isRevert && nextSerialized === lastSerializedRef.current) {
+            return;
         }
-        rememberedCountriesRef.current = remembered;
-        setExpandedKeys(open);
-        setSplitScopeModes(modes);
+        setRules(next);
+        if (isRevert) {
+            const open = {};
+            const modes = {};
+            const remembered = {};
+            for (const [k, v] of Object.entries(next)) {
+                if (v.label || v.placeholder) open[k] = true;
+                if (Array.isArray(v.split_countries) && v.split_countries.length > 0) {
+                    modes[k] = 'selected';
+                    remembered[k] = v.split_countries;
+                }
+            }
+            rememberedCountriesRef.current = remembered;
+            setExpandedKeys(open);
+            setSplitScopeModes(modes);
+        }
     }, [revertEpoch, field.value, definitions]);
 
     const customizedCount = useMemo(() => definitions.reduce((count, def) => {
@@ -468,8 +479,10 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             split_countries: [],
         };
         const updated = { ...current, ...patch };
-        if (!supportsValidation || updated.mode === 'hidden') {
+        if (!supportsValidation) {
             updated.validate_format = false;
+        } else {
+            updated.validate_format = Boolean(updated.validate_format);
         }
         if (!supportsSplit) {
             updated.split_house_number = false;
@@ -495,7 +508,11 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
             next[key] = updated;
         }
         if (updated.mode === 'hidden') {
-            setExpandedKeys(prev => (prev[key] ? { ...prev, [key]: false } : prev));
+            setExpandedKeys(prev => {
+                if (!prev[key]) return prev;
+                inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                return { ...prev, [key]: false };
+            });
         }
         commit(next);
     }
@@ -526,6 +543,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         rememberedCountriesRef.current = {};
         setExpandedKeys({});
         setSplitScopeModes({});
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
         commit({});
     }
 
@@ -666,13 +684,21 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                                         ]}
                                                     />
                                                 </div>
-                                                {splitScopeMode === 'selected' ? (
-                                                    <SplitCountriesCombobox
-                                                        options={countryOptions}
-                                                        values={splitCountries}
-                                                        onChange={codes => updateField(def.key, { split_countries: codes })}
-                                                    />
-                                                ) : null}
+                                                <Collapsible.Root open={splitScopeMode === 'selected'}>
+                                                    <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-split-countries-panel" keepMounted>
+                                                        <div className="oyiso-settings-collapsible-clip">
+                                                            <div className="oyiso-cf-split-countries-wrap">
+                                                                <SplitCountriesCombobox
+                                                                    options={countryOptions}
+                                                                    values={splitScopeMode === 'selected'
+                                                                        ? splitCountries
+                                                                        : (rememberedCountriesRef.current[def.key] || [])}
+                                                                    onChange={codes => updateField(def.key, { split_countries: codes })}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    </Collapsible.Panel>
+                                                </Collapsible.Root>
                                             </div>
                                         </div>
                                     </Collapsible.Panel>
@@ -728,12 +754,28 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
     const [openIds, setOpenIds] = useState(() => ({}));
     const inputRef = useRef(null);
     const uidSeqRef = useRef(1);
+    const lastRevertRef = useRef(revertEpoch);
     const serialized = useMemo(() => serializeCustomFields(items), [items]);
+    const lastSerializedRef = useRef(serialized);
+    lastSerializedRef.current = serialized;
 
     useEffect(() => {
-        setItems(normalizeCustomFields(field.value));
-        setOpenIds({});
+        const isRevert = revertEpoch !== lastRevertRef.current;
+        lastRevertRef.current = revertEpoch;
+        const nextItems = normalizeCustomFields(field.value);
+        const nextSerialized = serializeCustomFields(nextItems);
+        if (!isRevert && nextSerialized === lastSerializedRef.current) {
+            return;
+        }
+        setItems(nextItems);
+        if (isRevert) {
+            setOpenIds({});
+        }
     }, [revertEpoch, field.value]);
+
+    function notifyLayout() {
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+    }
 
     function commit(nextItems) {
         setItems(nextItems);
@@ -764,6 +806,7 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                 : Boolean(preset.show_in_order_confirmation),
             _keyTouched: Boolean(preset?.key),
         };
+        notifyLayout();
         commit([...items, nextItem]);
         setOpenIds(prev => ({ ...prev, [uid]: true }));
     }
@@ -781,6 +824,9 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
             }
             return updated;
         });
+        if (Object.hasOwn(patch, 'type')) {
+            notifyLayout();
+        }
         commit(next);
     }
 
@@ -790,10 +836,12 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
         const next = [...items];
         const [moved] = next.splice(index, 1);
         next.splice(target, 0, moved);
+        notifyLayout();
         commit(next);
     }
 
     function removeItem(uid) {
+        notifyLayout();
         commit(items.filter(item => item._uid !== uid));
         setOpenIds(prev => {
             if (!prev[uid]) return prev;
@@ -981,31 +1029,43 @@ export function CheckoutFormCustomFieldsWidget({ field, revertEpoch = 0 }) {
                                                 </div>
                                             </div>
 
-                                            {item.type !== 'checkbox' ? (
-                                                <label className="oyiso-cf-inline-field">
-                                                    <span>占位提示</span>
-                                                    <SettingsInput
-                                                        type="text"
-                                                        value={item.placeholder}
-                                                        maxLength={160}
-                                                        placeholder={item.type === 'select' ? '如：请选择…' : '输入提示文案（选填）'}
-                                                        onChange={event => updateItem(item._uid, { placeholder: event.target.value })}
-                                                    />
-                                                </label>
-                                            ) : null}
+                                            <Collapsible.Root open={item.type !== 'checkbox'}>
+                                                <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-custom-cond-panel" keepMounted>
+                                                    <div className="oyiso-settings-collapsible-clip">
+                                                        <div className="oyiso-cf-custom-cond-wrap">
+                                                            <label className="oyiso-cf-inline-field">
+                                                                <span>占位提示</span>
+                                                                <SettingsInput
+                                                                    type="text"
+                                                                    value={item.placeholder}
+                                                                    maxLength={160}
+                                                                    placeholder={item.type === 'select' ? '如：请选择…' : '输入提示文案（选填）'}
+                                                                    onChange={event => updateItem(item._uid, { placeholder: event.target.value })}
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                </Collapsible.Panel>
+                                            </Collapsible.Root>
 
-                                            {item.type === 'select' ? (
-                                                <label className="oyiso-cf-inline-field">
-                                                    <span>下拉选项（每行一项，支持 值|显示文案）</span>
-                                                    <textarea
-                                                        className="oyiso-cf-textarea"
-                                                        rows={3}
-                                                        value={item.optionsText}
-                                                        placeholder={'standard|标准包装\ngift|礼品包装'}
-                                                        onChange={event => updateItem(item._uid, { optionsText: event.target.value })}
-                                                    />
-                                                </label>
-                                            ) : null}
+                                            <Collapsible.Root open={item.type === 'select'}>
+                                                <Collapsible.Panel className="oyiso-settings-collapsible oyiso-cf-custom-cond-panel" keepMounted>
+                                                    <div className="oyiso-settings-collapsible-clip">
+                                                        <div className="oyiso-cf-custom-cond-wrap">
+                                                            <label className="oyiso-cf-inline-field">
+                                                                <span>下拉选项（每行一项，支持 值|显示文案）</span>
+                                                                <textarea
+                                                                    className="oyiso-cf-textarea"
+                                                                    rows={3}
+                                                                    value={item.optionsText}
+                                                                    placeholder={'standard|标准包装\ngift|礼品包装'}
+                                                                    onChange={event => updateItem(item._uid, { optionsText: event.target.value })}
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                </Collapsible.Panel>
+                                            </Collapsible.Root>
 
                                             <div className="oyiso-cf-custom-footer">
                                                 <div className="oyiso-cf-checkbox-row">

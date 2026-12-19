@@ -1972,7 +1972,7 @@ function Settings({ schema, config, form }) {
                 return event.target.matches('.oyiso-settings-collapsible, .oyiso-ui-accordion-panel');
             }
             if (event.propertyName === 'grid-template-rows') {
-                return event.target.matches('.oyiso-setting-group-slot');
+                return event.target.matches('.oyiso-setting-group-slot, .oyiso-accent-custom-drawer');
             }
             return false;
         }

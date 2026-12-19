@@ -575,7 +575,6 @@ if (!class_exists('Oyiso_WC_Checkout_Form')) {
                     : '';
                 $supportsValidation = !empty($def['supportsFormatValidation']);
                 $validateFormat = $supportsValidation
-                    && $mode !== 'hidden'
                     && self::isTruthy($raw['validate_format'] ?? false);
                 $supportsSplit = !empty($def['supportsSplitHouseNumber']);
                 $splitHouseNumber = $supportsSplit

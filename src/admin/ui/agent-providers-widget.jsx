@@ -98,6 +98,7 @@ export function AgentProvidersWidget({ data }) {
     const modelControllerRef = useRef(null);
     const modelOpenerRef = useRef(null);
     const manualInputRef = useRef(null);
+    const savedApiKeyDraftRef = useRef('');
 
     const api = useCallback(async (route, method = 'GET', bodyData, signal) => {
         if (!config?.url) throw new Error('模型配置接口未初始化。');
@@ -164,6 +165,7 @@ export function AgentProvidersWidget({ data }) {
         setProtocol(nextProtocol);
         setModels(row ? uniqueModelsFor(row.models || [], nextProtocol) : []);
         setApiKey('');
+        savedApiKeyDraftRef.current = '';
         setKeyVisible(false);
         setClearKey(false);
         setDialogNotice('');
@@ -867,8 +869,11 @@ export function AgentProvidersWidget({ data }) {
                                         onCheckedChange={next => {
                                             setClearKey(next);
                                             if (next) {
+                                                savedApiKeyDraftRef.current = apiKey;
                                                 setApiKey('');
                                                 setKeyVisible(false);
+                                            } else if (!apiKey && savedApiKeyDraftRef.current) {
+                                                setApiKey(savedApiKeyDraftRef.current);
                                             }
                                         }}
                                     />

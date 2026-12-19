@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Check, ChevronRight, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
-import { SettingsButton, SettingsTooltip } from './form-controls';
+import { SettingsButton, SettingsTooltip, SmoothHeightStage } from './form-controls';
 import { normalizeMaintenanceColor, previewEventName } from './checkout-maintenance-widgets';
 
 const DEFAULT_ACCENT = '#3858e9';
@@ -659,6 +659,7 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
 
     return (
         <div ref={rootRef} className="oyiso-captcha-preview-widget" data-oyiso-captcha-preview={live.provider}>
+            <SmoothHeightStage triggerKey={`${live.provider}:${live.builtin_mode}:${live.turnstile_size}:${statusNote ? 1 : 0}`}>
             {live.provider === 'builtin' ? (
                 <>
                     <div className="oyiso-captcha-preview-stage" data-theme={live.builtin_theme}>
@@ -869,6 +870,7 @@ export function RegistrationCaptchaPreviewWidget({ data, revertEpoch = 0 }) {
                     </div>
                 </>
             )}
+            </SmoothHeightStage>
         </div>
     );
 }
