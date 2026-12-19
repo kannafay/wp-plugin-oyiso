@@ -1,0 +1,16 @@
+/* The Blocks form keeps its canonical address_1 field synced for WC and shipping integrations. */
+.oyiso-cf-split-billing #billing .wc-block-components-address-form__address_1,
+.oyiso-cf-split-shipping #shipping .wc-block-components-address-form__address_1 {
+    display: none;
+}
+
+/* Classic Checkout: hidden house number field when selected country is outside split scope. */
+.oyiso-cf-hidden {
+    display: none !important;
+}
+
+/* Classic Checkout: keep Street (form-row-first) starting a clean row on float-based themes. */
+.oyiso-cf-split-classic #billing_address_1_field.form-row-first,
+.oyiso-cf-split-classic #shipping_address_1_field.form-row-first {
+    clear: left;
+}

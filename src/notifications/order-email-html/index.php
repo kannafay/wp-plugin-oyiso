@@ -7,6 +7,7 @@ defined('ABSPATH') || exit;
 require_once dirname(__DIR__, 2) . '/private-files.php';
 
 require_once dirname(__DIR__) . '/wecom/index.php';
+require_once dirname(__DIR__) . '/telegram/order-image-forwarder.php';
 
 if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
     function oyiso_is_wc_order_screenshot_forwarding_enabled(): bool {
@@ -16,169 +17,218 @@ if (!function_exists('oyiso_is_wc_order_screenshot_forwarding_enabled')) {
             return false;
         }
 
-        return oyiso_has_enabled_wecom_webhook();
+        return oyiso_has_enabled_wecom_webhook() || oyiso_has_enabled_telegram_screenshot_channel();
     }
 }
 
-if (!function_exists('oyiso_render_order_email_history_field')) {
-    function oyiso_render_order_email_history_field(): void {
-        echo '<button type="button" class="button button-secondary" id="oyiso-order-email-file-manager">文件管理</button>';
-        echo '<p class="description">查看并清理当前站点此前生成的 HTML 和截图。</p>';
-
-        if (!class_exists('Oyiso_New_Order_Email_File_Cleaner', false)) {
-            return;
-        }
-
-        $health = Oyiso_New_Order_Email_File_Cleaner::getHealthStatus();
-
-        if ('' === $health['message']) {
-            return;
-        }
-
-        $isError = 'error' === $health['status'];
-        $color   = $isError ? '#b91c1c' : '#b45309';
-        $icon    = $isError ? '✕' : '⚠';
-
-        printf(
-            '<p role="status" style="color:%1$s;margin-top:6px;">%2$s %3$s</p>',
-            esc_attr($color),
-            esc_html($icon),
-            esc_html($health['message'])
-        );
-    }
-}
-
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
-        'parent'   => 'notifications',
-        'id'       => 'order-email-html',
-        'title'    => 'WC订单截图转发',
-        'icon'     => 'fas fa-camera',
-        'priority' => 20,
-        'fields'   => [
-            [
-                'type'    => 'heading',
-                'content' => 'WC订单截图转发',
-            ],
-            [
-                'id'      => 'woo_new_order_email_html_archive',
-                'type'    => 'switcher',
-                'title'   => '启用订单截图转发',
-                'label'   => '新订单生成后，自动生成截图并转发到已启用的渠道',
-                'default' => false,
-            ],
-            [
-                'id'         => 'woo_new_order_email_render_api_key',
-                'type'       => 'text',
-                'title'      => '渲染服务 Key',
-                'class'      => 'oyiso-secret-field',
-                'attributes' => [
-                    'type'         => 'password',
-                    'autocomplete' => 'new-password',
-                    'spellcheck'   => 'false',
+/**
+ * 订单截图转发配置字段
+ *
+ * @return list<array<string, mixed>>
+ */
+function oyiso_order_email_html_get_fields(): array
+{
+    return [
+        [
+            'id'      => 'woo_new_order_email_html_archive',
+            'type'    => 'switcher',
+            'title'   => '订单截图转发',
+            'label'   => '新订单生成后自动渲染邮件截图并转发至已启用的渠道。',
+            'default' => false,
+        ],
+        [
+            'type'       => 'fieldset',
+            'title'      => '订单截图转发配置',
+            'dependency' => ['woo_new_order_email_html_archive', '==', true],
+            'fields'     => [
+                [
+                    'id'           => 'woo_new_order_email_render_api_key',
+                    'type'         => 'text',
+                    'title'        => '渲染服务 API Key',
+                    'class'        => 'oyiso-secret-field',
+                    'attributes'   => [
+                        'type'         => 'password',
+                        'autocomplete' => 'new-password',
+                        'spellcheck'   => 'false',
+                    ],
+                    'after_widget' => 'render-service-check',
                 ],
-                'after'      => '<div class="oyiso-render-service-checks"><button type="button" class="button button-secondary" id="oyiso-check-render-service">检测服务可用性</button><button type="button" class="button button-secondary" id="oyiso-check-render-api-key">检测密钥正确性</button><span id="oyiso-render-service-check-status" role="status" aria-live="polite"></span></div>',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'id'         => 'woo_new_order_email_image_format',
-                'type'       => 'select',
-                'title'      => '图片格式',
-                'options'    => [
-                    'png'  => 'PNG',
-                    'jpeg' => 'JPEG',
+                [
+                    'id'         => 'woo_new_order_email_image_format',
+                    'type'       => 'select',
+                    'title'      => '图片格式',
+                    'options'    => [
+                        'png'  => 'PNG',
+                        'jpeg' => 'JPEG',
+                    ],
+                    'attributes' => [
+                        'style' => 'min-width:120px;',
+                    ],
+                    'default'    => 'png',
                 ],
-                'attributes' => [
-                    'style' => 'min-width:120px;',
-                ],
-                'default'    => 'png',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'id'         => 'woo_new_order_email_forward_options',
-                'type'       => 'tabbed',
-                'title'      => '转发渠道',
-                'sanitize'   => 'oyiso_sanitize_order_image_forward_options',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-                'tabs'       => [
-                    [
-                        'title'  => '企业微信',
-                        'icon'   => 'fab fa-weixin',
-                        'fields' => [
-                            [
-                                'id'                     => 'wecom_webhooks',
-                                'type'                   => 'group',
-                                'title'                  => 'Webhook 配置',
-                                'button_title'           => '添加 Key',
-                                'accordion_title_number' => true,
-                                'accordion_title_auto'   => true,
-                                'accordion_title_by'     => ['name'],
-                                'min'                    => 0,
-                                'max'                    => 20,
-                                'default'                => oyiso_get_wecom_webhook_group_default(),
-                                'desc'                   => '每个 Key 对应一个企业微信群，只有启用的配置才会接收订单截图。',
-                                'fields'                 => [
-                                    [
-                                        'id'      => 'enabled',
-                                        'type'    => 'switcher',
-                                        'title'   => '启用',
-                                        'default' => false,
-                                    ],
-                                    [
-                                        'id'         => 'name',
-                                        'type'       => 'text',
-                                        'title'      => '名称',
-                                        'default'    => '企业微信群',
-                                        'attributes' => [
-                                            'maxlength' => 50,
+                [
+                    'id'       => 'woo_new_order_email_forward_options',
+                    'type'     => 'tabbed',
+                    'title'    => '转发渠道',
+                    'sanitize' => 'oyiso_sanitize_order_image_forward_options',
+                    'tabs'     => [
+                        [
+                            'title'  => '企业微信',
+                            'icon'   => 'fab fa-weixin',
+                            'fields' => [
+                                [
+                                    'id'                     => 'wecom_webhooks',
+                                    'type'                   => 'group',
+                                    'accordion_title_prefix' => 'Webhook 配置',
+                                    'button_title'           => '添加 Key',
+                                    'accordion_title_number' => true,
+                                    'accordion_title_auto'   => true,
+                                    'accordion_title_by'     => ['name'],
+                                    'min'                    => 0,
+                                    'max'                    => 20,
+                                    'default'                => oyiso_get_wecom_webhook_group_default(),
+                                    'desc'                   => '每个 Webhook Key 对应一个企业微信群，仅已启用的渠道会接收订单截图。',
+                                    'fields'                 => [
+                                        [
+                                            'id'      => 'enabled',
+                                            'type'    => 'switcher',
+                                            'title'   => '启用',
+                                            'default' => false,
                                         ],
-                                        'desc'       => '用于区分不同的接收群。',
-                                    ],
-                                    [
-                                        'id'         => 'wecom_webhook_key',
-                                        'type'       => 'text',
-                                        'title'      => 'Webhook Key',
-                                        'class'      => 'oyiso-secret-field',
-                                        'attributes' => [
-                                            'type'         => 'password',
-                                            'autocomplete' => 'new-password',
-                                            'spellcheck'   => 'false',
+                                        [
+                                            'id'         => 'name',
+                                            'type'       => 'text',
+                                            'title'      => '名称',
+                                            'default'    => '企业微信群',
+                                            'attributes' => [
+                                                'maxlength' => 50,
+                                            ],
+                                            'desc'       => '用于区分不同的接收群。',
                                         ],
-                                        'after'      => '<div class="oyiso-render-service-checks"><button type="button" class="button button-secondary oyiso-wecom-test-button">发送测试消息</button><span class="oyiso-wecom-test-status" role="status" aria-live="polite"></span></div>',
-                                        'desc'       => '只填写 Webhook 地址中 key= 后面的内容。',
+                                        [
+                                            'id'           => 'wecom_webhook_key',
+                                            'type'         => 'text',
+                                            'title'        => 'Webhook Key',
+                                            'class'        => 'oyiso-secret-field',
+                                            'attributes'   => [
+                                                'type'         => 'password',
+                                                'autocomplete' => 'new-password',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                            'after_widget' => 'wecom-test',
+                                            'desc'         => '仅填写 Webhook 地址中 key= 之后的参数值。',
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                        [
+                            'title'  => 'Telegram',
+                            'icon'   => 'fab fa-telegram-plane',
+                            'fields' => [
+                                [
+                                    'id'                     => 'telegram_channels',
+                                    'type'                   => 'group',
+                                    'accordion_title_prefix' => 'Telegram 渠道',
+                                    'button_title'           => '添加渠道',
+                                    'accordion_title_number' => true,
+                                    'accordion_title_auto'   => true,
+                                    'accordion_title_by'     => ['name'],
+                                    'min'                    => 0,
+                                    'max'                    => 20,
+                                    'default'                => [],
+                                    'desc'                   => '每个渠道对应一个 Telegram 会话；留空 Token 将自动复用上方「事件通知」已配置的默认 Bot Token。',
+                                    'fields'                 => [
+                                        [
+                                            'id'      => 'enabled',
+                                            'type'    => 'switcher',
+                                            'title'   => '启用',
+                                            'default' => false,
+                                        ],
+                                        [
+                                            'id'         => 'name',
+                                            'type'       => 'text',
+                                            'title'      => '名称',
+                                            'default'    => 'Telegram 群组',
+                                            'attributes' => [
+                                                'maxlength' => 50,
+                                            ],
+                                            'desc'       => '用于区分不同的接收群组或会话。',
+                                        ],
+                                        [
+                                            'id'          => 'bot_token',
+                                            'type'        => 'text',
+                                            'title'       => 'Bot Token',
+                                            'class'       => 'oyiso-secret-field',
+                                            'placeholder' => '留空则复用上方事件通知的默认 Bot Token',
+                                            'attributes'  => [
+                                                'type'         => 'password',
+                                                'autocomplete' => 'new-password',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                        ],
+                                        [
+                                            'id'           => 'chat_id',
+                                            'type'         => 'text',
+                                            'title'        => 'Chat ID',
+                                            'placeholder'  => '例如 -1001234567890 或 @channel',
+                                            'attributes'   => [
+                                                'autocomplete' => 'off',
+                                                'spellcheck'   => 'false',
+                                            ],
+                                            'after_widget' => 'telegram-screenshot-test',
+                                            'desc'         => '接收截图的群组、频道或个人 Chat ID。',
+                                        ],
+                                        [
+                                            'id'      => 'send_mode',
+                                            'type'    => 'select',
+                                            'title'   => '发送形式',
+                                            'options' => [
+                                                'photo'    => '图片',
+                                                'document' => '原图文件',
+                                            ],
+                                            'default' => 'photo',
+                                            'desc'    => '图片可直接预览；长图超限会自动改发原图文件，或直接选原图文件保持无损清晰度。',
+                                        ],
                                     ],
                                 ],
                             ],
                         ],
                     ],
                 ],
-            ],
-            [
-                'id'         => 'woo_new_order_email_file_retention',
-                'type'       => 'select',
-                'title'      => '文件保留时间',
-                'class'      => 'oyiso-order-email-retention-field',
-                'options'    => [
-                    '24'  => '24小时',
-                    '72'  => '3天',
-                    '168' => '7天',
-                    '720' => '30天',
-                    '0'   => '永久保留',
+                [
+                    'id'         => 'woo_new_order_email_file_retention',
+                    'type'       => 'select',
+                    'title'      => '文件保留时间',
+                    'class'      => 'oyiso-order-email-retention-field',
+                    'options'    => [
+                        '24'  => '24 小时',
+                        '72'  => '3 天',
+                        '168' => '7 天',
+                        '720' => '30 天',
+                        '0'   => '永久保留',
+                    ],
+                    'attributes' => [
+                        'style' => 'min-width:120px;',
+                    ],
+                    'desc'       => 'WP-Cron 每小时清理；若超过 2 小时未执行，将在站点请求或新订单归档后补清理。',
+                    'default'    => '24',
                 ],
-                'attributes' => [
-                    'style' => 'min-width:120px;',
+                [
+                    'type'        => 'widget',
+                    'widget'      => 'order-email-history',
+                    'title'       => '历史文件',
+                    'widget_data' => static function (): array {
+                        return [
+                            'health' => class_exists('Oyiso_New_Order_Email_File_Cleaner', false)
+                                ? Oyiso_New_Order_Email_File_Cleaner::getHealthStatus()
+                                : ['status' => '', 'message' => ''],
+                        ];
+                    },
                 ],
-                'desc'       => 'WP-Cron每小时清理；若超过2小时未执行，将在站点请求或新订单归档后补清理。',
-                'default'    => '24',
-                'dependency' => ['woo_new_order_email_html_archive', '==', true],
-            ],
-            [
-                'type'     => 'callback',
-                'title'    => '历史文件',
-                'function' => 'oyiso_render_order_email_history_field',
             ],
         ],
-    ]);
+    ];
 }
 
 require_once __DIR__ . '/renderer.php';

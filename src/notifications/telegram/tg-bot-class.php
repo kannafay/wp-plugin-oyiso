@@ -1,6 +1,8 @@
 <?php if ( ! defined( 'ABSPATH' ) ) { die; }
 
 class OyisoTGBot {
+    public const ASYNC_HOOK = 'oyiso_tg_async_deliver';
+    private const JOB_TRANSIENT_PREFIX = 'oyiso_tg_job_';
     protected static array $deferredQueue = [];
     protected static bool $shutdownRegistered = false;
     protected string $token;
@@ -62,10 +64,63 @@ class OyisoTGBot {
             return false;
         }
 
+        // Prefer WooCommerce Action Scheduler so outbound HTTP never stalls checkout PHP-FPM workers.
+        if (
+            function_exists('as_enqueue_async_action')
+            && apply_filters('oyiso_tg_use_action_scheduler', true)
+            && !(defined('DISABLE_WP_CRON') && DISABLE_WP_CRON && PHP_SAPI === 'cli')
+        ) {
+            $jobId = bin2hex(random_bytes(12));
+            // Omit bot token from job storage: resolve from saved encrypted options inside the worker.
+            $jobPayload = [
+                'chat_ids' => $payload['chat_ids'],
+                'content'  => $payload['content'],
+                'context'  => $payload['context'],
+            ];
+            if (set_transient(self::JOB_TRANSIENT_PREFIX . $jobId, $jobPayload, 30 * MINUTE_IN_SECONDS)) {
+                $actionId = as_enqueue_async_action(self::ASYNC_HOOK, [$jobId], 'oyiso');
+                if ($actionId > 0) {
+                    return true;
+                }
+                delete_transient(self::JOB_TRANSIENT_PREFIX . $jobId);
+            }
+        }
+
         self::$deferredQueue[] = $payload;
         self::registerDeferredSender();
 
         return true;
+    }
+
+    public static function handleAsyncAction(string $jobId): void {
+        if (!preg_match('/^[a-f0-9]{24}$/', $jobId)) {
+            return;
+        }
+        $key = self::JOB_TRANSIENT_PREFIX . $jobId;
+        $job = get_transient($key);
+        delete_transient($key);
+        if (!is_array($job)) {
+            return;
+        }
+        $context = is_array($job['context'] ?? null) ? $job['context'] : [];
+        self::runInBlogContext($context, static function () use ($job, $context): void {
+            $options = get_option('oyiso', []);
+            $token = is_array($options) && is_string($options['bot_token'] ?? null) ? trim($options['bot_token']) : '';
+            if ($token === '') {
+                self::logError('Async Telegram delivery skipped: bot_token missing.');
+                return;
+            }
+            $payload = self::sanitizePayload([
+                'token'    => $token,
+                'chat_ids' => is_array($job['chat_ids'] ?? null) ? $job['chat_ids'] : [],
+                'content'  => (string) ($job['content'] ?? ''),
+                'context'  => $context,
+            ]);
+            if (empty($payload['chat_ids']) || $payload['content'] === '') {
+                return;
+            }
+            self::deliverPayload($payload);
+        });
     }
 
     /**
@@ -150,7 +205,7 @@ class OyisoTGBot {
             return [
                 'success'     => false,
                 'chat_id'     => $chatId,
-                'message'     => self::formatErrorMessage($response->get_error_message()),
+                'message'     => self::formatErrorMessage($response->get_error_message(), 0, $token),
                 'status_code' => 0,
             ];
         }
@@ -168,7 +223,8 @@ class OyisoTGBot {
                 'chat_id'     => $chatId,
                 'message'     => self::formatErrorMessage(
                     $description !== '' ? $description : sprintf('HTTP %d', $statusCode),
-                    $statusCode
+                    $statusCode,
+                    $token
                 ),
                 'status_code' => $statusCode,
             ];
@@ -194,8 +250,11 @@ class OyisoTGBot {
         ];
     }
 
-    protected static function formatErrorMessage(string $message, int $statusCode = 0): string {
-        $normalized = strtolower($message);
+    protected static function formatErrorMessage(string $message, int $statusCode = 0, string $token = ''): string {
+        $safeMessage = class_exists('Oyiso_Secrets')
+            ? Oyiso_Secrets::redactString($message, $token !== '' ? [$token] : [])
+            : (string) preg_replace('/\bbot[0-9]{5,}:[A-Za-z0-9_-]{16,}\b/', 'bot[已隐藏]', $message);
+        $normalized = strtolower($safeMessage);
 
         if (str_contains($normalized, 'curl error 28')) {
             if (preg_match('/after\s+(\d+)\s+milliseconds/i', $message, $matches)) {
@@ -255,10 +314,10 @@ class OyisoTGBot {
         }
 
         if ($statusCode > 0) {
-            return sprintf('Telegram API 请求失败（HTTP %d）：%s', $statusCode, $message);
+            return sprintf('Telegram API 请求失败（HTTP %d）：%s', $statusCode, $safeMessage);
         }
 
-        return $message;
+        return $safeMessage;
     }
 
     protected static function handleSuccess(array $payload): void {
@@ -415,3 +474,5 @@ class OyisoTGBot {
         }
     }
 }
+
+add_action(OyisoTGBot::ASYNC_HOOK, [OyisoTGBot::class, 'handleAsyncAction'], 10, 1);

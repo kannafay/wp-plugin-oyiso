@@ -2,44 +2,91 @@
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
 $wc_section_fields = [
     [
         'type' => 'heading',
-        'content' => 'WooCommerce',
+        'content' => '后台工具',
     ],
     [
         'id' => 'oyiso_wc_product_table_enabled',
         'type' => 'switcher',
-        'title' => '启用产品信息表',
-        'label' => '开启后会生成一个可直接访问的产品信息表页面，用于查看、复制或导出当前站点商品数据。',
+        'title' => '商品目录',
+        'label' => '生成独立商品目录页面，用于统一查看、导入、复制或导出站点商品数据。',
         'default' => false,
     ],
     [
         'id' => 'oyiso_wc_product_table_options',
         'type' => 'tabbed',
-        'title' => '信息表配置',
+        'title' => '目录配置',
         'dependency' => ['oyiso_wc_product_table_enabled', '==', true],
         'tabs' => [
             [
-                'title' => '访问预览',
+                'title' => '访问设置',
                 'icon' => 'fas fa-link',
                 'fields' => [
                     [
                         'id' => 'slug',
-                        'type' => 'text',
-                        'title' => '页面 slug',
-                        'desc' => '默认是 product-table。保存后会自动刷新路由。',
-                        'default' => 'product-table',
+                        'type' => 'widget',
+                        'widget' => 'product-table-routes',
+                        'title' => '访问路径',
+                        'default' => 'catalog',
                         'sanitize' => 'oyiso_wc_product_table_sanitize_slug',
+                        'widget_data' => static function (): array {
+                            $settings = Oyiso_WC_Product_Table::getSettings();
+
+                            return [
+                                'homeUrl' => home_url('/'),
+                                'savedSlug' => $settings['slug'],
+                                'prettyUrl' => Oyiso_WC_Product_Table::getRouteUrl(true),
+                                'fallbackUrl' => Oyiso_WC_Product_Table::getFallbackUrl(true),
+                                'accessMode' => $settings['access_mode'],
+                                'accessKey' => $settings['access_key'],
+                            ];
+                        },
                     ],
                     [
-                        'type' => 'callback',
-                        'title' => '访问地址',
-                        'function' => 'oyiso_wc_product_table_render_route_preview',
+                        'id' => 'access_mode',
+                        'type' => 'tabbed',
+                        'title' => '访问权限',
+                        'default' => 'admin',
+                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_mode',
+                        'tabs' => [
+                            [
+                                'value' => 'public',
+                                'title' => '公开访问',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'admin',
+                                'title' => '仅管理员',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'token',
+                                'title' => '密钥访问',
+                                'fields' => [
+                                    [
+                                        'id' => 'access_key',
+                                        'type' => 'widget',
+                                        'widget' => 'product-table-access-key',
+                                        'title' => '访问密钥',
+                                        'default' => '',
+                                        'sanitize' => 'oyiso_wc_product_table_sanitize_access_key',
+                                        'validate' => static function ($value): ?string {
+                                            $clean = oyiso_wc_product_table_sanitize_access_key($value);
+                                            if ($clean !== '' && strlen($clean) < 12) {
+                                                return '访问密钥至少需要 12 位字母、数字、连字符或下划线。';
+                                            }
+                                            return null;
+                                        },
+                                    ],
+                                ],
+                            ],
+                        ],
                     ],
                 ],
             ],
@@ -49,10 +96,12 @@ $wc_section_fields = [
                 'fields' => [
                     [
                         'id' => 'extra_fields',
-                        'type' => 'checkbox',
+                        'type' => 'select',
+                        'multiple' => true,
                         'title' => '显示字段',
-                        'desc' => '以下字段可自由显示或隐藏。产品名称会固定保留。',
-                        'options' => Oyiso_WC_Product_Table::getOptionalFieldOptions(),
+                        'placeholder' => '搜索并选择需要展示的数据列…',
+                        'desc' => '选择需展示的扩展数据列；商品名称列默认固定显示。',
+                        'options' => Oyiso_WC_Product_Table::getGroupedOptionalFieldOptions(),
                         'default' => [
                             'cover',
                             'link',
@@ -83,23 +132,33 @@ if (function_exists('oyiso_wc_variation_inline_get_fields')) {
     $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_variation_inline_get_fields());
 }
 
-if (function_exists('oyiso_wc_checkout_form_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_checkout_form_get_fields());
-}
-
-if (function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_shipping_maintenance_get_fields());
-}
-
-if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
-    $wc_section_fields = array_merge($wc_section_fields, oyiso_wc_checkout_maintenance_get_fields());
-}
-
-CSF::createSection('oyiso', [
+Oyiso_Admin_Settings::register([
     'parent' => 'plugin-extensions',
     'id' => 'woocommerce-product-table',
-    'title' => 'WooCommerce',
+    'title' => '后台工具',
     'icon' => 'fas fa-table',
     'priority' => 10,
     'fields' => $wc_section_fields,
+]);
+
+$checkout_fields = [];
+if (function_exists('oyiso_wc_checkout_maintenance_get_fields')) {
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_maintenance_get_fields());
+}
+
+if (function_exists('oyiso_wc_checkout_form_get_fields')) {
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_checkout_form_get_fields());
+}
+
+if (function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
+    $checkout_fields = array_merge($checkout_fields, oyiso_wc_shipping_maintenance_get_fields());
+}
+
+Oyiso_Admin_Settings::register([
+    'parent' => 'plugin-extensions',
+    'id' => 'wc-checkout-shipping',
+    'tab_id' => 'shop/checkout-shipping',
+    'title' => '结账与配送',
+    'priority' => 11,
+    'fields' => $checkout_fields,
 ]);

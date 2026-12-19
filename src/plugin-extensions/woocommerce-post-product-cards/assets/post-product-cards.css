@@ -1,0 +1,674 @@
+/* ==========================================================================
+   Oyiso Post Product Cards — 6 Templates × Light / Dark Themes
+   ========================================================================== */
+
+.oyiso-pc-group {
+    --oyiso-pc-accent: #3858e9;
+    --oyiso-pc-on-accent: #ffffff;
+    --oyiso-pc-accent-hover: #2444d6;
+    --oyiso-pc-accent-soft: rgba(56, 88, 233, 0.1);
+    --oyiso-pc-accent-border: rgba(56, 88, 233, 0.24);
+    --oyiso-pc-dark-accent: #3858e9;
+    --oyiso-pc-on-dark-accent: #ffffff;
+    --oyiso-pc-dark-accent-hover: #2444d6;
+
+    --pc-surface: #ffffff;
+    --pc-surface-alt: #f6f8fc;
+    --pc-border: #e4eaf3;
+    --pc-border-strong: #cdd7e6;
+    --pc-fg: #141926;
+    --pc-muted: #556075;
+    --pc-subtle: #5e6a80;
+    --pc-chip-bg: #f1f4fa;
+    --pc-chip-fg: #3b465c;
+    --pc-btn-bg: var(--oyiso-pc-accent);
+    --pc-btn-fg: var(--oyiso-pc-on-accent);
+    --pc-btn-bg-hover: var(--oyiso-pc-accent-hover);
+    --pc-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --pc-shadow-hover: 0 10px 26px -10px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
+
+    container-type: inline-size;
+    display: block;
+    margin: 24px 0;
+    color: var(--pc-fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+.oyiso-pc-group[data-theme="dark"] {
+    --pc-surface: #141822;
+    --pc-surface-alt: #1c2230;
+    --pc-border: rgba(255, 255, 255, 0.1);
+    --pc-border-strong: rgba(255, 255, 255, 0.2);
+    --pc-fg: #f3f6fc;
+    --pc-muted: #b0bad0;
+    --pc-subtle: #98a4bc;
+    --pc-chip-bg: rgba(255, 255, 255, 0.08);
+    --pc-chip-fg: #d5dce9;
+    --pc-btn-bg: var(--oyiso-pc-dark-accent);
+    --pc-btn-fg: var(--oyiso-pc-on-dark-accent);
+    --pc-btn-bg-hover: var(--oyiso-pc-dark-accent-hover);
+    --pc-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.35);
+    --pc-shadow-hover: 0 14px 32px -10px rgba(0, 0, 0, 0.65);
+}
+
+.oyiso-pc-group *,
+.oyiso-pc-group *::before,
+.oyiso-pc-group *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-pc-group a {
+    text-decoration: none !important;
+    box-shadow: none !important;
+}
+
+.oyiso-pc-group a:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.oyiso-pc-group a:focus-visible {
+    outline: 2px solid var(--pc-btn-bg);
+    outline-offset: 2px;
+}
+
+/* Optional Group Heading */
+.oyiso-pc-group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.oyiso-pc-group-title {
+    color: var(--pc-fg);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+/* List / Grid Container */
+.oyiso-pc-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+
+.oyiso-pc-group[data-layout="grid"] .oyiso-pc-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.oyiso-pc-group[data-layout="grid"][data-count="3"] .oyiso-pc-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Base Card Elements */
+.oyiso-pc-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--pc-border);
+    border-radius: 12px;
+    background: var(--pc-surface);
+    color: var(--pc-fg);
+    box-shadow: var(--pc-shadow);
+    transition: border-color 180ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+
+.oyiso-pc-card:hover {
+    border-color: var(--pc-border-strong);
+    box-shadow: var(--pc-shadow-hover);
+}
+
+.oyiso-pc-media {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 104px;
+    height: 104px;
+    border-radius: 9px;
+    background: var(--pc-surface-alt);
+    overflow: hidden;
+}
+
+.oyiso-pc-img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    object-fit: cover;
+    border: 0 !important;
+    border-radius: 0 !important;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-pc-card:hover .oyiso-pc-img {
+    transform: scale(1.035);
+}
+
+.oyiso-pc-img-placeholder {
+    display: block;
+    width: 44%;
+    height: 44%;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--oyiso-pc-accent-soft), var(--pc-border));
+}
+
+.oyiso-pc-sale-tag {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.oyiso-pc-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.oyiso-pc-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.oyiso-pc-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--oyiso-pc-accent-soft);
+    color: var(--pc-btn-bg);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.oyiso-pc-group[data-theme="dark"] .oyiso-pc-badge {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--pc-fg);
+}
+
+.oyiso-pc-stock-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(225, 29, 72, 0.12);
+    color: #e11d48;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.oyiso-pc-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0 !important;
+    color: var(--pc-fg) !important;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.38;
+    letter-spacing: -0.01em;
+    transition: color 140ms ease;
+}
+
+.oyiso-pc-title:hover {
+    color: var(--pc-btn-bg) !important;
+}
+
+.oyiso-pc-attrs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.oyiso-pc-attr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--pc-chip-bg);
+    color: var(--pc-chip-fg);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.oyiso-pc-attr-key {
+    color: var(--pc-subtle);
+    font-weight: 400;
+}
+
+.oyiso-pc-attr-chip--muted {
+    color: var(--pc-muted);
+}
+
+.oyiso-pc-excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: var(--pc-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.oyiso-pc-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+    flex: none;
+    padding-inline-start: 14px;
+    border-inline-start: 1px solid var(--pc-border);
+}
+
+.oyiso-pc-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 6px;
+    color: var(--pc-fg) !important;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.oyiso-pc-price .amount,
+.oyiso-pc-price .woocommerce-Price-amount,
+.oyiso-pc-price bdi {
+    color: var(--pc-fg) !important;
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+.oyiso-pc-price del,
+.oyiso-pc-price del .amount,
+.oyiso-pc-price del .woocommerce-Price-amount,
+.oyiso-pc-price del bdi {
+    color: var(--pc-subtle) !important;
+    font-size: 12.5px;
+    font-weight: 400;
+    text-decoration: line-through;
+    opacity: 0.85;
+}
+
+.oyiso-pc-price ins,
+.oyiso-pc-price ins .amount,
+.oyiso-pc-price ins .woocommerce-Price-amount,
+.oyiso-pc-price ins bdi {
+    background: transparent !important;
+    color: var(--pc-fg) !important;
+    text-decoration: none !important;
+    font-weight: 700;
+}
+
+.oyiso-pc-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 36px;
+    padding: 0 15px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--pc-btn-bg);
+    color: var(--pc-btn-fg) !important;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.oyiso-pc-cta:hover {
+    background: var(--pc-btn-bg-hover);
+    color: var(--pc-btn-fg) !important;
+}
+
+.oyiso-pc-cta-arrow {
+    flex: none;
+    transition: transform 160ms ease;
+}
+
+.oyiso-pc-cta:hover .oyiso-pc-cta-arrow {
+    transform: translateX(2px);
+}
+
+.oyiso-pc-card.is-out-of-stock .oyiso-pc-img {
+    filter: grayscale(0.45);
+    opacity: 0.82;
+}
+
+/* ==========================================================================
+   Template 2: Showcase (竖版橱窗网格)
+   ========================================================================== */
+.oyiso-pc-group[data-template="showcase"] .oyiso-pc-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 14px;
+    border-radius: 14px;
+}
+
+.oyiso-pc-group[data-template="showcase"] .oyiso-pc-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+}
+
+.oyiso-pc-group[data-template="showcase"][data-layout="single"] .oyiso-pc-list {
+    max-width: 360px;
+}
+
+.oyiso-pc-group[data-template="showcase"] .oyiso-pc-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-start: 0;
+    padding-top: 12px;
+    border-inline-start: 0;
+    border-top: 1px solid var(--pc-border);
+    margin-top: auto;
+}
+
+.oyiso-pc-group[data-template="showcase"] .oyiso-pc-price {
+    justify-content: flex-start;
+}
+
+.oyiso-pc-group[data-template="showcase"] .oyiso-pc-cta {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+}
+
+/* ==========================================================================
+   Template 3: Minimal (极简线条)
+   ========================================================================== */
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-list {
+    gap: 0;
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-card {
+    padding: 16px 6px;
+    border: 0;
+    border-top: 1px solid var(--pc-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-card:last-child {
+    border-bottom: 1px solid var(--pc-border);
+}
+
+.oyiso-pc-group[data-template="minimal"][data-theme="dark"] {
+    padding: 6px 16px;
+    border-radius: 10px;
+    background: var(--pc-surface);
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-media {
+    width: 86px;
+    height: 86px;
+    border-radius: 8px;
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-footer {
+    border-inline-start: 0;
+    padding-inline-start: 10px;
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-cta {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--pc-border-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--pc-fg) !important;
+}
+
+.oyiso-pc-group[data-template="minimal"] .oyiso-pc-cta:hover {
+    border-color: var(--pc-btn-bg);
+    background: var(--pc-btn-bg);
+    color: var(--pc-btn-fg) !important;
+}
+
+/* ==========================================================================
+   Template 4: Spotlight (焦点展台)
+   ========================================================================== */
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-card {
+    gap: 18px;
+    padding: 16px;
+    border-color: var(--oyiso-pc-accent-border);
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--pc-surface) 58%, var(--oyiso-pc-accent-soft) 100%);
+}
+
+.oyiso-pc-group[data-template="spotlight"][data-theme="dark"] .oyiso-pc-card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(135deg, #161b28 55%, #1e2740 100%);
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-media {
+    width: 132px;
+    height: 132px;
+    padding: 6px;
+    border: 1px solid var(--pc-border);
+    border-radius: 12px;
+    background: var(--pc-surface);
+    box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-img {
+    border-radius: 8px !important;
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-title {
+    font-size: 16.5px;
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-footer {
+    border-inline-start: 0;
+    padding-inline-start: 8px;
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-price {
+    font-size: 18px;
+}
+
+.oyiso-pc-group[data-template="spotlight"] .oyiso-pc-cta {
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px -4px var(--oyiso-pc-accent-border);
+}
+
+/* ==========================================================================
+   Template 5: Compact (紧凑横条)
+   ========================================================================== */
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-list {
+    gap: 8px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-card {
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-media {
+    width: 56px;
+    height: 56px;
+    border-radius: 7px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-sale-tag {
+    display: none;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-body {
+    gap: 4px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-title {
+    -webkit-line-clamp: 1;
+    font-size: 14px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-excerpt {
+    display: none;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-footer {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    border-inline-start: 0;
+    padding-inline-start: 8px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-price {
+    font-size: 14.5px;
+}
+
+.oyiso-pc-group[data-template="compact"] .oyiso-pc-cta {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+}
+
+/* ==========================================================================
+   Template 6: Glass (质感层卡)
+   ========================================================================== */
+.oyiso-pc-group[data-template="glass"] .oyiso-pc-card {
+    gap: 16px;
+    padding: 15px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 253, 0.92) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 8px 24px -12px rgba(15, 23, 42, 0.14),
+        0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.oyiso-pc-group[data-template="glass"][data-theme="dark"] .oyiso-pc-card {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(180deg, rgba(30, 36, 51, 0.96) 0%, rgba(19, 23, 34, 0.98) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 12px 30px -12px rgba(0, 0, 0, 0.65);
+}
+
+.oyiso-pc-group[data-template="glass"] .oyiso-pc-media {
+    width: 108px;
+    height: 108px;
+    border: 1px solid var(--pc-border);
+    border-radius: 12px;
+}
+
+.oyiso-pc-group[data-template="glass"] .oyiso-pc-footer {
+    border-inline-start-style: dashed;
+}
+
+.oyiso-pc-group[data-template="glass"] .oyiso-pc-cta {
+    border-radius: 999px;
+    padding: 0 16px;
+}
+
+/* ==========================================================================
+   Responsive Container Queries (works in narrow blogs, mobile & preview)
+   ========================================================================== */
+@container (max-width: 640px) {
+    .oyiso-pc-group[data-layout="grid"][data-count="3"] .oyiso-pc-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container (max-width: 540px) {
+    .oyiso-pc-group:not([data-template="showcase"]):not([data-template="compact"]) .oyiso-pc-card {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .oyiso-pc-group:not([data-template="showcase"]):not([data-template="compact"]) .oyiso-pc-media {
+        width: 84px;
+        height: 84px;
+    }
+
+    .oyiso-pc-group:not([data-template="showcase"]):not([data-template="compact"]) .oyiso-pc-footer {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding-inline-start: 0;
+        padding-top: 10px;
+        border-inline-start: 0;
+        border-top: 1px solid var(--pc-border);
+    }
+
+    .oyiso-pc-group:not([data-template="showcase"]):not([data-template="compact"]) .oyiso-pc-price {
+        justify-content: flex-start;
+    }
+
+    .oyiso-pc-group[data-template="compact"] .oyiso-pc-card {
+        flex-wrap: wrap;
+    }
+
+    .oyiso-pc-group[data-template="compact"] .oyiso-pc-footer {
+        width: 100%;
+        justify-content: space-between;
+        padding-inline-start: 0;
+        padding-top: 8px;
+        border-top: 1px solid var(--pc-border);
+    }
+}
+
+@container (max-width: 440px) {
+    .oyiso-pc-group[data-layout="grid"] .oyiso-pc-list,
+    .oyiso-pc-group[data-layout="grid"][data-count="3"] .oyiso-pc-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-pc-group * {
+        transition-duration: 0.01ms !important;
+    }
+}

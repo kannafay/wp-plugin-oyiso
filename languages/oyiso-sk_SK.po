@@ -1,0 +1,935 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Oyiso\n"
+"PO-Revision-Date: 2026-12-19 06:44+0000\n"
+"Language: sk_SK\n"
+"Language-Team: Slovak (Slovakia)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+"X-Domain: oyiso\n"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885
+msgid "%1$d / %2$d"
+msgstr "%1$d / %2$d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:738
+msgid "%1$s - Offer Details"
+msgstr "%1$s – Podrobnosti ponuky"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1581 src/plugin-extensions/woocommerce-post-product-cards/index.php:922
+msgid "%d Options"
+msgstr "%d možností"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1792 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1833
+msgid "%d more"
+msgstr "+%d ďalších"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1230
+msgid "%s%% off"
+msgstr "-%s%%"
+
+#: src/plugin-extensions/compliance-popup/index.php:50
+msgid "Accept All"
+msgstr "Prijať všetko"
+
+#: src/plugin-extensions/compliance-popup/index.php:584 src/plugin-extensions/compliance-popup/index.php:656
+msgid "Access Restricted"
+msgstr "Prístup obmedzený"
+
+#: src/plugin-extensions/elementor-widgets/index.php:759
+msgid "Action failed. Please try again later."
+msgstr "Akciu sa nepodarilo dokončiť. Skúste to prosím neskôr."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1265
+msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
+msgstr "Najprv pridajte skupinu kupónov a v nastaveniach widgetu vyberte kupóny WooCommerce."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "Pridajte krátky popis tejto karty v Elementore."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:639
+msgid "Add to cart"
+msgstr "Pridať do košíka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:465 src/plugin-extensions/woocommerce-variation-swatches/index.php:641
+msgid "Added to cart"
+msgstr "Pridané do košíka"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:640
+msgid "Adding…"
+msgstr "Pridáva sa…"
+
+#: src/plugin-extensions/compliance-popup/index.php:40
+msgid "Age Verification"
+msgstr "Overenie veku"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1451 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1543
+msgid "All"
+msgstr "Všetko"
+
+#: src/plugin-extensions/elementor-widgets/index.php:767
+msgid "All Entries"
+msgstr "Všetky žrebovania"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:917
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "Všetky výhry boli vyzdvihnuté. Toto žrebovanie sa skončilo."
+
+#: src/wp-optimize/security/registration-captcha.php:619
+msgid "Answer"
+msgstr "Výsledok"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1638
+msgid "Applies to Brands"
+msgstr "Platí pre značky"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1616
+msgid "Applies to Categories"
+msgstr "Platí pre kategórie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1609
+msgid "Applies to Products"
+msgstr "Platí pre produkty"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:52
+msgid "Cancel"
+msgstr "Zrušiť"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1737 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1676
+msgid "Cannot Be Combined"
+msgstr "Nedá sa kombinovať s inými zľavami"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:47
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Pokladňa je momentálne nedostupná z dôvodu technickej údržby. Skúste prosím dokončiť objednávku neskôr."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:46
+msgid "Checkout is under maintenance"
+msgstr "Technická údržba pokladne"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:771 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:962
+msgid "Claim Coupon"
+msgstr "Vyzdvihnúť kupón"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1568 src/plugin-extensions/elementor-widgets/index.php:782
+msgid "Claimed"
+msgstr "Vyzdvihnuté"
+
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Kliknutím overte"
+
+#: src/plugin-extensions/elementor-widgets/index.php:739 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:927 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:980 src/plugin-extensions/woocommerce-checkout-maintenance/index.php:386 src/plugin-extensions/woocommerce-variation-swatches/index.php:650
+msgid "Close"
+msgstr "Zavrieť"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Kód"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1571
+msgid "Completed"
+msgstr "Dokončené"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1773 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1713
+msgid "Conditions"
+msgstr "Podmienky uplatnenia"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:51
+msgid "Confirm order"
+msgstr "Potvrdiť objednávku"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:49
+msgid "Confirm your order"
+msgstr "Potvrďte svoju objednávku"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "Gratulujeme! Vyzdvihnite si výhru a vygenerujte svoj zľavový kód."
+
+#: src/plugin-extensions/elementor-widgets/index.php:735 src/plugin-extensions/elementor-widgets/index.php:765 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1966 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2040
+msgid "Copied"
+msgstr "Skopírované"
+
+#: src/plugin-extensions/elementor-widgets/index.php:775
+msgid "Copy"
+msgstr "Kopírovať"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1968 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2042
+msgid "Copy Code"
+msgstr "Kopírovať kód"
+
+#: src/plugin-extensions/elementor-widgets/index.php:764 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:965
+msgid "Copy Promo Code"
+msgstr "Kopírovať zľavový kód"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:425 src/plugin-extensions/woocommerce-variation-swatches/index.php:435
+msgid "Could not add this item to cart."
+msgstr "Túto položku sa nepodarilo pridať do košíka."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "Žrebovanie sa nepodarilo dokončiť. Skúste to prosím znova."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "Vyzdvihnutie kupónu sa nepodarilo dokončiť. Skúste to prosím znova."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1398
+msgid "Could not issue your coupon. Please try again later."
+msgstr "Kupón sa nepodarilo vystaviť. Skúste to prosím neskôr."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:517
+msgid "Could not load the draw configuration."
+msgstr "Konfiguráciu žrebovania sa nepodarilo načítať."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "Vašu účasť v žrebovaní sa nepodarilo uložiť. Skúste to prosím neskôr."
+
+#: src/plugin-extensions/elementor-widgets/index.php:773 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+msgid "Coupon Details"
+msgstr "Podrobnosti kupónu"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1830
+msgid "Coupon Type"
+msgstr "Typ kupónu"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "Kupón bol vyzdvihnutý. Váš zľavový kód je pripravený."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:943
+msgid "Current Result"
+msgstr "Aktuálny výsledok"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1797
+msgid "Daily Draws per Member"
+msgstr "Denný limit žrebovaní na účet"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1801
+msgid "Daily Wins per Member"
+msgstr "Denný limit výhier na účet"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:652
+msgid "Decrease quantity"
+msgstr "Znížiť množstvo"
+
+#: src/plugin-extensions/elementor-widgets/index.php:774 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1982 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+msgid "Details"
+msgstr "Podrobnosti"
+
+#: src/plugin-extensions/elementor-widgets/index.php:776 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:968
+msgid "Draw Again"
+msgstr "Žrebovať znova"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:979
+msgid "Draw History"
+msgstr "História žrebovaní"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
+msgid "Draw Now"
+msgstr "Žrebovať teraz"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:926
+msgid "Draw Result"
+msgstr "Výsledok žrebovania"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "Pravidlá žrebovania"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:525 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:644 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:651 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:658 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:666
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "Kontrola konfigurácie žrebovania zlyhala. Obnovte stránku a skúste to znova."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:509
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "Konfigurácia žrebovania nie je dostupná. Obnovte stránku a skúste to znova."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "Záznam o žrebovaní sa nenašiel."
+
+#: src/plugin-extensions/elementor-widgets/index.php:758
+msgid "Drawing..."
+msgstr "Prebieha žrebovanie..."
+
+#: src/plugin-extensions/elementor-widgets/index.php:772
+msgid "Edit"
+msgstr "Upraviť"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1606 src/plugin-extensions/woocommerce-post-product-cards/index.php:1627
+msgid "Editor Pick"
+msgstr "Tip redakcie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1712
+msgid "Eligibility"
+msgstr "Rozsah platnosti"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1255
+msgid "Enable WooCommerce before using the Coupons widget."
+msgstr "Pred použitím widgetu Kupóny najskôr aktivujte WooCommerce."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1823
+msgid "End Time"
+msgstr "Čas ukončenia"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
+msgstr "Zapojte sa teraz a získajte šancu na exkluzívnu zľavu – výhercovia si môžu kód vyzdvihnúť okamžite."
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Zadajte kód"
+
+#: src/wp-optimize/security/registration-captcha.php:623
+msgid "Enter the result"
+msgstr "Zadajte výsledok"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1503
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "Zadajte tento zľavový kód v pokladni na uplatnenie zľavy."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1744 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1683
+msgid "Exclude Sale Items"
+msgstr "Okrem zľavneného tovaru"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1645
+msgid "Excluded Brands"
+msgstr "Vylúčené značky"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1623
+msgid "Excluded Categories"
+msgstr "Vylúčené kategórie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1630
+msgid "Excluded Products"
+msgstr "Vylúčené produkty"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1570
+msgid "Expired"
+msgstr "Expirované"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "Preskúmajte aktívne ponuky a ušetrite na svojej objednávke."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
+msgid "Featured Offers"
+msgstr "Odporúčané ponuky"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1419
+msgid "Fixed Amount"
+msgstr "Pevná suma"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1831
+msgid "Fixed Amount Discount"
+msgstr "Zľava pevnou sumou"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1669
+msgid "Free Shipping"
+msgstr "Doprava zadarmo"
+
+#: src/plugin-extensions/compliance-popup/index.php:586 src/plugin-extensions/compliance-popup/index.php:664
+msgid "Go Back"
+msgstr "Späť"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:48
+msgid "Got it"
+msgstr "Rozumiem"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1406
+msgid "Group %d"
+msgstr "Skupina %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "Momentálne je vysoký záujem. Skúste to prosím o chvíľu znova."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1255 src/plugin-extensions/woocommerce-checkout-form/index.php:1323
+msgid "House number"
+msgstr "Číslo domu"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2215 src/plugin-extensions/woocommerce-checkout-form/index.php:2308
+msgid "House number is a required field."
+msgstr "Číslo domu je povinné pole."
+
+#: src/wp-optimize/security/registration-captcha.php:624
+msgid "Human Verification"
+msgstr "Overenie človeka"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Overenie zlyhalo. Opakujte overenie kliknutím."
+
+#: src/wp-optimize/security/registration-captcha.php:626
+msgid "Human verification failed. Please slide to verify again."
+msgstr "Overenie zlyhalo. Opakujte overenie posunutím."
+
+#: src/wp-optimize/security/registration-captcha.php:627
+msgid "Human verification failed. Please try again."
+msgstr "Overenie človeka zlyhalo. Skúste to prosím znova."
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "I am {age}+, Enter"
+msgstr "Mám {age}+ rokov, vstúpiť"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:645
+msgid "In stock"
+msgstr "Na sklade"
+
+#: src/wp-optimize/security/registration-captcha.php:628
+msgid "Incorrect verification answer. Please try again."
+msgstr "Nesprávny výsledok overenia. Skúste to prosím znova."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Nesprávny overovací kód. Skúste to prosím znova."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:653
+msgid "Increase quantity"
+msgstr "Zvýšiť množstvo"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1336
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "Neplatné údaje účtu. Kupón sa nedá vystaviť."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "Neplatné parametre vyzdvihnutia."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:533
+msgid "Invalid draw configuration format."
+msgstr "Neplatný formát konfigurácie žrebovania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1319
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "Neplatný záznam žrebovania. Kupón sa nedá vystaviť."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:444
+msgid "Invalid draw identifier."
+msgstr "Neplatný identifikátor žrebovania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:477
+msgid "Invalid history tab."
+msgstr "Neplatná karta histórie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1345
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "Neplatná hodnota výhry. Kupón sa nedá vystaviť."
+
+#: src/wp-optimize/security/registration-captcha.php:630
+msgid "Invalid verification scope."
+msgstr "Neplatný rozsah overenia."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "Zistiť viac"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:656
+msgid "Less"
+msgstr "Menej"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1699
+msgid "Limit per Customer"
+msgstr "Limit na zákazníka"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "Časovo obmedzené ponuky"
+
+#: src/plugin-extensions/elementor-widgets/index.php:769
+msgid "Load More"
+msgstr "Načítať ďalšie"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:648
+msgid "Loading options…"
+msgstr "Načítavajú sa možnosti…"
+
+#: src/plugin-extensions/elementor-widgets/index.php:770
+msgid "Loading..."
+msgstr "Načítava sa..."
+
+#: src/wp-optimize/security/login-protection.php:156
+msgid "Login temporarily restricted. Please try again later."
+msgstr "Prihlásenie je dočasne obmedzené. Skúste to prosím neskôr."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "Žrebovanie o zľavy"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1421
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "Výhra zo žrebovania – %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1706
+msgid "Max Eligible Items"
+msgstr "Max. počet oprávnených položiek"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1723 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1662
+msgid "Maximum Spend"
+msgstr "Maximálna hodnota objednávky"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1716 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1655
+msgid "Minimum Spend"
+msgstr "Minimálna hodnota objednávky"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:1088 src/plugin-extensions/woocommerce-variation-swatches/index.php:655 src/plugin-extensions/woocommerce-variation-swatches/index.php:984
+msgid "More"
+msgstr "Viac"
+
+#: src/plugin-extensions/elementor-widgets/index.php:766
+msgid "My Entries"
+msgstr "Moje žrebovania"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1897
+msgid "No Expiry"
+msgstr "Bez obmedzenia"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1838
+msgid "No Expiry Date"
+msgstr "Bez dátumu expirácie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1565
+msgid "No Win"
+msgstr "Bez výhry"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1264
+msgid "No active coupons are available right now."
+msgstr "Momentálne nie sú k dispozícii žiadne aktívne kupóny."
+
+#: src/plugin-extensions/elementor-widgets/index.php:768
+msgid "No draw history yet."
+msgstr "Zatiaľ žiadna história žrebovaní."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "Pre toto žrebovanie momentálne nie sú dostupné žiadne výhry."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1582
+msgid "Offer"
+msgstr "Ponuka"
+
+#: src/plugin-extensions/elementor-widgets/index.php:737 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:949
+msgid "Offer Details"
+msgstr "Podrobnosti ponuky"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1575
+msgid "Order Discount"
+msgstr "Zľava na objednávku"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:921
+msgid "Out of Stock"
+msgstr "Vypredané"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:1157 src/plugin-extensions/woocommerce-variation-swatches/index.php:644
+msgid "Out of stock"
+msgstr "Vypredané"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1785
+msgid "Participants"
+msgstr "Účastníci"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1871
+msgid "Participation Rules"
+msgstr "Pravidlá účasti"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1418 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1831 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Percentage Discount"
+msgstr "Percentuálna zľava"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:193
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Skontrolujte prosím kontaktné údaje, adresu a poznámku k objednávke a skúste to znova."
+
+#: src/wp-optimize/security/registration-captcha.php:631
+msgid "Please complete the human verification."
+msgstr "Dokončite prosím overenie človeka."
+
+#: src/wp-optimize/security/registration-captcha.php:632
+msgid "Please enable JavaScript to complete human verification."
+msgstr "Na dokončenie overenia človeka povoľte JavaScript."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "Najskôr prosím aktivujte WooCommerce."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2207 src/plugin-extensions/woocommerce-checkout-form/index.php:2305
+msgid "Please enter a street name."
+msgstr "Zadajte prosím názov ulice."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1412 src/plugin-extensions/woocommerce-checkout-form/index.php:2222 src/plugin-extensions/woocommerce-checkout-form/index.php:2310
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Zadajte prosím platné číslo domu, napr. 11 alebo 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1937 src/plugin-extensions/woocommerce-checkout-form/index.php:2469
+msgid "Please enter a valid local phone number, e.g. %s."
+msgstr "Zadajte prosím platné miestne telefónne číslo, napr. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1942 src/plugin-extensions/woocommerce-checkout-form/index.php:2472
+msgid "Please enter a valid phone number with country code, e.g. %s."
+msgstr "Zadajte prosím platné telefónne číslo s predvoľbou krajiny, napr. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2107 src/plugin-extensions/woocommerce-checkout-form/index.php:2478
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Zadajte prosím platné PSČ, napr. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:50
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Pred odoslaním prosím skontrolujte údaje objednávky a dodaciu adresu."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:647
+msgid "Please select options"
+msgstr "Vyberte možnosti"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:416
+msgid "Please select valid product options."
+msgstr "Vyberte prosím platné možnosti produktu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "Ak si chcete vyzdvihnúť kupón, prihláste sa."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "Ak sa chcete zapojiť do žrebovania, prihláste sa."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:435
+msgid "Please sign in to view draw history."
+msgstr "Ak chcete zobraziť históriu žrebovaní, prihláste sa."
+
+#: src/plugin-extensions/compliance-popup/index.php:53
+msgid "Privacy Policy"
+msgstr "Zásady ochrany osobných údajov"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1805
+msgid "Prize Pool"
+msgstr "Fond výhier"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1873
+msgid "Prize Rules"
+msgstr "Pravidlá výhier"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1872
+msgid "Prize Settings"
+msgstr "Nastavenie výhier"
+
+#: src/plugin-extensions/elementor-widgets/index.php:763 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "Zostávajúce výhry: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:757
+msgid "Processing, please wait..."
+msgstr "Spracúva sa, počkajte prosím..."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1579
+msgid "Product Discount"
+msgstr "Zľava na produkt"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:462
+msgid "Product is unavailable."
+msgstr "Produkt nie je dostupný."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:457
+msgid "Product not found or not variable."
+msgstr "Produkt sa nenašiel alebo nemá varianty."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:404
+msgid "Product not found or unavailable."
+msgstr "Produkt sa nenašiel alebo nie je dostupný."
+
+#: src/plugin-extensions/elementor-widgets/index.php:736 src/plugin-extensions/elementor-widgets/index.php:779 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+msgid "Promo Code"
+msgstr "Zľavový kód"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:651
+msgid "Quantity"
+msgstr "Množstvo"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1774 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1714
+msgid "Redemption Limits"
+msgstr "Limity uplatnenia"
+
+#: src/wp-optimize/security/registration-captcha.php:633
+msgid "Refresh verification"
+msgstr "Obnoviť overenie"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+msgid "Registered members only"
+msgstr "Len pre registrovaných používateľov"
+
+#: src/plugin-extensions/compliance-popup/index.php:51
+msgid "Reject Non-Essential"
+msgstr "Odmietnuť voliteľné"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1875 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1884
+msgid "Remaining"
+msgstr "Zostáva"
+
+#: src/plugin-extensions/elementor-widgets/index.php:762 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "Dnes zostáva: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:781
+msgid "Result"
+msgstr "Výsledok"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:654
+msgid "SKU"
+msgstr "SKU"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+msgid "Security check failed. Please refresh and try again."
+msgstr "Bezpečnostná kontrola zlyhala. Obnovte stránku a skúste to znova."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:638 src/plugin-extensions/woocommerce-variation-swatches/index.php:905
+msgid "Select options"
+msgstr "Vybrať možnosti"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:51 src/plugin-extensions/woocommerce-post-product-cards/index.php:919
+msgid "Shop Now"
+msgstr "Nakupovať teraz"
+
+#: src/plugin-extensions/elementor-widgets/index.php:734 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2003
+msgid "Show Less"
+msgstr "Zobraziť menej"
+
+#: src/plugin-extensions/elementor-widgets/index.php:733 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2002 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2007
+msgid "Show More"
+msgstr "Zobraziť viac"
+
+#: src/wp-optimize/security/registration-captcha.php:634
+msgid "Slide right to verify"
+msgstr "Posunutím doprava overte"
+
+#: src/plugin-extensions/compliance-popup/index.php:585 src/plugin-extensions/compliance-popup/index.php:660
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Ľutujeme, nespĺňate minimálny vekový limit na vstup na túto webovú stránku."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1816
+msgid "Start Time"
+msgstr "Čas začiatku"
+
+#: src/plugin-extensions/elementor-widgets/index.php:780
+msgid "Status"
+msgstr "Stav"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1017 src/plugin-extensions/woocommerce-checkout-form/index.php:1242 src/plugin-extensions/woocommerce-checkout-form/index.php:1322
+msgid "Street"
+msgstr "Ulica"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1023 src/plugin-extensions/woocommerce-checkout-form/index.php:1245
+msgid "Street name"
+msgstr "Názov ulice"
+
+#: src/wp-optimize/security/registration-captcha.php:635
+msgid "Submitted too quickly. Please wait a moment and try again."
+msgstr "Odoslané príliš rýchlo. Chvíľu počkajte a skúste to znova."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1114 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1129 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1144 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1156 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1226 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1248 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1272 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1597 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1865
+msgid "Thanks for participating"
+msgstr "Ďakujeme za účasť"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "Ďakujeme za účasť. Nabudúce viac šťastia."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "Lehota na vyzdvihnutie vypršala a tento kupón už nie je možné vystaviť."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:890
+msgid "The event has ended."
+msgstr "Akcia sa skončila."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:880
+msgid "The event has not started yet."
+msgstr "Akcia sa ešte nezačala."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1330 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "Tento kupón už bol vyzdvihnutý. Skopírujte kód nižšie a použite ho."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "Tento záznam nepatrí k aktuálnemu žrebovaniu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "Tento záznam nie je výherný, kupón preto nie je možné vyzdvihnúť."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:420
+msgid "This variation is currently out of stock."
+msgstr "Tento variant je momentálne vypredaný."
+
+#: src/plugin-extensions/elementor-widgets/index.php:778
+msgid "Time"
+msgstr "Dátum a čas"
+
+#: src/wp-optimize/security/registration-captcha.php:636
+msgid "Too many registration attempts. Please try again later."
+msgstr "Príliš veľa pokusov o registráciu. Skúste to prosím neskôr."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1789
+msgid "Total Draws per Member"
+msgstr "Celkový limit žrebovaní na účet"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1692
+msgid "Total Redemptions"
+msgstr "Celkový limit uplatnení"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1762
+msgid "Total Uses per Coupon"
+msgstr "Celkový limit na kupón"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Total Wins per Member"
+msgstr "Celkový limit výhier na účet"
+
+#: src/plugin-extensions/elementor-widgets/index.php:761 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "Celkovo zostáva: %d"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:649
+msgid "Unable to load product options. Please try again."
+msgstr "Nepodarilo sa načítať možnosti produktu. Skúste to prosím znova."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:646
+msgid "Unavailable"
+msgstr "Nedostupné"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1570
+msgid "Unclaimed"
+msgstr "Na vyzdvihnutie"
+
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Under {age}, Exit"
+msgstr "Mám menej ako {age} rokov, odísť"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1809 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1995 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1876
+msgid "Unlimited"
+msgstr "Neobmedzené"
+
+#: src/plugin-extensions/elementor-widgets/index.php:777
+msgid "User"
+msgstr "Používateľ"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1766
+msgid "Uses per Customer"
+msgstr "Limit na zákazníka"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1751 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1896 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1910
+msgid "Valid Until"
+msgstr "Platí do"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1755 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1837
+msgid "Valid for %s days after winning"
+msgstr "Platnosť %s dní od výhry"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1834
+msgid "Validity Period"
+msgstr "Obdobie platnosti"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:361 src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+msgid "Variation swatches are disabled."
+msgstr "Vzorkovník variantov je vypnutý."
+
+#: src/wp-optimize/security/registration-captcha.php:637
+msgid "Verification expired. Please refresh the page and try again."
+msgstr "Platnosť overenia vypršala. Obnovte stránku a skúste to znova."
+
+#: src/wp-optimize/security/registration-captcha.php:638
+msgid "Verification failed, try again"
+msgstr "Overenie zlyhalo, skúste znova"
+
+#: src/wp-optimize/security/registration-captcha.php:639
+msgid "Verification failed. Please refresh the page and try again."
+msgstr "Overenie zlyhalo. Obnovte stránku a skúste to znova."
+
+#: src/wp-optimize/security/registration-captcha.php:640
+msgid "Verification is disabled."
+msgstr "Overenie je vypnuté."
+
+#: src/wp-optimize/security/registration-captcha.php:641
+msgid "Verification service unavailable. Please try again later."
+msgstr "Overovacia služba je dočasne nedostupná. Skúste to prosím neskôr."
+
+#: src/wp-optimize/security/registration-captcha.php:642
+msgid "Verified"
+msgstr "Overené"
+
+#: src/wp-optimize/security/registration-captcha.php:643
+msgid "Verifying…"
+msgstr "Overuje sa…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:642
+msgid "View cart"
+msgstr "Zobraziť košík"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:643
+msgid "View details"
+msgstr "Zobraziť podrobnosti"
+
+#: src/plugin-extensions/compliance-popup/index.php:48
+msgid "We use cookies"
+msgstr "Používame súbory cookies"
+
+#: src/plugin-extensions/compliance-popup/index.php:49
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "Súbory cookies používame na zlepšenie vášho zážitku z prehliadania, prispôsobenie obsahu a analýzu návštevnosti."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1565
+msgid "Won"
+msgstr "Výhra"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1731 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1738 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1670 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1677 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1684
+msgid "Yes"
+msgstr "Áno"
+
+#: src/plugin-extensions/elementor-widgets/index.php:760 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "Spĺňate podmienky na zapojenie do žrebovania."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "Na vyzdvihnutie tohto kupónu nemáte oprávnenie."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:947
+msgid "You have reached the entry limit for this event."
+msgstr "Dosiahli ste limit účastí pre túto akciu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:927
+msgid "You have reached the win limit for this event."
+msgstr "Dosiahli ste limit výhier pre túto akciu."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:937
+msgid "You have reached today's win limit."
+msgstr "Dosiahli ste dnešný limit výhier."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:957
+msgid "You have used all your draws for today."
+msgstr "Vyčerpali ste všetky dnešné pokusy o žrebovanie."
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "Na vstup na túto stránku musíte mať aspoň {age} rokov. Na pokračovanie potvrďte svoj vek."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "Názov karty"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "Váš kupón sa práve vystavuje. Skúste to prosím o chvíľu znova."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1256
+msgid "e.g. 11A"
+msgstr "napr. 11A"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "napr. Odporúčané ponuky"

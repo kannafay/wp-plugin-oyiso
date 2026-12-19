@@ -8,9 +8,9 @@ final class Oyiso_SEOPress
 {
     public const OPTION_REMOVE_ARCHIVE_LINKS = 'oyiso_seopress_remove_archive_links';
 
-    public static function filterSitemapArchiveLink(string $sitemapUrl, string $postType): string
+    public static function filterSitemapArchiveLink(mixed $sitemapUrl, mixed $postType = ''): mixed
     {
-        if (!in_array($postType, ['post', 'product'], true)) {
+        if (!is_string($sitemapUrl) || !is_string($postType) || !in_array($postType, ['post', 'product'], true)) {
             return $sitemapUrl;
         }
 

@@ -13,6 +13,9 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
 
         public static function init(): void
         {
+            if (!class_exists('WooCommerce')) {
+                return;
+            }
             add_filter('woocommerce_cart_shipping_packages', [__CLASS__, 'addCacheSignature'], 100);
             add_filter('woocommerce_package_rates', [__CLASS__, 'filterRates'], PHP_INT_MAX);
             add_filter('woocommerce_shipping_packages', [__CLASS__, 'filterPackages'], PHP_INT_MAX);
@@ -35,6 +38,9 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
         /** @return array<string, string> */
         public static function getMethodOptions(): array
         {
+            if (!class_exists('WC_Shipping_Zones') || !class_exists('WC_Shipping_Zone')) {
+                return [];
+            }
             $options = [];
             $zones = WC_Shipping_Zones::get_zones();
             $other_zone = new WC_Shipping_Zone(0);
@@ -50,7 +56,7 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
                     }
 
                     $key = $method->id . ':' . $method->get_instance_id();
-                    $options[$key] = $zone['zone_name'] . ' — ' . wp_strip_all_tags($method->get_title()) . ' (' . $key . ')';
+                    $options[$key] = $zone['zone_name'] . ' - ' . wp_strip_all_tags($method->get_title()) . ' (' . $key . ')';
                 }
             }
 
@@ -58,7 +64,56 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
         }
 
         /**
-         * @param array<array-key, mixed>|string|null $value CSF group field value.
+         * @return list<array{value: string, label: string, children: list<array{value: string, label: string, meta: string}>}>
+         */
+        public static function getMethodGroups(): array
+        {
+            if (!class_exists('WC_Shipping_Zones') || !class_exists('WC_Shipping_Zone')) {
+                return [];
+            }
+            $groups = [];
+            $zones = WC_Shipping_Zones::get_zones();
+            $other_zone = new WC_Shipping_Zone(0);
+            $zones[0] = [
+                'id' => 0,
+                'zone_id' => 0,
+                'zone_name' => $other_zone->get_zone_name(),
+                'shipping_methods' => $other_zone->get_shipping_methods(true),
+            ];
+
+            foreach ($zones as $zone_id => $zone) {
+                $children = [];
+                foreach ($zone['shipping_methods'] as $method) {
+                    if (!$method->is_enabled()) {
+                        continue;
+                    }
+
+                    $key = $method->id . ':' . $method->get_instance_id();
+                    $title = trim(wp_strip_all_tags($method->get_title()));
+                    $children[] = [
+                        'value' => $key,
+                        'label' => $title !== '' ? $title : $key,
+                        'meta' => $key,
+                    ];
+                }
+
+                if ($children === []) {
+                    continue;
+                }
+
+                $resolved_zone_id = (string) ($zone['zone_id'] ?? $zone['id'] ?? $zone_id);
+                $groups[] = [
+                    'value' => 'zone:' . $resolved_zone_id,
+                    'label' => (string) $zone['zone_name'],
+                    'children' => $children,
+                ];
+            }
+
+            return $groups;
+        }
+
+        /**
+         * @param array<array-key, mixed>|string|null $value settings group field value.
          * @return list<array{method: string, enabled: bool, mode: 'hide'|'disabled', message: string}>
          */
         public static function sanitizeRules(array|string|null $value): array
@@ -141,8 +196,11 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
          * @param array<array-key, array<string, mixed>> $packages
          * @return array<array-key, array<string, mixed>>
          */
-        public static function addCacheSignature(array $packages): array
+        public static function addCacheSignature(mixed $packages): mixed
         {
+            if (!is_array($packages)) {
+                return $packages;
+            }
             $rules = self::getActiveRules();
             ksort($rules);
             $signature = md5((string) wp_json_encode($rules));
@@ -154,19 +212,23 @@ if (!class_exists('Oyiso_WC_Shipping_Maintenance')) {
             return $packages;
         }
 
-        /** @param array<string, mixed> $package */
-        public static function filterAvailability(bool $available, array $package, WC_Shipping_Method $method): bool
+        public static function filterAvailability(mixed $available, mixed $package = [], mixed $method = null): bool
         {
-            return $available && !isset(self::getActiveRules()[$method->id . ':' . $method->get_instance_id()]);
+            $isAvailable = (bool) $available;
+            if (!$isAvailable || !$method instanceof WC_Shipping_Method) {
+                return $isAvailable;
+            }
+            return !isset(self::getActiveRules()[$method->id . ':' . $method->get_instance_id()]);
         }
 
         /**
          * Both hidden and greyed-out methods are excluded from real shipping rates, including Store API selection.
-         * @param array<array-key, mixed> $rates
-         * @return array<array-key, mixed>
          */
-        public static function filterRates(array $rates): array
+        public static function filterRates(mixed $rates): mixed
         {
+            if (!is_array($rates)) {
+                return $rates;
+            }
             $rules = self::getActiveRules();
             foreach ($rates as $key => $rate) {
                 if ($rate instanceof WC_Shipping_Rate && isset($rules[$rate->get_method_id() . ':' . $rate->get_instance_id()])) {

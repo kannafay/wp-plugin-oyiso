@@ -1,0 +1,395 @@
+/* ==========================================================================
+   Oyiso Editor Switcher — Lightweight switcher for Block & Classic Editors
+   ========================================================================== */
+
+.oyiso-es-wrap,
+.oyiso-es-popover {
+    --oyiso-color-primary: #3858e9;
+    --oyiso-color-primary-hover: #2444d6;
+    --oyiso-color-primary-soft: #f0f4ff;
+    --oyiso-color-primary-soft-hover: #e5ecff;
+    --oyiso-bg: #ffffff;
+    --oyiso-fg: #141926;
+    --oyiso-sidebar-fg: #4c576e;
+    --oyiso-muted: #f0f4fa;
+    --oyiso-muted-fg: #76829a;
+    --oyiso-border: #e5ebf4;
+    --oyiso-input: #d4dde9;
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-radius-sm: 6px;
+    --oyiso-radius-lg: 10px;
+    --oyiso-settings-easing: cubic-bezier(0.32, 0.72, 0, 1);
+    --oyiso-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-family: var(--oyiso-font-sans);
+    box-sizing: border-box;
+}
+
+.oyiso-es-wrap *,
+.oyiso-es-popover * {
+    box-sizing: border-box;
+}
+
+.oyiso-es-wrap a:focus:not(:focus-visible),
+.oyiso-es-popover a:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-es-wrap a:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-es-wrap button:focus:not(:focus-visible),
+.oyiso-es-popover button:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-es-wrap {
+    display: inline-flex;
+    align-items: stretch;
+    vertical-align: middle;
+    flex: none;
+}
+
+/* Block Editor header placement */
+.oyiso-es-wrap--block {
+    height: 32px;
+    margin-inline-end: 4px;
+}
+
+/* Classic Editor media-buttons placement — stretches to match #insert-media-button height across WP versions */
+#wp-content-media-buttons:has(.oyiso-es-wrap--classic) {
+    display: inline-flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+}
+
+#wp-content-media-buttons:has(.oyiso-es-wrap--classic) .button {
+    margin-right: 0;
+    margin-bottom: 0;
+}
+
+.oyiso-es-wrap--classic {
+    min-height: 30px;
+    margin-block-end: 0;
+    vertical-align: middle;
+}
+
+/* Split Pill Container — single outer border & radius eliminates doubled alpha seams */
+.oyiso-es-split {
+    display: inline-flex;
+    align-items: stretch;
+    height: 100%;
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+    overflow: hidden;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-es-split:hover {
+    border-color: #bdc9de;
+    box-shadow: 0 1px 3px rgba(20, 25, 38, 0.08);
+}
+
+.oyiso-es-split:has(.oyiso-es-caret[aria-expanded="true"]) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-es-split:has(:focus-visible) {
+    border-color: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+/* Standalone trigger button & split segments */
+#wp-content-media-buttons .oyiso-es-wrap .oyiso-es-btn,
+.oyiso-es-wrap .oyiso-es-btn,
+.oyiso-es-wrap .oyiso-es-caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    margin: 0;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+#wp-content-media-buttons .oyiso-es-wrap a.oyiso-es-btn:visited,
+.oyiso-es-wrap a.oyiso-es-btn:visited {
+    color: var(--oyiso-fg);
+}
+
+.oyiso-es-wrap--classic .oyiso-es-btn {
+    padding: 0 12px;
+}
+
+/* Primary accent icon */
+.oyiso-es-wrap .oyiso-es-icon {
+    color: var(--oyiso-color-primary);
+    transition: color 140ms ease;
+}
+
+/* Left return link inside split container */
+#wp-content-media-buttons .oyiso-es-wrap .oyiso-es-split .oyiso-es-btn--return:hover,
+.oyiso-es-wrap .oyiso-es-split .oyiso-es-btn--return:hover {
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+}
+
+.oyiso-es-wrap .oyiso-es-split .oyiso-es-btn--return:hover .oyiso-es-icon {
+    color: var(--oyiso-color-primary-hover);
+}
+
+/* Right caret segment inside split container — single clean 1px hairline */
+.oyiso-es-wrap .oyiso-es-split .oyiso-es-caret {
+    width: 28px;
+    padding: 0;
+    border-inline-start: 1px solid var(--oyiso-border);
+    color: var(--oyiso-sidebar-fg);
+}
+
+.oyiso-es-wrap--classic .oyiso-es-split .oyiso-es-caret {
+    width: 30px;
+}
+
+.oyiso-es-wrap .oyiso-es-split .oyiso-es-caret:hover,
+.oyiso-es-wrap .oyiso-es-split .oyiso-es-caret[aria-expanded="true"] {
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+}
+
+/* Standalone trigger button (non-override default mode) */
+.oyiso-es-wrap .oyiso-es-btn--trigger {
+    border: 1px solid var(--oyiso-input);
+    border-radius: var(--oyiso-radius-sm);
+    background: var(--oyiso-bg);
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.05);
+}
+
+.oyiso-es-wrap .oyiso-es-btn--trigger:hover {
+    border-color: #bdc9de;
+    background: var(--oyiso-muted);
+    color: var(--oyiso-fg);
+    box-shadow: 0 1px 3px rgba(20, 25, 38, 0.08);
+}
+
+.oyiso-es-wrap .oyiso-es-btn--trigger[aria-expanded="true"],
+.oyiso-es-wrap .oyiso-es-btn--trigger:focus-visible {
+    border-color: var(--oyiso-color-primary);
+    background: var(--oyiso-bg);
+    box-shadow: 0 0 0 3px var(--oyiso-ring);
+}
+
+.oyiso-es-btn svg,
+.oyiso-es-caret svg {
+    flex: none;
+    display: block;
+}
+
+.oyiso-es-chevron {
+    color: currentColor;
+    opacity: 0.72;
+    transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.oyiso-es-caret:hover .oyiso-es-chevron,
+[aria-expanded="true"] .oyiso-es-chevron {
+    opacity: 1;
+}
+
+[aria-expanded="true"] .oyiso-es-chevron {
+    transform: rotate(180deg);
+}
+
+/* Floating Menu Popover — mirrors .oyiso-settings-popup .oyiso-settings-menu */
+.oyiso-es-popover {
+    position: fixed;
+    z-index: 100120;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 178px;
+    padding: 4px;
+    border: 1px solid var(--oyiso-border);
+    border-radius: var(--oyiso-radius-lg);
+    background: var(--oyiso-bg);
+    color: var(--oyiso-fg);
+    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.15), 0 2px 8px rgba(15, 23, 42, 0.05);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+    transform-origin: top right;
+    pointer-events: none;
+    transition: opacity 130ms ease-out, transform 150ms var(--oyiso-settings-easing);
+}
+
+.oyiso-es-popover.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+
+.oyiso-es-popover-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    block-size: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm);
+    background: transparent;
+    color: var(--oyiso-fg);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+    text-decoration: none;
+    outline: none;
+    user-select: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+    cursor: pointer;
+    transition: color 120ms ease, box-shadow 120ms ease;
+}
+
+.oyiso-es-popover-item:focus:not(:focus-visible),
+.oyiso-es-popover-item:visited {
+    color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 0);
+}
+
+.oyiso-es-popover-item:hover {
+    color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(240, 244, 250, 1);
+}
+
+.oyiso-es-popover-item:focus-visible {
+    color: var(--oyiso-fg);
+    outline: none;
+    box-shadow: inset 0 0 0 999px rgba(232, 238, 252, 1), inset 0 0 0 1.5px var(--oyiso-color-primary);
+}
+
+.oyiso-es-popover-item > svg:last-child:not(:first-child) {
+    margin-inline-start: auto;
+    color: var(--oyiso-muted-fg);
+}
+
+.oyiso-es-popover-badge {
+    margin-inline-start: auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--oyiso-color-primary-soft);
+    color: var(--oyiso-color-primary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.oyiso-es-popover-sep {
+    block-size: 1px;
+    margin: 2px -4px;
+    background: var(--oyiso-border);
+}
+
+/* Gutenberg Document Setting Panel */
+.oyiso-es-panel-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.oyiso-es-panel-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #d4dde9;
+    border-radius: 6px;
+    background: #ffffff;
+    color: #141926;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    outline: none;
+    box-shadow: 0 1px 2px rgba(20, 25, 38, 0.04);
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.oyiso-es-panel-link:hover {
+    border-color: #bdc9de;
+    background: #f0f4fa;
+    color: #141926;
+}
+
+.oyiso-es-panel-link.is-primary {
+    border-color: #c5d3fa;
+    background: #f3f6ff;
+    color: #2e4de0;
+    box-shadow: none;
+}
+
+.oyiso-es-panel-link.is-primary:hover {
+    border-color: #9fb7f7;
+    background: #e7eeff;
+    color: #2444d6;
+}
+
+.oyiso-es-panel-link:focus,
+.oyiso-es-panel-link:visited {
+    outline: none;
+    box-shadow: none;
+}
+
+.oyiso-es-panel-link:focus-visible {
+    box-shadow: 0 0 0 2px rgba(56, 88, 233, 0.22);
+}
+
+.oyiso-es-panel-settings {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    color: #76829a;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.oyiso-es-panel-settings:hover {
+    color: #3858e9;
+}
+
+/* Keep Publish box switch links clean on click */
+.oyiso-editor-pub-switcher a:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+}
+
+@media screen and (max-width: 1180px) {
+    .oyiso-es-wrap--block .oyiso-es-label {
+        display: none;
+    }
+
+    .oyiso-es-wrap--block .oyiso-es-btn {
+        padding: 0 8px;
+    }
+}

@@ -8,10 +8,10 @@ const moduleRoot = path.resolve(__dirname, '../../src/plugin-extensions/woocomme
 const script = fs.readFileSync(path.join(moduleRoot, 'assets/checkout-maintenance.js'), 'utf8');
 const markup = fs.readFileSync(path.join(moduleRoot, 'index.php'), 'utf8').match(/<dialog[\s\S]*?<\/dialog>/)[0].replace(/<\?php[\s\S]*?\?>/g, 'Close');
 const defaults = {
-    template: 'default', accent: '#a36616', title: 'Checkout is under maintenance',
+    template: 'default', theme: 'light', accent: '#a36616', title: 'Checkout is under maintenance',
     message: 'Checkout is currently under maintenance. Please try placing your order again later.', button: 'Got it',
 };
-const templates = ['default', 'minimal', 'soft', 'dark'];
+const templates = ['default', 'minimal', 'soft', 'sheet', 'editorial', 'banner', 'outline', 'compact'];
 
 function setup(noticeSettings, colorControls = false) {
     const colorMarkup = colorControls ? '<input type="color" name="oyiso[oyiso_wc_checkout_maintenance_options][accent]" value="#a36616" data-oyiso-maintenance-accent><input type="text" value="#a36616" data-oyiso-maintenance-accent-hex><button type="button" data-oyiso-maintenance-color="#2563eb">Blue</button>' : '';
@@ -400,4 +400,131 @@ test('disabled maintenance and a failed status lookup do not interrupt normal ch
             assert.equal(page.dialog.open, false);
         } finally { page.dom.window.close(); }
     }
+});
+
+test('confirm mode intercepts classic and Blocks place-order clicks, aborts on cancel, and replays on confirm', () => {
+    for (const blocks of [false, true]) {
+        const page = setup();
+        try {
+            page.window.oyisoCheckoutMaintenance.enabled = true;
+            page.window.oyisoCheckoutMaintenance.settings = {
+                ...defaults,
+                mode: 'confirm',
+                confirm_title: 'Confirm order',
+                confirm_message: 'Review your items before submitting.',
+                confirm_button: 'Submit now',
+                confirm_cancel_button: 'Go back',
+            };
+            const form = page.document.createElement('form');
+            form.className = blocks ? 'wc-block-checkout__form' : 'checkout';
+            const orderBtn = page.document.createElement('button');
+            orderBtn.type = 'button';
+            if (blocks) orderBtn.className = 'wc-block-components-checkout-place-order-button';
+            else orderBtn.id = 'place_order';
+            let nativeClicks = 0;
+            orderBtn.addEventListener('click', () => { ++nativeClicks; });
+            form.appendChild(orderBtn);
+            page.document.body.appendChild(form);
+
+            // Initial click opens confirmation modal and blocks native click handler
+            orderBtn.click();
+            assert.equal(nativeClicks, 0);
+            assert.equal(page.dialog.open, true);
+            assert.equal(page.dialog.dataset.mode, 'confirm');
+            assert.equal(page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__title').textContent, 'Confirm order');
+            const cancelBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__cancel');
+            const confirmBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__button');
+            assert.equal(cancelBtn.hidden, false);
+            assert.equal(cancelBtn.textContent, 'Go back');
+            assert.equal(confirmBtn.textContent, 'Submit now');
+
+            // Clicking cancel closes without submitting
+            cancelBtn.click();
+            assert.equal(page.dialog.open, false);
+            assert.equal(nativeClicks, 0);
+
+            // Second click -> confirm -> closes dialog and replays native click once
+            orderBtn.click();
+            assert.equal(page.dialog.open, true);
+            confirmBtn.click();
+            assert.equal(page.dialog.open, false);
+            assert.equal(nativeClicks, 1);
+        } finally { page.dom.window.close(); }
+    }
+});
+
+test('classic submit-type #place_order confirms without infinite click->submit loop and restores focus on cancel', async () => {
+    const page = setup();
+    try {
+        page.window.oyisoCheckoutMaintenance.enabled = true;
+        page.window.oyisoCheckoutMaintenance.settings = {
+            ...defaults,
+            mode: 'confirm',
+            confirm_title: 'Confirm order',
+            confirm_message: 'Review before placing.',
+            confirm_button: 'Submit order',
+            confirm_cancel_button: 'Cancel',
+        };
+        const form = page.document.createElement('form');
+        form.className = 'checkout';
+        const orderBtn = page.document.createElement('button');
+        orderBtn.type = 'submit';
+        orderBtn.id = 'place_order';
+        const innerSpan = page.document.createElement('span');
+        innerSpan.textContent = 'Place order';
+        orderBtn.appendChild(innerSpan);
+        form.appendChild(orderBtn);
+        page.document.body.appendChild(form);
+
+        let submitted = 0;
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            submitted += 1;
+        });
+
+        // Click inner span -> opens modal, focuses cancel button for Enter safety, does not submit
+        innerSpan.click();
+        assert.equal(page.dialog.open, true);
+        assert.equal(submitted, 0);
+        const cancelBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__cancel');
+        const confirmBtn = page.dialog.querySelector('.oyiso-checkout-maintenance-dialog__button');
+        assert.equal(page.document.activeElement, cancelBtn, 'confirm mode focuses cancel button by default');
+
+        // Cancel restores focus to the focusable orderBtn (not unfocusable inner span)
+        cancelBtn.click();
+        assert.equal(page.dialog.open, false);
+        assert.equal(page.document.activeElement, orderBtn);
+
+        // Confirm replays click + submit cleanly once without reopening dialog
+        orderBtn.click();
+        assert.equal(page.dialog.open, true);
+        confirmBtn.click();
+        assert.equal(page.dialog.open, false, 'dialog must stay closed across click -> submit');
+        assert.equal(submitted, 1, 'submit event must fire once without looping');
+
+        // After next tick, subsequent submit is intercepted again
+        await new Promise(resolve => setTimeout(resolve, 10));
+        orderBtn.click();
+        assert.equal(page.dialog.open, true);
+    } finally { page.dom.window.close(); }
+});
+
+test('checkout-maintenance CSS removes #id template overrides, raises preview z-index, and unifies 3px focus rings', () => {
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/woocommerce-checkout-maintenance/assets/checkout-maintenance.css'),
+        'utf8'
+    );
+    assert.doesNotMatch(css, /#oyiso-checkout-maintenance-dialog\b/, 'must not use #id selectors that override template rules on storefront');
+    assert.match(css, /\.oyiso-checkout-maintenance-backdrop\s*\{[\s\S]*?z-index:\s*170010;/);
+    assert.match(css, /\.oyiso-checkout-maintenance-preview-popup\s*\{[\s\S]*?z-index:\s*170011;/);
+    assert.doesNotMatch(css, /button:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/);
+    assert.match(css, /\[data-template="banner"\]\s+\.oyiso-checkout-maintenance-dialog__close:focus-visible/);
+    assert.match(css, /\.oyiso-maintenance-template-widget\s*\{[^}]*max-inline-size:\s*660px;/);
+    assert.match(css, /\.oyiso-maintenance-preview-widget\s*\{[^}]*max-inline-size:\s*660px;/);
+
+    const complianceCss = fs.readFileSync(
+        path.resolve(__dirname, '../../src/plugin-extensions/compliance-popup/assets/compliance-popup.css'),
+        'utf8'
+    );
+    assert.match(complianceCss, /\.oyiso-compliance-preview-widget\s*\{[^}]*max-inline-size:\s*660px;/);
 });

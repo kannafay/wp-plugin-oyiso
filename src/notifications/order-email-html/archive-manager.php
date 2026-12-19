@@ -12,15 +12,12 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
 
         private const MAX_HTML_BYTES = 52428800;
 
-        private static bool $shouldRenderModal = false;
-
         public static function register(): void {
             if (!class_exists('WooCommerce')) {
                 return;
             }
 
-            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
-            add_action('admin_footer', [self::class, 'renderModal']);
+            add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets'], 25);
             add_action(
                 'wp_ajax_oyiso_list_order_email_archives',
                 [self::class, 'handleListArchives']
@@ -48,25 +45,16 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                 return;
             }
 
-            self::$shouldRenderModal = true;
             $stylePath = __DIR__ . '/assets/archive-manager.css';
-            $scriptPath = __DIR__ . '/assets/archive-manager.js';
 
             wp_enqueue_style(
                 'oyiso-order-email-archive-manager',
                 plugins_url('assets/archive-manager.css', __FILE__),
-                [],
+                ['oyiso-settings'],
                 is_file($stylePath) ? (string) filemtime($stylePath) : null
             );
-            wp_enqueue_script(
-                'oyiso-order-email-archive-manager',
-                plugins_url('assets/archive-manager.js', __FILE__),
-                ['jquery'],
-                is_file($scriptPath) ? (string) filemtime($scriptPath) : null,
-                true
-            );
             wp_localize_script(
-                'oyiso-order-email-archive-manager',
+                'oyiso-settings',
                 'oyisoOrderEmailArchiveManager',
                 [
                     'ajaxUrl'        => admin_url('admin-ajax.php'),
@@ -104,89 +92,6 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                     ],
                 ]
             );
-        }
-
-        public static function renderModal(): void {
-            if (!self::$shouldRenderModal) {
-                return;
-            }
-            ?>
-            <div id="oyiso-order-email-archive-modal" class="oyiso-archive-modal" hidden aria-hidden="true">
-                <div class="oyiso-archive-backdrop" data-oyiso-archive-close></div>
-                <div class="oyiso-archive-dialog" role="dialog" aria-modal="true" aria-labelledby="oyiso-archive-title" tabindex="-1">
-                    <header class="oyiso-archive-header">
-                        <div>
-                            <h2 id="oyiso-archive-title">订单邮件文件管理</h2>
-                            <p><?php echo esc_html(Oyiso_New_Order_Email_Html_Archive::getSiteDomain()); ?></p>
-                        </div>
-                        <div class="oyiso-archive-header-actions">
-                            <button type="button" class="oyiso-archive-header-button" id="oyiso-archive-fullscreen" aria-label="全屏" aria-pressed="false" title="全屏">
-                                <span class="dashicons dashicons-editor-expand" aria-hidden="true"></span>
-                            </button>
-                            <button type="button" class="oyiso-archive-header-button" data-oyiso-archive-close aria-label="关闭文件管理" title="关闭">
-                                <span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
-                            </button>
-                        </div>
-                    </header>
-                    <div class="oyiso-archive-body">
-                        <aside class="oyiso-archive-sidebar" aria-label="订单邮件归档列表">
-                            <div class="oyiso-archive-sidebar-header">
-                                <strong>归档文件</strong>
-                                <button type="button" class="button button-small" id="oyiso-archive-refresh">刷新</button>
-                            </div>
-                            <div id="oyiso-archive-list" class="oyiso-archive-list"></div>
-                        </aside>
-                        <section class="oyiso-archive-preview">
-                            <div class="oyiso-archive-preview-toolbar">
-                                <div id="oyiso-archive-record-meta" class="oyiso-archive-record-meta">请选择一条归档记录</div>
-                                <div class="oyiso-archive-preview-actions" aria-label="截图操作">
-                                    <button type="button" class="button button-small" id="oyiso-archive-copy-image" disabled>
-                                        <span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
-                                        <span>复制</span>
-                                    </button>
-                                    <button type="button" class="button button-small" id="oyiso-archive-download-image" disabled>
-                                        <span class="dashicons dashicons-download" aria-hidden="true"></span>
-                                        <span>下载</span>
-                                    </button>
-                                    <button type="button" class="button button-small" id="oyiso-archive-retry" disabled>
-                                        <span class="dashicons dashicons-update" aria-hidden="true"></span>
-                                        <span>重新发送</span>
-                                    </button>
-                                    <button type="button" class="button button-small" id="oyiso-archive-rerender" title="根据归档HTML重新生成截图并发送" disabled>
-                                        <span class="dashicons dashicons-camera" aria-hidden="true"></span>
-                                        <span>重新截图并发送</span>
-                                    </button>
-                                </div>
-                                <div class="oyiso-archive-tabs" role="tablist" aria-label="预览类型">
-                                    <button type="button" id="oyiso-archive-image-tab" role="tab" aria-selected="false">截图</button>
-                                    <button type="button" id="oyiso-archive-html-tab" role="tab" aria-selected="false">HTML</button>
-                                </div>
-                            </div>
-                            <div id="oyiso-archive-preview-stage" class="oyiso-archive-preview-stage">
-                                <div id="oyiso-archive-preview-message" class="oyiso-archive-preview-message">
-                                    <span class="oyiso-archive-preview-spinner" aria-hidden="true" hidden></span>
-                                    <span id="oyiso-archive-preview-message-text">请选择左侧订单查看文件</span>
-                                </div>
-                                <div id="oyiso-archive-image-preview" class="oyiso-archive-image-preview" hidden>
-                                    <img alt="订单邮件截图" referrerpolicy="no-referrer">
-                                </div>
-                                <iframe id="oyiso-archive-html-preview" title="订单邮件HTML预览" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
-                            </div>
-                        </section>
-                    </div>
-                    <footer class="oyiso-archive-footer">
-                        <div class="oyiso-archive-footer-left">
-                            <button type="button" class="button oyiso-archive-danger" id="oyiso-archive-clear">清空所有文件</button>
-                            <button type="button" class="button" id="oyiso-archive-cleanup">清理过期文件</button>
-                            <span id="oyiso-archive-cleanup-status" role="status" aria-live="polite"></span>
-                        </div>
-                        <div class="oyiso-archive-footer-actions">
-                            <button type="button" class="button button-primary" data-oyiso-archive-close>关闭</button>
-                        </div>
-                    </footer>
-                </div>
-            </div>
-            <?php
         }
 
         public static function handleListArchives(): void {
@@ -330,7 +235,12 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                         $imagePath = Oyiso_New_Order_Email_Image_Renderer::handle($path, $order->get_id(), true);
                     } else {
                         $imagePath = $path;
-                        Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
+                            Oyiso_WeCom_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        }
+                        if (class_exists('Oyiso_Telegram_Order_Image_Forwarder', false)) {
+                            Oyiso_Telegram_Order_Image_Forwarder::forward($imagePath, '', $order->get_id(), true);
+                        }
                     }
                 } finally {
                     fclose($lock);
@@ -342,13 +252,24 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
                     ], 'render_busy' === $imagePath->get_error_code() ? 409 : 502);
                 }
 
-                $result = class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)
-                    ? Oyiso_WeCom_Order_Image_Forwarder::getLastResult()
-                    : null;
+                $result = ['sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+                foreach (['Oyiso_WeCom_Order_Image_Forwarder', 'Oyiso_Telegram_Order_Image_Forwarder'] as $forwarder) {
+                    if (!class_exists($forwarder, false)) {
+                        continue;
+                    }
+                    $part = $forwarder::getLastResult();
+                    if (!is_array($part)) {
+                        continue;
+                    }
+                    $result['sent']    += (int) ($part['sent'] ?? 0);
+                    $result['skipped'] += (int) ($part['skipped'] ?? 0);
+                    $result['failed']  += (int) ($part['failed'] ?? 0);
+                    $result['errors']   = array_merge($result['errors'], is_array($part['errors'] ?? null) ? $part['errors'] : []);
+                }
                 $status = 'success';
                 $message = $isHtml ? '截图已重新生成。' : '已使用归档截图。';
 
-                if (null === $result || 0 === $result['sent'] + $result['skipped'] + $result['failed']) {
+                if (0 === $result['sent'] + $result['skipped'] + $result['failed']) {
                     $status = 'warning';
                     $message .= '没有已启用的发送渠道，请检查并保存转发配置。';
                 } else {
@@ -500,22 +421,83 @@ if (!class_exists('Oyiso_New_Order_Email_Archive_Manager', false)) {
             foreach ($records as &$record) {
                 unset($record['sortTime']);
                 $record['notification'] = ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法找到对应订单或读取通知记录。'];
-                if (class_exists('Oyiso_WeCom_Order_Image_Forwarder', false)) {
-                    $image = $record['images'][0]['filename'] ?? '';
-                    $filename = '' !== $image ? $image : ($record['html']['filename'] ?? '');
-                    try {
-                        $order = self::findArchiveOrder($filename);
-                        $record['notification'] = Oyiso_WeCom_Order_Image_Forwarder::getArchiveNotificationStatus(
-                            $order, '' !== $image ? $realDirectory . DIRECTORY_SEPARATOR . $image : ''
-                        );
-                    } catch (Throwable $exception) {
-                        // A deleted or renamed order must not hide the remaining archives.
-                    }
+                $image = $record['images'][0]['filename'] ?? '';
+                $filename = '' !== $image ? $image : ($record['html']['filename'] ?? '');
+                try {
+                    $order = self::findArchiveOrder($filename);
+                    $record['notification'] = self::getCombinedNotificationStatus(
+                        $order,
+                        '' !== $image ? $realDirectory . DIRECTORY_SEPARATOR . $image : ''
+                    );
+                } catch (Throwable $exception) {
+                    // A deleted or renamed order must not hide the remaining archives.
                 }
             }
             unset($record);
 
             return $records;
+        }
+
+        /** @return array{status: string, label: string, detail: string} */
+        private static function getCombinedNotificationStatus(WC_Order $order, string $imagePath): array {
+            if ('' === $imagePath) {
+                return ['status' => 'not_sent', 'label' => '未通知', 'detail' => '尚无归档截图，未发送截图通知。'];
+            }
+            try {
+                $hash = is_readable($imagePath) ? Oyiso_Private_Files::hash($imagePath) : false;
+            } catch (Throwable $error) {
+                $hash = false;
+            }
+            if (false === $hash) {
+                return ['status' => 'unknown', 'label' => '状态未知', 'detail' => '无法读取截图以核对通知回执。'];
+            }
+
+            $counts  = ['sent' => 0, 'failed' => 0, 'queued' => 0, 'sending' => 0, 'retrying' => 0, 'unknown' => 0];
+            $details = [];
+            $total   = 0;
+
+            foreach (['Oyiso_WeCom_Order_Image_Forwarder', 'Oyiso_Telegram_Order_Image_Forwarder'] as $forwarder) {
+                if (!class_exists($forwarder, false) || !method_exists($forwarder, 'getArchiveChannelSummary')) {
+                    continue;
+                }
+                $part = $forwarder::getArchiveChannelSummary($order, $imagePath, $hash);
+                foreach ($counts as $key => $val) {
+                    $counts[$key] += (int) ($part['counts'][$key] ?? 0);
+                }
+                $total  += (int) ($part['total'] ?? 0);
+                $details = array_merge($details, is_array($part['details'] ?? null) ? $part['details'] : []);
+            }
+
+            $labels  = ['sent' => '已通知', 'failed' => '通知失败', 'queued' => '待通知', 'sending' => '通知中', 'retrying' => '重试中', 'unknown' => '状态未知'];
+            $enabled = oyiso_is_wc_order_screenshot_forwarding_enabled();
+            if ($total > 0 && $counts['sent'] === $total) {
+                $status = 'sent';
+            } elseif ($counts['sent'] > 0) {
+                $status = 'partial';
+            } elseif (!$enabled) {
+                $status = 'disabled';
+            } elseif ($counts['sending'] > 0) {
+                $status = 'sending';
+            } elseif ($counts['retrying'] > 0) {
+                $status = 'retrying';
+            } elseif ($counts['queued'] > 0) {
+                $status = 'queued';
+            } elseif ($counts['failed'] > 0) {
+                $status = 'failed';
+            } else {
+                $status = 'unknown';
+            }
+
+            $label   = 'partial' === $status ? sprintf('部分通知 %d/%d', $counts['sent'], $total) : ($labels[$status] ?? '未启用');
+            $summary = $total > 0 ? sprintf('该截图已获 %d/%d 个渠道的成功回执。', $counts['sent'], $total) : '没有已启用的转发渠道。';
+            if ('unknown' === $status) {
+                $summary .= '没有该截图的成功回执，无法确认是否曾通知。';
+            }
+            if (!$enabled) {
+                $summary .= '截图转发当前未启用。';
+            }
+
+            return ['status' => $status, 'label' => $label, 'detail' => $summary . implode('；', $details)];
         }
 
         public static function deleteRecordFiles(

@@ -255,7 +255,6 @@ function extract_entries(array $phpFiles, string $root): array
 function is_supported_translation_function(string $functionName): bool
 {
     static $functions = [
-        'oyiso_editor_t' => true,
         'oyiso_t' => true,
         'oyiso_t_sprintf' => true,
     ];
@@ -311,7 +310,7 @@ function parse_call_arguments(array $tokens, int $openParenIndex): array
  */
 function extract_message_from_call(string $functionName, array $arguments): ?string
 {
-    if (in_array($functionName, ['oyiso_t', 'oyiso_t_sprintf', 'oyiso_editor_t'], true)) {
+    if (in_array($functionName, ['oyiso_t', 'oyiso_t_sprintf'], true)) {
         return resolve_string_argument($arguments[0] ?? []);
     }
 

@@ -5,8 +5,8 @@ defined('ABSPATH') || exit;
 /**
  * WordPress设置
  */
-if (class_exists('CSF')) {
-CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+Oyiso_Admin_Settings::register([
     'parent'   => 'wp-optimize',
     'id'       => 'wp-update',
     'title'    => '后台自动更新屏蔽',
@@ -15,27 +15,27 @@ CSF::createSection($prefix, [
     'fields' => [
         [
             'type' => 'heading',
-            'content' => '后台自动更新屏蔽',
+            'content' => '自动更新控制',
         ],
         [
             'id' => 'opt-ban-wp-core-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress核心自动更新',
-            'label' => '开启后将屏蔽WordPress核心自动更新及相关更新通知',
+            'title' => '禁用 WordPress 核心自动更新',
+            'label' => '禁用 WordPress 核心自动更新并隐藏后台更新提示。',
             'default' => false
         ],
         [
             'id' => 'opt-ban-wp-plugin-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress插件自动更新',
-            'label' => '开启后将屏蔽WordPress插件自动更新及相关更新通知',
+            'title' => '禁用插件自动更新',
+            'label' => '禁用第三方插件自动更新并隐藏更新提示（不影响橘子猫头自身更新检查）。',
             'default' => false
         ],
         [
             'id' => 'opt-ban-wp-theme-auto-update',
             'type' => 'switcher',
-            'title' => '屏蔽WordPress主题自动更新',
-            'label' => '开启后将屏蔽WordPress主题自动更新及相关更新通知',
+            'title' => '禁用主题自动更新',
+            'label' => '禁用主题自动更新并隐藏更新提示。',
             'default' => false
         ],
     ]
@@ -77,17 +77,18 @@ if (!function_exists('oyiso_clear_core_update_data')) {
 
 if (!function_exists('oyiso_clear_plugin_update_data')) {
     function oyiso_clear_plugin_update_data() {
-        static $cache = null;
-        if ($cache === null) {
-            $cache = (object) [
-                'last_checked'    => time(),
-                'checked'         => [],
-                'response'        => [],
-                'translations'    => [],
-                'no_update'       => [],
-            ];
+        $transient = (object) [
+            'last_checked'    => time(),
+            'checked'         => [],
+            'response'        => [],
+            'translations'    => [],
+            'no_update'       => [],
+        ];
+        // 保留本插件自身已缓存的 GitHub 更新条目，避免屏蔽 WP 更新导致自更新失效
+        if (class_exists('Oyiso_GitHub_Updater')) {
+            $transient = (new Oyiso_GitHub_Updater())->injectStoredUpdate($transient);
         }
-        return $cache;
+        return $transient;
     }
 }
 

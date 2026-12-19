@@ -1,0 +1,935 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Oyiso\n"
+"PO-Revision-Date: 2026-12-19 06:45+0000\n"
+"Language: de_DE\n"
+"Language-Team: German (Germany)\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: oyiso\n"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1885
+msgid "%1$d / %2$d"
+msgstr "%1$d / %2$d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:738
+msgid "%1$s - Offer Details"
+msgstr "%1$s – Angebotsdetails"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1581 src/plugin-extensions/woocommerce-post-product-cards/index.php:922
+msgid "%d Options"
+msgstr "%d Optionen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1792 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1833
+msgid "%d more"
+msgstr "+%d weitere"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1230
+msgid "%s%% off"
+msgstr "%s %% Rabatt"
+
+#: src/plugin-extensions/compliance-popup/index.php:50
+msgid "Accept All"
+msgstr "Alle akzeptieren"
+
+#: src/plugin-extensions/compliance-popup/index.php:584 src/plugin-extensions/compliance-popup/index.php:656
+msgid "Access Restricted"
+msgstr "Zugang eingeschränkt"
+
+#: src/plugin-extensions/elementor-widgets/index.php:759
+msgid "Action failed. Please try again later."
+msgstr "Aktion fehlgeschlagen. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1265
+msgid "Add a coupon group and choose WooCommerce coupons in the widget settings first."
+msgstr "Fügen Sie zuerst eine Gutscheingruppe hinzu und wählen Sie in den Widget-Einstellungen WooCommerce-Gutscheine aus."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:57
+msgid "Add a short description for this card in Elementor."
+msgstr "Fügen Sie in Elementor eine kurze Beschreibung für diese Karte hinzu."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:639
+msgid "Add to cart"
+msgstr "In den Warenkorb"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:465 src/plugin-extensions/woocommerce-variation-swatches/index.php:641
+msgid "Added to cart"
+msgstr "In den Warenkorb gelegt"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:640
+msgid "Adding…"
+msgstr "Wird hinzugefügt…"
+
+#: src/plugin-extensions/compliance-popup/index.php:40
+msgid "Age Verification"
+msgstr "Altersverifikation"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1451 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1543
+msgid "All"
+msgstr "Alle"
+
+#: src/plugin-extensions/elementor-widgets/index.php:767
+msgid "All Entries"
+msgstr "Alle Teilnahmen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:917
+msgid "All prizes have been claimed. This draw has ended."
+msgstr "Alle Gewinne wurden eingelöst. Dieses Gewinnspiel ist beendet."
+
+#: src/wp-optimize/security/registration-captcha.php:619
+msgid "Answer"
+msgstr "Ergebnis"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1638
+msgid "Applies to Brands"
+msgstr "Gilt für Marken"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1693 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1616
+msgid "Applies to Categories"
+msgstr "Gilt für Kategorien"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1686 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1609
+msgid "Applies to Products"
+msgstr "Gilt für Produkte"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:52
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1737 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1676
+msgid "Cannot Be Combined"
+msgstr "Nicht kombinierbar"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:47
+msgid "Checkout is currently under maintenance. Please try placing your order again later."
+msgstr "Der Bestellvorgang befindet sich derzeit in Wartung. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:46
+msgid "Checkout is under maintenance"
+msgstr "Kasse in Wartung"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:233 src/plugin-extensions/elementor-widgets/index.php:771 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:962
+msgid "Claim Coupon"
+msgstr "Gutschein einlösen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1568 src/plugin-extensions/elementor-widgets/index.php:782
+msgid "Claimed"
+msgstr "Eingelöst"
+
+#: src/wp-optimize/security/registration-captcha.php:620
+msgid "Click to verify"
+msgstr "Zum Bestätigen klicken"
+
+#: src/plugin-extensions/elementor-widgets/index.php:739 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:927 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:980 src/plugin-extensions/woocommerce-checkout-maintenance/index.php:386 src/plugin-extensions/woocommerce-variation-swatches/index.php:650
+msgid "Close"
+msgstr "Schließen"
+
+#: src/wp-optimize/security/registration-captcha.php:621
+msgid "Code"
+msgstr "Code"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1571
+msgid "Completed"
+msgstr "Abgeschlossen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1773 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1713
+msgid "Conditions"
+msgstr "Bedingungen"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:51
+msgid "Confirm order"
+msgstr "Bestellung bestätigen"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:49
+msgid "Confirm your order"
+msgstr "Bestellung bestätigen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:229
+msgid "Congratulations! Claim your reward to generate your promo code."
+msgstr "Herzlichen Glückwunsch! Lösen Sie Ihren Gewinn ein, um Ihren Rabattcode zu erhalten."
+
+#: src/plugin-extensions/elementor-widgets/index.php:735 src/plugin-extensions/elementor-widgets/index.php:765 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1966 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2040
+msgid "Copied"
+msgstr "Kopiert"
+
+#: src/plugin-extensions/elementor-widgets/index.php:775
+msgid "Copy"
+msgstr "Kopieren"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1968 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2042
+msgid "Copy Code"
+msgstr "Code kopieren"
+
+#: src/plugin-extensions/elementor-widgets/index.php:764 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:965
+msgid "Copy Promo Code"
+msgstr "Rabattcode kopieren"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:425 src/plugin-extensions/woocommerce-variation-swatches/index.php:435
+msgid "Could not add this item to cart."
+msgstr "Dieser Artikel konnte nicht in den Warenkorb gelegt werden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:246
+msgid "Could not complete the draw. Please try again."
+msgstr "Die Ziehung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:413
+msgid "Could not complete your claim. Please try again."
+msgstr "Die Einlösung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1398
+msgid "Could not issue your coupon. Please try again later."
+msgstr "Ihr Gutschein konnte nicht ausgestellt werden. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:517
+msgid "Could not load the draw configuration."
+msgstr "Die Gewinnspiel-Konfiguration konnte nicht geladen werden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:215
+msgid "Could not save your draw entry. Please try again later."
+msgstr "Ihre Teilnahme konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/elementor-widgets/index.php:773 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:887 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:889
+msgid "Coupon Details"
+msgstr "Gutscheindetails"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1830
+msgid "Coupon Type"
+msgstr "Gutscheintyp"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:400
+msgid "Coupon claimed. Your promo code is ready."
+msgstr "Gutschein eingelöst. Ihr Rabattcode ist bereit."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:943
+msgid "Current Result"
+msgstr "Aktuelles Ergebnis"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1797
+msgid "Daily Draws per Member"
+msgstr "Tägliche Ziehungen pro Mitglied"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1801
+msgid "Daily Wins per Member"
+msgstr "Tägliche Gewinne pro Mitglied"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:652
+msgid "Decrease quantity"
+msgstr "Menge verringern"
+
+#: src/plugin-extensions/elementor-widgets/index.php:774 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1982 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2031
+msgid "Details"
+msgstr "Details"
+
+#: src/plugin-extensions/elementor-widgets/index.php:776 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:968
+msgid "Draw Again"
+msgstr "Erneut ziehen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:895 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:979
+msgid "Draw History"
+msgstr "Ziehungsverlauf"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:857 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:866
+msgid "Draw Now"
+msgstr "Jetzt ziehen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:926
+msgid "Draw Result"
+msgstr "Ziehungsergebnis"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:876 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:878
+msgid "Draw Rules"
+msgstr "Teilnahmebedingungen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:525 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:644 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:651 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:658 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:666
+msgid "Draw configuration check failed. Please refresh the page and try again."
+msgstr "Überprüfung der Gewinnspiel-Konfiguration fehlgeschlagen. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:509
+msgid "Draw configuration is unavailable. Please refresh the page and try again."
+msgstr "Die Gewinnspiel-Konfiguration ist nicht verfügbar. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:285 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:342
+msgid "Draw entry not found."
+msgstr "Teilnahmeeintrag nicht gefunden."
+
+#: src/plugin-extensions/elementor-widgets/index.php:758
+msgid "Drawing..."
+msgstr "Wird ausgelost…"
+
+#: src/plugin-extensions/elementor-widgets/index.php:772
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:1606 src/plugin-extensions/woocommerce-post-product-cards/index.php:1627
+msgid "Editor Pick"
+msgstr "Empfehlung"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1772 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1712
+msgid "Eligibility"
+msgstr "Teilnahmeberechtigung"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1255
+msgid "Enable WooCommerce before using the Coupons widget."
+msgstr "Aktivieren Sie WooCommerce, bevor Sie das Gutschein-Widget verwenden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1823
+msgid "End Time"
+msgstr "Endzeit"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:64
+msgid "Enter now for a chance to unlock an exclusive offer - winners can claim their code instantly."
+msgstr "Jetzt teilnehmen und ein exklusives Angebot sichern – Gewinner erhalten ihren Code sofort."
+
+#: src/wp-optimize/security/registration-captcha.php:622
+msgid "Enter the code"
+msgstr "Code eingeben"
+
+#: src/wp-optimize/security/registration-captcha.php:623
+msgid "Enter the result"
+msgstr "Ergebnis eingeben"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1503
+msgid "Enter this promo code at checkout to apply the discount."
+msgstr "Geben Sie diesen Rabattcode an der Kasse ein, um den Rabatt anzuwenden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1744 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1683
+msgid "Exclude Sale Items"
+msgstr "Angebotsartikel ausgenommen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1645
+msgid "Excluded Brands"
+msgstr "Ausgeschlossene Marken"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1700 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1623
+msgid "Excluded Categories"
+msgstr "Ausgeschlossene Kategorien"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1707 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1630
+msgid "Excluded Products"
+msgstr "Ausgeschlossene Produkte"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1570
+msgid "Expired"
+msgstr "Abgelaufen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:113
+msgid "Explore active offers and find the best savings for your order."
+msgstr "Entdecken Sie aktuelle Angebote und sichern Sie sich die besten Rabatte für Ihre Bestellung."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:101 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:128 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:162
+msgid "Featured Offers"
+msgstr "Aktuelle Angebote"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1419
+msgid "Fixed Amount"
+msgstr "Festbetrag"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1831
+msgid "Fixed Amount Discount"
+msgstr "Fester Rabattbetrag"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1730 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1669
+msgid "Free Shipping"
+msgstr "Kostenloser Versand"
+
+#: src/plugin-extensions/compliance-popup/index.php:586 src/plugin-extensions/compliance-popup/index.php:664
+msgid "Go Back"
+msgstr "Zurück"
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:48
+msgid "Got it"
+msgstr "Verstanden"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1406
+msgid "Group %d"
+msgstr "Gruppe %d"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:177
+msgid "High demand right now. Please try again in a moment."
+msgstr "Derzeit hohe Auslastung. Bitte versuchen Sie es in einem Moment erneut."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1255 src/plugin-extensions/woocommerce-checkout-form/index.php:1323
+msgid "House number"
+msgstr "Hausnummer"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2215 src/plugin-extensions/woocommerce-checkout-form/index.php:2308
+msgid "House number is a required field."
+msgstr "Hausnummer ist ein Pflichtfeld."
+
+#: src/wp-optimize/security/registration-captcha.php:624
+msgid "Human Verification"
+msgstr "Sicherheitsprüfung"
+
+#: src/wp-optimize/security/registration-captcha.php:625
+msgid "Human verification failed. Please click to verify again."
+msgstr "Sicherheitsprüfung fehlgeschlagen. Bitte klicken Sie erneut zum Bestätigen."
+
+#: src/wp-optimize/security/registration-captcha.php:626
+msgid "Human verification failed. Please slide to verify again."
+msgstr "Sicherheitsprüfung fehlgeschlagen. Bitte ziehen Sie den Regler erneut zum Bestätigen."
+
+#: src/wp-optimize/security/registration-captcha.php:627
+msgid "Human verification failed. Please try again."
+msgstr "Sicherheitsprüfung fehlgeschlagen. Bitte versuchen Sie es erneut."
+
+#: src/plugin-extensions/compliance-popup/index.php:42
+msgid "I am {age}+, Enter"
+msgstr "Ich bin {age}+, Weiter"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:645
+msgid "In stock"
+msgstr "Auf Lager"
+
+#: src/wp-optimize/security/registration-captcha.php:628
+msgid "Incorrect verification answer. Please try again."
+msgstr "Falsches Ergebnis. Bitte versuchen Sie es erneut."
+
+#: src/wp-optimize/security/registration-captcha.php:629
+msgid "Incorrect verification code. Please try again."
+msgstr "Falscher Bestätigungscode. Bitte versuchen Sie es erneut."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:653
+msgid "Increase quantity"
+msgstr "Menge erhöhen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1336
+msgid "Invalid account details. Unable to issue the coupon."
+msgstr "Ungültige Kontodaten. Der Gutschein konnte nicht ausgestellt werden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:277
+msgid "Invalid claim parameters."
+msgstr "Ungültige Einlöseparameter."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:533
+msgid "Invalid draw configuration format."
+msgstr "Ungültiges Konfigurationsformat für das Gewinnspiel."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1319
+msgid "Invalid draw entry. Unable to issue the coupon."
+msgstr "Ungültiger Teilnahmeeintrag. Der Gutschein konnte nicht ausgestellt werden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:167 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:444
+msgid "Invalid draw identifier."
+msgstr "Ungültige Gewinnspiel-ID."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:477
+msgid "Invalid history tab."
+msgstr "Ungültiger Verlaufs-Tab."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1345
+msgid "Invalid reward value. Unable to issue the coupon."
+msgstr "Ungültiger Gewinnwert. Der Gutschein konnte nicht ausgestellt werden."
+
+#: src/wp-optimize/security/registration-captcha.php:630
+msgid "Invalid verification scope."
+msgstr "Ungültiger Prüfungsbereich."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:70
+msgid "Learn More"
+msgstr "Mehr erfahren"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:656
+msgid "Less"
+msgstr "Weniger"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1699
+msgid "Limit per Customer"
+msgstr "Limit pro Kunde"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:107
+msgid "Limited-Time Offers"
+msgstr "Zeitlich begrenzte Angebote"
+
+#: src/plugin-extensions/elementor-widgets/index.php:769
+msgid "Load More"
+msgstr "Mehr laden"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:648
+msgid "Loading options…"
+msgstr "Optionen werden geladen…"
+
+#: src/plugin-extensions/elementor-widgets/index.php:770
+msgid "Loading..."
+msgstr "Wird geladen…"
+
+#: src/wp-optimize/security/login-protection.php:156
+msgid "Login temporarily restricted. Please try again later."
+msgstr "Anmeldung vorübergehend eingeschränkt. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:58
+msgid "Lucky Draw"
+msgstr "Gewinnspiel"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1421
+msgid "Lucky Draw Reward - %1$s %2$s"
+msgstr "Gewinnspiel-Prämie – %1$s %2$s"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1706
+msgid "Max Eligible Items"
+msgstr "Max. berechtigte Artikel"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1723 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1662
+msgid "Maximum Spend"
+msgstr "Höchstbestellwert"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1716 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1655
+msgid "Minimum Spend"
+msgstr "Mindestbestellwert"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:1088 src/plugin-extensions/woocommerce-variation-swatches/index.php:655 src/plugin-extensions/woocommerce-variation-swatches/index.php:984
+msgid "More"
+msgstr "Mehr"
+
+#: src/plugin-extensions/elementor-widgets/index.php:766
+msgid "My Entries"
+msgstr "Meine Teilnahmen"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1897
+msgid "No Expiry"
+msgstr "Kein Ablaufdatum"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1838
+msgid "No Expiry Date"
+msgstr "Kein Ablaufdatum"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1565
+msgid "No Win"
+msgstr "Kein Gewinn"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1264
+msgid "No active coupons are available right now."
+msgstr "Derzeit sind keine aktiven Gutscheine verfügbar."
+
+#: src/plugin-extensions/elementor-widgets/index.php:768
+msgid "No draw history yet."
+msgstr "Noch kein Ziehungsverlauf vorhanden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:203
+msgid "No rewards are currently available for this draw."
+msgstr "Für dieses Gewinnspiel sind derzeit keine Gewinne verfügbar."
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1582
+msgid "Offer"
+msgstr "Angebot"
+
+#: src/plugin-extensions/elementor-widgets/index.php:737 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:949
+msgid "Offer Details"
+msgstr "Angebotsdetails"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1575
+msgid "Order Discount"
+msgstr "Bestellrabatt"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:921
+msgid "Out of Stock"
+msgstr "Nicht vorrätig"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:82 src/plugin-extensions/woocommerce-variation-swatches/index.php:1157 src/plugin-extensions/woocommerce-variation-swatches/index.php:644
+msgid "Out of stock"
+msgstr "Nicht vorrätig"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1785
+msgid "Participants"
+msgstr "Teilnehmer"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1871
+msgid "Participation Rules"
+msgstr "Teilnahmeregeln"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1418 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1831 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1571
+msgid "Percentage Discount"
+msgstr "Prozentrabatt"
+
+#: src/plugin-extensions/woocommerce-checkout-form/checkout-protection.php:193
+msgid "Please check your contact details, address and order notes, then try again."
+msgstr "Bitte überprüfen Sie Ihre Kontaktdaten, Adresse und Bestellhinweise und versuchen Sie es erneut."
+
+#: src/wp-optimize/security/registration-captcha.php:631
+msgid "Please complete the human verification."
+msgstr "Bitte schließen Sie die Sicherheitsprüfung ab."
+
+#: src/wp-optimize/security/registration-captcha.php:632
+msgid "Please enable JavaScript to complete human verification."
+msgstr "Bitte aktivieren Sie JavaScript, um die Sicherheitsprüfung abzuschließen."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:268 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:429 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:729
+msgid "Please enable WooCommerce first."
+msgstr "Bitte aktivieren Sie zuerst WooCommerce."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2207 src/plugin-extensions/woocommerce-checkout-form/index.php:2305
+msgid "Please enter a street name."
+msgstr "Bitte geben Sie einen Straßennamen ein."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1412 src/plugin-extensions/woocommerce-checkout-form/index.php:2222 src/plugin-extensions/woocommerce-checkout-form/index.php:2310
+msgid "Please enter a valid house number, e.g. 11 or 11A."
+msgstr "Bitte geben Sie eine gültige Hausnummer ein, z. B. 11 oder 11A."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1937 src/plugin-extensions/woocommerce-checkout-form/index.php:2469
+msgid "Please enter a valid local phone number, e.g. %s."
+msgstr "Bitte geben Sie eine gültige lokale Telefonnummer ein, z. B. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1942 src/plugin-extensions/woocommerce-checkout-form/index.php:2472
+msgid "Please enter a valid phone number with country code, e.g. %s."
+msgstr "Bitte geben Sie eine gültige Telefonnummer mit Ländervorwahl ein, z. B. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2107 src/plugin-extensions/woocommerce-checkout-form/index.php:2478
+msgid "Please enter a valid postcode, e.g. %s."
+msgstr "Bitte geben Sie eine gültige Postleitzahl ein, z. B. %s."
+
+#: src/plugin-extensions/woocommerce-checkout-maintenance/index.php:50
+msgid "Please review your order details and shipping address before submitting."
+msgstr "Bitte prüfen Sie vor dem Absenden Ihre Bestelldaten und Lieferadresse."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:647
+msgid "Please select options"
+msgstr "Bitte Optionen wählen"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:416
+msgid "Please select valid product options."
+msgstr "Bitte wählen Sie gültige Produktoptionen aus."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:262
+msgid "Please sign in to claim your coupon."
+msgstr "Bitte melden Sie sich an, um Ihren Gutschein einzulösen."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:128 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:157 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:833
+msgid "Please sign in to enter the draw."
+msgstr "Bitte melden Sie sich an, um am Gewinnspiel teilzunehmen."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:435
+msgid "Please sign in to view draw history."
+msgstr "Bitte melden Sie sich an, um den Ziehungsverlauf anzuzeigen."
+
+#: src/plugin-extensions/compliance-popup/index.php:53
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1805
+msgid "Prize Pool"
+msgstr "Gewinnpool"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1873
+msgid "Prize Rules"
+msgstr "Gewinnregeln"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1872
+msgid "Prize Settings"
+msgstr "Gewinneinstellungen"
+
+#: src/plugin-extensions/elementor-widgets/index.php:763 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:797
+msgid "Prizes remaining: %d"
+msgstr "Verbleibende Gewinne: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:757
+msgid "Processing, please wait..."
+msgstr "Wird verarbeitet, bitte warten…"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1579
+msgid "Product Discount"
+msgstr "Produktrabatt"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:462
+msgid "Product is unavailable."
+msgstr "Dieses Produkt ist nicht verfügbar."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/data.php:457
+msgid "Product not found or not variable."
+msgstr "Produkt nicht gefunden oder keine Varianten vorhanden."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:404
+msgid "Product not found or unavailable."
+msgstr "Produkt nicht gefunden oder nicht verfügbar."
+
+#: src/plugin-extensions/elementor-widgets/index.php:736 src/plugin-extensions/elementor-widgets/index.php:779 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:957
+msgid "Promo Code"
+msgstr "Rabattcode"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:651
+msgid "Quantity"
+msgstr "Menge"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1774 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1714
+msgid "Redemption Limits"
+msgstr "Einlöselimits"
+
+#: src/wp-optimize/security/registration-captcha.php:633
+msgid "Refresh verification"
+msgstr "Prüfung aktualisieren"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1786
+msgid "Registered members only"
+msgstr "Nur für registrierte Mitglieder"
+
+#: src/plugin-extensions/compliance-popup/index.php:51
+msgid "Reject Non-Essential"
+msgstr "Nur erforderliche"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1875 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1884
+msgid "Remaining"
+msgstr "Verbleibend"
+
+#: src/plugin-extensions/elementor-widgets/index.php:762 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:822
+msgid "Remaining today: %d"
+msgstr "Heute noch verfügbar: %d"
+
+#: src/plugin-extensions/elementor-widgets/index.php:781
+msgid "Result"
+msgstr "Ergebnis"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:654
+msgid "SKU"
+msgstr "Artikelnummer"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:385
+msgid "Security check failed. Please refresh and try again."
+msgstr "Sicherheitsprüfung fehlgeschlagen. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:638 src/plugin-extensions/woocommerce-variation-swatches/index.php:905
+msgid "Select options"
+msgstr "Optionen wählen"
+
+#: src/plugin-extensions/woocommerce-post-product-cards/index.php:51 src/plugin-extensions/woocommerce-post-product-cards/index.php:919
+msgid "Shop Now"
+msgstr "Jetzt kaufen"
+
+#: src/plugin-extensions/elementor-widgets/index.php:734 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2003
+msgid "Show Less"
+msgstr "Weniger anzeigen"
+
+#: src/plugin-extensions/elementor-widgets/index.php:733 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2002 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:2007
+msgid "Show More"
+msgstr "Mehr anzeigen"
+
+#: src/wp-optimize/security/registration-captcha.php:634
+msgid "Slide right to verify"
+msgstr "Zum Bestätigen nach rechts ziehen"
+
+#: src/plugin-extensions/compliance-popup/index.php:585 src/plugin-extensions/compliance-popup/index.php:660
+msgid "Sorry, you do not meet the minimum age requirement to access this website."
+msgstr "Leider erfüllen Sie nicht das Mindestalter für den Zugriff auf diese Website."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1816
+msgid "Start Time"
+msgstr "Startzeit"
+
+#: src/plugin-extensions/elementor-widgets/index.php:780
+msgid "Status"
+msgstr "Status"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1017 src/plugin-extensions/woocommerce-checkout-form/index.php:1242 src/plugin-extensions/woocommerce-checkout-form/index.php:1322
+msgid "Street"
+msgstr "Straße"
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1023 src/plugin-extensions/woocommerce-checkout-form/index.php:1245
+msgid "Street name"
+msgstr "Straßenname"
+
+#: src/wp-optimize/security/registration-captcha.php:635
+msgid "Submitted too quickly. Please wait a moment and try again."
+msgstr "Zu schnell abgesendet. Bitte warten Sie einen Moment und versuchen Sie es erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1114 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1129 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1144 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1156 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1226 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1248 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1272 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1597 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1865
+msgid "Thanks for participating"
+msgstr "Vielen Dank für Ihre Teilnahme"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:230
+msgid "Thanks for participating. Better luck next time."
+msgstr "Vielen Dank für Ihre Teilnahme. Viel Glück beim nächsten Mal."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:378
+msgid "The claim window has expired and this coupon can no longer be issued."
+msgstr "Die Einlösefrist ist abgelaufen. Dieser Gutschein kann nicht mehr ausgestellt werden."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:890
+msgid "The event has ended."
+msgstr "Die Aktion ist beendet."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:880
+msgid "The event has not started yet."
+msgstr "Die Aktion hat noch nicht begonnen."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1330 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:370
+msgid "This coupon has already been claimed. Copy the code below to use it."
+msgstr "Dieser Gutschein wurde bereits eingelöst. Kopieren Sie den Code unten zur Verwendung."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:320
+msgid "This entry does not belong to the current draw."
+msgstr "Dieser Eintrag gehört nicht zum aktuellen Gewinnspiel."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:297 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:358
+msgid "This entry is not a winning draw and cannot be claimed."
+msgstr "Dieser Eintrag ist kein Gewinn und kann nicht eingelöst werden."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:420
+msgid "This variation is currently out of stock."
+msgstr "Diese Variante ist derzeit nicht vorrätig."
+
+#: src/plugin-extensions/elementor-widgets/index.php:778
+msgid "Time"
+msgstr "Zeitpunkt"
+
+#: src/wp-optimize/security/registration-captcha.php:636
+msgid "Too many registration attempts. Please try again later."
+msgstr "Zu viele Registrierungsversuche. Bitte versuchen Sie es später erneut."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1789
+msgid "Total Draws per Member"
+msgstr "Ziehungen gesamt pro Mitglied"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1692
+msgid "Total Redemptions"
+msgstr "Gesamteinlösungen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1762
+msgid "Total Uses per Coupon"
+msgstr "Nutzungen gesamt pro Gutschein"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1793
+msgid "Total Wins per Member"
+msgstr "Gewinne gesamt pro Mitglied"
+
+#: src/plugin-extensions/elementor-widgets/index.php:761 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:818
+msgid "Total remaining: %d"
+msgstr "Insgesamt verbleibend: %d"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:649
+msgid "Unable to load product options. Please try again."
+msgstr "Produktoptionen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:646
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1570
+msgid "Unclaimed"
+msgstr "Nicht eingelöst"
+
+#: src/plugin-extensions/compliance-popup/index.php:43
+msgid "Under {age}, Exit"
+msgstr "Unter {age}, Verlassen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1809 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1995 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1876
+msgid "Unlimited"
+msgstr "Unbegrenzt"
+
+#: src/plugin-extensions/elementor-widgets/index.php:777
+msgid "User"
+msgstr "Benutzer"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1766
+msgid "Uses per Customer"
+msgstr "Nutzungen pro Kunde"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1751 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1896 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1910
+msgid "Valid Until"
+msgstr "Gültig bis"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1755 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1837
+msgid "Valid for %s days after winning"
+msgstr "Gültig für %s Tage nach Gewinn"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1834
+msgid "Validity Period"
+msgstr "Gültigkeitsdauer"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:361 src/plugin-extensions/woocommerce-variation-swatches/index.php:380
+msgid "Variation swatches are disabled."
+msgstr "Variantenfelder sind deaktiviert."
+
+#: src/wp-optimize/security/registration-captcha.php:637
+msgid "Verification expired. Please refresh the page and try again."
+msgstr "Prüfung abgelaufen. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+#: src/wp-optimize/security/registration-captcha.php:638
+msgid "Verification failed, try again"
+msgstr "Prüfung fehlgeschlagen, erneut versuchen"
+
+#: src/wp-optimize/security/registration-captcha.php:639
+msgid "Verification failed. Please refresh the page and try again."
+msgstr "Prüfung fehlgeschlagen. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
+
+#: src/wp-optimize/security/registration-captcha.php:640
+msgid "Verification is disabled."
+msgstr "Die Prüfung ist deaktiviert."
+
+#: src/wp-optimize/security/registration-captcha.php:641
+msgid "Verification service unavailable. Please try again later."
+msgstr "Prüfdienst derzeit nicht verfügbar. Bitte versuchen Sie es später erneut."
+
+#: src/wp-optimize/security/registration-captcha.php:642
+msgid "Verified"
+msgstr "Bestätigt"
+
+#: src/wp-optimize/security/registration-captcha.php:643
+msgid "Verifying…"
+msgstr "Wird geprüft…"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:642
+msgid "View cart"
+msgstr "Warenkorb anzeigen"
+
+#: src/plugin-extensions/woocommerce-variation-swatches/index.php:643
+msgid "View details"
+msgstr "Details ansehen"
+
+#: src/plugin-extensions/compliance-popup/index.php:48
+msgid "We use cookies"
+msgstr "Wir verwenden Cookies"
+
+#: src/plugin-extensions/compliance-popup/index.php:49
+msgid "We use cookies to improve your browsing experience, personalize content, and analyze site traffic."
+msgstr "Wir verwenden Cookies, um Ihr Surferlebnis zu verbessern, Inhalte zu personalisieren und den Website-Traffic zu analysieren."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1565
+msgid "Won"
+msgstr "Gewonnen"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1731 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1738 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:1745 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1670 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1677 src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:1684
+msgid "Yes"
+msgstr "Ja"
+
+#: src/plugin-extensions/elementor-widgets/index.php:760 src/plugin-extensions/elementor-widgets/widgets/coupon-lottery.php:846
+msgid "You are eligible to enter the draw."
+msgstr "Sie sind teilnahmeberechtigt."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:291 src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:350
+msgid "You are not allowed to claim this coupon."
+msgstr "Sie sind nicht berechtigt, diesen Gutschein einzulösen."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:947
+msgid "You have reached the entry limit for this event."
+msgstr "Sie haben das Teilnahmelimit für diese Aktion erreicht."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:927
+msgid "You have reached the win limit for this event."
+msgstr "Sie haben das Gewinnlimit für diese Aktion erreicht."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:937
+msgid "You have reached today's win limit."
+msgstr "Sie haben das heutige Gewinnlimit erreicht."
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:957
+msgid "You have used all your draws for today."
+msgstr "Sie haben alle heutigen Ziehungen aufgebraucht."
+
+#: src/plugin-extensions/compliance-popup/index.php:41
+msgid "You must be at least {age} years old to enter this website. Please confirm your age to continue."
+msgstr "Sie müssen mindestens {age} Jahre alt sein, um diese Website zu besuchen. Bitte bestätigen Sie Ihr Alter, um fortzufahren."
+
+#: src/plugin-extensions/elementor-widgets/widgets/info-card.php:50
+msgid "Your Card Title"
+msgstr "Kartentitel"
+
+#: src/plugin-extensions/elementor-widgets/coupon-lottery-module.php:328
+msgid "Your coupon is being issued. Please try again in a moment."
+msgstr "Ihr Gutschein wird gerade erstellt. Bitte versuchen Sie es gleich erneut."
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1256
+msgid "e.g. 11A"
+msgstr "z. B. 11A"
+
+#: src/plugin-extensions/elementor-widgets/widgets/coupon-display.php:129
+msgid "e.g. Featured Offers"
+msgstr "z. B. Aktuelle Angebote"

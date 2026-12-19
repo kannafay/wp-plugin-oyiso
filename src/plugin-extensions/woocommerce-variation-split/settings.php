@@ -9,8 +9,8 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
             [
                 'id' => 'oyiso_wc_variation_split_enabled',
                 'type' => 'switcher',
-                'title' => '启用变体拆分',
-                'label' => '开启后可在产品列表页批量选择可变产品，将其变体拆分为独立的简单产品。',
+                'title' => '变体拆分',
+                'label' => '在商品列表页批量选择可变商品，将其各变体拆分为独立的简单商品。',
                 'default' => false,
             ],
             [
@@ -27,15 +27,30 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
                                 'id' => 'naming_rule',
                                 'type' => 'text',
                                 'title' => '命名规则',
-                                'desc' => '支持占位符：<code>{parent}</code> 父产品名、<code>{attr}</code> 属性值、<code>{sku}</code> 变体SKU、<code>{id}</code> 变体ID',
+                                'variables' => [
+                                    '{parent}' => '父商品名称',
+                                    '{attr}' => '属性值',
+                                    '{sku}' => '变体 SKU',
+                                    '{id}' => '变体 ID',
+                                ],
+                                'preview' => [
+                                    'samples' => [
+                                        '{parent}' => '示例商品',
+                                        '{attr}' => '红色 / XL',
+                                        '{sku}' => 'DEMO-RED-XL',
+                                        '{id}' => '1024',
+                                    ],
+                                    'fallback' => '示例商品',
+                                    'clean_dashes' => true,
+                                ],
                                 'default' => '{parent} {attr}',
                                 'placeholder' => '{parent} {attr}',
                             ],
                             [
                                 'id' => 'new_product_status',
                                 'type' => 'select',
-                                'title' => '新产品状态',
-                                'desc' => '拆分后生成的简单产品的发布状态。',
+                                'title' => '生成商品状态',
+                                'desc' => '拆分生成的新简单商品的默认发布状态。',
                                 'options' => [
                                     'publish' => '发布',
                                     'draft' => '草稿',
@@ -46,8 +61,8 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
                             [
                                 'id' => 'original_product_action',
                                 'type' => 'select',
-                                'title' => '原产品处理',
-                                'desc' => '拆分完成后如何处理原可变产品。',
+                                'title' => '原商品处理方式',
+                                'desc' => '拆分完成后对原可变商品的处理策略。',
                                 'options' => [
                                     'keep' => '保留不变',
                                     'draft' => '转为草稿',
@@ -63,26 +78,38 @@ if (!function_exists('oyiso_wc_variation_split_get_fields')) {
                         'fields' => [
                             [
                                 'id' => 'copy_fields',
-                                'type' => 'checkbox',
-                                'title' => '复制数据',
-                                'desc' => '选择拆分时要从变体复制到新简单产品的数据字段。',
+                                'type' => 'select',
+                                'multiple' => true,
+                                'title' => '同步字段',
+                                'placeholder' => '搜索并选择需要同步的数据字段…',
+                                'desc' => '选择拆分时需从变体同步至新简单商品的数据字段。',
                                 'options' => [
-                                    'image' => '封面图片',
-                                    'gallery' => '父产品图库',
-                                    'price' => '价格（常规价 + 促销价）',
-                                    'sku' => 'SKU',
-                                    'gtin' => 'GTIN',
-                                    'stock' => '库存数据',
-                                    'weight_dimensions' => '重量与尺寸',
-                                    'shipping_class' => '运费类',
-                                    'long_description' => '父产品长描述',
-                                    'short_description' => '父产品短描述',
-                                    'categories' => '产品分类',
-                                    'brand' => '产品品牌',
-                                    'tags' => '产品标签',
-                                    'attributes' => '属性（变体属性取当前值，其他属性全部保留）',
-                                    'woodmart' => '适配 Woodmart 主题（产品额外设置）',
-                                    'seopress' => '适配 SEOPress（SEO 标题和描述）',
+                                    '媒体与外观' => [
+                                        'image' => '封面图片',
+                                        'gallery' => '父商品图库',
+                                    ],
+                                    '价格与库存' => [
+                                        'price' => '价格（常规价 + 促销价）',
+                                        'sku' => 'SKU',
+                                        'gtin' => 'GTIN',
+                                        'stock' => '库存数据',
+                                    ],
+                                    '物流与描述' => [
+                                        'weight_dimensions' => '重量与尺寸',
+                                        'shipping_class' => '运费分类',
+                                        'long_description' => '父商品详情描述',
+                                        'short_description' => '父商品简短描述',
+                                    ],
+                                    '分类与属性' => [
+                                        'categories' => '商品分类',
+                                        'brand' => '商品品牌',
+                                        'tags' => '商品标签',
+                                        'attributes' => '属性（变体属性取当前值，其余属性保留）',
+                                    ],
+                                    '主题与 SEO 适配' => [
+                                        'woodmart' => '适配 Woodmart 主题（扩展字段）',
+                                        'seopress' => '适配 SEOPress（SEO 标题与描述）',
+                                    ],
                                 ],
                                 'default' => [
                                     'image',

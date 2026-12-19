@@ -1,4 +1,9 @@
 (function () {
+    if (window.oyisoCouponTabsBooted) {
+        return;
+    }
+    window.oyisoCouponTabsBooted = true;
+
     var couponTabsI18n = window.oyisoCouponTabsI18n || {};
 
     function activateTab(root, key) {
@@ -41,7 +46,7 @@
 
         var scopeButton = event.target.closest('[data-coupon-scope]');
 
-        if (scopeButton) {
+        if (scopeButton && scopeButton.closest('[data-oyiso-coupons], [data-oyiso-coupon-lottery], .oyiso-coupon-lottery__modal')) {
             openScopeDialog(scopeButton);
             return;
         }
@@ -59,11 +64,48 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key !== 'Escape') {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('[data-oyiso-scope-dialog]').forEach(closeScopeDialog);
             return;
         }
 
-        document.querySelectorAll('[data-oyiso-scope-dialog]').forEach(closeScopeDialog);
+        if (event.key === 'Tab') {
+            var openDialog = document.querySelector('[data-oyiso-scope-dialog]:not([hidden]):not(.is-closing)');
+            if (openDialog) {
+                var panel = openDialog.querySelector('.oyiso-scope-dialog__panel') || openDialog;
+                var focusables = Array.from(panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+                    .filter(function (el) { return !el.hidden && el.offsetParent !== null; });
+                if (focusables.length) {
+                    var first = focusables[0];
+                    var last = focusables[focusables.length - 1];
+                    if (event.shiftKey) {
+                        if (document.activeElement === first || !panel.contains(document.activeElement)) {
+                            event.preventDefault();
+                            last.focus({ preventScroll: true });
+                        }
+                    } else if (document.activeElement === last || !panel.contains(document.activeElement)) {
+                        event.preventDefault();
+                        first.focus({ preventScroll: true });
+                    }
+                }
+                return;
+            }
+        }
+
+        var tab = event.target && event.target.closest ? event.target.closest('[data-coupon-tab]') : null;
+        if (!tab) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+        var root = tab.closest('[data-oyiso-coupons]');
+        if (!root) return;
+        var tabs = Array.from(root.querySelectorAll('[data-coupon-tab]'));
+        var idx = tabs.indexOf(tab);
+        if (idx === -1 || tabs.length < 2) return;
+        event.preventDefault();
+        var nextIdx = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        var nextTab = tabs[nextIdx];
+        activateTab(root, nextTab.getAttribute('data-coupon-tab'));
+        updateDescriptionToggles(root);
+        nextTab.focus();
     });
 
     if (document.readyState === 'loading') {
@@ -91,7 +133,11 @@
         scheduleSegmentedSliders(document);
     });
 
-    if (window.elementorFrontend && window.elementorFrontend.hooks) {
+    function registerElementorCouponsHook() {
+        if (window.oyisoCouponsElementorHooked || !window.elementorFrontend || !window.elementorFrontend.hooks) {
+            return;
+        }
+        window.oyisoCouponsElementorHooked = true;
         window.elementorFrontend.hooks.addAction('frontend/element_ready/oyiso_coupons.default', function ($scope) {
             var scope = $scope && $scope[0] ? $scope[0] : $scope;
 
@@ -102,7 +148,19 @@
             normalizeTabLabels(scope);
             markElementorContainers(scope);
             scheduleSegmentedSliders(scope);
+            observeSegmentedSliderChanges(scope);
             updateDescriptionToggles(scope);
+        });
+    }
+
+    registerElementorCouponsHook();
+    if (window.jQuery) {
+        window.jQuery(window).on('elementor/frontend/init', registerElementorCouponsHook);
+    }
+
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(function () {
+            scheduleSegmentedSliders(document);
         });
     }
 
@@ -162,21 +220,34 @@
         }, 240);
     }
 
-    function observeSegmentedSliderChanges() {
-        if (!window.MutationObserver || window.oyisoCouponsSliderObserver) {
+    function observeSegmentedSliderChanges(scope) {
+        var container = scope || document;
+        var tabBars = container.querySelectorAll ? container.querySelectorAll('.oyiso-coupons__tabs') : [];
+        if (!tabBars.length) {
             return;
         }
 
-        window.oyisoCouponsSliderObserver = new MutationObserver(debounce(function () {
-            scheduleSegmentedSliders(document);
-        }, 60));
+        if (window.ResizeObserver) {
+            if (!window.oyisoCouponsSliderResizeObserver) {
+                var scheduleResize = debounce(function () {
+                    updateSegmentedSliders(document);
+                }, 40);
+                window.oyisoCouponsSliderResizeObserver = new ResizeObserver(function () {
+                    scheduleResize();
+                });
+            }
+            tabBars.forEach(function (bar) {
+                if (bar.dataset.oyisoResizeObserved === '1') return;
+                bar.dataset.oyisoResizeObserved = '1';
+                window.oyisoCouponsSliderResizeObserver.observe(bar);
+            });
+        }
+    }
 
-        window.oyisoCouponsSliderObserver.observe(document.body, {
-            attributes: true,
-            attributeFilter: ['class', 'style'],
-            childList: true,
-            subtree: true
-        });
+    function setSliderProperty(slider, name, value) {
+        if (slider.style.getPropertyValue(name) !== value) {
+            slider.style.setProperty(name, value);
+        }
     }
 
     function updateSegmentedSlider(root) {
@@ -191,7 +262,7 @@
         var widget = root.closest('.elementor-widget-oyiso_coupons');
 
         if (!widget || !widget.classList.contains('oyiso-coupons-tabs-style-segmented')) {
-            slider.style.setProperty('--oyiso-tabs-slider-opacity', '0');
+            setSliderProperty(slider, '--oyiso-tabs-slider-opacity', '0');
             slider.classList.remove('is-ready');
             return;
         }
@@ -203,11 +274,11 @@
             var x = tabRect.left - tabsRect.left + tabs.scrollLeft;
             var y = tabRect.top - tabsRect.top + tabs.scrollTop;
 
-            slider.style.setProperty('--oyiso-tabs-slider-x', x + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-y', y + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-width', tabRect.width + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-height', tabRect.height + 'px');
-            slider.style.setProperty('--oyiso-tabs-slider-opacity', '1');
+            setSliderProperty(slider, '--oyiso-tabs-slider-x', x + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-y', y + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-width', tabRect.width + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-height', tabRect.height + 'px');
+            setSliderProperty(slider, '--oyiso-tabs-slider-opacity', '1');
 
             if (!isReady) {
                 window.requestAnimationFrame(function () {
@@ -325,28 +396,44 @@
         });
     }
 
+    function resolveScopeOriginRoot(button) {
+        var direct = button.closest('[data-oyiso-coupons], [data-oyiso-coupon-lottery]');
+        if (direct) return direct;
+        var modal = button.closest('.oyiso-coupon-lottery__modal');
+        if (modal && modal.dataset && modal.dataset.lotteryOwnerId) {
+            var owner = document.querySelector('[data-oyiso-coupon-lottery][data-lottery-widget-id="' + modal.dataset.lotteryOwnerId + '"]');
+            if (owner) return owner;
+        }
+        return modal || null;
+    }
+
     function openScopeDialog(button) {
         var dialog = getScopeDialog();
         var title = dialog.querySelector('[data-coupon-scope-title]');
         var content = dialog.querySelector('[data-coupon-scope-content]');
         var code = button.getAttribute('data-coupon-code') || '';
         var customTitle = button.getAttribute('data-coupon-scope-title') || '';
-        var root = button.closest('[data-oyiso-coupons], [data-oyiso-coupon-lottery]');
+        var root = resolveScopeOriginRoot(button);
         var card = button.closest('.oyiso-coupon-card');
         var explicitScopeColor = button.getAttribute('data-coupon-scope-color') || '';
         var accentColor = root ? window.getComputedStyle(root).getPropertyValue('--oyiso-coupon-accent').trim() : '';
         var lotteryAccentColor = root ? window.getComputedStyle(root).getPropertyValue('--oyiso-lottery-accent').trim() : '';
         var groupColor = explicitScopeColor || (card ? window.getComputedStyle(card).getPropertyValue('--oyiso-group-color').trim() : '');
 
+        window.clearTimeout(dialog._oyisoCloseTimer);
+        dialog._oyisoCloseTimer = null;
+        dialog._oyisoOpener = button;
         syncScopeDialogTheme(dialog, root);
         title.textContent = customTitle || getI18nString('scopeTitle');
         content.innerHTML = buildScopeDialogContent(code, button.getAttribute('data-coupon-scope') || '');
+        content.scrollTop = 0;
         dialog.style.setProperty('--oyiso-coupon-accent', accentColor || lotteryAccentColor || '#e5702a');
         dialog.style.setProperty('--oyiso-scope-group-color', groupColor || accentColor || lotteryAccentColor || '#e5702a');
         dialog.classList.remove('is-closing');
         dialog.hidden = false;
         document.body.classList.add('oyiso-scope-dialog-open');
-        dialog.querySelector('[data-coupon-scope-close]').focus();
+        var closeBtn = dialog.querySelector('button[data-coupon-scope-close]') || dialog.querySelector('[data-coupon-scope-close]');
+        if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus({ preventScroll: true });
     }
 
     function closeScopeDialog(dialog) {
@@ -360,10 +447,17 @@
 
         dialog.classList.add('is-closing');
         document.body.classList.remove('oyiso-scope-dialog-open');
+        var opener = dialog._oyisoOpener;
+        dialog._oyisoOpener = null;
 
-        window.setTimeout(function () {
+        window.clearTimeout(dialog._oyisoCloseTimer);
+        dialog._oyisoCloseTimer = window.setTimeout(function () {
+            dialog._oyisoCloseTimer = null;
             dialog.hidden = true;
             dialog.classList.remove('is-closing');
+            if (opener && opener.isConnected && typeof opener.focus === 'function') {
+                opener.focus({ preventScroll: true });
+            }
         }, 180);
     }
 
@@ -380,9 +474,9 @@
         dialog.hidden = true;
         dialog.innerHTML = [
             '<div class="oyiso-scope-dialog__backdrop" data-coupon-scope-close></div>',
-            '<div class="oyiso-scope-dialog__panel" role="dialog" aria-modal="true">',
+            '<div class="oyiso-scope-dialog__panel" role="dialog" aria-modal="true" aria-labelledby="oyiso-scope-dialog-title">',
             '<div class="oyiso-scope-dialog__header">',
-            '<h3 class="oyiso-scope-dialog__title" data-coupon-scope-title></h3>',
+            '<h3 id="oyiso-scope-dialog-title" class="oyiso-scope-dialog__title" data-coupon-scope-title></h3>',
             '<button class="oyiso-scope-dialog__close" type="button" data-coupon-scope-close aria-label="' + escapeHtmlAttribute(getI18nString('closeLabel')) + '"></button>',
             '</div>',
             '<div class="oyiso-scope-dialog__content" data-coupon-scope-content></div>',
@@ -456,35 +550,53 @@
             return;
         }
 
+        if (!button.dataset.oyisoOriginalLabel) {
+            button.dataset.oyisoOriginalLabel = button.textContent || '';
+        }
+
         copyText(code).then(function () {
-            var originalText = button.textContent;
+            window.clearTimeout(button._oyisoCopyTimer);
             button.textContent = button.getAttribute('data-copied-text') || getI18nString('copied');
             button.classList.add('is-copied');
 
-            window.setTimeout(function () {
-                button.textContent = originalText;
+            button._oyisoCopyTimer = window.setTimeout(function () {
+                button.textContent = button.dataset.oyisoOriginalLabel;
                 button.classList.remove('is-copied');
             }, 1400);
-        });
+        }).catch(function () {});
     }
 
-    function copyText(text) {
-        if (navigator.clipboard && window.isSecureContext) {
-            return navigator.clipboard.writeText(text);
-        }
-
-        return new Promise(function (resolve) {
+    function copyTextFallback(text) {
+        return new Promise(function (resolve, reject) {
             var textarea = document.createElement('textarea');
             textarea.value = text;
             textarea.setAttribute('readonly', '');
             textarea.style.position = 'fixed';
+            textarea.style.top = '0';
             textarea.style.left = '-9999px';
+            textarea.style.opacity = '0';
             document.body.appendChild(textarea);
             textarea.select();
-            document.execCommand('copy');
+            var copied = false;
+            try {
+                copied = Boolean(document.execCommand('copy'));
+            } catch (err) {
+                copied = false;
+            }
             document.body.removeChild(textarea);
-            resolve();
+            if (copied) resolve();
+            else reject(new Error('copy_failed'));
         });
+    }
+
+    function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(function () {
+                return copyTextFallback(text);
+            });
+        }
+
+        return copyTextFallback(text);
     }
 
     function escapeHtmlAttribute(value) {

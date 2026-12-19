@@ -15,25 +15,27 @@ if (!versionMatch) {
 
 const pluginVersion = versionMatch[1].trim();
 const zipName = `${pluginDir}_v${pluginVersion}.zip`;
-const distDir = path.join(repoRoot, 'dist');
+const distDir = path.resolve(repoRoot, process.env.OYISO_PACKAGE_DIR || 'dist');
 const i18nBuildScript = path.join(__dirname, 'build-i18n.js');
 
 const includes = [
-  'assets',
-  'classes',
-  'fields',
-  'functions',
   'languages',
   'src',
   'vendor',
-  'views',
   'index.php',
   'oyiso.php',
+  'uninstall.php',
   'LICENSE.md',
   'README.md',
 ];
 
 const excludes = [
+  'src/ai-agent/ui/**',
+  'src/admin/ui/**',
+  'src/plugin-extensions/wc-admin-modals/ui/**',
+  'src/plugin-extensions/woocommerce-product-table/ui/**',
+  'src/plugin-extensions/woocommerce-post-product-cards/ui/**',
+  'src/wp-optimize/gutenberg-editor/ui/**',
   'vendor/bin/**',
   'vendor/php-stubs/**',
   'samples/**',
@@ -57,12 +59,16 @@ function runI18nBuild() {
   }
 }
 
+for (const ui of ['agent', 'settings', 'wc-modals', 'product-table', 'post-editor', 'post-product-cards']) {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'build-agent-shell.js'), ui], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  });
+  if (result.status !== 0) throw result.error || new Error(ui + ' 界面构建失败，已中止打包');
+}
 runI18nBuild();
 
-if (fs.existsSync(distDir)) {
-  fs.rmSync(distDir, { recursive: true });
-}
-fs.mkdirSync(distDir);
+fs.mkdirSync(distDir, { recursive: true });
 
 console.log(`\n📦 正在打包 ${zipName} ...\n`);
 
@@ -72,7 +78,7 @@ const archive = archiver('zip', { zlib: { level: 9 } });
 
 output.on('close', () => {
   const size = (archive.pointer() / 1024).toFixed(1);
-  console.log(`\n✅ 打包完成: dist/${zipName} (${size} KB)\n`);
+  console.log(`\n✅ 打包完成: ${path.relative(repoRoot, zipPath)} (${size} KB)\n`);
 });
 
 archive.on('error', (err) => {

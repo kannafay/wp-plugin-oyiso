@@ -20,28 +20,17 @@ if (!function_exists('oyiso_get_plugin_update_plugin_data')) {
     }
 }
 
-if (!function_exists('oyiso_render_plugin_update_panel')) {
-    function oyiso_render_plugin_update_panel(): void {
+if (!function_exists('oyiso_plugin_update_widget_data')) {
+    function oyiso_plugin_update_widget_data(): array {
         $statusPayload = (new Oyiso_GitHub_Updater())->buildStatusPayload();
         $panel = new Oyiso_Plugin_Update_Panel();
 
-        echo '
-            <div class="oyiso-plugin-update-panel">
-                <div id="oyiso-plugin-update-comparison">' . $statusPayload['comparison_html'] . '</div>
-                <div class="oyiso-update-actions">
-                    <button type="button" class="button button-secondary" id="oyiso-plugin-update-check">检查更新</button>
-                    <span id="oyiso-plugin-update-action">' . $statusPayload['action_html'] . '</span>
-                    <a class="oyiso-update-repository" href="https://github.com/kannafay/wp-plugin-oyiso" target="_blank" rel="noopener noreferrer">查看 GitHub 仓库 <span aria-hidden="true">↗</span></a>
-                </div>
-                <div id="oyiso-plugin-update-status" role="status">' . $statusPayload['status_html'] . '</div>
-                <div class="oyiso-update-history-heading">
-                    <div><h3>更新记录</h3><p>来自 GitHub Releases，显示最近的 10 个正式版本</p></div>
-                    <a href="https://github.com/kannafay/wp-plugin-oyiso/releases" target="_blank" rel="noopener noreferrer">查看全部 <span aria-hidden="true">↗</span></a>
-                </div>
-                <div id="oyiso-plugin-update-history" aria-busy="false">' . $panel->renderHistory() . '</div>
-                <p class="oyiso-update-manual-note">手动更新时，请下载 Release 安装包，并保留插件目录名 <code>wp-plugin-oyiso/</code>。</p>
-            </div>
-        ';
+        return [
+            'comparison' => $statusPayload['comparison'],
+            'status'     => $statusPayload['status'],
+            'action'     => $statusPayload['action'],
+            'history'    => $panel->getHistoryData(),
+        ];
     }
 }
 
@@ -55,13 +44,21 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
         private const API_URL = 'https://api.github.com/repos/kannafay/wp-plugin-oyiso/releases/latest';
         private const PLUGIN_SLUG = 'wp-plugin-oyiso';
 
+        private const ALLOWED_DOWNLOAD_HOSTS = [
+            'github.com',
+            'objects.githubusercontent.com',
+            'release-assets.githubusercontent.com',
+            'codeload.github.com',
+        ];
+
         public static function init(): void {
             $instance = new self();
 
             add_filter('pre_set_site_transient_update_plugins', [$instance, 'injectUpdate']);
+            add_filter('site_transient_update_plugins', [$instance, 'injectStoredUpdate']);
             add_filter('plugins_api', [$instance, 'injectPluginInfo'], 20, 3);
             add_action('upgrader_process_complete', [$instance, 'purgeCache'], 10, 2);
-            add_action('admin_enqueue_scripts', [$instance, 'enqueueAdminAssets']);
+            add_action('admin_enqueue_scripts', [$instance, 'enqueueAdminAssets'], 25);
             add_action('wp_ajax_oyiso_plugin_update_check', [$instance, 'handleAjaxCheck']);
             add_action('wp_ajax_oyiso_plugin_update_history', [new Oyiso_Plugin_Update_Panel(), 'handleAjaxHistory']);
         }
@@ -73,178 +70,18 @@ if (!class_exists('Oyiso_GitHub_Updater')) {
 
             $headerBadge = $this->getHeaderBadgePayload();
 
-            wp_register_script('oyiso-plugin-update', '', ['jquery'], null, true);
-            wp_enqueue_script('oyiso-plugin-update');
-            wp_enqueue_style('oyiso-plugin-update-panel', plugins_url('assets/update-panel.css', __FILE__), ['csf', 'oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/update-panel.css'));
-            wp_enqueue_script('oyiso-plugin-update-panel', plugins_url('assets/update-panel.js', __FILE__), ['jquery', 'oyiso-plugin-update'], (string) filemtime(__DIR__ . '/assets/update-panel.js'), true);
-            wp_localize_script('oyiso-plugin-update', 'oyisoPluginUpdate', [
+            wp_enqueue_style('oyiso-plugin-update-panel', plugins_url('assets/update-panel.css', __FILE__), ['oyiso-settings', 'oyiso-admin-theme'], (string) filemtime(__DIR__ . '/assets/update-panel.css'));
+            wp_localize_script('oyiso-settings', 'oyisoPluginUpdate', [
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'nonce'   => wp_create_nonce('oyiso_plugin_update_check'),
                 'headerBadge' => $headerBadge,
                 'updatePageUrl' => function_exists('oyiso_get_update_page_url') ? oyiso_get_update_page_url() : admin_url('plugins.php?page=oyiso#tab=oyiso-update'),
                 'labels'  => [
-                    'checking'      => '正在检查 GitHub 更新...',
+                    'checking'      => '正在检查 GitHub 更新…',
                     'error'         => '检查失败，请稍后重试。',
                     'confirmUpdate' => '确定立即更新插件吗？建议先备份插件数据。',
                 ],
             ]);
-
-            wp_add_inline_style('csf', <<<'CSS'
-.csf-header-left h1 {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-}
-.oyiso-update-header-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    border-radius: 999px !important;
-    border: 1px solid var(--oyiso-color-primary, #bf5316) !important;
-    background: var(--oyiso-color-primary-soft, #fff4ec);
-    color: var(--oyiso-color-primary, #bf5316);
-    font-size: 12px;
-    line-height: 1;
-    vertical-align: middle;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    outline: none !important;
-    box-shadow: none !important;
-}
-.oyiso-update-header-badge:hover {
-    background: var(--oyiso-color-primary, #bf5316) !important;
-    color: #fff !important;
-}
-.oyiso-update-header-badge:focus,
-.oyiso-update-header-badge:active {
-    outline: none !important;
-    box-shadow: none !important;
-    color: var(--oyiso-color-primary, #bf5316);
-}
-CSS);
-
-            wp_add_inline_script('oyiso-plugin-update', <<<'JS'
-jQuery(function ($) {
-    var $button = $('#oyiso-plugin-update-check');
-    var $action = $('#oyiso-plugin-update-action');
-    var $status = $('#oyiso-plugin-update-status');
-    var badgeSelector = '.oyiso-update-header-badge';
-
-    if (!$button.length || !$action.length || !$status.length) {
-        return;
-    }
-
-    function forceNavigate(url) {
-        if (!url) {
-            return;
-        }
-
-        var win = window.top || window;
-        var target = new URL(url, win.location.href);
-        var current = new URL(win.location.href);
-        var samePage = current.origin === target.origin
-            && current.pathname === target.pathname
-            && current.search === target.search;
-
-        if (samePage) {
-            win.history.replaceState(null, '', target.toString());
-            win.location.reload();
-            return;
-        }
-
-        win.location.href = target.toString();
-    }
-
-    function syncHeaderBadge(payload) {
-        var $title = $('.csf-header-left h1').first();
-        var $adminBarLink = $('#wp-admin-bar-oyiso > a').first();
-        var adminBarDot = '<span class="oyiso-admin-bar-update-dot"></span>';
-
-        if (!$title.length) {
-            $title = $();
-        }
-
-        $title.find(badgeSelector).remove();
-        $adminBarLink.find('.oyiso-admin-bar-update-dot').remove();
-
-        if (!payload || !payload.show) {
-            return;
-        }
-
-        if ($adminBarLink.length) {
-            $adminBarLink.append(adminBarDot);
-        }
-
-        if (payload.text) {
-            $('<a/>', {
-                'class': 'oyiso-update-header-badge',
-                text: payload.text,
-                href: oyisoPluginUpdate.updatePageUrl
-            }).appendTo($title);
-        }
-    }
-
-    syncHeaderBadge(oyisoPluginUpdate.headerBadge);
-
-    document.addEventListener('click', function (event) {
-        var link = event.target && event.target.closest
-            ? event.target.closest('.oyiso-update-header-badge, .oyiso-plugin-update-now')
-            : null;
-
-        if (!link) {
-            return;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.stopImmediatePropagation) {
-            event.stopImmediatePropagation();
-        }
-
-        if (link.classList.contains('oyiso-plugin-update-now') && !window.confirm(oyisoPluginUpdate.labels.confirmUpdate)) {
-            return;
-        }
-
-        forceNavigate(link.href || oyisoPluginUpdate.updatePageUrl);
-    }, true);
-
-    $button.on('click', function () {
-        $button.prop('disabled', true);
-        $action.empty();
-        $status.html('<p style="margin:12px 0 0;color:#6b7280;">' + oyisoPluginUpdate.labels.checking + '</p>');
-
-        $.post(oyisoPluginUpdate.ajaxUrl, {
-            action: 'oyiso_plugin_update_check',
-            nonce: oyisoPluginUpdate.nonce
-        }).done(function (response) {
-            if (response && response.success && response.data && response.data.statusHtml !== undefined) {
-                $status.html(response.data.statusHtml);
-                $action.html(response.data.actionHtml || '');
-                $('#oyiso-plugin-update-comparison').html(response.data.comparisonHtml || '');
-                syncHeaderBadge(response.data.headerBadge || null);
-                return;
-            }
-
-            var message = response && response.data && response.data.message
-                ? response.data.message
-                : oyisoPluginUpdate.labels.error;
-
-            $status.html('<p style="margin:12px 0 0;color:#b91c1c;">' + $('<div/>').text(message).html() + '</p>');
-        }).fail(function (xhr) {
-            var message = oyisoPluginUpdate.labels.error;
-
-            if (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) {
-                message = xhr.responseJSON.data.message;
-            }
-
-            $status.html('<p style="margin:12px 0 0;color:#b91c1c;">' + $('<div/>').text(message).html() + '</p>');
-        }).always(function () {
-            $button.prop('disabled', false);
-            $(document).trigger('oyiso-plugin-update-checked');
-        });
-    });
-});
-JS);
         }
 
         public function injectUpdate($transient) {
@@ -259,6 +96,18 @@ JS);
             return $this->mergeReleaseIntoTransient($transient, true);
         }
 
+        public function injectStoredUpdate($transient) {
+            if (!is_object($transient)) {
+                return $transient;
+            }
+
+            if (!is_admin() && !wp_doing_cron()) {
+                return $transient;
+            }
+
+            return $this->mergeReleaseIntoTransient($transient, false);
+        }
+
         public function injectPluginInfo($result, $action, $args) {
             if ($action !== 'plugin_information' || empty($args->slug) || $args->slug !== self::PLUGIN_SLUG) {
                 return $result;
@@ -271,6 +120,10 @@ JS);
                 return $result;
             }
 
+            $downloadLink = isset($release['download_url']) && is_string($release['download_url']) && self::isAllowedReleaseUrl($release['download_url'])
+                ? $release['download_url']
+                : '';
+
             return (object) [
                 'name'           => $pluginData['Name'] ?: '橘子猫头',
                 'slug'           => self::PLUGIN_SLUG,
@@ -282,7 +135,8 @@ JS);
                 'tested'         => $release['tested'],
                 'requires_php'   => $release['requires_php'],
                 'last_updated'   => $release['last_updated'],
-                'download_link'  => $release['download_url'],
+                'download_link'  => $downloadLink,
+                'icons'          => $this->pluginIcons(),
                 'sections'       => [
                     'description' => $this->buildDescriptionSection($pluginData, $release),
                     'changelog'   => $this->buildChangelogSection($release),
@@ -321,9 +175,10 @@ JS);
 
             wp_send_json_success([
                 'statusHtml' => $statusPayload['status_html'],
-                'actionHtml' => $statusPayload['action_html'],
+                'comparison' => $statusPayload['comparison'],
+                'status' => $statusPayload['status'],
+                'action' => $statusPayload['action'],
                 'headerBadge' => $this->getHeaderBadgePayload($release),
-                'comparisonHtml' => $statusPayload['comparison_html'],
             ]);
         }
 
@@ -332,18 +187,25 @@ JS);
             $currentVersion = (string) ($pluginData['Version'] ?? '');
             $cached = is_array($cachedOverride) ? $cachedOverride : get_site_transient(self::CACHE_KEY);
             $successful = is_array($cached) && ($cached['_status'] ?? '') === 'success';
-            $comparisonHtml = (new Oyiso_Plugin_Update_Panel())->renderComparison(
+            $comparison = (new Oyiso_Plugin_Update_Panel())->getComparisonData(
                 $currentVersion,
                 $successful && is_string($cached['version'] ?? null) ? $cached['version'] : '',
                 $successful && is_string($cached['last_updated'] ?? null) ? $cached['last_updated'] : '',
                 is_array($cached) && ($cached['_status'] ?? '') === 'error'
             );
 
+            $emptyAction = [
+                'hasUpdate' => false,
+                'upgradeUrl' => '',
+                'disabledReason' => '',
+            ];
+
             if (!is_array($cached)) {
                 return [
                     'status_html' => '<p style="margin:12px 0 0;color:#6b7280;">尚未检查 GitHub 更新。</p>',
-                    'action_html' => '',
-                    'comparison_html' => $comparisonHtml,
+                    'comparison' => $comparison,
+                    'status' => ['text' => '尚未检查 GitHub 更新。', 'tone' => 'neutral'],
+                    'action' => $emptyAction,
                 ];
             }
 
@@ -352,8 +214,6 @@ JS);
                 : '';
 
             if (($cached['_status'] ?? '') === 'success') {
-                $this->primeUpdateTransient($cached);
-
                 $latestVersion = (string) ($cached['version'] ?? '');
                 $hasUpdate = $latestVersion !== '' && $currentVersion !== '' && version_compare($latestVersion, $currentVersion, '>');
                 $statusColor = $hasUpdate ? '#15803d' : '#6b7280';
@@ -369,30 +229,24 @@ JS);
                 }
 
                 $statusHtml = '<p style="margin:12px 0 0;color:' . esc_attr($statusColor) . ';">' . esc_html($statusText) . '</p>';
-                $actionHtml = '';
+                $action = $emptyAction;
 
                 if ($hasUpdate) {
                     $upgradeUrl = $this->getUpgradeUrl();
-
-                    if ($upgradeUrl !== '') {
-                        $actionHtml = '<a class="button button-primary oyiso-plugin-update-now" href="' . esc_url($upgradeUrl) . '">立即更新</a>';
-                    } elseif (is_multisite()) {
-                        $actionHtml = '<span style="display:inline-flex;align-items:center;gap:8px;">'
-                            . '<span class="button button-primary disabled" aria-disabled="true" style="pointer-events:none;opacity:.6;">立即更新</span>'
-                            . '<span style="color:#6b7280;font-size:12px;line-height:1.4;">仅超级管理员可操作</span>'
-                            . '</span>';
-                    } else {
-                        $actionHtml = '<span style="display:inline-flex;align-items:center;gap:8px;">'
-                            . '<span class="button button-primary disabled" aria-disabled="true" style="pointer-events:none;opacity:.6;">立即更新</span>'
-                            . '<span style="color:#6b7280;font-size:12px;line-height:1.4;">当前账号无更新权限</span>'
-                            . '</span>';
-                    }
+                    $action = [
+                        'hasUpdate' => true,
+                        'upgradeUrl' => $upgradeUrl,
+                        'disabledReason' => $upgradeUrl !== ''
+                            ? ''
+                            : (is_multisite() ? '仅超级管理员可操作' : '当前账号无更新权限'),
+                    ];
                 }
 
                 return [
                     'status_html' => $statusHtml,
-                    'action_html' => $actionHtml,
-                    'comparison_html' => $comparisonHtml,
+                    'comparison' => $comparison,
+                    'status' => ['text' => $statusText, 'tone' => $hasUpdate ? 'success' : 'neutral'],
+                    'action' => $action,
                 ];
             }
 
@@ -405,15 +259,17 @@ JS);
 
                 return [
                     'status_html' => '<p style="margin:12px 0 0;color:#6b7280;">' . esc_html($message) . '</p>',
-                    'action_html' => '',
-                    'comparison_html' => $comparisonHtml,
+                    'comparison' => $comparison,
+                    'status' => ['text' => $message, 'tone' => 'neutral'],
+                    'action' => $emptyAction,
                 ];
             }
 
             return [
                 'status_html' => '<p style="margin:12px 0 0;color:#6b7280;">尚未检查 GitHub 更新。</p>',
-                'action_html' => '',
-                'comparison_html' => $comparisonHtml,
+                'comparison' => $comparison,
+                'status' => ['text' => '尚未检查 GitHub 更新。', 'tone' => 'neutral'],
+                'action' => $emptyAction,
             ];
         }
 
@@ -440,13 +296,22 @@ JS);
                 $transient->no_update = [];
             }
 
+            $icons = $this->pluginIcons();
+
             if (version_compare($release['version'], $pluginData['Version'], '>')) {
+                $packageUrl = isset($release['download_url']) && is_string($release['download_url']) && self::isAllowedReleaseUrl($release['download_url'])
+                    ? $release['download_url']
+                    : '';
+                if ($packageUrl === '') {
+                    return $transient;
+                }
                 $transient->response[$pluginFile] = (object) [
                     'slug'         => self::PLUGIN_SLUG,
                     'plugin'       => $pluginFile,
                     'new_version'  => $release['version'],
                     'url'          => self::REPO_URL,
-                    'package'      => $release['download_url'],
+                    'package'      => $packageUrl,
+                    'icons'        => $icons,
                     'tested'       => $release['tested'],
                     'requires'     => $release['requires'],
                     'requires_php' => $release['requires_php'],
@@ -463,6 +328,7 @@ JS);
                 'new_version'  => $pluginData['Version'],
                 'url'          => self::REPO_URL,
                 'package'      => '',
+                'icons'        => $icons,
                 'tested'       => $release['tested'],
                 'requires'     => $release['requires'],
                 'requires_php' => $release['requires_php'],
@@ -473,33 +339,17 @@ JS);
             return $transient;
         }
 
-        private function primeUpdateTransient(array $release): void {
-            $transient = get_site_transient('update_plugins');
-
-            if (!is_object($transient)) {
-                $transient = (object) [
-                    'last_checked' => time(),
-                    'checked'      => [],
-                    'response'     => [],
-                    'translations' => [],
-                    'no_update'    => [],
-                ];
+        /** @return array<string, string> */
+        private function pluginIcons(): array {
+            $iconUrl = function_exists('oyiso_brand_icon_url') ? oyiso_brand_icon_url() : '';
+            if ($iconUrl === '') {
+                return [];
             }
 
-            if (!isset($transient->checked) || !is_array($transient->checked)) {
-                $transient->checked = [];
-            }
-
-            $pluginFile = plugin_basename(oyiso_get_plugin_update_main_file());
-            $pluginData = oyiso_get_plugin_update_plugin_data();
-            $currentVersion = (string) ($pluginData['Version'] ?? '');
-
-            $transient->checked[$pluginFile] = $currentVersion;
-            $transient->last_checked = !empty($release['checked_at']) ? (int) $release['checked_at'] : time();
-            $transient = $this->mergeReleaseIntoTransient($transient, false, $release);
-
-            set_site_transient('update_plugins', $transient);
-            wp_clean_plugins_cache(false);
+            return [
+                'svg'     => $iconUrl,
+                'default' => $iconUrl,
+            ];
         }
 
         public function getHeaderBadgePayload(?array $releaseOverride = null): array {
@@ -641,6 +491,19 @@ JS);
             return new WP_Error('oyiso_plugin_update_error', $message);
         }
 
+        public static function isAllowedReleaseUrl(string $url): bool {
+            $parsed = wp_parse_url(trim($url));
+            if (!is_array($parsed)) {
+                return false;
+            }
+            $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+            $host = strtolower((string) ($parsed['host'] ?? ''));
+            if ($scheme !== 'https' || $host === '') {
+                return false;
+            }
+            return in_array($host, self::ALLOWED_DOWNLOAD_HOSTS, true);
+        }
+
         private function findReleaseZipUrl(array $payload): string {
             if (empty($payload['assets']) || !is_array($payload['assets'])) {
                 return '';
@@ -656,7 +519,7 @@ JS);
                 $assetName = (string) $asset['name'];
                 $assetUrl = (string) $asset['browser_download_url'];
 
-                if (!preg_match('/\.zip$/i', $assetName)) {
+                if (!preg_match('/\.zip$/i', $assetName) || !self::isAllowedReleaseUrl($assetUrl)) {
                     continue;
                 }
 
@@ -678,7 +541,7 @@ JS);
 
             return wpautop(
                 esc_html($description) . "\n\n" .
-                sprintf('当前最新发布版本：%s', $releaseName)
+                sprintf('当前最新发布版本：%s', esc_html($releaseName))
             );
         }
 
@@ -692,8 +555,8 @@ JS);
     }
 }
 
-if (class_exists('CSF')) {
-    CSF::createSection($prefix, [
+if (class_exists(Oyiso_Admin_Settings::class)) {
+    Oyiso_Admin_Settings::register([
         'parent'   => 'oyiso-update-backup',
         'id'       => 'oyiso-update',
         'tab_id'   => 'oyiso-update',
@@ -706,9 +569,10 @@ if (class_exists('CSF')) {
                 'content' => '检查更新',
             ],
             [
-                'type'     => 'callback',
-                'function' => 'oyiso_render_plugin_update_panel',
-                'class'    => 'oyiso-update-panel-field',
+                'type'        => 'widget',
+                'widget'      => 'plugin-update',
+                'widget_data' => 'oyiso_plugin_update_widget_data',
+                'class'       => 'oyiso-update-panel-field',
             ],
         ],
     ]);

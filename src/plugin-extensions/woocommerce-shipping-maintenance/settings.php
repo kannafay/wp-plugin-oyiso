@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 defined('ABSPATH') || exit;
 
-if (!class_exists('CSF')) {
+if (!class_exists(Oyiso_Admin_Settings::class)) {
     return;
 }
 
@@ -16,8 +16,8 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
             [
                 'id' => 'oyiso_wc_shipping_maintenance_enabled',
                 'type' => 'switcher',
-                'title' => '启用运输方式维护',
-                'label' => '对 WC 已启用的运输方式设置临时维护状态。',
+                'title' => '运输方式维护',
+                'label' => '对 WooCommerce 已启用的运输方式配置临时维护状态。',
                 'default' => false,
             ],
             [
@@ -34,11 +34,15 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                 'fields' => [
                     [
                         'id' => 'method',
-                        'type' => 'select',
+                        'type' => 'cascader',
                         'title' => '运输方式',
-                        'placeholder' => '选择当前已启用的运输方式',
-                        'options' => 'Oyiso_WC_Shipping_Maintenance::getMethodOptions',
-                        'desc' => '按配送区域区分，同类运输方式可分别维护。',
+                        'refreshable' => true,
+                        'placeholder' => '选择配送区域 / 运输方式',
+                        'options' => 'Oyiso_WC_Shipping_Maintenance::getMethodGroups',
+                        'settings' => [
+                            'no_results_text' => '暂无已启用的运输方式',
+                        ],
+                        'desc' => '先选择配送区域，再选择具体运输方式。',
                     ],
                     [
                         'id' => 'enabled',
@@ -49,19 +53,31 @@ if (!function_exists('oyiso_wc_shipping_maintenance_get_fields')) {
                     ],
                     [
                         'id' => 'mode',
-                        'type' => 'button_set',
-                        'title' => '维护时展示',
-                        'options' => ['hide' => '隐藏', 'disabled' => '置灰'],
+                        'type' => 'tabbed',
+                        'title' => '前台展示方式',
                         'default' => 'hide',
-                        'desc' => '隐藏：从配送选项中移除。置灰：保留名称与提示，客户无法选择。',
-                    ],
-                    [
-                        'id' => 'message',
-                        'type' => 'textarea',
-                        'title' => '客户提示',
-                        'default' => 'This shipping method is under maintenance. Please choose another shipping method.',
-                        'desc' => '置灰时必填，显示在该运输方式下方。请使用面向客户的语言。',
-                        'dependency' => ['mode', '==', 'disabled'],
+                        'tabs' => [
+                            [
+                                'value' => 'hide',
+                                'title' => '隐藏',
+                                'desc' => '从结账配送列表中移除该运输方式。',
+                                'fields' => [],
+                            ],
+                            [
+                                'value' => 'disabled',
+                                'title' => '置灰',
+                                'desc' => '保留选项并展示维护说明，禁止勾选。',
+                                'fields' => [
+                                    [
+                                        'id' => 'message',
+                                        'type' => 'textarea',
+                                        'title' => '客户提示',
+                                        'default' => 'This shipping method is under maintenance. Please choose another shipping method.',
+                                        'desc' => '置灰模式下必填，展示在该运输方式下方，建议使用面向访客的站点语言。',
+                                    ],
+                                ],
+                            ],
+                        ],
                     ],
                 ],
             ],

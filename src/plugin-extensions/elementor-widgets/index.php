@@ -2,86 +2,7 @@
 
 defined('ABSPATH') || exit;
 
-if (!function_exists('oyiso_get_site_locale')) {
-    function oyiso_get_site_locale(): string
-    {
-        $site_locale = function_exists('get_locale') ? (string) get_locale() : '';
-
-        if (!$site_locale && function_exists('get_bloginfo')) {
-            $site_language = (string) get_bloginfo('language');
-
-            if ($site_language !== '') {
-                $site_locale = str_replace('-', '_', $site_language);
-            }
-        }
-
-        return $site_locale ?: 'en_US';
-    }
-}
-
-if (!function_exists('oyiso_translate_for_locale')) {
-    function oyiso_translate_for_locale(string $text, string $locale): string
-    {
-        static $catalogs = [];
-        $mofile = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'languages' . DIRECTORY_SEPARATOR . 'oyiso-' . $locale . '.mo';
-
-        if (!is_readable($mofile)) {
-            return $text;
-        }
-
-        if (!array_key_exists($locale, $catalogs)) {
-            if (!class_exists('\MO')) {
-                require_once ABSPATH . WPINC . '/pomo/mo.php';
-            }
-
-            $mo = new \MO();
-            $catalogs[$locale] = $mo->import_from_file($mofile) ? $mo : false;
-        }
-
-        if (!$catalogs[$locale]) {
-            return $text;
-        }
-
-        $translated = $catalogs[$locale]->translate($text);
-
-        return is_string($translated) && $translated !== '' ? $translated : $text;
-    }
-}
-
-if (!function_exists('oyiso_translate_for_site_locale')) {
-    function oyiso_translate_for_site_locale(string $text): string
-    {
-        return oyiso_translate_for_locale($text, oyiso_get_site_locale());
-    }
-}
-
-if (!function_exists('oyiso_t')) {
-    function oyiso_t(string $text): string
-    {
-        return oyiso_translate_for_site_locale($text);
-    }
-}
-
-if (!function_exists('oyiso_t_sprintf')) {
-    function oyiso_t_sprintf(string $text, ...$args): string
-    {
-        return sprintf(oyiso_t($text), ...$args);
-    }
-}
-
-if (!function_exists('oyiso_get_editor_locale')) {
-    function oyiso_get_editor_locale(): string
-    {
-        return 'en_US';
-    }
-}
-
-if (!function_exists('oyiso_editor_t')) {
-    function oyiso_editor_t(string $english): string
-    {
-        return oyiso_translate_for_locale($english, oyiso_get_editor_locale());
-    }
-}
+require_once dirname(__DIR__, 2) . '/i18n.php';
 
 if (!function_exists('oyiso_is_plugin_enabled_for_current_site')) {
     function oyiso_is_plugin_enabled_for_current_site(string $plugin_file): bool
@@ -121,14 +42,91 @@ if (!function_exists('oyiso_is_elementor_enabled')) {
     }
 }
 
+if (!function_exists('oyiso_get_elementor_widget_registry')) {
+    /**
+     * @return array<string, array{name: string, title: string, label: string, file: string, class: string, root_class: string, default: bool}>
+     */
+    function oyiso_get_elementor_widget_registry(): array
+    {
+        return [
+            'info_card' => [
+                'name'       => 'oyiso_info_card',
+                'title'      => '信息卡片',
+                'label'      => '展示标题、简介与行动按钮，支持配色、排版与对齐自定义。',
+                'file'       => __DIR__ . '/widgets/info-card.php',
+                'class'      => '\Oyiso\ElementorWidgets\Info_Card',
+                'root_class' => 'oyiso-info-card',
+                'default'    => true,
+            ],
+            'coupon_display' => [
+                'name'       => 'oyiso_coupons',
+                'title'      => '优惠券展示',
+                'label'      => '按分组标签展示 WooCommerce 优惠券，支持复制、适用范围与明暗主题。',
+                'file'       => __DIR__ . '/widgets/coupon-display.php',
+                'class'      => '\Oyiso\ElementorWidgets\Coupons',
+                'root_class' => 'oyiso-coupons',
+                'default'    => true,
+            ],
+            'coupon_lottery' => [
+                'name'       => 'oyiso_coupon_lottery',
+                'title'      => '优惠券抽奖',
+                'label'      => '支持概率规则、奖池限量、自动发券、中奖弹窗与抽奖记录面板。',
+                'file'       => __DIR__ . '/widgets/coupon-lottery.php',
+                'class'      => '\Oyiso\ElementorWidgets\Coupon_Lottery',
+                'root_class' => 'oyiso-coupon-lottery',
+                'default'    => true,
+            ],
+        ];
+    }
+}
+
+if (!function_exists('oyiso_get_enabled_elementor_widgets')) {
+    /**
+     * @param array<string, mixed>|null $options
+     * @return list<string>
+     */
+    function oyiso_get_enabled_elementor_widgets(?array $options = null): array
+    {
+        if ($options === null) {
+            $raw = get_option('oyiso', []);
+            $options = is_array($raw) ? $raw : [];
+        }
+
+        $widget_options = $options['oyiso_elementor_widgets_options'] ?? [];
+        $widget_options = is_array($widget_options) ? $widget_options : [];
+        $enabled = [];
+
+        foreach (oyiso_get_elementor_widget_registry() as $key => $meta) {
+            if (array_key_exists($key, $widget_options)) {
+                $is_on = in_array($widget_options[$key], [true, 1, '1', 'true', 'yes'], true);
+            } else {
+                $is_on = (bool) ($meta['default'] ?? true);
+            }
+
+            if ($is_on) {
+                $enabled[] = $key;
+            }
+        }
+
+        return $enabled;
+    }
+}
+
+if (!function_exists('oyiso_is_elementor_widget_enabled')) {
+    /** @param array<string, mixed>|null $options */
+    function oyiso_is_elementor_widget_enabled(string $widget_key, ?array $options = null): bool
+    {
+        return in_array($widget_key, oyiso_get_enabled_elementor_widgets($options), true);
+    }
+}
+
 if (!function_exists('oyiso_get_elementor_widget_root_classes')) {
     function oyiso_get_elementor_widget_root_classes(): array
     {
-        return [
-            'oyiso-info-card',
-            'oyiso-coupons',
-            'oyiso-coupon-lottery',
-        ];
+        return array_values(array_map(
+            static fn(array $meta): string => $meta['root_class'],
+            oyiso_get_elementor_widget_registry()
+        ));
     }
 }
 
@@ -472,9 +470,15 @@ if (did_action('plugins_loaded')) {
     add_action('plugins_loaded', 'oyiso_register_inactive_elementor_widget_filter', 20);
 }
 
-$oyiso_elementor_widgets_enabled = $options['opt-elementor-widgets'] ?? false;
+$oyiso_elementor_widgets_enabled = !empty($options['opt-elementor-widgets']);
 
 if (!$oyiso_elementor_widgets_enabled) {
+    return;
+}
+
+$oyiso_enabled_elementor_widgets = oyiso_get_enabled_elementor_widgets(is_array($options ?? null) ? $options : null);
+
+if ($oyiso_enabled_elementor_widgets === []) {
     return;
 }
 
@@ -590,7 +594,9 @@ if (!function_exists('oyiso_coupon_lottery_sanitize_element_data')) {
     }
 }
 
-require_once __DIR__ . '/coupon-lottery-module.php';
+if (oyiso_is_elementor_widget_enabled('coupon_lottery', is_array($options ?? null) ? $options : null)) {
+    require_once __DIR__ . '/coupon-lottery-module.php';
+}
 
 if (!function_exists('oyiso_promote_elementor_category')) {
     function oyiso_promote_elementor_category($elements_manager) {
@@ -646,12 +652,18 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
                 return;
             }
 
+            if (oyiso_get_enabled_elementor_widgets() === []) {
+                return;
+            }
+
             self::$booted = true;
 
             add_action('elementor/frontend/after_register_styles', [self::class, 'registerStyles']);
             add_action('elementor/frontend/after_register_scripts', [self::class, 'registerScripts']);
-            add_action('elementor/editor/after_enqueue_scripts', [self::class, 'enqueueEditorScripts']);
-            add_filter('elementor/document/save/data', [self::class, 'sanitizeDocumentData'], 10, 2);
+            if (oyiso_is_elementor_widget_enabled('coupon_lottery')) {
+                add_action('elementor/editor/after_enqueue_scripts', [self::class, 'enqueueEditorScripts']);
+                add_filter('elementor/document/save/data', [self::class, 'sanitizeDocumentData'], 10, 2);
+            }
             add_action('elementor/elements/categories_registered', [self::class, 'registerCategory'], 0);
             add_action('elementor/elements/categories_registered', [self::class, 'promoteCategory'], PHP_INT_MAX);
             add_action('elementor/widgets/register', [self::class, 'registerWidgets']);
@@ -685,7 +697,7 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
 
             printf(
                 '<div class="notice notice-warning"><p>%s</p></div>',
-                esc_html__('橘子猫头 Elementor 小部件已启用，但 Elementor 未安装或未激活。')
+                esc_html('橘子猫头 Elementor 小部件已启用，但 Elementor 未安装或未激活。')
             );
         }
 
@@ -703,65 +715,73 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
 
         public static function registerScripts(): void
         {
-            $script_path = __DIR__ . '/assets/js/coupon-tabs.js';
-            $lottery_script_path = __DIR__ . '/assets/js/coupon-lottery.js';
+            $need_tabs = oyiso_is_elementor_widget_enabled('coupon_display') || oyiso_is_elementor_widget_enabled('coupon_lottery');
+            $need_lottery = oyiso_is_elementor_widget_enabled('coupon_lottery');
 
-            wp_register_script(
-                'oyiso-coupon-tabs',
-                plugins_url('assets/js/coupon-tabs.js', __FILE__),
-                [],
-                file_exists($script_path) ? filemtime($script_path) : '1.0.0',
-                true
-            );
+            if ($need_tabs) {
+                $script_path = __DIR__ . '/assets/js/coupon-tabs.js';
 
-            wp_localize_script('oyiso-coupon-tabs', 'oyisoCouponTabsI18n', [
-                'expand'             => oyiso_t('Show More'),
-                'collapse'           => oyiso_t('Show Less'),
-                'copied'             => oyiso_t('Copied'),
-                'couponCodeLabel'    => oyiso_t('Coupon Code'),
-                'scopeTitle'         => oyiso_t('Offer Details'),
-                'scopeTitleWithCode' => oyiso_t('%1$s - Offer Details'),
-                'closeLabel'         => oyiso_t('Close'),
-            ]);
+                wp_register_script(
+                    'oyiso-coupon-tabs',
+                    plugins_url('assets/js/coupon-tabs.js', __FILE__),
+                    [],
+                    file_exists($script_path) ? filemtime($script_path) : '1.0.0',
+                    true
+                );
 
-            wp_register_script(
-                'oyiso-coupon-lottery',
-                plugins_url('assets/js/coupon-lottery.js', __FILE__),
-                [],
-                file_exists($lottery_script_path) ? filemtime($lottery_script_path) : '1.0.0',
-                true
-            );
+                wp_localize_script('oyiso-coupon-tabs', 'oyisoCouponTabsI18n', [
+                    'expand'             => oyiso_t('Show More'),
+                    'collapse'           => oyiso_t('Show Less'),
+                    'copied'             => oyiso_t('Copied'),
+                    'couponCodeLabel'    => oyiso_t('Promo Code'),
+                    'scopeTitle'         => oyiso_t('Offer Details'),
+                    'scopeTitleWithCode' => oyiso_t('%1$s - Offer Details'),
+                    'closeLabel'         => oyiso_t('Close'),
+                ]);
+            }
 
-            wp_localize_script('oyiso-coupon-lottery', 'oyisoCouponLotteryI18n', [
-                'ajaxUrl'            => admin_url('admin-ajax.php'),
-                'nonce'              => wp_create_nonce('oyiso_coupon_lottery_nonce'),
-                'loading'            => oyiso_t('Processing, please wait...'),
-                'drawLoading'        => oyiso_t('Drawing...'),
-                'loadFailed'         => oyiso_t('Action failed. Please try again later.'),
-                'availableNow'       => oyiso_t('You can join the draw now.'),
-                'totalRemaining'     => oyiso_t('Total left: %d'),
-                'dailyRemaining'     => oyiso_t('Today left: %d'),
-                'prizePoolRemaining' => oyiso_t('Prize pool remaining: %d'),
-                'copy'               => oyiso_t('Copy Coupon Code'),
-                'copied'             => oyiso_t('Copied'),
-                'myRecords'          => oyiso_t('My Records'),
-                'allRecords'         => oyiso_t('All Records'),
-                'emptyRecords'       => oyiso_t('No records yet.'),
-                'loadMore'           => oyiso_t('Load More'),
-                'loadingMore'        => oyiso_t('Loading...'),
-                'claimButton'        => oyiso_t('Claim Coupon'),
-                'editButton'         => oyiso_t('Edit'),
-                'scopeButton'        => oyiso_t('Coupon Details'),
-                'recordScopeButton'  => oyiso_t('Details'),
-                'recordCopy'         => oyiso_t('Copy'),
-                'drawAgain'          => oyiso_t('Draw Again'),
-                'userLabel'          => oyiso_t('User'),
-                'timeLabel'          => oyiso_t('Time'),
-                'couponLabel'        => oyiso_t('Coupon Code'),
-                'statusLabel'        => oyiso_t('Status'),
-                'resultLabel'        => oyiso_t('Result'),
-                'claimedLabel'       => oyiso_t('Claimed'),
-            ]);
+            if ($need_lottery) {
+                $lottery_script_path = __DIR__ . '/assets/js/coupon-lottery.js';
+
+                wp_register_script(
+                    'oyiso-coupon-lottery',
+                    plugins_url('assets/js/coupon-lottery.js', __FILE__),
+                    [],
+                    file_exists($lottery_script_path) ? filemtime($lottery_script_path) : '1.0.0',
+                    true
+                );
+
+                wp_localize_script('oyiso-coupon-lottery', 'oyisoCouponLotteryI18n', [
+                    'ajaxUrl'            => admin_url('admin-ajax.php'),
+                    'nonce'              => wp_create_nonce('oyiso_coupon_lottery_nonce'),
+                    'loading'            => oyiso_t('Processing, please wait...'),
+                    'drawLoading'        => oyiso_t('Drawing...'),
+                    'loadFailed'         => oyiso_t('Action failed. Please try again later.'),
+                    'availableNow'       => oyiso_t('You are eligible to enter the draw.'),
+                    'totalRemaining'     => oyiso_t('Total remaining: %d'),
+                    'dailyRemaining'     => oyiso_t('Remaining today: %d'),
+                    'prizePoolRemaining' => oyiso_t('Prizes remaining: %d'),
+                    'copy'               => oyiso_t('Copy Promo Code'),
+                    'copied'             => oyiso_t('Copied'),
+                    'myRecords'          => oyiso_t('My Entries'),
+                    'allRecords'         => oyiso_t('All Entries'),
+                    'emptyRecords'       => oyiso_t('No draw history yet.'),
+                    'loadMore'           => oyiso_t('Load More'),
+                    'loadingMore'        => oyiso_t('Loading...'),
+                    'claimButton'        => oyiso_t('Claim Coupon'),
+                    'editButton'         => oyiso_t('Edit'),
+                    'scopeButton'        => oyiso_t('Coupon Details'),
+                    'recordScopeButton'  => oyiso_t('Details'),
+                    'recordCopy'         => oyiso_t('Copy'),
+                    'drawAgain'          => oyiso_t('Draw Again'),
+                    'userLabel'          => oyiso_t('User'),
+                    'timeLabel'          => oyiso_t('Time'),
+                    'couponLabel'        => oyiso_t('Promo Code'),
+                    'statusLabel'        => oyiso_t('Status'),
+                    'resultLabel'        => oyiso_t('Result'),
+                    'claimedLabel'       => oyiso_t('Claimed'),
+                ]);
+            }
         }
 
         public static function enqueueEditorScripts(): void
@@ -797,7 +817,7 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
         public static function registerCategory($elements_manager): void
         {
             $elements_manager->add_category('oyiso', [
-                'title' => oyiso_editor_t('Oyiso'),
+                'title' => 'Oyiso',
                 'icon'  => 'fa fa-plug',
             ]);
         }
@@ -813,13 +833,22 @@ if (!class_exists('Oyiso_Elementor_Widgets_Bootstrap')) {
                 return;
             }
 
-            require_once __DIR__ . '/widgets/info-card.php';
-            require_once __DIR__ . '/widgets/coupon-display.php';
-            require_once __DIR__ . '/widgets/coupon-lottery.php';
+            foreach (oyiso_get_elementor_widget_registry() as $key => $meta) {
+                if (!oyiso_is_elementor_widget_enabled($key)) {
+                    continue;
+                }
 
-            $widgets_manager->register(new \Oyiso\ElementorWidgets\Info_Card());
-            $widgets_manager->register(new \Oyiso\ElementorWidgets\Coupons());
-            $widgets_manager->register(new \Oyiso\ElementorWidgets\Coupon_Lottery());
+                if (!is_readable($meta['file'])) {
+                    continue;
+                }
+
+                require_once $meta['file'];
+
+                $class_name = $meta['class'];
+                if (class_exists($class_name)) {
+                    $widgets_manager->register(new $class_name());
+                }
+            }
         }
     }
 }

@@ -7,11 +7,9 @@ const OYISO_TG_ORDER_FAILED_META_KEY = '_oyiso_tg_notify_failed_at';
 const OYISO_TG_ORDER_PENDING_LOCK_TTL = 300;
 
 $notify_options = $options['woo_notify_options'] ?? [];
-$_oyiso_tg_token = $options['bot_token'] ?? '';
-$_oyiso_tg_chatids_raw = $options['tg_chatids'] ?? '';
-$enableWooNotify = $options['woo_notify'] ?? false;
+$enableWooNotify = !empty($options['woo_notify']);
 
-if (empty($_oyiso_tg_token) || empty($_oyiso_tg_chatids_raw) || !$enableWooNotify) {
+if (!$enableWooNotify || !oyiso_has_enabled_event_notify_channel($options)) {
     return;
 }
 
@@ -32,13 +30,21 @@ if (!function_exists('oyiso_get_tg_bot')) {
         if (!array_key_exists($blogId, $bots)) {
             require_once __DIR__ . '/tg-bot-class.php';
             $options = get_option('oyiso', []);
-            $token   = $options['bot_token'] ?? '';
-            $chatIds = OyisoTGBot::parseChatIds($options['tg_chatids'] ?? '');
-            if (empty($token) || empty($chatIds)) {
-                $bots[$blogId] = null;
-                return null;
+            $options = is_array($options) ? $options : [];
+            $channels = function_exists('oyiso_get_enabled_event_telegram_channels')
+                ? oyiso_get_enabled_event_telegram_channels($options)
+                : [];
+            if (!empty($channels)) {
+                $bots[$blogId] = new OyisoTGBot($channels[0]['token'], $channels[0]['chat_ids']);
+            } else {
+                $token   = (string) ($options['bot_token'] ?? '');
+                $chatIds = OyisoTGBot::parseChatIds((string) ($options['tg_chatids'] ?? ''));
+                if ($token === '' || empty($chatIds)) {
+                    $bots[$blogId] = null;
+                    return null;
+                }
+                $bots[$blogId] = new OyisoTGBot($token, $chatIds);
             }
-            $bots[$blogId] = new OyisoTGBot($token, $chatIds);
         }
 
         return $bots[$blogId];
@@ -65,12 +71,14 @@ if (!function_exists('oyiso_wc_price')) {
  */
 if (!function_exists('oyiso_get_client_ip')) {
 function oyiso_get_client_ip(): string {
-    $keys = [
-        'HTTP_CF_CONNECTING_IP',
-        'HTTP_X_REAL_IP',
-        'HTTP_X_FORWARDED_FOR',
-        'REMOTE_ADDR',
-    ];
+    if (class_exists('Oyiso_General_Settings')) {
+        $resolved = Oyiso_General_Settings::getClientIp();
+        return $resolved !== '' ? $resolved : 'unknown';
+    }
+    $trustProxies = (bool) apply_filters('oyiso_trust_proxy_headers', false);
+    $keys = $trustProxies
+        ? ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR']
+        : ['REMOTE_ADDR'];
 
     foreach ($keys as $key) {
         if (!empty($_SERVER[$key])) {
@@ -190,7 +198,7 @@ if (!function_exists('oyiso_wc_cart')) {
 
         $title = '🛒购物车变更';
         $quantityLine = sprintf("<b>数量：</b>%d\n", $quantity);
-        $subtotal = $product->get_price() * $quantity;
+        $subtotal = (float) $product->get_price() * (int) $quantity;
 
         if ($type === 'add') {
             $title = '✨加入购物车';
@@ -205,7 +213,7 @@ if (!function_exists('oyiso_wc_cart')) {
             $oldQuantity = isset($extra['old_quantity']) ? (int) $extra['old_quantity'] : $quantity;
             $newQuantity = isset($extra['new_quantity']) ? (int) $extra['new_quantity'] : max(0, $oldQuantity - 1);
             $quantity = $newQuantity;
-            $subtotal = $product->get_price() * $quantity;
+            $subtotal = (float) $product->get_price() * (int) $quantity;
             $quantityLine = sprintf("<b>数量：</b>%d → %d\n", $oldQuantity, $newQuantity);
         }
 
@@ -446,28 +454,15 @@ if (!function_exists('oyiso_get_customer_profile')) {
             'customer_rating' => '★★★☆☆ 普通',
         ];
 
-        $queryArgs = [
-            'limit' => -1,
-            'return' => 'objects',
-            'exclude' => [$order->get_id()],
-        ];
-
+        $orderId = (int) $order->get_id();
         $customerId = (int) $order->get_customer_id();
         $billingEmail = sanitize_email((string) $order->get_billing_email());
-
-        if ($customerId > 0) {
-            $queryArgs['customer_id'] = $customerId;
-        } elseif ($billingEmail !== '') {
-            $queryArgs['billing_email'] = $billingEmail;
-        } else {
+        if ($customerId <= 0 && $billingEmail === '') {
             return $defaultProfile;
         }
 
-        $historicalOrders = wc_get_orders($queryArgs);
-        if (empty($historicalOrders)) {
-            return $defaultProfile;
-        }
-
+        $effectiveStatuses = oyiso_get_customer_profile_effective_statuses();
+        $effectiveWcStatuses = array_map(static fn(string $s): string => 'wc-' . ltrim($s, 'wc-'), $effectiveStatuses);
         $historicalOrderCount = 0;
         $historicalCancelledCount = 0;
         $historicalCompletedCount = 0;
@@ -475,41 +470,155 @@ if (!function_exists('oyiso_get_customer_profile')) {
         $historicalSpend = 0.0;
         $firstEffectiveOrderTimestamp = null;
         $latestEffectiveOrderTimestamp = null;
-        $effectiveStatuses = oyiso_get_customer_profile_effective_statuses();
+        $usedSqlAggregate = false;
 
-        foreach ($historicalOrders as $historicalOrder) {
-            if (!$historicalOrder instanceof WC_Order) {
-                continue;
-            }
+        global $wpdb;
+        if (isset($wpdb) && is_object($wpdb) && !empty($wpdb->prefix)) {
+            $hposTable = $wpdb->prefix . 'wc_orders';
+            $useHpos = class_exists(\Automattic\WooCommerce\Utilities\OrderUtil::class)
+                && method_exists(\Automattic\WooCommerce\Utilities\OrderUtil::class, 'custom_orders_table_usage_is_enabled')
+                && \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 
-            $status = $historicalOrder->get_status();
-            if (in_array($status, ['auto-draft', 'checkout-draft'], true)) {
-                continue;
-            }
+            $effPlaceholders = implode(', ', array_fill(0, count($effectiveWcStatuses), '%s'));
 
-            $historicalOrderCount++;
-
-            if ($status === 'cancelled') {
-                $historicalCancelledCount++;
-                continue;
-            }
-
-            if (in_array($status, $effectiveStatuses, true)) {
-                $historicalCompletedCount++;
-                $historicalEffectiveOrderCount++;
-                $historicalSpend += max(0, (float) $historicalOrder->get_total() - (float) $historicalOrder->get_total_refunded());
-
-                $createdTimestamp = oyiso_get_order_created_timestamp($historicalOrder);
-                if ($createdTimestamp !== null) {
-                    if ($firstEffectiveOrderTimestamp === null || $createdTimestamp < $firstEffectiveOrderTimestamp) {
-                        $firstEffectiveOrderTimestamp = $createdTimestamp;
+            if ($useHpos && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $hposTable)) === $hposTable) {
+                $whereOwner = $customerId > 0 ? 'o.customer_id = %d' : 'o.billing_email = %s';
+                $ownerParam = $customerId > 0 ? $customerId : $billingEmail;
+                $sql = "SELECT
+                            COUNT(*) AS total_cnt,
+                            SUM(CASE WHEN o.status = 'wc-cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                            SUM(CASE WHEN o.status IN ({$effPlaceholders}) THEN 1 ELSE 0 END) AS effective_cnt,
+                            SUM(CASE WHEN o.status IN ({$effPlaceholders}) THEN GREATEST(0, COALESCE(o.total_amount, 0)) ELSE 0 END) AS gross_spend,
+                            MIN(CASE WHEN o.status IN ({$effPlaceholders}) THEN o.date_created_gmt ELSE NULL END) AS first_eff_gmt,
+                            MAX(CASE WHEN o.status IN ({$effPlaceholders}) THEN o.date_created_gmt ELSE NULL END) AS last_eff_gmt
+                        FROM {$hposTable} o
+                        WHERE o.type = 'shop_order'
+                          AND o.id != %d
+                          AND o.status NOT IN ('auto-draft', 'wc-checkout-draft', 'trash')
+                          AND {$whereOwner}";
+                $params = array_merge(
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    [$orderId, $ownerParam]
+                );
+                $row = $wpdb->get_row($wpdb->prepare($sql, $params), ARRAY_A);
+                if (is_array($row)) {
+                    $usedSqlAggregate = true;
+                    $historicalOrderCount = max(0, (int) ($row['total_cnt'] ?? 0));
+                    $historicalCancelledCount = max(0, (int) ($row['cancelled_cnt'] ?? 0));
+                    $historicalEffectiveOrderCount = max(0, (int) ($row['effective_cnt'] ?? 0));
+                    $historicalCompletedCount = $historicalEffectiveOrderCount;
+                    $historicalSpend = max(0.0, (float) ($row['gross_spend'] ?? 0));
+                    if (!empty($row['first_eff_gmt'])) {
+                        $ts = strtotime((string) $row['first_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $firstEffectiveOrderTimestamp = $ts;
+                        }
                     }
-
-                    if ($latestEffectiveOrderTimestamp === null || $createdTimestamp > $latestEffectiveOrderTimestamp) {
-                        $latestEffectiveOrderTimestamp = $createdTimestamp;
+                    if (!empty($row['last_eff_gmt'])) {
+                        $ts = strtotime((string) $row['last_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $latestEffectiveOrderTimestamp = $ts;
+                        }
+                    }
+                }
+            } elseif (!$useHpos && !empty($wpdb->posts) && !empty($wpdb->postmeta)) {
+                $ownerKey = $customerId > 0 ? '_customer_user' : '_billing_email';
+                $ownerVal = $customerId > 0 ? (string) $customerId : $billingEmail;
+                $sql = "SELECT
+                            COUNT(*) AS total_cnt,
+                            SUM(CASE WHEN p.post_status = 'wc-cancelled' THEN 1 ELSE 0 END) AS cancelled_cnt,
+                            SUM(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN 1 ELSE 0 END) AS effective_cnt,
+                            SUM(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN GREATEST(0, CAST(COALESCE(tot.meta_value, '0') AS DECIMAL(18,4))) ELSE 0 END) AS gross_spend,
+                            MIN(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN p.post_date_gmt ELSE NULL END) AS first_eff_gmt,
+                            MAX(CASE WHEN p.post_status IN ({$effPlaceholders}) THEN p.post_date_gmt ELSE NULL END) AS last_eff_gmt
+                        FROM {$wpdb->posts} p
+                        INNER JOIN {$wpdb->postmeta} own ON own.post_id = p.ID AND own.meta_key = %s AND own.meta_value = %s
+                        LEFT JOIN {$wpdb->postmeta} tot ON tot.post_id = p.ID AND tot.meta_key = '_order_total'
+                        WHERE p.post_type = 'shop_order'
+                          AND p.ID != %d
+                          AND p.post_status NOT IN ('auto-draft', 'wc-checkout-draft', 'trash')";
+                $params = array_merge(
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    $effectiveWcStatuses,
+                    [$ownerKey, $ownerVal, $orderId]
+                );
+                $row = $wpdb->get_row($wpdb->prepare($sql, $params), ARRAY_A);
+                if (is_array($row)) {
+                    $usedSqlAggregate = true;
+                    $historicalOrderCount = max(0, (int) ($row['total_cnt'] ?? 0));
+                    $historicalCancelledCount = max(0, (int) ($row['cancelled_cnt'] ?? 0));
+                    $historicalEffectiveOrderCount = max(0, (int) ($row['effective_cnt'] ?? 0));
+                    $historicalCompletedCount = $historicalEffectiveOrderCount;
+                    $historicalSpend = max(0.0, (float) ($row['gross_spend'] ?? 0));
+                    if (!empty($row['first_eff_gmt'])) {
+                        $ts = strtotime((string) $row['first_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $firstEffectiveOrderTimestamp = $ts;
+                        }
+                    }
+                    if (!empty($row['last_eff_gmt'])) {
+                        $ts = strtotime((string) $row['last_eff_gmt'] . ' UTC');
+                        if ($ts !== false) {
+                            $latestEffectiveOrderTimestamp = $ts;
+                        }
                     }
                 }
             }
+        }
+
+        if (!$usedSqlAggregate) {
+            $queryArgs = [
+                'limit' => 200,
+                'orderby' => 'date',
+                'order' => 'DESC',
+                'return' => 'objects',
+                'exclude' => [$orderId],
+            ];
+            if ($customerId > 0) {
+                $queryArgs['customer_id'] = $customerId;
+            } else {
+                $queryArgs['billing_email'] = $billingEmail;
+            }
+            $historicalOrders = wc_get_orders($queryArgs);
+            if (empty($historicalOrders)) {
+                return $defaultProfile;
+            }
+            foreach ($historicalOrders as $historicalOrder) {
+                if (!$historicalOrder instanceof WC_Order) {
+                    continue;
+                }
+                $status = $historicalOrder->get_status();
+                if (in_array($status, ['auto-draft', 'checkout-draft'], true)) {
+                    continue;
+                }
+                $historicalOrderCount++;
+                if ($status === 'cancelled') {
+                    $historicalCancelledCount++;
+                    continue;
+                }
+                if (in_array($status, $effectiveStatuses, true)) {
+                    $historicalCompletedCount++;
+                    $historicalEffectiveOrderCount++;
+                    $historicalSpend += max(0, (float) $historicalOrder->get_total() - (float) $historicalOrder->get_total_refunded());
+
+                    $createdTimestamp = oyiso_get_order_created_timestamp($historicalOrder);
+                    if ($createdTimestamp !== null) {
+                        if ($firstEffectiveOrderTimestamp === null || $createdTimestamp < $firstEffectiveOrderTimestamp) {
+                            $firstEffectiveOrderTimestamp = $createdTimestamp;
+                        }
+                        if ($latestEffectiveOrderTimestamp === null || $createdTimestamp > $latestEffectiveOrderTimestamp) {
+                            $latestEffectiveOrderTimestamp = $createdTimestamp;
+                        }
+                    }
+                }
+            }
+        } elseif ($historicalOrderCount === 0) {
+            return $defaultProfile;
         }
 
         $cancelRate = $historicalOrderCount > 0 ? ($historicalCancelledCount / $historicalOrderCount) : 0.0;
@@ -617,8 +726,7 @@ if (!function_exists('oyiso_should_skip_order_status_change_notification')) {
 
 if (!function_exists('oyiso_send_new_order_notification')) {
     function oyiso_send_new_order_notification(int $order_id): void {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) {
+        if (!oyiso_has_enabled_event_notify_channel()) {
             return;
         }
 
@@ -637,7 +745,7 @@ if (!function_exists('oyiso_send_new_order_notification')) {
         }
 
         $message = oyiso_build_order_message($order);
-        $sent = $bot->sendMessage($message, [
+        $sent = Oyiso_Event_Notifier::send($message, [
             'order_id'         => $order->get_id(),
             'blog_id'          => function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0,
             'success_meta_key' => OYISO_TG_ORDER_NOTIFIED_META_KEY,
@@ -658,10 +766,9 @@ if (!function_exists('oyiso_send_new_order_notification')) {
  */
 if ($notify_options['woo_add_to_cart'] ?? false) {
     add_action('woocommerce_add_to_cart', function ($cart_item_key, $product_id, $quantity, $variation_id, $variation, $cart_item_data) {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
-        $product = wc_get_product($product_id);
+        $product = wc_get_product($variation_id ?: $product_id);
         if (!$product) return;
 
         $cartItem = WC()->cart ? WC()->cart->get_cart_item($cart_item_key) : [];
@@ -674,7 +781,7 @@ if ($notify_options['woo_add_to_cart'] ?? false) {
             'source_page' => oyiso_get_cart_source_page(),
         ]);
 
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 6);
 }
 
@@ -683,8 +790,7 @@ if ($notify_options['woo_add_to_cart'] ?? false) {
  */
 if ($notify_options['woo_remove_from_cart'] ?? false) {
     add_action('woocommerce_remove_cart_item', function ($cart_item_key, $cart) {
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -695,7 +801,7 @@ if ($notify_options['woo_remove_from_cart'] ?? false) {
         $variation = $cart_item['variation'] ?? [];
         $quantity  = (int) ($cart_item['quantity'] ?? 1);
         $message = oyiso_wc_cart('remove', $product, $variation, $quantity);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 2);
 }
 
@@ -708,8 +814,7 @@ if ($notify_options['woo_cart_quantity_increase'] ?? false) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -719,7 +824,7 @@ if ($notify_options['woo_cart_quantity_increase'] ?? false) {
         $message = oyiso_wc_cart('increase', $cart_item['data'], $cart_item['variation'] ?? [], (int) $quantity, [
             'old_quantity' => (int) $old_quantity,
         ]);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 4);
 }
 
@@ -732,8 +837,7 @@ if ($notify_options['woo_cart_quantity_decrease'] ?? false) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) return;
+        if (!oyiso_has_enabled_event_notify_channel()) return;
 
         $cart_item = $cart instanceof WC_Cart ? $cart->get_cart_item($cart_item_key) : [];
         if (empty($cart_item['data']) || !($cart_item['data'] instanceof WC_Product)) {
@@ -744,7 +848,7 @@ if ($notify_options['woo_cart_quantity_decrease'] ?? false) {
             'old_quantity' => (int) $old_quantity,
             'new_quantity' => (int) $quantity,
         ]);
-        $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }, 10, 4);
 }
 
@@ -865,8 +969,7 @@ add_action('woocommerce_order_status_changed', function ($order_id, $old_status,
             date_i18n('Y-m-d H:i:s')
         );
 
-        $bot = oyiso_get_tg_bot();
-        if ($bot) $bot->sendMessage($message);
+        Oyiso_Event_Notifier::send($message);
     }
 }, 10, 4);
 
@@ -1003,8 +1106,8 @@ class Oyiso_Status_Tracking_Adapter implements Oyiso_Shipping_Tracking_Adapter {
 
     public function get_tracking_items(WC_Order $order): array {
         // 状态模式下，没有物理追踪号。我们“伪造”一条全发货记录。
-        // 为了防重（基于追踪号），我们生成一个虚拟的单号
-        $virtual_tracking_number = 'STATUS-' . current_time('U');
+        // 使用稳定的虚拟单号，确保订单状态反复切换时防重逻辑有效
+        $virtual_tracking_number = 'STATUS-' . $order->get_id();
         
         $productsList = [];
         foreach ($order->get_items() as $itemId => $item) {
@@ -1090,8 +1193,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
             return;
         }
 
-        $bot = oyiso_get_tg_bot();
-        if (!$bot) {
+        if (!oyiso_has_enabled_event_notify_channel()) {
             return;
         }
 
@@ -1121,7 +1223,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
             foreach ($productsList as $pl) {
                 $pl = (object) $pl;
                 $itemId = !empty($pl->item_id) ? (int) $pl->item_id : 0;
-                $productId = (int) ($pl->product ?? 0);
+                $productId = (int) ($pl->product_id ?? $pl->product ?? 0);
                 $qty = (int) $pl->qty;
                 if ($itemId && isset($orderItems[$itemId])) {
                     $map[$itemId] = ($map[$itemId] ?? 0) + $qty;
@@ -1297,7 +1399,7 @@ if (!function_exists('oyiso_check_and_send_tracking_notification')) {
                 date_i18n('Y-m-d H:i:s')
             );
 
-            $bot->sendMessage($message);
+            Oyiso_Event_Notifier::send($message);
         }
 
         // 保存当前追踪号集合（删除后集合会更新，重新添加就能再次触发）
@@ -1311,12 +1413,10 @@ $options = get_option('oyiso', []);
 $notifyOpts = $options['woo_notify_options'] ?? [];
 if (!empty($notifyOpts['woo_order_shipped'])) {
     $shippedChannel = $notifyOpts['woo_order_shipped_channel'] ?? 'status';
-    if ($shippedChannel !== 'status') {
-        $adapter = Oyiso_Shipping_Adapter_Factory::get_adapter($shippedChannel);
-        if ($adapter && $adapter->is_active()) {
-            $adapter->register_triggers(function($order_id) use ($adapter) {
-                oyiso_check_and_send_tracking_notification((int) $order_id, $adapter);
-            });
-        }
+    $adapter = Oyiso_Shipping_Adapter_Factory::get_adapter($shippedChannel);
+    if ($adapter && $adapter->is_active()) {
+        $adapter->register_triggers(function($order_id) use ($adapter) {
+            oyiso_check_and_send_tracking_notification((int) $order_id, $adapter);
+        });
     }
 }

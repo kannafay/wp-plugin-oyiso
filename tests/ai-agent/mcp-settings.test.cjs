@@ -1,0 +1,287 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const repo = path.resolve(__dirname, '../..');
+const wpRoot = process.env.OYISO_WORDPRESS_ROOT || path.resolve(repo, '../../..');
+const settingsScript = fs.readFileSync(path.join(repo, 'src/admin/assets/settings-view.js'), 'utf8');
+const reactScripts = ['vendor/react.min.js', 'vendor/react-dom.min.js', 'vendor/react-jsx-runtime.min.js', 'escape-html.min.js', 'element.min.js']
+    .map(file => {
+        const source = fs.readFileSync(path.join(wpRoot, 'wp-includes/js/dist', file), 'utf8');
+        return file === 'vendor/react-jsx-runtime.min.js' ? source + '\nwindow.ReactJSXRuntime = ReactJSXRuntime;' : source;
+    });
+
+const productWrites = ['oyiso/apply-product-update', 'oyiso/revert-product-update', 'oyiso/apply-product-trash', 'oyiso/revert-product-trash'];
+const wooWrites = [...productWrites, 'oyiso/prepare-order-update', 'woocommerce/product-update', 'woocommerce/product-delete'];
+const wordpressWrites = ['oyiso/apply-post-update', 'oyiso/revert-post-update', 'oyiso/create-post-draft', 'oyiso/activate-plugin', 'oyiso/deactivate-plugin'];
+
+function fixture(t, grants = [], productGrants = [productWrites[0]], enabled = ['oyiso-woocommerce', 'fixture-b']) {
+    const selected = [...productGrants, ...grants];
+    const names = ['fixture-a/create', 'fixture-a/delete', 'fixture-b/update'];
+    const buildPlugin = (namespace, writes) => {
+        const members = namespace === 'woocommerce' ? ['oyiso-woocommerce', 'woocommerce'] : namespace === 'wordpress' ? ['oyiso-wordpress'] : [namespace];
+        return {
+            namespace,
+            label: namespace,
+            typeLabel: namespace === 'wordpress' ? '系统' : '插件',
+            description: '',
+            woodmartUrl: '',
+            tools: (writes.length ? writes : [`${namespace}/read`]).map(name => ({ name, label: name, kind: writes.includes(name) ? '写入' : '只读' })),
+            members,
+            enabledMembers: members.filter(member => enabled.includes(member)),
+            writes,
+            grantedWrites: writes.filter(name => selected.includes(name)),
+        };
+    };
+
+    const schema = {
+        menu: [{ id: 'ai-agent', title: 'AI Agent', pages: [{ id: 'ai-agent/agent-tools', title: '工具权限' }] }],
+        fields: [{
+            key: 'oyiso-setting-1',
+            id: 'agent_mcp_namespaces',
+            type: 'widget',
+            widget: 'agent-permissions',
+            widget_data: {
+                supported: true,
+                settingsVersionName: 'agent_plugin_tools_version',
+                writeOptionName: 'agent_write_tools',
+                hasWoodmart: false,
+                plugins: [
+                    buildPlugin('wordpress', wordpressWrites),
+                    buildPlugin('woocommerce', wooWrites),
+                    buildPlugin('fixture-a', names.slice(0, 2)),
+                    buildPlugin('fixture-b', names.slice(2)),
+                    buildPlugin('fixture-readonly', []),
+                ],
+            },
+        }],
+        tabs: [],
+        version: '2.0.0',
+        overview: {},
+    };
+
+    const html = `<div class="oyiso-settings" data-unique="oyiso">
+        <form id="oyiso-settings-form">
+            <nav id="oyiso-settings-nav"></nav>
+            <div id="oyiso-settings-app"></div>
+            <main class="oyiso-settings-content">
+                <section class="oyiso-settings-section" data-section-id="ai-agent/agent-tools">
+                    <div data-setting-control="oyiso-setting-1"></div>
+                </section>
+            </main>
+        </form>
+        <script type="application/json" id="oyiso-settings-schema">${JSON.stringify(schema)}</script>
+    </div>`;
+
+    const dom = new JSDOM(html, { url: 'https://vape.local/wp-admin/plugins.php?page=oyiso#tab=ai-agent/agent-tools', runScripts: 'outside-only', pretendToBeVisual: true });
+    const { window } = dom;
+    const errors = [];
+    window.addEventListener('error', event => errors.push(event.error));
+    window.matchMedia = query => ({ matches: true, media: query });
+    window.oyisoSettings = { endpoint: 'https://vape.local/wp-admin/admin-ajax.php', action: 'oyiso_save_settings', nonce: 'fixture-nonce' };
+    for (const source of reactScripts) window.eval(source);
+    window.eval(settingsScript);
+    const flush = window.wp.element.flushSync;
+    t.after(() => { window.close(); assert.deepEqual(errors, []); });
+
+    const nonEmpty = values => values.filter(Boolean);
+    const click = element => flush(() => { element.click(); });
+    const isChecked = element => element.getAttribute('aria-checked') === 'true';
+    const isMixed = element => element.getAttribute('aria-checked') === 'mixed';
+    const isDisabled = element => element.getAttribute('aria-disabled') === 'true' || element.hasAttribute('data-disabled');
+
+    return {
+        window,
+        click,
+        isChecked,
+        isMixed,
+        isDisabled,
+        toggle: plugin => window.document.querySelector(`[data-agent-write-group="${plugin}"] [data-agent-write-toggle]`),
+        enabled: plugin => window.document.querySelector(`[data-agent-write-group="${plugin}"] [data-agent-plugin-toggle]`),
+        plugins: () => nonEmpty(Array.from(new window.FormData(window.document.querySelector('form')).getAll('oyiso[agent_mcp_namespaces][]'))),
+        submitted: () => nonEmpty(Array.from(new window.FormData(window.document.querySelector('form')).getAll('oyiso[agent_write_tools][]'))),
+    };
+}
+
+test('one plugin switch selects its write tools while other plugins and built-in grants remain unchanged', t => {
+    const f = fixture(t);
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
+    f.click(f.toggle('fixture-a'));
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create', 'fixture-a/delete']);
+    assert.equal(f.isChecked(f.toggle('fixture-b')), false);
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null);
+    f.click(f.window.document.querySelector('[data-agent-write-group="fixture-a"] [data-agent-permission-trigger]'));
+    const dialog = f.window.document.querySelector('[data-agent-tools-dialog]');
+    assert.ok(dialog);
+    assert.match(dialog.textContent, /fixture-a\/create/);
+    f.click(dialog.querySelector('button[aria-label="关闭"]'));
+    assert.equal(f.window.document.querySelector('[data-agent-tools-dialog]'), null);
+});
+
+test('turning a plugin off removes all of its submitted grants while preserving other plugins', t => {
+    const f = fixture(t, ['fixture-a/create', 'fixture-a/delete', 'fixture-b/update']);
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true);
+    f.click(f.toggle('fixture-a'));
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-b/update']);
+    assert.equal(f.isChecked(f.toggle('fixture-b')), true);
+});
+
+test('partial grants show an enabled switch, survive unrelated saves, and are revoked by one click', t => {
+    const f = fixture(t, ['fixture-a/create']);
+    const toggle = f.toggle('fixture-a');
+    assert.equal(f.isChecked(toggle), true);
+    assert.equal(f.isMixed(toggle), false);
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create']);
+    f.click(toggle);
+    assert.equal(f.isMixed(toggle), false);
+    assert.equal(toggle.closest('tr').querySelector('[data-agent-write-partial]'), null);
+    assert.equal(f.isChecked(toggle), false);
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
+    f.click(toggle);
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update', 'fixture-a/create', 'fixture-a/delete']);
+});
+
+test('a plugin with only read tools cannot add write grants', t => {
+    const f = fixture(t);
+    const toggle = f.toggle('fixture-readonly');
+    assert.equal(f.isDisabled(toggle), true);
+    f.click(toggle);
+    assert.deepEqual(f.submitted(), ['oyiso/apply-product-update']);
+});
+
+test('one WooCommerce write switch controls built-in and native writes together while preserving other plugins', t => {
+    const f = fixture(t, ['fixture-b/update']);
+    const toggle = f.toggle('woocommerce');
+    assert.equal(f.isChecked(toggle), true);
+    assert.equal(f.isMixed(toggle), false);
+    assert.deepEqual(f.submitted(), [productWrites[0], 'fixture-b/update']);
+    f.click(toggle);
+    assert.equal(f.isMixed(toggle), false);
+    assert.deepEqual(f.submitted(), ['fixture-b/update']);
+    f.click(toggle);
+    assert.deepEqual(f.submitted(), [...wooWrites, 'fixture-b/update']);
+    f.click(toggle);
+    assert.deepEqual(f.submitted(), ['fixture-b/update']);
+    assert.equal(f.isChecked(f.toggle('fixture-b')), true);
+});
+
+test('the WooCommerce enable switch preserves legacy partial state until changed and then controls both sources', t => {
+    const f = fixture(t);
+    const toggle = f.enabled('woocommerce');
+    assert.equal(f.isMixed(toggle), true);
+    assert.deepEqual(f.plugins(), ['oyiso-woocommerce', 'fixture-b']);
+    f.click(toggle);
+    assert.equal(f.isMixed(toggle), false);
+    assert.deepEqual(f.plugins(), ['oyiso-woocommerce', 'woocommerce', 'fixture-b']);
+    assert.deepEqual(f.submitted(), [productWrites[0]], 'enabling tools does not grant write permissions');
+    f.click(toggle);
+    assert.deepEqual(f.plugins(), ['fixture-b']);
+    assert.equal(f.isChecked(f.enabled('fixture-b')), true);
+    assert.deepEqual(f.submitted(), [productWrites[0]], 'disabling a plugin keeps its configured grants inactive for later reuse');
+});
+
+test('one WordPress switch controls content and plugin management while preserving existing partial grants', t => {
+    const f = fixture(t, [wordpressWrites[0]]);
+    assert.equal(f.isChecked(f.toggle('wordpress')), true);
+    assert.equal(f.isMixed(f.toggle('wordpress')), false);
+    assert.deepEqual(f.submitted(), [wordpressWrites[0], productWrites[0]]);
+    f.click(f.enabled('wordpress'));
+    assert.deepEqual(f.plugins(), ['oyiso-wordpress', 'oyiso-woocommerce', 'fixture-b']);
+    assert.deepEqual(f.submitted(), [wordpressWrites[0], productWrites[0]], 'enabling WordPress does not grant new writes');
+    f.click(f.toggle('wordpress'));
+    assert.deepEqual(f.submitted(), [productWrites[0]]);
+    f.click(f.toggle('wordpress'));
+    assert.deepEqual(f.submitted(), [...wordpressWrites, productWrites[0]]);
+    f.click(f.toggle('wordpress'));
+    assert.deepEqual(f.submitted(), [productWrites[0]]);
+});
+
+test('an individual order write grant cannot remain hidden behind an unchecked WooCommerce switch', t => {
+    const f = fixture(t, ['oyiso/prepare-order-update', 'fixture-b/update'], []);
+    const toggle = f.toggle('woocommerce');
+    assert.equal(f.isChecked(toggle), true);
+    assert.equal(f.isMixed(toggle), false);
+    assert.deepEqual(f.submitted(), ['oyiso/prepare-order-update', 'fixture-b/update']);
+    assert.equal(toggle.closest('tr').querySelector('[data-agent-write-partial]').textContent, '已授权 1 / 7 个写入工具');
+    f.click(toggle);
+    assert.equal(f.isChecked(toggle), false);
+    assert.deepEqual(f.submitted(), ['fixture-b/update']);
+    f.click(f.enabled('woocommerce'));
+    assert.deepEqual(f.submitted(), ['fixture-b/update'], 'enabling sources cannot restore a revoked order grant');
+});
+
+test('refresh button fetches latest tool sources while preserving unsaved local toggles', async t => {
+    const f = fixture(t);
+    const fetchCalls = [];
+    f.window.fetch = async (url, opts) => {
+        const body = opts?.body instanceof f.window.URLSearchParams
+            ? Object.fromEntries(opts.body.entries())
+            : {};
+        fetchCalls.push({ url: String(url), body });
+        return {
+            ok: true,
+            json: async () => ({
+                success: true,
+                data: {
+                    widget_data: {
+                        supported: true,
+                        settingsVersionName: 'agent_plugin_tools_version',
+                        writeOptionName: 'agent_write_tools',
+                        hasWoodmart: false,
+                        plugins: [
+                            {
+                                namespace: 'fixture-a',
+                                label: 'Fixture A',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [
+                                    { name: 'fixture-a/create', label: 'fixture-a/create', kind: '写入' },
+                                    { name: 'fixture-a/delete', label: 'fixture-a/delete', kind: '写入' },
+                                ],
+                                members: ['fixture-a'],
+                                enabledMembers: [],
+                                writes: ['fixture-a/create', 'fixture-a/delete'],
+                                grantedWrites: [],
+                            },
+                            {
+                                namespace: 'new-plugin',
+                                label: 'New Plugin',
+                                typeLabel: '插件',
+                                description: '',
+                                woodmartUrl: '',
+                                tools: [{ name: 'new-plugin/list', label: 'new-plugin/list', kind: '只读' }],
+                                members: ['new-plugin'],
+                                enabledMembers: [],
+                                writes: [],
+                                grantedWrites: [],
+                            },
+                        ],
+                    },
+                },
+            }),
+        };
+    };
+
+    // Unsaved local edit on fixture-a write permission before clicking Refresh
+    f.click(f.toggle('fixture-a'));
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true);
+
+    const refreshBtn = f.window.document.querySelector('[data-agent-permissions-refresh]');
+    assert.ok(refreshBtn, 'tool permissions refresh button should render');
+    refreshBtn.click();
+    for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls[0].body.action, 'oyiso_refresh_field_options');
+    assert.equal(fetchCalls[0].body.field_id, 'agent_mcp_namespaces');
+    assert.ok(f.window.document.querySelector('[data-agent-mcp-plugin="new-plugin"]'), 'newly discovered plugin should appear after refresh');
+    assert.equal(f.isChecked(f.toggle('fixture-a')), true, 'unsaved local toggle on existing plugin must survive refresh');
+    assert.deepEqual(f.submitted(), ['fixture-a/create', 'fixture-a/delete']);
+    assert.ok(
+        f.window.document.querySelector('.oyiso-settings-toast')?.textContent.includes('已刷新工具列表（2 个来源，共 3 个工具）'),
+        'refreshing tool permissions should show a summary toast'
+    );
+});

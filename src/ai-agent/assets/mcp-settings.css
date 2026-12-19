@@ -1,0 +1,260 @@
+.oyiso-agent-permission-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 14px;
+}
+
+.oyiso-agent-permission-heading > .description {
+    margin: 0;
+}
+
+.oyiso-agent-permission-heading > .button {
+    flex: none;
+}
+
+.oyiso-agent-permission-settings > .description {
+    margin: 0 0 14px;
+}
+
+.oyiso-agent-permission-settings .oyiso-agent-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--oyiso-border, #e5ebf4);
+    border-radius: var(--oyiso-radius-lg, 10px);
+    background: var(--oyiso-bg, #fff);
+}
+
+.oyiso-agent-permission-settings .oyiso-agent-permissions-table {
+    width: 100%;
+}
+
+.oyiso-agent-permissions-table > thead > tr > th:first-child {
+    width: 160px;
+}
+
+.oyiso-agent-mcp-table > thead > tr > th:nth-child(2) {
+    width: 84px;
+}
+
+.oyiso-agent-mcp-table > thead > tr > th:nth-child(4) {
+    width: 136px;
+}
+
+.oyiso-agent-permissions-table > thead > tr > th:last-child {
+    width: 136px;
+}
+
+.oyiso-settings .oyiso-agent-permissions-table.widefat :is(thead, tbody) :is(th, td),
+.oyiso-agent-permissions-table :is(th, td) {
+    padding: 14px 16px;
+    vertical-align: middle;
+}
+
+.oyiso-agent-permissions-table label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--oyiso-fg, #141926);
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.oyiso-agent-permissions-table label input {
+    margin: 0;
+}
+
+.oyiso-agent-permission-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.oyiso-agent-permission-links {
+    margin: 6px 0 0;
+}
+
+.oyiso-agent-permissions-table .oyiso-agent-permission-trigger {
+    white-space: nowrap;
+}
+
+.oyiso-agent-tools-dialog {
+    display: flex;
+    flex-direction: column;
+    inline-size: min(500px, calc(100vw - 32px));
+    padding: 0;
+    overflow: hidden;
+}
+
+.oyiso-agent-tools-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--oyiso-border, #e5ebf4);
+}
+
+.oyiso-agent-tools-dialog-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-inline-size: 0;
+}
+
+.oyiso-agent-tools-dialog-heading h2 {
+    margin: 0;
+}
+
+.oyiso-agent-tools-dialog-count {
+    color: var(--oyiso-muted-fg, #76829a);
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.oyiso-agent-tools-dialog-close {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 28px;
+    block-size: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--oyiso-radius-sm, 6px);
+    background: transparent;
+    color: var(--oyiso-muted-fg, #76829a);
+    cursor: pointer;
+    outline: none;
+    transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.oyiso-agent-tools-dialog-close:hover {
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--oyiso-fg, #141926);
+}
+
+.oyiso-agent-tools-dialog-close:focus-visible {
+    box-shadow: 0 0 0 2px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
+}
+
+.oyiso-agent-tools-dialog-body {
+    max-block-size: min(60vh, 460px);
+}
+
+.oyiso-agent-tools-dialog-viewport {
+    max-block-size: min(60vh, 460px);
+}
+
+.oyiso-agent-tools-dialog-content {
+    padding: 4px 20px 12px;
+}
+
+.oyiso-agent-permission-tools {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oyiso-agent-permission-tools li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0;
+    padding: 10px 0;
+    border-top: 1px solid var(--oyiso-row-border, #eef2f8);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.oyiso-agent-permission-tools li:first-child {
+    border-top: 0;
+}
+
+.oyiso-agent-permission-tool-name {
+    color: var(--oyiso-fg, #141926);
+}
+
+.oyiso-agent-permission-tool-kind {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: var(--oyiso-radius-xs, 5px);
+    background: var(--oyiso-muted, #f0f4fa);
+    color: var(--oyiso-sidebar-fg, #4c576e);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.oyiso-agent-permission-tool-kind[data-kind="preview"] {
+    background: var(--oyiso-color-primary-soft, rgba(56, 88, 233, 0.1));
+    color: var(--oyiso-color-primary, #3858e9);
+}
+
+.oyiso-agent-permission-tool-kind[data-kind="write"] {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.oyiso-agent-write-partial,
+.oyiso-agent-plugin-partial {
+    display: block;
+    margin-top: 6px;
+}
+
+.oyiso-agent-plugin-partial {
+    white-space: nowrap;
+}
+
+.oyiso-agent-write-partial[hidden],
+.oyiso-agent-plugin-partial[hidden] {
+    display: none;
+}
+
+.oyiso-agent-permission-settings > .oyiso-agent-table-wrap + .description {
+    margin: 10px 0 0;
+}
+
+@media (max-width: 782px) {
+    .oyiso-agent-permission-heading {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .oyiso-agent-permissions-table > thead > tr > th:first-child {
+        width: 112px;
+    }
+
+    .oyiso-settings .oyiso-agent-permissions-table.widefat :is(thead, tbody) :is(th, td),
+    .oyiso-agent-permissions-table :is(th, td) {
+        padding: 12px 10px;
+    }
+}
+
+@media (max-width: 600px) {
+    .oyiso-agent-permission-settings .oyiso-agent-permissions-table:not(:has(.oyiso-table-empty-cell)) {
+        min-inline-size: 540px;
+    }
+
+    .oyiso-agent-tools-dialog-header {
+        padding: 14px 16px;
+    }
+
+    .oyiso-agent-tools-dialog-heading {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+    }
+
+    .oyiso-agent-tools-dialog-body,
+    .oyiso-agent-tools-dialog-viewport {
+        max-block-size: min(65dvh, 460px);
+    }
+
+    .oyiso-agent-tools-dialog-content {
+        padding: 4px 16px 12px;
+    }
+}

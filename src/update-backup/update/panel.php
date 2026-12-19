@@ -11,7 +11,8 @@ final class Oyiso_Plugin_Update_Panel {
     private const RELEASES_URL = 'https://github.com/kannafay/wp-plugin-oyiso/releases';
     private const HISTORY_API_URL = 'https://api.github.com/repos/kannafay/wp-plugin-oyiso/releases?per_page=10';
 
-    public function renderComparison(string $current, string $latest, string $published, bool $failed = false): string {
+    /** @return array{state: string, label: string, current: string, latest: string, published: string, failed: bool} */
+    public function getComparisonData(string $current, string $latest, string $published, bool $failed = false): array {
         $state = 'unknown';
         $label = $failed ? '检查失败' : '等待检查';
 
@@ -21,16 +22,14 @@ final class Oyiso_Plugin_Update_Panel {
             $label = $comparison > 0 ? '有新版本可更新' : ($comparison < 0 ? '当前版本领先' : '已是最新版本');
         }
 
-        return '<section class="oyiso-update-overview" aria-label="版本对比">'
-            . '<div class="oyiso-update-overview-heading"><h3>版本状态</h3>'
-            . '<span class="oyiso-update-state oyiso-update-state--' . esc_attr($state) . '">' . esc_html($label) . '</span></div>'
-            . '<div class="oyiso-update-versions">'
-            . '<div class="oyiso-update-version"><span class="oyiso-update-version-label">当前版本</span>'
-            . '<strong>' . esc_html($current !== '' ? 'v' . $current : '未知') . '</strong><span>此站点已安装</span></div>'
-            . '<div class="oyiso-update-version oyiso-update-version--latest"><span class="oyiso-update-version-label">最新版本</span>'
-            . '<strong>' . esc_html($latest !== '' ? 'v' . $latest : ($failed ? '获取失败' : '尚未检查')) . '</strong>'
-            . '<span>' . esc_html($published !== '' ? '发布于 ' . $published : 'GitHub 最新正式版本') . '</span></div>'
-            . '</div></section>';
+        return [
+            'state' => $state,
+            'label' => $label,
+            'current' => $current,
+            'latest' => $latest,
+            'published' => $published,
+            'failed' => $failed,
+        ];
     }
 
     public function handleAjaxHistory(): void {
@@ -41,26 +40,21 @@ final class Oyiso_Plugin_Update_Panel {
         }
 
         $this->fetchHistory();
-        wp_send_json_success(['historyHtml' => $this->renderHistory()]);
+        wp_send_json_success(['history' => $this->getHistoryData()]);
     }
 
-    public function renderHistory(): string {
+    /** @return array{releases: list<array{version: string, tag: string, date: string, body: string, url: string, isLatest: bool, isCurrent: bool}>|null, error: string, needsLoad: bool} */
+    public function getHistoryData(): array {
         $releases = $this->normalizeReleases(get_site_transient(self::HISTORY_CACHE_KEY));
         $error = get_site_transient(self::HISTORY_ERROR_KEY);
         $error = is_string($error) ? $error : '';
-        $html = '';
-
-        if ($error !== '') {
-            $html .= '<p class="oyiso-update-history-error" role="status">' . esc_html($error)
-                . ' <button type="button" class="button-link oyiso-update-history-retry">重新获取</button></p>';
-        }
 
         if ($releases === null) {
-            return $html !== '' ? $html : '<p class="oyiso-update-history-empty" data-needs-load="true">正在获取更新记录…</p>';
-        }
-
-        if ($releases === []) {
-            return $html . '<p class="oyiso-update-history-empty">仓库暂无正式版本的更新记录。</p>';
+            return [
+                'releases' => null,
+                'error' => $error,
+                'needsLoad' => $error === '',
+            ];
         }
 
         $pluginData = oyiso_get_plugin_update_plugin_data();
@@ -69,29 +63,24 @@ final class Oyiso_Plugin_Update_Panel {
         $latest = is_array($latest) && ($latest['_status'] ?? '') === 'success' && is_string($latest['version'] ?? null)
             ? $latest['version'] : '';
 
-        foreach ($releases as $index => $release) {
-            $badges = '';
-
-            if ($latest !== '' && version_compare($release['version'], $latest, '==')) {
-                $badges .= '<span class="oyiso-update-release-badge">最新</span>';
-            }
-
-            if ($current !== '' && version_compare($release['version'], $current, '==')) {
-                $badges .= '<span class="oyiso-update-release-badge oyiso-update-release-badge--installed">当前安装</span>';
-            }
-
-            $releaseUrl = self::RELEASES_URL . '/tag/' . rawurlencode($release['tag']);
-            $html .= '<details class="oyiso-update-release"' . ($index === 0 ? ' open' : '') . '>'
-                . '<summary><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>'
-                . '<strong>v' . esc_html($release['version']) . '</strong>' . $badges
-                . '<span class="oyiso-update-release-date">' . esc_html($release['date']) . '</span></summary>'
-                . '<div class="oyiso-update-release-body">'
-                . '<div class="oyiso-update-release-notes">' . esc_html($release['body'] !== '' ? $release['body'] : '此版本未提供更新说明。') . '</div>'
-                . '<a href="' . esc_url($releaseUrl) . '" target="_blank" rel="noopener noreferrer">在 GitHub 查看此版本 <span aria-hidden="true">↗</span></a>'
-                . '</div></details>';
+        $items = [];
+        foreach ($releases as $release) {
+            $items[] = [
+                'version' => $release['version'],
+                'tag' => $release['tag'],
+                'date' => $release['date'],
+                'body' => $release['body'],
+                'url' => self::RELEASES_URL . '/tag/' . rawurlencode($release['tag']),
+                'isLatest' => $latest !== '' && version_compare($release['version'], $latest, '=='),
+                'isCurrent' => $current !== '' && version_compare($release['version'], $current, '=='),
+            ];
         }
 
-        return $html;
+        return [
+            'releases' => $items,
+            'error' => $error,
+            'needsLoad' => false,
+        ];
     }
 
     public function fetchHistory(): void {

@@ -6,6 +6,24 @@ namespace Composer\Autoload;
 
 class ComposerStaticInit54a62576a6480f7c192fbc137451ee6a
 {
+    public static $files = array (
+        '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
+    );
+
+    public static $prefixLengthsPsr4 = array (
+        'S' =>
+        array (
+            'Symfony\\Component\\Workflow\\' => 27,
+        ),
+    );
+
+    public static $prefixDirsPsr4 = array (
+        'Symfony\\Component\\Workflow\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/symfony/workflow',
+        ),
+    );
+
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
     );
@@ -13,6 +31,8 @@ class ComposerStaticInit54a62576a6480f7c192fbc137451ee6a
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
+            $loader->prefixLengthsPsr4 = ComposerStaticInit54a62576a6480f7c192fbc137451ee6a::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit54a62576a6480f7c192fbc137451ee6a::$prefixDirsPsr4;
             $loader->classMap = ComposerStaticInit54a62576a6480f7c192fbc137451ee6a::$classMap;
 
         }, null, ClassLoader::class);

@@ -1,0 +1,1599 @@
+:root {
+    --oyiso-swatch-radius: 6px;
+    --oyiso-swatch-size: 42px;
+    --oyiso-card-swatch-size: 32px;
+    --oyiso-swatch-tooltip-size: 12px;
+    --oyiso-swatch-accent: #111827;
+    --oyiso-swatch-on-accent: #ffffff;
+    --oyiso-swatch-bg: #ffffff;
+    --oyiso-swatch-surface: #f8f9fb;
+    --oyiso-swatch-border: #d8dde6;
+    --oyiso-swatch-text: #111827;
+    --oyiso-swatch-muted: #64748b;
+    --oyiso-swatch-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --oyiso-swatch-font: inherit;
+}
+
+/* Completely hide native WC dropdown so clicking <label for="..."> never pops up an OS select menu */
+.oyiso-swatch-field {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.oyiso-swatch-field > select,
+.oyiso-swatch-native-select {
+    display: none !important;
+}
+
+/* Single product variations table: clean vertical (top label + bottom swatches) stacked layout */
+form.variations_form table.variations.oyiso-variations-table,
+form.variations_form table.variations:has(.oyiso-swatch-field) {
+    width: 100%;
+    border-collapse: collapse;
+    border: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table tbody,
+form.variations_form table.variations:has(.oyiso-swatch-field) tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+form.variations_form table.variations.oyiso-variations-table tr,
+form.variations_form table.variations:has(.oyiso-swatch-field) tr {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label),
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) {
+    display: block;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    vertical-align: baseline !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 5px;
+    margin: 0 !important;
+    cursor: default;
+    line-height: 1.4;
+}
+
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label > span,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label > span {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Suppress theme-injected colons (e.g. WoodMart label::after) so selected value never gets a trailing ":" */
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label::before,
+form.variations_form table.variations.oyiso-variations-table :is(th.label, td.label) label::after,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label::before,
+form.variations_form table.variations:has(.oyiso-swatch-field) :is(th.label, td.label) label::after {
+    content: none !important;
+    display: none !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table td.value,
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value {
+    display: block;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+/* Preserve theme styling on Clear button, align flush left when visible, and collapse completely when hidden */
+form.variations_form table.variations.oyiso-variations-table td.value > .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > .reset_variations {
+    display: inline-block;
+    margin-top: 8px;
+}
+
+form.variations_form table.variations.oyiso-variations-table td.value > :has(> .reset_variations),
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(> .reset_variations) {
+    margin-top: 8px;
+    margin-inline-start: 0 !important;
+    padding-inline-start: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations {
+    margin-inline-start: 0 !important;
+}
+
+form.variations_form table.variations.oyiso-variations-table:not(.oyiso-has-selection) .reset_variations,
+form.variations_form table.variations:has(.oyiso-swatch-field):not(.oyiso-has-selection) .reset_variations,
+form.variations_form table.variations.oyiso-variations-table .reset_variations[style*="hidden"],
+form.variations_form table.variations:has(.oyiso-swatch-field) .reset_variations[style*="hidden"],
+form.variations_form table.variations.oyiso-variations-table:not(.oyiso-has-selection) td.value > :has(> .reset_variations),
+form.variations_form table.variations:has(.oyiso-swatch-field):not(.oyiso-has-selection) td.value > :has(> .reset_variations),
+form.variations_form table.variations.oyiso-variations-table td.value > :has(> .reset_variations[style*="hidden"]),
+form.variations_form table.variations:has(.oyiso-swatch-field) td.value > :has(> .reset_variations[style*="hidden"]) {
+    display: none !important;
+}
+
+/* Single product attribute selected value inline beside attribute name */
+.oyiso-swatch-selected-label {
+    display: inline;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--oyiso-swatch-muted);
+}
+
+.oyiso-swatch-selected-label:empty {
+    display: none;
+}
+
+/* Swatches row container - theme-isolated baseline with 4px breathing room so outer focus halos never clip */
+.oyiso-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 4px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-family: var(--oyiso-swatch-font);
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.oyiso-swatches *,
+.oyiso-swatches *::before,
+.oyiso-swatches *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-swatches--card,
+.oyiso-swatches--card-inline {
+    gap: 6px;
+    margin: 0;
+    padding: 4px;
+}
+
+.oyiso-swatches--modal {
+    padding: 4px 0;
+}
+
+/* Base swatch button - defensive cross-theme reset + unified ring & media motion */
+.oyiso-swatches .oyiso-swatch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    font-family: var(--oyiso-swatch-font) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.25 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    text-decoration: none !important;
+    color: var(--oyiso-swatch-text) !important;
+    background: var(--oyiso-swatch-bg) !important;
+    border: 1px solid var(--oyiso-swatch-border) !important;
+    border-radius: var(--oyiso-swatch-radius) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 0 rgba(17, 24, 39, 0) !important;
+    outline: none;
+    float: none !important;
+    text-shadow: none !important;
+    cursor: pointer;
+    user-select: none;
+    vertical-align: middle;
+    -webkit-appearance: none;
+    appearance: none;
+    transition:
+        border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Crisp inner white separator on selected photo/color tiles so accent ring pops even over same-hue photos */
+.oyiso-swatches .oyiso-swatch--auto-image::before,
+.oyiso-swatches .oyiso-swatch--color::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.94);
+    opacity: 0;
+    transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Unselected hover: calm accent preview border + soft halo (no scale, no image zoom, no click bounce) */
+.oyiso-swatches .oyiso-swatch:hover:not(.is-selected, .oyiso-swatch--more):not(:disabled):not(.is-oos):not(.is-unavailable) {
+    border-color: rgba(17, 24, 39, 0.55) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 60%, var(--oyiso-swatch-border)) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px rgba(17, 24, 39, 0.1) !important;
+    box-shadow: 0 0 0 0 rgba(17, 24, 39, 0), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 12%, transparent) !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable),
+.oyiso-swatches .oyiso-swatch--image-label:hover:not(.is-selected):not(:disabled):not(.is-oos):not(.is-unavailable) {
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 6%, #ffffff) !important;
+    color: var(--oyiso-swatch-accent) !important;
+}
+
+.oyiso-swatches .oyiso-swatch:focus-visible {
+    outline: none !important;
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
+}
+
+/* Selected state: bold 2px solid accent ring + clear outer halo + inner white contrast edge; immutable on hover */
+.oyiso-swatches .oyiso-swatch.is-selected,
+.oyiso-swatches .oyiso-swatch.is-selected:hover,
+.oyiso-swatches .oyiso-swatch.is-selected:focus {
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--auto-image.is-selected::before,
+.oyiso-swatches .oyiso-swatch--color.is-selected::before {
+    opacity: 1;
+}
+
+.oyiso-swatches .oyiso-swatch--image-label.is-selected,
+.oyiso-swatches .oyiso-swatch--image-label.is-selected:hover,
+.oyiso-swatches .oyiso-swatch--image-label.is-selected:focus {
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 7%, #ffffff) !important;
+    color: var(--oyiso-swatch-accent) !important;
+}
+
+/* 1. Auto variation image swatch - strict 1:1 FULL BLEED, ZERO WHITE BORDER */
+.oyiso-swatches .oyiso-swatch--auto-image {
+    width: var(--oyiso-swatch-size) !important;
+    height: var(--oyiso-swatch-size) !important;
+    aspect-ratio: 1 / 1;
+    padding: 0 !important;
+    overflow: hidden;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+    background: var(--oyiso-swatch-surface) !important;
+}
+
+.oyiso-swatches--card .oyiso-swatch--auto-image,
+.oyiso-swatches--card-inline .oyiso-swatch--auto-image {
+    width: var(--oyiso-card-swatch-size) !important;
+    height: var(--oyiso-card-swatch-size) !important;
+}
+
+.oyiso-swatch__media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 0;
+    background: var(--oyiso-swatch-surface);
+    filter: brightness(1) contrast(1);
+    transition: filter 200ms var(--oyiso-swatch-ease), opacity 200ms ease;
+}
+
+.oyiso-swatches .oyiso-swatch__media img,
+.oyiso-swatches .oyiso-swatch__thumb img,
+.oyiso-swatch__media img,
+.oyiso-swatch__thumb img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    object-fit: cover !important;
+    box-shadow: none !important;
+}
+
+/* 2. Image + label swatch */
+.oyiso-swatches .oyiso-swatch--image-label {
+    max-width: 100%;
+    min-height: var(--oyiso-swatch-size);
+    padding: 3px 10px 3px 3px !important;
+    gap: 7px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3 !important;
+}
+
+.oyiso-swatch__thumb {
+    display: block;
+    width: calc(var(--oyiso-swatch-size) - 8px);
+    height: calc(var(--oyiso-swatch-size) - 8px);
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: max(0px, calc(var(--oyiso-swatch-radius) - 2px));
+    background: var(--oyiso-swatch-surface);
+}
+
+.oyiso-swatches--card .oyiso-swatch--image-label,
+.oyiso-swatches--card-inline .oyiso-swatch--image-label {
+    min-height: var(--oyiso-card-swatch-size);
+    max-width: 132px;
+    padding: 2px 8px 2px 2px !important;
+    gap: 5px;
+    font-size: 12px !important;
+    white-space: nowrap;
+}
+
+.oyiso-swatches--card .oyiso-swatch--image-label .oyiso-swatch__text,
+.oyiso-swatches--card-inline .oyiso-swatch--image-label .oyiso-swatch__text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oyiso-swatches--card .oyiso-swatch__thumb,
+.oyiso-swatches--card-inline .oyiso-swatch__thumb {
+    width: calc(var(--oyiso-card-swatch-size) - 6px);
+    height: calc(var(--oyiso-card-swatch-size) - 6px);
+}
+
+/* 3. Color swatch (single or dual split) - strict 1:1 full bleed */
+.oyiso-swatches .oyiso-swatch--color {
+    width: calc(var(--oyiso-swatch-size) - 4px) !important;
+    height: calc(var(--oyiso-swatch-size) - 4px) !important;
+    aspect-ratio: 1 / 1;
+    padding: 0 !important;
+    overflow: hidden;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+.oyiso-swatches--card .oyiso-swatch--color,
+.oyiso-swatches--card-inline .oyiso-swatch--color {
+    width: calc(var(--oyiso-card-swatch-size) - 2px) !important;
+    height: calc(var(--oyiso-card-swatch-size) - 2px) !important;
+}
+
+.oyiso-swatch__color {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: saturate(1) brightness(1);
+    transition: filter 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+/* 4. Text label pill */
+.oyiso-swatches .oyiso-swatch--label {
+    max-width: 100%;
+    min-height: calc(var(--oyiso-swatch-size) - 4px);
+    padding: 6px 12px !important;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.35 !important;
+}
+
+.oyiso-swatch--label .oyiso-swatch__text,
+.oyiso-swatch--image-label .oyiso-swatch__text {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.oyiso-swatches .oyiso-swatch--label.is-selected,
+.oyiso-swatches .oyiso-swatch--label.is-selected:hover,
+.oyiso-swatches .oyiso-swatch--label.is-selected:focus {
+    background: var(--oyiso-swatch-accent) !important;
+    color: var(--oyiso-swatch-on-accent) !important;
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 1px var(--oyiso-swatch-accent), 0 0 0 3.5px color-mix(in srgb, var(--oyiso-swatch-accent) 26%, transparent) !important;
+}
+
+.oyiso-swatches--card .oyiso-swatch--label,
+.oyiso-swatches--card-inline .oyiso-swatch--label {
+    min-height: var(--oyiso-card-swatch-size);
+    max-width: 112px;
+    padding: 3px 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+}
+
+.oyiso-swatches--card .oyiso-swatch--label .oyiso-swatch__text,
+.oyiso-swatches--card-inline .oyiso-swatch--label .oyiso-swatch__text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Overflow +N tile: exact height parity with adjacent swatches, crisp neutral tile with accent hover */
+.oyiso-swatches .oyiso-swatch--more {
+    width: auto !important;
+    min-width: var(--oyiso-swatch-size) !important;
+    height: var(--oyiso-swatch-size) !important;
+    padding: 0 7px !important;
+    white-space: nowrap !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    letter-spacing: -0.02em !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--oyiso-swatch-text) !important;
+    background: var(--oyiso-swatch-surface) !important;
+    border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+.oyiso-swatches--card .oyiso-swatch--more,
+.oyiso-swatches--card-inline .oyiso-swatch--more {
+    min-width: var(--oyiso-card-swatch-size) !important;
+    height: var(--oyiso-card-swatch-size) !important;
+    padding: 0 6px !important;
+    font-size: 12px !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more[aria-expanded="true"] {
+    padding: 0 9px !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more:hover:not(:disabled) {
+    background: rgba(15, 23, 42, 0.06) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 7%, var(--oyiso-swatch-bg)) !important;
+    border-color: rgba(15, 23, 42, 0.32) !important;
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 48%, var(--oyiso-swatch-border)) !important;
+    color: var(--oyiso-swatch-accent) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more:active:not(:disabled) {
+    background: rgba(15, 23, 42, 0.1) !important;
+    background: color-mix(in srgb, var(--oyiso-swatch-accent) 12%, var(--oyiso-swatch-bg)) !important;
+}
+
+.oyiso-swatches .oyiso-swatch--more:focus-visible {
+    outline: none !important;
+    border-color: var(--oyiso-swatch-accent) !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
+}
+
+/* Out-of-stock / unavailable states: dim inner media/text only so border & slash stay crisp */
+.oyiso-swatches .oyiso-swatch.is-oos,
+.oyiso-swatches .oyiso-swatch.is-unavailable {
+    background: #f1f5f9 !important;
+    border-color: rgba(15, 23, 42, 0.22) !important;
+}
+
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__media,
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__thumb,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__thumb,
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__color,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__color {
+    opacity: 0.42;
+    filter: grayscale(80%) contrast(0.92);
+}
+
+.oyiso-swatches .oyiso-swatch.is-oos .oyiso-swatch__text,
+.oyiso-swatches .oyiso-swatch.is-unavailable .oyiso-swatch__text {
+    color: #94a3b8 !important;
+}
+
+.oyiso-swatches .oyiso-swatch.is-unavailable {
+    cursor: not-allowed;
+}
+
+[data-oos-behavior="cross"] .oyiso-swatch--auto-image.is-oos::after,
+[data-oos-behavior="cross"] .oyiso-swatch--auto-image.is-unavailable::after,
+[data-oos-behavior="cross"] .oyiso-swatch--color.is-oos::after,
+[data-oos-behavior="cross"] .oyiso-swatch--color.is-unavailable::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom right,
+        transparent calc(50% - 2.4px),
+        rgba(255, 255, 255, 0.9) calc(50% - 1.9px),
+        rgba(255, 255, 255, 0.9) calc(50% - 1px),
+        rgba(15, 23, 42, 0.84) calc(50% - 0.9px),
+        rgba(15, 23, 42, 0.84) calc(50% + 0.9px),
+        rgba(255, 255, 255, 0.9) calc(50% + 1px),
+        rgba(255, 255, 255, 0.9) calc(50% + 1.9px),
+        transparent calc(50% + 2.4px)
+    );
+}
+
+[data-oos-behavior="cross"] .oyiso-swatch--label.is-oos .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--label.is-unavailable .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--image-label.is-oos .oyiso-swatch__text,
+[data-oos-behavior="cross"] .oyiso-swatch--image-label.is-unavailable .oyiso-swatch__text {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(15, 23, 42, 0.52);
+}
+
+[data-oos-behavior="hide"] .oyiso-swatch.is-oos,
+[data-oos-behavior="hide"] .oyiso-swatch.is-unavailable {
+    display: none !important;
+}
+
+.oyiso-swatches .oyiso-swatch.is-collapsed,
+.oyiso-swatches .oyiso-swatch.is-auto-hidden {
+    display: none !important;
+}
+
+@keyframes oyiso-auto-swatch-fallback {
+    to {
+        opacity: 1;
+    }
+}
+
+/* Reserve exact N-row height and suppress unmeasured first paint (0 CLS, 0 initial flash) */
+[data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card,
+[data-oyiso-auto-rows]:not([data-oyiso-auto-ready="1"]) > .oyiso-swatches--card-inline {
+    max-height: calc(
+        var(--oyiso-card-swatch-size) * var(--oyiso-auto-rows, 1)
+        + 6px * (var(--oyiso-auto-rows, 1) - 1)
+        + 8px
+    );
+    overflow: hidden;
+    opacity: 0;
+    animation: oyiso-auto-swatch-fallback 0s linear 400ms forwards;
+}
+
+[data-oyiso-auto-rows][data-oyiso-auto-ready="1"] > .oyiso-swatches--card,
+[data-oyiso-auto-rows][data-oyiso-auto-ready="1"] > .oyiso-swatches--card-inline {
+    opacity: 1;
+    animation: none;
+}
+
+/* Product card wrapper - full-width block, inherits theme card alignment (never set flex-basis on base so column flex cards stay auto-height) */
+.oyiso-card-swatches {
+    display: block;
+    width: 100%;
+    margin: 4px 0 6px;
+    padding: 0;
+    text-align: inherit;
+    box-sizing: border-box;
+    font-family: var(--oyiso-swatch-font);
+}
+
+.oyiso-swatches--card {
+    display: inline-flex;
+    vertical-align: top;
+}
+
+/* Break onto a dedicated full-width row when themes wrap price + hook in a flex row (e.g. WoodMart .wrap-price) */
+:is(.wrap-price, .wd-price-wrap):has(> .oyiso-card-swatches) {
+    flex-wrap: wrap !important;
+}
+
+:is(.wrap-price, .wd-price-wrap) > .oyiso-card-swatches {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    margin: 4px 0 2px !important;
+}
+
+.wd-product.wd-hover-alt .swap-wrapp:has(.oyiso-card-swatches) {
+    height: auto !important;
+    overflow: visible !important;
+}
+
+.oyiso-card-swatches--inline {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+}
+
+.oyiso-card-swatches__row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oyiso-card-swatches__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.oyiso-card-swatches__label {
+    color: var(--oyiso-swatch-muted);
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.oyiso-card-swatches__selected {
+    color: var(--oyiso-swatch-text);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ==========================================================================
+   Body-level Floating Tooltip (global fluid morph: position + width/height + text cross-fade)
+   ========================================================================== */
+.oyiso-swatch-tooltip,
+.oyiso-swatch-tooltip-sizer {
+    font-family: var(--oyiso-swatch-font);
+    font-size: var(--oyiso-swatch-tooltip-size);
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-transform: none;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    box-sizing: border-box;
+}
+
+.oyiso-swatch-tooltip-sizer {
+    position: fixed;
+    top: -9999px;
+    left: -9999px;
+    visibility: hidden;
+    pointer-events: none;
+    padding: 6px 10px;
+    width: max-content;
+    max-width: min(260px, calc(100vw - 16px));
+}
+
+.oyiso-swatch-tooltip {
+    --oyiso-tip-x: 0px;
+    --oyiso-tip-y: 0px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 170020;
+    padding: 0;
+    border-radius: 6px;
+    background: #111827;
+    color: #ffffff;
+    overflow: hidden;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transform: translate3d(var(--oyiso-tip-x), calc(var(--oyiso-tip-y) + 5px), 0) scale(0.96);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+    transition:
+        opacity 150ms ease,
+        transform 220ms var(--oyiso-swatch-ease),
+        width 220ms var(--oyiso-swatch-ease),
+        height 220ms var(--oyiso-swatch-ease),
+        visibility 0ms linear 180ms;
+    will-change: transform, width, height, opacity;
+}
+
+.oyiso-swatch-tooltip__text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    padding: 6px 10px;
+    box-sizing: border-box;
+    transform: translate3d(-50%, -50%, 0);
+    opacity: 1;
+    filter: blur(0px);
+    transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms,
+        filter 160ms cubic-bezier(0.22, 1, 0.36, 1) 35ms;
+    will-change: opacity, filter;
+}
+
+.oyiso-swatch-tooltip__text.is-entering {
+    opacity: 0;
+    filter: blur(2px);
+}
+
+.oyiso-swatch-tooltip__text.is-leaving {
+    opacity: 0;
+    filter: blur(2px);
+    transition: opacity 105ms ease-out, filter 105ms ease-out;
+}
+
+.oyiso-swatch-tooltip.is-instant,
+.oyiso-swatch-tooltip.is-instant .oyiso-swatch-tooltip__text {
+    transition: none !important;
+}
+
+.oyiso-swatch-tooltip.is-visible {
+    visibility: visible;
+    opacity: 1;
+    transform: translate3d(var(--oyiso-tip-x), var(--oyiso-tip-y), 0) scale(1);
+    transition:
+        opacity 150ms ease,
+        transform 220ms var(--oyiso-swatch-ease),
+        width 220ms var(--oyiso-swatch-ease),
+        height 220ms var(--oyiso-swatch-ease),
+        visibility 0ms;
+}
+
+/* ==========================================================================
+   Quick-Select Modal / Mobile Bottom Sheet - Strict Cross-Theme Isolation
+   ========================================================================== */
+.oyiso-swatch-modal {
+    position: fixed;
+    top: var(--oyiso-modal-top, 0px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 170010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    font-family: var(--oyiso-swatch-font);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--oyiso-swatch-text);
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 220ms;
+}
+
+.oyiso-swatch-modal *,
+.oyiso-swatch-modal *::before,
+.oyiso-swatch-modal *::after {
+    box-sizing: border-box;
+}
+
+.oyiso-swatch-modal.is-open {
+    visibility: visible;
+    pointer-events: auto;
+    transition: visibility 0ms;
+}
+
+.oyiso-swatch-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.36);
+    opacity: 0;
+    transition: opacity 220ms var(--oyiso-swatch-ease);
+}
+
+.oyiso-swatch-modal.is-open .oyiso-swatch-modal__backdrop {
+    opacity: 1;
+}
+
+.oyiso-swatch-modal__dialog {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 460px;
+    max-height: 86vh;
+    max-height: 86dvh;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    color: var(--oyiso-swatch-text);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 12px;
+    box-shadow: 0 22px 48px -12px rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+    transition:
+        opacity 200ms ease,
+        transform 240ms var(--oyiso-swatch-ease);
+}
+
+.oyiso-swatch-modal__dialog:focus {
+    outline: none;
+}
+
+.oyiso-swatch-modal.is-open .oyiso-swatch-modal__dialog {
+    opacity: 1;
+    /* An idle transform rounds the moving dialog and its contents on separate pixel grids. */
+    transform: none;
+}
+
+.oyiso-swatch-modal__handle {
+    display: none;
+}
+
+/* Header - top-aligned editorial layout */
+.oyiso-swatch-modal__header {
+    display: flex;
+    align-items: flex-start;
+    flex-shrink: 0;
+    gap: 14px;
+    padding: 18px;
+    border-bottom: 1px solid #eef0f4;
+    background: #ffffff;
+    transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-swatch-modal__thumb {
+    display: block;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: var(--oyiso-swatch-surface);
+    overflow: hidden;
+    text-decoration: none !important;
+    outline: none;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+a.oyiso-swatch-modal__thumb:hover {
+    border-color: color-mix(in srgb, var(--oyiso-swatch-accent) 45%, rgba(15, 23, 42, 0.14));
+}
+
+a.oyiso-swatch-modal__thumb:focus-visible {
+    border-color: var(--oyiso-swatch-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
+}
+
+.oyiso-swatch-modal__thumb img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    object-fit: cover !important;
+    transition: opacity 150ms ease;
+}
+
+.oyiso-swatch-modal__thumb img.is-swapping {
+    opacity: 0.55;
+}
+
+.oyiso-swatch-modal__meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 1px;
+}
+
+.oyiso-swatch-modal__title {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-family: var(--oyiso-swatch-font) !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    color: var(--oyiso-swatch-text) !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.oyiso-swatch-modal__title a {
+    color: inherit !important;
+    text-decoration: none !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 4px;
+    outline: none;
+    transition: color 160ms ease;
+}
+
+.oyiso-swatch-modal__title-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: -0.16em;
+    margin-inline-start: 4px;
+    color: var(--oyiso-swatch-muted);
+    opacity: 0.78;
+    transition: color 180ms ease, opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-swatch-modal__title a:hover {
+    color: var(--oyiso-swatch-accent) !important;
+    text-decoration: none !important;
+}
+
+.oyiso-swatch-modal__title a:hover .oyiso-swatch-modal__title-arrow,
+.oyiso-swatch-modal__title a:focus-visible .oyiso-swatch-modal__title-arrow {
+    color: var(--oyiso-swatch-accent);
+    opacity: 1;
+    transform: translate(1.5px, -1.5px);
+}
+
+.oyiso-swatch-modal__title a:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
+}
+
+.oyiso-swatch-modal__price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 22px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    color: var(--oyiso-swatch-text);
+}
+
+.oyiso-swatch-modal__price,
+.oyiso-swatch-modal__price .woocommerce-Price-amount,
+.oyiso-swatch-modal__price ins .woocommerce-Price-amount {
+    color: var(--oyiso-swatch-accent) !important;
+}
+
+.oyiso-swatch-modal__price del,
+.oyiso-swatch-modal__price del .woocommerce-Price-amount {
+    margin-right: 4px;
+    font-size: 13px;
+    font-weight: 400;
+    color: #94a3b8 !important;
+    opacity: 1;
+}
+
+.oyiso-swatch-modal__price ins {
+    text-decoration: none;
+    background: transparent;
+    color: inherit;
+}
+
+.oyiso-swatch-modal__stock {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.oyiso-swatch-modal__stock:empty {
+    display: none;
+}
+
+.oyiso-swatch-modal__stock.is-oos {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.oyiso-swatch-modal__sku {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--oyiso-swatch-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.oyiso-swatch-modal__sku:empty {
+    display: none;
+}
+
+.oyiso-swatch-modal__close {
+    flex-shrink: 0;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    max-width: 32px !important;
+    max-height: 32px !important;
+    aspect-ratio: 1 / 1;
+    margin: -4px -6px 0 0 !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--oyiso-swatch-muted) !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-swatch-modal__close svg,
+.oyiso-swatch-qty__icon,
+.oyiso-swatch-btn-icon,
+.oyiso-swatch-toast__close svg {
+    fill: none !important;
+    stroke: currentColor !important;
+}
+
+.oyiso-swatch-modal__close:hover {
+    background: #f1f5f9 !important;
+    color: var(--oyiso-swatch-text) !important;
+    transform: none !important;
+}
+
+.oyiso-swatch-modal__close:active {
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-modal__close:focus-visible {
+    outline: none !important;
+    background: #f1f5f9 !important;
+    color: var(--oyiso-swatch-text) !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent) !important;
+}
+
+/* Body (OverlayScrollbars v2 host with graceful native fallback) */
+.oyiso-swatch-modal__body {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    background: #ffffff;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.36) transparent;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar {
+    width: 10px;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: rgba(100, 116, 139, 0.34);
+    background-clip: content-box;
+}
+
+.oyiso-swatch-modal__body::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.56);
+}
+
+.oyiso-swatch-modal__body [data-overlayscrollbars-viewport] {
+    overscroll-behavior-y: contain;
+}
+
+/* Only the overflowing viewport needs a scroll container during a height transition. */
+.oyiso-swatch-modal__body[data-overlayscrollbars~="host"] {
+    overflow: clip !important; /* Override the library's overflow: hidden !important on the host. */
+}
+
+.oyiso-swatch-modal__body.has-no-overflow,
+.oyiso-swatch-modal__body [data-overlayscrollbars-viewport~="overflowXHidden"][data-overlayscrollbars-viewport~="overflowYHidden"] {
+    overflow: clip;
+}
+
+.oyiso-swatch-modal__body-inner {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+/* Unified sleek OverlayScrollbars pill theme matching admin settings */
+.os-theme-oyiso-swatch {
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: rgba(100, 116, 139, 0.34);
+    --os-handle-bg-hover: rgba(100, 116, 139, 0.56);
+    --os-handle-bg-active: rgba(71, 85, 105, 0.72);
+    --os-handle-min-size: 32px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}
+
+.oyiso-swatch-modal__group {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+}
+
+.oyiso-swatch-modal__group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 20px;
+    font-size: 13px;
+    line-height: 1.4;
+    transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oyiso-swatch-modal__group-label {
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--oyiso-swatch-text);
+    flex-shrink: 0;
+}
+
+.oyiso-swatch-modal__group-val {
+    color: var(--oyiso-swatch-muted);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.oyiso-swatch-modal__error {
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.oyiso-swatch-modal__error:empty {
+    display: none;
+}
+
+.oyiso-swatch-modal__loading {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--oyiso-swatch-muted);
+    font-size: 13px;
+}
+
+/* Footer */
+.oyiso-swatch-modal__footer {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 18px;
+    border-top: 1px solid #eef0f4;
+    background: var(--oyiso-swatch-surface);
+}
+
+.oyiso-swatch-qty {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 3px;
+    border: 1px solid var(--oyiso-swatch-border);
+    border-radius: 6px;
+    background: #ffffff;
+    flex-shrink: 0;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-swatch-qty:focus-within {
+    border-color: var(--oyiso-swatch-accent);
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 22%, transparent);
+}
+
+.oyiso-swatch-qty__btn {
+    width: 32px !important;
+    height: 32px !important;
+    aspect-ratio: 1 / 1;
+    flex: 0 0 32px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    color: var(--oyiso-swatch-text) !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, transform 100ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
+
+.oyiso-swatch-qty__icon {
+    display: block;
+    flex: none;
+    pointer-events: none;
+}
+
+.oyiso-swatch-qty__btn:hover:not(:disabled) {
+    background: #f1f5f9 !important;
+    transform: none !important;
+}
+
+.oyiso-swatch-qty__btn:active:not(:disabled) {
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-qty__btn:focus-visible {
+    outline: none !important;
+    background: #f1f5f9 !important;
+    box-shadow: 0 0 0 2px rgba(17, 24, 39, 0.18) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--oyiso-swatch-accent) 32%, transparent) !important;
+}
+
+.oyiso-swatch-qty__btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.oyiso-swatch-modal .oyiso-swatch-qty__val {
+    width: 40px !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    text-align: center !important;
+    font-family: var(--oyiso-swatch-font) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 32px !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--oyiso-swatch-text) !important;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.oyiso-swatch-modal .oyiso-swatch-qty__val::-webkit-outer-spin-button,
+.oyiso-swatch-modal .oyiso-swatch-qty__val::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.oyiso-swatch-modal__submit {
+    flex: 1;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 18px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: var(--oyiso-swatch-accent) !important;
+    color: var(--oyiso-swatch-on-accent) !important;
+    font-family: var(--oyiso-swatch-font) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    text-shadow: none !important;
+    float: none !important;
+    box-shadow: none !important;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+    transition: filter 150ms ease, opacity 150ms ease, transform 110ms var(--oyiso-swatch-ease), box-shadow 140ms ease;
+}
+
+.oyiso-swatch-btn-icon {
+    flex-shrink: 0;
+    display: block;
+}
+
+.oyiso-swatch-spinner {
+    animation: oyisoSwatchSpin 720ms linear infinite;
+}
+
+@keyframes oyisoSwatchSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.oyiso-swatch-modal__submit.is-loading {
+    opacity: 0.85;
+    cursor: wait;
+}
+
+.oyiso-swatch-modal__submit:hover:not(:disabled) {
+    filter: brightness(0.92);
+    transform: none !important;
+}
+
+.oyiso-swatch-modal__submit:active:not(:disabled) {
+    transform: scale(0.985) !important;
+}
+
+.oyiso-swatch-modal__submit:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.2) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--oyiso-swatch-accent) 30%, transparent) !important;
+}
+
+.oyiso-swatch-modal__submit:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+/* Subtle bottom toast - theme-isolated */
+.oyiso-swatch-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    z-index: 170015;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #111827;
+    color: #ffffff;
+    font-family: var(--oyiso-swatch-font);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: normal;
+    text-transform: none;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(-50%, 8px, 0);
+    transition: opacity 180ms ease, transform 200ms var(--oyiso-swatch-ease), visibility 0ms linear 180ms;
+}
+
+.oyiso-swatch-toast.is-visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate3d(-50%, 0, 0);
+    transition: opacity 180ms ease, transform 200ms var(--oyiso-swatch-ease), visibility 0ms;
+}
+
+.oyiso-swatch-toast a {
+    color: #93c5fd !important;
+    text-decoration: underline !important;
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 4px;
+    outline: none;
+}
+
+.oyiso-swatch-toast a:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.45) !important;
+}
+
+.oyiso-swatch-toast__close {
+    flex-shrink: 0;
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    min-height: 24px !important;
+    max-width: 24px !important;
+    max-height: 24px !important;
+    aspect-ratio: 1 / 1;
+    margin: -3px -5px -3px -2px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    border-radius: 5px !important;
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.oyiso-swatch-toast__close svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+}
+
+.oyiso-swatch-toast__close:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    transform: none !important;
+}
+
+.oyiso-swatch-toast__close:active {
+    transform: scale(0.92) !important;
+}
+
+.oyiso-swatch-toast__close:focus-visible {
+    outline: none !important;
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.45) !important;
+}
+
+/* Mobile bottom sheet (< 640px) */
+@media (max-width: 639px) {
+    .oyiso-swatch-modal {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .oyiso-swatch-modal__dialog {
+        max-width: none;
+        max-height: calc(88vh + 48px);
+        max-height: calc(88dvh + 48px);
+        border-radius: 12px 12px 0 0;
+        border-bottom: 0;
+        padding-bottom: 48px;
+        margin-bottom: -48px;
+        background: var(--oyiso-swatch-surface);
+        transform: translate3d(0, 100%, 0);
+        transition:
+            transform 260ms var(--oyiso-swatch-ease),
+            opacity 200ms ease;
+    }
+
+    .oyiso-swatch-modal__footer {
+        padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .oyiso-swatch-modal__dialog.is-dragging,
+    .oyiso-swatch-modal__backdrop.is-dragging {
+        transition: none !important;
+    }
+
+    .oyiso-swatch-modal__handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 10px 0 2px;
+        margin: 0;
+        background: #ffffff;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        flex-shrink: 0;
+    }
+
+    .oyiso-swatch-modal__handle::before {
+        content: "";
+        display: block;
+        width: 36px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        transition: background-color 150ms ease, width 150ms ease;
+    }
+
+    .oyiso-swatch-modal__handle:active {
+        cursor: grabbing;
+    }
+
+    .oyiso-swatch-modal__handle:active::before,
+    .oyiso-swatch-modal__dialog.is-dragging .oyiso-swatch-modal__handle::before {
+        width: 44px;
+        background: #94a3b8;
+    }
+
+    .oyiso-swatch-modal__header {
+        touch-action: none;
+    }
+}
+
+html.oyiso-swatch-scroll-lock {
+    overflow-y: scroll !important;
+    height: auto !important;
+    min-height: 0 !important;
+}
+
+html.oyiso-swatch-scroll-lock body {
+    position: fixed !important;
+    top: var(--oyiso-lock-top, 0px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+}
+
+html.oyiso-swatch-scroll-lock.oyiso-swatch-adminbar-abs #wpadminbar {
+    top: var(--oyiso-adminbar-offset, 0px) !important;
+}
+
+html.oyiso-swatch-scroll-lock-no-bar {
+    overflow: hidden !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oyiso-swatches .oyiso-swatch,
+    .oyiso-swatches .oyiso-swatch--auto-image::before,
+    .oyiso-swatches .oyiso-swatch--color::before,
+    .oyiso-swatch__media,
+    .oyiso-swatch__color,
+    .oyiso-swatch-tooltip,
+    .oyiso-swatch-tooltip__text,
+    .oyiso-swatch-modal,
+    .oyiso-swatch-modal__backdrop,
+    .oyiso-swatch-modal__dialog,
+    .oyiso-swatch-modal__header,
+    .oyiso-swatch-modal__group-head,
+    .oyiso-swatch-modal__thumb img,
+    .oyiso-swatch-modal__title a,
+    .oyiso-swatch-modal__title-arrow,
+    .oyiso-swatch-modal__close,
+    .oyiso-swatch-qty,
+    .oyiso-swatch-qty__btn,
+    .oyiso-swatch-modal__submit,
+    .oyiso-swatch-modal__handle::before,
+    .oyiso-swatch-toast,
+    .oyiso-swatch-toast__close {
+        transition-duration: 0.01ms !important;
+    }
+
+    .oyiso-swatch-spinner {
+        animation: none !important;
+    }
+}

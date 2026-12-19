@@ -89,13 +89,22 @@ final class Oyiso_WC_Checkout_Protection
                     return self::error();
                 }
             }
+            foreach ($address as $fieldKey => $fieldVal) {
+                if (is_string($fieldKey) && str_starts_with($fieldKey, 'oyiso-checkout/')) {
+                    if (self::invalidValue($fieldVal, self::FIELD_MAX_BYTES)) {
+                        return self::error();
+                    }
+                }
+            }
         }
 
         $additional = $request->get_param('additional_fields');
         if (is_array($additional)) {
-            foreach (['oyiso-checkout/street', 'oyiso-checkout/house-number'] as $field) {
-                if (self::invalidValue($additional[$field] ?? null, self::FIELD_MAX_BYTES)) {
-                    return self::error();
+            foreach ($additional as $fieldKey => $fieldVal) {
+                if (is_string($fieldKey) && str_starts_with($fieldKey, 'oyiso-checkout/')) {
+                    if (self::invalidValue($fieldVal, self::FIELD_MAX_BYTES)) {
+                        return self::error();
+                    }
                 }
             }
         }
@@ -113,6 +122,20 @@ final class Oyiso_WC_Checkout_Protection
         foreach (['billing', 'shipping'] as $group) {
             foreach (self::ADDRESS_FIELDS as $field) {
                 if (self::invalidValue($data[$group . '_' . $field] ?? null, self::FIELD_MAX_BYTES)) {
+                    return true;
+                }
+            }
+        }
+        foreach ($data as $key => $val) {
+            if (!is_string($key)) {
+                continue;
+            }
+            if (
+                str_starts_with($key, 'oyiso_cf_')
+                || str_starts_with($key, 'billing_oyiso_cf_')
+                || str_starts_with($key, 'shipping_oyiso_cf_')
+            ) {
+                if (self::invalidValue($val, self::FIELD_MAX_BYTES)) {
                     return true;
                 }
             }
@@ -167,7 +190,7 @@ final class Oyiso_WC_Checkout_Protection
 
     private static function message(): string
     {
-        return __('Please check your contact details, address and order notes, then try again.', 'oyiso');
+        return oyiso_t('Please check your contact details, address and order notes, then try again.');
     }
 
     private static function error(): WP_Error

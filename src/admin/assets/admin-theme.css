@@ -1,79 +1,389 @@
-:root {
-    --oyiso-color-accent: #e5702a;
-    --oyiso-color-primary: #bf5316;
-    --oyiso-color-primary-hover: #a8440d;
-    --oyiso-color-primary-soft: #fff4ec;
-    --oyiso-color-accent-border: #edc5a9;
+/* Capture WordPress's active palette before scoping it to plugin controls. */
+body {
+    --oyiso-admin-theme-color: var(--oyiso-custom-primary, var(--wp-admin-theme-color, #3858e9));
+    --oyiso-admin-theme-color-rgb: var(--wp-admin-theme-color--rgb, 56, 88, 233);
+    --oyiso-admin-theme-color-darker-10: var(--oyiso-custom-primary-hover, var(--wp-admin-theme-color-darker-10, #2145e6));
+    --oyiso-admin-theme-color-darker-20: var(--oyiso-custom-primary-active, var(--wp-admin-theme-color-darker-20, #183ad6));
+    --oyiso-color-primary: var(--oyiso-admin-theme-color);
+    --oyiso-color-accent: var(--oyiso-admin-theme-color);
+    --oyiso-color-primary-hover: var(--oyiso-admin-theme-color-darker-10);
+    --oyiso-color-primary-active: var(--oyiso-admin-theme-color-darker-20);
+    --oyiso-color-primary-soft: var(--oyiso-custom-primary-soft, color-mix(in srgb, var(--oyiso-color-primary) 6%, #fff));
+    --oyiso-color-accent-border: color-mix(in srgb, var(--oyiso-color-primary) 25%, #fff);
+    --oyiso-ring: rgba(56, 88, 233, 0.22);
+    --oyiso-ring: var(--oyiso-custom-ring, color-mix(in srgb, var(--oyiso-color-primary) 22%, transparent));
+    --oyiso-radius-xs: 5px;
+    --oyiso-radius-sm: 6px;
+    --oyiso-radius-md: 8px;
+    --oyiso-radius-lg: 10px;
+    --oyiso-radius-xl: 12px;
+    --oyiso-radius-pill: 999px;
+    --oyiso-modal-backdrop: rgba(0, 0, 0, 0.36);
+    --oyiso-scrollbar-thumb: rgba(100, 116, 139, 0.34);
+    --oyiso-scrollbar-thumb-hover: rgba(100, 116, 139, 0.56);
+    --oyiso-scrollbar-thumb-active: rgba(71, 85, 105, 0.72);
+}
+
+/* Unified OverlayScrollbars theme across all admin pages & portals (3px + 6px thumb + 3px = 12px) */
+.os-theme-oyiso {
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
+    --os-padding-axis: 4px;
+    --os-track-border-radius: 999px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    --os-handle-bg-hover: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    --os-handle-bg-active: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    --os-handle-min-size: 36px;
+    --os-handle-perpendicular-size: 6px;
+    --os-handle-perpendicular-size-hover: 6px;
+    --os-handle-perpendicular-size-active: 6px;
+    --os-handle-interactive-area-offset: 4px;
+    box-sizing: border-box;
+}
+
+[data-oyiso-native-scroll] {
+    overflow: hidden;
+}
+
+/* Match desktop native scrollbars inside Oyiso admin modals, panels, and textareas to .os-theme-oyiso;
+   mobile & touch viewports keep pure OS native overlay scrollbars untouched. */
+@media (min-width: 783px) and (pointer: fine) {
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-track,
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34));
+    background-clip: content-box;
+    min-height: 36px;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-thumb:hover {
+    background: var(--oyiso-scrollbar-thumb-hover, rgba(100, 116, 139, 0.56));
+    background-clip: content-box;
+}
+
+:is(
+    .oyiso-settings,
+    .oyiso-settings-dialog,
+    .oyiso-confirm-dialog,
+    .oyiso-archive-modal,
+    .oyiso-admin-update-modal,
+    #oyiso-agent-panel,
+    .oyiso-agent-file-preview,
+    .oyiso-wc-modal-popup,
+    .oyiso-agent-provider-dialog,
+    .oyiso-agent-model-dialog
+) :is(
+    textarea,
+    .oyiso-wc-modal-body,
+    .oyiso-wc-vim-thumbs,
+    .oyiso-settings-dialog-body,
+    .oyiso-confirm-dialog__body,
+    .oyiso-agent-provider-dialog-body,
+    .oyiso-agent-order-preview,
+    .oyiso-agent-file-preview-content,
+    .oyiso-agent-attachments,
+    .oyiso-agent-scroll,
+    .oyiso-agent-markdown-table,
+    .oyiso-agent-diff-columns pre,
+    .oyiso-agent-message-content pre,
+    .oyiso-agent-mcp-result,
+    .oyiso-agent-notice,
+    .oyiso-agent-table-wrap,
+    .oyiso-rest-api-group-body
+)::-webkit-scrollbar-thumb:active {
+    background: var(--oyiso-scrollbar-thumb-active, rgba(71, 85, 105, 0.72));
+    background-clip: content-box;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    :is(
+        .oyiso-settings,
+        .oyiso-settings-dialog,
+        .oyiso-confirm-dialog,
+        .oyiso-archive-modal,
+        .oyiso-admin-update-modal,
+        #oyiso-agent-panel,
+        .oyiso-agent-file-preview,
+        .oyiso-wc-modal-popup,
+        .oyiso-agent-provider-dialog,
+        .oyiso-agent-model-dialog
+    ) :is(
+        textarea,
+        .oyiso-wc-modal-body,
+        .oyiso-wc-vim-thumbs,
+        .oyiso-settings-dialog-body,
+        .oyiso-confirm-dialog__body,
+        .oyiso-agent-provider-dialog-body,
+        .oyiso-agent-order-preview,
+        .oyiso-agent-file-preview-content,
+        .oyiso-agent-attachments,
+        .oyiso-agent-scroll,
+        .oyiso-agent-markdown-table,
+        .oyiso-agent-diff-columns pre,
+        .oyiso-agent-message-content pre,
+        .oyiso-agent-mcp-result,
+        .oyiso-agent-notice,
+        .oyiso-agent-table-wrap,
+        .oyiso-rest-api-group-body
+    ) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--oyiso-scrollbar-thumb, rgba(100, 116, 139, 0.34)) transparent;
+    }
+}
 }
 
 /* Scope WordPress control colors to Oyiso's own settings and dialogs. */
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) {
+:is(.oyiso-settings, .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-vi-inline, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview, .oyiso-wc-modal-popup) {
     --wp-admin-theme-color: var(--oyiso-color-primary);
-    --wp-admin-theme-color--rgb: 191, 83, 22;
+    --wp-admin-theme-color--rgb: var(--oyiso-admin-theme-color-rgb);
     --wp-admin-theme-color-darker-10: var(--oyiso-color-primary-hover);
-    --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-hover);
+    --wp-admin-theme-color-darker-20: var(--oyiso-color-primary-active);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) .button:not(.button-primary, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
-    color: var(--oyiso-color-primary);
-    border-color: var(--oyiso-color-primary);
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+    color: #141926;
+    border-color: #d4deec;
     background: #fff;
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) .button:not(.button-primary, .csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
-    color: var(--oyiso-color-primary-hover);
-    border-color: var(--oyiso-color-primary-hover);
-    background: var(--oyiso-color-primary-soft);
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.button-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+    color: #141926;
+    border-color: #bdc9de;
+    background: #f7f9fc;
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) .button-primary:not(.csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled) {
     color: #fff;
-    border-color: var(--oyiso-color-primary);
+    border-color: transparent;
     background: var(--oyiso-color-primary);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) .button-primary:not(.csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
+:is(.oyiso-settings, .oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button-primary:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):is(:hover, :focus-visible) {
     color: #fff;
-    border-color: var(--oyiso-color-primary-hover);
+    border-color: transparent;
     background: var(--oyiso-color-primary-hover);
 }
 
-:is(.csf-options[data-unique="oyiso"], .oyiso-archive-modal, .oyiso-admin-update-modal, .oyiso-qa-modal-backdrop, .oyiso-vim-backdrop, .oyiso-vi-inline) .button:not(.csf-warning-primary, .oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
-    /* CSF suppresses header-button focus outlines with !important. */
-    outline: 2px solid var(--oyiso-color-primary) !important;
-    outline-offset: 2px;
-    box-shadow: none;
+:is(.oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus:not(:focus-visible) {
+    outline: none;
 }
 
-.csf-options[data-unique="oyiso"] :is(.csf-desc-text, .csf-submessage, .csf-before-text, .csf-after-text, .csf-field-callback) a:not(.button) {
+:is(.oyiso-agent-panel, .oyiso-confirm-dialog, .oyiso-agent-file-preview) .button:not(.oyiso-button-danger, .oyiso-archive-danger, :disabled, .disabled):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
+}
+
+.oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button) {
     color: var(--oyiso-color-primary);
+    transition: color 150ms ease;
 }
 
-.csf-options[data-unique="oyiso"] :is(.csf-desc-text, .csf-submessage, .csf-before-text, .csf-after-text, .csf-field-callback) a:not(.button):hover {
+.oyiso-settings :is(.oyiso-setting-description, .oyiso-setting-after, .oyiso-setting-callback) a:not(.button):hover {
     color: var(--oyiso-color-primary-hover);
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="search"], input[type="email"], textarea, select):focus {
+.oyiso-settings :is(input[type="text"], input[type="password"], input[type="url"], input[type="number"], input[type="search"], input[type="email"], textarea, select):focus {
     border-color: var(--oyiso-color-primary);
     outline: none;
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="checkbox"], input[type="radio"]) {
+.oyiso-settings :is(input[type="checkbox"], input[type="radio"]) {
     accent-color: var(--oyiso-color-primary);
 }
 
-.csf-options[data-unique="oyiso"] :is(input[type="checkbox"], input[type="radio"]):focus {
+.oyiso-settings :is(input[type="checkbox"], input[type="radio"]):focus {
     border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
-}
-
-.csf-options[data-unique="oyiso"] .chosen-container-active :is(.chosen-single, .chosen-choices) {
-    border-color: var(--oyiso-color-primary);
-    box-shadow: 0 0 0 1px var(--oyiso-color-primary);
-}
-
-.csf-options[data-unique="oyiso"] .chosen-container .chosen-results li.highlighted {
-    color: #fff;
-    background: var(--oyiso-color-primary);
+    box-shadow: 0 0 0 3px var(--oyiso-ring, rgba(56, 88, 233, 0.22));
 }

@@ -96,8 +96,11 @@ final class Oyiso_Comments_Protection
         }
     }
 
-    public function removeSupport(string $postType): void
+    public function removeSupport(mixed $postType): void
     {
+        if (!is_string($postType) || $postType === '') {
+            return;
+        }
         if ($this->disabledType($postType)) {
             // Keep disabled types selectable after their editor support has been removed.
             if (post_type_supports($postType, 'comments')) {
@@ -108,15 +111,16 @@ final class Oyiso_Comments_Protection
         }
     }
 
-    public function commentsOpen(bool $open, int $postId): bool
+    public function commentsOpen(mixed $open, mixed $postId = 0): bool
     {
-        return $this->disabledPost($postId) ? false : $open;
+        $isOpen = (bool) $open;
+        return $this->disabledPost(self::postId($postId)) ? false : $isOpen;
     }
 
-    /** @param array<string, mixed> $data */
-    public function approveComment(int|string|WP_Error $approved, array $data): int|string|WP_Error
+    /** @param mixed $data */
+    public function approveComment(mixed $approved, mixed $data = []): mixed
     {
-        if ($approved instanceof WP_Error || ($data['comment_type'] ?? '') === 'order_note') {
+        if ($approved instanceof WP_Error || !is_array($data) || ($data['comment_type'] ?? '') === 'order_note') {
             return $approved;
         }
         if ($this->disabledPost(self::postId($data['comment_post_ID'] ?? null))) {
@@ -152,22 +156,24 @@ final class Oyiso_Comments_Protection
         return $methods;
     }
 
-    /**
-     * @param array<WP_Comment> $comments
-     * @return array<WP_Comment>
-     */
-    public function commentsArray(array $comments, int $postId): array
+    public function commentsArray(mixed $comments, mixed $postId = 0): mixed
     {
-        return $this->hideExisting() && $this->disabledPost($postId) ? [] : $comments;
+        if (!is_array($comments)) {
+            return $comments;
+        }
+        return $this->hideExisting() && $this->disabledPost(self::postId($postId)) ? [] : $comments;
     }
 
-    public function commentCount(int|string $count, int $postId): int|string
+    public function commentCount(mixed $count, mixed $postId = 0): mixed
     {
-        return $this->hideExisting() && $this->disabledPost($postId) ? 0 : $count;
+        return $this->hideExisting() && $this->disabledPost(self::postId($postId)) ? 0 : $count;
     }
 
-    public function commentsTemplate(string $template): string
+    public function commentsTemplate(mixed $template): mixed
     {
+        if (!is_string($template)) {
+            return $template;
+        }
         return $this->hideExisting() && $this->disabledPost((int) get_the_ID())
             ? __DIR__ . '/comments-empty.php' : $template;
     }
@@ -201,13 +207,9 @@ final class Oyiso_Comments_Protection
         return $clauses;
     }
 
-    /**
-     * @param array<int, int>|int|string $value
-     * @return array<int, int>|int|string
-     */
-    public function productReviewData(array|int|string $value, WC_Product $product): array|int|string
+    public function productReviewData(mixed $value, mixed $product = null): mixed
     {
-        if (!$this->hideExisting() || !$this->disabledPost($product->get_id())) {
+        if (!$product instanceof WC_Product || !$this->hideExisting() || !$this->disabledPost((int) $product->get_id())) {
             return $value;
         }
         return is_array($value) ? [] : (is_string($value) ? '0' : 0);
@@ -229,9 +231,24 @@ final class Oyiso_Comments_Protection
         return is_string($type) && $this->disabledType($type);
     }
 
+    private static function isInternalOrderType(string $type): bool
+    {
+        static $builtins = ['shop_order', 'shop_order_refund', 'shop_subscription', 'shop_order_placehold'];
+        if (in_array($type, $builtins, true)) {
+            return true;
+        }
+        if (function_exists('wc_get_order_types')) {
+            return in_array($type, (array) wc_get_order_types(), true);
+        }
+        return false;
+    }
+
     private function disabledType(string $type): bool
     {
-        return $this->enabled && ($this->allTypes || in_array($type, $this->postTypes, true));
+        if (!$this->enabled || self::isInternalOrderType($type)) {
+            return false;
+        }
+        return $this->allTypes || in_array($type, $this->postTypes, true);
     }
 
     private static function postId(mixed $value): int
