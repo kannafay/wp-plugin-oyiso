@@ -926,3 +926,7 @@ msgstr "街道"
 msgid "e.g. 11A"
 msgstr "例如 11A"
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1205 src/plugin-extensions/woocommerce-checkout-form/index.php:983
+msgid "Street name"
+msgstr "街道名称"
+

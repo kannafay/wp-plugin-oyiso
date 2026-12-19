@@ -4,66 +4,13 @@
     display: none;
 }
 
-.oyiso-cf-split-billing #billing .wc-block-components-address-form__oyiso-checkout-street,
-.oyiso-cf-split-shipping #shipping .wc-block-components-address-form__oyiso-checkout-street {
-    width: 100%;
-    flex: 0 0 100%;
+/* Classic Checkout: hidden house number field when selected country is outside split scope. */
+.oyiso-cf-hidden {
+    display: none !important;
 }
 
-@media (min-width: 600px) {
-    .oyiso-cf-split-classic #billing_oyiso_house_number_field,
-    .oyiso-cf-split-classic #shipping_oyiso_house_number_field {
-        width: 48%;
-        float: left;
-        clear: left;
-    }
-
-    .oyiso-cf-split-classic #billing_address_2_field,
-    .oyiso-cf-split-classic #shipping_address_2_field {
-        width: 48%;
-        float: right;
-        clear: none;
-    }
-
-    /* WoodMart's checkout builder already sizes each field through grid spans. */
-    .wd-checkout-form .oyiso-cf-split-classic :is(
-        #billing_oyiso_house_number_field, #shipping_oyiso_house_number_field,
-        #billing_address_2_field, #shipping_address_2_field
-    ) {
-        width: 100%;
-        float: none;
-        clear: none;
-    }
-
-    .oyiso-cf-split-billing #billing .wc-block-components-text-input:has([data-oyiso-address-split="oyiso-checkout/house-number"]),
-    .oyiso-cf-split-shipping #shipping .wc-block-components-text-input:has([data-oyiso-address-split="oyiso-checkout/house-number"]) {
-        width: calc(50% - 6px);
-        flex: 0 0 calc(50% - 6px);
-        margin-right: 0;
-    }
-
-    .oyiso-cf-split-billing #billing .wc-block-components-address-form__address_2,
-    .oyiso-cf-split-shipping #shipping .wc-block-components-address-form__address_2 {
-        width: calc(50% - 6px);
-        flex: 0 0 calc(50% - 6px);
-    }
-}
-
-@media (max-width: 599px) {
-    .oyiso-cf-split-classic #billing_oyiso_house_number_field,
-    .oyiso-cf-split-classic #shipping_oyiso_house_number_field,
-    .oyiso-cf-split-classic #billing_address_2_field,
-    .oyiso-cf-split-classic #shipping_address_2_field {
-        width: 100%;
-        float: none;
-        clear: both;
-    }
-    .oyiso-cf-split-billing #billing .wc-block-components-text-input:has([data-oyiso-address-split="oyiso-checkout/house-number"]),
-    .oyiso-cf-split-shipping #shipping .wc-block-components-text-input:has([data-oyiso-address-split="oyiso-checkout/house-number"]),
-    .oyiso-cf-split-billing #billing .wc-block-components-address-form__address_2,
-    .oyiso-cf-split-shipping #shipping .wc-block-components-address-form__address_2 {
-        width: 100%;
-        flex: 0 0 100%;
-        margin-right: 0;
-    }
+/* Classic Checkout: keep Street (form-row-first) starting a clean row on float-based themes. */
+.oyiso-cf-split-classic #billing_address_1_field.form-row-first,
+.oyiso-cf-split-classic #shipping_address_1_field.form-row-first {
+    clear: left;
 }

@@ -105,6 +105,7 @@ test('checkout-form applies universal split-address class and blur formatting wi
             closest(sub) { return $(els.map(e => e.closest(sub)).filter(Boolean)); },
             prop(k, v) { els.forEach(e => { e[k] = v; }); return api; },
             attr(k, v) { if (v === undefined) return els[0]?.getAttribute(k); els.forEach(e => e.setAttribute(k, v)); return api; },
+            removeAttr(k) { els.forEach(e => e.removeAttribute(k)); return api; },
             html(v) { if (v === undefined) return els[0]?.innerHTML ?? ''; els.forEach(e => { e.innerHTML = v; }); return api; },
             append(html) { els.forEach(e => e.insertAdjacentHTML('beforeend', html)); return api; },
             remove() { els.forEach(e => e.remove()); return api; },
@@ -134,6 +135,8 @@ test('checkout-form applies universal split-address class and blur formatting wi
     window.jQuery = $;
     window.oyisoCheckoutForm = {
         addressSplit: true,
+        splitCountries: ['PL', 'CZ'],
+        address1Required: true,
         phoneValidation: true,
         phoneRules: {
             AU: { d: '61', t: '0', min: 9, max: 9, ex: '+61 412 345 678' },
@@ -149,7 +152,13 @@ test('checkout-form applies universal split-address class and blur formatting wi
     await new Promise(resolve => setTimeout(resolve, 20));
 
     const wrapper = document.querySelector('.woocommerce-billing-fields__field-wrapper');
-    assert.ok(wrapper.classList.contains('oyiso-cf-split-classic'), 'split address must mark Classic billing wrapper');
+    const addr1Field = document.getElementById('billing_address_1_field');
+    const addr2Field = document.getElementById('billing_address_2_field');
+    const houseField = document.getElementById('billing_oyiso_house_number_field');
+    assert.ok(wrapper.classList.contains('oyiso-cf-split-classic'), 'split address must mark Classic billing wrapper for PL');
+    assert.ok(addr1Field.classList.contains('form-row-first'), 'Street field must pair on left (form-row-first)');
+    assert.ok(houseField.classList.contains('form-row-last') && !houseField.classList.contains('oyiso-cf-hidden'), 'House number must pair on right (form-row-last)');
+    assert.ok(addr2Field.classList.contains('form-row-wide') && !addr2Field.classList.contains('form-row-last'), 'address_2 must stay full-width untouched');
 
     const phoneLabel = () => document.querySelector('#billing_phone_field label').innerHTML;
     assert.match(phoneLabel(), /\(optional\)/, 'checkout-form must leave phone field label untouched');
@@ -161,11 +170,18 @@ test('checkout-form applies universal split-address class and blur formatting wi
 
     const country = document.getElementById('billing_country');
     country.value = 'CZ';
+    country.dispatchEvent(new window.Event('change', { bubbles: true }));
     postcode.value = '11000';
     postcode.dispatchEvent(new window.Event('blur', { bubbles: true }));
     assert.equal(postcode.value, '110 00', 'CZ postcode blur should format 11000 to 110 00');
 
+    // Switching to AU (outside splitCountries) restores wide address_1 and hides house number
     country.value = 'AU';
+    country.dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.ok(addr1Field.classList.contains('form-row-wide') && !addr1Field.classList.contains('form-row-first'), 'Non-split country must restore wide address_1');
+    assert.ok(houseField.classList.contains('oyiso-cf-hidden'), 'Non-split country must hide house number field');
+    assert.equal(document.getElementById('billing_oyiso_house_number').disabled, true, 'Hidden house number input must be disabled');
+
     const phone = document.getElementById('billing_phone');
     phone.value = '0412 345 678';
     phone.dispatchEvent(new window.Event('blur', { bubbles: true }));

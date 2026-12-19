@@ -3,8 +3,19 @@
 
     var cfg = window.oyisoCheckoutForm || {};
     var addressSplit = Boolean(cfg.addressSplit);
+    var splitCountries = Array.isArray(cfg.splitCountries)
+        ? cfg.splitCountries.map(function (c) { return String(c || '').trim().toUpperCase(); }).filter(Boolean)
+        : [];
+    var address1Required = cfg.address1Required !== false;
     var streetKey = cfg.streetFieldKey || 'oyiso-checkout/street';
     var houseKey = cfg.houseFieldKey || 'oyiso-checkout/house-number';
+
+    function isSplitCountry(country) {
+        if (!addressSplit) return false;
+        if (!splitCountries.length) return true;
+        var code = String(country || '').trim().toUpperCase();
+        return Boolean(code && splitCountries.indexOf(code) !== -1);
+    }
 
     var phoneEnabled = Boolean(cfg.phoneValidation);
     var phoneRules = (cfg.phoneRules && typeof cfg.phoneRules === 'object') ? cfg.phoneRules : {};
@@ -216,21 +227,43 @@
         ['billing', 'shipping'].forEach(function (group) {
             var $house = $('#' + group + '_oyiso_house_number_field');
             if (!$house.length) return;
-            $house.closest('.woocommerce-billing-fields__field-wrapper, .woocommerce-shipping-fields__field-wrapper')
-                .addClass('oyiso-cf-split-classic');
-            var $apartment = $('#' + group + '_address_2_field');
-            if ($apartment.length) {
-                $apartment.removeClass('form-row-wide form-row-first').addClass('form-row-last');
-            }
-        });
-    }
+            var country = $('#' + group + '_country').val() || '';
+            var active = isSplitCountry(country);
+            var $wrapper = $house.closest('.woocommerce-billing-fields__field-wrapper, .woocommerce-shipping-fields__field-wrapper');
+            $wrapper.toggleClass('oyiso-cf-split-classic', active);
 
-    function openOptionalAddress2() {
-        if (!addressSplit) return;
-        ['billing', 'shipping'].forEach(function (group) {
-            if (!document.body.classList.contains('oyiso-cf-split-' + group)) return;
-            var toggle = document.querySelector('#' + group + ' .wc-block-components-address-form__address_2-toggle');
-            if (toggle) toggle.click();
+            var $street = $('#' + group + '_address_1_field');
+            if ($street.length) {
+                $street
+                    .toggleClass('form-row-first', active)
+                    .toggleClass('form-row-wide', !active);
+            }
+
+            $house
+                .toggleClass('oyiso-cf-hidden', !active)
+                .toggleClass('form-row-last', active)
+                .toggleClass('validate-required', active && address1Required);
+
+            var $houseInput = $('#' + group + '_oyiso_house_number');
+            if ($houseInput.length) {
+                $houseInput.prop('disabled', !active);
+                if (active && address1Required) {
+                    $houseInput.attr('aria-required', 'true');
+                } else {
+                    $houseInput.removeAttr('aria-required');
+                }
+            }
+
+            if (active && address1Required) {
+                var labelEl = $house[0] && $house[0].querySelector('label');
+                if (labelEl) {
+                    var optionalSpan = labelEl.querySelector('.optional');
+                    if (optionalSpan) optionalSpan.remove();
+                    if (!labelEl.querySelector('.required')) {
+                        labelEl.insertAdjacentHTML('beforeend', '&nbsp;<abbr class="required" title="required">*</abbr>');
+                    }
+                }
+            }
         });
     }
 
@@ -293,7 +326,9 @@
                 ['billing', 'shipping'].forEach(function (group) {
                     var address = cart[group + 'Address'];
                     if (!address) return;
-                    var hasSplit = typeof address[streetKey] === 'string' && typeof address[houseKey] === 'string';
+                    var hasSplit = isSplitCountry(address.country)
+                        && typeof address[streetKey] === 'string'
+                        && typeof address[houseKey] === 'string';
                     document.body.classList.toggle('oyiso-cf-split-' + group, hasSplit);
                     if (!hasSplit) return;
                     var combined = (address[streetKey].trim() + ' ' + address[houseKey].trim()).trim();
@@ -305,7 +340,6 @@
             } finally {
                 syncingBlocks = false;
             }
-            openOptionalAddress2();
         }
 
         validateBlockFields(false);
@@ -316,10 +350,9 @@
         updateClassicSplitLayout();
 
         var checkoutRoot = document.querySelector('.wp-block-woocommerce-checkout') || document.body;
-        if ((addressSplit || cfg.orderNoteLabel || cfg.orderNotePlaceholder) && checkoutRoot && typeof MutationObserver === 'function') {
+        if ((cfg.orderNoteLabel || cfg.orderNotePlaceholder) && checkoutRoot && typeof MutationObserver === 'function') {
             new MutationObserver(function () {
                 applyOrderNoteCopy();
-                openOptionalAddress2();
             }).observe(checkoutRoot, { childList: true, subtree: true });
         }
 
@@ -327,6 +360,7 @@
 
         if (addressSplit) {
             $(document.body).on('country_to_state_changed updated_checkout', updateClassicSplitLayout);
+            $(document).on('change', '#billing_country, #shipping_country', updateClassicSplitLayout);
         }
 
         if (phoneEnabled) {

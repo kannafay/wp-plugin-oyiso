@@ -46,10 +46,11 @@ try {
     $check(($migratedV1['oyiso_wc_checkout_form_enabled'] ?? null) === true, 'v1 migration must auto-enable checkout form master switch.');
     $check(
         ($migratedV1['oyiso_wc_checkout_form_core_fields']['address_1']['split_house_number'] ?? false) === true
+        && ($migratedV1['oyiso_wc_checkout_form_core_fields']['address_1']['split_countries'] ?? []) === ['PL']
         && ($migratedV1['oyiso_wc_checkout_form_core_fields']['postcode']['validate_format'] ?? false) === true
         && ($migratedV1['oyiso_wc_checkout_form_core_fields']['phone']['mode'] ?? '') === 'required'
         && ($migratedV1['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true,
-        'v1 migration must migrate Poland rules into address_1 split, postcode validation, and phone required + validation.'
+        'v1 migration must migrate Poland rules into address_1 split (PL), postcode validation, and phone required + validation.'
     );
 
     update_option('oyiso', ['oyiso_wc_checkout_form_countries' => ['PL']]);
@@ -59,8 +60,9 @@ try {
     $check(!array_key_exists('oyiso_wc_checkout_form_countries', $migratedV2), 'v2 migration must remove deprecated countries option.');
     $check(
         ($migratedV2['oyiso_wc_checkout_form_core_fields']['address_1']['split_house_number'] ?? false) === true
+        && ($migratedV2['oyiso_wc_checkout_form_core_fields']['address_1']['split_countries'] ?? []) === ['PL']
         && ($migratedV2['oyiso_wc_checkout_form_core_fields']['postcode']['validate_format'] ?? false) === true,
-        'v2 migration must enable split_house_number and postcode validation from legacy PL country preset.'
+        'v2 migration must enable PL-scoped split_house_number and postcode validation from legacy PL country preset.'
     );
 
     update_option('oyiso', ['oyiso_wc_checkout_form_countries' => []]);
@@ -114,13 +116,14 @@ try {
     $check(($defaultAddr['company']['hidden'] ?? false) === true && ($defaultAddr['company']['required'] ?? true) === false, 'defaultAddressFields must hide company.');
     $check(($defaultAddr['address_2']['label'] ?? '') === 'Apt / Suite' && ($defaultAddr['address_2']['label_class'] ?? null) === [], 'defaultAddressFields must apply custom label and strip screen-reader-text.');
 
-    // Country locales inherit universal core rules & split-address ordering across all countries
+    // Country locales inherit universal core rules & split-address ordering/label across all countries
     $locales = apply_filters('woocommerce_get_country_locale', ['US' => [], 'PL' => [], 'AU' => []]);
     $check(($locales['US']['company']['hidden'] ?? false) === true, 'US locale must inherit hidden company.');
     $check(($locales['US']['phone']['label'] ?? '') === 'Mobile' && ($locales['US']['phone']['required'] ?? false) === true, 'US locale must inherit custom phone label & required.');
     $check(($locales['PL']['company']['hidden'] ?? false) === true, 'PL locale must inherit hidden company.');
     $check(($locales['PL']['phone']['label'] ?? '') === 'Mobile', 'PL locale must preserve general phone label.');
-    $check(($locales['AU'][Oyiso_WC_Checkout_Form::STREET_FIELD]['priority'] ?? 0) === 40 && ($locales['AU'][Oyiso_WC_Checkout_Form::HOUSE_FIELD]['priority'] ?? 0) === 45, 'All country locales must receive split street/house field priorities.');
+    $check(($locales['AU'][Oyiso_WC_Checkout_Form::STREET_FIELD]['priority'] ?? 0) === 40 && ($locales['AU'][Oyiso_WC_Checkout_Form::HOUSE_FIELD]['priority'] ?? 0) === 45, 'All country locales must receive split street/house field priorities when split_countries is empty.');
+    $check(($locales['PL']['address_1']['label'] ?? '') === 'Street' && ($locales['PL']['address_1']['placeholder'] ?? '') === 'Street name', 'Split locale must patch address_1 label and placeholder to Street / Street name.');
 
     // Order notes hidden in Classic + Blocks
     $check(apply_filters('woocommerce_enable_order_notes_field', true) === false, 'Order notes filter must disable Classic notes when hidden.');
@@ -206,17 +209,36 @@ try {
     update_option('oyiso', [
         'oyiso_wc_checkout_form_enabled' => true,
         'oyiso_wc_checkout_form_core_fields' => [
-            'address_1' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'split_house_number' => true],
+            'address_1' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'split_house_number' => true, 'split_countries' => ['PL', 'DE']],
             'postcode' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true],
             'phone' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true],
         ],
     ]);
+    $check(Oyiso_WC_Checkout_Form::isAddressSplitForCountry('PL') && Oyiso_WC_Checkout_Form::isAddressSplitForCountry('DE'), 'Country-scoped split must match PL and DE.');
+    $check(!Oyiso_WC_Checkout_Form::isAddressSplitForCountry('AU') && !Oyiso_WC_Checkout_Form::isAddressSplitForCountry('US'), 'Country-scoped split must not match AU or US.');
+
+    $scopedLocales = apply_filters('woocommerce_get_country_locale', ['US' => [], 'PL' => []]);
+    $check(($scopedLocales['PL']['address_1']['label'] ?? '') === 'Street', 'PL must receive Street label when in split_countries.');
+    $check(!isset($scopedLocales['US']['address_1']['label']), 'US must keep default WC Street address label when outside split_countries.');
+
+    $_POST['billing_country'] = 'PL';
+    $_POST['shipping_country'] = 'AU';
     $classicSplit = Oyiso_WC_Checkout_Form::checkoutFields([
-        'billing' => ['billing_address_1' => ['label' => 'Street address', 'required' => true]],
-        'shipping' => ['shipping_address_1' => ['label' => 'Street address', 'required' => true]],
+        'billing' => [
+            'billing_address_1' => ['label' => 'Street address', 'class' => ['form-row-wide', 'address-field'], 'required' => true],
+            'billing_address_2' => ['label' => 'Apt', 'class' => ['form-row-wide', 'address-field'], 'required' => false],
+        ],
+        'shipping' => [
+            'shipping_address_1' => ['label' => 'Street address', 'class' => ['form-row-wide', 'address-field'], 'required' => true],
+            'shipping_address_2' => ['label' => 'Apt', 'class' => ['form-row-wide', 'address-field'], 'required' => false],
+        ],
         'order' => [],
     ]);
-    $check(isset($classicSplit['billing']['billing_oyiso_house_number']) && isset($classicSplit['shipping']['shipping_oyiso_house_number']), 'Split address must add Classic house number fields.');
+    unset($_POST['billing_country'], $_POST['shipping_country']);
+    $check(in_array('form-row-first', $classicSplit['billing']['billing_address_1']['class'], true), 'PL billing_address_1 must use form-row-first.');
+    $check(in_array('form-row-last', $classicSplit['billing']['billing_oyiso_house_number']['class'], true) && !in_array('oyiso-cf-hidden', $classicSplit['billing']['billing_oyiso_house_number']['class'], true), 'PL house number must pair on right (form-row-last) and be visible.');
+    $check(in_array('form-row-wide', $classicSplit['billing']['billing_address_2']['class'], true), 'billing_address_2 must stay form-row-wide untouched.');
+    $check(in_array('form-row-wide', $classicSplit['shipping']['shipping_address_1']['class'], true) && in_array('oyiso-cf-hidden', $classicSplit['shipping']['shipping_oyiso_house_number']['class'], true) && $classicSplit['shipping']['shipping_oyiso_house_number']['required'] === false, 'Non-split AU shipping must keep wide address_1 and hide/unrequire house number.');
 
     $postedSplit = Oyiso_WC_Checkout_Form::normalizeClassicPostedData([
         'billing_country' => 'PL',
@@ -224,23 +246,39 @@ try {
         'billing_oyiso_house_number' => '11A',
         'billing_postcode' => '00001',
         'billing_phone' => '512 345 678',
+        'shipping_country' => 'AU',
+        'shipping_address_1' => '12A George St',
+        'shipping_oyiso_house_number' => '99',
     ]);
-    $check($postedSplit['billing_address_1'] === 'Marszałkowska 11A', 'Classic split address must merge street and house number into address_1.');
+    $check($postedSplit['billing_address_1'] === 'Marszałkowska 11A', 'Classic split address must merge street and house number into address_1 for PL.');
+    $check($postedSplit['shipping_address_1'] === '12A George St', 'Non-split AU address_1 must not be merged with house number.');
     $check($postedSplit['billing_postcode'] === '00-001', 'Classic posted data must normalize PL postcode.');
     $check($postedSplit['billing_phone'] === '+48512345678', 'Classic posted data must normalize PL phone.');
 
     $splitErr = new WP_Error();
     Oyiso_WC_Checkout_Form::validateClassicRules([
-        'billing_country' => 'AU',
+        'billing_country' => 'PL',
         'billing_oyiso_street' => '',
         'billing_oyiso_house_number' => 'ABC',
-        'billing_postcode' => '200',
+        'billing_postcode' => '123',
         'billing_phone' => '123',
     ], $splitErr);
-    $check(in_array('billing_address_1_required', $splitErr->get_error_codes(), true), 'Missing street name must fail Classic split validation.');
-    $check(in_array('billing_oyiso_house_number_validation', $splitErr->get_error_codes(), true), 'Invalid house number must fail Classic split validation.');
-    $check(in_array('billing_postcode_validation', $splitErr->get_error_codes(), true), 'Invalid AU postcode must fail Classic postcode validation.');
-    $check(in_array('billing_phone_validation', $splitErr->get_error_codes(), true), 'Invalid AU phone must fail Classic phone validation.');
+    $check(in_array('billing_address_1_required', $splitErr->get_error_codes(), true), 'Missing street name must fail Classic split validation for PL.');
+    $check(in_array('billing_oyiso_house_number_validation', $splitErr->get_error_codes(), true), 'Invalid house number must fail Classic split validation for PL.');
+    $check(in_array('billing_postcode_validation', $splitErr->get_error_codes(), true), 'Invalid PL postcode must fail Classic postcode validation.');
+    $check(in_array('billing_phone_validation', $splitErr->get_error_codes(), true), 'Invalid PL phone must fail Classic phone validation.');
+
+    // AU outside split_countries should still validate AU postcode & phone, but NOT require house number
+    $auErr = new WP_Error();
+    Oyiso_WC_Checkout_Form::validateClassicRules([
+        'billing_country' => 'AU',
+        'billing_address_1' => '12A George St',
+        'billing_oyiso_house_number' => '',
+        'billing_postcode' => '200',
+        'billing_phone' => '0412 345 678',
+    ], $auErr);
+    $check(!in_array('billing_oyiso_house_number_required', $auErr->get_error_codes(), true), 'AU outside split_countries must not require house number.');
+    $check(in_array('billing_postcode_validation', $auErr->get_error_codes(), true), 'AU must still validate AU postcode format.');
 
     $splitOrder = new WC_Order();
     $splitOrder->set_billing_address_1($postedSplit['billing_address_1']);
@@ -431,6 +469,12 @@ try {
     $badSplitType = $patch(['oyiso_wc_checkout_form_core_fields' => ['address_1' => ['mode' => 'required', 'split_house_number' => 'yes']]]);
     $check($badSplitType->get_status() === 400, 'REST PATCH must reject non-boolean split_house_number on address_1.');
 
+    $badSplitCountriesField = $patch(['oyiso_wc_checkout_form_core_fields' => ['company' => ['mode' => 'optional', 'split_countries' => ['PL']]]]);
+    $check($badSplitCountriesField->get_status() === 400, 'REST PATCH must reject split_countries on non-address_1 core fields.');
+
+    $badSplitCountriesVal = $patch(['oyiso_wc_checkout_form_core_fields' => ['address_1' => ['mode' => 'required', 'split_house_number' => true, 'split_countries' => ['POL']]]]);
+    $check($badSplitCountriesVal->get_status() === 400, 'REST PATCH must reject invalid ISO-2 code in split_countries.');
+
     $badLegacyCountries = $patch(['oyiso_wc_checkout_form_countries' => ['PL']]);
     $check($badLegacyCountries->get_status() === 400, 'REST PATCH must reject removed oyiso_wc_checkout_form_countries field.');
 
@@ -444,7 +488,7 @@ try {
         'oyiso_wc_checkout_form_enabled' => true,
         'oyiso_wc_checkout_form_core_fields' => [
             'company' => ['mode' => 'hidden', 'label' => '', 'placeholder' => ''],
-            'address_1' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'split_house_number' => true],
+            'address_1' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'split_house_number' => true, 'split_countries' => ['pl', 'de']],
             'postcode' => ['mode' => 'required', 'label' => '', 'placeholder' => '', 'validate_format' => true],
             'phone' => ['mode' => 'required', 'label' => 'Phone Number', 'placeholder' => '+48...', 'validate_format' => true],
         ],
@@ -466,6 +510,7 @@ try {
     $check($savedData['oyiso_wc_checkout_form_enabled'] === true, 'REST response must return enabled=true.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['company']['mode'] ?? '') === 'hidden', 'REST response must return saved core field rule.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['address_1']['split_house_number'] ?? false) === true, 'REST response must return saved address_1.split_house_number.');
+    $check(($savedData['oyiso_wc_checkout_form_core_fields']['address_1']['split_countries'] ?? []) === ['PL', 'DE'], 'REST response must normalize and return address_1.split_countries.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['postcode']['validate_format'] ?? false) === true, 'REST response must return saved postcode.validate_format.');
     $check(($savedData['oyiso_wc_checkout_form_core_fields']['phone']['validate_format'] ?? false) === true, 'REST response must return saved phone.validate_format.');
     $check(($savedData['oyiso_wc_checkout_form_custom_fields'][0]['key'] ?? '') === 'vat_no', 'REST response must return saved custom field.');

@@ -926,3 +926,7 @@ msgstr "Utca"
 msgid "e.g. 11A"
 msgstr "pl. 11A"
 
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1205 src/plugin-extensions/woocommerce-checkout-form/index.php:983
+msgid "Street name"
+msgstr "Utcanév"
+

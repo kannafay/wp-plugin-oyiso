@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { Collapsible } from '@base-ui/react/collapsible';
+import { Combobox } from '@base-ui/react/combobox';
 import { Switch } from '@base-ui/react/switch';
 import {
     ArrowDown,
     ArrowUp,
+    Check,
     ChevronDown,
     Plus,
     RotateCcw,
@@ -12,6 +14,7 @@ import {
     Split,
     Trash2,
     Type,
+    X,
 } from 'lucide-react';
 import {
     SettingsButton,
@@ -22,6 +25,7 @@ import {
     SettingsSelect,
     SettingsTooltip,
 } from './form-controls';
+import { OverlayScrollBox } from './scrollbar';
 
 const MODE_LABELS = {
     default: '默认',
@@ -126,6 +130,21 @@ function parseJsonOrValue(raw, fallback) {
     return raw ?? fallback;
 }
 
+function normalizeSplitCountries(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of raw) {
+        if (typeof item !== 'string') continue;
+        const code = item.trim().toUpperCase();
+        if (/^[A-Z]{2}$/.test(code) && !seen.has(code)) {
+            seen.add(code);
+            out.push(code);
+        }
+    }
+    return out;
+}
+
 function normalizeCoreRules(raw, definitions) {
     const parsed = parseJsonOrValue(raw, {});
     const map = {};
@@ -143,10 +162,14 @@ function normalizeCoreRules(raw, definitions) {
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
+        const splitCountries = supportsSplit && splitHouseNumber ? normalizeSplitCountries(entry.split_countries) : [];
         if (mode === 'default' && !label.trim() && !placeholder.trim() && !validateFormat && !splitHouseNumber) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation) item.validate_format = validateFormat;
-        if (supportsSplit) item.split_house_number = splitHouseNumber;
+        if (supportsSplit) {
+            item.split_house_number = splitHouseNumber;
+            item.split_countries = splitCountries;
+        }
         map[def.key] = item;
     }
     return map;
@@ -164,6 +187,7 @@ function serializeCoreRules(rules, definitions) {
         const validateFormat = supportsValidation && mode !== 'hidden' && Boolean(entry.validate_format);
         const supportsSplit = Boolean(def.supportsSplitHouseNumber);
         const splitHouseNumber = supportsSplit && Boolean(entry.split_house_number);
+        const splitCountries = supportsSplit && splitHouseNumber ? normalizeSplitCountries(entry.split_countries) : [];
         if (mode === 'default' && !label && !placeholder && !validateFormat && !splitHouseNumber) continue;
         const item = { mode, label, placeholder };
         if (supportsValidation && validateFormat) {
@@ -171,6 +195,9 @@ function serializeCoreRules(rules, definitions) {
         }
         if (supportsSplit && splitHouseNumber) {
             item.split_house_number = true;
+            if (splitCountries.length > 0) {
+                item.split_countries = splitCountries;
+            }
         }
         out[def.key] = item;
     }
@@ -279,12 +306,90 @@ function serializeCustomFields(items) {
     })));
 }
 
+function SplitCountriesCombobox({ options, values, onChange }) {
+    const chipsRef = useRef(null);
+    const optionMap = useMemo(() => {
+        const map = new Map();
+        for (const item of options) {
+            map.set(item.value, item);
+        }
+        return map;
+    }, [options]);
+    const selectedItems = useMemo(
+        () => values.map(code => optionMap.get(code) || { value: code, label: code }),
+        [values, optionMap]
+    );
+
+    return (
+        <Combobox.Root
+            items={options}
+            value={selectedItems}
+            multiple
+            itemToStringLabel={item => item.label}
+            isItemEqualToValue={(a, b) => a.value === b.value}
+            onValueChange={next => onChange(next.map(item => item.value))}
+        >
+            <Combobox.Chips ref={chipsRef} className="oyiso-combobox oyiso-cf-country-combobox">
+                {selectedItems.map(item => (
+                    <Combobox.Chip key={item.value} className="oyiso-combobox-chip" aria-label={item.label}>
+                        <span>{item.label}</span>
+                        <Combobox.ChipRemove aria-label={`移除${item.label}`}>
+                            <X size={13} strokeWidth={2} aria-hidden="true" />
+                        </Combobox.ChipRemove>
+                    </Combobox.Chip>
+                ))}
+                <Combobox.Input
+                    className="oyiso-combobox-input"
+                    aria-label="选择拆分门牌号的生效国家"
+                    placeholder={selectedItems.length ? undefined : '搜索并选择国家，如 PL、DE（留空则全部国家生效）'}
+                />
+                <Combobox.Trigger className="oyiso-combobox-trigger" aria-label="展开国家列表">
+                    <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+                </Combobox.Trigger>
+            </Combobox.Chips>
+            <Combobox.Portal>
+                <Combobox.Positioner anchor={chipsRef} align="start" className="oyiso-settings-popup-positioner" sideOffset={6} collisionPadding={8} positionMethod="fixed">
+                    <Combobox.Popup className="oyiso-settings-options oyiso-settings-options-scroll">
+                        <OverlayScrollBox className="oyiso-select-scroll" viewportClassName="oyiso-select-scroll-viewport" contentClassName="oyiso-select-scroll-content">
+                            <Combobox.Empty className="oyiso-settings-empty">没有匹配的国家</Combobox.Empty>
+                            <Combobox.List>
+                                {item => (
+                                    <Combobox.Item key={item.value} value={item} className="oyiso-combobox-option">
+                                        <span>{item.label}</span>
+                                        <Combobox.ItemIndicator>
+                                            <Check size={14} strokeWidth={2.2} aria-hidden="true" />
+                                        </Combobox.ItemIndicator>
+                                    </Combobox.Item>
+                                )}
+                            </Combobox.List>
+                        </OverlayScrollBox>
+                    </Combobox.Popup>
+                </Combobox.Positioner>
+            </Combobox.Portal>
+        </Combobox.Root>
+    );
+}
+
 export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
     const definitions = useMemo(
         () => (Array.isArray(field.widget_data?.fields) ? field.widget_data.fields : []),
         [field.widget_data]
     );
+    const countryOptions = useMemo(
+        () => (Array.isArray(field.widget_data?.countryOptions) ? field.widget_data.countryOptions : []),
+        [field.widget_data]
+    );
     const [rules, setRules] = useState(() => normalizeCoreRules(field.value, definitions));
+    const [splitScopeModes, setSplitScopeModes] = useState(() => {
+        const initial = normalizeCoreRules(field.value, definitions);
+        const modes = {};
+        for (const [k, v] of Object.entries(initial)) {
+            if (Array.isArray(v.split_countries) && v.split_countries.length > 0) {
+                modes[k] = 'selected';
+            }
+        }
+        return modes;
+    });
     const [expandedKeys, setExpandedKeys] = useState(() => {
         const initial = normalizeCoreRules(field.value, definitions);
         const open = {};
@@ -300,10 +405,13 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         const next = normalizeCoreRules(field.value, definitions);
         setRules(next);
         const open = {};
+        const modes = {};
         for (const [k, v] of Object.entries(next)) {
             if (v.label || v.placeholder) open[k] = true;
+            if (Array.isArray(v.split_countries) && v.split_countries.length > 0) modes[k] = 'selected';
         }
         setExpandedKeys(open);
+        setSplitScopeModes(modes);
     }, [revertEpoch, field.value, definitions]);
 
     const customizedCount = Object.keys(rules).length;
@@ -321,13 +429,23 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         const def = definitions.find(item => item.key === key);
         const supportsValidation = Boolean(def?.supportsFormatValidation);
         const supportsSplit = Boolean(def?.supportsSplitHouseNumber);
-        const current = rules[key] || { mode: 'default', label: '', placeholder: '', validate_format: false, split_house_number: false };
+        const current = rules[key] || {
+            mode: 'default',
+            label: '',
+            placeholder: '',
+            validate_format: false,
+            split_house_number: false,
+            split_countries: [],
+        };
         const updated = { ...current, ...patch };
         if (!supportsValidation || updated.mode === 'hidden') {
             updated.validate_format = false;
         }
-        if (!supportsSplit) {
+        if (!supportsSplit || !updated.split_house_number) {
             updated.split_house_number = false;
+            updated.split_countries = [];
+        } else {
+            updated.split_countries = normalizeSplitCountries(updated.split_countries);
         }
         const next = { ...rules };
         if (
@@ -344,7 +462,18 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
         if (updated.mode === 'hidden') {
             setExpandedKeys(prev => (prev[key] ? { ...prev, [key]: false } : prev));
         }
+        if (!updated.split_house_number) {
+            setSplitScopeModes(prev => (prev[key] ? { ...prev, [key]: 'all' } : prev));
+        }
         commit(next);
+    }
+
+    function changeSplitScopeMode(key, nextMode) {
+        setSplitScopeModes(prev => ({ ...prev, [key]: nextMode }));
+        if (nextMode === 'all') {
+            updateField(key, { split_countries: [] });
+        }
+        inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
     }
 
     function toggleCopyEditor(key) {
@@ -354,6 +483,7 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
 
     function resetAll() {
         setExpandedKeys({});
+        setSplitScopeModes({});
         commit({});
     }
 
@@ -375,11 +505,20 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
 
             <div className="oyiso-cf-core-list" role="list">
                 {definitions.map(def => {
-                    const entry = rules[def.key] || { mode: 'default', label: '', placeholder: '', validate_format: false, split_house_number: false };
+                    const entry = rules[def.key] || {
+                        mode: 'default',
+                        label: '',
+                        placeholder: '',
+                        validate_format: false,
+                        split_house_number: false,
+                        split_countries: [],
+                    };
                     const isHidden = entry.mode === 'hidden';
                     const hasCopy = Boolean(entry.label.trim() || entry.placeholder.trim());
                     const hasFormatValidation = Boolean(def.supportsFormatValidation && !isHidden && entry.validate_format);
                     const hasSplitHouseNumber = Boolean(def.supportsSplitHouseNumber && entry.split_house_number);
+                    const splitCountries = Array.isArray(entry.split_countries) ? entry.split_countries : [];
+                    const splitScopeMode = splitScopeModes[def.key] || (splitCountries.length > 0 ? 'selected' : 'all');
                     const isCustomized = entry.mode !== 'default' || hasCopy || hasFormatValidation || hasSplitHouseNumber;
                     const copyOpen = !isHidden && Boolean(expandedKeys[def.key]);
                     const modeLabels = def.key === 'order_comments' ? ORDER_NOTE_MODE_LABELS : MODE_LABELS;
@@ -388,9 +527,8 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                         : '按所选国家自动补区号并校验国际手机号格式';
 
                     return (
-                        <Collapsible.Root
+                        <div
                             key={def.key}
-                            open={copyOpen}
                             role="listitem"
                             className="oyiso-cf-core-row"
                             data-customized={isCustomized ? 'true' : undefined}
@@ -410,7 +548,10 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                                 data-active={hasSplitHouseNumber ? 'true' : undefined}
                                                 aria-pressed={hasSplitHouseNumber}
                                                 aria-label={`切换${def.label}拆分门牌号`}
-                                                onClick={() => updateField(def.key, { split_house_number: !hasSplitHouseNumber })}
+                                                onClick={() => {
+                                                    updateField(def.key, { split_house_number: !hasSplitHouseNumber });
+                                                    inputRef.current?.closest?.('form')?.dispatchEvent(new CustomEvent('oyiso-layout-transition'));
+                                                }}
                                             >
                                                 <Split size={13.5} strokeWidth={1.95} aria-hidden="true" />
                                                 <span>拆分门牌号</span>
@@ -465,35 +606,67 @@ export function CheckoutFormCoreFieldsWidget({ field, revertEpoch = 0 }) {
                                     </SettingsTooltip>
                                 </div>
                             </div>
-                            <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
-                                <div className="oyiso-settings-collapsible-clip">
-                                    <div className="oyiso-cf-core-copy">
-                                        <label className="oyiso-cf-inline-field">
-                                            <span>自定义标签</span>
-                                            <SettingsInput
-                                                type="text"
-                                                value={entry.label}
-                                                maxLength={120}
-                                                placeholder="留空使用默认标签"
-                                                disabled={isHidden}
-                                                onChange={event => updateField(def.key, { label: event.target.value })}
-                                            />
-                                        </label>
-                                        <label className="oyiso-cf-inline-field">
-                                            <span>占位提示</span>
-                                            <SettingsInput
-                                                type="text"
-                                                value={entry.placeholder}
-                                                maxLength={160}
-                                                placeholder="留空使用默认提示"
-                                                disabled={isHidden}
-                                                onChange={event => updateField(def.key, { placeholder: event.target.value })}
-                                            />
-                                        </label>
+                            {def.supportsSplitHouseNumber ? (
+                                <Collapsible.Root open={hasSplitHouseNumber}>
+                                    <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                        <div className="oyiso-settings-collapsible-clip">
+                                            <div className="oyiso-cf-split-scope">
+                                                <div className="oyiso-cf-split-scope-head">
+                                                    <span className="oyiso-cf-split-scope-label">拆分范围</span>
+                                                    <SettingsSegmentedControl
+                                                        size="sm"
+                                                        ariaLabel="门牌号拆分生效国家范围"
+                                                        value={splitScopeMode}
+                                                        onValueChange={nextMode => changeSplitScopeMode(def.key, nextMode)}
+                                                        items={[
+                                                            { value: 'all', label: '全部国家' },
+                                                            { value: 'selected', label: '仅指定国家' },
+                                                        ]}
+                                                    />
+                                                </div>
+                                                {splitScopeMode === 'selected' ? (
+                                                    <SplitCountriesCombobox
+                                                        options={countryOptions}
+                                                        values={splitCountries}
+                                                        onChange={codes => updateField(def.key, { split_countries: codes })}
+                                                    />
+                                                ) : null}
+                                            </div>
+                                        </div>
+                                    </Collapsible.Panel>
+                                </Collapsible.Root>
+                            ) : null}
+                            <Collapsible.Root open={copyOpen}>
+                                <Collapsible.Panel className="oyiso-settings-collapsible" keepMounted>
+                                    <div className="oyiso-settings-collapsible-clip">
+                                        <div className="oyiso-cf-core-copy">
+                                            <label className="oyiso-cf-inline-field">
+                                                <span>自定义标签</span>
+                                                <SettingsInput
+                                                    type="text"
+                                                    value={entry.label}
+                                                    maxLength={120}
+                                                    placeholder="留空使用默认标签"
+                                                    disabled={isHidden}
+                                                    onChange={event => updateField(def.key, { label: event.target.value })}
+                                                />
+                                            </label>
+                                            <label className="oyiso-cf-inline-field">
+                                                <span>占位提示</span>
+                                                <SettingsInput
+                                                    type="text"
+                                                    value={entry.placeholder}
+                                                    maxLength={160}
+                                                    placeholder="留空使用默认提示"
+                                                    disabled={isHidden}
+                                                    onChange={event => updateField(def.key, { placeholder: event.target.value })}
+                                                />
+                                            </label>
+                                        </div>
                                     </div>
-                                </div>
-                            </Collapsible.Panel>
-                        </Collapsible.Root>
+                                </Collapsible.Panel>
+                            </Collapsible.Root>
+                        </div>
                     );
                 })}
             </div>

@@ -60,6 +60,12 @@ function mountCheckoutFormSettings(t, { coreValue = {}, customValue = [] } = {})
                         { key: 'postcode', label: '邮政编码', group: 'address', modes: ['default', 'optional', 'required', 'hidden'], supportsPlaceholder: true, supportsFormatValidation: true },
                         { key: 'order_comments', label: '订单备注', group: 'order', modes: ['default', 'optional', 'hidden'], supportsPlaceholder: true },
                     ],
+                    countryOptions: [
+                        { value: 'PL', label: '波兰 (PL)' },
+                        { value: 'DE', label: '德国 (DE)' },
+                        { value: 'CZ', label: '捷克 (CZ)' },
+                        { value: 'AU', label: '澳大利亚 (AU)' },
+                    ],
                 },
             },
             {
@@ -220,7 +226,7 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     assert.equal(validateBtn.disabled, true);
     assert.equal(JSON.parse(coreInput.value).phone.validate_format, undefined);
 
-    // Toggle address_1 split_house_number and postcode validate_format
+    // Toggle address_1 split_house_number, configure country scope, and toggle postcode validate_format
     const splitBtn = document.querySelector('[aria-label="切换街道地址拆分门牌号"]');
     assert.ok(splitBtn, 'address_1 row should render 拆分门牌号 button');
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'false');
@@ -228,6 +234,21 @@ test('CheckoutFormCoreFieldsWidget toggles modes, edits copy, marks dirty, and r
     await flush();
     assert.equal(splitBtn.getAttribute('aria-pressed'), 'true');
     assert.equal(JSON.parse(coreInput.value).address_1.split_house_number, true);
+    assert.equal(JSON.parse(coreInput.value).address_1.split_countries, undefined, 'default scope (全部国家) omits split_countries');
+
+    // Switch scope to 仅指定国家 and verify country combobox mounts cleanly
+    const scopeGroup = document.querySelector('[aria-label="门牌号拆分生效国家范围"]');
+    assert.ok(scopeGroup, 'split scope segmented control should render inside address_1 row');
+    const selectedScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '仅指定国家');
+    assert.ok(selectedScopeBtn);
+    selectedScopeBtn.click();
+    await flush();
+    const countryInput = document.querySelector('[aria-label="选择拆分门牌号的生效国家"]');
+    assert.ok(countryInput, 'selecting 仅指定国家 should render searchable country combobox');
+    const allScopeBtn = [...scopeGroup.querySelectorAll('button')].find(b => b.textContent.trim() === '全部国家');
+    allScopeBtn.click();
+    await flush();
+    assert.equal(document.querySelector('[aria-label="选择拆分门牌号的生效国家"]'), null, 'switching back to 全部国家 should hide country combobox');
 
     const postcodeValidateBtn = document.querySelector('[aria-label="切换邮政编码格式校验"]');
     assert.ok(postcodeValidateBtn, 'postcode row should render 格式校验 button');
@@ -311,8 +332,9 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
         <form class="checkout">
             <div class="woocommerce-billing-fields__field-wrapper">
                 <select id="billing_country"><option value="AU" selected>AU</option><option value="HU">HU</option><option value="PL">PL</option><option value="CZ">CZ</option><option value="RO">RO</option></select>
-                <input id="billing_address_1" value="" />
-                <input id="billing_oyiso_house_number" value="" />
+                <p id="billing_address_1_field" class="form-row-wide"><input id="billing_address_1" value="" /></p>
+                <p id="billing_oyiso_house_number_field" class="form-row-last oyiso-cf-hidden"><label>House number <span class="optional">(optional)</span></label><input id="billing_oyiso_house_number" value="" /></p>
+                <p id="billing_address_2_field" class="form-row-wide"><input id="billing_address_2" value="" /></p>
                 <input id="billing_postcode" value="" />
                 <input id="billing_phone" value="" />
             </div>
@@ -339,6 +361,10 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
             0: els[0],
             val(v) { if (v === undefined) return els[0]?.value ?? ''; els.forEach(e => { e.value = v; }); return api; },
             addClass(cls) { cls.split(/\s+/).filter(Boolean).forEach(c => els.forEach(e => e.classList.add(c))); return api; },
+            toggleClass(cls, force) { els.forEach(e => e.classList.toggle(cls, Boolean(force))); return api; },
+            prop(k, v) { els.forEach(e => { e[k] = v; }); return api; },
+            attr(k, v) { if (v === undefined) return els[0]?.getAttribute(k); els.forEach(e => e.setAttribute(k, v)); return api; },
+            removeAttr(k) { els.forEach(e => e.removeAttribute(k)); return api; },
             closest(sub) { return $(els.map(e => e.closest(sub)).filter(Boolean)); },
             on(ev, matchSel, fn) {
                 const handler = typeof matchSel === 'function' ? matchSel : fn;
@@ -358,11 +384,11 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
     const customerData = {
         billingAddress: {
             country: 'AU',
-            address_1: '',
+            address_1: '12A George St',
             postcode: '',
             phone: '',
-            'oyiso-checkout/street': 'George St',
-            'oyiso-checkout/house-number': '12A',
+            'oyiso-checkout/street': 'Marszałkowska',
+            'oyiso-checkout/house-number': '11A',
         },
         shippingAddress: { country: 'AU', address_1: '', postcode: '', phone: '' },
     };
@@ -402,6 +428,8 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
     };
     window.oyisoCheckoutForm = {
         addressSplit: true,
+        splitCountries: ['PL', 'CZ'],
+        address1Required: true,
         streetFieldKey: 'oyiso-checkout/street',
         houseFieldKey: 'oyiso-checkout/house-number',
         phoneValidation: true,
@@ -426,9 +454,17 @@ test('checkout-form.js formats phones/postcodes, syncs split address, and valida
     window.eval(checkoutFormJs);
     await flush();
 
-    // Blocks split address automatically merges street + house number into address_1
-    assert.equal(customerData.billingAddress.address_1, 'George St 12A', 'Blocks split address must sync street + house into address_1');
-    assert.ok(document.body.classList.contains('oyiso-cf-split-billing'), 'Blocks split address must add body layout class');
+    // AU is outside splitCountries=['PL','CZ'], so Blocks keeps native address_1 untouched and Classic hides house number
+    assert.equal(customerData.billingAddress.address_1, '12A George St', 'Non-split country AU must keep native Blocks address_1');
+    assert.equal(document.body.classList.contains('oyiso-cf-split-billing'), false, 'Non-split country AU must not add split body class');
+    assert.ok(document.getElementById('billing_oyiso_house_number_field').classList.contains('oyiso-cf-hidden'), 'Non-split AU must hide Classic house number');
+
+    // Switching Blocks country to PL activates split class and syncs street + house into address_1
+    window.wp.data.dispatch('cart').setBillingAddress({ country: 'PL' });
+    assert.equal(customerData.billingAddress.address_1, 'Marszałkowska 11A', 'Blocks split address must sync street + house into address_1 for PL');
+    assert.ok(document.body.classList.contains('oyiso-cf-split-billing'), 'Blocks split address must add body layout class for PL');
+    window.wp.data.dispatch('cart').setBillingAddress({ country: 'AU' });
+    assert.equal(document.body.classList.contains('oyiso-cf-split-billing'), false, 'Switching back to AU must remove split body class');
 
     // Classic blur normalization for AU phone, HU phone, PL postcode, CZ postcode
     const phoneInput = document.getElementById('billing_phone');

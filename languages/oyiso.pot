@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Oyiso\n"
-"POT-Creation-Date: 2026-12-19 04:37+0000\n"
+"POT-Creation-Date: 2026-12-19 05:40+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -348,11 +348,11 @@ msgstr ""
 msgid "High demand right now. Please try again in a moment."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1048 src/plugin-extensions/woocommerce-checkout-form/index.php:999
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1215 src/plugin-extensions/woocommerce-checkout-form/index.php:1283
 msgid "House number"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1858 src/plugin-extensions/woocommerce-checkout-form/index.php:1950
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2106 src/plugin-extensions/woocommerce-checkout-form/index.php:2198
 msgid "House number is a required field."
 msgstr ""
 
@@ -556,19 +556,19 @@ msgstr ""
 msgid "Please enable WooCommerce first."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1850 src/plugin-extensions/woocommerce-checkout-form/index.php:1947
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:2098 src/plugin-extensions/woocommerce-checkout-form/index.php:2195
 msgid "Please enter a street name."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1133 src/plugin-extensions/woocommerce-checkout-form/index.php:1865 src/plugin-extensions/woocommerce-checkout-form/index.php:1952
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1372 src/plugin-extensions/woocommerce-checkout-form/index.php:2113 src/plugin-extensions/woocommerce-checkout-form/index.php:2200
 msgid "Please enter a valid house number, e.g. 11 or 11A."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1585 src/plugin-extensions/woocommerce-checkout-form/index.php:2104
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1833 src/plugin-extensions/woocommerce-checkout-form/index.php:2354
 msgid "Please enter a valid phone number with country code, e.g. %s."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1750 src/plugin-extensions/woocommerce-checkout-form/index.php:2110
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1998 src/plugin-extensions/woocommerce-checkout-form/index.php:2360
 msgid "Please enter a valid postcode, e.g. %s."
 msgstr ""
 
@@ -712,8 +712,12 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1047 src/plugin-extensions/woocommerce-checkout-form/index.php:995
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1202 src/plugin-extensions/woocommerce-checkout-form/index.php:1282 src/plugin-extensions/woocommerce-checkout-form/index.php:977
 msgid "Street"
+msgstr ""
+
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1205 src/plugin-extensions/woocommerce-checkout-form/index.php:983
+msgid "Street name"
 msgstr ""
 
 #: src/wp-optimize/security/registration-captcha.php:635
@@ -916,7 +920,7 @@ msgstr ""
 msgid "Your coupon is being issued. Please try again in a moment."
 msgstr ""
 
-#: src/plugin-extensions/woocommerce-checkout-form/index.php:1000
+#: src/plugin-extensions/woocommerce-checkout-form/index.php:1216
 msgid "e.g. 11A"
 msgstr ""
 

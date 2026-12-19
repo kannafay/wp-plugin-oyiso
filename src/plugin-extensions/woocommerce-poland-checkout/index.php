@@ -18,7 +18,7 @@ if (!class_exists('Oyiso_WC_Poland_Checkout')) {
 
         public static function enabled(): bool
         {
-            return class_exists('Oyiso_WC_Checkout_Form') && Oyiso_WC_Checkout_Form::isAddressSplitEnabled();
+            return class_exists('Oyiso_WC_Checkout_Form') && Oyiso_WC_Checkout_Form::isAddressSplitForCountry('PL');
         }
 
         /** @return array{street: string, house: string} */

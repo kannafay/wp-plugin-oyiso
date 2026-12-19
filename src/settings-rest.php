@@ -869,6 +869,7 @@ final class Oyiso_Settings_REST
                 }
                 if ($supportsSplit) {
                     $allowedEntryKeys['split_house_number'] = true;
+                    $allowedEntryKeys['split_countries'] = true;
                 }
                 foreach (array_keys($entryVars) as $k) {
                     if (!isset($allowedEntryKeys[$k])) {
@@ -903,6 +904,18 @@ final class Oyiso_Settings_REST
                         return new WP_Error('oyiso_settings_invalid_value', 'split_house_number 必须为布尔值。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.split_house_number']);
                     }
                     $entryNormalized['split_house_number'] = $entryVars['split_house_number'];
+                }
+                if ($supportsSplit && array_key_exists('split_countries', $entryVars)) {
+                    $rawCountries = $entryVars['split_countries'];
+                    if (!is_array($rawCountries) || ($rawCountries !== [] && !array_is_list($rawCountries))) {
+                        return new WP_Error('oyiso_settings_invalid_value', 'split_countries 必须为 ISO 国家代码数组。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.split_countries']);
+                    }
+                    foreach ($rawCountries as $cIdx => $code) {
+                        if (!is_string($code) || !preg_match('/^[A-Za-z]{2}$/', trim($code))) {
+                            return new WP_Error('oyiso_settings_invalid_value', 'split_countries 仅支持两位 ISO 国家代码（如 PL、DE）。', ['status' => 400, 'param' => $path . '.' . $fieldKey . '.split_countries[' . $cIdx . ']']);
+                        }
+                    }
+                    $entryNormalized['split_countries'] = $rawCountries;
                 }
                 $normalized[$fieldKey] = $entryNormalized;
             }
